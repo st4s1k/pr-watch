@@ -35,9 +35,10 @@ ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, op
 else on a row, Enter or Space too, opens its one **card** under it; a second click folds it. The row is the top of the
 card, one rounded surface. A story's subtasks are in its card, never under its row. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
-(*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its card has
-**On My PRs ›**, which opens the ticket's card on My PRs: the question, the plan with **Build it**, the steps and
-**Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**) and **Comments**. **Start** and **Resume** stay on
+(*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its row has
+**My PRs** in the place of **Start**, open or closed. It opens the ticket's card on My PRs and lights it: the question,
+the plan with **Build it** and the steps are there. Its short card here is **Subtasks**, then the **Fully automatic**
+switch, **Open terminal** and **Stop** on one line, then **Comments**. **Start** and **Resume** stay on
 My tickets. The card of a ticket without a session of PR Watch's has its subtasks and **Comments**. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
@@ -45,16 +46,16 @@ subtask moves its story); with no active sprint on that board it only starts.
 ![A story's card on My tickets: its subtasks, one expanded, and its comments](my-tickets.png)
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
-A card whose ticket has a step kept has **Map ›** at the top right, and a subtask's detail has it too (`#my-tickets/<KEY>/map`
-opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
+A row whose ticket has a step kept has **Steps** beside **My PRs** (on a phone, in the row's ⋯ menu), and a subtask's
+detail has it too (`#my-tickets/<KEY>/map` opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
 with the list and the picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
-ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Map ›** lists its subtasks,
+ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Steps** lists its subtasks,
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
 ![A ticket's Map, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
-The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged · On My PRs ›"*, then a line per
+The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a line per
 subtask: its key, title, status and who acts. A click on a line opens its detail in place, on one small surface: where it
-is, and *"PR #107 on My PRs ›"* when it has a PR. The card on My PRs shows the question
+is, then **My PRs** when it has a PR or its session runs, and **Steps** when it has a step kept. The card on My PRs shows the question
 with an answer box and **Send** (from the phone too). A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends

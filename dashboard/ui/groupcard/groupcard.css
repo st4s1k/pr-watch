@@ -18,6 +18,7 @@
   .tgmeta { margin-top: 2px; font-size: var(--size-title); color: var(--muted); }
   .tgmeta b { font-weight: 600; color: var(--text); }
   .tgmeta .tgcount { margin: 0; font-size: inherit; }
+  .tgcard .tgjump { margin-left: 8px; }
   .tgcard .tgword { margin-left: auto; font-size: var(--size-heading); font-weight: 650; white-space: nowrap; color: var(--muted); }
   .tgword.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
   .tgword.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }

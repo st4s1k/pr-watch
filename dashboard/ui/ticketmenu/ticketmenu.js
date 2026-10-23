@@ -18,8 +18,9 @@ const ticketMenu = (() => {
     e.preventDefault(); e.stopPropagation(); shut(true);
   }, true);
 
-  // k: the row's key; items: [{label, act}]; onPick(act): an item pressed
-  function TicketMenu({k, items, onPick}) {
+  // k: the row's key; items: [{label, act, narrow}] (narrow: only where the row hides that button, ui/mytickets/); onPick(act):
+  // an item pressed; extra: a class of the menu's
+  function TicketMenu({k, items, onPick, extra}) {
     const [, redraw] = useState(0), box = useRef(null), open = openKey === k;
     const set = on => { openKey = on ? k : ""; redraw(n => n + 1); };
     useLayoutEffect(() => () => { if (openKey === k) openKey = ""; }, []);   // gone with its row: never opens again by itself
@@ -35,12 +36,12 @@ const ticketMenu = (() => {
     const flip = () => { if (shut) shut(false); if (!open) set(true); };
     const keys = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!open) set(true); } };
     const away = e => { if (open && e.relatedTarget && !box.current.contains(e.relatedTarget)) shut(false); };
-    return html`<span class=${"cbmore tkmenu" + (open ? " open" : "")} ref=${box} onFocusOut=${away}>
+    return html`<span class=${"cbmore tkmenu" + (open ? " open" : "") + (extra ? " " + extra : "")} ref=${box} onFocusOut=${away}>
       <button type="button" class="cbmorebtn" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
         aria-label=${"More for " + k} title=${"More: " + items.map(item => item.label).join(", ")} onClick=${flip}
         onKeyDown=${keys}>⋯</button>
       ${open && html`<div class="cbmenu" role="menu" onKeyDown=${e => floatMenu.step(e, [...e.currentTarget.querySelectorAll("button")])}>
-        ${items.map(item => html`<button type="button" role="menuitem" key=${item.act} onClick=${() => onPick(item.act)}>${item.label}</button>`)}
+        ${items.map(item => html`<button type="button" role="menuitem" key=${item.act} class=${item.narrow ? "tknarrow" : undefined} onClick=${() => onPick(item.act)}>${item.label}</button>`)}
       </div>`}
     </span>`;
   }

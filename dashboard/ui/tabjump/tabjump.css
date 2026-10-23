@@ -1,0 +1,13 @@
+/* A jump to the other tab (DECISIONS 2026-10-23, "My PRs and My tickets jump to each other with a button"): a link drawn
+   as the app's small button, with a small chevron where it ends: "My PRs" on a My tickets row and in a subtask's detail,
+   "My tickets" after the key on a My PRs card. Steps (it opens in place) has no chevron, ↗ stays for what leaves the app.
+   Not in the page: the tab fetches it (ui/tickettab/). Look: mockups/tab-jumps/tab-jumps-arrows.png. */
+@layer components {
+  :root { --jump-chevron: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M4.5 2.5 8 6 4.5 9.5' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/></svg>"); }
+  a.tabjump { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--panel); color: var(--text); font-weight: 550; font-size: var(--size-small);
+    text-decoration: none; white-space: nowrap; transition: background .15s; }
+  a.tabjump:hover { background: var(--grey-bg); }
+  a.tabjump::after { content: ""; width: 1em; height: 1em; margin-right: -4px; background: currentColor;
+    -webkit-mask: var(--jump-chevron) center / contain no-repeat; mask: var(--jump-chevron) center / contain no-repeat; }   /* a mask: only its shape counts */
+}

@@ -1,9 +1,8 @@
 // ---------- A ticket's card: what PR Watch's own session on it does, opened under its row on My tickets ----------
 // Every row opens its card with a click (ui/mytickets/): one rounded surface whose top is the row, the parts inside it,
 // each a small muted heading over full-width content, no label column. It says no state sentence: the row's owner
-// line does (bin/tickets/card.py writes every word). In order: "On My PRs ›" (a ticket whose session runs and that has
-// no subtasks) and, at the right of the same row, "Map ›" when the ticket or a subtask of it has a step kept (r.map: the
-// ticket's own map, ui/statemap/mapticket.js); Subtasks · N (ui/ticketsubs/); for a ticket whose session has not handed over to My PRs: In its window:
+// line does (bin/tickets/card.py writes every word). In order: Subtasks · N (ui/ticketsubs/; the jumps "My PRs" and
+// "Steps" are on the row, ui/mytickets/); for a ticket whose session has not handed over to My PRs: In its window:
 // Claude Code's own question dialog open in its window, each choice a button that answers it there; Question: each
 // question, your answer box and Send (from the phone too, ui/answerbox/), under its ticket's key when a story's session
 // asks under its subtasks' keys; once you send, "Your answer: … · sending…" in the box's place at once, then the
@@ -16,8 +15,8 @@
 // buttons (a To Do ticket of a future sprint opens with one muted line, r.later: when Plan would take it), none when there is none to show: Stop while it runs, and in its place (first, the same width) the row's
 // Resume once it ended; the row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac,
 // while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
-// and Comments. A ticket whose session runs (r.onPrs, the link to its card on My PRs) has only a short card: the rest
-// of it is the My PRs card's (ui/groupcard/).
+// and Comments. A ticket whose session runs (r.onPrs, the jump to its card on My PRs) has only a short card: Subtasks, then
+// the switch, Open terminal and Stop on one line (Stop plain), then Comments; the rest of it is the My PRs card's (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
@@ -44,12 +43,18 @@ const ticketCard = (() => {
     in its window</div>` : html`<div class="tchoices">${d.choices.map((label, n) => html`<button class="small"
     disabled=${busy} onClick=${() => onChoose(d, n)}>${label}</button>`)}</div>`}</div>`;
 
-  // Flow: the Fully automatic switch, slim as a flow's (the card's own press, bin/tickets/autoswitch.py), and a "?" (switchHelp)
-  // saying what it does and what off means
-  const flow = (prs, busy, onAct) => named("Flow", html`<div class="tk-auto"><label class="switch small wordsfirst"><input
+  // the Fully automatic switch, slim as a flow's (the card's own press, bin/tickets/autoswitch.py), and a "?" (switchHelp)
+  // saying what it does and what off means; Flow is it under its heading
+  const autoSwitch = (prs, busy, onAct) => html`<div class="tk-auto"><label class="switch small wordsfirst"><input
     type="checkbox" checked=${prs.full} disabled=${busy} aria-label="Fully automatic"
     onChange=${e => onAct("auto", {on: e.currentTarget.checked})}/><span class="track"></span><span>Fully automatic</span></label>
-    <${switchHelp.Circle} id="ticket_card_full"/></div>`);
+    <${switchHelp.Circle} id="ticket_card_full"/></div>`;
+  const flow = (prs, busy, onAct) => named("Flow", autoSwitch(prs, busy, onAct));
+  // a running ticket's one line: the switch, Open terminal (on the Mac) and Stop, plain
+  const running = (c, r, busy, local, onAct, onTerm) => html`<div class="tbtns tkrun">${autoSwitch(c.prs, busy, onAct)}${
+    local && c.term && html`<button class="small" data-term=${r.key} data-ticket=${r.key}
+      data-title=${`${r.key}: PR Watch's session on it`} onClick=${event => onTerm(event.currentTarget)}>Open terminal</button>`}${
+    c.stop && html`<button class="small" disabled=${busy} onClick=${() => onAct("stop")}>Stop</button>`}</div>`;
 
   // c: the row's card, none for a ticket PR Watch has no session on; r: its row (key, url, button, subtasks, onPrs); busy: a press waits; local: the page runs on the Mac;
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
@@ -67,7 +72,6 @@ const ticketCard = (() => {
     const primary = shown && r.button && r.button.primary, term = shown && local && c && c.term;
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
-      ${(r.map || (r.onPrs && !r.subtasks)) && html`<p class="tkhead">${r.onPrs && !r.subtasks && html`<a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}${r.map && stateMap.link(r.key)}</p>`}
       ${r.later && html`<p class="tkhead tdim tklater">${r.later}</p>`}
       ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} comments=${got}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
@@ -78,7 +82,8 @@ const ticketCard = (() => {
         html`<div class="tdim">${p.repo} · its session ${p.state === "started" ? "runs" : p.why || p.state}</div>`)}</div>`)}
       ${full && named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
-      ${c && c.prs && flow(c.prs, busy, onAct)}
+      ${c && c.prs && !r.onPrs && flow(c.prs, busy, onAct)}
+      ${c && c.prs && r.onPrs && running(c, r, busy, local, onAct, onTerm)}
       <div class="tpart spoilpart"><${jiraComments.Spoiler} got=${got} k=${r.key}/></div>
       ${(stop || primary || term) && html`<div class="tbtns">
         <span class="tslot">${stop}</span>

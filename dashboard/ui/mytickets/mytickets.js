@@ -20,9 +20,10 @@
 // Jira offers); a failed call says "Move to … failed: …" under the row, muted.
 // PR Watch's own session on it (bin/tickets/own.py): "You: answer its question before it plans the build." and "You:
 // its plan is ready, 4 criteria. Build it starts the build." amber, "Nothing for you now: it builds the change, 3 of 4
-// criteria." blue while it works; while it runs the row has no button and its card has the link "On My PRs ›" to its
-// card there (#my-prs/ticket/ABC-12), where its question, plan with Build it, steps and Stop are, so its short card
-// (ui/ticketcard/) is only Subtasks, Flow (Fully automatic) and Comments; Start or Resume on one
+// criteria." blue while it works; while it runs the row has no button but "My PRs" (ui/tabjump/), a jump to its card there
+// (#my-prs/ticket/ABC-12), where its question, plan with Build it and steps are, and "Steps" when it has a map (on a
+// phone, in the ⋯ menu); the jump lights the card it lands on (ui/tickettab/), and so does a jump back from My PRs. So its
+// short card (ui/ticketcard/) is only Subtasks, the Fully automatic switch with Open terminal and Stop, and Comments; Start or Resume on one
 // that could not start or ended; "Nothing for you now: it waits for ABC-11's PR." dim, a story's other subtask. Else
 // who is on it: "PR #194 · on My PRs", a link to its card; "Your session is on it", "You claimed it", "Branch
 // ABC-123-void on origin", dim words with a hover. Else Start on a To Do ticket; Start opens a dialog first
@@ -84,13 +85,22 @@ const myTickets = (() => {
   const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
-  const menu = (r, t) => t.local && r.menu && r.menu.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${r.menu}
-    onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
+  // the ⋯ menu: the row's items on the Mac, and Steps (narrow: only where the row hides its button, ui/mytickets.css)
+  const STEPS = {label: "Steps", act: "steps", narrow: true};
+  const menu = (r, t) => {
+    const items = [...(t.local ? r.menu || [] : []), ...(r.map ? [STEPS] : [])];
+    const only = items.length === 1 && r.map;
+    return items.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${items} extra=${only ? "tknarrowonly" : undefined}
+      onPick=${act => act === "steps" ? document.querySelector(`[data-map="${stateMap.ticketKey(r.key)}"]`).click()
+        : act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
+  };
+  // "My PRs" (a ticket whose session runs) and "Steps" (it has a map), at the row's right
+  const jumps = r => html`${r.onPrs && html`<a class="small tkbtn tabjump" href=${r.onPrs}>My PRs</a>`}${r.map && stateMap.link(r.key)}`;
   const NO_SESSION = {text: "No session on it"};
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", label: "You:", text: refused[r.key].why})
     : r.jira && (r.jira.ask || r.jira.stuck)      // a move asked of you, or one Jira has no path for (its hover: what Jira offers)
       ? now({tone: "you", label: "You:", text: r.jira.text, title: r.jira.hover || undefined})
-    : now(r.onPrs ? {...r.now, href: ""} : r.now || NO_SESSION);   // a ticket in progress: "On My PRs ›" is its one link, in its card
+    : now(r.onPrs ? {...r.now, href: ""} : r.now || NO_SESSION);   // a ticket in progress: "My PRs" in the row's slot is its one link
   // "To Do in Jira · 3 pts · ↑ High": the row's own status, never a subtask's
   const status = (r, t) => r.status && html`<span class="tkstat">${r.status} in Jira${t.points && r.points && ` \u00b7 ${r.points}`}${
     r.priority && html` \u00b7 <span class=${r.ptone ? "tkprio " + r.ptone : "tkprio"}>${r.priority}</span>`}</span>`;
@@ -112,7 +122,7 @@ const myTickets = (() => {
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
   // [the row, its card under it when opened], each keyed; t: the tab's {points, onAct, startFull: the dialog's choice at
-  // first, opened, flip, local, onTerm, stamp: its read's note, so a card's Comments read again, readComments: the
+  // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's note, so a card's Comments read again, readComments: the
   // gallery's, the server's by default}
   const row = (r, t) => {
     const open = t.opened.has(r.key), flip = () => t.flip(r.key);
@@ -124,14 +134,14 @@ const myTickets = (() => {
       onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,
       ...(t.needs[r.key] || []).map(t.need)];
   };
-  const cls = (r, open) => "tkrow" + (open ? " open" : "") + (r.theirs ? " theirs" : "")
-    + (r.tone === "done" ? " done" : "");             // a Done ticket's title muted
-  const rowLine = (r, t, open, click, keys) => html`<div class=${cls(r, open)} key=${r.key} data-key=${r.key}
+  const cls = (r, open, lit) => "tkrow" + (open ? " open" : "") + (r.theirs ? " theirs" : "")
+    + (r.tone === "done" ? " done" : "") + (lit === r.key ? " lit" : "");   // a Done ticket's title muted; lit: a jump landed here
+  const rowLine = (r, t, open, click, keys) => html`<div class=${cls(r, open, t.lit)} key=${r.key} data-key=${r.key}
     onClick=${click} tabIndex="0" aria-expanded=${open ? "true" : "false"} onKeyDown=${keys}>
     <span class="tkc">${caret(open)}</span>
     <a class="tkey" href=${r.url} target="_blank" rel="noopener">${r.key}<span class="tgo"> ↗</span></a>
     <div class="tkl1"><span class="otitle" title=${r.hover || undefined}>${r.title}</span>
-      <div class="tkact">${button(r, t)}${asked(r, t.onAct)}${menu(r, t)}</div></div>
+      <div class="tkact">${button(r, t)}${jumps(r)}${asked(r, t.onAct)}${menu(r, t)}</div></div>
     <div class="tkl2">${said(r)}${status(r, t)}</div>
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${failed(r)}
@@ -150,16 +160,16 @@ const myTickets = (() => {
   // answer: GET /api/tickets; onSettings: Settings › Jira; onAct(key, act, more): the press ("start",
   // "build", "answer" with {text}, "question" with {id, text, link}, "decision" with {text, link}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
-  // local: the page runs on the Mac; opened: the keys whose card shows at first
+  // local: the page runs on the Mac; opened: the keys whose card shows at first; lit: the key to light, or ""
   // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
-  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded, readComments}) {
+  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded, readComments, lit}) {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), [asking, setAsking] = useState(false);
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
     const needs = ticketNeeded.placed(needed, a.groups);                         // asking: false, true (a new chat) or {id, about}
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
       onShow=${() => setAsking({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) setAsking({id: got.chat.id, about: ask.key}); }}/>`;
-    const t = {needs, need, points: a.points, stamp: a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
+    const t = {needs, need, lit, points: a.points, stamp: a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "");
     return html`<section class=${cls} aria-label="My tickets">
@@ -179,9 +189,9 @@ const myTickets = (() => {
   }
 
   const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onFlip = () => {}, onTerm = () => {},
-    local = false, opened = [], needed = [], onNeeded = async () => ({ok: true}), readComments}) => render(html`<${MyTickets} answer=${answer}
+    local = false, opened = [], needed = [], onNeeded = async () => ({ok: true}), readComments, lit = ""}) => render(html`<${MyTickets} answer=${answer}
       onSettings=${onSettings} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}
-      readComments=${readComments}/>`, el);
+      readComments=${readComments} lit=${lit}/>`, el);
 
   // the gallery's states: the design's rows and every group, a story with its subtasks and one of someone else's,
   // cards opened, every status and priority colour, a read that failed, no login, no sprint field, no active sprint,
@@ -291,7 +301,7 @@ const myTickets = (() => {
     "a ticket with nothing on it opened": read({}, ["API-198"]),
     "a ticket and a story": read({count: 2, groups: [{id: "open", title: "", note: "", rows: sprint.filter(r => ["API-191", "API-212"].includes(r.key)), fold: false}]}),   // the tour's
     "a card opened: it asks you": read({}, ["API-191"]),
-    "a ticket in progress: On My PRs and its short card": read({}, ["API-193"]),
+    "a ticket in progress: My PRs and its short card": read({}, ["API-193"]),
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "every status and priority colour": read({count: 5, groups: [{id: "open", title: "", note: "", rows: colours,
       fold: false}]}),

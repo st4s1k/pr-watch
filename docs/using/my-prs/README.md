@@ -48,9 +48,9 @@ card; with a story's PRs, the title line, each subtask's line and its PRs' cards
 
 ![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows Plan and the buttons](my-prs-tickets.png)
 
-- The title line has the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
-  **Waits for you** (amber) while its session works on a message of yours, or **PR Watch works** (blue) only while it
-  works now; no word when nobody's move is next. Under it, one line says who acts: when a PR row under
+- The title line has the ticket's key with **My tickets** right after it (it opens the ticket's row there and lights it),
+  the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
+  **Waits for you** (amber) while its session works on a message of yours; no word otherwise. Under it, one line says who acts: when a PR row under
   it is amber, it says so, *"Yours: 2 findings"* or *"Waits for Lena."*.
 - With no PR yet, a rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the rail
   goes: on the PR's card **Built** is its first step. A step done is green with *"done"* under it
@@ -60,7 +60,7 @@ card; with a story's PRs, the title line, each subtask's line and its PRs' cards
   question; answer it there.
 - At the bottom: **Chat** (the ticket's chat, below), **Open terminal** (on the Mac) and **Stop**, which asks first. On a one-PR card
   **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the session and keeps its branch, worktree and plan; **Resume** is on My tickets.
-- My tickets keeps the switches and the Jira comments; its row says **On My PRs ›**.
+- My tickets keeps the switches and the Jira comments; its row has **My PRs**.
 
 ### A ticket's chat
 

@@ -41,6 +41,12 @@
     overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tkact { display: flex; align-items: center; gap: 8px; flex: none; }
   .tkact button.small { padding: 2px 12px; font-size: var(--size-small); }
+  @container (max-width: 620px) {                      /* narrow: Steps goes into the row's ⋯ menu */
+    .band.tickets .tkact .tkmap { display: none; }
+  }
+  @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Steps, and none for it alone */
+    .band.tickets .tkmenu.tknarrowonly, .band.tickets .tkmenu .tknarrow { display: none; }
+  }
   .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }
   .tkl2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
   .tkstat { color: var(--muted); font-size: var(--size-small); white-space: nowrap; }   /* "To Do in Jira · 3 pts · ↑ High" */
@@ -51,8 +57,6 @@
   .tklive { color: var(--muted); font-size: var(--size-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* what its session does and waits for (bin/sessionlive.py) */
   .tkjira { color: var(--muted); font-size: var(--size-small); }    /* a move that could not be done (bin/tickets/move.py) */
   .tkown { min-width: 0; flex: 0 1 auto; }
-  .tkonprs { color: var(--blue); font-size: var(--size-small); text-decoration: none; white-space: nowrap; }
-  .tkonprs:hover { text-decoration: underline; }       /* a ticket in progress: its work is on My PRs */
   .tkrow .tkown.pstate .why { align-items: center; gap: 8px; font-size: var(--size-body); font-weight: 400; color: var(--text); white-space: nowrap; }
   .tkrow .tkown.pstate.m-idle .why { color: var(--muted); font-weight: 400; }   /* nothing for you now: muted */
   .tkrow .tkown.pstate .why b { font-weight: 650; color: color-mix(in srgb, var(--c) 70%, var(--text)); }

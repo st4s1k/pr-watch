@@ -4,8 +4,9 @@
 // (#api/209/terminal) opens its terminal once, and a card of yours' Map (#my-prs/api/199/map) its "Where it is". Not
 // drawn: a PR of yours goes to My PRs; any other gets one line on top, "api #209 is no longer open.", with its GitHub
 // link, until it is drawn or you choose another tab. That line waits for cards read after the link (want.made: the page's reads before it) and for a check that runs: it may bring the
-// card (a new PR's comes with the check that told of it). A ticket's link (My tickets' "On My PRs ›") lights that
-// ticket's group on My PRs, and waits while the groups are not drawn. It gives back what is still wanted. The page's $ and esc.
+// card (a new PR's comes with the check that told of it). A ticket's link (My tickets' "My PRs") lights that
+// ticket's group on My PRs, and waits while the groups are not drawn. It gives back what is still wanted. The way back,
+// "My tickets" on a group, lands through ui/tickettab/, which lights the row for the same LIT_MS. The page's $ and esc.
 const cardFocus = (() => {
   const LIT_MS = 3400;                                  // how long it stays lit (.lit, cardfocus.css)
   const repoOf = want => want.repo || want.name;
@@ -64,5 +65,5 @@ const cardFocus = (() => {
     if (fresh && !(state.watcher || {}).checking) $("prs").insertAdjacentHTML("afterbegin", gone(state, want));
     return want;
   }
-  return {show, key};
+  return {show, key, LIT_MS};
 })();

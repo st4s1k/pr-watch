@@ -62,6 +62,7 @@ test("the share kept for your own work: workdays a work day left, share its own 
   const read = async (gate: string) => { const u = await usage(at(gate), filesOf(at(gate))); return [u?.gate_keep] }
   expect(await read('{"mode": "share", "keep": 25}')).toEqual([25])
   expect(await read('{"mode": "share"}')).toEqual([20])
+  expect(await read('{"mode": "share", "keep": 1.5}')).toEqual([1.5])       // halves survive the read
   expect(await read('{"mode": "workdays", "keep_day": 8}')).toEqual([24])        // Wed, Thu, Fri before the reset's Monday
   expect(await read('{"mode": "workdays", "keep_day": 20}')).toEqual([60])
   expect(await read('{"mode": "workdays", "keep_day": 8, "keep": 5}')).toEqual([24])

@@ -43,8 +43,8 @@ export const FREE_MS = 12 * 3600 * 1000                // no pause in the week's
 // The number each choice's box sets: its field of the gate's value and its top (the work days' share a day up to 20: five
 // days of it fill the week; the pause points up to the box's MAX); whole has no box
 export type Field = 'keepDay' | 'keep' | 'points' | 'budget' | 'rate' | 'start' | 'under' | 'pauseStart' | 'corner' | 'freeDay' | 'freeHour'
-export const FIELD: Record<GateMode, { field: Field; max: number } | null> = { whole: null, workdays: { field: 'keepDay', max: 20 },
-  share: { field: 'keep', max: TOP }, calendar: { field: 'points', max: MAX }, budget: { field: 'budget', max: TOP }, rate: { field: 'rate', max: TOP },
+export const FIELD: Record<GateMode, { field: Field; max: number; step?: number } | null> = { whole: null, workdays: { field: 'keepDay', max: 20 },
+  share: { field: 'keep', max: TOP, step: 0.5 }, calendar: { field: 'points', max: MAX }, budget: { field: 'budget', max: TOP }, rate: { field: 'rate', max: TOP },
   auto: null, 'auto-daily': null }
 export const isMode = (v: string): v is GateMode => (MODES as string[]).includes(v)
 export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the nearest 10 minutes (dayview.ts too)

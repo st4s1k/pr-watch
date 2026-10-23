@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start moves a ticket of a future sprint into the active sprint
+
+- **Added** Start on a To Do ticket of a future sprint first moves it into the active sprint of its board.
+  Then it starts as before. A subtask moves its story. With no active sprint on that board it only starts.
+  A failed move shows in Errors, does not hold the start, and is tried again at the next check.
+- **Added** The card of a To Do ticket in a future sprint says when Plan would take it: "Starts by itself when Sprint 22
+  begins, Wed 28 Oct."
+
 ## v1.247.11 · 2026-10-23
 
 ### Every session's Stop hook runs again

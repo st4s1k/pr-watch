@@ -116,6 +116,14 @@ class View(unittest.TestCase):
                                              ("Sprint 45", "starts Mon 26 Oct · 2", True, ["A-1", "A-4"]),
                                              ("Sprint 43", "1", True, ["A-2"])], "no start: after the dated ones")
 
+    def test_a_to_do_ticket_of_a_future_sprint_says_when_plan_would_take_it(self):
+        later = sprint("Sprint 44", "future", start="2026-10-19T08:00:00.000Z")
+        said = "Starts by itself when Sprint 44 begins, Mon 19 Oct."
+        self.assertEqual(view.line(row("A-1", later), None, NOW)["later"], said)
+        self.assertNotIn("later", view.line(row("A-2", S42), None, NOW), "an active sprint: nothing")
+        self.assertNotIn("later", view.line(row("A-3", later, status="In Progress", category="indeterminate"), None, NOW))
+        self.assertEqual(view.line(row("A-4", S43), None, NOW)["later"], "Starts by itself when Sprint 43 begins.")
+
     def test_a_done_ticket_shows_only_under_its_last_sprint_the_newest_first(self):
         found = self.answer(kept(done("A-1", past=S18), done("A-2", past=S19), row("A-3", past=S19)))
         self.assertEqual(self.shown(found), [("Backlog", "1", True, ["A-3"]),

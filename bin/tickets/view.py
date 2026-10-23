@@ -127,6 +127,16 @@ def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, me
             **({"onPrs": on_prs} if on_prs else {})}
 
 
+def later(row: dict, now: datetime) -> dict:
+    """{"later": "Starts by itself when Sprint 43 begins, Mon 19 Oct."} for a To Do ticket of a future sprint, the card's
+    muted line (Plan takes only tickets of an active sprint; Start moves it into one), else {}."""
+    sprint = row.get("sprint") or {}
+    if sprint.get("state") != "future" or row.get("category") != search.TODO:
+        return {}
+    moment = search.moment(sprint.get("start"))
+    return {"later": f"Starts by itself when {sprint.get('name')} begins" + (f", {clock.day(moment, now)}." if moment else ".")}
+
+
 def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None,
          heads: dict | None = None, jira: dict | None = None) -> dict:
     """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
@@ -136,7 +146,7 @@ def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, m
     shown = own_words.pop("card", None) if own_words else None
     on_prs = own_words.pop("onPrs", None) if own_words else None
     act = act_of(row, own_words, bool(on), heads or {})
-    return drawn(row, own_words or now_line(on, now), act, shown, menu, jira, on_prs)
+    return dict(drawn(row, own_words or now_line(on, now), act, shown, menu, jira, on_prs), **later(row, now))
 
 
 def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None,

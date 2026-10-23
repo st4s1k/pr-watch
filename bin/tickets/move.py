@@ -21,6 +21,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock, files, jira, log, statemachine  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import failures, fields, flowtables, jirapath, jiramoves, movepoints, read, search, states  # noqa: E402
+from tickets import sprintmove  # noqa: E402
 
 FILE = "moves.json"
 FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, followed by why
@@ -138,6 +139,7 @@ def follow(host: Host, state_dir: str) -> None:
     wanted, site, data = jiramoves.rows(config), read.site_of(config), kept(state_dir)
     seen = {record["key"] for record in data.values() if record.get("point") == "merge"}
     reached = movepoints.found(state_dir, seen)
+    _sprinted(host, config, state_dir, [key for key, point, _ in reached if point == "start"])
     _forget_failures(host, state_dir, data, {(key, point) for key, point, _ in reached}, wanted)
     for key, point, words in reached:
         status, how = wanted[point]
@@ -152,6 +154,14 @@ def follow(host: Host, state_dir: str) -> None:
             _keep(state_dir, now, key, point, status, "asked", ASKED.format(words=_lowered(words), status=status), words)
         else:
             _move(host, site, state_dir, now, (key, point, words), status)
+
+
+def _sprinted(host: Host, config: dict, state_dir: str, started: list) -> None:
+    """A started ticket still in a future sprint (its Start's move failed) is moved into the active one again."""
+    rows = read.kept(state_dir).get("rows") or []
+    for row in rows:
+        if row["key"] in started and not search.done(row):
+            sprintmove.attempt(host, config, state_dir, row, rows)
 
 
 def _move(host: Host, site: str, state_dir: str, now: datetime, reached: tuple, status: str) -> None:

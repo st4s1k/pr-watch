@@ -29,8 +29,8 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import boot, clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (automode, branches, clonefiles, flow, pick, read, repoclues, search, situation, starts,  # noqa: E402
-                     storywork, view, who, work)
+from tickets import (automode, branches, clonefiles, flow, pick, read, repoclues, search, situation, sprintmove,  # noqa: E402
+                     starts, storywork, view, who, work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -179,6 +179,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     on_it = nobody_on(host, config, state_dir, found, key, row, skip=OWN if again else ())
     if on_it:
         return 409, no(on_it)
+    if not again:
+        sprintmove.attempt(host, config, state_dir, row, rows)
     if waits:
         return wait(host, state_dir, story, held, key, auto)
     watched = [repo["name"] for repo in config.get("repos") or []]

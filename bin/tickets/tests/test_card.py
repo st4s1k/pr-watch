@@ -61,7 +61,7 @@ class Sentence(unittest.TestCase):
             (of(step="pr"), "it opens the PR.", "Nothing for you now:", "run"),
             (of(step="pr", pr=PR), "its draft PR #201 is open: the private review runs on My PRs.",
              "Nothing for you now:", "run"),
-            (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open, on My PRs.", "Nothing for you now:", "run"),
+            (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open.", "Nothing for you now:", "run"),
             (of(step="pr", pr=PR, asked="Squash it?", answer="Yes"),
              "its draft PR #201 is open: the private review runs on My PRs.", "Nothing for you now:", "run"),
             (of(step="pr", merged=199), "PR #199 merged; its session finishes the delivery in Jira.",
@@ -136,8 +136,8 @@ class Sentence(unittest.TestCase):
 
     def test_a_pr_without_draft_in_its_facts_is_not_a_draft(self):
         bare = {"repo": "api", "number": 201}
-        self.assertEqual(of(step="pr", pr=bare)["say"], "PR #201 is open, on My PRs.")
-        self.assertEqual(own.line(STARTED, {"step": "pr", "plan": PLAN}, bare)["text"], "PR #201 is open, on My PRs.")
+        self.assertEqual(of(step="pr", pr=bare)["say"], "PR #201 is open.")
+        self.assertEqual(own.line(STARTED, {"step": "pr", "plan": PLAN}, bare)["text"], "PR #201 is open.")
 
 
 class OneTable(unittest.TestCase):

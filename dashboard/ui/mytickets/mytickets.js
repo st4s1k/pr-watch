@@ -23,7 +23,7 @@
 // criteria." blue while it works; while it runs the row has no button but "My PRs" (ui/tabjump/), a jump to its card there
 // (#my-prs/ticket/ABC-12), where its question, plan with Build it and steps are, and "Stages" when it has a map (on a
 // phone, in the ⋯ menu); the jump lights the card it lands on (ui/tickettab/), and so does a jump back from My PRs. So its
-// short card (ui/ticketcard/) is only Subtasks, the Fully automatic switch with Open terminal and Stop, and Comments; Start or Resume on one
+// short card (ui/ticketcard/) is only Subtasks and Comments; Start or Resume on one
 // that could not start or ended; "Nothing for you now: it waits for ABC-11's PR." dim, a story's other subtask. Else
 // who is on it: "PR #194 · on My PRs", a link to its card; "Your session is on it", "You claimed it", "Branch
 // ABC-123-void on origin", dim words with a hover. Else Start on a To Do ticket; Start opens a dialog first
@@ -94,8 +94,9 @@ const myTickets = (() => {
       onPick=${act => act === "steps" ? document.querySelector(`[data-map="${stateMap.ticketKey(r.key)}"]`).click()
         : act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   };
-  // "My PRs" (a ticket whose session runs) and "Stages" (it has a map), at the row's right
-  const jumps = r => html`${r.onPrs && html`<a class="small tkbtn tabjump" href=${r.onPrs}>My PRs</a>`}${r.map && stateMap.link(r.key)}`;
+  // the row's right end, three columns that stay where they are (ui/mytickets.css): "My PRs" (a ticket whose session runs; the
+  // row's own button, Move and Not now take its place), "Stages" (it has a map), the ⋯ menu
+  const prsLink = r => html`<a class="small tkbtn tabjump" href=${r.onPrs}>My PRs</a>`;
   const NO_SESSION = {text: "No session on it"};
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", label: "You:", text: refused[r.key].why})
     : r.jira && (r.jira.ask || r.jira.stuck)      // a move asked of you, or one Jira has no path for (its hover: what Jira offers)
@@ -141,7 +142,9 @@ const myTickets = (() => {
     <span class="tkc">${caret(open)}</span>
     <a class="tkey" href=${r.url} target="_blank" rel="noopener">${r.key}<span class="tgo"> ↗</span></a>
     <div class="tkl1"><span class="otitle" title=${r.hover || undefined}>${r.title}</span>
-      <div class="tkact">${button(r, t)}${jumps(r)}${asked(r, t.onAct)}${menu(r, t)}</div></div>
+      <div class="tkact">
+        <span class="tkcol tkwork">${button(r, t)}${r.onPrs && prsLink(r)}${asked(r, t.onAct)}</span>
+        <span class="tkcol tkstages">${r.map && stateMap.link(r.key)}</span><span class="tkcol tkmore">${menu(r, t)}</span></div></div>
     <div class="tkl2">${said(r)}${status(r, t)}</div>
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${failed(r)}

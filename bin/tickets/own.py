@@ -107,7 +107,7 @@ WORDS = {   # situation.py's names: the row's kind, hover (title) or link (href)
     "blocked": blocked,
     "answered": running, "planning": running, "building": running,
     "pr": opened,
-    "done": lambda record, said, pr: {"kind": "waits"},
+    "done": lambda record, said, pr: {"kind": "waits", "delivered": True},
     "finishing": lambda record, said, pr: {"kind": "running"},
 }
 
@@ -127,7 +127,8 @@ def line(record: dict, said: dict, pr: dict | None, stand: dict | None = None) -
     told = card.sentence(record, said, pr)
     tone = card.YOURS if told["owner"] == card.YOU else card.ITS if told["name"] in card.WORKS else ""
     if record.get("delivered") and stand:                  # a story whose PRs all merged: what stands, no button
-        return {"kind": "waits", "tone": tone, "label": told["owner"], "text": told["say"], "title": stand["text"]}
+        return {"kind": "waits", "delivered": True, "tone": tone, "label": told["owner"], "text": told["say"],
+                "title": stand["text"]}
     found, text = words(record, said, pr), told["say"]
     if stand and found["kind"] == "running" and said.get("step") == "pr":
         found, text = dict(found, kind=stand["kind"]), stand["text"]

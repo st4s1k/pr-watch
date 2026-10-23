@@ -143,6 +143,8 @@ def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, m
     (card.py) the one a click on the row opens, else None (a Done ticket's work is over: its row leaves it out); menu:
     its ⋯ menu's items (mysession.menus()); heads: act_of()'s; jira: the row's Jira moves (drawn())."""
     own_words = None if search.done(row) else dict(mine or {}) or None
+    if own_words and own_words.get("delivered"):         # its delivery is done: no ⋯ menu, it sits in the Done fold
+        menu = None
     shown = own_words.pop("card", None) if own_words else None
     on_prs = own_words.pop("onPrs", None) if own_words else None
     act = act_of(row, own_words, bool(on), heads or {})
@@ -211,9 +213,14 @@ def rows_of(unit: tuple, lines: dict) -> list:
     return [row for row in [head, *yours] if not lines[row["key"]].get("theirs")]
 
 
+def over(row: dict, lines: dict) -> bool:
+    """True when the ticket's work is over: Jira says Done, or PR Watch's delivery of it is done (own.py's "delivered")."""
+    return search.done(row) or bool((lines[row["key"]]["now"] or {}).get("delivered"))
+
+
 def counted(units: list, lines: dict, done: bool = False) -> int:
     """How many of your tickets the units hold, the Done ones (done) or those not done."""
-    return sum(search.done(row) == done for unit in units for row in rows_of(unit, lines))
+    return sum(over(row, lines) == done for unit in units for row in rows_of(unit, lines))
 
 
 def ident(sprint: dict) -> object:
@@ -255,21 +262,22 @@ def group(ident: str, title: str, note: str, units: list, lines: dict, fold: boo
             "rows": ordered([story_line(unit, lines) for unit in units]), "fold": fold}
 
 
-def split(units: list) -> tuple:
-    """(the units not done, the Done ones), by anchor(), each in their order."""
-    return [one for one in units if not search.done(anchor(one))], [one for one in units if search.done(anchor(one))]
+def split(units: list, lines: dict) -> tuple:
+    """(the units not done, the Done ones), by anchor() and over(), each in their order."""
+    ends = [over(anchor(one), lines) for one in units]
+    return [one for one, end in zip(units, ends) if not end], [one for one, end in zip(units, ends) if end]
 
 
 def done_fold(key: str, units: list, lines: dict) -> list:
-    """The Done tickets of a group in a fold under it, "Done · 33"; none without any."""
-    return [group(key, "Done", str(counted(units, lines, True)), units, lines, True)] if units else []
+    """The Done tickets of a group in a fold under it, "Done · 33", its count the rows it shows; none without any."""
+    return [group(key, "Done", str(len(units)), units, lines, True)] if units else []
 
 
 def sprinted(kind: str, sprint: dict, units: list, lines: dict, now: datetime) -> list:
     """A sprint's groups (SPRINTS): an active one open, its stories too, its Done tickets in a fold under it; another
     one folded."""
     shape, key = SPRINTS[kind], ident(sprint)
-    left, done = split(units) if shape["done"] else (units, [])
+    left, done = split(units, lines) if shape["done"] else (units, [])
     count = counted(left, lines, kind in DONE_PLACES)
     return [group(f"{kind}:{key}", sprint.get("name") or "", dated(kind, sprint, count, now), left, lines,
                   shape["fold"])] + done_fold(f"done:{key}", done, lines)
@@ -277,7 +285,7 @@ def sprinted(kind: str, sprint: dict, units: list, lines: dict, now: datetime) -
 
 def plain(units: list, lines: dict) -> list:
     """Without a sprint field: the tickets not done in one list with no heading, then the Done ones folded."""
-    left, done = split(units)
+    left, done = split(units, lines)
     return ([group("open", "", "", left, lines, False)] if left else []) + done_fold("done", done, lines)
 
 

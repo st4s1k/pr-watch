@@ -61,7 +61,7 @@ def building(record: dict, said: dict, pr: dict | None) -> str:
 
 def opened(record: dict, said: dict, pr: dict) -> str:
     return f"its draft PR #{pr['number']} is open: the private review runs on My PRs." if pr.get("draft") is True \
-        else f"PR #{pr['number']} is open, on My PRs."
+        else f"PR #{pr['number']} is open."
 
 
 def ready(record: dict, said: dict, pr: dict | None) -> str:

@@ -41,8 +41,10 @@
     overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tkact { display: flex; align-items: center; gap: 8px; flex: none; }
   .tkact button.small { padding: 2px 12px; font-size: var(--size-small); }
+  .tkcol { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }   /* a column keeps its width with nothing in it */
+  .tkwork { min-width: 76px; } .tkstages { min-width: 64px; } .tkmore { min-width: 28px; }
   @container (max-width: 620px) {                      /* narrow: Stages goes into the row's ⋯ menu */
-    .band.tickets .tkact .tkmap { display: none; }
+    .band.tickets .tkact .tkstages { display: none; }
   }
   @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Stages, and none for it alone */
     .band.tickets .tkmenu.tknarrowonly, .band.tickets .tkmenu .tknarrow { display: none; }

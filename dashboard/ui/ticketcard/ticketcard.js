@@ -16,7 +16,7 @@
 // Resume once it ended; the row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac,
 // while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
 // and Comments. A ticket whose session runs (r.onPrs, the jump to its card on My PRs) has only a short card: Subtasks, then
-// the switch, Open terminal and Stop on one line (Stop plain), then Comments; the rest of it is the My PRs card's (ui/groupcard/).
+// Comments; the rest of it (the switch, Open terminal, Stop) is the My PRs card's (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
@@ -50,12 +50,6 @@ const ticketCard = (() => {
     onChange=${e => onAct("auto", {on: e.currentTarget.checked})}/><span class="track"></span><span>Fully automatic</span></label>
     <${switchHelp.Circle} id="ticket_card_full"/></div>`;
   const flow = (prs, busy, onAct) => named("Flow", autoSwitch(prs, busy, onAct));
-  // a running ticket's one line: the switch, Open terminal (on the Mac) and Stop, plain
-  const running = (c, r, busy, local, onAct, onTerm) => html`<div class="tbtns tkrun">${autoSwitch(c.prs, busy, onAct)}${
-    local && c.term && html`<button class="small" data-term=${r.key} data-ticket=${r.key}
-      data-title=${`${r.key}: PR Watch's session on it`} onClick=${event => onTerm(event.currentTarget)}>Open terminal</button>`}${
-    c.stop && html`<button class="small" disabled=${busy} onClick=${() => onAct("stop")}>Stop</button>`}</div>`;
-
   // c: the row's card, none for a ticket PR Watch has no session on; r: its row (key, url, button, subtasks, onPrs); busy: a press waits; local: the page runs on the Mac;
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
   // onMove(subtask, yes): Move or Not now on a subtask's Jira move; onTerm(button): Open terminal; sent(q): your answer {text, why} to
@@ -83,7 +77,6 @@ const ticketCard = (() => {
       ${full && named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       ${c && c.prs && !r.onPrs && flow(c.prs, busy, onAct)}
-      ${c && c.prs && r.onPrs && running(c, r, busy, local, onAct, onTerm)}
       <div class="tpart spoilpart"><${jiraComments.Spoiler} got=${got} k=${r.key}/></div>
       ${(stop || primary || term) && html`<div class="tbtns">
         <span class="tslot">${stop}</span>

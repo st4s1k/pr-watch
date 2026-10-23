@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets starts the work, My PRs runs it
+
+- **Changed** A running ticket's card on My tickets no longer has the Fully automatic switch, Open terminal or Stop.
+  They are on its My PRs card.
+- **Changed** The buttons at a row's right end keep their places: My PRs, Stages, then the ⋯ menu.
+- **Changed** A ticket whose delivery is done sits in its sprint's Done fold with its Jira status, and has no ⋯ menu.
+  The Done count now says the rows it shows.
+- **Changed** The owner line says "PR #162 is open." and no longer repeats "on My PRs".
+
 ## v1.253.2 · 2026-10-23
 
 ### The state map's button is called Stages everywhere

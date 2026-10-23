@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the ticket session's Jira rule
+
+- **Fixed** Nothing changes for you, only a test. `test_it_never_merges_and_writes_to_jira_only_on_its_tickets` failed
+  since v1.205.1 because it looked for an old sentence. The skill now says PR Watch makes every Jira move. The test checks that.
+
+### The architecture check can no longer be raised
+
+- **Changed** Nothing changes for you, only the tests. `tests/test_architecture.py` no longer has `--raise`, so no
+  count can go up. `--lower` stays, and the dashboard size message now says to move code out.
+
 ### Fixed five tests of the review sessions
 
 - **Fixed** Nothing changes for you, only tests and one line of the `pr-review` skill. Five tests in `test_sessions`

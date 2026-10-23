@@ -5,47 +5,47 @@
    caret: ui/caret/; its colour: ui/minerow/. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before
    Safari 16.5 */
 @layer components {
-  .card .csug .fhead { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the conflict pass's heading */
+  .card .csug .fhead { font-size: var(--size-body); line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the conflict pass's heading */
   .freview .fhead { line-height: 1.45; color: var(--muted); margin: 0; }   /* the review's summary, the Review part's first line */
   .finding { min-width: 0; scroll-margin-top: 12px; }   /* in normal flow: Show less brings its top back */
   .finding + .finding { margin-top: 12px; }
-  .finding .linkbtn { font-size: 12.5px; padding: 0 2px; white-space: nowrap; }
+  .finding .linkbtn { font-size: var(--size-small); padding: 0 2px; white-space: nowrap; }
   .finding .ftext { line-height: 1.45; overflow-wrap: anywhere; }
-  .finding .fline, .ffix .fline { font-size: 12px; color: var(--muted); text-decoration: none; }
+  .finding .fline, .ffix .fline { font-size: var(--size-small); color: var(--muted); text-decoration: none; }
   .ffix .fline { margin-right: 6px; }
   .finding .fline:hover, .ffix a.fline:hover { color: var(--blue); }
   .finding .ownerline { margin-top: 3px; font-size: inherit; }
   .finding .fside > .fline { min-width: 0; overflow-wrap: anywhere; }   /* where, first in its row: a long path wraps */
   .finding .ffold { margin-top: 6px; }
-  .finding .ffold > summary { font-size: 13px; }       /* as the replies' fold and the settled line */
+  .finding .ffold > summary { font-size: var(--size-body); }       /* as the replies' fold and the settled line */
   .finding .ffold[open] > summary { margin-bottom: 4px; }
-  .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--well); font-size: 12px; line-height: 1.45;
+  .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--well); font-size: var(--size-small); line-height: 1.45;
     color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }   /* lines wrap: nothing cut, no scrollbar */
   .finding.marked .ftext, .finding.marked .ffold pre { opacity: .55; }
   .finding.marked .ftext .fproblem { text-decoration: line-through; }
   .finding .fwhy { display: block; color: var(--muted); }
-  .finding .fside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; font-size: 12px;
+  .finding .fside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 9px; font-size: var(--size-small);
     color: var(--muted); }
   .finding .fside .fend { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }   /* its mark (ui/dropdown/) and Copy, at the right, wrapping as one */
   .finding .fsettle { display: block; margin-top: 3px; color: var(--muted); }   /* its state, as the owner's line */
-  .finding .fpos { display: block; color: var(--muted); font-size: 12.5px; }
+  .finding .fpos { display: block; color: var(--muted); font-size: var(--size-small); }
   .finding .fsettle.fs-call { color: var(--amber); font-weight: 600; }
   .finding .fsettle.fs-fixed { color: var(--green); }
   .finding .fpos { padding-left: 10px; }
-  .finding .ffallback { font-size: 12.5px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+  .finding .ffallback { font-size: var(--size-small); color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
   .finding.fsettled { margin: 4px 0 6px 26px; padding: 10px 12px; border-left: 2px solid var(--line); border-radius: 0 8px 8px 0;
     background: color-mix(in srgb, var(--muted) 6%, transparent); }   /* a settled finding opened (mockups/full-card: .fc-find) */
   .finding.fsettled.fixed { border-left-color: color-mix(in srgb, var(--green) 55%, transparent); }
-  .fsettled .flab { margin-top: 6px; color: var(--muted); font-size: 12.5px; }
+  .fsettled .flab { margin-top: 6px; color: var(--muted); font-size: var(--size-small); }
   .fsettled .flab:first-child { margin-top: 0; }
   .fsettled .fproblem, .fsettled .fhow, .fsettled .fwhere { display: block; line-height: 1.45; overflow-wrap: anywhere; }
   .fsettled.fixed .fhow { color: var(--green); }
-  .fsettled .fwhere { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 13px; }
+  .fsettled .fwhere { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: var(--size-body); }
   .freview > details { color: var(--muted); }         /* the criteria, the fixed ones */
   .freview > * + * { margin-top: 6px; }
   .ffile { margin: 16px 0 6px; overflow-wrap: anywhere; line-height: 1.3; }   /* a file of the fixed ones, its folder before it smaller */
   .ffile a { color: var(--text); text-decoration: none; } .ffile a:hover, .ffile a:hover .fdir { color: var(--blue); }
-  .ffile .fdir { font-size: 11.5px; color: var(--muted); } .ffile .fname { font-size: 13.5px; font-weight: 650; }
+  .ffile .fdir { font-size: var(--size-tiny); color: var(--muted); } .ffile .fname { font-size: var(--size-body); font-weight: 650; }
   .ffix { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); margin: 0 0 4px 2px; overflow-wrap: anywhere; }   /* a fixed finding */
   .ffix > svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 6px; color: var(--green); }
 }

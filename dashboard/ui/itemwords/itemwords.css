@@ -6,8 +6,8 @@
   button.linkbtn.iwopen { display: inline; padding: 0; font: inherit; font-weight: 600; color: var(--blue); text-align: left; }
   .iwopen > .fcaret { vertical-align: -3px; }
   .iwrows { margin: 0 0 var(--space-xs); }
-  button.iwfirst { display: block; max-width: 100%; padding: 0 2px 0 0; border: 0; background: none; font: inherit; font-size: var(--text-s);
+  button.iwfirst { display: block; max-width: 100%; padding: 0 2px 0 0; border: 0; background: none; font: inherit; font-size: var(--size-small);
     color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .iwfull { margin: 0 0 var(--space-xs); font-size: var(--text-s); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .iwfull { margin: 0 0 var(--space-xs); font-size: var(--size-small); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
   .iwid { color: var(--faint); }   /* inside .iwfirst: its small size */
 }

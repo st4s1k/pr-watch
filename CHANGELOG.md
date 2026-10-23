@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Every font size comes from one shared scale
+
+- **Changed** Nothing changes for you, except that a few odd sizes now round to the scale. Every font size on the page is
+  now a `--size-*` token in `ui/tokens.css`, so one change there moves the whole page.
+- **Added** A test refuses a raw font size or a raw text colour anywhere on the page.
+- **Changed** The page is lighter: the served CSS no longer carries its comments.
+
 ### The docs say what the app does today: 13 pages and one tour stop
 - **Changed** Only words change. Thirteen docs pages, the Sessions stop of the tour and the generated ticket-states
   page now say what the app does today. For example, the banner says `Can't reach <host> from this Mac`.

@@ -38,6 +38,8 @@ SOURCES = ("bin/*.py", "bin/*/*.py", "bin/*/*/*.py", "bin/*.sh", "dashboard/*.py
            "dashboard/*.js", "dashboard/*.css", "dashboard/ui/*.js", "dashboard/ui/*.css", "dashboard/ui/*/*.js",
            "dashboard/ui/*/*.css", "app/*.swift", "install.sh", "uninstall.sh")
 COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(")
+SIZE = re.compile(r"(?<![\w])(?:--[\w-]*size|font-size)\s*[:=]\s*[\"']?\s*\.?\d[\d.]*(?:px|em|rem|pt)?\b|(?<![-\w])font\s*:[^;{}\"`]*?\.?\d[\d.]*(?:px|em|rem|pt)\b|\bfontSize\s*:\s*\d", re.I)
+TEXT = re.compile(r"(?<![-\w])color\s*:\s*(?:#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\(|(?:white|black|red|green|blue|gr[ae]y|orange|yellow|purple|pink|silver|navy|teal|cyan|magenta)\b)", re.I)
 GH_RUN = re.compile(r"\[\s*\"gh\",")                   # a gh process started: ["gh", …]
 CLOCK = re.compile(r"datetime\.now\(|time\.time\(\)")
 THIRD_PARTY_KB, LIBRARY_KB = 15, 10                     # always-loaded third-party JS, gzip: all together, each
@@ -106,6 +108,13 @@ def measure():
 def baseline():
     with open(BASELINE, encoding="utf-8") as source:
         return json.load(source)
+
+
+def page_files():
+    """The page's own css, html and js: not the vendored libraries, not the tokens themselves."""
+    found = [path for ending in (".css", ".html", ".js") for path in glob.glob(os.path.join(DASHBOARD, "**", "*" + ending), recursive=True)
+             if os.sep + "vendor" + os.sep not in path and not path.endswith(os.path.join("ui", "tokens.css"))]
+    return sorted(found)
 
 
 def ui_files(ending):
@@ -231,6 +240,25 @@ class Components(unittest.TestCase):
             with self.subTest(path=os.path.relpath(path, REPO)):
                 self.assertEqual(COLOUR.findall(open(path, encoding="utf-8").read()), [], "use var(--…) from tokens.css")
 
+    def test_font_sizes_come_from_the_tokens(self):
+        for path in page_files():
+            with self.subTest(path=os.path.relpath(path, REPO)):
+                self.assertEqual(SIZE.findall(open(path, encoding="utf-8").read()), [], "use var(--size-…) from ui/tokens.css")
+
+    def test_text_colours_come_from_the_tokens(self):
+        for path in page_files():
+            with self.subTest(path=os.path.relpath(path, REPO)):
+                self.assertEqual(TEXT.findall(open(path, encoding="utf-8").read()), [], "use var(--…) from ui/tokens.css")
+
+    def test_every_size_token_is_defined_once_and_used(self):
+        names = re.findall(r"(--size-[a-z]+)\s*:", read("dashboard/ui/tokens.css"))
+        self.assertTrue(names)
+        code = "".join(open(path, encoding="utf-8").read() for path in page_files())
+        for name in names:
+            with self.subTest(token=name):
+                self.assertEqual(names.count(name), 1, "defined once")
+                self.assertIn(name, code, "and used in the page")
+
     def test_one_component_per_file_in_its_own_folder_and_no_shadow_dom(self):
         for path in ui_files(".js"):
             code = open(path, encoding="utf-8").read()
@@ -276,7 +304,7 @@ class Components(unittest.TestCase):
         served, gallery = pages.page("index.html", {}, "PR Watch"), pages.page("gallery.html", {}, "PR Watch")
         for name in pages.ALL_LATER:
             with self.subTest(part=name):
-                code = read("dashboard/" + name)
+                code = pages.served(name)
                 self.assertNotIn(code, served)
                 self.assertIn(code, gallery)
                 self.assertNotIn(name, pages.UI_JS + pages.UI_CSS)

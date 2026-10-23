@@ -7,6 +7,7 @@ time they show (GET /api/later?name=…, later()); the gallery has them all. The
 and a rule's switch words (bin/settings/), and the title."""
 import json
 import os
+import re
 import sys
 from html import escape
 
@@ -88,8 +89,14 @@ def read(name):
         return source.read()
 
 
+def served(name):
+    """A file as the page gets it: a CSS file without its comments (the page's weight)."""
+    text = read(name)
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S) if name.endswith(".css") else text
+
+
 def joined(names):
-    return "\n".join(f"/* {name} */\n{read(name)}" for name in names)
+    return "\n".join(f"/* {name} */\n{served(name)}" for name in names)
 
 
 def of_kind(names, ending):

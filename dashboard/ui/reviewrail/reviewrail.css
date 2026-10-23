@@ -6,7 +6,7 @@
 @layer components {
   #prs > .band.reviewing { padding-bottom: 6px; background: var(--live-wash), var(--panel);
     box-shadow: inset 0 0 0 1px var(--edge), var(--live-top); }
-  .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: 22px; font-weight: 650;
+  .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: var(--size-big); font-weight: 650;
     letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
   /* a running review's step: a pale blue light sweeps its words (mockups/bigstep-motion, A; a redraw goes on: stepsweep.js).
      .sweep is a window over the words that moves by transform (the GPU draws it, nothing repaints): its mask lets a band of
@@ -45,15 +45,15 @@
   .minerail.slow .rail .now:not(.split) .bar, .minerail.slow .rail .split .bar i.now,
   .minerail.paused .rail .now:not(.split) .bar, .minerail.paused .rail .split .bar i.now { background: var(--amber); box-shadow: none; animation: none; }
   .lockbox.stuck .rail .now:not(.split) .bar, .lockbox.stuck .rail .split .bar i.now { background: var(--red); box-shadow: none; animation: none; }
-  .rail b { display: block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap;
+  .rail b { display: block; margin-top: 10px; font-size: var(--size-body); font-weight: 600; color: var(--text); white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }
-  .rail small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden;
+  .rail small { display: block; margin-top: 2px; font-size: var(--size-small); color: var(--muted); white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; }
   .rail .now b { color: var(--blue); }
   .rail .wait b { color: var(--muted); }
   .rail .res.green b { color: var(--green); } .rail .res.amber b { color: var(--amber); } .rail .res.red b { color: var(--red); }
   .lockbox .waiting, .minerail .waiting { display: flex; align-items: center; gap: 8px; margin: 16px calc(var(--pad) * -1) 0;
-    padding: 11px var(--pad) 0; border-top: 1px solid var(--hair); font-size: 12.5px; color: var(--muted); }
+    padding: 11px var(--pad) 0; border-top: 1px solid var(--hair); font-size: var(--size-small); color: var(--muted); }
   .lockbox .waiting svg, .minerail .waiting svg { width: 14px; height: 14px; flex: none; color: var(--faint); }
   @media (max-width: 620px) {                         /* a phone: only the current stage's name fits under the bar */
     .rail { grid-template-columns: 1fr 1fr 1fr 2fr 1fr; gap: 4px; }

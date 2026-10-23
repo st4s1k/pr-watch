@@ -3017,8 +3017,10 @@ shipped is in `CHANGELOG.md`.
   a lot of unused space", "this column eats up a lot of horizontal space", "it becomes confusing", "why does it put it
   on me to figure out how statuses work".
 - **Sizes, colours and spacing come only from shared tokens.** In the dashboard and the dev board: CSS variables per
-  theme and one type scale (title, body, small). A component never sets its own font size or grey. Mockups and queued
-  items name the tokens they use or add.
+  theme and one type scale: `--size-title` 14, `--size-body` 13, `--size-small` 12.5, and the named sizes tiny, heading,
+  sheet, page, big, hero and dot. A component never sets its own font size or grey. Mockups and queued items name the
+  tokens they use or add. `tests/test_architecture.py` refuses a raw font size or a raw text colour anywhere on the page
+  (not `dashboard/vendor/`).
   Why: the maintainer, 2026-10-22, after the ticket card's font sizes differed from the rest of the app and its grey
   text was low contrast: "I like shared tokens and variables in design, easy to manage consistent changes".
 - **Every row of a list is shown, never "and N more".** A fold or a scroll holds the length, in mockups, specs, the

@@ -7,35 +7,35 @@
     border-radius: var(--radius-m); }
   .pm-frame { width: 280px; box-sizing: border-box; padding: 9px 12px 10px; }
   .pm-list .dur { margin-left: 4px; }
-  .pm-hours { display: flex; align-items: center; gap: var(--space-s); min-height: 22px; font-size: 11.5px; font-weight: 650;
+  .pm-hours { display: flex; align-items: center; gap: var(--space-s); min-height: 22px; font-size: var(--size-tiny); font-weight: 650;
     color: var(--muted); white-space: nowrap; }
   .pm-hours .switch { margin: 0 -3px; }   /* the track at .8 leaves 3 px each side */
   .pm-hours .switch .track { transform: scale(.8); }
   .pm-times { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--text); font-weight: 500; }
-  .pm-off { margin-top: 2px; color: var(--muted); font-size: 10.5px; }
+  .pm-off { margin-top: 2px; color: var(--muted); font-size: var(--size-tiny); }
   .pm input.pm-time { box-sizing: border-box; margin: 0; border: 0; border-radius: 5px; background: var(--bg);
     box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; text-align: center;
-    width: 46px; padding: 2px 0; font-size: 12px; }
+    width: 46px; padding: 2px 0; font-size: var(--size-small); }
   .pm-sep { height: 1px; background: var(--line); margin: 8px 0 4px; box-shadow: -12px 0 0 var(--line), 12px 0 0 var(--line); }   /* full width, never wider than the menu */
-  .pm-head { margin: 5px 0 2px; font-size: 11px; font-weight: 650; color: var(--muted); }
+  .pm-head { margin: 5px 0 2px; font-size: var(--size-tiny); font-weight: 650; color: var(--muted); }
   .pm-list { display: flex; flex-wrap: wrap; align-items: center; }
   .pm-list > span[role=menu] { display: flex; flex-wrap: nowrap; }
-  .pm-list button { width: auto; padding: 2px 4px; border-radius: 5px; font-size: 11.5px; font-weight: 550; color: var(--text); }
+  .pm-list button { width: auto; padding: 2px 4px; border-radius: 5px; font-size: var(--size-tiny); font-weight: 550; color: var(--text); }
   .pm-list button.sel { background: var(--hl-bg); color: var(--hl); font-weight: 650; }
 
   body:not(.panel) #everyMenu { width: max-content; max-width: calc(100vw - 16px); padding: 12px 16px; border-radius: var(--r-surface); }
-  body:not(.panel) #everyMenu .pm-hours { flex-wrap: wrap; gap: 10px; min-height: 28px; font-size: 12px; }   /* too wide for a phone's menu: the times go under the words */
+  body:not(.panel) #everyMenu .pm-hours { flex-wrap: wrap; gap: 10px; min-height: 28px; font-size: var(--size-small); }   /* too wide for a phone's menu: the times go under the words */
   body:not(.panel) #everyMenu .pm-hours .switch { margin: 0 24px 0 0; }   /* the space before the times, so a wrapped line starts flush */
   body:not(.panel) #everyMenu .pm-hours .switch .track { transform: none; }
   body:not(.panel) #everyMenu .pm-times { gap: 8px; margin-left: 0; }
-  body:not(.panel) #everyMenu .pm input.pm-time { width: 58px; padding: 4px 0; border-radius: 7px; font-size: 13px; }
-  body:not(.panel) #everyMenu .pm-off { font-size: 12px; margin-top: 4px; }
+  body:not(.panel) #everyMenu .pm input.pm-time { width: 58px; padding: 4px 0; border-radius: 7px; font-size: var(--size-body); }
+  body:not(.panel) #everyMenu .pm-off { font-size: var(--size-small); margin-top: 4px; }
   body:not(.panel) #everyMenu .pm-sep { margin: 12px 0 6px; box-shadow: -16px 0 0 var(--line), 16px 0 0 var(--line); }
-  body:not(.panel) #everyMenu .pm-head { margin: 8px 0 4px; font-size: 12px; }
+  body:not(.panel) #everyMenu .pm-head { margin: 8px 0 4px; font-size: var(--size-small); }
   body:not(.panel) #everyMenu .pm-list > span[role=menu] { gap: 2px; margin-left: -8px; }
-  body:not(.panel) #everyMenu .pm-list button { padding: 4px 8px; border-radius: 6px; font-size: 13px; }
-  body:not(.panel) #everyMenu .pm-list .dur { margin-left: 8px; padding: 3px 8px; border-radius: 7px; font-size: 13px; }
-  body:not(.panel) #everyMenu .pm-list .dur u { font-size: 11.5px; }
+  body:not(.panel) #everyMenu .pm-list button { padding: 4px 8px; border-radius: 6px; font-size: var(--size-body); }
+  body:not(.panel) #everyMenu .pm-list .dur { margin-left: 8px; padding: 3px 8px; border-radius: 7px; font-size: var(--size-body); }
+  body:not(.panel) #everyMenu .pm-list .dur u { font-size: var(--size-tiny); }
   body:not(.panel) #everyMenu .pm-list .dur input { width: 18px; }
   body:not(.panel) #everyMenu .pm-list .dur input.dur-m { width: 22px; }
 }

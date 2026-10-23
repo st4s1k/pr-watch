@@ -6,7 +6,7 @@
   .sm-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
   .sm-list { border-right: 1px solid var(--hair); padding-bottom: 12px; min-width: 0; overflow-y: auto; }
   .sm-diagram { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .sm-dfold { align-self: flex-start; padding: 10px 16px 0; font-size: 13px; display: none; }
+  .sm-dfold { align-self: flex-start; padding: 10px 16px 0; font-size: var(--size-body); display: none; }
   .sm-dframe { flex: 1; min-height: 0; position: relative; overflow: hidden; }   /* the picture is scaled to this pane, never cropped */
   .smap svg { position: absolute; inset: 6px 16px; width: calc(100% - 32px); height: calc(100% - 12px); display: block;
     --surface: transparent; --fg: var(--text); --rule: color-mix(in srgb, var(--muted) 22%, transparent);
@@ -21,8 +21,8 @@
   .smap svg .b.mb-now.waits rect { fill: color-mix(in srgb, var(--amber) 18%, transparent); stroke: var(--amber); }
   .smap svg .b.mb-now.run rect { fill: color-mix(in srgb, var(--blue) 18%, transparent); stroke: var(--blue); }
   .smap svg .b.mb-now.merged rect { fill: color-mix(in srgb, var(--green) 18%, transparent); stroke: var(--green); }
-  .smap svg .sm-badge { font: 600 11.5px "Noto Sans", system-ui, sans-serif; fill: var(--green); }
-  .smap svg .sm-nowtag { font: 700 11.5px "Noto Sans", system-ui, sans-serif; fill: var(--amber); }
+  .smap svg .sm-badge { font: 600 var(--size-tiny) "Noto Sans", system-ui, sans-serif; fill: var(--green); }
+  .smap svg .sm-nowtag { font: 700 var(--size-tiny) "Noto Sans", system-ui, sans-serif; fill: var(--amber); }
   .smap svg .b.mb-now.run .sm-nowtag { fill: var(--blue); }
   .smap svg .b.mb-now.merged .sm-nowtag { fill: var(--green); }
   .smap svg .b[data-state] { cursor: default; }
@@ -32,7 +32,7 @@
   .smap svg .lbl { opacity: .3; }
   .smap svg .lbl.ml-d, .smap svg .lbl.ml-go { opacity: 1; }
 
-  .sm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 22px 14px; color: var(--muted); font-size: 12.5px; align-items: center;
+  .sm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 22px 14px; color: var(--muted); font-size: var(--size-small); align-items: center;
     border-top: 1px solid var(--hair); }
   .sm-legend > span { display: inline-flex; gap: 6px; align-items: center; }
   .sm-lok { color: var(--green); }

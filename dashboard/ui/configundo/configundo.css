@@ -5,5 +5,5 @@
   .undolist li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.4; }
   .undolist li:last-child { border-bottom: 0; }
   .undolist b { font-weight: 600; }
-  .undolist .ukey { margin-left: 4px; color: var(--muted); font-size: 11px; }
+  .undolist .ukey { margin-left: 4px; color: var(--muted); font-size: var(--size-tiny); }
 }

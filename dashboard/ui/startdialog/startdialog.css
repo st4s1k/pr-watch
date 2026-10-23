@@ -9,7 +9,7 @@
   .startopt.on { background: color-mix(in srgb, var(--text) 5%, transparent); }
   .startopt input { margin-top: 3px; }
   .startopt b { display: block; font-weight: 600; margin-bottom: 2px; color: var(--title); }
-  .startopt div { color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .startopt div { color: var(--muted); font-size: var(--size-title); line-height: 1.4; }
   .startdialog-frame { width: 560px; }                   /* the dialog's own width, as in the mockup */
   .startdialog-frame .dialog { position: static; display: flex; padding: 0; background: none; backdrop-filter: none; }
 }

@@ -7,7 +7,7 @@
   .tgchat { padding: 0 var(--pad) 4px; }
   .ticketchat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
   .tgchat-row { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 0; border: 0; background: none;
-    font: inherit; font-size: 13px; color: var(--muted); text-align: left; }
+    font: inherit; font-size: var(--size-body); color: var(--muted); text-align: left; }
   .tgchat-row:hover .tgchat-go { color: var(--text); }
   .tgchat-k { font-weight: 650; color: var(--title); white-space: nowrap; }
   .tgchat-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -15,5 +15,5 @@
   .tgchat-go { flex: none; color: var(--muted); }
   .tgchat-in.open { margin-bottom: 6px; }
   .tgchat-in .cht { margin-top: 2px; }
-  .tgchat-note { margin: 6px 0 0; font-size: 12.5px; color: var(--red); }
+  .tgchat-note { margin: 6px 0 0; font-size: var(--size-small); color: var(--red); }
 }

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sys
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
@@ -30,7 +30,7 @@ def check(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
     return found
 
 
-def keep(config: Dict[str, Any], key: str, found: Optional[Dict[str, str]]) -> None:
+def keep(config: Dict[str, Any], key: str, found: Optional[Mapping[str, Any]]) -> None:
     """The hold of the PR `key` ("web#77") kept, or cleared when `found` is None."""
     path = records.home(config, FILE)
     with locked(path):

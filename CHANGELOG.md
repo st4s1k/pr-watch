@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed two failing tests of the reviews contract
+
+- **Fixed** Nothing changes for you, only tests. `test_it_gives_these_names_each_function_typed` did not list the names
+  and constants the reviews API gained later. The lists now match.
+- **Fixed** `test_pyright_finds_no_fault_in_its_modules` failed on `usagehold.keep`, which took a narrower type than
+  it is given. It now accepts any mapping.
+
 ### Closed a failing test of the errors plugin's hook points
 
 - **Fixed** Nothing changes for you, only a test. `test_it_hooks_errors_check_routes_and_settings` failed on v1.235.2 because its list of hook points was out of date. Later commits updated the list, and it passes now.

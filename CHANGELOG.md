@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed two failing tests of the rebase line told to a ticket's session
+
+- **Fixed** Nothing changes for you, only tests. `test_a_push_tells_the_tickets_session_once_in_one_line_with_no_answer_asked` and `test_a_skip_tells_why_and_a_new_pair_is_told_again` failed since v1.205.1 because every message to a session now ends with a `(message <id>)` mark. The tests now read the line without the mark.
+
 ### A skill link into the old state folder is re-pointed to the copy
 
 - **Fixed** Background reviews start again when a skill link points to a folder that is gone. A link in

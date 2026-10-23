@@ -3984,6 +3984,8 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-23) a ticket with one PR is that PR's card (`ui/minecard/`): its title, the key's link, Built first on its
   step bar, the ticket's chat as a heading, Open terminal and Stop in its ⋯ menu; no "PRs" row, no Open in Jira on it
   (a story keeps its subtasks' cards, full width). Stop asks first.
+  Then (2026-10-23) a ticket with no PR yet keeps its full card, open by default, and folds like a PR card: a chevron
+  on its title row; folded, its title row and its state sentence. The maintainer: "allow folding but default unfolded".
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one

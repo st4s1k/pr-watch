@@ -1,6 +1,6 @@
 ---
 name: preview-before-visual-builds
-description: "For any look/colour/layout choice, render quick mockup screenshots and open them before a full build"
+description: "Every UI change, however small, gets a rendered mockup shown before it is queued (the maintainer, 2026-10-23: ALWAYS)"
 metadata:
   node_type: memory
   type: feedback

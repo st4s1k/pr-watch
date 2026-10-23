@@ -26,3 +26,7 @@ long do you think I'm planning into the future? please don't make such big plans
 **How to apply:** when queuing (my agents' briefs too): items about 10 lines, what you'll see plus the smallest build,
 no XL; tests only for PR Watch's pushes, merges, replies, state. Before proposing a process, a check or a guard, ask
 whether a pet project needs it. Related: [[decisions-not-memory]], [[settle-before-queue]], [[automate-repeats]].
+
+**The maintainer is the page's test (2026-10-23):** "I'm your headless chrome remember?". An item's Test line for a
+look says "none; the maintainer checks it in the app", never "the builder checks it in a shot". Mockups before
+queuing stay (they are the preview, not a test).

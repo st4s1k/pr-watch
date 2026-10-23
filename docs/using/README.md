@@ -37,9 +37,9 @@ card, one rounded surface. A story's subtasks are in its card, never under its r
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
 (*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its card has
 **On My PRs ›**, which opens the ticket's card on My PRs: the question, the plan with **Build it**, the steps and
-**Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**), **Jira comments** and **Open
+**Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**), **Comments** and **Open
 in Jira**. **Start** and **Resume** stay on My tickets. The card of a ticket without a session of PR Watch's has its
-subtasks, **Jira comments** and **Open in Jira**.
+subtasks, **Comments** and **Open in Jira**.
 A card whose ticket has a step kept has **Map ›** at the top right, and a subtask's detail has it too (`#my-tickets/<KEY>/map`
 opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
 with the list and a small picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
@@ -61,10 +61,12 @@ card shows each question under its key with its own box, and the row says *"You:
 the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
-The part **Jira comments · N**, closed at first, lists each comment you posted in Jira on the story or one of its
-subtasks, newest first: its time, the ticket's key, its first line and ↗ to the comment in Jira. A changed comment adds
-*"edited 17:31"*. With none, it says *"No comments posted yet."*; when Jira cannot be read, *"Can't read Jira
-comments: …"* and why. It reads Jira when the card opens and writes nothing there.
+The part **› Comments · N** is a spoiler, closed at first. Open, it shows everyone's comments on the story as a thread,
+newest last: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
+edit's day), and the text as Jira shows it, with lists, tables, code and links. A comment past 8 lines has **Show all**.
+Each subtask says *"· 2 comments"* on its line, and its detail has its own spoiler. With none, it says *"No comments
+yet."*; when Jira cannot be read, *"Can't read Jira comments: …"* and why. It reads Jira when the card opens and writes
+nothing there.
 Its buttons are **Stop**, **Open terminal** (on the Mac) and **Open in Jira**. Stop keeps the branch, the worktree
 and the plan for **Resume**, which then shows in Stop's place. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your

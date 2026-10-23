@@ -6,7 +6,9 @@
 // (a dot and the kind's colour) and who acts (its owner line's label and words; "Nothing left" once it is closed).
 // A click on a line opens its detail in place, the line and the detail one small surface: one sentence of where it
 // is, "PR #107 on My PRs ›" when it has a PR and "Map ›" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
-// subtask with a Jira move asked of you shows it open, with Move and Not now (onMove(subtask, yes)).
+// subtask with a Jira move asked of you shows it open, with Move and Not now (onMove(subtask, yes)). A line says
+// "· 2 comments" after its owner, and its detail ends with the subtask's own Comments spoiler (ui/jiracomments/);
+// comments: the one read of the story's card (jiraComments.useComments).
 // r: the story's row (bin/tickets/view.py's line: "subtasks", "onPrs", "card" with "merged"). A part of My tickets'
 // plugin: ui/tickettab/ fetches it with ui/ticketcard/ (dashboard/pages.py's LATER).
 const ticketSubs = (() => {
@@ -34,7 +36,8 @@ const ticketSubs = (() => {
   const asked = s => s.jira && s.jira.ask;              // a Jira move asked of you on this subtask: its line shows it open
   const moves = (s, busy, onMove) => asked(s) && html`<div class="s2act"><button class="small primary" disabled=${busy}
     onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy} onClick=${() => onMove(s, false)}>Not now</button></div>`;
-  const line = (s, shown, toggle, busy, onMove) => {
+  const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
+  const line = (s, shown, toggle, busy, onMove, got) => {
     const open = shown || !!asked(s);
     const who = asked(s) ? `You: ${s.jira.text}` : s.now ? owner(s.now) : closed(s) ? "Nothing left" : "";
     const one = html`<div class=${"s2" + (s.theirs ? " theirs" : "")} key=${s.key} data-key=${s.key} tabIndex="0" aria-expanded=${open ? "true" : "false"}
@@ -43,20 +46,20 @@ const ticketSubs = (() => {
       <a class="tkey" href=${s.url} target="_blank" rel="noopener">${s.key}<span class="tgo"> ↗</span></a>
       <span class="s2t" title=${s.title}>${s.title}</span>
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
-      <span class="s2nx" title=${who}>${who}</span>
+      <span class="s2nx" title=${who}>${who}${comments(got, s.key)}</span>
     </div>`;
     return open ? html`<div class="s2one" key=${s.key}>${one}<div class="s2d"><p>${asked(s) ? s.jira.text : sentence(s)}</p>${s.jira && s.jira.failed && html`<p>${s.jira.text}</p>`}${
-      moves(s, busy, onMove)}${prLink(s)}${s.map && stateMap.link(s.key)}</div></div>`
+      moves(s, busy, onMove)}${prLink(s)}${s.map && stateMap.link(s.key)}<div class="subspoil"><${jiraComments.Spoiler} got=${got} k=${s.key} small/></div></div></div>`
       : one;
   };
 
-  function Part({r, busy = false, onMove = () => {}}) {
+  function Part({r, busy = false, onMove = () => {}, comments: got = null}) {
     const [, redraw] = useState(0);
     const toggle = key => () => { expanded.has(key) ? expanded.delete(key) : expanded.add(key); redraw(n => n + 1); };
     const subs = r.subtasks, merged = (r.card || {}).merged || 0;
     return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}</b>
       <div class="s2head">${counts(subs, merged)}${r.onPrs && html` · <a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}</div>
-      ${subs.map(s => line(s, expanded.has(s.key), toggle(s.key), busy, onMove))}
+      ${subs.map(s => line(s, expanded.has(s.key), toggle(s.key), busy, onMove, got))}
     </div>`;
   }
 

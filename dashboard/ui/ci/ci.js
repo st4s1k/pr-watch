@@ -1,7 +1,7 @@
 // ---------- CI on My PRs: a card's failing checks (bin/cards/minechecks.py; others' cards: the page's check pills) ----------
-// The card says how the checks stand in Ready's Checks row (ui/mineready/) and, while GitHub blocks the merge, what
+// The card says how the checks stand in the Not ready fold (ui/readyfold/) and, while GitHub blocks the merge, what
 // never ran in Merge's line (ui/mergeline/); a required one that runs: ui/cirunning/. Each
-// failing check is a row of the Open part (ui/mineopen/), opened to one(): "test failed · required · 19:42", the
+// failing check is a row of the Not ready fold (ui/readyfold/, ui/mineopen/), opened to one(): "test failed · required · 19:42", the
 // name opening the check's Details on GitHub; a GitHub Actions one ends with Re-run (dashboard/checkrerun.py: its run's
 // failed jobs again, on the PR's head), then "re-running · started 01:20" until the check reports.
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a

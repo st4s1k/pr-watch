@@ -209,6 +209,15 @@ class WhatYouDo(unittest.TestCase):
                   "acs": [{"ac": "9", "verdict": "partly"}]}
         self.assertEqual(alone(record=record)[0], "gap")
 
+    def test_a_gap_names_its_criterion(self):
+        """The card's fold drops a gap when a finding names the same criterion (card-redesign.md, part 3)."""
+        record = {"head": "aa8e194", "findings": [], "acs": [{"ac": "9", "verdict": "partly"}]}
+        self.assertEqual([one["ac"] for one in of(None, record)["missing"]], ["9"])
+        record = {"head": "aa8e194", "findings": [{"id": "f1", "ac": "9", "file": "a", "mark": "done"}],
+                  "acs": [{"ac": "9", "verdict": "partly"}]}
+        found = of(None, record)["missing"]
+        self.assertEqual([(one["kind"], one["ac"]) for one in found], [("fixed", "9")])
+
     def test_every_point_of_yours_says_what_you_do(self):
         ci = {"state": "red", "failing": [{"name": "test", "required": True}], "runningChecks": []}
         record = {"findings": [{"id": "f1"}, {"id": "f2", "ac": "9"}], "acs": [{"ac": "9", "verdict": "partly"}]}

@@ -1,7 +1,7 @@
 // ---------- My PRs: the items of an opened card, one shape for every kind ----------
 // The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
-// structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Open part
-// lists (ui/mineopen/), whoever owns it (ui/mineowners/), each in one shape whatever its kind: {kind, id (its owner's
+// structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Not ready fold
+// lists (ui/readyfold/, ui/mineopen/), whoever owns it (ui/mineowners/), each in one shape whatever its kind: {kind, id (its owner's
 // key in pr.thread.owners), ref (what its caret's label calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
 // check, check-soft, conflict), severity, who, name (its GitHub name) and words (a comment's: the row shows "lena: words"), title (part 4: a finding's own, at most 8 words, pr-review writes one, else
 // its problem's first sentence; a comment's first line; a check's name and the failing test its pass named, as "build

@@ -1,6 +1,6 @@
 /* An opened My PRs card's parts (ui/mineparts/mineparts.js), C2's values (mockups/cardparts, extra.css: .k-parts,
    .k-g2, .k-fold, .k-sum2): each part a block, its name a small muted heading over it (no label column: spec
-   card-redesign.md, round 8), 8 px over and under it, no line; Open (.wide) spans the card under no name. The Review row
+   card-redesign.md, round 8), 8 px over and under it, no line. The Review row
    (round 10): "Review", the count that opens the review in blue, What it did › at the right. Flat selectors: the app's
    lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
@@ -10,8 +10,6 @@
   .mpbody { min-width: 0; font-size: var(--size-title); }
   .mpart > .mpbody > * { margin-top: 0; margin-bottom: 0; }
   .mpart > .mpbody > * + * { margin-top: 6px; }
-  .mpbody .mergeline { font-size: inherit; }            /* Merge's words, muted (ui/mergeline/) */
-  .mpbody .onecommit { font-size: inherit; }
   .rvline { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
   .rvline b, .mpbody .csdone .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
   .mreview { padding: 8px 0; }

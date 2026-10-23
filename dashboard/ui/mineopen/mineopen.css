@@ -1,21 +1,10 @@
-/* My PRs' Open and Settled parts (ui/mineopen/mineopen.js). Accepted values: mockups/mycard-rival, extra.css: .rv-group,
-   .rv-gh, .rv-item (specs/mycard-owners-accepted.png), and mockups/full-card, extra.css: .fc-h, .sf-row, .sf-sec,
-   .sf-fold (specs/mycard-full-accepted.png). A long title is cut to one line with "…". The opener is the one caret of
+/* My PRs' item rows and Settled fold (ui/mineopen/mineopen.js). Accepted values: mockups/mycard-rival, extra.css: .rv-item
+   (specs/mycard-owners-accepted.png), and mockups/full-card, extra.css: .fc-h, .sf-row, .sf-sec, .sf-fold
+   (specs/mycard-full-accepted.png). A long title is cut to one line with "…". The opener is the one caret of
    every fold (ui/caret/), in blue. Below 560 px the state goes under the title, but a settled row stays one line
    (spec card-redesign.md, round 11). Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
-  .mogroup { padding-left: 10px; border-left: 2px solid var(--line); }
-  .mpart > .mpbody > .mogroup { margin-bottom: 10px; }
-  .mogroup.red { border-left-color: color-mix(in srgb, var(--red) 70%, transparent); }
-  .mogroup.amber { border-left-color: color-mix(in srgb, var(--amber) 70%, transparent); }
-  .mogroup.blue { border-left-color: color-mix(in srgb, var(--blue) 70%, transparent); }
-  .mogh { font-size: var(--size-body); margin: 0 0 3px; overflow-wrap: anywhere; }
-  .mogfacts { color: var(--muted); font-weight: 400; }
-  .mogroup > .mofold { margin: 0 0 3px; font-size: var(--size-small); }   /* the others on the ticket */
-
-  .mohead, .mosec { color: var(--muted); font-size: var(--size-small); }
-  .mohead { margin: 0 0 6px; font-size: var(--size-small); font-weight: 600; }
-  .mosec { margin: 10px 0 2px; }
+  .mosec { margin: 10px 0 2px; color: var(--muted); font-size: var(--size-small); }
   .morow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 18px; gap: 8px; align-items: start;
     padding: 4px 0; font-size: var(--size-body); line-height: 18px; }   /* each part on the title's first line (part 4) */
   .momk { width: 9px; height: 9px; margin-top: 4.5px; }   /* centred on an 18px line */

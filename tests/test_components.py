@@ -4294,6 +4294,26 @@ class Components(ReadOnly):
         self.assertEqual(got, ["Open · nothing that blocks", ["momk check-soft"] * 2, ["not required"] * 2, True, False, 0])
         self.assertEqual(page.errors(), [])
 
+    def test_a_pr_with_only_others_left_to_act_says_ready_for_review_not_not_ready(self):
+        """Item: "A PR with only others left to act says "Ready for review", not "Not ready"". An approval alone, and
+        an approval with checks running, say "Ready for review" (blue); any row of yours or PR Watch's stays "Not ready"."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        got = page.js("""(() => {
+            const pr = (approval, missing) => ({repo: 'api', number: 7, current: true, thread: null, ci: {state: 'green', passed: 1},
+              review: {findings: []}, ready: {ready: false, approval, missing}});
+            const run = {point: 6, kind: 'running', say: 'lint running \u00b7 GitHub', owner: 'GitHub'};
+            const find = {point: 1, kind: 'gap', say: 'Not reviewed \u00b7 you', owner: 'you'};
+            const view = {when: () => '12:00', seconds: () => 60, span: () => '1 min', local: true};
+            const line = p => { const d = document.createElement('div'); d.innerHTML = readyFold.closed(p, view);
+              return [d.textContent, d.querySelector('.rfreview') ? 'review' : d.querySelector('.rfno') ? 'not' : '']; };
+            return [line(pr(false, [])), line(pr(false, [run])), line(pr(false, [find])), line(pr(true, []))]; })()""")
+        self.assertEqual(got, [
+            ["Ready for review \u00b7 waits for a teammate's approval", "review"],
+            ["Ready for review \u00b7 waits for checks and a teammate's approval", "review"],
+            ["Not ready \u00b7 2 left before merge", "not"],
+            ["Ready to merge \u00b7 all clear", ""]])
+        self.assertEqual(page.errors(), [])
+
     def test_the_steps_line_is_green_between_done_steps(self):
         """Item: "A My PRs card opens in four calm parts". The strip joins its steps by a line: solid green after a
         done step, dashed after one that is not. Push says which commit it pushed: "pushed 4a1b2c3"."""

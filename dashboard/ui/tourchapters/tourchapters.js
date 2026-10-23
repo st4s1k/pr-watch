@@ -251,7 +251,7 @@ const TOUR = (() => {
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Green is done; a breathing dot is at work, a still one waits.",
         example: opened},
       {at: `${openCard} .mmap`, title: "Where it is.", text: "Map shows each state this PR passed, where it waits, and what comes next.", example: opened},
-      {at: `${openCard} > .rfold > summary`, title: "Not ready.", text: "What is left before merge. Who acts is on the right.", example: opened},
+      {at: `${openCard} > .rfold > summary`, title: "Not ready.", text: "What is left; with only an approval left, Ready for review.", example: opened},
       {at: `${openCard} .rfgreen`, title: "All clear.", text: "Everything green, named once.", example: opened},
       {at: `${openCard} .rfsoft > summary`, title: "Optional checks.", text: "Checks not required that failed. They never block a merge.", example: opened},
       {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file.", example: opened},

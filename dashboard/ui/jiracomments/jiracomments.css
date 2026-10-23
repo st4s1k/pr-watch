@@ -1,27 +1,28 @@
-/* The Jira comments part of a story's opened card (ui/jiracomments/jiracomments.js): a <details> with the shared caret,
-   a row per comment on one line (time and key, first line cut with …, ↗), 12 rows high then it scrolls. Narrow, as on a
-   phone, My tickets' band (a container, as ui/ticketcard/ticketcard.css) stacks a row: time and key and ↗ on one line,
-   the first line under it. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* The Comments spoiler of a ticket's card (ui/jiracomments/jiracomments.js): a "› Comments · N" button, and open a thread
+   of comments (ui/jiracomment/) on the card's one surface, the top fading out as it scrolls. Values from
+   mockups/ticket-redesign (A4), on the tokens. Narrow, as on a phone, My tickets' band (a container, as
+   ui/ticketcard/ticketcard.css) gets a taller thread. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
+   before Safari 16.5 */
 @layer components {
-  .tpart.jcpart { display: block; --jc-row: 28px; }     /* the card's parts are a grid: this one is a fold */
-  .jcpart > summary > b { color: var(--muted); font-weight: 600; font-size: var(--size-small); }
-  .jcbody { min-width: 0; margin-top: 4px; }
+  .tpart.spoilpart { margin-top: 10px; }
+  .spoil { display: flex; align-items: center; gap: 4px; width: 100%; margin: 0 -8px; padding: 6px 8px; box-sizing: content-box;
+    border: 0; border-radius: 8px; background: none; color: var(--text); font-family: var(--font-text); font-size: var(--size-body);
+    font-weight: 600; line-height: 1.3; text-align: left; }
+  .spoil .n { color: var(--muted); font-weight: 500; }
+  .spoil .fcaret { color: var(--muted); }
+  .spoil:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .spoil:hover .fcaret { color: var(--text); }
+  .spoil:active { transform: none; }
   .jcwait, .jcnone, .jcfail { margin: 0; padding: 4px 0; font-size: var(--size-small); }
   .jcwait, .jcnone { color: var(--muted); }
   .jcfail { color: var(--red); font-weight: 600; }
-  .jcrows { max-height: calc(12 * var(--jc-row)); overflow-y: auto; }
-  .jcrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-    box-sizing: border-box; height: var(--jc-row); border-top: 1px solid var(--line); }
-  .jcrow:first-child { border-top: 0; }
-  .jcmeta { color: var(--muted); font-size: var(--size-small); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .jcline { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .jcgo { color: var(--blue); font-size: var(--size-small); text-decoration: none; }
+  .subspoil { margin-top: 6px; }
+  .subspoil .spoil { font-size: var(--size-small); }
+  .subspoil .thread { max-height: 340px; }
+  .thread { margin-top: 8px; max-height: 470px; overflow-y: auto; padding-right: 10px; position: relative;
+    -webkit-mask: linear-gradient(to bottom, transparent 0, black 36px); mask: linear-gradient(to bottom, transparent 0, black 36px); }
   @container (max-width: 760px) {
-    .tpart.jcpart { --jc-row: 52px; }
-    .jcrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 2px 12px; align-content: center; }
-    .jcmeta { grid-column: 1; grid-row: 1; }
-    .jcgo { grid-column: 2; grid-row: 1; }
-    .jcline { grid-column: 1 / -1; grid-row: 2; }
+    .thread { max-height: 560px; }
   }
   .jiracomments-frame { max-width: 640px; padding: var(--space-s); container-type: inline-size; }   /* the gallery's frame, a container as the band is */
   .jiracomments-frame.narrow { max-width: 360px; }

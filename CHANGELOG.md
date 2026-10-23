@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets is calmer, part 2: comments as a thread
+
+- **Added** A ticket's card has `› Comments · 4` in place of `Jira comments · 4`. Click it to read everyone's
+  comments as a thread, newest last. The time links to the comment in Jira, and a long comment has `Show all`.
+- **Changed** The thread shows each comment as Jira shows it, with lists, tables, code and links. It lists
+  other people's comments too, not only yours.
+- **Added** Each subtask line says `· 2 comments`, and its detail has its own `Comments` spoiler.
+
 ### Fixed a failing test of the broken config page
 
 - **Fixed** Nothing changes for you, only a test. `test_the_server_starts_and_the_page_says_what_is_wrong` failed since v1.245.0

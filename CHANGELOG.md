@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed five tests of the review sessions
+
+- **Fixed** Nothing changes for you, only tests and one line of the `pr-review` skill. Five tests in `test_sessions`
+  failed since v1.236.4.
+- **Fixed** Three tests assumed web is read after api's look. Repos are now read side by side, so they hold web's reads
+  until the pass has started or is queued.
+- **Fixed** `test_a_private_pass_may_list_its_record_folder` read only the first `--add-dir`. It now looks at all of them,
+  as the project folder comes first.
+- **Fixed** The skill's `[<earlier comments, one line>]` is now `[<earlier-comments>]`, so a step with a placeholder
+  is one plain command again.
+
 ### Plugins can offer hook points of their own and name the plugins they need
 - **Changed** Nothing changes for you. A plugin's `api.py` can now offer hook points of its own (`POINTS`, named
   `<plugin>.<x>`) and name the plugins it needs (`NEEDS`). The host takes the points when it plugs the plugin, plugs

@@ -1,4 +1,4 @@
-- [Preview before visual builds](preview-before-visual-builds.md) — render quick mockups and open them before building a look change
+- [Preview before visual builds](preview-before-visual-builds.md) — every UI change, however small, gets a rendered mockup before it is queued (ALWAYS, 2026-10-23)
 - [Autonomous queue work](autonomous-queue-work.md) — when told to do the queue, keep going without stopping to ask
 - [Machine load limits](machine-load-limits.md) — four builds at once (feature, bug, tests, tools runner; the tests runner one test file, load guard 20) and one full suite; suites and module runs TEST_JOBS=4
 - [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
@@ -20,7 +20,7 @@
 - [Devboard scope](devboard-scope.md) — the dev board shows only the development pipeline: no PR Watch app sessions, no service work; one board only, the pane
 - [Tools move into the repo](tools-local-only.md) — pr-watch-tools becomes pr-watch/dev with its full history (2026-10-13); app never ships dev/
 - [Tests job](test-later-mode.md) — items ship after a parse check; a tests job runs the full suite on each release and queues failures as bug items
-- [Settle before queue](settle-before-queue.md) — show a mockup or 3-line 'what you'll see' and queue only after a yes; never stop a build for wording
+- [Settle before queue](settle-before-queue.md) — UI change: a picture first, always; behaviour: 3 lines; queue only after a yes; never stop a build for wording
 - [Rules model settled](rules-model-settled.md) — most specific wins, higher wins; switches are the lowest rule of their kind (2026-10-08); four review answers
 - [Board depends one way](board-depends-one-way.md) — PR Watch never depends on the dev board; the board uses pr-watch-ctl.sh, whose commands stay general
 - [Plugin architecture](plugin-architecture.md) — core + hook points + features as plugins; move-outs queued; long run: PR Watch Python, dev side TypeScript
@@ -86,3 +86,4 @@
 - [Design tokens](design-tokens.md) — shared tokens/variables for type, colour, spacing; no per-component sizes or greys
 - [Decisions, not memory](decisions-not-memory.md) — a decision goes into DECISIONS.md the same day; new work follows it at once, never old way then rewrite
 - [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts; release per main/bugs item, tests never gate it
+- [Check agent claims](check-agent-claims.md) — open the picture or log before relaying an agent's claim about it

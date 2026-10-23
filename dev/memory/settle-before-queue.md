@@ -1,6 +1,6 @@
 ---
 name: settle-before-queue
-description: "before queuing anything visible or behavioural, show a mockup or a three-line \"what you'll see\" and queue it only after the maintainer's yes"
+description: "every UI change gets a rendered preview before it is queued, no exceptions; behaviour with nothing visible gets three lines; queue only after the maintainer's yes"
 metadata:
   node_type: memory
   type: feedback
@@ -18,5 +18,9 @@ evening (Connect three times, then "Fix" becoming a per-PR toggle), each 6–30 
 were queued on my first reading of a request.
 
 **How to apply:** the mockup or the three lines go in the reply that proposes the item; the inbox file is written in
-the next turn, after the answer. Small fixes with no choice in them (a typo, a clipped row) need no step. See
+the next turn, after the answer. Small behaviour fixes with no choice in them need no step; a UI change always does.
+
+**UI changes: always a picture (2026-10-23):** "when I ask for UI changes I ALWAYS want to preview the changes before
+queueing them". Three lines in words are not enough for anything that changes the look, however small (a gap, a
+mark's size): render the mockup, look at it, show it, queue on the yes. See
 [[preview-before-visual-builds]], [[usage-conservative]].

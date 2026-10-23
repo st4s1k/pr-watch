@@ -25,7 +25,7 @@ export const isLook = (name: string) => name.startsWith(LOOKS) && name.endsWith(
 // What ship-docs says when the item names a mockup, shows a part and the build has no side-by-side picture
 // (<pictures>: the build's), else null. <wt>: the build folder, <tools>: the tools root, both named in it
 export function lookRefusal(item: string, pictures: string[], wt: string, tools: string): string | null {
-  const named = [...new Set(item.match(MOCKUP) ?? [])].sort()
+  const named = [...new Set(item.match(MOCKUP) ?? [])].sort((a, b) => Number(a > b) - Number(a < b))
   if (!named.length || SHOWS_NOTHING.test(item)) return null   // no mockup, or nothing built to put next to it
   const fields: Record<string, string> = { named: named.join(', '), wt, TOOLS: tools }
   return pictures.length ? null : RULES.replace(/\{(named|wt|TOOLS)\}/g, (_, k: string) => fields[k]!)

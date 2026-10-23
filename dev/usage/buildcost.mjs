@@ -45,7 +45,7 @@ export function buildCosts(tools, project, since = '20261006') {
       subs = [...subs, ...osubs]
       sr = [...sr, ...osubs.flatMap(repliesOf)]
     }
-    const times = [...r, ...sr].map(([t]) => t).sort()
+    const times = [...r, ...sr].map(([t]) => t).sort((a, b) => Number(a > b) - Number(a < b))
     const [t0, t1] = [parse(times[0]), parse(times.at(-1))]
     let ans
     try {

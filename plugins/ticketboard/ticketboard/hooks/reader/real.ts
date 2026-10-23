@@ -149,7 +149,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
     },
     async siblings(r) {
       const parent = dirname(r)
-      return ((await io.list(parent)) || []).filter((e) => e.dir).map((e) => join(parent, e.name)).sort()
+      return ((await io.list(parent)) || []).filter((e) => e.dir).map((e) => join(parent, e.name)).sort((a, b) => Number(a > b) - Number(a < b))
     },
     // Branch names carrying one of `keys`, from the repo's .git folder (its refs and packed-refs): no git process, so
     // every repo of the workspace can be asked on each read
@@ -158,7 +158,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
       const names = [...((await loose(dirname(repo))).get(repo) || [])]
       const packed = (await io.read(join(repo, '.git/packed-refs'))) || ''
       names.push(...[...packed.matchAll(/^\w+ refs\/(?:heads|remotes\/origin)\/(\S+)$/gm)].map((m) => m[1]!))
-      return [...new Set(names.filter((n) => n !== 'HEAD' && keyOf(n, keys)))].sort()
+      return [...new Set(names.filter((n) => n !== 'HEAD' && keyOf(n, keys)))].sort((a, b) => Number(a > b) - Number(a < b))
     },
     gitInfo(cwd) {
       if (!folders.has(cwd)) {

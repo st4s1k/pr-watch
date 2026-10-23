@@ -29,7 +29,7 @@ export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promi
     return [site, 'Basic ' + btoa(values['JIRA_EMAIL'] + ':' + values['JIRA_TOKEN'])]
   })())
   const jira = async <T>(path: string, params: Record<string, string | number>): Promise<T> => {
-    const value = await cached<T>(JSON.stringify(['jira', path, Object.entries(params).sort()]), JIRA_CACHE_S, async () => {
+    const value = await cached<T>(JSON.stringify(['jira', path, Object.entries(params).sort(([a], [b]) => Number(a > b) - Number(a < b))]), JIRA_CACHE_S, async () => {
       const [site, auth] = await jiraLogin()
       const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
       try {
@@ -50,7 +50,7 @@ export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promi
       if (!keys.length) return []
       const account = await me()
       const found = await jira<{ issues?: Record<string, any>[] }>('/rest/api/3/search/jql', {
-        jql: 'key in (' + [...keys].sort().join(',') + ')', fields: 'summary,issuetype,status,assignee,updated,issuelinks', maxResults: keys.length })
+        jql: 'key in (' + [...keys].sort((a, b) => Number(a > b) - Number(a < b)).join(',') + ')', fields: 'summary,issuetype,status,assignee,updated,issuelinks', maxResults: keys.length })
       return (found.issues || []).map((i) => {
         const f = i.fields || {}
         const links: string[] = []

@@ -145,7 +145,7 @@ export async function laneRunner(io: Io, lines: string[], table: Proc[], tree: S
 
 // The titles of a folder's *.item files, in name order
 export async function inbox(io: Io, folder: string) {
-  const names = (await io.list(folder)).filter((e) => e.name.endsWith('.item') && !e.name.startsWith('.')).map((e) => e.name).sort()
+  const names = (await io.list(folder)).filter((e) => e.name.endsWith('.item') && !e.name.startsWith('.')).map((e) => e.name).sort((a, b) => Number(a > b) - Number(a < b))
   const titles: string[] = []
   for (const name of names) titles.push(((await io.read(folder + '/' + name)) ?? '').split('**')[1] ?? '')
   return titles

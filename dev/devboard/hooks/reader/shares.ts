@@ -112,7 +112,7 @@ export async function shares(io: Io, f: Files): Promise<{ shares: Shares | null;
   const before = JSON.stringify(store)
   const from = fileStamp(new Date(store.start - BEFORE_MS))
   const names = (await io.list(f.answers)).map((e) => e.name)
-    .filter((n) => n.endsWith('.txt.sid') && !n.startsWith('.')).map((n) => n.slice(0, -4)).filter((n) => n >= from).sort()
+    .filter((n) => n.endsWith('.txt.sid') && !n.startsWith('.')).map((n) => n.slice(0, -4)).filter((n) => n >= from).sort((a, b) => Number(a > b) - Number(a < b))
   await addNames(io, f, store, names)
   const alive = new Set((await ps(io)).map((p) => p.pid))
   const left = { parts: PARTS }

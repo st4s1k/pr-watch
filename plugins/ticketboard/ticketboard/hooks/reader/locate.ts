@@ -63,7 +63,7 @@ export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot
   const workText = (await facts.read(workPath)) || ''
   const work = workText ? parseWork(workText) : null
   const xmls = new Map<string, Xml>()
-  for (const f of [...(tickets.files.get(folder) || [])].filter((n) => n.endsWith('.xml')).sort()) {
+  for (const f of [...(tickets.files.get(folder) || [])].filter((n) => n.endsWith('.xml')).sort((a, b) => Number(a > b) - Number(a < b))) {
     const x = readXml(await facts.read(join(folder, f)))
     if (x && x.key) xmls.set(x.key, x)
   }

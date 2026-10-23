@@ -22,7 +22,7 @@ export async function costs(io: Io, log: string[], repo: string): Promise<Costs>
     if (m) made.push([m[1]!, m[2]!, Number(m[3]), m[1] === 'fix' ? failed : null])
   }
   made = made.slice(-60)
-  const shas = [...new Set([...made.map(([, sha]) => sha), ...made.map(([, , , f]) => f).filter((f): f is string => !!f)])].sort()
+  const shas = [...new Set([...made.map(([, sha]) => sha), ...made.map(([, , , f]) => f).filter((f): f is string => !!f)])].sort((a, b) => Number(a > b) - Number(a < b))
   const subjects = new Map<string, string>()
   if (shas.length) {
     const shown = (await io.run(['git', '-C', repo, 'show', '-s', '--format=%h%x09%H%x09%s', ...shas], 20000)).out

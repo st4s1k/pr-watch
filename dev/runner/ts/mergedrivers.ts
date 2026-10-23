@@ -18,7 +18,7 @@ export function pythonJson(v: Json | undefined, indent: number, level = 0): stri
   const pad = '\n' + ' '.repeat(indent * (level + 1))
   const end = '\n' + ' '.repeat(indent * level)
   if (Array.isArray(v)) return v.length ? '[' + pad + v.map((x) => pythonJson(x, indent, level + 1)).join(',' + pad) + end + ']' : '[]'
-  const keys = Object.keys(v).sort()
+  const keys = Object.keys(v).sort((a, b) => Number(a > b) - Number(a < b))
   return keys.length ? '{' + pad + keys.map((k) => ascii(k) + ': ' + pythonJson(v[k], indent, level + 1)).join(',' + pad) + end + '}'
     : '{}'
 }
@@ -34,7 +34,7 @@ export function ratchetMerge(b: Json | undefined, o: Json | undefined, t: Json |
   if (isDict(o) || isDict(t)) {
     const [bd, od, td] = [b, o, t].map((x) => (isDict(x) ? x : {})) as [Dict, Dict, Dict]
     const out: Dict = {}
-    for (const k of [...new Set([...Object.keys(od), ...Object.keys(td)])].sort()) {
+    for (const k of [...new Set([...Object.keys(od), ...Object.keys(td)])].sort((a, b) => Number(a > b) - Number(a < b))) {
       if (!has(td, k) && has(bd, k) && same(od[k], bd[k])) continue   // theirs removed it, ours left it as it was
       if (!has(od, k) && has(bd, k) && same(td[k], bd[k])) continue
       const merged = has(od, k) && has(td, k) ? ratchetMerge(bd[k], od[k], td[k]) : has(od, k) ? od[k] : td[k]

@@ -133,7 +133,7 @@ function blocker(secs: [string, string[]][]): Work['blocker'] {
     const on = /\(blocked\s+(on [^)]+)\)/i.exec(name)
     if (k && on) why[k] = plain(on[1]!)
   }
-  return Object.keys(why).length ? { keys: Object.keys(why).sort(), why, said } : null
+  return Object.keys(why).length ? { keys: Object.keys(why).sort((a, b) => Number(a > b) - Number(a < b)), why, said } : null
 }
 
 export function parseWork(text: string): Work {

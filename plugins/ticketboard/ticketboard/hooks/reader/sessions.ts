@@ -52,7 +52,7 @@ export function told<T extends { name: string; cwd?: string; started?: number }>
 // own name and id, and how many sessions of closed terminals were left out (stuck exiting: the card says so).
 export async function listSessions(facts: Facts, state: string, storyRepos: Set<string>): Promise<[Session[], Me, number]> {
   const dir = await facts.sessionsDir()
-  const files = ((await facts.list(dir)) || []).filter((e) => !e.dir && e.name.endsWith('.json')).map((e) => e.name).sort()
+  const files = ((await facts.list(dir)) || []).filter((e) => !e.dir && e.name.endsWith('.json')).map((e) => e.name).sort((a, b) => Number(a > b) - Number(a < b))
   const ownPid = await facts.ownPid()
   const now = await facts.nowMs()
   let me: Me = null
@@ -158,7 +158,7 @@ const SLACK = /https:\/\/[\w.-]+\.slack\.com\/archives\/[A-Z0-9]+\/p\d+(?:\?[^\s
 export async function slackLinks(facts: Facts, folder: string): Promise<SlackLink[]> {
   const out: SlackLink[] = []
   const seen = new Set<string>()
-  const files = ((await facts.list(folder)) || []).map((e) => e.name).filter((f) => f === 'WORK.md' || /^(SLACK|JIRA)-.*\.md$/.test(f)).sort()
+  const files = ((await facts.list(folder)) || []).map((e) => e.name).filter((f) => f === 'WORK.md' || /^(SLACK|JIRA)-.*\.md$/.test(f)).sort((a, b) => Number(a > b) - Number(a < b))
   for (const f of files) {
     const text = await facts.read(join(folder, f))
     for (const line of (text || '').split(/\r?\n/)) {

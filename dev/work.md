@@ -1275,3 +1275,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   check, its red marker and its "release waits" lines are gone. The board's In flight shows "with the next release" and
   no time for a tests-runner item (board 1.59.2, reloads by itself); the runners take the rest at their restart. Not
   done: the ship lock's note naming the replayed sha.
+- **A build that says it cannot reproduce a bug here, because the engine it needs is not on the runner, parks at once,
+  with no Opus retry.** *(S · bug)* 4255b28: A bug build that ends "FAILED <title> · cannot check here: <why>" gets no
+  second session on Opus. The bug lane parks the item at once with the why, under Waiting for the maintainer, and goes
+  on with the next item. The build prompt names this ending. Live at the runners' restart.

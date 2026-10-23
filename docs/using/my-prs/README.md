@@ -45,6 +45,7 @@ or title names.
 
 A ticket whose PR Watch session runs and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
 card; with a story's PRs, the title line, each subtask's line and its PRs' cards under them, full width, no **PRs** label.
+Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards.
 
 ![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows Plan and the buttons](my-prs-tickets.png)
 

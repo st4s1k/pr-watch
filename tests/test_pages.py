@@ -189,6 +189,23 @@ class Colours(unittest.TestCase):
                 with self.subTest(theme=name, pair=f"--focus on {background}"):
                     self.assertGreaterEqual(contrast(tokens["--focus"], tokens[background]), 3)
 
+    def test_a_ticket_cards_wash_keeps_its_text_readable_at_its_strongest_spot(self):
+        """--surface-ticket's first stop (a hue mixed into --panel) is where the card is darkest: the title, text,
+        muted text, links and owner words (--blue 62 % into --text) must keep 4.5:1 there."""
+        def mixed(one, two, share):
+            return "#%02x%02x%02x" % tuple(round(a * share + b * (1 - share)) for a, b in zip(rgb(one), rgb(two)))
+        for name, tokens in themes().items():
+            hue, share = re.search(r"color-mix\(in srgb, var\((--[a-z-]+)\) ([\d.]+)%, var\(--panel\)\)",
+                                   tokens["--surface-ticket"]).groups()
+            stop = mixed(tokens[hue], tokens["--panel"], float(share) / 100)
+            title = tokens.get("--title", "")          # a mix in the shared block reads as --text
+            title = title if re.fullmatch(r"#[0-9a-fA-F]{6}", title) else tokens["--text"]
+            for word, colour in (("--title", title), ("--text", tokens["--text"]), ("--muted", tokens["--muted"]),
+                                 ("--blue", tokens["--blue"]),
+                                 ("owner", mixed(tokens["--blue"], tokens["--text"], .62))):
+                with self.subTest(theme=name, pair=f"{word} on the wash"):
+                    self.assertGreaterEqual(contrast(colour, stop), 4.5)
+
     def test_every_theme_has_its_family_icon_and_swatch(self):
         """Every theme belongs to a family and has a mode; a family with Light and Dark has Auto too, one with one
         mode has no Auto. The header's button shows the mode's icon (sun, moon, half moon), the pickers its swatch."""

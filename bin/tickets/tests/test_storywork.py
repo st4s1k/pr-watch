@@ -179,5 +179,19 @@ class StoryRow(Setup):
         self.assertEqual(self.acts.messages, [])
 
 
+class KeptStep(unittest.TestCase):
+
+    def test_a_story_says_the_step_the_check_kept_not_the_newest_session_word(self):
+        kept = storywork.kept_step
+        steps = {"ABC-11": {"state": "pr", "at": "2026-10-09T10:00:00Z"}, "ABC-12": {"state": "left", "at": "2026-10-09T12:00:00Z"},
+                 "ABC-13": {"state": "build", "at": "2026-10-09T11:00:00Z"}}
+        tickets = ["ABC-1", "ABC-11", "ABC-12", "ABC-13"]
+        story = {"key": "ABC-1"}
+        self.assertEqual(kept("ABC-1", story, tickets, steps), ("ABC-13", "build"), "the newest working one, not a left one")
+        self.assertEqual(kept("ABC-1", story, tickets, dict(steps, **{"ABC-1": {"state": "done"}})), ("ABC-1", "done"))
+        self.assertIsNone(kept("ABC-1", {"key": "ABC-11"}, tickets, steps), "a session on a subtask says its own")
+        self.assertIsNone(kept("ABC-1", story, tickets, {}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ session got the word, "resumed" when a session that had ended was started again 
 the number of the PR it was given up on, "closed" when that PR closed without a merge}}.
 owe() adds each ticket at step "pr"; follow() looks for its merge, whatever the switch (Jira moves follow it), tells the
 story's session once ("merged-<KEY>"), or starts again, once, the session that ended on that ticket (the next check
-tells it); the session's `step <KEY> done` drops the entry (its merge stays in merges.json: merges()). mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
+tells it); the session's `step <KEY> done` drops the entry (its merge or PR stays in merges.json: entries()). mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
 did not say done within LIMIT of the word (of the merge seen, when it could not be told) is one error in Errors, and
 the entry is over: the session ends as before. So is the entry of a PR closed without a merge.
 A story built as itself gets an entry too once all its subtasks merged (_finish_stories), so its key finishes.
@@ -55,12 +55,6 @@ def entries(state_dir: str) -> dict:
     return {**files.read_json(_ledger(state_dir)), **kept(state_dir)}
 
 
-def merges(state_dir: str) -> dict:
-    """{KEY: {"story", "merged": {"number", "sha", "at"}}} of every ticket PR Watch saw merge: the entries kept and
-    those `step <KEY> done` dropped (the ledger), so a story's count of merged PRs stays when its subtasks are done."""
-    return {key: entry for key, entry in entries(state_dir).items() if entry.get("merged")}
-
-
 def number(entry: dict) -> int | None:
     """The number of the PR an entry saw merge, or was given up on; None for a closed one or none seen."""
     return (entry.get("merged") or {}).get("number") or (None if entry.get("closed") else entry.get("pr"))
@@ -106,7 +100,8 @@ def owe(state_dir: str) -> None:
     gone = files.read_json(_ledger(state_dir))
     with files.locked(path(state_dir)):
         data = kept(state_dir)
-        added = {key: entry for key, entry in found.items() if key not in data and key not in gone}
+        added = {key: entry for key, entry in found.items() if key not in gone
+                 and (key not in data or (data[key].get("back") and entry.get("since")))}   # its own PR step ends a read back
         if added:
             files.write_json(path(state_dir), {**data, **added})
 
@@ -145,9 +140,11 @@ def _finish_stories(state_dir: str) -> None:
     """A story built as itself whose subtasks' PRs all merged (each merged in finish.json, or done) gets an entry of its
     own with the last merge, once; a story whose own PR step already gave it an entry gets the merge added to it. Its key
     sat at step "pr" with no merge of its own, so it never finished. The next check tells its session, and `step <STORY>
-    done` is accepted. And once every subtask is Done in Jira and merged or over, the story is "delivered" (_deliver())."""
+    done` is accepted. And once every subtask is Done in Jira and merged or over, the story is "delivered" (delivered.py)."""
     data, held = kept(state_dir), entries(state_dir)
     done = read.done_keys(state_dir)
+    held = {**{key: {"over": True} for key in work.worked(state_dir)       # a ticket its session said done: over, whatever it saw
+              if key not in held and work.record(state_dir, key).get("step") == work.DONE}, **held}
     for story, record in starts.kept(state_dir).items():
         subtasks = (record.get("subtasks") or []) if isinstance(record, dict) else []
         if not subtasks or record.get("key") != story:

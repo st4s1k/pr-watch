@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.
+Next: "Where it is" for a teammate's PR you review: Map › on its card and its Quiet row, the review's own states, its way lit.
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -55,26 +55,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.** *(M · bug, two parts)*
-   Seen on v1.245.0, API-4664's card on My PRs (the maintainer's screenshot, 2026-10-23): "team-repo · No PR yet · fully automatic", "Nothing for you now: the delivery is done.", the step bar Read to PR all "done". The truth: its 6 PRs merged (#107 to #111, #113), none open; all 7 subtasks Closed in Jira, the story Ready to Test. Yet tickets/states.json keeps the story at step "pr" (v1) and its session "running", so the card stays on My PRs, and its three texts read three other things: the count reads the merge list (own.py:187-188, prstand.py:19-23, finish.merges() finish.py:42-46, empty here: API-4815 to API-4818 said `step done` on 2026-10-21, before the list shipped in v1.238.0), the sentence and the bar read the newest subtask's step in session.json (storywork.py:34-39: API-4818 "done"; card.py:104, :115, situation.py:15).
-   Why the story never moves on:
-   1. API-4814's merge is never seen. Its steps ran under the story's key, so finish.owe() (finish.py:70-73) gives its entry the story's stepAt as "since". The story said `step pr` again at 2026-10-16T13:14Z, after #107 opened (2026-10-15T18:18Z), and prs.newest() (prs.py:47) skips PRs opened before "since". The entry waits for ever, with no "merged" and no "over".
-   2. API-4819 never finishes. left.py stopped it on 2026-10-16T09:50Z ("reassigned to NicuDadu"): step "left". Its PR #113 merged that night, but owe() only gives an entry to a ticket at step "pr" and not stopped (finish.py:72, starts.drafted()), and "left" leads only back to work (states.py:60-61).
-   3. API-4820 never finishes. It was closed in Jira as covered by API-4659, with no PR, and its step stays "plan": left.check() runs only before a push (api.py:343), and derive_step() (states.py:84) never reads Jira.
-   4. mergedend.story_merged() (mergedend.py:53-60) and finish._finish_stories() (finish.py:109) wait for every subtask to have a merge or step "done", so 2 and 3 hold the story for good. And only the session can move a story to "done" (states.py:56); this one sits at Claude Code's trust question.
-   Part 1, the state moves on:
-   - finish.owe(): a subtask with no step of its own gets "since" "" (its key in the branch name is the filter), and a subtask that left you or is Done in Jira gets an entry too, so its PR, if any, is read back. A merge older than a day stays "over" (finish.py:158) but keeps its number ("pr").
-   - derive_step(): a ticket at a working step that the kept Jira read has Done (search.done()) and with no open PR is "left" (the row "reassigned, Done, …" exists, states.py:60).
-   - _finish_stories(): a story built as itself whose every subtask is Done in Jira and whose every entry is merged or over gets "delivered" in its entry, with its PRs' numbers ({"merged": [...], "closed": [...]}). derive_step() then says "done", and shadow keeps the numbers in the story's states.json entry. A new STEP row lets the check send it: from "pr", "finishing" or "over" to "done", "every PR merged or closed, every subtask Done in Jira". Nobody is told: Jira already has the delivery.
-   - mergedend.end() ends the session of a story whose step in states.json is "done", in place of story_merged()'s own count; its record says "delivered" as today, so the card leaves My PRs.
-   Part 2, the card reads that one state:
-   - The sentence (card.py:104) and the bar (card.py:115) take the story's own step from states.json once it is "finishing", "done" or "over". While it works, the newest step among the story and its subtasks also comes from states.json, not session.json.
-   - The count (own.py:187-188) reads states.json: a done story's "merged" and "closed" numbers; while it works, each subtask's entry's "pr" (shadow.ticket() keeps it from the finish entry at "finishing", "over" or "done"). It no longer reads finish.merges().
-   Tests first, each seen failing: bin/tickets/tests/test_finish.py: a subtask with no step of its own whose PR opened before the story's last `step pr` is found merged; a "left" subtask whose PR merged gets an entry. bin/tickets/tests/test_states.py: a working ticket Done in the kept read is "left"; a story with every subtask Done and every entry merged or over is "done", its PR numbers kept. bin/tickets/tests/test_mergedend.py: that story's session ends, "delivered". bin/tickets/tests/test_own.py beside test_a_delivered_story_row_says_its_prs_merged (~305): with an empty merge list and the story "done" in states.json with 6 merged, the card says "6 PRs merged", "the delivery is done", all steps done.
-   Docs: docs/using/my-prs/README.md:38-41 (when a story leaves My PRs), docs/how-it-works/ticket-states/ (the new row: the diagram test fails until it has its arrow).
-   Queued: 2026-10-23 12:57
-
-2. **"Where it is" for a teammate's PR you review: Map › on its card and its Quiet row, the review's own states, its way lit.** *(L · feature)*
+1. **"Where it is" for a teammate's PR you review: Map › on its card and its Quiet row, the review's own states, its way lit.** *(L · feature)*
    The maintainer, 2026-10-22, on the mockups dev/mockups/review-map/ (review-map.png, width-ab.png; their choices at the bottom of states.md): "by state" (the Done list), "two boxes" (Queued and Your turn), "B but adaptive, not hard set" (the popup's width), "Map › on Quiet rows: yes".
    Today: only a My PRs card has Map › (dashboard/ui/minestrip/minestrip.js:105, stateMap.bind in dashboard/index.html ~1246; GET /api/map in bin/tickets/statemap.py). A teammate's PR you review has no map, and no table keeps its states: turn_of() (dashboard/server.py ~612-631) works the band out again at each read. The `review` table of bin/reviews/passstates.py is one pass only (running, ended, stopped), not the PR's way.
    What you'll see:
@@ -98,7 +79,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-22: "by state", "two boxes", "B but adaptive, not hard set", "Map › on Quiet rows: yes"; the Comments-only Quiet state from dev/specs/review-states.md "Settled" 1 ("yes").
    Queued: 2026-10-22 14:32
 
-3. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
+2. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
    The maintainer, 2026-10-23: "can we have a special tint for stories that are not pure prs?"; on the first round "I don't like teal and the gradient is too short, light theme is almost invisible, also could be theme dependent colors"; then "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png (every theme; each cell a no-PR card open, the same folded, then a folded PR card).
    Which cards: a ticket's own card, ui/groupcard/ (`.tgcard`: a ticket with no PR yet, or a story's card that groups its PRs). Never a PR card (ui/minecard/, a one-PR ticket's card too), never a plain group (`.tgroup` with no card), not My tickets' cards.
    Today: dashboard/ui/groupcard/groupcard.css:7-8, `.tgcard { … background: color-mix(in srgb, var(--text) 4%, transparent) }`.
@@ -119,7 +100,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-23, "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png, after "no teal", "the gradient is too short" and "theme dependent colors".
    Queued: 2026-10-23 14:16
 
-4. **My tickets: a sprint heading has room under it.** *(S · polish)*
+3. **My tickets: a sprint heading has room under it.** *(S · polish)*
    The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it). Was "…, and Map › sits right after On My PRs ›": its Map part moved into "My PRs and My tickets jump to each other with a button" (DECISIONS, 2026-10-23), which places the buttons anew.
    Where: My tickets, a sprint heading over an opened row.
    Cause: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.

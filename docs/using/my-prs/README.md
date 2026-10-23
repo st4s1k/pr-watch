@@ -37,8 +37,8 @@ or title names.
 - A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's
   status line, and *"No PR yet"* at the right. One that waits for you comes first; one that works comes after the
   groups that need you. Its count includes the merged PRs: *"1 open · 2 merged"*.
-- A story built as itself leaves My PRs once all its PRs are merged or closed and nothing is owed: its session ends,
-  and it shows on My tickets only, with *"3 PRs merged"*.
+- A story built as itself leaves My PRs once every PR is merged or closed and every subtask is Done in Jira: its
+  session ends, and it shows on My tickets only, with *"3 PRs merged"*.
 - PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
 
 ### A ticket in progress

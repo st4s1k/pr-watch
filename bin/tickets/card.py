@@ -21,7 +21,7 @@ from tickets import plan as plans, situation, starts, storywork  # noqa: E402
 
 STEPS = ("Read", "Plan", "Build", "Test", "PR")
 AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4,
-      "done": 5}                                       # its step: the card's current one
+      "finishing": 5, "done": 5}                       # its step: the card's current one
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
 YOU, NOT_YOU = "You:", "Nothing for you now:"          # the owner line's two labels
 WORD = {YOURS: "Waits for you"}                      # the head's word on My PRs; none while it works: "Nothing for you now" says it

@@ -168,6 +168,9 @@ class Derived(unittest.TestCase):
         self.assertEqual(derive({"step": "build"}, {}, False, done=False), "build")
         self.assertEqual(derive({"step": "pr"}, {}, False, done=True), "pr", "at pr, finish.py decides")
         self.assertEqual(derive({"step": "pr"}, {"delivered": {"merged": [5]}}, False), "done")
+        owed = {"merged": {"number": 5}, "delivered": {"merged": [5]}}
+        self.assertEqual(derive({"step": "pr"}, owed, False), "finishing", "its session still finishes the delivery")
+        self.assertEqual(derive({"step": "done"}, owed, False), "done")
 
 
 class Delivered(unittest.TestCase):
@@ -193,6 +196,34 @@ class Delivered(unittest.TestCase):
         kept = files.read_json(states.path(state))["step"]["ABC-1"]
         self.assertEqual((kept["state"], kept["delivered"]), ("done", {"merged": [5, 6], "closed": [7]}))
         self.assertEqual(states.step_entry(state, "ABC-1")["state"], "done")
+
+    def test_delivered_is_kept_when_the_session_said_done_before_jira_did(self):
+        kit = Kit()
+        self.addCleanup(kit.close)
+        state = kit.state_dir
+        work.step(state, "ABC-1", "pr", kit.clock())
+        files.write_json(finish.path(state), {"ABC-1": {"story": "ABC-1", "over": True}})
+        work.step(state, "ABC-1", "done", kit.clock())
+        shadow.ticket(state, "ABC-1", "check")
+        self.assertNotIn("delivered", states.step_entry(state, "ABC-1"))
+        files.write_json(finish.path(state), {"ABC-1": {"story": "ABC-1", "delivered": {"merged": [5], "closed": []}}})
+        shadow.ticket(state, "ABC-1", "check")
+        self.assertEqual(states.step_entry(state, "ABC-1")["delivered"], {"merged": [5], "closed": []})
+        self.assertEqual(len(states.step_entry(state, "ABC-1")["moves"]), 1, "kept, not moved again")
+
+    def test_a_subtask_its_session_said_done_with_no_entry_does_not_hold_the_story(self):
+        kit = Kit(answers={("pr", "list"): []})
+        self.addCleanup(kit.close)
+        state = kit.state_dir
+        rows = [row("ABC-1", parent="EPIC-1"), *[row(key, "Closed", "done", subtask=True) for key in ("ABC-11", "ABC-12")]]
+        files.write_json(read.path(state), {"at": "2026-10-09T13:00:00Z", "site": "https://acme.atlassian.net", "rows": rows})
+        files.write_json(starts.path(state), {"ABC-1": {"key": "ABC-1", "repo": "api", "state": "started",
+                                                         "session": "s-1", "subtasks": ["ABC-11", "ABC-12"]}})
+        files.write_json(finish.path(state), {"ABC-11": {"story": "ABC-1", "repo": "api", "since": "",
+                                                          "merged": {"number": 5, "sha": "", "at": "2026-10-09T13:00:00Z"}}})
+        work.step(state, "ABC-12", "done", kit.clock())
+        finish.follow(kit, state, lambda config: {}, FakeActs(), prs.Reads(kit))
+        self.assertEqual(finish.kept(state)["ABC-1"]["delivered"], {"merged": [5], "closed": []})
 
 
 class Page(unittest.TestCase):

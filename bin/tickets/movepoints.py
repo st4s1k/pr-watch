@@ -1,6 +1,6 @@
 """Where a ticket's work stands, as Jira moves (move.py) see it: the points reached, [(key, point, words)] by the kept
-read, the starts and the PRs PR Watch's sessions made (finish.json). start: a session that runs (starts.py; the
-subtask it works on, and its story while the kept read has it in To Do; a start that kept "moved" before Jira moves came
+read, the starts and the PRs PR Watch's sessions made (finish.json; not its read backs and delivered stories: Jira has
+them). start: a session that runs (starts.py; the subtask it works on, and its story while the kept read has it in To Do; a start that kept "moved" before Jira moves came
 moved already). pr: each ticket whose PR opened (finish.py's entry). merge: a ticket with a parent whose PR merged. story:
 a ticket with no parent whose PR merged, and a story each of whose subtasks in the kept read is done or merged, one at
 least by PR Watch's session. Nothing under a story that is not yours (family.foreign())."""
@@ -22,7 +22,9 @@ def found(state_dir: str, merged: set) -> list:
     data = read.kept(state_dir)
     theirs = family.foreign(data)
     tickets = {row["key"]: row for row in [*(data.get("family") or []), *(data.get("rows") or [])]}
-    entries = {key: entry for key, entry in finish.kept(state_dir).items() if entry.get("story") not in theirs}
+    entries = {key: entry for key, entry in finish.kept(state_dir).items()
+               if entry.get("story") not in theirs and not entry.get("back")        # a read back: Jira has it
+               and not (entry.get("delivered") and not entry.get("merged"))}        # a story delivered: so has it
     return [*_started(state_dir, tickets, theirs), *[(key, "pr", WORDS["pr"]) for key in entries],
             *_merged(entries, tickets), *_stories(tickets, theirs, {*merged, *_seen(entries)})]
 

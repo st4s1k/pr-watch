@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story moves to done once GitHub and Jira say so, and its card reads that state
+
+- **Fixed** A story PR Watch builds as itself leaves My PRs once every PR is merged or closed and every subtask is
+  Done in Jira. Its session ends. Its card says "6 PRs merged" and "the delivery is done" with every step done.
+- **Fixed** A subtask that left you, or was closed in Jira with no PR, no longer holds its story open. PR Watch looks
+  once for its PR and keeps the number.
+- **Fixed** A subtask whose steps ran under the story's key is found merged even when the story said `step pr` again
+  after the PR opened.
+- **Changed** The card's sentence, step bar and PR count come from the one state in `states.json`, not from the
+  newest subtask's `session.json`.
+
 ## v1.251.4 · 2026-10-23
 
 ### An opened PR card has room above its title row

@@ -18,7 +18,7 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from tickets import (automode, buildwait, card, delivery, dialog as dialogs, drafts, parts, plan, prstand, situation,  # noqa: E402
-                     questions, starts, storywork, work)
+                     questions, starts, states, storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the PR"}
@@ -165,14 +165,14 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
     line of a session that runs, under the row (start.Acts' live; bin/sessionlive.py); wait(pr): what an open PR of a
     story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too
     (storywork.said()). full: the Fully automatic switch, the choice of each record with none of its own."""
-    shown = {}
+    shown, steps = {}, states.steps(state_dir)
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
             continue
         record = automode.resolved(record, full)
         if record.get("state") == "started":
             record = with_waits(state_dir, record, prompted, dialog)
-        said = storywork.said(state_dir, story, record)
+        said = storywork.said(state_dir, story, record, steps)
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
         said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step")),   # the merge
@@ -188,7 +188,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if record["key"] == story:                        # the card's count of merged PRs (ticketgroups.js)
             words = dict(words, merged=prstand.counts(state_dir, story, own_subtasks, found)[1])
         stand = prstand.line(state_dir, story, own_subtasks, found, wait) \
-            if record["key"] == story and (said.get("step") == "pr" or record.get("delivered")) else None
+            if record["key"] == story and (said.get("step") in ("pr", *states.FINISHED) or record.get("delivered")) else None
         mine = dict(line(record, said, pr, stand), card=words,
                     **({"live": found_live} if record.get("state") == "started"
                        and (found_live := live(state_dir, record)) else {}))

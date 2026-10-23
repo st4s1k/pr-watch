@@ -4254,3 +4254,10 @@ shipped is in `CHANGELOG.md`.
   "that blue outline as in other features, highlighting exactly where to look", "too many links, On My PRs and Map
   could be nice buttons", "what if we put the buttons in the title like start resume", "c1 but c2 if it's too
   narrow", "let's ditch the verb", "svg chevron" (dev/mockups/tab-jumps/tab-jumps-abc.png, tab-jumps-arrows.png).
+
+- **A story built as itself is done when GitHub and Jira say so, and its card reads that one state (2026-10-23).**
+  Every subtask Done in Jira and its PR merged or closed (or none) makes the check move the story to `done` in
+  `states.json` with its PR numbers (`delivered`); its session ends then, and its card's sentence, steps and count read
+  that state, never the newest subtask's `session.json` or the merge list. A ticket that left you or is Done in Jira is
+  looked at once for its PR (a read back), never told. Why: API-4664 stayed at "pr" with its 6 PRs merged, because one
+  subtask left and one closed with no PR; the maintainer's screenshot, 2026-10-23.

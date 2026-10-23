@@ -41,8 +41,13 @@ export const wrongPlan = (result: string) => PLAN_WRONG.exec(result)?.[1]?.trim(
 // Whether the item gets a plan session: not an S item
 export const planned = (size: string) => size !== 'S'
 
+// A build's end that says it cannot check the item here (the engine it needs is not on the runner): its why, '' when not
+const CANNOT_CHECK = /cannot check here:\s*(.*)$/i
+export const cannotCheck = (result: string) => CANNOT_CHECK.exec(result)?.[1]?.trim() || ''
+
 const nameOf = (answer: string) => answer.slice(answer.lastIndexOf('/') + 1)
-const failed = (end: SessionEnd) => !end.stopped && !end.limited && !end.offline && !end.credit && !/^(READY|WAITING) /.test(end.result)
+const failed = (end: SessionEnd) => !end.stopped && !end.limited && !end.offline && !end.credit && !/^(READY|WAITING) /.test(end.result) &&
+  !cannotCheck(end.result)    // no Opus retry: it would repeat the same checks (2026-10-23)
 
 // The item from its plan to its build, the end that its lane takes: the build's, or the plan's when that ended on the
 // usage limit the network or the API credit (the lane waits and builds again, as for a build); null when the folder cannot be made

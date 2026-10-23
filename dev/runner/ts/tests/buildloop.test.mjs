@@ -659,3 +659,13 @@ test('the build prompts carry the no-page-test line', async () => {
     assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /Write no page test/, f)
   assert.match(buildPrompt('P', 'b', DEV, 'testfix', false, 'X.'), /Write no page test/)
 })
+
+test('a build that cannot check here parks the item with its words; no retry, the lane goes on', async () => {
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [{ result: 'FAILED First. · cannot check here: needs WebKit', model: 'sonnet' },
+    ready('sha2', 'Second.')] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, false])
+  assert.ok(w.steps.includes('park -: needs WebKit'))
+  assert.deepEqual(w.titles[0], 'First.')
+  assert.ok(w.steps.includes('ship sha2'))
+})

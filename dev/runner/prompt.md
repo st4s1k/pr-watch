@@ -125,4 +125,5 @@ configurable variables, then it can be code instead of ai, saving the tokens"): 
 or a Claude step do the same thing more than once, make it a pr-watch command instead (as start-pass / end-pass did).
 
 End with exactly one last line: `READY <full commit sha> <item title>`, `WAITING <item title> · <why>`, or
-`FAILED <item title> · <why>`.
+`FAILED <item title> · <why>`. A bug you cannot reproduce here because the engine it needs (WebKit, Safari, a real
+window) is not on the runner: end `FAILED <item title> · cannot check here: <why>`; it is parked at once, with no retry.

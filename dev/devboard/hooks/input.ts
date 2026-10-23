@@ -172,7 +172,7 @@ export function registerInput(on: On) {
     const u = board.data?.usage
     const was: GateValue = gateNow(u)
     const box = boxFor(e.element, was)
-    const n = box ? snap(Number(d.points), box.step) : NaN
+    const n = box ? snap(Number(d.points), box.step) : Number.NaN
     if (!box || !Number.isFinite(n) || n < Math.max(MIN, box.low) || n > box.max) return next(e)
     const want = { ...was, [box.field]: n }
     if (!u || JSON.stringify(want) !== JSON.stringify(was)) setGate($, want)

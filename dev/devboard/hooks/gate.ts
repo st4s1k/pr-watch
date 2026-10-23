@@ -54,9 +54,9 @@ export const usedOf = (u: Pick<Usage, 'week' | 'week_used'>) => u.week_used ?? u
 // A % with one decimal (the maintainer, 2026-10-20: "show tenths everywhere"): the week, the calendar and the gap add up
 export const tenth = (n: number) => n.toFixed(1)
 // How far ahead of the calendar the week runs, in points (0 on pace or behind)
-export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? parseFloat(u.pace) : 0)
+export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? Number.parseFloat(u.pace) : 0)
 // How far behind it, in points (0 on pace or ahead)
-export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? parseFloat(u.pace) : 0)
+export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? Number.parseFloat(u.pace) : 0)
 
 // The resume line's gap (GAP when not said), its switch (on unless gate.json says false; the maintainer, 2026-10-14:
 // "I'd rather make it a toggle instead of setting it to 0") and its points above the calendar as set, never under it

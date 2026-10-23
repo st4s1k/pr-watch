@@ -35,7 +35,7 @@ const alive = (pid) => {
 // The lock's holder has gone: its pid (the file pid in it) no longer runs, or, with no pid written, it is older than
 // 2 min (a holder that died between the mkdir and the write)
 function dead(lock) {
-  let pid = NaN
+  let pid = Number.NaN
   try {
     pid = Number(readFileSync(join(lock, 'pid'), 'utf8'))
   } catch { /* none written yet */ }

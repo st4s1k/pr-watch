@@ -81,7 +81,7 @@
     if (r.width === 0 || r.height === 0) continue;
     const fg = parse(s.color);
     if (!fg) continue;                     // a colour it cannot read (oklch(), lab(), ...): skipped
-    const size = parseFloat(s.fontSize), weight = Number(s.fontWeight) || 400;
+    const size = Number.parseFloat(s.fontSize), weight = Number(s.fontWeight) || 400;
     const need = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5;
     const disabled = !!el.closest("button:disabled, [aria-disabled=true], .switch.dim, .switch.busy, .presets.busy, body.stale");
     const under = backgrounds(el);

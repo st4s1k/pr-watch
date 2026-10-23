@@ -17,7 +17,7 @@ export function lockOf(text: string): OriginLockFile | null {
 // " since 14:41" (pr-watch's way to say a time), '' when it has no time
 const since = (l: OriginLockFile, now: Date) => {
   const at = new Date(l.since)
-  return isNaN(at.getTime()) ? '' : ' since ' + when(at, now)
+  return Number.isNaN(at.getTime()) ? '' : ' since ' + when(at, now)
 }
 
 // Why no build starts, '' while this Mac may build (or holds nothing)

@@ -55,7 +55,7 @@ export function pyFloat(v: unknown): number {
     }
     const word = s.toLowerCase().replace(/^[+-]/, '')
     if (word === 'inf' || word === 'infinity') return s.startsWith('-') ? -Infinity : Infinity
-    if (word === 'nan') return NaN
+    if (word === 'nan') return Number.NaN
     throw new Error(`could not convert string to float: '${v}'`)
   }
   throw new Error('float() argument must be a string or a number')

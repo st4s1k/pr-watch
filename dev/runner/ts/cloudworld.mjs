@@ -40,7 +40,7 @@ function claudeCloud(task, cwd, env) {
   }
   spawnSync('tmux', [...TMUX, 'kill-session', '-t', name])
   rmSync(dir, { recursive: true, force: true })
-  const status = Number(out.match(new RegExp(`${EXIT}(\\d+)`))?.[1] ?? NaN)
+  const status = Number(out.match(new RegExp(`${EXIT}(\\d+)`))?.[1] ?? Number.NaN)
   return { out: out.split('\n').filter((l) => !l.startsWith(EXIT)).join('\n'), status: Number.isNaN(status) ? null : status }
 }
 

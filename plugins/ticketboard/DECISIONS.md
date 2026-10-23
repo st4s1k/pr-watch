@@ -459,3 +459,6 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.37.4 SonarQube's bugs** (pr-watch-dev, 2026-10-23; the maintainer: "can you fix those issues, there are hints").
   Each sort() of names has a compare function, the same order as before (code units, not the locale's). The reads
   nobody awaits (refresh, refreshJira) are marked with void: they catch their own errors.
+- **0.37.5 SonarQube's last bugs** (pr-watch-dev, 2026-10-23; the maintainer: "yes" to fixing the regexes that read
+  outside text and marking the rest). Number.NaN and Number.parseInt in place of the globals, the same values. The
+  board's patterns read its own files (WORK.md, the tickets folder, paths): marked won't fix in SonarQube.

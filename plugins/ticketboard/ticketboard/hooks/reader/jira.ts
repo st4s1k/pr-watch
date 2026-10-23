@@ -125,7 +125,7 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
 // The <updated> of a ticket's export in the story folder, as an ISO time: when the story was last synced
 export function xmlUpdated(text: string | null): string {
   const m = text ? /<item>[\s\S]*?<updated>([\s\S]*?)<\/updated>/.exec(text) : null
-  const ms = m ? Date.parse(m[1]!.trim()) : NaN
+  const ms = m ? Date.parse(m[1]!.trim()) : Number.NaN
   if (Number.isNaN(ms)) return ''
   const d = new Date(ms)
   return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}T${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}+0000`

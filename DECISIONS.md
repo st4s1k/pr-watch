@@ -4281,3 +4281,19 @@ shipped is in `CHANGELOG.md`.
   with no ⋯. The row's buttons keep fixed columns; a count says the rows it shows. Why: the maintainer, "it seems like
   the only session control in my tickets, all the other controls are in My PRs", "but isn't that ticket done"; then
   "you're the boss" while away; the dev session settled it (dev/mockups/tab-jumps/mytickets-cleanup.png).
+- **The side chat stands one column gap from the cards and always fits the window (2026-10-23).** At the page's top
+  it starts where it does and ends 12 px above the window's bottom; scrolled, it sticks 12 px from the top. Its
+  thread scrolls inside; the message field never leaves the window. Why: the maintainer, "we need some space between
+  chat and main view", "chat should always be in the viewport, I don't want to scroll to find the chat text input
+  box", "yes" (dev/mockups/chat-compact/chat-compact.png panels 1 and 4).
+- **The chat is compact (2026-10-23).** Messages 10 px apart, line height 1.4, the text's size kept; Copy · Quote
+  on the name line; the same sender's next message within 5 minutes has no avatar or name; tighter head and cards.
+  Why: the maintainer, "there's too much empty space in chat, can it be more compact style?", "yes" (panel 2).
+- **Every close mark is one SVG X: 14 px, 2 px stroke, round caps, in a 28 px button (2026-10-23).** A shared piece
+  like the fold caret; no text × closes anything. Why: the maintainer, "those x symbols are always so small, can't
+  you use a nice thick big X svg?", "3 close mark B 14px" (panel 3).
+- **The maintainer checks the look; builds take no screenshots (2026-10-23).** A look build copies its mockup's
+  values and shoots nothing: no side-by-side picture, no shot in an item's Test line; ship-docs asks for none. A UI
+  change is still shown as a mockup before it is queued, every time. The docs pictures stay. Why: the maintainer,
+  "I'm your headless chrome remember? we decided to reduce tests in favor of speed and economy, especially headless
+  chrome tests", "yes"; "when I ask for UI changes I ALWAYS want to preview the changes before queueing them".

@@ -1,13 +1,11 @@
-# Now (2026-10-23 ~23:30, pr-watch-dev)
+# Now (2026-10-24 ~01:00, pr-watch-dev)
 
-- 44 releases today, v1.243.3 to v1.253.4. Build, bugs and tools queues were empty at 23:05; the tests-fix runner is paused by the maintainer since 13:32 (58 waiting).
-- Usage 95.4 % of the week at 23:05 (resets Mon 07:00), 29.3 points ahead: queue nothing big before Monday.
-- Just queued (inbox, at ~23:30): 17-stages-one-button (Stages the same small button at the end of every card's action row, never wraps; leaves the step bar's corner), bugs/10-stages-history-starts-late (API-4953's map: earlier stages drawn as passed, "kept from …"), bugs/11-story-map-keys (keys not amber, API-4818 cut off, ✓ in the list), tools/06-empty-queue-not-red (the board's red "runner stopped: the queue is empty").
-- Parked: the light-sweep drift (only in WebKit; runners run Chrome). My call: after Monday, queue a small tool that measures the page in WebKit (a WKWebView snapshot, dev/pictures has swift tools), then the fix.
-- Answered, no item: the chat matches dev/specs/side-chat-accepted.png in layout; its avatar, focus ring and Send take the theme's --primary-bg / --focus (green in the maintainer's theme, blue in the reference's Dark).
-- Settled today, all in DECISIONS: jump buttons "My PRs ›" / "My tickets ›" (SVG chevron) and "Stages" (no mark); "My tickets starts the work, My PRs runs it"; "Ready for review · waits for a teammate's approval"; Start on a future-sprint ticket moves it into the active sprint; Stop red in a card's ⋯ menu.
-- The ux-check skill's Words step now asks every button to read as an action (shape and mark); it and progress move into dev/skills/ (tools item 05).
-- The maintainer said "you're the boss" while away (2026-10-23 evening); they are back and answering again.
-- RULE: this chat does no work; agents do. Decisions into DECISIONS.md the same day. Check a mockup agent's claims against the picture before relaying them (I relayed "next to the key" wrongly today).
+- Inbox (feature runner STOPPED, waits for "start it"; usage 95 % of the week, resets Mon 07:00): 12-sidechat-gap, 17-stages-one-button, 18-chat-compact (B4 bubbles), 19-close-mark, 20-fold-indent, 21-radius-scale, 22-chat-composer-docked, 23-side-column-resize, 24-stages-diagram-fills (A; two rows dropped). tools/07-no-look-shots. DECISIONS for all pushed (25884d9d).
+- Nothing held. The Sonar regex agent's work is on main (ec98689e, 85f490a3); the agent is stopped.
+- Decisions go to the maintainer as a quiz (AskUserQuestion), my pick first. This chat's agents: Sonnet (general-purpose, model set), Opus only for design debates and hard bugs.
+- Week 2026-10-19: acme-overview-sync (11 Opus agents, Thu 12:25-15:30) 10 %; this chat's 94 Opus agents 8.4 %. acme-overview-sync tested on Sonnet (same verdicts, missed details, one wrong fix): the maintainer kept Opus (2026-10-24). Haiku measured: error sorting 68 %, flake sorting 54 %; neither goes to Haiku (in the model tree).
+- Mockup agents: brief them to run the ux-check skill first.
+- Parked: the light-sweep drift (WebKit only); after Monday a WebKit measuring tool, then the fix.
+- RULE: this chat does no work; agents do (mockups: Sonnet agents, mock.py). Check every mockup picture before opening it.
 
 This file holds only this block: each hand-over replaces it (the maintainer, 2026-10-20). After /clear or a restart the hook types "resume" and hands this block over.

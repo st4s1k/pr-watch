@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: PR Watch keeps its settings and its state in one folder, ~/.pr-watch, that one resolver names, and an update moves an existing install there once, part 2: the move and the fallback
-Next bug: A second fix staged against the same head gets its own push word.
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -42,13 +42,6 @@ Next bug: A second fix staged against the same head gets its own push word.
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **A skill link into PR Watch's old state folder is re-pointed to the copy in ~/.pr-watch, so reviews start.** The state folder moved to ~/.pr-watch, but ~/.claude/skills/pr-review still points to ~/Workspace/tickets/.pr-watch/skills/pr-review, which is gone, so every background review refuses with "the pr-review skill is not installed".
-   *(S · bug)*
-   The record (v1.244.1, background reviews, warning, first seen 2026-10-22T21:56:17Z): "Background reviews cannot start: the pr-review skill is not installed". Its hint sends you to Re-run setup → Extras, which is wrong: the skill is there, in ~/.pr-watch/skills/pr-review; only the link is broken. Same for pr-fix, pr-implement, jira-ticket, simple-message, writing-std and check-reference: all seven links in ~/.claude/skills still name the old folder, which now holds only the watcher's .pr-watchd.lock and pr-watchd.out. No "moved" line in actions.log: the folder moved outside PR Watch, before part 2 of the queued item "PR Watch keeps its settings and its state in one folder, ~/.pr-watch, …" (its step 6 re-points the links, but only during its own move).
-   Where to look: bin/skillsync.py state() (~54) calls a link whose target is gone "link" (a link of yours), so a sync never repairs it. Fix: a link to a missing target, ending in skills/<name>, for a PR Watch skill whose copy exists in the state folder, is "old" and gets re-pointed at the next sync (the watcher start, an update, Check now). bin/reviews/ready.py (~45) and bin/devhands.py (~182): a broken link says "the pr-review skill's link points to <path>, which is missing" with no setup hint. Test first (tests/, temp HOME): a ~/.claude/skills/pr-review link to a missing <old>/skills/pr-review and a copy in the state folder: one sync leaves the link resolving to the copy; a link of yours to an existing folder elsewhere stays untouched.
-   Error record: 34602737b2af.
-   Queued: 2026-10-23 02:54
 
 ## Queue (in order)
 

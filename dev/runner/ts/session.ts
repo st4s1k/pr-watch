@@ -133,7 +133,7 @@ function goesOn(w: SessionWorld, answer: string) {
 // Its result: the last READY, WAITING, FAILED or PARKED line of its answer; a line wrapped in backticks or ** counts
 // (2026-10-15: a build ended with "`READY ...`" and the runner said "no result line")
 export const resultOf = (answer: string) =>
-  answer.split('\n').map((l) => l.trim().replace(/^(`+|\*\*)+/, '').replace(/(`+|\*\*)+$/, ''))
+  answer.split('\n').map((l) => l.trim().replace(/^(?:`|\*\*)+/, '').replace(/(?:`|\*\*)+$/, ''))
     .filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
 
 // The tools no runner session may call: claude -p stays up until a wakeup or a timer fires, so the runner waits for

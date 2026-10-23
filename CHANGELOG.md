@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the page's fonts
+
+- **Fixed** Nothing changes for you, only a test. `test_titles_take_ubuntu_sans_the_rest_noto_sans_and_the_panel_the_system_font`
+  failed since v1.245.0 because it looked for `14px` and `12px`. The page now takes its sizes from `--size-title` and `--size-small`, and the test looks for those.
+
 ### A running review's step title shows once
 
 - **Fixed** A running review's step title, such as "Reading the code", showed twice: a faded blue copy sat a few pixels above the words. The light sweep now follows the step's own padding, so it lies exactly on the words.

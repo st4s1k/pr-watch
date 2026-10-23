@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing check that is not required no longer heads a My PRs card
+
+- **Fixed** A My PRs card no longer shows a word like "labeler failed" or "2 checks failing" in amber when the only failing checks are not required. It shows what it shows for a green PR, such as "Nothing found" after a review. The optional fold still lists those checks.
+
 ## v1.251.5 · 2026-10-23
 
 ### A story moves to done once GitHub and Jira say so, and its card reads that state

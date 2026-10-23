@@ -7,11 +7,13 @@
 import type { Doing } from './hold.ts'
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
-import { releaseCut, releaseWait, type ReleaseWorld } from './release.ts'
+import { releaseCut, type ReleaseWorld } from './release.ts'
 
 export const MAIN = 'origin/main'
+const RELEASING = ['', 'bugs']                        // the lanes whose push is released at once (the maintainer, 2026-10-23)
 
 export type PushWorld = RebaseWorld & ReleaseWorld & {
+  lane: string                                      // '' (the queue), bugs, testfix: which runner pushes
   ship: string                                      // ../pr-watch-work/ship, where a push is replayed over a release
   shipTree(): void                                  // that folder there and clean
   push(sha: string): boolean                        // git push origin <sha>:main
@@ -86,15 +88,13 @@ export async function pushQueueChange(w: PushWorld, sha: string, from: string): 
   }
 }
 
-// Under the ship lock: <sha> pushed, then main released; false when the push could not land
+// Under the ship lock: <sha> pushed, then main released (a Queue or Bugs item; a test fix only pushes); false when the push could not land
 export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean> {
   w.hold({ what: `push and release of ${short(sha)}`, then: `pushes ${short(sha)} and releases` })
   try {
     const pushed = await pushOnly(w, sha)
     if (!pushed) return false
-    const next = releaseWait(w)                       // pushes stay per item, a release comes at most every 3 h
-    if (next) w.say(`  release waits: next at ${next}`)
-    else releaseCut(w)
+    if (RELEASING.includes(w.lane)) releaseCut(w)     // a test fix goes out with the next release (or the watchdog's cut)
     return true
   } finally {
     w.letGo()

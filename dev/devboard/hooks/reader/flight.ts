@@ -101,10 +101,10 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   }
   let eta = ''
   if (r === 'running' && rel) eta = hm(plusMinutes(now, Math.max(0, release - rel.minutes)))
-  else if (r === 'waits' && t && t.ends) {
+  else if (r === 'waits' && !s?.later && t && t.ends) {
     const [h, m] = t.ends.split(':').map(Number) as [number, number]
     eta = hm(plusMinutes(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), push + release))
-  } else if (r === 'waits' && stages[1]!.state === 'done') eta = hm(plusMinutes(now, (p !== 'done' ? push : 0) + release))
+  } else if (r === 'waits' && !s?.later && stages[1]!.state === 'done') eta = hm(plusMinutes(now, (p !== 'done' ? push : 0) + release))
   // its build's own cost comes after the read (owncost.ts): queue.log's "M units since" counts every session at once
   return { item: plain(item), commit: sha, units: null, release_eta: eta, stages,
     ...(s?.pushed ? { pushed: s.pushed } : {}) }

@@ -208,6 +208,16 @@ class Extra(Folders):
             self.assertIn(said, top)
         self.assertIn("to ask or wait for your user's word follow that rule", words)
 
+    def test_build_it_is_the_word_to_push_an_ide_step_is_left_out_and_a_skill_s_notes_never_go_in_the_tickets_folder(self):
+        self.add("skill", "ticket-workflow")
+        extraprompt.write(self.state, "trading", self.folder, "pr-implement", self.home)
+        top, _ = self.parts()
+        for said in ("Build it, or Build by itself on, is their word to push your branch and open its PR, ready",
+                     "needs your user at their terminal or their IDE is left out",
+                     "A skill's notes file in the tickets folder (such as a WORK.md) is never written there",
+                     "$WORK/plan.md and notes.md stand for it"):
+            self.assertIn(said, top)
+
     def test_a_text_added_after_a_skill_still_wins_where_they_differ(self):
         self.add("skill", "ticket-workflow")
         self.add("text", "Name the branch after the ticket only.")

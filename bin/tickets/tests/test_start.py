@@ -210,6 +210,26 @@ class Pick(unittest.TestCase):
         self.assertEqual(pick.pick(watched, ticket("Retry the [Orders] call", ["Payments"]), [], {}, NO_CLONE),
                          ("api", pick.FIRST), "a tag inside the title, a component not watched: no clue")
 
+    def test_the_code_names_the_ticket_uses_then_the_linked_tickets_merged_prs_pick_the_repo(self):
+        text = "Add event_name, selection_name and market_type_code to order_legs"
+        ticket = dict(row("ABC-9", parent=None), title="Legs", description=text, linked=["ABC-5"])
+        searches = []
+
+        def holds(repo_names):
+            searches.append(repo_names)
+            return {"orders": ["order_legs", "event_name"]}                           # only orders holds order_legs and its columns
+        self.assertEqual(pick.pick(["billing", "orders"], ticket, [], {}, NO_CLONE, holds=holds),
+                         ("orders", "orders holds order_legs, event_name"))
+        self.assertIn("order_legs", searches[0], "the table name is looked up")
+        self.assertEqual(pick.pick(["billing", "orders"], dict(ticket, description=""), [], {}, NO_CLONE,
+                                   merged=lambda keys: {"orders": ["ABC-5"]} if keys == ["ABC-5"] else {}),
+                         ("orders", "ABC-5 merged in orders"), "no code names: the linked ticket's merged PR")
+        self.assertEqual(pick.pick(["billing", "orders"], ticket, [], {}, NO_CLONE, holds=lambda names: {"billing": ["a_b", "c_d"], "orders": ["a_b", "c_d"]}),
+                         ("billing", pick.FIRST), "a tie is no clue")
+        self.assertEqual(pick.pick(["billing", "orders"], ticket, [], {}, NO_CLONE, holds=lambda names: None),
+                         ("billing", pick.FIRST), "a search that fails is no clue")
+        self.assertEqual(pick.pick(["orders"], ticket, [], {}, NO_CLONE, holds=holds), ("orders", pick.ONLY), "one repo: no search")
+
     def test_the_one_clone_that_holds_a_file_the_title_names_picks_its_repo(self):
         ticket = dict(row("ABC-9", parent=None), title="[BE] OrderPlacedPublishingIntegrationTest waits for the "
                                                        "messages it publishes")

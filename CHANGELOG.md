@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Start with no clue looks at merged PRs and the code names before taking the first repo
+
+- **Changed** With two or more repos watched and no tag, component or file name, Start now checks where the parent's and linked tickets are merged. Then it checks which repo holds the names the ticket uses, such as `order_legs`. The first repo comes last.
+- **Fixed** A ticket like API-4822, whose text names a table only one repo holds, no longer starts in the first watched repo. A tie, or a failed `gh search`, is no clue.
+
 ### Fixed a failing test of the Jira rule in the implement skill
 - **Fixed** Nothing changes for you, only a test. `test_it_never_merges_and_writes_to_jira_only_on_its_tickets` failed
   since v1.245.0 because it still looked for the old words "Never move it to In Progress". The skill now says "Never

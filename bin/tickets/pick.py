@@ -3,7 +3,9 @@ names one: the most PRs and branches of the ticket's parent and its other childr
 your teammates', the branches on origin); then a watched repo named by the title's leading [tag], then by the ticket's
 Jira component, case ignored ("[Trading] …": trading); then by a watched repo's full name or GitHub link in the
 description; then the one watched repo whose clone at origin's main holds a
-file the title names (clonefiles.py). Else the only repo watched; else the first, and the session checks it and asks
+file the title names (clonefiles.py); with two or more repos watched, then the one where the most of the parent's and
+linked tickets are merged (PRs found by `gh search prs`), then the one holding the most code names (snake_case,
+CamelCase, a /path/{id}) of the title and description (`gh search code`), a tie or a failed search no clue. Else the only repo watched; else the first, and the session checks it and asks
 you (skills/pr-implement). Its why goes into the session's first prompt and the plan's "Why this repo:"."""
 from __future__ import annotations
 
@@ -17,10 +19,13 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 FROM_PARENT, ONLY, FIRST = "from the parent's PRs", "the only repo PR Watch watches", \
     "no clue in the ticket: the first repo PR Watch watches; it checks and asks you"
 NAMES_ONE, NAMES_MANY = "the ticket names {repo}", "two repos named: {repos}; it checks and asks you"
+MERGED_IN, CODE_IN = "{keys} merged in {repo}", "{repo} holds {names}"
 TITLE, COMPONENT, HOLDS = "the title names {repo}", "its Jira component names {repo}", "{repo} holds {file}"
 LEADING = re.compile(r"^\s*(?:\[[^\]]*\]\s*)+")        # the title's leading tags: "[BE] [Trading] "
 TAG = re.compile(r"\[([^\]]*)\]")
 NAMED = re.compile(r"\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\b")   # a CamelCase name: a class, a test
+SHAPES = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|(?<!\w)/[\w-]+(?:/[\w{}-]+)+|" + NAMED.pattern)   # snake_case, a path, CamelCase
+NAMES_MAX = 12                                         # code names looked up at most: gh's search is rate limited
 
 
 def watched(config: dict, name: str | None) -> dict | None:
@@ -87,14 +92,41 @@ def by_file(watched: list, row: dict, files: Callable[[str], set | None]) -> tup
     return (holding[0], HOLDS.format(repo=holding[0], file=held[holding[0]][0])) if len(holding) == 1 else None
 
 
+def most(counts: dict | None) -> str | None:
+    """The key of `counts` ({repo: [what it has]}) with the most, None for no counts or a tie at the top."""
+    ranked = sorted(((len(have), repo) for repo, have in (counts or {}).items() if have), reverse=True)
+    return ranked[0][1] if ranked and (len(ranked) == 1 or ranked[0][0] > ranked[1][0]) else None
+
+
+def by_merged(row: dict, merged: Callable[[list], dict | None]) -> tuple | None:
+    """The watched repo where most of the ticket's parent and linked tickets have a merged PR (merged(keys) gives
+    {repo: [keys]}, None when the search failed)."""
+    keys = list(dict.fromkeys([(row.get("parent") or {}).get("key"), *(row.get("linked") or [])]))
+    keys = [key for key in keys if key]
+    counts = merged(keys) if keys else None
+    repo = most(counts)
+    return (repo, MERGED_IN.format(keys=", ".join(counts[repo]), repo=repo)) if repo else None
+
+
+def by_code(row: dict, holds: Callable[[list], dict | None]) -> tuple | None:
+    """The watched repo whose code holds the most names the title and description use (holds(names) gives
+    {repo: [names found]}, None when the search failed)."""
+    names = list(dict.fromkeys(SHAPES.findall(f"{row.get('title') or ''} {row.get('description') or ''}")))[:NAMES_MAX]
+    counts = holds(names) if names else None
+    repo = most(counts)
+    return (repo, CODE_IN.format(repo=repo, names=", ".join(counts[repo]))) if repo else None
+
+
 def pick(watched: list, row: dict, rows: list, found: dict, files: Callable[[str], set | None],
-         full: dict | None = None) -> tuple:
+         full: dict | None = None, merged: Callable | None = None, holds: Callable | None = None) -> tuple:
     """(repo name, why) for ticket `row` (read.py's row): watched, the watched repos' names in Settings' order; rows,
     every ticket read; found, who.facts(); files, a watched repo's file names at origin's main, None with no clone
-    (clonefiles.lister()); full, full_names(). Raises ValueError when no repo is watched."""
+    (clonefiles.lister()); full, full_names(); merged and holds, repoclues.py's two searches, only with two or more repos watched. Raises ValueError when no repo is watched."""
     if not watched:
         raise ValueError("PR Watch watches no repo")
     clues = (lambda: by_parent(watched, row, rows, found), lambda: by_name(watched, row),
-             lambda: by_description(watched, row, full or {}), lambda: by_file(watched, row, files))   # in order: the first that names a repo picks it
+             lambda: by_description(watched, row, full or {}), lambda: by_file(watched, row, files),
+             lambda: by_merged(row, merged) if merged and len(watched) > 1 else None,
+             lambda: by_code(row, holds) if holds and len(watched) > 1 else None)   # in order: the first that names a repo picks it
     return next((picked for picked in (clue() for clue in clues) if picked), None) \
         or (watched[0], ONLY if len(watched) == 1 else FIRST)

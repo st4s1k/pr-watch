@@ -88,7 +88,7 @@ const ticketChat = (() => {
     page = root;
     const hosts = hostsOf(root);
     place(hosts);
-    read(hosts.map(host => host.dataset.chat)).then(changed => { if (changed) place(hostsOf(page)); });
+    read(hosts.map(host => host.dataset.chat)).then(changed => { if (changed) place(hostsOf(page)); }).catch(() => {});
   }
 
   // the gallery: the closed row waiting for you, an open chat with a plan card, a ticket whose session is gone

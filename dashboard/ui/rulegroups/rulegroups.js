@@ -52,7 +52,7 @@ const ruleGroups = (() => {
     if (!names.length) return;
     rows.style.setProperty("--gname", `${textWidth(names[0], names.map(n => n.value || n.placeholder)) + 2}px`);
   }
-  const fitted = rows => { fit(rows); document.fonts.ready.then(() => fit(rows)); };   // again once the fonts are in
+  const fitted = rows => { fit(rows); void document.fonts.ready.then(() => fit(rows)); };   // again once the fonts are in
   const titleIfCut = name => { name.title = name.scrollWidth > name.clientWidth ? name.value : ""; };   // on hover
 
   function toggle(row, open) {

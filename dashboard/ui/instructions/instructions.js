@@ -92,7 +92,7 @@ const instructionsList = (() => {
   function save() {
     keep();
     const {id, kind, where, value, reach} = editing, own = kind === "text" ? {reach: reach || ""} : {};
-    send(id === null ? "add" : "edit", id === null ? {kind, where, value, ...own} : {id, where, value, ...own});
+    void send(id === null ? "add" : "edit", id === null ? {kind, where, value, ...own} : {id, where, value, ...own});
   }
 
   function open(kind, item) {                           // the editor, for a new one of kind or for item
@@ -107,7 +107,7 @@ const instructionsList = (() => {
     if (busy) return;
     if (on("iedit") || on("iremove") || on("iadd")) error = "";
     if (on("iedit")) open("", byId(on("iedit").dataset.iedit));
-    else if (on("iremove")) send("remove", {id: Number(on("iremove").dataset.iremove)});
+    else if (on("iremove")) void send("remove", {id: Number(on("iremove").dataset.iremove)});
     else if (on("iadd")) open(on("iadd").dataset.iadd);
     else if (on("isave")) save();
     else if (on("icancel")) drop();

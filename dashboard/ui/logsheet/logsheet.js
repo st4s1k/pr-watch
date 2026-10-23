@@ -16,7 +16,7 @@ const logSheet = (() => {
   const EVERY = 3000;                                   // a new line shows within 3 s
   const $ = id => document.getElementById(id);
   const words = id => $(id).value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const names = (entries, key) => [...new Set(entries.map(e => e[key]).filter(Boolean))].sort().map(n => [n, n]);
+  const names = (entries, key) => [...new Set(entries.map(e => e[key]).filter(Boolean))].sort((a, b) => Number(a > b) - Number(a < b)).map(n => [n, n]);
   const filterBox = id => `<button type="button" class="ddbox" id="${id}"></button>`;   // ui/dropdown/'s, filled at mount
   let deps = null, views = {}, current = "events", back = null;
   const opened = new Set();                             // the errors whose detail is open: a new line keeps them open
@@ -66,7 +66,7 @@ const logSheet = (() => {
       $("logs-" + name).hidden = !on;
     });
     if (/^#logs(\/|$)/.test(location.hash)) history.replaceState(null, "", "#logs/" + tab);
-    if (tab === "activity") activityTab.load(); else views[tab].shown();
+    if (tab === "activity") void activityTab.load(); else views[tab].shown();
     changed();
   }
   function tick() {                                     // while it is open: the open log's new lines
@@ -85,7 +85,7 @@ const logSheet = (() => {
     deps.giveBack(back); back = null;
     return true;
   }
-  function refresh() { if (shown() && current === "activity") activityTab.load(); }   // the page read the server again
+  function refresh() { if (shown() && current === "activity") void activityTab.load(); }   // the page read the server again
   function fromHash(hash) {                             // #logs, #logs/<tab>, #activity: the tab; else null
     const found = /^#logs(?:\/(\w+))?$/.exec(hash || "");
     return hash === "#activity" ? "activity" : found ? (TABS[found[1]] ? found[1] : "events") : null;

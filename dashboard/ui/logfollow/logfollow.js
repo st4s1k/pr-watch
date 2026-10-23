@@ -40,7 +40,7 @@ const logFollow = (() => {
     // how: "top" (to the newest), "fresh" (rows came on top: at the top they show, further down the view holds still
     // under them), else the view stays where it was (Show older adds rows under it)
     function render(how) {
-      const box = $("List"), shown = lines.filter(spec.shows).reverse(), groups = [];
+      const box = $("List"), shown = lines.filter(entry => spec.shows(entry)).reverse(), groups = [];
       for (const entry of shown) {
         const d = new Date(entry.at), key = dayKey(d);
         if (!groups.length || groups[groups.length - 1].key !== key) groups.push({key, name: dayName(d), items: []});
@@ -118,7 +118,7 @@ const logFollow = (() => {
       if (mine === turn) render(); else if ($("Older")) $("Older").disabled = false;
     }
     function shown() {                                  // its tab came up: read at once, the view where it was
-      if (!loaded && !loading) load(); else follow();
+      if (!loaded && !loading) void load(); else void follow();
     }
 
     spec.pane.querySelector(".lfilters").addEventListener("input", () => render("top"));   // a filter: the rows again, from the newest

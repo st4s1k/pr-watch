@@ -456,3 +456,6 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   CLAUDE_CONFIG_DIR, else $HOME/.claude, for the jira-ticket skill's config.sh and the sessions folder, as the dev
   board does; the tickets folder with no pr-watch config is $HOME/tickets. plugin.json has no author;
   marketplace.json's owner is PR Watch.
+- **0.37.4 SonarQube's bugs** (pr-watch-dev, 2026-10-23; the maintainer: "can you fix those issues, there are hints").
+  Each sort() of names has a compare function, the same order as before (code units, not the locale's). The reads
+  nobody awaits (refresh, refreshJira) are marked with void: they catch their own errors.

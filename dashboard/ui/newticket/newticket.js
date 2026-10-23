@@ -16,7 +16,7 @@ const newTicket = (() => {
     const [id, setId] = useState(given || (chatProps.data && chatProps.data.chat.id)), [asked, setAsked] = useState(!!preview.first);
     useEffect(() => {
       if (id) return;
-      api.post(CHAT + "/open", {spec: SPEC, args: {}}).then(found => { if (found.ok) setId(found.chat.id); });
+      api.post(CHAT + "/open", {spec: SPEC, args: {}}).then(found => { if (found.ok) setId(found.chat.id); }).catch(() => {});
     }, []);
     const slot = id && asked ? html`<${draftPreview.Preview} chat=${id} ...${preview}/>` : null;
     return html`<div class="tkpanel"><button class="tkx" aria-label="Close New ticket" onClick=${onClose}>×</button>

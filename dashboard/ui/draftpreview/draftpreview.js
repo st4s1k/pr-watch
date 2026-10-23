@@ -24,7 +24,7 @@ const draftPreview = (() => {
     };
     const created = !!(said && said.ok);
     useEffect(() => {
-      if (!first) load();
+      if (!first) void load();
       if (!poll || created) return undefined;           // a created ticket has no draft to read
       const timer = setInterval(load, poll); return () => clearInterval(timer);
     }, [chat, created]);

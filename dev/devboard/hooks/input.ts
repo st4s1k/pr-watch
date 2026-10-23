@@ -36,7 +36,7 @@ function setGate($: EngineInterface, want: GateValue) {
     gate.timer = null
     gate.settling = false
     $.ui.invalidate('ui.render')                       // the charts draw the new gate now, the write still to come
-    writeGate($)
+    void writeGate($)
   })
 }
 

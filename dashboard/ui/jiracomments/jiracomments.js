@@ -22,7 +22,7 @@ const jiraComments = (() => {
   // (the server's, by default)
   function JiraComments({k, stamp, read = fetched}) {
     const [got, setGot] = useState(null);
-    useEffect(() => { let on = true; read({key: k}).then(answer => on && setGot(answer)); return () => { on = false; }; },
+    useEffect(() => { let on = true; read({key: k}).then(answer => on && setGot(answer)).catch(() => {}); return () => { on = false; }; },
       [k, stamp]);
     const rows = got && got.ok ? got.rows : null;
     const body = !got ? html`<p class="jcwait">Reading Jira…</p>`

@@ -13,7 +13,7 @@ const motionField = (() => {
 
   input.addEventListener("change", () => {
     const reduce = input.checked;
-    setMotion(reduce).then(ok => {                      // not kept: this page stays on it, the others keep theirs
+    void setMotion(reduce).then(ok => {                      // not kept: this page stays on it, the others keep theirs
       if (ok || motionReduced() !== reduce) return;     // (a later choice has the say)
       motionPickedAt = Infinity;
       toast(`Reduce animations ${reduce ? "on" : "off"} on this page only: pr-watch could not keep it`, true);

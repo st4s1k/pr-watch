@@ -14,7 +14,7 @@ const draftFold = (() => {
   // server's, by default)
   function DraftFold({k, name, read = fetched}) {
     const [got, setGot] = useState(null), [copied, setCopied] = useState(false);
-    useEffect(() => { let on = true; read({key: k, name}).then(answer => on && setGot(answer)); return () => { on = false; }; },
+    useEffect(() => { let on = true; read({key: k, name}).then(answer => on && setGot(answer)).catch(() => {}); return () => { on = false; }; },
       [k, name]);
     useEffect(() => { if (!copied) return undefined; const t = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(t); },
       [copied]);

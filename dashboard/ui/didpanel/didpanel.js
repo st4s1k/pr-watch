@@ -91,7 +91,7 @@ const didPanel = (() => {
     $("didPanel").classList.add("open"); deps.syncLayers();
     header(); draw();
     $("didTitle").focus();
-    if (kept) listed(kept); else load(info, opened);
+    if (kept) listed(kept); else load(info, opened).catch(() => {});
   }
   async function load(info, mine, stay = false) {      // the PR's runs; the panel may have closed or opened another by then
     const [repo, pr] = info.key.split("#"), answer = await api.get("/api/runs", {repo, pr});
@@ -105,7 +105,7 @@ const didPanel = (() => {
     const target = live.running ? "now" : stay ? (held(at) || held(own) || runs[0] || {}).at
       : (runs.find(run => run.findings > 0) || runs[0] || {}).at;
     at = target || "now"; header();
-    if (target && target !== "now" && given.done.endedAt !== target) choose(target);   // not the run shown already
+    if (target && target !== "now" && given.done.endedAt !== target) void choose(target);   // not the run shown already
   }
   const syncPick = () => {                              // the box, its amber and the phone's select show `at`
     const box = $("didRun"), phone = $("didRunPhone");
@@ -134,7 +134,7 @@ const didPanel = (() => {
     const ended = live.running && !info.running;
     live = info;
     if (ended && at === "now") { given = info; picked = Math.min(picked, steps().length - 1); draw(); }
-    if (ended) { load(info, opened, true); return; }
+    if (ended) { load(info, opened, true).catch(() => {}); return; }
     if (at !== "now") return;
     const rows = $("didRows").scrollTop;
     given = info; picked = Math.min(picked, steps().length - 1);

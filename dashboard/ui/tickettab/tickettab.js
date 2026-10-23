@@ -44,7 +44,7 @@ const ticketTab = (() => {
     turned(action, on);
     const done = await act(`${action}-${on ? "on" : "off"}`, control);
     turned(action, done && done.ok ? on : !on);         // as config.json has it now: a read sent before is dropped
-    ask(false);
+    void ask(false);
   }
 
   async function send(key, which, more, version) {     // {ok, message}, its answer drawn
@@ -86,7 +86,7 @@ const ticketTab = (() => {
       failed = false;
     } catch (e) { failed = !answer; }                    // the last answer stays; none yet: says so, and asks again
     asking = false; draw();
-    if (again) { again = false; ask(false); }
+    if (again) { again = false; void ask(false); }
   }
 
   function place(el, chosen) {                          // true when the tab is chosen: it drew into el (#prs)
@@ -96,7 +96,7 @@ const ticketTab = (() => {
     const opened = !box || box.parentNode !== el;
     if (opened) { box = Object.assign(document.createElement("div"), {className: "ticketsbox"}); el.replaceChildren(box); }
     draw();
-    if (opened || Date.now() - askedAt > AGAIN) ask(opened);
+    if (opened || Date.now() - askedAt > AGAIN) void ask(opened);
     return true;
   }
 

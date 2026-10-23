@@ -44,8 +44,8 @@ export function registerJira(on: On) {
     } catch {
       // none kept yet
     }
-    wire.refreshJira = () => { refreshJira($) }
-    $.clock.every(JIRA_EVERY_MS, () => { if (board.known) refreshJira($) })
+    wire.refreshJira = () => { void refreshJira($) }
+    $.clock.every(JIRA_EVERY_MS, () => { if (board.known) void refreshJira($) })
     if (board.known) $.clock.after(3000, () => refreshJira($))
     return result
   })

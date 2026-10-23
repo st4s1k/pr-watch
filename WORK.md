@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.
+Next: none
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -55,19 +55,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.** *(S · polish)*
-   The maintainer, 2026-10-23, v1.245.0, Steampunk: the brass line under the header sits right on the repo tabs ("All team-repo orders trading ..."); they touch it and need room below it.
-   Where: the dashboard's header (dashboard/ui/shell/shell.js header()), Steampunk only.
-   Cause: dashboard/common.css:69 draws the line at the header's bottom edge (`header::after`, `bottom: 0`, no room taken), and the tabs start right at that edge. Ocean, the only other theme with an edge under the header, keeps 16 px under its band (dashboard/ui/shell/shell.css:47, `margin-bottom: 16px`); Steampunk got no such rule.
-   Fix: one rule for both themes: shell.css:47 becomes `:root:is([data-theme="ocean"], [data-theme="steampunk"]) body:not(.panel) header { margin-bottom: var(--space-l); }`, and dashboard/ui/tokens.css:18 adds `--space-l: 16px` to the spacing scale. Ocean stays as it is (the raw 16 px goes into the token); the line itself does not change.
-   Phone width (620 px and under): the same gap, nothing else moves (checked in a shot at 400 px).
-   Picture: before, after and Ocean today, shot 2026-10-23 at 1000 px with the maintainer's ten repo tabs (the tab bar on two rows).
-   No page test (page tests parked); the size guard (tests/test_architecture.py) is not touched, no raw size added.
-   Docs: docs/using/themes/themes.png, the Steampunk slice moves down 16 px: re-shoot with docs/development/make-theme-preview.sh. docs/using/header/ shows the default theme: no change.
-   Overlap: none in WORK.md Bugs or Queue, dev/inbox or dev/queue. dev/inbox/02-interval-value-only.item changes the same header row (the picker), not the line or the tabs: no fold-in.
-   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
-   Queued: 2026-10-23 12:14
-2. **My PRs keeps a gap under its last row, as at its sides, also when it is grouped by ticket.** *(S · polish)*
+1. **My PRs keeps a gap under its last row, as at its sides, also when it is grouped by ticket.** *(S · polish)*
    The maintainer, 2026-10-23, v1.246.0 (a screenshot: the last row, a one-PR ticket's card, folded and under the mouse; its hover wash ends 1 px above the bottom of My PRs, 6 px from its side): "missing padding here".
    Cause: dashboard/ui/minerow/minerow.css:15 gives the last row its 5 px only when it is a direct child of the band (`.band.mine > .minecard:last-child`). Grouped by ticket, every card sits in a `section.tgroup` (dashboard/ui/ticketgroups/ticketgroups.js:79 wraps a one-PR ticket's card too), so the rule never matches. The same at the end of a running ticket's card (ui/groupcard/): dashboard/ui/groupcard/groupcard.css:7 `.tgcard { margin: 6px var(--pad) 0 }` gives it 18 px at its sides and 0 under it when it is the band's last.
    Fix, tokens only: a new token in dashboard/ui/tokens.css, `--wash-in: 6px` ("a row's hover wash: in from its surface's sides, and under its last row"). dashboard/ui/rowhover/rowhover.css:12 and :20 `inset: 1px 6px` become `inset: 1px var(--wash-in)`. minerow.css:15 becomes `:is(.band.mine, .band.mine > .tgroup:last-child) > .minecard:last-child:not(.open) { margin-bottom: calc(var(--wash-in) - 1px); }` (the wash is 1 px in from the row). groupcard.css gets `.band.mine > .tgcard:last-child { margin-bottom: var(--pad); }`.
@@ -78,7 +66,7 @@ the same rule (runner/groom.py).
    Fits with: "My tickets: a sprint heading has room under it…" (My tickets' groups only, scoped to .band.tickets; no shared lines). "A My PRs card is calmer" parts 3 to 5 do not touch this spot.
    Confirmed: the maintainer, 2026-10-23: "missing padding here".
    Queued: 2026-10-23 13:40
-3. **An opened PR card has room above its title row, as at its sides.** *(S · polish)*
+2. **An opened PR card has room above its title row, as at its sides.** *(S · polish)*
    The maintainer, 2026-10-23, v1.246.0: "some padding inside the card on top would be nice" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/163.png: #121 opened, its title row and the "secrets / scanning failed" status sit close to the card's top edge).
    Fix: an opened card's surface keeps the same room above its title row as at its sides (a spacing token, e.g. var(--pad); no raw size), so the title row moves down inside the surface. A closed row keeps its height; the chevron keeps its x and y open and closed relative to the title.
    Find first: where part 1 of "A My PRs card is calmer" draws the opened card's surface (dashboard/ui/minerow/, minecard/, groupcard/).
@@ -86,7 +74,7 @@ the same rule (runner/groom.py).
    No page test (page tests parked); no docs change.
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 14:16
-4. **A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.** *(M · bug, two parts)*
+3. **A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.** *(M · bug, two parts)*
    Seen on v1.245.0, API-4664's card on My PRs (the maintainer's screenshot, 2026-10-23): "team-repo · No PR yet · fully automatic", "Nothing for you now: the delivery is done.", the step bar Read to PR all "done". The truth: its 6 PRs merged (#107 to #111, #113), none open; all 7 subtasks Closed in Jira, the story Ready to Test. Yet tickets/states.json keeps the story at step "pr" (v1) and its session "running", so the card stays on My PRs, and its three texts read three other things: the count reads the merge list (own.py:187-188, prstand.py:19-23, finish.merges() finish.py:42-46, empty here: API-4815 to API-4818 said `step done` on 2026-10-21, before the list shipped in v1.238.0), the sentence and the bar read the newest subtask's step in session.json (storywork.py:34-39: API-4818 "done"; card.py:104, :115, situation.py:15).
    Why the story never moves on:
    1. API-4814's merge is never seen. Its steps ran under the story's key, so finish.owe() (finish.py:70-73) gives its entry the story's stepAt as "since". The story said `step pr` again at 2026-10-16T13:14Z, after #107 opened (2026-10-15T18:18Z), and prs.newest() (prs.py:47) skips PRs opened before "since". The entry waits for ever, with no "merged" and no "over".
@@ -105,7 +93,7 @@ the same rule (runner/groom.py).
    Docs: docs/using/my-prs/README.md:38-41 (when a story leaves My PRs), docs/how-it-works/ticket-states/ (the new row: the diagram test fails until it has its arrow).
    Queued: 2026-10-23 12:57
 
-5. **"Where it is" for a teammate's PR you review: Map › on its card and its Quiet row, the review's own states, its way lit.** *(L · feature)*
+4. **"Where it is" for a teammate's PR you review: Map › on its card and its Quiet row, the review's own states, its way lit.** *(L · feature)*
    The maintainer, 2026-10-22, on the mockups dev/mockups/review-map/ (review-map.png, width-ab.png; their choices at the bottom of states.md): "by state" (the Done list), "two boxes" (Queued and Your turn), "B but adaptive, not hard set" (the popup's width), "Map › on Quiet rows: yes".
    Today: only a My PRs card has Map › (dashboard/ui/minestrip/minestrip.js:105, stateMap.bind in dashboard/index.html ~1246; GET /api/map in bin/tickets/statemap.py). A teammate's PR you review has no map, and no table keeps its states: turn_of() (dashboard/server.py ~612-631) works the band out again at each read. The `review` table of bin/reviews/passstates.py is one pass only (running, ended, stopped), not the PR's way.
    What you'll see:
@@ -129,7 +117,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-22: "by state", "two boxes", "B but adaptive, not hard set", "Map › on Quiet rows: yes"; the Comments-only Quiet state from dev/specs/review-states.md "Settled" 1 ("yes").
    Queued: 2026-10-22 14:32
 
-6. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
+5. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
    The maintainer, 2026-10-23: "can we have a special tint for stories that are not pure prs?"; on the first round "I don't like teal and the gradient is too short, light theme is almost invisible, also could be theme dependent colors"; then "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png (every theme; each cell a no-PR card open, the same folded, then a folded PR card).
    Which cards: a ticket's own card, ui/groupcard/ (`.tgcard`: a ticket with no PR yet, or a story's card that groups its PRs). Never a PR card (ui/minecard/, a one-PR ticket's card too), never a plain group (`.tgroup` with no card), not My tickets' cards.
    Today: dashboard/ui/groupcard/groupcard.css:7-8, `.tgcard { … background: color-mix(in srgb, var(--text) 4%, transparent) }`.
@@ -150,7 +138,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-23, "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png, after "no teal", "the gradient is too short" and "theme dependent colors".
    Queued: 2026-10-23 14:16
 
-7. **My tickets: a sprint heading has room under it.** *(S · polish)*
+6. **My tickets: a sprint heading has room under it.** *(S · polish)*
    The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it). Was "…, and Map › sits right after On My PRs ›": its Map part moved into "My PRs and My tickets jump to each other with a button" (DECISIONS, 2026-10-23), which places the buttons anew.
    Where: My tickets, a sprint heading over an opened row.
    Cause: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.

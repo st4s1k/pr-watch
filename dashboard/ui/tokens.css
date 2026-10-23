@@ -15,7 +15,7 @@
 @layer themes {
 /* the same in every theme */
 :root {
-  --space-xs: 4px; --space-s: 8px; --space-m: 14px;
+  --space-xs: 4px; --space-s: 8px; --space-m: 14px; --space-l: 16px;
   --page-max: 1600px; --measure: 75ch;                            /* the page's widest, and the widest a wrapping text runs */
   --radius-s: 6px; --radius-m: 10px; --radius-l: 14px;
   --size-tiny: 11px; --size-small: 12.5px; --size-body: 13px; --size-title: 14px; --size-heading: 15.5px;

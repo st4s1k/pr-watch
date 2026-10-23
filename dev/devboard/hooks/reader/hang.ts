@@ -103,34 +103,13 @@ function checkMinutes(lines: string[]) {
   return middle(took, 1)
 }
 
-// The release check's lines (runner/ts/release.ts): the suite starts, then maybe its rerun
-const CHECK_SUITE = /  release check: the suite on /
-const CHECK_RERUN = /  release check: the rerun /
-const CHECK_END = /  (?:released v|release waits|release v\S+ failed|nothing to release)/
-
-// The usual minutes of the release check's suite: its start line to the line after it (the rerun, or the release)
-function suiteMinutes(lines: string[]) {
-  const took: number[] = []
-  let from: Date | null = null
-  for (const l of lines) {
-    const at = stamp(l)
-    if (!at) continue
-    if (CHECK_SUITE.test(l)) from = at
-    else if (from && (CHECK_RERUN.test(l) || CHECK_END.test(l))) {
-      took.push(secondsBetween(from, at) / 60)
-      from = null
-    }
-  }
-  return middle(took, 25)
-}
-
-export type Usual = { Build: number; Check: number; Fix: number; Push: number; Release: number; Suite: number }
+export type Usual = { Build: number; Check: number; Fix: number; Push: number; Release: number }
 
 // What each stage of a lane usually takes, in minutes
 export function usuals(lines: string[]): Usual {
   const { push, release } = medians(lines)
   return { Build: buildMinutes(lines) || 30, Check: checkMinutes(lines), Fix: sessionMinutes(lines, 'fix', 20), Push: push,
-    Release: release, Suite: suiteMinutes(lines) }
+    Release: release }
 }
 
 // A ship's stage: since when, its usual minutes, the Claude session it is (a fix, a rebase: it waits while the
@@ -154,7 +133,6 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} parses|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
     else if (PUSHED.test(l)) r = { stage: 'Release', since: at, usual: u.Release }
-    else if (CHECK_SUITE.test(l) || CHECK_RERUN.test(l)) r = { stage: 'Release', since: at, usual: u.Suite }   // a suite's time
     else if (/  push failed \(GitHub|the usage limit stopped the fix session/.test(l)) r = null
   }
   return r

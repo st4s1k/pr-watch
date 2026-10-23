@@ -84,3 +84,5 @@
 - [Calm cards](calm-cards.md) — first-look "crowded": each thing once, no label columns, one click one thing, never hand the user a puzzle
 - [Mac stays awake](mac-stays-awake.md) — lid close sleeps despite Amphetamine; pmset -c disablesleep 1 since 2026-10-22 (charger only)
 - [Design tokens](design-tokens.md) — shared tokens/variables for type, colour, spacing; no per-component sizes or greys
+- [Decisions, not memory](decisions-not-memory.md) — a decision goes into DECISIONS.md the same day; new work follows it at once, never old way then rewrite
+- [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts, batched releases

@@ -365,7 +365,8 @@ def card(config, repo_name, number, review, tell, ids):
         return dict(tell, state="start failed" if state == "failed" else "starting", why=kept.get("why"))
     if state == "started" and shown == "telling" and tell.get("session") == kept["session"]:
         return dict(tell, state="started", ids=ids, because=kept.get("because"))
-    if state == "started" and (shown == "none" or shown in LOST_LINE and tmux.alive(kept["tmux"])):   # it lives: its line and terminal stay
+    own_end = shown == "ended" and (tell.get("ended") or {}).get("name") == kept.get("name")   # its own end: a window stuck at a prompt is not it running
+    if state == "started" and (shown == "none" or shown in LOST_LINE and not own_end and tmux.alive(kept["tmux"])):   # it lives: its line and terminal stay
         return dict(tell, state="started", ids=ids, because=kept.get("because"), session=kept["session"],
                     name=kept.get("name"), tmux=kept["tmux"])
     return tell

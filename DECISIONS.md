@@ -3986,6 +3986,10 @@ shipped is in `CHANGELOG.md`.
   (a story keeps its subtasks' cards, full width). Stop asks first.
   Then (2026-10-23) a ticket with no PR yet keeps its full card, open by default, and folds like a PR card: a chevron
   on its title row; folded, its title row and its state sentence. The maintainer: "allow folding but default unfolded".
+  Then (2026-10-23) a ticket's own card (no PR yet, or a story's card) has a soft wash in its theme's own colours, one
+  token per theme (`--surface-ticket`, from that theme's tokens only): strongest at the top-left, a third of that at the
+  right edge, every text on it 4.5:1 or more; a PR card keeps the plain surface. The maintainer: "a special tint for
+  stories that are not pure prs", "no teal", "theme dependent colors", then "yes" to dev/mockups/ticket-wash/.
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one

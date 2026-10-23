@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Stop in a card's ⋯ menu is red.
+Next: none
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -54,15 +54,6 @@ runs by itself) > feature > docs > polish. Each item says its size and kind afte
 the same rule (runner/groom.py).
 
 
-
-1. **Stop in a card's ⋯ menu is red.** *(S · polish)*
-   The maintainer, 2026-10-23, on dev/mockups/tab-jumps/mytickets-cleanup.png panel 3 (API-4934's one-PR card on My PRs, its ⋯ open: Reopen terminal, Export, Waits for someone…, Open terminal, Stop, all blue): "lgtm except I wish stop would be red in the pop-up".
-   Where: the ⋯ menu of a My PRs card that holds Stop (a one-PR ticket's card puts Open terminal and Stop there); Stop is drawn by dashboard/ui/groupcard/groupcard.js:27 stop(); in the card's bar it is muted and red only on hover (groupcard.css:48-49, "red only on hover").
-   Fix, tokens only: in the ⋯ menu, Stop's words take var(--red) at rest; nothing else in the menu changes, and the bar's Stop stays as it is. Its confirm dialog stays.
-   Test: none (a colour; page tests parked): the builder checks it in a shot in Dark and GitHub Light; contrast 4.5:1 on the menu's surface in every theme (dev/pictures/contrast.js).
-   No docs change.
-   Confirmed: the maintainer, 2026-10-23.
-   Queued: 2026-10-23 20:42
 
 ## Later (parked, not in the queue)
 

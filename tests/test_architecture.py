@@ -3,8 +3,6 @@ tests/architecture.json: it may stay or go down, never up. When a change brings 
 same commit:
 
     python3 tests/test_architecture.py --lower      writes the lower counts (never a higher one) into the baseline
-    python3 tests/test_architecture.py --raise <count>   one count (gh_runs, dashboard_bytes, …) as it is now: only
-                                                    with a line in DECISIONS.md saying why it got worse
 
 and hard limits for what is new: the components in dashboard/ui/ reach the server only through ui/api.js, use colour
 tokens only, one component per file, no shadow DOM, htm's ${…} (never JSX's {…}); a source file not in the baseline
@@ -15,6 +13,7 @@ build tool or team ticket key outside the tables (tests/agnostic.py)."""
 import ast
 import glob
 import gzip
+import inspect
 import json
 import os
 import re
@@ -180,8 +179,8 @@ class Ratchet(unittest.TestCase):
 
     def test_the_dashboard_loads_no_more_code_than_before(self):
         self.assertLessEqual(self.now["dashboard_bytes"], self.kept["dashboard_bytes"],
-                             "the page's always-loaded JS, CSS and markup grew: load the new part only when it is used, or say why in "
-                             "DECISIONS.md and --raise dashboard_bytes")
+                             "the page's always-loaded JS, CSS and markup grew: load the new part only when it is used, or move code "
+                             "out")
 
 
 class Counted(unittest.TestCase):
@@ -491,16 +490,15 @@ class Planted:
             'tests/test_planted.py:20: with open(os.path.join(folder, "acme__pr-watch.json"), "w") as out:'])
 
 
-def lower(raised=None):
-    """The baseline with every count at most what it is now (never a higher one), but the count `raised`, which
-    takes its value of now."""
+def lower():
+    """The baseline with every count at most what it is now (never a higher one)."""
     kept, now = baseline(), measure()
     for key, value in now.items():
         if key == "lines":
             kept["lines"] = {path: min(count, kept["lines"].get(path, count)) for path, count in value.items()
                              if path in kept["lines"]}
         else:
-            kept[key] = value if key == raised else min(value, kept[key])
+            kept[key] = min(value, kept[key])
     with open(BASELINE, "w", encoding="utf-8") as out:
         json.dump(kept, out, indent=2, sort_keys=True)
         out.write("\n")
@@ -528,10 +526,22 @@ class NoHiddenTimers(unittest.TestCase):
                                      "Kept list with why")
 
 
+class NeverRaised(unittest.TestCase):
+    """The counts only go down: nothing raises one (DECISIONS, "The architecture check is never raised.")."""
+
+    def test_lower_takes_no_count_to_raise(self):
+        self.assertEqual(dict(inspect.signature(lower).parameters), {})
+
+    def test_no_file_offers_to_raise_a_count(self):
+        word = "--" + "raise"
+        for path in app_code() + glob.glob(os.path.join(REPO, "tests", "*.py")) + \
+                glob.glob(os.path.join(REPO, "docs", "**", "*.md"), recursive=True):
+            with self.subTest(path=path):
+                self.assertNotIn(word, read(path))
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--lower"]:
         lower()
-    elif sys.argv[1:2] == ["--raise"] and len(sys.argv) == 3 and sys.argv[2] in measure() and sys.argv[2] != "lines":
-        lower(raised=sys.argv[2])
     else:
         unittest.main()

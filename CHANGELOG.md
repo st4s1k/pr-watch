@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a background review's find in a skill folder being refused
+
+- **Fixed** A background review can now search a skill's files again. A `find` in `~/.claude/skills/jira-ticket` was
+  refused, because each installed skill is a link into `<state_dir>/skills`, and Claude Code checks the real path.
+  The review now gets that folder to read too. It still cannot write there.
+
 ## v1.253.6 · 2026-10-23
 
 ### A story's Stages map shows every subtask key in a calm colour

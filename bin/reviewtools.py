@@ -46,11 +46,22 @@ def launch_flags(config):
     return records_folder(config) + ["--disallowedTools", *denied_tools()]
 
 
+def linked_folders(skills):
+    """The folders the skill links in `skills` point into (the real parent of each linked skill), once each."""
+    if not os.path.isdir(skills):
+        return []
+    return [os.path.dirname(os.path.realpath(path)) for path in sorted(os.path.join(skills, name) for name in os.listdir(skills))
+            if os.path.islink(path) and os.path.isdir(path)]
+
+
 def records_folder(config):
     """["--add-dir", folder] for each read-only folder that is there: tickets_dir (a session's own folder for its reads
     of the ticket, the public review's and a private pass's: bin/selfreview.py) and ~/.claude/skills (a grep of a
     skill's file) and <state_dir>/tickets (a ticket session's folder, where its rules line points). Writes stay with
-    allowed_tools(): only tickets_dir and the session's own folder."""
-    folders = [config.get("tickets_dir") or "", os.path.join(os.path.expanduser("~"), ".claude", "skills"),
-               os.path.join(config.get("state_dir") or "", "tickets") if config.get("state_dir") else ""]
+    allowed_tools(): only tickets_dir and the session's own folder. An installed skill is a link into another folder
+    (<state_dir>/skills) and Claude Code checks the real path, so that folder is added too."""
+    skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
+    folders = [config.get("tickets_dir") or "", skills,
+               os.path.join(config.get("state_dir") or "", "tickets") if config.get("state_dir") else "",
+               *linked_folders(skills)]
     return [flag for folder in dict.fromkeys(folders) if folder and os.path.isdir(folder) for flag in ("--add-dir", folder)]

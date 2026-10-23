@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the newer review winning
+
+- **Fixed** Nothing changes for you, only a test. `test_a_newer_review_wins_the_older_session_may_read_but_changes_nothing` failed since v1.245.0
+  because the hook now checks changes only in a review window (`PR_WATCH_BACKGROUND`), and the test's calls did not set it. They now do.
+
 ### My tickets is calmer, part 3: no Open in Jira, the no-path line on the row
 
 - **Changed** An opened ticket card on My tickets has no **Open in Jira** button any more. The key on the row opens

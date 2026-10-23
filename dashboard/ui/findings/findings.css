@@ -39,7 +39,7 @@
   .fsettled .flab { margin-top: 6px; color: var(--muted); font-size: var(--size-small); }
   .fsettled .flab:first-child { margin-top: 0; }
   .fsettled .fproblem, .fsettled .fhow, .fsettled .fwhere { display: block; line-height: 1.45; overflow-wrap: anywhere; }
-  .fsettled.fixed .fhow { color: var(--green); }
+  .fsettled.fixed .fhow { color: color-mix(in srgb, var(--green) 75%, var(--text)); }   /* green, kept 4.5:1 on the tinted surface in the light themes */
   .fsettled .fwhere { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: var(--size-body); }
   .freview > details { color: var(--muted); }         /* the criteria, the fixed ones */
   .freview > * + * { margin-top: 6px; }

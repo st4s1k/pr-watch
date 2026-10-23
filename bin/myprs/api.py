@@ -24,6 +24,7 @@ missing_checks = missingchecks.missing
 # the ticket's criteria in a private review: the prompt's parts, the record's table and severities, self-start's lines
 CRITERIA_RULE, CRITERIA_FILE_PART = criteria.RULE, criteria.FILE_PART
 criteria_record, criteria_fields, criteria_lines = criteria.recorded, criteria.finding_fields, criteria.start_lines
+criteria_label = criteria.label                        # a criterion's name after "AC": "AC 3" and "3" are "3"
 mark_critical, check_criteria, fetch_starts = criteria.mark_critical, criteria.check, criteria.fetch_starts
 VERDICTS, set_verdict = criteria.VERDICTS, criteria.set_verdict   # a criterion's verdicts, and one set on a record's rows
 criteria_gaps = criteria.gaps                          # {ac: verdict} of the criteria partly met or missed

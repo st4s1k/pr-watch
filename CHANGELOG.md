@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finding's severity is its mark; a change handed with a finding shows in that finding
+
+- **Changed** A finding's row on a My PRs card no longer shows the word "critical", "major" or "minor". Its mark
+  shows it: a red diamond, an amber diamond or a ring. The words show on hover, on focus, or when you tap the mark
+  on a phone.
+- **Added** `pr-watch-ctl.sh change <repo> <pr> "<what>" --finding <id>` hands a change with an open finding. A
+  change that names the finding's criterion ("the AC 9 fix") rides with it too. It shows in that finding's
+  details as "Asked by <session>, with this fix", not as a row of its own. A finding that is not open is refused.
+- **Fixed** The text of a settled, fixed finding was a little too pale on the light themes. It now reads 4.5:1.
+
 ## v1.248.5 · 2026-10-23
 
 ### My tickets' "Add a decision" form closes again

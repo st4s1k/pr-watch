@@ -17,12 +17,17 @@
     linear-gradient(-45deg, transparent 42%, var(--muted) 42% 58%, transparent 58%); }   /* a grey cross: never red or amber */
   .momk.ok { width: 12px; height: 18px; margin-top: 0; }   /* a settled one: a green tick, no box */
   .momk.ok::before { content: "✓"; display: block; color: var(--green); font-weight: 700; font-size: var(--size-body); line-height: 18px; text-align: center; }
+  .momk[data-tip] { position: relative; }
+  .momk[data-tip]:focus { outline: 2px solid var(--focus); outline-offset: 3px; }   /* a finding's mark: its words show on hover (title), focus or a tap */
+  .momk[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 50%; top: 50%; z-index: 2; transform-origin: 0 0;
+    transform: rotate(var(--unturn, 0deg)) translate(-6px, 14px); padding: var(--space-xs) var(--space-s); border: 1px solid var(--line);
+    border-radius: var(--radius-s); background: var(--panel); color: var(--text); font-size: var(--size-small); font-weight: 400; white-space: nowrap; }
+  .momk.crit, .momk.major { --unturn: -45deg; }   /* the diamonds are turned; their words are not */
   .momk.comment { border-radius: 2px 2px 2px 0; box-shadow: inset 0 0 0 1.5px var(--blue); }
   .momk.conflict { transform: rotate(45deg); border-radius: 1.5px; box-shadow: inset 0 0 0 1.5px var(--red); }
   .motext { display: flex; align-items: baseline; min-width: 0; color: var(--title); font-weight: 550; }
   .motitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* one line, cut with "…" at the row's width: the opened item holds the full text */
   .mowho { flex: none; margin-right: 5px; color: var(--muted); font-weight: 400; }   /* a comment's author, before its words */
-  .mosev { flex: none; color: var(--muted); font-size: var(--size-tiny); font-weight: 600; margin-left: 6px; }   /* in words, not by colour alone */
   .monew { flex: none; color: var(--blue); font-size: var(--size-tiny); font-weight: 700; margin-left: 6px; }
   .mostate { color: var(--muted); font-size: var(--size-body); white-space: nowrap; text-align: end; }   /* where it is, its clock, or what settled it */
   .mostate.red { color: var(--red); font-weight: 600; }

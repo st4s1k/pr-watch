@@ -33,7 +33,7 @@
 #     phone.png               390x844    the dashboard on a phone
 #     new-ticket.png          New ticket's chat, a draft, and the preview above its box, from the gallery (a phone's width)
 #     ticket-needed.png       A ticket is needed alone, with its three buttons, from the gallery
-#     my-prs-tickets.png      A ticket in progress as a card on My PRs, with two PRs in it, from the gallery
+#     my-prs-tickets.png      A ticket with one PR as one card, and a story with two, from the gallery
 #     my-prs-map.png          A card's Map: "Where it is", a PR that waits for GitHub, from the gallery
 #     my-tickets-map.png      A ticket's Map: "Where it is", a ticket at Building, from the gallery
 #     my-tickets.png          A story's card opened on My tickets, a subtask expanded, from the gallery
@@ -488,10 +488,10 @@ try:
         shot("ticket-needed", 1240, None, drawn("asks", "ticketneeded-frame"),
              header=False, clip=part('.gstate[data-state="asks"] .ticketneeded-frame', pad=0))
 
-        # A ticket in progress: the ticket groups' card with two PRs, from the gallery
+        # A ticket with one PR as one card and a story with two subtask PRs, from the gallery
         fresh(f"{base}/gallery?t={token}&only=ticketgroups&theme={THEME}")
-        shot("my-prs-tickets", 1240, None, drawn("a ticket card with two PRs", "ticketgroups-frame"),
-             header=False, clip=part('.gstate[data-state="a ticket card with two PRs"] .ticketgroups-frame', pad=0))
+        shot("my-prs-tickets", 1240, None, drawn("a ticket card and a story card", "ticketgroups-frame"),
+             header=False, clip=part('.gstate[data-state="a ticket card and a story card"] .ticketgroups-frame', pad=0))
 
         # A card's Map: "Where it is" for a PR that waits for GitHub, from the gallery
         fresh(f"{base}/gallery?t={token}&only=statemap&theme={THEME}")

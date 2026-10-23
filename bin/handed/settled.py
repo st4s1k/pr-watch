@@ -74,10 +74,12 @@ def closed_by_head(change, head):
 
 
 def card(state_dir, repo_name, number, head=None):
-    """The card's part: [{"id", "what", "why", "by", "at", "done": {"did", "at", "pushed"} or None, "closed": why or
-    None}], in the order handed; where a fix is stays the review's. `head`: the PR's head now; a move hand naming it
-    is closed (a push carried it)."""
-    return [{"id": change_id, "closed": closed_by_head(change, head), "what": change.get("what"), "why": change.get("why") or "", "by": change.get("by"),
-             "at": change.get("at"), "done": {field: change["done"][field] for field in ("did", "at", "pushed")
-                                              if field in change["done"]} if change.get("done") else None}
+    """The card's part: [{"id", "what", "why", "by", "finding" (the finding it rides with, "" for none), "at", "done":
+    {"did", "at", "pushed"} or None, "closed": why or None}], in the order handed; where a fix is stays the review's.
+    `head`: the PR's head now; a move hand naming it is closed (a push carried it)."""
+    return [{"id": change_id, "closed": closed_by_head(change, head), "what": change.get("what"),
+             "why": change.get("why") or "", "by": change.get("by"), "finding": change.get("finding") or "",
+             "at": change.get("at"),
+             "done": {field: change["done"][field] for field in ("did", "at", "pushed") if field in change["done"]}
+             if change.get("done") else None}
             for change_id, change in store.of(state_dir, repo_name, number).items()]

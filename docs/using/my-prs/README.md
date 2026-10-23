@@ -135,8 +135,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   **You** (its hover says what you do). A finding is one row each, a teammate's comment one row, a required check that
   fails one row, a conflict one row, your calls one row each, a change a session handed to the fix session one row,
   and a merge GitHub refused or blocks one row. A criterion a finding names is that finding's row only. A green dot
-  is never shown: a red diamond is critical, an amber one major, a ring minor. A **›** opens the row to the item in
-  full. Under the rows one muted line names the points with nothing open, *"Comments, criteria, waits, questions,
+  is never shown: a red diamond is critical, an amber one major, a ring minor; a finding's row has no severity word,
+  its mark says it on hover, on focus or when you tap it. A **›** opens the row to the item in full. A change a
+  session handed with a finding (`--finding f1`, or naming its AC) is not a row of its own. It shows in that
+  finding's details as *"Asked by <session>, with this fix"*. Under the rows one muted line names the points with nothing open, *"Comments, criteria, waits, questions,
   your call: clear"*, then **2 optional checks failed · 7 passed** as a fold of the checks nothing requires, each
   with its details and **Re-run**. With no row left it reads **Ready to merge · all clear**, in green.
 - A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
@@ -183,7 +185,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - **The open items.** The review's findings, your teammates' comments, the failing
   checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
   required check in red, a grey ✕ a check not required, a hollow red ◆ the conflict, a green ✓ a settled one), its
-  title (a comment: *"lena: first words"*), the severity and **new** in small words after it, then at the end where
+  title (a comment: *"lena: first words"*), **new** in small words after it, then at the end where
   it is (*"limits.ts:25"*, *"description"*), its own time when it has one, or what settled it, and a caret.
 - The title: a finding's own, which the review writes in up to 8 words (*"AC 3 not met: empty cap still
   refused"*); an older finding's first sentence; a comment's first line; a check's name and the test that failed

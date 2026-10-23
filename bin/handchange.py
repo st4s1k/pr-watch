@@ -1,12 +1,14 @@
 #!/usr/bin/python3
 """A change the ticket's session hands the PR's fix session, through PR Watch (bin/handed/):
 
-    pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link or a few words>]    hands it; prints its id (h1)
+    pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link or a few words>] [--finding <id>]    hands it; prints its id (h1)
     pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what you did>" [--folder <path> | --diff <file>|-]
 
 change: the session that runs it (the ticket's, or any) hands the PR's fix session a change to make, as an architect's
 answer asks; the fix session is told it as a message of the PR's threads (kind "change"), with Auto-fix on or off, and
-the change shows on the PR's My PRs card as an open item of that session. change-done: the fix session staged it,
+the change shows on the PR's My PRs card as an open item of that session. --finding f1 says the change is that open
+finding's fix: it then shows in the finding's details, not as a row of its own; a "what" that names the AC of an open
+finding ("With the AC 9 fix, …") rides with it too. change-done: the fix session staged it,
 in the folder --folder names, or the diff --diff sends, or with neither the folder the command runs in, checked now
 as a teammate's comment's fix is (bin/fixplace.py); it goes to the review as "fixed locally" with that place, so the
 review reads that local work again, and with Auto-push on the fix session is told to push it with the findings'
@@ -19,6 +21,7 @@ tests green, then waited: PR Watch's word to push came only after a finding or a
 word relayed by another session rightly did not move it.
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,10 +39,12 @@ import selfreview  # noqa: E402
 import takeover  # noqa: E402
 import threadcarry  # noqa: E402
 from handed import api as handed  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 TERMINAL = "a terminal"                                # who handed it, when no Claude session ran the command
-HANDED = "{id} · {by} hands you a change{why}:\n{what}"
+HANDED = "{id} · {by} hands you a change{why}{with_}:\n{what}"
+AC_WORDS = re.compile(r"(?i)\bAC[\s#:-]*(\d[\w.]*)")       # "the AC 9 fix": the criterion a hand names
 READ_IT = ("fixed locally, a change {by} handed (not one of your findings, and with no id to answer: only the fix "
            "session answers it): {what}. Done: {did}. It is staged with the rest: read the local work again before "
            "the push.")
@@ -48,24 +53,41 @@ DONE_ON_THE_PR = "{id}: done, on the PR at {head} · on its My PRs card"
 NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"
 
 
-def hand(config, repo_name, number, what, why, by, now=None):
-    """The change kept as open and told to the PR's fix session: (exit code, what to print)."""
+def rides(what, open_findings):
+    """The id of the first open finding about the criterion `what` names ("the AC 9 fix"), else ""."""
+    named = AC_WORDS.search(what)
+    label = named.group(1).rstrip(".") if named else None
+    return next((one["id"] for one in open_findings if label and myprs.criteria_label(one.get("ac")) == label), "")
+
+
+def hand(config, repo_name, number, what, why, by, now=None, finding=None):
+    """The change kept as open and told to the PR's fix session: (exit code, what to print). `finding`: the open
+    finding it is the fix of (none: the one `what` names by its AC, if any)."""
     what, why, now = " ".join(str(what).split()), " ".join(str(why or "").split()), now or prwatch.clock()
     if not what:
         return 1, "say what to change"
     card = commentreport.card_pr(config, repo_name, number)
     if not card:
         return 1, NOT_MINE.format(repo=repo_name, pr=int(number))
-    change_id = handed.add(config["state_dir"], repo_name, number, what, why, by, now.strftime(prwatch.STAMP))
+    review = selfreview.read(config, repo_name, number) or {}
+    open_findings = [one for one in review.get("findings") or [] if not one.get("mark")]
+    if finding and finding not in [one["id"] for one in open_findings]:
+        return 1, (f"{repo_name} #{int(number)}: no open finding {finding}; its open findings: "
+                   f"{', '.join(one['id'] for one in open_findings) or 'none'}")
+    finding = finding or rides(what, open_findings)
+    change_id = handed.add(config["state_dir"], repo_name, number, what, why, by, now.strftime(prwatch.STAMP),
+                           finding=finding)
     handed.replace_moves(config["state_dir"], repo_name, number, change_id)
-    branch = card.get("branch") or (selfreview.read(config, repo_name, number) or {}).get("branch")
+    branch = card.get("branch") or review.get("branch")
     handgrants.grant(config, repo_name, number, what, branch)    # before the message: the session may run it when it reads it
     thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [change_id],
-               HANDED.format(id=change_id, by=by, why=f" ({why})" if why else "", what=what), now,
+               HANDED.format(id=change_id, by=by, why=f" ({why})" if why else "",
+                          with_=f" with {finding}" if finding else "", what=what), now,
                kind=thread.CHANGE, who=by)
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {by} handed {change_id} to "
                                             f"{devtell.who(config, repo_name, number)}: {prwatch.one_line(what, 160)}")
-    return 0, f"{change_id}: handed to the PR's fix session · on its My PRs card until it is done"
+    with_finding = f" · with {finding}" if finding else ""
+    return 0, f"{change_id}: handed to the PR's fix session{with_finding} · on its My PRs card until it is done"
 
 
 def ask_review(config, repo_name, number, now):
@@ -145,18 +167,20 @@ def finish(config, repo_name, number, change_id, did, now=None, session=None, di
 
 
 def parsed(args):
-    """("change"|"change-done", the other arguments, --why, --diff's file, --folder) or None for a usage error."""
+    """("change"|"change-done", the other arguments, --why, --diff's file, --folder, --finding) or None for a usage
+    error."""
     if not args or args[0] not in ("change", "change-done"):
         return None
     word, rest = args[0], args[1:]
     rest, why = fixplace.split_option(rest, "--why")
+    rest, finding = fixplace.split_option(rest, "--finding")
     split = fixplace.split(rest) if word == "change-done" else (rest, None, None)
-    if not split or why == "" or (word == "change-done" and why is not None):
+    if not split or "" in (why, finding) or (word == "change-done" and (why, finding) != (None, None)):
         return None
     rest, diff_file, folder = split
     if len(rest) != (3 if word == "change" else 4) or not rest[1].isdigit():
         return None
-    return word, rest, why, diff_file, folder
+    return word, rest, why, diff_file, folder, finding
 
 
 def main():
@@ -165,13 +189,14 @@ def main():
         sys.exit(__doc__)
     if os.environ.get("PR_WATCH_BACKGROUND"):
         sys.exit("pr-watch: a handed change is between the ticket's sessions, not the review's")
-    word, args, why, diff_file, folder = found
+    word, args, why, diff_file, folder, finding = found
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
     session = caller.who(health)
     number = int(args[1])
     if word == "change":
-        code, said = hand(config, repo["name"], number, args[2], why, (session or {}).get("name") or TERMINAL)
+        code, said = hand(config, repo["name"], number, args[2], why, (session or {}).get("name") or TERMINAL,
+                          finding=finding)
     else:
         code, said = finish(config, repo["name"], number, args[2], args[3], session=(session or {}).get("session"),
                             diff=fixplace.diff_named(diff_file), folder=folder, here=os.getcwd())

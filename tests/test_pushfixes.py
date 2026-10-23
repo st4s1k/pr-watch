@@ -1177,6 +1177,34 @@ class Handed(Base):
         self.assertEqual(self.command("change", "api", "199")[0], handchange.__doc__)
         self.assertEqual(len(handed.of(self.config["state_dir"], "api", 199)), 1, "nothing more handed")
 
+    def test_a_change_handed_with_a_finding_keeps_it_and_the_card_names_it(self):
+        """Item: "A My PRs card is calmer", part 4: a change handed with a finding shows in that finding's details."""
+        code, said = handchange.hand(self.config, "api", 199, "Drop the lock's timer", "", self.BY, now=T0,
+                                     finding="f1")
+        self.assertEqual((code, said), (0, "h1: handed to the PR's fix session · with f1 · on its My PRs card until "
+                                           "it is done"))
+        self.assertEqual(handed.of(self.config["state_dir"], "api", 199)["h1"]["finding"], "f1")
+        self.assertEqual(handed.card(self.config["state_dir"], "api", 199)[0]["finding"], "f1")
+        [message] = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["to"] == thread.YOU]
+        self.assertTrue(message["text"].startswith(f"h1 · {self.BY} hands you a change with f1:"), message["text"])
+
+    def test_a_change_naming_an_open_findings_criterion_rides_with_it(self):
+        record = {"findings": [{"id": "f1", "ac": "9"}, {"id": "f2"}]}
+        with mock.patch.object(handchange.selfreview, "read", return_value=record):
+            handchange.hand(self.config, "api", 199, "With the AC 9 fix, drop the timer", "", self.BY, now=T0)
+            handchange.hand(self.config, "api", 199, "Drop the timer", "", self.BY, now=T0)
+        changes = handed.of(self.config["state_dir"], "api", 199)
+        self.assertEqual(changes["h1"].get("finding"), "f1")
+        self.assertNotIn("finding", changes["h2"])
+
+    def test_a_hand_naming_a_finding_not_open_is_refused(self):
+        self.assertEqual(self.command("change", "api", "199", "x", "--finding", "f9"),
+                         (1, "api #199: no open finding f9; its open findings: f1, f2\n"))
+        self.assertEqual(handed.of(self.config["state_dir"], "api", 199), {}, "nothing handed")
+        self.assertEqual(self.command("change-done", "api", "199", "h1", "done", "--finding", "f1")[0],
+                         handchange.__doc__)
+        self.assertEqual(self.command("change", "api", "199", "x", "--finding")[0], handchange.__doc__)
+
 
 class Words(unittest.TestCase):
 

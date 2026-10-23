@@ -4,7 +4,8 @@
     {"<repo name>#<number>": {"h1": {"what", "why" (a link or a few words, "" for none), "by" (the session that handed
                                      it), "at", "done" (none while open: {"did", "at", "head" (the PR's head the fix is
                                      staged on), "folder" or "diff" (where it is: bin/fixplace.py), "asked" (the head
-                                     the review was asked to read it at), "read" (when it counted as read: done with no new code), "pushed" (the push that carried it)}), "closed" (a newer move replaced it: "replaced by h3")}}}
+                                     the review was asked to read it at), "read" (when it counted as read: done with no new code), "pushed" (the push that carried it)}), "closed" (a newer move replaced it: "replaced by h3"),
+                                     "finding" (the finding it rides with: f1)}}}
 
 Ids run h1, h2, … per PR, never reused while the PR is open."""
 import os
@@ -54,12 +55,12 @@ def edit(state_dir, repo_name, number, change):
     return given
 
 
-def add(state_dir, repo_name, number, what, why, by, at):
-    """A new open change; returns its id."""
+def add(state_dir, repo_name, number, what, why, by, at, finding=""):
+    """A new open change, riding with `finding` when given; returns its id."""
     def put(changes):
         taken = [int(one[len(PREFIX):]) for one in changes if one[len(PREFIX):].isdigit()]
         new = f"{PREFIX}{max(taken, default=0) + 1}"
-        changes[new] = {"what": what, "why": why, "by": by, "at": at}
+        changes[new] = {"what": what, "why": why, "by": by, "at": at, **({"finding": finding} if finding else {})}
         return new
     return edit(state_dir, repo_name, number, put)
 

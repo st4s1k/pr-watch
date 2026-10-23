@@ -95,14 +95,14 @@ and never start anything with run_in_background.
    "no progress". Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message plain, no
    attribution; an item that names an error record, "Error record: <id>", names it in the message too: "Error <id>",
    so the dev board's Errors card follows the fix under any title) on your branch. Do not push.
-6. Keep usage low: read only the parts of big files you need; no long explorations.
+6. Keep usage low: read only the parts of big files you need; no long explorations. Leave dev/ (the dev tools: the
+   tools runner builds them) and plugins/ alone: your item changes PR Watch itself.
    Finding a place (the maintainer, 2026-10-24: "Plan: Opus + Haiku (Search)", "Find a place only"): to find where
    something is in this repo, beyond a named file or a plain string, spawn a search agent (Agent tool, model "haiku",
    subagent_type Explore) and ask for file:line places. Open the places that matter yourself; its "found nothing"
    proves nothing. A plain name or string is a grep, no agent. Every caller or user of a name is a grep or the code
    tools' find-usages, never Haiku. How things relate across repos or services is yours, on your own model. Haiku
-   never edits, judges, reviews or builds. Leave dev/ (the dev tools: the
-   tools runner builds them) and plugins/ alone: your item changes PR Watch itself.
+   never edits, judges, reviews or builds.
 7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
    with the fake gh in sandboxes, no company or personal strings in tracked files.
 8. A decision only the maintainer can make and that blocks the item: write it under "Waiting for the maintainer"

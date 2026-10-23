@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A row's "+2 more" checks open on a click
+
+- **Changed** A row with more than 3 failing checks still shows 3, then **+2 more**. A click on it now shows every
+  failing check, each still opening its **Details** on GitHub. **Show less** folds them back to 3.
+- **Changed** Neither click opens or folds the row. An opened line stays open while the page refreshes, until
+  **Show less** or a reload.
+
 ### Fixed two failing tests of the reviews contract
 
 - **Fixed** Nothing changes for you, only tests. `test_it_gives_these_names_each_function_typed` did not list the names

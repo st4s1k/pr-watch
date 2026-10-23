@@ -1052,19 +1052,13 @@ function lockHtml(pr, facts) {                          // Reviewing now's row, 
   return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">${prRow.html(pr, {kind: "run", state, time})}`
     + reviewRail.html(stageLine.stages(pr, stageProps(pr, "prs")), lock) + "</div>";
 }
-function checkPills(failing) {                         // a failing check's pill opens its Details on GitHub; past 3, "+2 more"
-  const tip = c => `${c.name} failed. ` + (c.required ? "GitHub requires it: it blocks the merge" : "Not required: it does not block the merge");
-  const shown = failing.slice(0, 3), rest = failing.slice(3);
-  return shown.map(c => pill(c.required ? "red" : "amber", c.name, "cross", c.url, tip(c)))
-    .concat(rest.length ? [pill(rest.some(c => c.required) ? "red" : "amber", `+${rest.length} more`, "", null,
-      rest.map(c => `${c.name} (${c.required ? "required" : "not required"})`).join(", "))] : []);
-}
+checkPills.listen(render);                            // a row's "+2 more" shows all its failing checks (ui/checkpills/)
 function cardOf(pr) {
   const ci = pr.ci || {state: "none"}, pills = [], staleLink = staleMain.link(pr);   // not CI: the author updates the branch
   if (staleLink) pills.push(pill("red", "Stale main", "main", staleLink.url, staleLink.title));
   if (pr.changesRequested) pills.push(pill("", "Changes requested", "cross", pr.changesUrl, "The change request, on GitHub"));
   if (pr.mergeable === "CONFLICTING") pills.push(pill("red", "Conflicts", "cross"));
-  pills.push(...checkPills(ci.failing || []));         // one per failing check: red when GitHub requires it, amber when not
+  pills.push(...checkPills.html(pr, pill));            // one per failing check: red when GitHub requires it, amber when not
   if (ci.running) pills.push(pill("", "Checks running", "spinner", pr.url ? pr.url + "/checks" : null, "The PR's checks, on GitHub"));
   if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
   const rv = reviewLine.on(pr);                         // an opened card of others' PRs: one review line (ui/reviewline/)
@@ -1698,7 +1692,7 @@ function remember() {                                   // the focused element, 
   const el = document.activeElement;
   if (!el || el === document.body) return null;
   const attr = ["data-auto-repo", "data-bg", "data-term", "data-export", "data-cardmenu", "data-action", "data-tab", "data-page",
-    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback", "data-bandfold", "data-csdid"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
+    "data-err-ack", "data-err-copy", "data-act-page", "data-act-open", "data-release", "data-qmove", "data-roundnext", "data-roundskip", "data-roundback", "data-bandfold", "data-csdid", "data-checks"].concat(PANEL ? ["data-tile", "data-url", "data-revnow",
     "data-revmine", "data-approve", "data-copy", "data-rebase", "data-perr-ack", "data-perr-copy"] : []).find(a => el.hasAttribute(a));
   return {el, key: el.id ? "#" + CSS.escape(el.id) : attr ? `[${attr}="${CSS.escape(el.getAttribute(attr))}"]` : null};
 }

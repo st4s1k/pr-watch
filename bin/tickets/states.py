@@ -19,6 +19,8 @@ from tickets import fields  # noqa: E402
 FILE = "states.json"
 BY_APP, BY_SESSION, BY_YOU = "app", "session", "you"   # who sends a move (CHECK: a fact read at a check)
 WORKING = ("read", "plan", "planned", "build", "test", "pr")   # the steps a ticket leaves for "left" and returns to
+FINISHED = ("finishing", "done")                       # the steps after the last PR step
+SHOWN = (*WORKING, *FINISHED)                          # the steps a story's card says (storywork.kept_step())
 ASKS = (*WORKING, "finishing")                         # the steps the session may ask its question in
 UNASKS = (None, *ASKS, "done", "left", "over")         # and take it back in: any state, never refused
 REFUSED = "{key} is in {state}: {word} is not a step from there"
@@ -100,7 +102,8 @@ def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False) ->
     if not record.get("step") and not entry:
         return None
     step = record.get("step")
-    if step == "done" or entry.get("delivered"):
+    owed = entry.get("merged") and not entry.get("over")   # the session still finishes the delivery after the merge
+    if step == "done" or (entry.get("delivered") and not owed):
         return "done"
     if step in (None, "pr"):                           # at work again, the entry is of the PR before: not read then
         if entry.get("over"):

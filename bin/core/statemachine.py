@@ -65,7 +65,7 @@ def allowed(table: Table, frm: Optional[str], to: str, by: str) -> Optional[Row]
 def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, version: Optional[int] = None,
          why: str = "", enforce: bool = False, at: Optional[str] = None, extra: Optional[dict] = None) -> dict:
     """`key` moved to state `to` by `by`, under the lock of `path`, and one line logged. `version`: the one the sender
-    read; a different one than kept is stale. The same state again changes nothing and logs nothing. Log-only (LOG_ONLY,
+    read; a different one than kept is stale. The same state again logs nothing and changes nothing but `extra`, which it keeps. Log-only (LOG_ONLY,
     unless `enforce`; a check's first sight of a key, from no state, is never a problem): a move that would be refused is logged so and kept anyway; enforced, it is logged "refused" and
     not kept. `at`: the stamp of the fact when it has its own (else now); `extra`: fields kept in the entry. The entry
     keeps its other fields and its last MOVES moves. {"from", "to", "version" (the kept one), "refused"}."""
@@ -75,6 +75,8 @@ def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, ve
         kept = (data.get(table.name) or {}).get(key) or {}
         frm, was = kept.get("state"), kept.get("version") or 0
         if frm == to:
+            if extra and any(kept.get(name) != value for name, value in extra.items()):
+                files.write_json(path, {**data, table.name: {**(data.get(table.name) or {}), key: {**kept, **extra}}})
             return {"from": frm, "to": to, "version": was, "refused": False}
         problems = []
         if not (by == CHECK and frm is None) and not allowed(table, frm, to, by):

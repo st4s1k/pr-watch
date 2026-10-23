@@ -53,9 +53,9 @@ class Fonts(unittest.TestCase):
         self.assertIn('--font-title: "Ubuntu Sans", -apple-system, system-ui, sans-serif;', tokens)
         self.assertIn('--font-text: "Noto Sans", -apple-system, system-ui, sans-serif;', tokens)
         common = read("common.css")
-        self.assertRegex(common, r"body \{[^}]*font: 14px/1\.4 var\(--font-text\)")
+        self.assertRegex(common, r"body \{[^}]*font: var\(--size-title\)/1\.4 var\(--font-text\)")
         self.assertRegex(common, r"\bh2 \{[^}]*font-family: var\(--font-title\)")
-        self.assertRegex(read("index.html"), r"body\.panel \{ --font-text: -apple-system[^}]*font: 12px/1\.35 var\(--font-text\)")
+        self.assertRegex(read("index.html"), r"body\.panel \{ --font-text: -apple-system[^}]*font: var\(--size-small\)/1\.35 var\(--font-text\)")
 
     def test_only_a_get_of_a_font_file_is_public(self):
         self.assertTrue(fontfiles.public("GET", "/fonts/noto-sans-latin-variable.woff2"))

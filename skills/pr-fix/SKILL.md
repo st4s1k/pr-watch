@@ -176,8 +176,9 @@ another way, or say in your reply why it waits.
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
 6. **Test.** Write a test that fails without the fix: break the fix on purpose once and see it fail. Then run the
    repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
-   Before the full run, `"$PRW/bin/buildwait.py"` (a timeout of 25 min): it returns when no build of any tool runs
-   on this Mac, or gives up after 20 min with a line naming the build. Never your own `while pgrep` loop: it matches
+   Before the full run, `"$PRW/bin/buildwait.py"` (a timeout of 10 min, 600000 ms, a Bash call's most): it
+   returns when no build of any tool runs on this Mac, says what it waits for, or gives up after 9 min with a line
+   naming the build: run it again while it still names one. Never your own `while pgrep` loop: it matches
    its own shell. Why: the maintainer, 2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
    with `--folder` (the commands are in the table below). Before a third round with no agreement, settle it by

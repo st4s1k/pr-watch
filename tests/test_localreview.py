@@ -24,6 +24,7 @@ from myprs import difflines  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
+import pushready  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
@@ -681,6 +682,18 @@ class ThePush(Base):
                                         lambda path, line: line))
         self.assertEqual((self.finding("f1")["mark"], self.record()["head"]), ("", "d" * 40), "to be read again")
         self.assertNotIn("local", self.record())
+
+    def test_auto_rebase_keeps_a_sent_description_fix_the_review_read(self):
+        record = self.record()
+        record["findings"] = [{"id": "f2", "problem": "The description is wrong.", "fix": "Say what it does.",
+                               "mark": selfreview.LOCALLY, "why": "the new body"}]
+        record["local"] = {"folder": localreview.SENT, "head": self.head, "patch": "abc", "at": "2026-10-22T09:50:00Z"}
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
+                                        lambda path, line: line))
+        self.assertEqual(self.finding("f2")["mark"], selfreview.LOCALLY)
+        self.assertEqual(self.record()["local"]["head"], "d" * 40)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record())[0], ["f2"])
 
     def test_the_watcher_asks_through_the_read(self):
         with mock.patch.object(background, "active", return_value=(True, "")), \

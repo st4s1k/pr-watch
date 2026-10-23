@@ -28,11 +28,7 @@ def carry(config, repo, number, old, new, main, base, moved):
         record = selfreview.read(config, repo["name"], number)
         if not record or not record.get("head") or not old.startswith(record["head"]):
             return False
-        for item in record.get("findings") or []:      # what the review read in your checkout was against `old`
-            if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY:
-                item["mark"] = ""
-                item.pop("why", None)
-        record.pop("local", None)
+        keep_read(record, new)
         record["baseHead"] = main                      # where the PR's commits start now: the next rebase's compare
         move(repo, record, new, lambda item: moved(item["file"], int(item["line"])),
              {"from": old, "main": main, "base": base})
@@ -40,6 +36,23 @@ def carry(config, repo, number, old, new, main, base, moved):
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review of {old[:7]} carried over "
                        f"to {new[:7]} (rebased on {base} {main[:7]}, patches unchanged): no new review")
     return True
+
+
+def keep_read(record, new):
+    """What the review read in your checkout was against the old head: its marks open again and the read goes. A diff
+    your session sent for findings with no file (a title or description fix) does not depend on the head: the read
+    stays, at `new`."""
+    import localreview                                 # it imports this module
+    fixed = [item for item in record.get("findings") or []
+             if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY]
+    local = record.get("local")
+    if local and local.get("folder") == localreview.SENT and not any(item.get("file") for item in fixed):
+        local["head"] = new
+        return
+    for item in fixed:
+        item["mark"] = ""
+        item.pop("why", None)
+    record.pop("local", None)
 
 
 def move(repo, record, head, moved, carried):

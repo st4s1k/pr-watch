@@ -72,9 +72,9 @@ class Hands:
             raise devhands.Refused(self.refuse)
         self.skill = skill
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None):
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None, resume=False):
         self.launched.append({"repo": repo, "window": window, "where": where, "session": session, "name": name,
-                              "text": text, "limits": limits, "flags": list(flags), "rules": rules})
+                              "text": text, "limits": limits, "flags": list(flags), "rules": rules, "resume": resume})
 
 
 class Launch(unittest.TestCase):
@@ -104,6 +104,12 @@ class Launch(unittest.TestCase):
         self.assertEqual((found["tmux"], found["session"]), ("pr-watch+chat-ab12cd34", launched["session"]))
         self.assertTrue(os.path.isdir(where))
         self.assertEqual(hands.skill, "writing-std")
+
+    def test_a_resume_goes_on_in_the_old_session(self):
+        hands = Hands()
+        found = chatstart.Acts(hands).launch(self.config, self.record, "more", chat.tools_of(USE), resume="old-id")
+        [launched] = hands.launched
+        self.assertEqual((launched["session"], launched["resume"], found["session"]), ("old-id", True, "old-id"))
 
     def test_a_start_that_is_refused_says_why_in_the_chats_words(self):
         with self.assertRaises(chat.Refused) as refused:

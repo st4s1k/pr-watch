@@ -67,9 +67,10 @@ class Acts:
     def ctl(self):
         return jobfiles.ctl(HERE)
 
-    def launch(self, config, record, prompt, tools):
+    def launch(self, config, record, prompt, tools, resume=""):
         """Claude Code in the chat's window, `prompt` its first message: {session, tmux, model, effort} for the chat's
-        record. Raises chat.Refused with why, in the chat's words."""
+        record. resume: the id of the session that ends and goes on in the same conversation. Raises chat.Refused with
+        why, in the chat's words."""
         spec, now = chat.spec_of(record["spec"]), prwatch.clock()
         where = folder(config, record["id"])
         try:
@@ -77,12 +78,12 @@ class Acts:
             os.makedirs(where, exist_ok=True)
             import background
             background.trust(config, where)
-            session, window = str(uuid.uuid4()), window_name(record["id"])
+            session, window = resume or str(uuid.uuid4()), window_name(record["id"])
             limits = guard.limits([where], jira_site=config.get("jira_site") or "",
                                   ctl_words=chat.ctl_words_of(spec))
             flags, model = reviews.model_chosen(config, spec.kind)
             self.hands.launch(config, {}, window, where, session, label(record), prompt, limits, flags,
-                              rules=rules_of(spec))
+                              rules=rules_of(spec), resume=bool(resume))
         except devhands.Refused as refused:
             raise chat.Refused(str(refused)) from None
         reviews.session_started(config, {"tmux": window, "session": session, "repo": "", "kind": model["kind"],

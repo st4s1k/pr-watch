@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### × hides the chat and the chat button brings it back
+
+- **Changed** Ending a chat's session, or 30 idle minutes, no longer ends the chat. Press the chat button again and the
+  same thread is there. Your next message starts the session again and goes on in the same conversation.
+- **Fixed** If Claude no longer has the old conversation, a new session reads the thread and the chat says so once.
+  The New ticket chat still ends when you press **End chat**.
+
 ## v1.254.3 · 2026-10-24
 
 ### Stages is the same small button everywhere

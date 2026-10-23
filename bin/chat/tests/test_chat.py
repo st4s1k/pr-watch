@@ -20,6 +20,7 @@ ECHO = specs.Spec(name="echo", skill="writing-std", kind="planning", tools=("not
 OTHER = specs.Spec(name="other", skill="writing-std", kind="planning", tools=("card",), ctl_words=("other-word",),
                    first="Ask what they want.")
 
+ONCE = specs.Spec(name="once", skill="writing-std", kind="planning", keeps_thread=False)
 CUTTER = specs.Spec(name="cutter", clean=lambda text: (text.replace("TOKEN-1", "[cut]"), ["one line that looked like a token"]
                                                        if "TOKEN-1" in text else []))
 
@@ -29,13 +30,16 @@ class Acts:
 
     def __init__(self):
         self.launched, self.told, self.closed, self.gone, self.sends = [], [], [], "", True
+        self.refuse_resume = False
 
     def ctl(self):
         return "/pr-watch/bin/pr-watch-ctl.sh"
 
-    def launch(self, config, chat, prompt, tools):
-        self.launched.append({"chat": chat["id"], "prompt": prompt, "tools": tools})
-        return {"session": f"s{len(self.launched)}", "tmux": f"pr-watch+chat-{chat['id']}", "model": "m", "effort": "e"}
+    def launch(self, config, chat, prompt, tools, resume=""):
+        self.launched.append({"chat": chat["id"], "prompt": prompt, "tools": tools, "resume": resume})
+        if resume and self.refuse_resume:
+            raise api.Refused("Claude no longer has it")
+        return {"session": resume or f"s{len(self.launched)}", "tmux": f"pr-watch+chat-{chat['id']}", "model": "m", "effort": "e"}
 
     def tell(self, config, chat, text):
         self.told.append((chat["id"], text))
@@ -54,9 +58,9 @@ class Acts:
 class Chat(unittest.TestCase):
 
     def setUp(self):
-        for one in (ECHO, OTHER, CUTTER):
+        for one in (ECHO, OTHER, CUTTER, ONCE):
             api.add_spec(one)
-        self.addCleanup(lambda: [specs.SPECS.pop(name, None) for name in ("echo", "other", "cutter")])
+        self.addCleanup(lambda: [specs.SPECS.pop(name, None) for name in ("echo", "other", "cutter", "once")])
 
     def kit(self):
         self.acts = Acts()
@@ -138,7 +142,7 @@ class Chat(unittest.TestCase):
         kit.clock.move(minutes=2)
         kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
         self.assertEqual(len(self.acts.closed), 1)
-        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "ended")
+        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "held")
         self.assertEqual(len(self.thread(kit, chat, "say")), 1, "the thread stays")
 
     def test_a_message_either_side_keeps_it_awake(self):
@@ -155,7 +159,7 @@ class Chat(unittest.TestCase):
         chat = self.open(kit)
         self.acts.gone = "exited with status 1"
         kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
-        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "ended")
+        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "held")
 
     def test_usage_hold_waits(self):
         kit = self.kit()
@@ -209,9 +213,44 @@ class Chat(unittest.TestCase):
         api.send(kit, kit.config(), chat["id"], self.acts, start=True)
         self.assertEqual(len(self.acts.launched), 2, "started again once, a second press finds it running")
         again = self.acts.launched[1]["prompt"]
-        self.assertIn("Session: The ticket says 90 days.", again)
-        self.assertIn("You: Which table?", again)
-        self.assertEqual(self.acts.told, [], "the thread in its prompt carries it")
+        self.assertEqual(self.acts.launched[1]["resume"], "s1", "the conversation goes on")
+        self.assertIn("Which table?", again)
+        self.assertEqual(self.acts.told, [], "the prompt carries it")
+
+    def test_end_chat_session_keeps_the_chat_and_the_next_message_resumes_it(self):
+        kit = self.kit()
+        chat = self.open(kit)
+        self.ctl(kit, chat["id"], "say", "The ticket says 90 days.")
+        routes = api.routes(kit, self.acts)
+        routes["POST", "/api/chat/close"]({"id": chat["id"]}, kit.state_dir)
+        self.assertEqual(self.open(kit)["id"], chat["id"], "the chat button finds the same chat")
+        record = thread.get(kit.state_dir, chat["id"])
+        self.assertEqual((record["state"], record["hold"], record["last_session"]), ("held", "stopped", "s1"))
+        [line] = self.thread(kit, chat, "status")
+        self.assertEqual(line["text"], "You ended its session. Your next message starts it again.")
+        api.send(kit, kit.config(), chat["id"], self.acts, text="Which table?")
+        self.assertEqual([(one["resume"], one["prompt"]) for one in self.acts.launched[1:]], [("s1", "Which table?")])
+        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "started")
+        [mine] = self.thread(kit, chat, "say")[-1:]
+        self.assertEqual(mine["fields"]["sent"], True)
+
+    def test_a_resume_that_fails_starts_a_new_session_with_the_thread_and_says_so(self):
+        kit = self.kit()
+        chat = self.open(kit)
+        self.ctl(kit, chat["id"], "say", "The ticket says 90 days.")
+        api.routes(kit, self.acts)["POST", "/api/chat/close"]({"id": chat["id"]}, kit.state_dir)
+        self.acts.refuse_resume = True
+        api.send(kit, kit.config(), chat["id"], self.acts, text="Which table?")
+        self.assertEqual(self.acts.launched[-1]["resume"], "")
+        self.assertIn("Session: The ticket says 90 days.", self.acts.launched[-1]["prompt"])
+        self.assertIn("Its old session was gone; this one has read the thread.", [one["text"] for one in self.thread(kit, chat, "status")])
+
+    def test_a_chat_that_does_not_keep_its_thread_ends(self):
+        kit = self.kit()
+        chat = self.open(kit, "once")
+        api.routes(kit, self.acts)["POST", "/api/chat/close"]({"id": chat["id"]}, kit.state_dir)
+        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "ended")
+        self.assertNotEqual(self.open(kit, "once")["id"], chat["id"], "a new chat opens")
 
     def test_stop_ends_the_session_once_and_the_idle_end_does_not_close_it_again(self):
         kit = self.kit()
@@ -221,7 +260,8 @@ class Chat(unittest.TestCase):
         kit.clock.move(minutes=31)
         kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
         self.assertEqual(self.acts.closed, [(chat["id"], "stopped by you")])
-        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "ended")
+        self.assertEqual(thread.get(kit.state_dir, chat["id"])["state"], "held")
+        self.assertEqual(len(self.thread(kit, chat, "status")), 1, "the idle sweep adds no second line")
 
     def test_attachments_are_kept_under_their_own_messages_number(self):
         kit = self.kit()
@@ -283,7 +323,7 @@ class Chat(unittest.TestCase):
 
     def test_unknown_or_ended_chat_refused(self):
         kit = self.kit()
-        chat = self.open(kit)
+        chat = self.open(kit, "once")
         self.assertEqual(self.ctl(kit, "nope", "say", "x")[0], 2)
         api.close(kit, kit.config(), chat["id"], self.acts)
         self.assertEqual(self.ctl(kit, chat["id"], "say", "x")[0], 2)

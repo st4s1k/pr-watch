@@ -52,7 +52,9 @@ class Spec:
     comes after it. first: its first message to the session. undo(config, chat, token) -> what it
     undid, or None when it cannot. clean(text) -> (the text its session may read, what it cut: short phrases, [] for
     nothing); every text of yours goes through it before the thread or the session has it. borrow: a Borrow, for a use
-    that talks to a session that is not the chat's own (the chat never starts, stops or ends it)."""
+    that talks to a session that is not the chat's own (the chat never starts, stops or ends it). keeps_thread: the
+    chat stays when its session ends (stopped, idle, window gone) and the next message starts it again; False: the
+    chat ends."""
     name: str
     skill: str = ""
     kind: str = "planning"
@@ -66,6 +68,7 @@ class Spec:
     undo: Callable[[Mapping[str, Any], Mapping[str, Any], str], Optional[str]] = no_undo
     clean: Callable[[str], Tuple[str, List[str]]] = keep_all
     borrow: Optional[Borrow] = None
+    keeps_thread: bool = True
 
 
 SPECS: Dict[str, Spec] = {}

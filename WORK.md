@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: none
-Next bug: none
+Next bug: A running review's big step title: its light sweep's copy sits on the words again
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,15 +43,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
-   The maintainer, 2026-10-23, v1.246.0, after opening it: "what is this and how do I exit it" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/164.png).
-   Cause: dashboard/ui/questions/questions.js:78-88: the "Add a decision" button sets open, and only a kept decision sets it back (:88); the form has no way out but a reload.
-   Fix: a quiet "Cancel" link left of "Keep the decision" and Esc in any of its fields close it, back to the "Add a decision" button, nothing kept; what was typed is dropped. Its first line also says what it is for in plain words: "A decision made outside Jira (a Slack thread, a call): the story's PR reviews read it."
-   Test first, seen failing: tests for questions.js (the component tests' way, no page test): Cancel and Esc close it with nothing posted.
-   Docs: docs/using/README.md, where "Add a decision" is named, says Cancel closes it. No new picture.
-   Confirmed: the maintainer, 2026-10-23.
-   Queued: 2026-10-23 14:04
-2. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
+1. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
    The maintainer, 2026-10-23, v1.247.6: "the animation as I understand it is on top of text, but it is misaligned" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/168.png: "Reading the code" over the stage bars, "Next check" and "Queue" under it; the light copy "Readin t" shows about 4 px above and left of the words).
    57dd4db6 (v1.247.0, "its light sweep sits on the words, not above them") was meant to fix this; on v1.247.6 it still shows. Cause not confirmed: dashboard/ui/reviewrail/reviewrail.css:15-28 (.sweep window, its ::before copy, the two keyframes) and stepsweep.js are where to look.
    Fix: find the cause by measuring in the real page with headless Chrome ($CHROME): the copy's text box against the words' text box, at a few moments of the animation, on both surfaces that draw it (.lockbox and .minerail). Make them match, the smallest change. Name the cause in the commit.
@@ -60,7 +52,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 15:00
 
-3. **The instructions file says Build it is the word to push and open the PR, a step at the IDE is left out, and a skill's notes go in $WORK.** *(S · bug)*
+2. **The instructions file says Build it is the word to push and open the PR, a step at the IDE is left out, and a skill's notes go in $WORK.** *(S · bug)*
    Seen 2026-10-23 in API-4934 · Implementing (fully automatic, Build by itself on): its instructions.md puts the user's ticket-workflow skill over pr-implement; ticket-workflow says "Only push when told to", waits for the user's IDE import pass, and writes WORK.md in the tickets folder. pr-implement's build ends with a push and its PR, ready, and never writes in the tickets folder (PR Watch reads it to see who is on a ticket). The session stopped to ask which wins.
    Cause: bin/tickets/extraprompt.py:26-36 (TOP): its exception covers a step that waits for the user's word only through "a switch of pr-watch's"; it does not name Build it as the word to push, names only "a terminal" for steps left out, and says nothing of the tickets folder.
    Fix: TOP adds, in plain words, three points, naming no skill: (1) your user's Build it, or Build by itself on, is their word to push your branch and open its PR, ready, as the pr-implement skill's build ends; (2) a step that needs your user at their terminal or their IDE is left out; (3) a skill's notes file in the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md stand for it. Comes after bug "The instructions file names the same Jira limit as pr-implement" (built, 39ea77a), on the same text.
@@ -69,7 +61,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: found by the dev session from the API-4934 session's question, 2026-10-23 (DECISIONS "Your instructions": a switch wins over a skill's wait; the guard's limits stand above).
    Queued: 2026-10-23 15:58
 
-4. **A PR's state map has a row back to In review when a new head comes in while it waits for GitHub.** *(S · bug)*
+3. **A PR's state map has a row back to In review when a new head comes in while it waits for GitHub.** *(S · bug)*
    Seen 2026-10-23 by the flow watch: "Flow: team-repo#118 Waits for GitHub → In review by check: no row from Waits for GitHub to In review · No private review of this head (pr)". The check moved it rightly (a new head with no private review: bin/myprs/ready.py:43), but the PR table has no such row, so the move is logged as refused.
    Cause: bin/tickets/prstates.py:30-60 (PR = Table(...)): In review → Waits for GitHub ("nothing open") has no way back; only Fixing and Pushing go to In review.
    Fix: add Row(("Waits for GitHub",), "In review", words="a new head to read"). Check which other open states the check can move to In review for the same reason (a new head with no private review: Your call, Staged) and add those rows too, with the same words; none that the check never makes.

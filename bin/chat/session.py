@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from chat import spec as specs, thread  # noqa: E402
 from core import clock, usagewait  # noqa: E402
 
+IDLE_WHY = "idle for 30 minutes"
 IDLE = timedelta(minutes=30)                           # no message either side: the session ends, the thread stays
 NO_ANSWER = timedelta(minutes=10)                      # the session said nothing to your message: the page says so
 SOURCE = "Chat"                                        # the Errors panel's source
@@ -19,6 +20,10 @@ INTRO = ("pr-watch started this session for its chat \"{id}\" with your user: {n
          "prompt. Your tools:\n{tools}\nNothing else shows in the chat: what you only think or print is not seen.")
 SIDE = "\n{context}\n{first}"
 OWN_TOOL = "this use's own kind of message; its context says when"
+ENDED_BY_YOU = "You ended its session. Your next message starts it again."
+ENDED_IDLE = "Its session ended after 30 idle minutes. Your next message starts it again."
+ENDED_OTHER = "Its session ended ({why}). Your next message starts it again."
+GONE = "Its old session was gone; this one has read the thread."
 NO_SESSION = "No session runs for this ticket."        # a borrowed chat whose session is not there (hold "nosession")
 
 
@@ -82,6 +87,25 @@ def refresh(config, chat, now):
     return thread.get(state_dir, chat_id)
 
 
+def unsent_text(state_dir, chat_id):
+    """What you wrote while no session ran, as the session is sent it (a resumed session has the rest)."""
+    return "\n".join(told(one["text"], one["fields"].get("attachments") or [])
+                     for one in thread.read(state_dir, chat_id) if one["who"] == "you" and one["fields"].get("sent") is False)
+
+
+def launch(config, chat, spec, acts, now):
+    """The session's start: a chat that had one goes on in the same conversation (resume), with only what is unsent;
+    when Claude no longer has it, a new session reads the thread and the chat says so once."""
+    tools, old = specs.tools_of(spec), chat.get("last_session")
+    if old:
+        try:
+            return acts.launch(config, chat, unsent_text(config["state_dir"], chat["id"]) or "Your user is back.", tools,
+                               resume=old)
+        except Refused:
+            line(config["state_dir"], chat["id"], now, GONE)
+    return acts.launch(config, chat, prompt_of(spec, chat, acts, config), tools)
+
+
 def start(host, config, chat, acts, now):
     """The chat's session: not while a limit holds it (state held, the limit in the thread), else launched with the
     spec's prompt. A borrowed chat launches nothing: it looks for its session (refresh()). Returns the chat's record as
@@ -94,7 +118,7 @@ def start(host, config, chat, acts, now):
         hold(config, chat, now, usagewait.says(waits, now), "usage")
         return thread.get(state_dir, chat["id"])
     try:
-        found = acts.launch(config, chat, prompt_of(spec, chat, acts, config), specs.tools_of(spec))
+        found = launch(config, chat, spec, acts, now)
     except Refused as refused:
         hold(config, chat, now, f"Could not start its session: {refused}", "failed")
     except Exception as failure:                       # unforeseen: the chat says so, Errors has the detail
@@ -114,12 +138,19 @@ def drop(config, chat, acts, why):
     closed: it is not the chat's."""
     if chat.get("session") and not borrow_of(chat):
         acts.close(config, chat, why)
-    return thread.update(config["state_dir"], chat["id"], session="", tmux="")
+    return thread.update(config["state_dir"], chat["id"], session="", tmux="",
+                         last_session=chat.get("session") or chat.get("last_session", ""))
 
 
 def end(config, chat, acts, now, why):
-    """The chat ends: its session with it, the thread kept."""
+    """Its session ends. A chat that keeps its thread is held, stopped: the next message resumes the session. Any other
+    ends, the thread kept."""
     drop(config, chat, acts, why)
+    if specs.spec_of(chat["spec"]).keeps_thread:
+        said = ENDED_BY_YOU if why == "closed by you" else ENDED_IDLE if why == IDLE_WHY else ENDED_OTHER.format(why=why)
+        thread.update(config["state_dir"], chat["id"], state="held", hold="stopped")
+        line(config["state_dir"], chat["id"], now, said, action="start-and-send")
+        return
     thread.update(config["state_dir"], chat["id"], state=thread.ENDED, ended=thread.stamp(now), why=why)
 
 
@@ -236,6 +267,9 @@ def send(host, config, chat_id, acts, now, text="", texts=(), files=(), start_ag
         deliver(config, chat, acts, now, message)
     elif borrow_of(chat):                               # the hold's line says why
         thread.mark(state_dir, chat_id, message["n"], sent=False)
+    elif chat.get("state") == "held" and chat.get("hold") == "stopped" and not chat.get("session"):
+        thread.mark(state_dir, chat_id, message["n"], sent=False)     # a stopped chat: the message starts it
+        start(host, config, chat, acts, now)
     else:
         drop(config, chat, acts, "its window ended")
         thread.update(state_dir, chat_id, state="held", hold="stopped")
@@ -259,11 +293,13 @@ def sweep(host, config, state_dir, acts, now):
             chat = start(host, config, chat, acts, now)
             if chat["state"] == "held":
                 continue
+        if chat["state"] == "held" and specs.spec_of(chat["spec"]).keeps_thread:
+            continue                                    # no session runs: nothing to end, the next message starts it
         how = chat["state"] == "started" and chat.get("session") and acts.ended(config, chat)
         if how:
             end(config, chat, acts, now, how)
         elif now - clock.parse_stamp(chat["last"]) > IDLE:
-            end(config, chat, acts, now, "idle for 30 minutes")
+            end(config, chat, acts, now, IDLE_WHY)
 
 
 def unanswered(state_dir, chat, now):

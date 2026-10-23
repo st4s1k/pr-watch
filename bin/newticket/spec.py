@@ -72,4 +72,5 @@ def undo(config: Mapping[str, Any], record: Mapping[str, Any], token: str) -> Op
 
 
 SPEC = chat.Spec(name=NAME, skill="write-ticket", kind="planning", tools=(), ctl_words=(WORD,), view="ticket-draft",
-                 buttons={"draft": ("Create in Jira…",)}, context=context, first=FIRST, undo=undo, clean=clean.clean)
+                 buttons={"draft": ("Create in Jira…",)}, context=context, first=FIRST, undo=undo, clean=clean.clean,
+                 keeps_thread=False)

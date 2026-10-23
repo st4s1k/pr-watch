@@ -56,7 +56,7 @@ export class FakeFacts implements Facts {
   async defaultBranch(repo: string) { return this.f.default_branch?.[basename(repo)] || 'main' }
   async testPresent(_repo: string, _ref: string, cls: string, method: string) { return (this.f.tests || []).includes(cls + '#' + method) }
   async siblings(root: string) { return (this.f.siblings || []).map((n) => join(dirname(root), n)) }
-  async keyBranches(repo: string, keys: string[]) { return (await this.branches(repo)).filter((n) => keyOf(n, keys)).sort() }
+  async keyBranches(repo: string, keys: string[]) { return (await this.branches(repo)).filter((n) => keyOf(n, keys)).sort((a, b) => Number(a > b) - Number(a < b)) }
   async gitInfo(cwd: string): Promise<[string, string]> { return this.f.git?.[cwd] || ['', ''] }
   async prsFor(repo: string, branch: string) {
     const prs = this.f.repo_prs?.[basename(repo)] ?? this.f.prs ?? {}
@@ -79,7 +79,7 @@ export class FakeFacts implements Facts {
   }
   async files(root: string) {
     const prefix = root.replace(/\/+$/, '') + '/'
-    return Object.keys(this.fs).filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).split('/').some((s) => s.startsWith('.'))).sort()
+    return Object.keys(this.fs).filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).split('/').some((s) => s.startsWith('.'))).sort((a, b) => Number(a > b) - Number(a < b))
   }
   async exists(path: string) {
     return path in this.fs || (await this.list(path)) !== null || basename(path) in (this.f.refs || {}) || path in (this.f.git || {})

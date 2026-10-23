@@ -3332,6 +3332,13 @@ shipped is in `CHANGELOG.md`.
   moved again.
   Why: the components foundation (2026-10-03), an L ahead of S and M items: "just do your best to keep a neat
   codebase".
+- **A queue item is never deleted, only archived with its date and why.** A dropped or merged-away item of any lane
+  (WORK.md's lists, the tools', the tests') moves with its full text to `dev/queue/archive/<lane>/` on the `queue`
+  branch, its last line "Dropped: <time> · <why>". Every drop path archives first: the inbox's remove-*.txt (its
+  second line "Why: <why>"), the groom's drop, `queuedir drop` and `queue-remove`. It comes back as a re-add of that
+  file without its last line. A parked item stays under Waiting.
+  Why: the maintainer, 2026-10-23: "never fully drop items, make sure they're archived or something", after that
+  morning's tools groom dropped "A day on the week chart lights up on hover" and its text was in no queue.
 - **What repeats becomes code.** A step done by hand twice becomes a script in the tools or a pr-watch command (as
   start-pass and end-pass did).
   Why: the maintainer: "if your doing something multiple times, the same thing with configurable variables, then it

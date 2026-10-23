@@ -103,7 +103,8 @@ class ConditionalReads(unittest.TestCase):
         self.assertEqual((whole["default_branch"], prwatch.gh("github.com", "api", *BRANCH)), ("main", {"b": "main"}))
         self.assertEqual(prwatch.gh("github.com", "api", "repos/acme/api"), whole, "the whole repo, not the --jq's")
         self.assertEqual(prwatch.gh("github.com", "api", *BRANCH), {"b": "main"})
-        self.assertEqual(prwatch.gh_login("github.com"), prwatch.gh_login("github.com"), "gh_text's reads too")
+        login = prwatch.gh_login("github.com")
+        self.assertEqual(prwatch.gh_login("github.com"), login, "gh_text's reads too")
         self.assertEqual(len(self.kept()), 3)
         self.assertEqual(len([args for args in self.asked("user", "--jq", ".login") if "-H" in args]), 1)
 

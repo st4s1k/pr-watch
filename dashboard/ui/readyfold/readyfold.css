@@ -7,6 +7,8 @@
   .minecard .rfold > summary { width: fit-content; color: var(--amber); font-weight: 400; }   /* over .minecard details > summary's blue */
   .rfold.ok { display: flex; align-items: center; color: var(--green); }
   .rfno { color: var(--amber); font-weight: 700; }
+  .minecard .rfold.review > summary { color: var(--blue); }
+  .rfreview { color: var(--blue); font-weight: 700; }
   .rfok { color: var(--green); font-weight: 700; }
   .rfrest, .rfwho { color: var(--muted); font-weight: 400; }
   .rfgreen { margin: 6px 0 0; color: var(--muted); font-size: var(--size-body); }

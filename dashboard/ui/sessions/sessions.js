@@ -66,7 +66,7 @@ const sessionSheet = (() => {
       if (text === last || !shown()) return;
       last = text; shownPage = data.page;
       $("sesPath").textContent = data.path ? `From ${data.path}, kept 4 weeks, and what runs now` : "";
-      draw($("sesList"), Object.assign({}, data, {when: deps.when, local: deps.local, onPage: n => { shownPage = n; load(); }, onEndIt: endIt}));
+      draw($("sesList"), Object.assign({}, data, {when: deps.when, local: deps.local, onPage: n => { shownPage = n; void load(); }, onEndIt: endIt}));
       deps.bind($("sesList"));                          // the page's own buttons: Open terminal, Stop, End session, Export
     } catch (failure) {
       if (!last) $("sesList").innerHTML = '<div class="errempty">The dashboard did not answer.</div>';
@@ -80,12 +80,12 @@ const sessionSheet = (() => {
   async function endIt(row) {
     const answer = await api.post("/api/action", Object.assign({action: "end-rogue"}, row.pid ? {pid: row.pid} : {tmux: row.tmux}));
     deps.toast(answer.message || "End it failed", !answer.ok);
-    load();
+    void load();
   }
   function open() {
     if (!shown()) back = deps.remember();
     $("sessionsPanel").classList.add("open"); deps.syncLayers(); $("sesTitle").focus();
-    last = ""; load();
+    last = ""; void load();
     stopReads(); stopReads = whileShown(load, EVERY);
   }
   function close() {

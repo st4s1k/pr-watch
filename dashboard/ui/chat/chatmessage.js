@@ -23,7 +23,7 @@ const chatMessage = (() => {
     html`${i ? (i === sources.length - 1 ? " and " : ", ") : ""}${link(one)}`)}</span>`;
   const Under = ({m, onQuote}) => {                        // sources, Copy and Quote under a message
     const [copied, setCopied] = useState(false);
-    const copy = () => { navigator.clipboard.writeText(m.text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); };
+    const copy = () => { navigator.clipboard.writeText(m.text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {}); };
     return html`<div class="cht-under">${(m.fields.sources || []).length ? html`<${Sources} sources=${m.fields.sources}/>` : ""}<span class="g"></span>
       <button class="cht-link muted" onClick=${copy}>${copied ? "Copied" : "Copy"}</button>
       <button class="cht-link muted" onClick=${() => onQuote(m.text)}>Quote</button></div>`;

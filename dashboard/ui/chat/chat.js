@@ -35,7 +35,7 @@ const chatPart = (() => {
     }, [chatId]);
     useEffect(() => {                                   // opens a chat from its spec, once
       if (chatId || !open) return;
-      api.post(WHERE + "/open", open).then(found => { if (found.ok) setChatId(found.chat.id); });
+      api.post(WHERE + "/open", open).then(found => { if (found.ok) setChatId(found.chat.id); }).catch(() => {});
     }, []);
     useEffect(() => {
       load();

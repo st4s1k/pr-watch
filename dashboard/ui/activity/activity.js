@@ -35,7 +35,7 @@ const activityTab = (() => {
     const all = Object.values(data.kinds).reduce((sum, n) => sum + n, 0);   // the whole log, as the other tabs' feet
     $("actFoot").textContent = `${all} ${all === 1 ? "action" : "actions"} · newest first`;
     pager.into($("actPager"), {page: data.page, pages: data.pages, attr: "data-act-page",   // ‹ 1 2 ›, as Recent's (ui/pager/)
-      onPage: n => { page = n; paged = true; load(); }});
+      onPage: n => { page = n; paged = true; void load(); }});
     if (!paged) deps.keepFocus(saved);                  // a page asked for: the pager keeps the keyboard
     else if ($("actPager").hidden) deps.title().focus();   // its pages went: on the sheet's title
     paged = false;
@@ -62,7 +62,7 @@ const activityTab = (() => {
       <div id="actModels"></div><nav class="pager" id="actPager" aria-label="Activity pages" hidden></nav>
       <div class="logrows" id="actList" aria-live="polite"></div></div>
       <div class="lfoot"><span id="actFoot"></span></div>`;
-    ["actKind", "actRepo"].forEach(id => { dropdown.filter($(id), []); $(id).onchange = () => { page = 1; load(); }; });   // ui/dropdown/
+    ["actKind", "actRepo"].forEach(id => { dropdown.filter($(id), []); $(id).onchange = () => { page = 1; void load(); }; });   // ui/dropdown/
   }
   return {mount, load, row, data: () => data,
           path: () => data && data.path ? `From actions.log, settings.log and the review marks in ${data.path}` : ""};

@@ -329,7 +329,7 @@ export function register(on: On) {
     await claimName($)                         // the session's name, or the question in place of the board
     board.isOpen = true
     forgetLaid()                               // opened, it is laid out afresh
-    refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
+    void refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
     const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 40 })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
     return {}                                  // a { text } would go into the transcript, and Claude reads it

@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A review searches NuGet's cache with `prw libfile`
+
+- **Fixed** A background review no longer tries a raw `find ~/.nuget`, which was refused. The `pr-review`, `pr-implement` and `pr-fix` skills now name NuGet's `~/.nuget/packages` and the search forms `libfile <cache> --find <name>` and `--grep <text>`. They say a raw `find` or `grep` in a cache is refused.
+
 ### A My PRs card is calmer, part 1: one card per one-PR ticket, the steps under the title
 
 - **Changed** A ticket with one PR is now one card on My PRs. The row shows the ticket's title and its key's link.

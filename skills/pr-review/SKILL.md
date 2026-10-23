@@ -601,15 +601,18 @@ finding that rests on that repo with "(platform as of 2026-09-23 10:01 UTC)", in
 **What the version the repo pins really ships: its files in a package cache, through `prw libfile`.** Why: the
 reference repos are read at their latest main, so they cannot answer for an older version the repo pins (1.6.0 when
 main is 1.9); a review was refused `unzip -p` on that jar and could not confirm its point (2026-10-08), and a repo in
-another language has no jar. Find the jar or the folder with the Glob tool in the cache of the repo's tool: Maven's
-`~/.m2/repository` or Gradle's `~/.gradle/caches/modules-2` (jars), this checkout's `node_modules` (npm, yarn, pnpm)
-or `.venv/lib` (Python), `~/go/pkg/mod` (Go) or `~/.cargo/registry/src` (Cargo). Then, the path as the prompt gives it:
+another language has no jar. Find the jar or the folder in the cache of the repo's tool: Maven's
+`~/.m2/repository` or Gradle's `~/.gradle/caches/modules-2` (jars), NuGet's `~/.nuget/packages`, this checkout's
+`node_modules` (npm, yarn, pnpm) or `.venv/lib` (Python), `~/go/pkg/mod` (Go) or `~/.cargo/registry/src` (Cargo). Search
+a cache with `libfile`, never a raw `find` or `grep` there: it is refused. Then, the path as the prompt gives it:
 
 ```bash
 "$PRW/bin/prw" libfile <jar|folder>                  # its entries (a folder's files), one per line
 "$PRW/bin/prw" libfile <jar|folder> META-INF/        # the entries under a folder
 "$PRW/bin/prw" libfile <jar|folder> <entry>          # one entry's text
 "$PRW/bin/prw" libfile <file>                        # a file's text
+"$PRW/bin/prw" libfile <cache|folder> --find <name>   # packages or files whose name holds <name>
+"$PRW/bin/prw" libfile <cache|folder> --grep <text> [--include <glob>]   # files whose text holds <text>
 ```
 
 It reads only inside those caches; no `unzip`: it is not on the list.

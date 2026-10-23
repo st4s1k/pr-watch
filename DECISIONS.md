@@ -4351,3 +4351,8 @@ shipped is in `CHANGELOG.md`.
   of search. For example searching through multiple repos to determine the relationships between services and their
   features". Numbers: search and reading is 17 % of the runner's cost, 26 % of it led nowhere; a saving of about 1-3 %
   of a week.
+- **The header's interval picker fits its value; "between checks" is readable on a coloured header (2026-10-24).** The
+  picker is as wide as its current value plus its padding and chevron, so it and "between checks" shift when the value
+  changes; on Ocean's blue header the words take the header's own text colour (--on-band), as the title and version;
+  the other themes keep --muted. Why: the maintainer, "between checks text contrast", the picker should adjust its
+  width to its content, "Fit the value exactly", "Queue it" (dev/mockups/header-interval/header-interval.png).

@@ -561,6 +561,18 @@ class PassCommands(unittest.TestCase):
         self.assertIn("verdict: the findings stand, no approval", again.stdout)
         self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"])
 
+    def test_a_comment_verdict_goes_to_the_new_head_a_pass_read_after_a_push(self):
+        """Error 8ac98c15ed47: a push during the pass; the pass read it and names that head, not start-pass's."""
+        self.start()
+        pushed = "f" * 40
+        self.box.repo("acme/api", lambda data: [pr.update(headRefOid=pushed) for pr in data["prs"]
+                                                if pr["number"] == 215])
+        ended = self.watch("end-pass", "api", "215", "session-a", pushed, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
+        self.assertEqual(verdict["fields"]["commit_id"], pushed)
+        self.assertEqual(json.loads(self.box.state_file("review/api.json"))["215"]["head"], pushed)
+
     def test_the_head_a_pass_read_is_marked_whole_and_approved_once(self):
         """A short head marked would read as a push at the next check: another pass on the same commit."""
         self.start()

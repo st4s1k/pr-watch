@@ -435,7 +435,8 @@ gh api -X DELETE repos/<owner/repo>/pulls/comments/<comment-id>
 
 The end, in one call, after the findings' review is up: `end-pass` stops the loop, pushes the finished body,
 dismisses the lock (kept shown: the record of what the review did), posts the verdict and the triage note (a file you
-wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `--verdict approve` when
+wrote; it goes up last and your older notes are deleted), marks `<head>` and releases. `<head>` is the one `start-pass` printed; when a push came during the pass and you read it, the
+new head you read (the verdict and the mark go to it; a head you did not read gets no verdict). `--verdict approve` when
 nothing is outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the
 rest still happens); `request` when your findings stand (never for asks on the title
 alone: §4, refused); `comment` where the

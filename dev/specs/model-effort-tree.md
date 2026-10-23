@@ -125,7 +125,9 @@ The dev chat's agents ran on Opus by inheritance until 2026-10-24: 94 of them to
 edits. A fork always runs on the chat's own model, so Sonnet work goes to a general-purpose agent with its model
 set (the maintainer, 2026-10-24: "Sonnet, Opus for hard ones").
 
-Haiku has no session of its own here: no session kind only reads. Its one place is a helper that finds files for
+Haiku measured 2026-10-24 on past cases with known answers, one small call each: sorting PR Watch's error records
+into bug or noise agreed 68 % (9 of 32 bugs called noise); telling a flaky test from a real failure by its log
+agreed 54 %, a coin flip (the rerun decides that, not the log). Neither job goes to Haiku. Haiku has no session of its own here: no session kind only reads. Its one place is a helper that finds files for
 a plan session, at low. A trial, agreed 2026-10-15: once the plan/build split ships, the bug runner builds on
 Haiku, high, for one week, its plans on Opus and its checks unchanged; then its parks, test failures and cost per
 item are compared with Sonnet's.

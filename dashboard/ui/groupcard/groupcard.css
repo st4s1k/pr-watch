@@ -23,8 +23,7 @@
   .tgword.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
   .tgdim { color: var(--muted); }
   .tgcard span.tgdim { font-weight: 400; }
-  .tgrail { display: grid; grid-template-columns: repeat(5, 1fr); margin: 16px 22px 0; padding: 16px 8px 14px; list-style: none; border-radius: 12px;
-    background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+  .tgrail { display: grid; grid-template-columns: repeat(5, 1fr); margin: var(--space-m) 22px 0; padding: var(--space-s) 0; list-style: none; }   /* on the card's surface, as the PR card's steps */
   .tgrail li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 24px; font-size: var(--size-title); font-weight: 650; color: var(--muted); }
   .tgrail li small { min-height: 1em; font-size: var(--size-body); font-weight: 400; color: var(--muted); }
   .tgrail li i { position: absolute; top: 0; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; z-index: 1;

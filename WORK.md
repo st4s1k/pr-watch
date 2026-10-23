@@ -93,6 +93,15 @@ the same rule (runner/groom.py).
    Confirmed: the dev session, 2026-10-23, under "you're the boss" (the maintainer away; picture sent to them).
    Queued: 2026-10-23 20:00
 
+4. **Stop in a card's ⋯ menu is red.** *(S · polish)*
+   The maintainer, 2026-10-23, on dev/mockups/tab-jumps/mytickets-cleanup.png panel 3 (API-4934's one-PR card on My PRs, its ⋯ open: Reopen terminal, Export, Waits for someone…, Open terminal, Stop, all blue): "lgtm except I wish stop would be red in the pop-up".
+   Where: the ⋯ menu of a My PRs card that holds Stop (a one-PR ticket's card puts Open terminal and Stop there); Stop is drawn by dashboard/ui/groupcard/groupcard.js:27 stop(); in the card's bar it is muted and red only on hover (groupcard.css:48-49, "red only on hover").
+   Fix, tokens only: in the ⋯ menu, Stop's words take var(--red) at rest; nothing else in the menu changes, and the bar's Stop stays as it is. Its confirm dialog stays.
+   Test: none (a colour; page tests parked): the builder checks it in a shot in Dark and GitHub Light; contrast 4.5:1 on the menu's surface in every theme (dev/pictures/contrast.js).
+   No docs change.
+   Confirmed: the maintainer, 2026-10-23.
+   Queued: 2026-10-23 20:42
+
 ## Later (parked, not in the queue)
 
 - **The move-outs (26 items, no visible change).** Parked 2026-10-06 until builders run tests again: restructuring

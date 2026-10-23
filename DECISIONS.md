@@ -4273,3 +4273,10 @@ shipped is in `CHANGELOG.md`.
   cards; the popup's title says "Stages" too. It replaces "Map ›" and the "Steps" of the jump buttons' decision.
   Why: the maintainer, "its not only steps its a whole state diagram", "how about simply Stage, instead of Map, like
   what stage is this PR", "or stages", "ok".
+- **My tickets starts the work, My PRs runs it (2026-10-23).** Starting controls live on My tickets: Start, Resume,
+  Build it, Start in my session (a ticket nobody started has no My PRs card). Once a session runs, its controls live
+  only on its My PRs card: a running ticket's card on My tickets has no switch, Open terminal or Stop, only Comments
+  and the jump buttons. A ticket whose delivery is done sits in its sprint's Done fold, as a Jira-done one does,
+  with no ⋯. The row's buttons keep fixed columns; a count says the rows it shows. Why: the maintainer, "it seems like
+  the only session control in my tickets, all the other controls are in My PRs", "but isn't that ticket done"; then
+  "you're the boss" while away; the dev session settled it (dev/mockups/tab-jumps/mytickets-cleanup.png).

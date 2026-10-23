@@ -183,6 +183,16 @@ test('a high week mid-week still pauses: no off stretch, the pause mark where th
     .toEqual(['success', 'error', 'warning', 'error', 'success'])
 })
 
+test('in the share and work-day choices the week is red only at or past where builds stop, amber when ahead of the calendar, else green', () => {
+  const u = { ...RUNNING.usage!, week: 96.7, week_used: undefined, calendar: 50, pace: '46 % ahead', gate_points: 5, gate_held: false }
+  for (const mode of ['share', 'workdays'] as const) {
+    const tone = (week: number, pace: string, keep = 1) => weekTone({ ...u, gate_mode: mode, gate_keep: keep, week, pace })
+    expect([tone(96.7, '46 % ahead'), tone(98.9, '46 % ahead'), tone(99, '46 % ahead'), tone(99.5, '1 % behind'), tone(60, '10 % ahead', 20),
+      tone(80, '10 % ahead', 20), tone(50, 'on pace', 20), tone(98.5, 'on pace', 1.5), tone(98.4, 'on pace', 1.5)])
+      .toEqual(['warning', 'warning', 'error', 'error', 'warning', 'error', 'success', 'error', 'success'])
+  }
+})
+
 test('the card fits at every width, its lines never wrap, the box always there', () => {
   for (const cols of [60, 80, 95, 110, 115, 120, 140, 160]) {
     for (const g of [{ gate_points: 50, calendar: 11 }, { gate_points: 15 }, { gate_points: 22, gate_on: false }, { gate_points: 5 },

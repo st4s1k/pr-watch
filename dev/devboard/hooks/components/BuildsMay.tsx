@@ -109,7 +109,7 @@ function boxesOf(u: Week): [ElementSeg, TextSeg[]][] {
   const { keepDay, keep, budget, rate } = gateNow(u)
   switch (u.gate_mode) {
     case 'workdays': return [[boxOf('gate-box', keepDay, FIELD.workdays!.max), [grey('for each work day left')]]]
-    case 'share': return [[boxOf('gate-box', keep, FIELD.share!.max), [grey('kept for your own work')]]]
+    case 'share': return [[boxOf('gate-box', keep, FIELD.share!.max, '%', FIELD.share!.step), [grey('kept for your own work')]]]
     case 'calendar': return [[boxOf('gate-box', u.gate_points, FIELD.calendar!.max), [grey('ahead at most' + (pause != null ? ': pause at ' + pause + ' %' : ''))]],
       [boxOf('gap-box', gapOf(u), u.gate_points), [grey('lower to go on' + (u.calendar != null ? ': at ' : '')),
         ...(u.calendar != null ? [{ t: Math.round(resumePoint(u, u.calendar) * 10) / 10 + ' %', c: 'success' as const }] : [])]],

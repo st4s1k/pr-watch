@@ -18,6 +18,6 @@ export const isBox = (element: string) => element === 'gate-box' || element === 
 // The box `element` sets, as the gate is now (`was`); null when it sets none (a choice with no number)
 export function boxFor(element: string, was: GateValue): Box | null {
   if (element === 'gap-box') return { field: 'gap', max: was.points, low: 0, step: 1 }   // the gap box: up to the points
-  const box = element === 'gate-box' ? FIELD[was.mode] : CURVE[element]
-  return box ? { field: box.field, max: box.max, low: (box as { low?: number }).low ?? 0, step: (box as { step?: number }).step ?? 1 } : null
+  const box: { field: Field; max: number; low?: number; step?: number } | null | undefined = element === 'gate-box' ? FIELD[was.mode] : CURVE[element]
+  return box ? { field: box.field, max: box.max, low: box.low ?? 0, step: box.step ?? 1 } : null
 }

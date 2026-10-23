@@ -41,6 +41,19 @@ def bullets(name):
     return [flat(one) for one in raw_section(name).split("\n- ")[1:]]
 
 
+def shared_rules(name):
+    """The rules both sessions hold, each up to where its own session's steps begin (a ticket to open, a question for
+    someone else): those differ by what the session does."""
+    own = (" A ticket that must be opened", " ### ")
+    rules = []
+    for one in bullets(name):
+        if one.startswith(RULES):
+            for mark in own:
+                one = one.split(mark, 1)[0]
+            rules.append(one)
+    return rules
+
+
 class SettleByRule(unittest.TestCase):
     """The maintainer, 2026-10-13: "if session has to ask me something, it should be rare, because most of the cases it
     asks can be robust good practice rules"; "consistency and congruency is key"."""
@@ -52,8 +65,8 @@ class SettleByRule(unittest.TestCase):
                 self.assertIn(rule, rules, name)
 
     def test_both_skills_hold_the_same_rules_word_for_word(self):
-        self.assertEqual(bullets("pr-implement"), bullets("pr-fix"), "the two sessions work alike")
-        self.assertEqual(len(bullets("pr-fix")), len(RULES))
+        self.assertEqual(shared_rules("pr-implement"), shared_rules("pr-fix"), "the two sessions work alike")
+        self.assertEqual(len(shared_rules("pr-fix")), len(RULES))
 
     def test_the_ticket_wins_flag_and_go_on_in_ticket_workflows_words(self):
         self.assertIn(TICKET_WINS, flat(skill("jira-ticket")), "the words ticket-workflow and jira-ticket carry")

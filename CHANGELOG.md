@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The state map's diagram shows its labels whole and fills its pane
+
+- **Fixed** In "Where it is", the diagram's words no longer run past its right edge, and no empty band is left above it.
+  The picture's box now takes in every label, and the pane is as tall as the scaled picture, top-aligned.
+
 ## v1.251.6 · 2026-10-23
 
 ### A failing check that is not required no longer heads a My PRs card

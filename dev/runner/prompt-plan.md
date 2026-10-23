@@ -16,7 +16,7 @@ Edit nothing in the repo, commit nothing, push nothing; you only write the plan 
      changes under 200 lines moves into its plugin, a bigger one gets its move-out queued; never raise
      tests/architecture.json); and in those files, the small cleanups near the change
      the boy-scout rule asks (DECISIONS.md), at most about one function each.
-   - Tests: only for PR Watch's pushes, merges, replies and state; none for looks; each by file and name,
+   - Tests: only for PR Watch's pushes, merges, replies and state; none for looks; Write no page test (a test that draws the dashboard or panel in a browser); do not fix one. each by file and name,
      what it asserts, its command run alone.
    - Docs, tour and changelog parts the item changes.
    - Risks, and what is out of scope.

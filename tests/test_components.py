@@ -4065,9 +4065,9 @@ class Components(ReadOnly):
         self.assertEqual(page.errors(), [])
 
     def test_the_state_map_opens_over_the_page_in_the_what_it_did_frame(self):
-        """Item: ""Where it is" opens as a popup over the whole window…": Map › on an opened card at the bottom of the window opens a
+        """Item: ""Where it is" opens as a popup over the whole window…": Stages on an opened card at the bottom of the window opens a
         centred sheet in What it did's frame (the same rect), the page under it inert and still; its diagram holds the PR's states
-        only and fits its pane without scrolling; Esc and a click beside it close it, the focus back on Map ›."""
+        only and fits its pane without scrolling; Esc and a click beside it close it, the focus back on Stages."""
         page = self.dashboard(width=1440, height=900)
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("later('mapstates').then(() => { window.statesIn = true; }); 0")   # the gallery's fixtures: not in the page itself
@@ -4083,7 +4083,7 @@ class Components(ReadOnly):
           tab = MINE_TAB; renderPrs(); document.body.style.paddingBottom = '2400px';
           window.link = () => document.querySelector('.minecard .mmap');
           link().scrollIntoView({block: 'end'}); 0""")
-        self.assertTrue(page.js("!!link()"), "an opened card's steps have Map ›")
+        self.assertTrue(page.js("!!link()"), "an opened card's steps have Stages")
         rect = lambda sel: page.js(f"(r => [r.x, r.y, r.width, r.height])(document.querySelector('{sel}').getBoundingClientRect())")  # noqa: E731
         page.js("didPanel.sample(); 0")
         did = rect("#didPanel .sheet")
@@ -4112,11 +4112,26 @@ class Components(ReadOnly):
                                 "(document.querySelector('#stateMap .sm-dframe').getBoundingClientRect())"), "the now box is in view")
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelector('#stateMap').classList.contains('open'), document.activeElement === link()]"),
-                         [False, True], "Esc closes it, the focus on Map ›")
+                         [False, True], "Esc closes it, the focus on Stages")
         page.js("link().click(); 0")
         page.wait("!!document.querySelector('#stateMap.open g.b[data-state]')")
         page.js("$('stateMap').dispatchEvent(new MouseEvent('click', {bubbles: true})); 0")
         self.assertFalse(page.js("document.querySelector('#stateMap').classList.contains('open')"), "a click beside it closes it")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_state_map_buttons_and_title_all_say_stages(self):
+        """Item: "The state map's button is called "Stages" everywhere": a My PRs card's button, a My tickets row's button and the
+        popup's title and label share one name."""
+        page = self.dashboard(width=1440, height=900)
+        page.wait("typeof stateMap !== 'undefined' && typeof mineStrip !== 'undefined'")
+        self.assertEqual(page.js("(d => (d.innerHTML = mineStrip.html({repo: 'api', number: 7, current: true, calls: [], ci: {state: 'green'},"
+                                 " thread: null, reviewDecision: null}, undefined, {map: true}), d.querySelector('.mmap').textContent))"
+                                 "(document.createElement('div'))"), "Stages", "the card's button")
+        page.js("window.box = document.createElement('div'); htmPreact.render(stateMap.link('API-1'), box); 0")
+        self.assertEqual(page.js("box.querySelector('.tkmap').textContent"), "Stages", "the ticket row's button")
+        page.js("htmPreact.render(htmPreact.html`<${stateMap.Head} back=${''} onClose=${() => {}}/>`, box); 0")
+        self.assertEqual(page.js("box.querySelector('.sm-head b').textContent"), "Stages", "the popup's title")
+        self.assertEqual(page.js("(stateMap.reviewLink({repo: 'api', number: 7}).match(/>([^<]*)</) || [])[1]"), "Stages", "a review's button")
         self.assertEqual(page.errors(), [])
 
     def test_the_state_map_lists_done_now_and_to_go(self):

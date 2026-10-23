@@ -21,7 +21,7 @@
 // PR Watch's own session on it (bin/tickets/own.py): "You: answer its question before it plans the build." and "You:
 // its plan is ready, 4 criteria. Build it starts the build." amber, "Nothing for you now: it builds the change, 3 of 4
 // criteria." blue while it works; while it runs the row has no button but "My PRs" (ui/tabjump/), a jump to its card there
-// (#my-prs/ticket/ABC-12), where its question, plan with Build it and steps are, and "Steps" when it has a map (on a
+// (#my-prs/ticket/ABC-12), where its question, plan with Build it and steps are, and "Stages" when it has a map (on a
 // phone, in the ⋯ menu); the jump lights the card it lands on (ui/tickettab/), and so does a jump back from My PRs. So its
 // short card (ui/ticketcard/) is only Subtasks, the Fully automatic switch with Open terminal and Stop, and Comments; Start or Resume on one
 // that could not start or ended; "Nothing for you now: it waits for ABC-11's PR." dim, a story's other subtask. Else
@@ -85,8 +85,8 @@ const myTickets = (() => {
   const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
-  // the ⋯ menu: the row's items on the Mac, and Steps (narrow: only where the row hides its button, ui/mytickets.css)
-  const STEPS = {label: "Steps", act: "steps", narrow: true};
+  // the ⋯ menu: the row's items on the Mac, and Stages (narrow: only where the row hides its button, ui/mytickets.css)
+  const STEPS = {label: "Stages", act: "steps", narrow: true};
   const menu = (r, t) => {
     const items = [...(t.local ? r.menu || [] : []), ...(r.map ? [STEPS] : [])];
     const only = items.length === 1 && r.map;
@@ -94,7 +94,7 @@ const myTickets = (() => {
       onPick=${act => act === "steps" ? document.querySelector(`[data-map="${stateMap.ticketKey(r.key)}"]`).click()
         : act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   };
-  // "My PRs" (a ticket whose session runs) and "Steps" (it has a map), at the row's right
+  // "My PRs" (a ticket whose session runs) and "Stages" (it has a map), at the row's right
   const jumps = r => html`${r.onPrs && html`<a class="small tkbtn tabjump" href=${r.onPrs}>My PRs</a>`}${r.map && stateMap.link(r.key)}`;
   const NO_SESSION = {text: "No session on it"};
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", label: "You:", text: refused[r.key].why})

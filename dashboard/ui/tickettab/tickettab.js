@@ -16,7 +16,7 @@
 // fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press. Each group
 // has the placeholder of its chat (ui/ticketchat/): mineCards() has them filled once the page set the html.
 // #my-tickets/<KEY> (owns(), from the page's address; My PRs' "My tickets") opens that ticket's card, or its story's, scrolls
-// it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Steps" once.
+// it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Stages" once.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;

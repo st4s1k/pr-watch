@@ -41,10 +41,10 @@
     overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tkact { display: flex; align-items: center; gap: 8px; flex: none; }
   .tkact button.small { padding: 2px 12px; font-size: var(--size-small); }
-  @container (max-width: 620px) {                      /* narrow: Steps goes into the row's ⋯ menu */
+  @container (max-width: 620px) {                      /* narrow: Stages goes into the row's ⋯ menu */
     .band.tickets .tkact .tkmap { display: none; }
   }
-  @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Steps, and none for it alone */
+  @container (min-width: 621px) {                       /* wide: the ⋯ menu holds no Stages, and none for it alone */
     .band.tickets .tkmenu.tknarrowonly, .band.tickets .tkmenu .tknarrow { display: none; }
   }
   .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }

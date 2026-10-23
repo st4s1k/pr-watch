@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: the next queue item
+Next: next item
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -55,21 +55,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **The state map's button is called "Stages" everywhere, a small button on My tickets and on My PRs cards.** *(S · polish)*
-   The maintainer, 2026-10-23: the map is "not only steps its a whole state diagram"; "how about simply Stage, instead of Map, like "what stage is this PR"", then "or stages"; "ok" to Stages. DECISIONS: "The state map's button is called Stages".
-   Where:
-   - My tickets: the "Steps" button the item "My PRs and My tickets jump to each other with a button" put in the row's slot (build ecbd30ad; build after it ships) says "Stages", in the ⋯ menu at phone width too.
-   - My PRs cards: "Map ›" at the top right of the step bar (dashboard/ui/minestrip/minestrip.js:101, mapLink, `button.linkbtn.mmap`) becomes the same small button as the row's, saying "Stages", no chevron (the popup opens in place).
-   - The popup it opens (ui/statemap/statemap.js, ui/statemap/mapticket.js): its title says "Stages" too, so the button and what it opens share one name (writing-std: an action keeps its name through the flow).
-   - The tour's "Ticket map." stop (dashboard/ui/tourchapters/tourchapters.js:163) and any other stop naming Map: "Stages".
-   Not changed: what the popup shows; the address …/map.
-   Test first, seen failing: component tests: the My PRs card's button says Stages and opens the popup; the row's button says Stages.
-   Docs: docs/using/ pages naming "Map ›" or "Where it is": "Stages"; re-shoot only pictures that show the word.
-   Note for the groom: the queued L item ""Where it is" for a teammate's PR you review: Map › on its card and its Quiet row" names Map ›: it takes "Stages" too.
-   Confirmed: the maintainer, 2026-10-23.
-   Queued: 2026-10-23 20:00
-
-2. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
+1. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
    The maintainer, 2026-10-23, v1.251.5 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/175.png and 176.png): "why do we have that" (the ⋯ "Start in my session" on API-4664, delivered), "but isn't that ticket done", "it seems like the only session control in my tickets, all the other controls are in My PRs", "show me", "comparison"; then "you're the boss" while away. Picture: dev/mockups/tab-jumps/mytickets-cleanup.png (shots of the live page; 1-3 and a-c marked). DECISIONS: "My tickets starts the work, My PRs runs it".
    1. A running ticket's opened card on My tickets (dashboard/ui/ticketcard/ticketcard.js:48-57, the one line) loses the Fully automatic switch, Open terminal and Stop: its My PRs card has Auto-fix and Auto-push, and Open terminal and Stop (in its ⋯ for a one-PR card). The card keeps Comments. Start, Resume, Build it and Start in my session stay on My tickets (they start work on a ticket with no My PRs card).
    2. The row's slot (.tkact, dashboard/ui/mytickets/mytickets.js:134) has fixed columns: My PRs, then Stages (or Steps until "The state map's button is called Stages" ships), then ⋯, each always in the same place; a row without one keeps its column empty, so API-4664's Stages lines up with API-4822's.
@@ -82,7 +68,7 @@ the same rule (runner/groom.py).
    Confirmed: the dev session, 2026-10-23, under "you're the boss" (the maintainer away; picture sent to them).
    Queued: 2026-10-23 20:00
 
-3. **Stop in a card's ⋯ menu is red.** *(S · polish)*
+2. **Stop in a card's ⋯ menu is red.** *(S · polish)*
    The maintainer, 2026-10-23, on dev/mockups/tab-jumps/mytickets-cleanup.png panel 3 (API-4934's one-PR card on My PRs, its ⋯ open: Reopen terminal, Export, Waits for someone…, Open terminal, Stop, all blue): "lgtm except I wish stop would be red in the pop-up".
    Where: the ⋯ menu of a My PRs card that holds Stop (a one-PR ticket's card puts Open terminal and Stop there); Stop is drawn by dashboard/ui/groupcard/groupcard.js:27 stop(); in the card's bar it is muted and red only on hover (groupcard.css:48-49, "red only on hover").
    Fix, tokens only: in the ⋯ menu, Stop's words take var(--red) at rest; nothing else in the menu changes, and the bar's Stop stays as it is. Its confirm dialog stays.

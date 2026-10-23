@@ -1,22 +1,22 @@
-// ---------- "Where it is": the popup a My PRs card's "Map ›" opens (specs/state-map.md, mockups/statemap) ----------
+// ---------- "Stages": the popup a My PRs card's "Stages" opens (specs/state-map.md, mockups/statemap) ----------
 // Under the card's steps (ui/minestrip/) a link, data-map="<repo>#<n>", opens #stateMap, a popup over the whole window in
 // What it did's frame (ui/didpanel/: the page's .modal scrim, a centred .sheet with a margin on every side; the page under it
 // inert and still, one of the page's layers): the head with Close, the ticket · repo (a dropdown for the ticket's other PRs),
 // one line (done · now · to go), then the list, Done, Now, To go (rows from ui/statemap/maprows.js, the steps the card shows
 // done included), the PR's diagram beside it (ui/statemap/mapdiagram.js), each scrolling on its own. Now is amber while it
 // waits and blue while a session or the app works on it (mineStrip.tone, the card's Merge step too). A tap on a done or now
-// row opens its when, by and why under it. Esc, a click on the scrim or Close shuts it, the focus back on Map ›;
+// row opens its when, by and why under it. Esc, a click on the scrim or Close shuts it, the focus back on Stages;
 // #my-prs/<repo>/<n>/map opens it once (ui/cardfocus/). It is read when opened and when another PR is picked, never by a
-// timer; a status read draws the card again, so bind() finds the link again. A My tickets row's link(key), "Steps", shows the
+// timer; a status read draws the card again, so bind() finds the link again. A My tickets row's link(key), "Stages", shows the
 // ticket's own map instead (ui/statemap/mapticket.js); a PR or subtask opened from it has "‹ <where it came from>" in the head.
-// A teammate's PR you review has "Map ›" too (reviewLink, data-map="review:<repo>#<n>", bindReview): GET /api/map/review, ui/statemap/mapreview.js.
+// A teammate's PR you review has "Stages" too (reviewLink, data-map="review:<repo>#<n>", bindReview): GET /api/map/review, ui/statemap/mapreview.js.
 // The page's api.
 const stateMap = (() => {
   const {html, render} = htmPreact;
 
   // back: what the map before it is called ("ABC-1", "api #7"), "" for the first; onBack, onClose: its two buttons
   const Head = ({back, onBack, onClose}) => html`<div class="sm-head"><span class="sm-lead">${back && html`<button type="button" class="linkbtn sm-back"
-    onClick=${onBack}>‹ ${back}</button>`}<b>Where it is</b></span><button type="button" class="linkbtn sm-close" onClick=${onClose}>Close</button></div>`;
+    onClick=${onBack}>‹ ${back}</button>`}<b>Stages</b></span><button type="button" class="linkbtn sm-close" onClick=${onClose}>Close</button></div>`;
 
   const sub = map => {
     const [repo] = map.pr.split("#");
@@ -88,7 +88,7 @@ const stateMap = (() => {
   function mount(page) {
     deps = page;
     frame = Object.assign(document.createElement("div"), {id: "stateMap", className: "modal"});
-    frame.innerHTML = '<div class="sheet didsheet mapsheet" role="dialog" aria-modal="true" aria-label="Where it is"></div>';
+    frame.innerHTML = '<div class="sheet didsheet mapsheet" role="dialog" aria-modal="true" aria-label="Stages"></div>';
     sheet = frame.firstChild;
     document.body.appendChild(frame);
     frame.addEventListener("click", e => { if (e.target === frame) shut(); });
@@ -108,12 +108,12 @@ const stateMap = (() => {
   }
   const bind = (root, find) => { prOf = find; wire(root, "pr"); };   // find(key): the card's PR
   const bindReview = root => wire(root, "review");
-  const reviewLink = pr => `<button type="button" class="linkbtn smrev" data-map="${esc(`${REVIEW}${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Map ›</button>`;
+  const reviewLink = pr => `<button type="button" class="linkbtn smrev" data-map="${esc(`${REVIEW}${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Stages</button>`;
 
-  // "Steps" on a My tickets row and in a subtask's detail: the button to the map of ticket `key` (ui/mytickets/, ui/ticketsubs/)
+  // "Stages" on a My tickets row and in a subtask's detail: the button to the map of ticket `key` (ui/mytickets/, ui/ticketsubs/)
   const ticketKey = key => TICKET + key;
   const mapLink = key => html`<button type="button" class="small tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
-    onClick=${e => open(e.currentTarget)}>Steps</button>`;
+    onClick=${e => open(e.currentTarget)}>Stages</button>`;
 
   return Object.assign(part("statemap", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame"}),
     {mount, layer, bind, bindReview, reviewLink, link: mapLink, ticketKey, Head});

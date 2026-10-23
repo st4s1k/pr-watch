@@ -8,12 +8,14 @@ from core import github  # noqa: E402
 THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
-      nodes { id isResolved resolvedBy { login } path comments(first: 1) { nodes { author { login } } } } } } } }"""
+      nodes { id isResolved resolvedBy { login } path
+        comments(first: 1) { totalCount nodes { author { login } } }
+        latest: comments(last: 1) { nodes { author { login } createdAt } } } } } } }"""
 
 
 def my_threads(repo, number):
     """The review threads the reviewer started on a PR, page by page: [{"id", "path", "resolved", "by"}];
-    "by" is who resolved it (None while open)."""
+    "by" is who resolved it (None while open); "replied" is when the reviewer last replied in it (None: never)."""
     owner, name = repo["repo"].split("/")
     found, after = [], None
     for _ in range(30):
@@ -23,10 +25,13 @@ def my_threads(repo, number):
         threads = page["data"]["repository"]["pullRequest"]["reviewThreads"]   # type: ignore[index]
         for thread in threads["nodes"]:
             first = (thread["comments"]["nodes"] or [{}])[0]
+            last = ((thread.get("latest") or {}).get("nodes") or [{}])[0]
+            replied = last.get("createdAt") if (last.get("author") or {}).get("login") == repo["me"] \
+                and thread["comments"].get("totalCount", 1) > 1 else None
             if (first.get("author") or {}).get("login") == repo["me"]:
                 by = (thread.get("resolvedBy") or {}).get("login") or "someone"   # "someone": a deleted account
                 found.append({"id": thread["id"], "path": thread["path"], "resolved": thread["isResolved"],
-                              "by": by if thread["isResolved"] else None})
+                              "by": by if thread["isResolved"] else None, "replied": replied})
         if not threads["pageInfo"]["hasNextPage"]:
             break
         after = threads["pageInfo"]["endCursor"]
@@ -37,6 +42,12 @@ def thread_marks(threads):
     """What a mark keeps of the reviewer's threads: how many are open, and which are resolved."""
     return {"open": sum(1 for thread in threads if not thread["resolved"]),
             "resolved": sorted(thread["id"] for thread in threads if thread["resolved"])}
+
+
+def replies_since(threads, started):
+    """How many of the reviewer's resolved threads got a reply of the reviewer's after `started` (the pass's start, in
+    GitHub's stamp format): a reply there asks for an answer as an open thread does."""
+    return sum(1 for thread in threads if thread["resolved"] and started and (thread.get("replied") or "") >= started)
 
 
 def open_comments(repo, number):

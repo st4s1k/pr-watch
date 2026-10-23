@@ -47,6 +47,15 @@ def on_text_only(text):
     return bool(ON_TEXT.fullmatch(first.strip()))
 
 
+def has_open_items(text):
+    """Whether a triage note asks for anything: its first line, after the head, is not "Nothing outstanding" and not
+    asks on the title alone (those hold nothing)."""
+    text = (text or "").replace("**", "").strip()
+    found = HEAD.match(text)
+    first = (text[found.end():] if found else text).strip().split("\n", 1)[0].strip()
+    return bool(first) and not first.startswith("Nothing outstanding") and not ON_TEXT.fullmatch(first)
+
+
 def request_refused(verdict, note, open_threads, into_default):
     """Why end-pass refuses --verdict request, or None: every open finding is on the description or the title (the
     note, the file at `note`, says so and open_threads(), the reviewer's open threads counted, is 0) on a PR into the

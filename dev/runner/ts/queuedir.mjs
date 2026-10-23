@@ -1,5 +1,7 @@
 // The queue as a folder of item files, read and written for real (the maintainer, 2026-10-21: "queue as a folder, ok"):
-// dev/queue/<lane>/<name>.item, a finished one in dev/queue/done/<lane>/. The folder is the worktree of a branch of its
+// dev/queue/<lane>/<name>.item, a finished one in dev/queue/done/<lane>/, a dropped one in dev/queue/archive/<lane>/
+// with its time and why: an item is never deleted outright (the maintainer, 2026-10-23: "never fully drop items, make
+// sure they're archived or something"). The folder is the worktree of a branch of its
 // own, `queue` (no shared history with main, ignored by main: dev/.gitignore), so adding an item moves main never: no
 // release re-cuts or stops. One file per item: a push that lost rebases and goes again, no clash. Which file goes
 // first: queuedir.ts. By hand: run-queue.sh queuedir (tools/queuedir.mjs).
@@ -8,7 +10,9 @@
 //   sync                            files written by hand committed ("queue: added by hand: <names>"), the branch
 //                                   pulled and pushed
 //   done <lane> <name> <sha>        the item's file to done/<lane>/ with its line (tools: "Done: <sha>")
-//   remove <lane> <name> <word>     the file deleted; <word> (parked, dropped) starts the commit's line
+//   drop <lane> <name> <why>        the file to archive/<lane>/ with "Dropped: <time> · <why>"
+//   remove <lane> <name> <word>     <word> starts the commit's line; parked: the file deleted (its text is under
+//                                   work.md's Waiting); any other word archives it as drop does
 //   replace <lane> <name> <file>    the file's whole text replaced by <file>'s (a part built)
 //
 // <name> is the file's name, with .item or not, or the item's title (its start). Every change is one commit on `queue`
@@ -19,6 +23,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
 import { basename, dirname, join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { titleOf } from './queuedir.ts'
+import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { folders } from './world.mjs'
@@ -182,6 +187,40 @@ export function done(lane, name, line) {
 
 export const replace = (lane, name, text) => writeWhole(pathOf(lane, name), text)
 
+const DROPPED = /\n*Dropped: [^\n]*\s*$/             // the line archive() adds
+
+// <text> kept in archive/<lane>/<name>.item with "Dropped: <time> · <why>" at its end. The same text archived before
+// is not written again (a removal applied twice); another text of a name taken gets a number. Brought back: the file
+// without that line, into <lane>/ (a lane still in WORK.md: its inbox). The name it has there
+export function archive(lane, name, text, why, at = new Date()) {
+  const where = join(ROOT, 'archive', lane)
+  const body = text.replace(/\s+$/, '')
+  const had = itemsIn(where).find((i) => i.text.replace(DROPPED, '') === body)
+  if (had) return had.name
+  let stem = name
+  for (let n = 2; existsSync(join(where, stem + '.item')); n++) stem = `${name}-${n}`
+  writeWhole(join(where, stem + '.item'), `${body}\nDropped: ${ymdhm(at)} · ${why}`)
+  return stem
+}
+
+// An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) archived as a file's
+// text, the number or dash and the indent out; its lane by its tag (bugs, else app) unless named. Its name there;
+// null for no item
+export function archiveListed(block, why, lane = null) {
+  if (!block.trim()) return null
+  const text = block.split('\n').map((l, i) => (i ? l.replace(/^ {1,3}/, '') : l.replace(/^(?:\d+\.|-) /, ''))).join('\n')
+  return archive(lane ?? (laneOf(text) === 'bugs' ? 'bugs' : 'app'), slug(titleOf(text)), text, why)
+}
+
+// The lane's item archived with <why>, then its file out of the lane
+export function drop(lane, name, why) {
+  archive(lane, name, readFileSync(pathOf(lane, name), 'utf8'), why)
+  remove(lane, name)
+}
+
+// The archive's new files committed and pushed, when the worktree is there (else the next sync takes them)
+export const saveArchive = (message) => existsSync(join(ROOT, '.git')) && save(message)
+
 // The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
 function pullPush() {
   for (let i = 0; i < TRIES; i++) {
@@ -226,7 +265,9 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir ensure                        the worktree there
   run-queue.sh queuedir sync                          files written by hand committed, the branch pulled and pushed
   run-queue.sh queuedir done <lane> <name> <sha>      the item's file to done/<lane>/ with its line
-  run-queue.sh queuedir remove <lane> <name> <word>   the file deleted; <word> (parked, dropped) starts the commit's line
+  run-queue.sh queuedir drop <lane> <name> <why>      the file to archive/<lane>/ with its time and why (never deleted)
+  run-queue.sh queuedir remove <lane> <name> <word>   parked: the file deleted (its text is under Waiting); another
+                                                      word archives it as drop does; <word> starts the commit's line
   run-queue.sh queuedir replace <lane> <name> <file>  the file's whole text replaced by <file>'s (a part built)
 <lane>: ${LANES.join(', ')}`
 
@@ -240,7 +281,7 @@ export function run(args) {
     console.error(said)
     process.exit(1)
   }
-  if (args.length !== 4 || !LANES.includes(args[1]) || !['done', 'remove', 'replace'].includes(args[0])) wrong(USAGE)
+  if (args.length !== 4 || !LANES.includes(args[1]) || !['done', 'drop', 'remove', 'replace'].includes(args[0])) wrong(USAGE)
   const [how, lane, start, last] = args
   const went = locked(() => {
     const name = find(lane, start)
@@ -250,8 +291,13 @@ export function run(args) {
       done(lane, name, `${DONE_WORD[lane] ?? 'Shipped'}: ${last}`)
       return save(`done: ${title} (${last})`)
     }
+    if (how === 'drop') {
+      drop(lane, name, last)
+      return save(`dropped: ${title}`)
+    }
     if (how === 'remove') {
-      remove(lane, name)
+      if (last === 'parked') remove(lane, name)
+      else drop(lane, name, last)
       return save(`${last}: ${title}`)
     }
     replace(lane, name, readFileSync(last, 'utf8'))

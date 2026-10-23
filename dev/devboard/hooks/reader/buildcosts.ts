@@ -91,7 +91,7 @@ export async function builds(io: Io, f: Files): Promise<Built[]> {
   const file = f.at('.build-costs.json')
   const store = asRecord(await readJson(io, file)) as Record<string, Kept>
   const names = (await io.list(f.answers)).map((e) => e.name)
-    .filter((n) => n.endsWith('-build.txt.sid') && !n.startsWith('.')).map((n) => n.slice(0, -4)).sort().slice(-KEPT)
+    .filter((n) => n.endsWith('-build.txt.sid') && !n.startsWith('.')).map((n) => n.slice(0, -4)).sort((a, b) => Number(a > b) - Number(a < b)).slice(-KEPT)
   let read = 0
   let changed = Object.keys(store).some((n) => !names.includes(n))
   for (const name of names) {                       // kept before their minutes were: once each

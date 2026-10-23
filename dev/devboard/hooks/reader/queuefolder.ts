@@ -15,7 +15,7 @@ export type Found = { item: Item; text: string }
 // The lane's items, each with its own file's text, in the list's order; null when its folder has no .item file. A file
 // whose bold title never closes is skipped, as a list's item is (the runner cannot read it either).
 export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[] | null> {
-  const names = (await io.list(f.queue + '/' + lane)).map((e) => e.name).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
+  const names = (await io.list(f.queue + '/' + lane)).map((e) => e.name).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort((a, b) => Number(a > b) - Number(a < b))
   if (!names.length) return null
   const texts: string[] = []
   for (const name of names) texts.push((await io.read(f.queue + '/' + lane + '/' + name)) ?? '')

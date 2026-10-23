@@ -11,7 +11,7 @@ const bgLine = (() => {
       html: `<a href="${bg.failing.setupFixes ? v.setup : "#errors"}">Background reviews not starting</a>`,
       title: `${bg.failing.why} (since ${v.when(bg.failing.since)}). The PRs wait and are tried again at each check; ${
         bg.failing.setupFixes ? "Re-run setup (Check) shows what is missing" : "Errors says what to do"}`};
-    const held = Object.keys(bg.held || {}).sort(), more = held.length > 1;
+    const held = Object.keys(bg.held || {}).sort((a, b) => Number(a > b) - Number(a < b)), more = held.length > 1;
     if (held.length) return {text: `${more ? "Reviews" : "Review"} can't start: ${held.map(named).join(", ")}`,
       title: held.map(key => `${named(key)}: ${bg.held[key].why} (since ${v.when(bg.held[key].since)})`).join("\n")
         + `\n${more ? "These PRs wait and are" : "This PR waits and is"} tried again at each check; the others start`};

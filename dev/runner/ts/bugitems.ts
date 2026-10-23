@@ -76,7 +76,7 @@ export function fileItem(file: string, fs: Failed[], tag: string, at: string): I
 // The days flaky.log names <test> on ("2026-10-07 14:41 abc1234 a.B.test_x" a line), each once, oldest first
 export function flakyDays(flakyLog: string, test: string): string[] {
   const days = flakyLog.split('\n').map((l) => l.trim().split(/\s+/)).filter((w) => w.slice(3).includes(test))
-  return [...new Set(days.map((w) => w[0]!))].sort()
+  return [...new Set(days.map((w) => w[0]!))].sort((a, b) => Number(a > b) - Number(a < b))
 }
 
 // The flaky item of <test>, which failed in the run of <sha> at <at> and passed in the rerun; <before>: its flakyDays

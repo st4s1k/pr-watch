@@ -34,7 +34,7 @@ const ranOf = (lines: string[]) => /Ran \d+ tests?/.exec(last(lines))?.[0] ?? ''
 // The modules tests/run.sh names in its "== failed: <module> [n/m]" lines, each once, in order
 export function failedModules(lines: string[]): string[] {
   const each = lines.filter((l) => l.startsWith('== failed: ')).map((l) => l.slice('== failed: '.length).split(' ')[0]!)
-  return [...new Set(each.filter(Boolean))].sort()
+  return [...new Set(each.filter(Boolean))].sort((a, b) => Number(a > b) - Number(a < b))
 }
 
 // What the rerun takes: only the tests that failed, not their whole module (2026-10-04: test_pages alone took 25 min

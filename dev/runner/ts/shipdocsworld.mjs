@@ -45,7 +45,7 @@ export function shipDocsWorld(wt) {
     isFile,
     write: (path, text) => writeFileSync(path, text),
     added: (paths) => added(wt, ...paths),
-    pictures: () => [...changed(wt)].filter((name) => isLook(name) && isPng(join(wt, name))).sort(),
+    pictures: () => [...changed(wt)].filter((name) => isLook(name) && isPng(join(wt, name))).sort((a, b) => Number(a > b) - Number(a < b)),
     shows: (name) => check(swift, join(wt, name), pairs ??= neutralPairs()),
     writing: (path, section) => {
       const ran = spawnSync('/usr/bin/python3', [path, section], { encoding: 'utf8' })

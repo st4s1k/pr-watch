@@ -52,7 +52,7 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   // The subtask's branches here: feature/KEY and feature/KEY-<suffix>, or another stem carrying the key. Every PR of
   // each stem, open or merged; a closed one that never merged is left out.
   const ours = names.filter((n) => keyOf(n, [key]))
-  const stems = ['feature/' + key, ...[...new Set(ours.map((n) => branchStem(n, key)))].filter((s) => s !== 'feature/' + key).sort()]
+  const stems = ['feature/' + key, ...[...new Set(ours.map((n) => branchStem(n, key)))].filter((s) => s !== 'feature/' + key).sort((a, b) => Number(a > b) - Number(a < b))]
   const byNumber = new Map<number, GhPr>()
   for (const stem of repo ? stems : []) for (const p of await facts.prsFor(repo!, stem)) byNumber.set(p.number, p)
   const found = [...byNumber.values()].filter((p) => p.state === 'OPEN' || p.state === 'MERGED').sort((a, b) => a.number - b.number)

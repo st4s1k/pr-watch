@@ -70,7 +70,7 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
   try {
     own = await facts.jiraIssues([storyKey, ...subKeys])
     const mine = new Set(own.map((i) => i.key))
-    const linked = [...new Set(own.flatMap((i) => i.links))].filter((k) => !mine.has(k)).sort().slice(0, 12)
+    const linked = [...new Set(own.flatMap((i) => i.links))].filter((k) => !mine.has(k)).sort((a, b) => Number(a > b) - Number(a < b)).slice(0, 12)
     others = linked.length ? await facts.jiraIssues(linked) : []
   } catch (failure) {
     if (!(failure instanceof JiraError)) throw failure

@@ -9,7 +9,7 @@ default): the names, split by commas, of statuses that count as testing besides 
 name (testing.py). Ask for reviewers (`ask_reviewers`, on by default): at the check
 after the session's PR is first seen, a PR GitHub requested nobody on gets one recent reviewer of its repo
 (reviewers.py, bin/reviewask/). Finish in Jira (`finish_in_jira`, on by default): after the session's PR merges, the
-session finishes the delivery in Jira (finish.py). The PR opens ready for review: nothing marks a draft ready. An old config's
+session finishes the delivery in Jira (finish.py). The PR opens ready for review; a draft of the session's is marked ready at the next check (reviewers.py). An old config's
 `auto_ready` is read as nothing and drops at the next save.
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them) and, with
 Ask for reviewers, in Settings › Automation; Sessions at once is in Settings › Tickets

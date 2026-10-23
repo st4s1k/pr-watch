@@ -31,7 +31,7 @@ def _opened_after(pr: dict, since: str) -> bool:
     return opened >= began - LEEWAY                    # both read as UTC
 
 
-def newest(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
+def newest(host: Host, repo: dict, key: str, since: str = "", empty: dict | None = None) -> dict | None:
     """{"number", "state": "open", "merged" or "closed", "branch", and "mergedAt" and "sha" (the merge commit)
     when GitHub gives them} of the newest PR
     of yours whose branch names `key`, opened after `since` (the step "pr"'s time); None when there is none, or when
@@ -46,7 +46,7 @@ def newest(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
     mine = [pr for pr in listed
             if branches.naming(key, [pr.get("headRefName") or ""]) and _opened_after(pr, since)]
     if not mine:
-        return None
+        return empty
     found = max(mine, key=lambda pr: int(pr["number"]))
     sha = (found.get("mergeCommit") or {}).get("oid")
     return {"number": int(found["number"]), "state": (found.get("state") or "").lower(),
@@ -69,11 +69,11 @@ class Reads:
     def __init__(self, host: Host):
         self.host, self.answers = host, {}
 
-    def newest(self, repo: dict, key: str, since: str = "") -> dict | None:
+    def newest(self, repo: dict, key: str, since: str = "", empty: dict | None = None) -> dict | None:
         """newest()'s answer, from GitHub the first time this check asks it."""
-        asked = (repo["host"], repo["repo"], key, since)
+        asked = (repo["host"], repo["repo"], key, since, str(empty))
         if asked not in self.answers:
-            self.answers[asked] = newest(self.host, repo, key, since)
+            self.answers[asked] = newest(self.host, repo, key, since, empty)
         return self.answers[asked]
 
     def over(self, repo: dict, key: str, since: str = "") -> dict | None:

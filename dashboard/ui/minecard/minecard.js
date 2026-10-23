@@ -1,12 +1,12 @@
 // ---------- My PRs: a PR of yours as one card (spec: dev/specs/card-redesign.md) ----------
-// Opened: the title row, the step bar (ui/minestrip/, Built first), whose move, the ticket's question, the parts
-// (ui/mineparts/), the Review row, the bar, whose first button is Chat (it opens the ticket's chat beside the card:
-// ui/sidechat/). t, given for a ticket with one PR (ui/ticketgroups/): {key, title, url, card, running, local}: its title
+// Opened: the title row, the step bar (ui/minestrip/, Built first), the Not ready fold (ui/readyfold/), the push of the
+// fixes, the ticket's question, the Review row, the bar, whose first button is Chat (it opens the ticket's chat beside
+// the card: ui/sidechat/). Closed: the title row and the fold's line. t, given for a ticket with one PR (ui/ticketgroups/): {key, title, url, card, running, local}: its title
 // and key's link on the row, Open terminal and Stop in its ⋯ menu. story: {key, running} of the group, for a card of a several-PR
 // ticket or a story's subtask (the chat is the group's); a PR with no ticket has no Chat.
 const mineCard = (() => {
   function html(pr, s = mineState(pr), t, story) {
-    const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, moveRow = mineMove.row(pr, s);
+    const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued;
     const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil, open = mineOpen(pr, s);
     const fact = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
       ? `<span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when.replace(/^#\d+( · )?/, ""));
@@ -22,10 +22,10 @@ const mineCard = (() => {
     const rail = running ? mineRowUi.rail(stageLine.stages(pr, stageProps(pr, "mine")), b.progress,   // only while it runs
       queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
     const asked = c && c.dialog ? mineParts.part("In its window", groupCard.asked(c)) : "";
-    return `<div class="card minecard s-${(moveRow || s).colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
-      + mineRowUi.top(pr, moveRow || s, {open, ticket: t, fact: moveRow ? "" : esc(mineReady.row(pr, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
-      + (open ? mineStrip.html(pr, undefined, {map: true, built: true}) + mineReady.line(pr, when) + mineMove.slot(pr) + asked
-        + mineParts.html(pr, s) + mineParts.reviewRow(pr, s) + bar : "") + "</div>";
+    return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
+      + mineRowUi.top(pr, s, {open, ticket: t, fact: open && pr.ready && !mineReady.ownLine(pr) ? "" : readyFold.closed(pr) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
+      + (open ? mineStrip.html(pr, undefined, {map: true, built: true}) + readyFold.html(pr) + mineMove.under(pr) + asked
+        + mineParts.reviewRow(pr, s) + bar : "") + "</div>";
   }
 
   return {html};

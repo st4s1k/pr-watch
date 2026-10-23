@@ -1739,6 +1739,9 @@ shipped is in `CHANGELOG.md`.
   hidden in a spoiler", then "yes" to `specs/side-chat-accepted.png`, with Ask always shown faint.
   Then (2026-10-22) on My tickets' card no label column: each part's name is a small muted heading over full-width
   content.
+  Then (2026-10-22) no sentence and no named parts: the step bar and one fold (the entry "A My PRs card says Not ready ·
+  N left before merge"). The Open part, the whose-move sentence and the Waits, Branch, Sessions and Merge parts are
+  gone.
 - **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it
@@ -1761,6 +1764,8 @@ shipped is in `CHANGELOG.md`.
   (`mockups/ready-lines`, S3). The checklist's code and styles grew the page: `dashboard_bytes` raised to 1124218.
   The page's always-loaded code grew by the part (`ui/mineready/`) and the tour's example: `dashboard_bytes` raised
   to 1095065.
+  Then (2026-10-22) the checklist is gone: the card's fold lists only the points not green (the entry "A My PRs card
+  says Not ready · N left before merge"). ready.py still decides.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in
@@ -2585,6 +2590,7 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-12, on an opened card in Author's turn: "it is unclear how to collapse the card back
   to one line after I've expanded it, cause before the title was unclickable, now it opens a PR", then "analyze all
   carrets and their consistency", and "carret lgtm" to column A of mockups/carets.
+  One exception: the Not ready fold's caret is amber, green when ready.
 - **My tickets: your Jira tickets, one line each, grouped by where the work is.** A tab after My PRs
   (`#my-tickets`), never in the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
   `assignee = currentUser() AND statusCategory != Done`, through `/rest/api/3/search/jql` with `nextPageToken`, every
@@ -4211,3 +4217,17 @@ shipped is in `CHANGELOG.md`.
   at the app and giving you feedback no? screenshots and stuff", then "park page tests", "leave those that exists", "park page tests as a hole, only after i'm satisfied mostly with the
   app, and queues are small, changes are small, development becomes maintenance, then we can add them"; 30+ of the 53 queued test bugs were page tests broken
   by planned layout changes.
+- **A My PRs card says "Not ready · N left before merge" and lists only what is not green (2026-10-22).** Closed,
+  the card is its title row and that one line; opened: the title, the step bar (Built, Review, Fix, Push, Merge),
+  then the fold. Its rows are the points not green, one each, with who acts in one right column (a session's name
+  is its menu; GitHub; a teammate; You), then one muted line naming the green points, then a fold of the optional
+  checks that failed. Each thing appears once. When no row is left: "Ready to merge · all clear", green, nothing to
+  open. A ticket with one PR is one card, no "PRs" column; a story with several subtask PRs stays grouped. A finding
+  shows its severity by its shape, the word in its tooltip. A handed change that rides with a finding shows only in
+  that finding's details. Under the fold: the Review row ("Review", the count "AC 8 of 10 met · 1 out of scope" as
+  the dropdown that opens the review, "What it did ›" at the right; "Settled · N" its last fold), then the bar
+  (Auto-fix, Auto-push, Chat, Review now, ⋯). The chat opens beside the card, never in it (round 12). The count names
+  only met and out of scope: a partly or missed criterion is already a row. Why: a colleague who saw the app for the
+  first time said the cards feel crowded, and the maintainer saw a wide unused left gutter; the maintainer: "Not
+  ready" followed by one thing it waits for wrongly suggests it'll be ready after that one thing; "yes, queue it"
+  (specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3" (specs/review-row-accepted-*.png).

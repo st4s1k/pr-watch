@@ -1,16 +1,10 @@
-// ---------- My PRs: an opened card's parts, each under its name ----------
+// ---------- My PRs: a card's Review row and its named part ----------
 // The maintainer (2026-10-09): "it is unclear where what starts, a bit of a jumble", then "your pick" to C2 + ›
-// (specs/mycard-parts-accepted.png; mockups/cardparts); 2026-10-10: "now looks better" (specs/mycard-owners-accepted.png).
-// One part after another under the step bar; a part with nothing to say is left out:
-//   Open     every open item by owner (ui/mineopen/), over the whole card, under no name;
-//   Waits    who its story waits for outside GitHub, what for, the link, and Clear (ui/waitmark/);
-//   Branch   behind its base (ui/rebase/), more than one commit (ui/onecommit/), what a rebase did;
-//   Sessions one line per PR Watch session on it: working or idle, what it waits for, its runs (bin/sessionlive.py);
-//   Merge    why Merge does not go: held, refused, blocked or on another base (ui/mergeline/).
-// Each but Open has its name as a small muted heading. reviewRow() is the Review row under them (card-redesign.md,
-// round 10): "Review", the criteria's count that opens the review (summary, criteria, what it fixed, the facts,
-// "Settled · N"), What it did › (ui/cardsteps/) at the right; the steps while it runs. The page's esc, pushNext and
-// reviewMineSaid.
+// (specs/mycard-parts-accepted.png; mockups/cardparts). part() is a block under a small muted name ("In its window").
+// reviewRow() is the Review row under the fold (card-redesign.md, round 10): "Review", the criteria's count that opens
+// the review (summary, criteria, what it fixed, the facts, "Settled · N"), What it did › (ui/cardsteps/) at the right;
+// the steps while it runs. The open items, the waits, the branch and the merge are the Not ready fold's rows
+// (ui/readyfold/). The page's esc, pushNext and reviewMineSaid.
 const mineParts = (() => {
   const short = h => esc(String(h || "").slice(0, 7));
   const running = mineItems.running;
@@ -66,27 +60,7 @@ const mineParts = (() => {
       + `<div class="mrbody"${open ? "" : " hidden"}>${inner}</div></div>`;
   }
 
-  function liveLines(pr) {                             // one muted line per PR Watch session on the PR, its hover the detail
-    return (pr.live || []).map(one => `<div class="bgline"><span class="meta" title="${esc(one.title)}">${esc(one.text)}</span></div>`).join("");
-  }
-
-  const BLOCKS = ["held", "refused", "blocked", "base"];   // the merge lines that say why it does not go: the Merge step cuts them to one word
-  const PARTS = [                                       // [kind, its name (null: the part spans the card, under no name), its body (HTML, "" for none)], in the card's order
-    ["open", null, pr => mineGroups.open(pr)],
-    ["waits", () => "Waits", pr => waitMark.part(pr)],
-    ["branch", () => "Branch", pr => (mineItems.inConflict(pr) ? "" : rebaseUi.line(pr)) + oneCommit.line(pr) + rebaseUi.done(pr)],
-    ["sessions", () => "Sessions", pr => liveLines(pr)],
-    ["merge", () => "Merge", pr => BLOCKS.includes((pr.merge || {}).kind) ? mergeLine.html(pr.merge) : ""],
-  ];
-
   const part = (name, body, kind = "") => `<div class="mpart"${kind && ` data-part="${kind}"`}><div class="mpname">${name}</div><div class="mpbody">${body}</div></div>`;   // a named part
-  function html(pr, s) {                                // s: the page's mineState(pr)
-    const parts = PARTS.map(([kind, name, body]) => [kind, name, body(pr, s)]).filter(([, , body]) => body);
-    return parts.length ? `<div class="mparts">${parts.map(([kind, name, body]) => name
-      ? part(esc(name(pr)), body, kind)
-      : `<div class="mpart wide" data-part="${kind}"><div class="mpbody">${body}</div></div>`).join("")}</div>` : "";
-  }
-
   function bind(root) {                                 // a status read draws it again: the review stays as you left it
     root.querySelectorAll("button[data-mrfold]").forEach(button => button.onclick = () => {
       const body = button.closest(".mreview").querySelector(".mrbody"), open = body.hidden, key = button.dataset.mrfold;
@@ -95,5 +69,5 @@ const mineParts = (() => {
     });
   }
 
-  return {html, reviewRow, part, bind};
+  return {reviewRow, part, bind};
 })();

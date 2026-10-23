@@ -1,5 +1,5 @@
 // ---------- From reviewers: a teammate's open comment on your PR, on its My PRs card as a finding ----------
-// (bin/teamcomments/: every check reads every PR of yours.) Each is a row of the card's Open part (ui/mineopen/,
+// (bin/teamcomments/: every check reads every PR of yours.) Each is a row of the card's Not ready fold (ui/readyfold/,
 // threads()), opened to one() as a finding is (specs/mycard-owners.md, part 3); the gallery shows them as the group
 // "From reviewers" (html()). Per thread: its first comment in full ("lena ·
 // 14:05 · …"), "outdated" when GitHub says so, its owner, the newest 3 replies (older folded), then one row: where

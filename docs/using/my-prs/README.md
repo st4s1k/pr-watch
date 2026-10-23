@@ -3,7 +3,7 @@
 Your own open PRs in the watched repos, each with a private review: find what to fix before a colleague does.
 Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![My PRs: your own PR opened: whose move it is, where it stands, its two findings by owner, one opened to its thread](my-prs.png)
+![My PRs: your own PR opened: where it stands, the Not ready fold with its two findings and who acts on each, one opened to its thread](my-prs.png)
 
 The **My PRs** tab, after the repo tabs. Its count is the PRs that need you, as *N need you* in the header.
 
@@ -34,8 +34,8 @@ or title names.
   opens Jira.
 - A story groups its subtasks' PRs under its one title line. Each subtask is a muted line, *"ABC-13 ↗ · Settle its
   bets"*, with its PRs' cards under it.
-- A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's sentence and
-  whose move it is, and *"No PR yet"* at the right. One that waits for you comes first; one that works comes after the
+- A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's
+  status line, and *"No PR yet"* at the right. One that waits for you comes first; one that works comes after the
   groups that need you. Its count includes the merged PRs: *"1 open · 2 merged"*.
 - A story built as itself leaves My PRs once all its PRs are merged or closed and nothing is owed: its session ends,
   and it shows on My tickets only, with *"3 PRs merged"*.
@@ -50,8 +50,8 @@ card; with a story's PRs, the title line, each subtask's line and its PRs' cards
 
 - The title line has the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
   **Waits for you** (amber) while its session works on a message of yours, or **PR Watch works** (blue) only while it
-  works now; no word when nobody's move is next. Under it, the state sentence and whose move it is: when a PR row under
-  it is amber, the sentence says so, *"Yours: 2 findings"* or *"Waits for Lena."*.
+  works now; no word when nobody's move is next. Under it, one line says who acts: when a PR row under
+  it is amber, it says so, *"Yours: 2 findings"* or *"Waits for Lena."*.
 - With no PR yet, a rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the rail
   goes: on the PR's card **Built** is its first step. A step done is green with *"done"* under it
   (**Plan** says how many criteria its plan has); the current one is amber with *"yours"* or blue with *"working"*.
@@ -116,20 +116,29 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - Under the row's state words, *"ready"* (*"ready · waits for an approval"* while it has none) or the first thing
   missing with who acts: *"2 findings · API-12"*, *"test failed · API-12"*, *"Conflicts with main · you"*. A thing a
   session is on names that session, never you.
-- The row says whose move it is, as the opened card's sentence does. A session stuck: red **4 findings · stuck 49
+- The row says whose move it is, as the opened card's fold does. A session stuck: red **4 findings · stuck 49
   min**, *"waits for API-12"* under it (*"waits for the review"* when the review is stuck). Your move: amber **Your
   move · 1 failing check** (or your calls, an approval, the open items), with who is on the rest under it (*"API-7 on
   2 items"*), else why (*"test failed"*, *"pick a session"*).
 - While its private review runs, the step it is at is written large under the row, over one bar of the stages
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
+- Closed, a card is its row and one line: **Not ready · 3 left before merge** (**Not ready** amber) or **Ready to
+  merge · all clear** (green, nothing to open).
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
-  row; **Ready** in green or **Not ready** in amber, then one row per point (the seven points below) and an
-  **Approval** row, each with its name, mark, words and owner: a green dot done, an amber spinner while a required
-  check runs (with since when), an amber dot to act, a grey ring waiting; whose move it is, when the rows do not
-  already say it; where the PR stands, its steps joined by a line (**Built** first) on the card's own surface; **Open**,
-  what is still open; then its other parts, each with its name as a small muted heading over it; the **Review** row
-  (below); the ticket's chat; the buttons last. Every fold is a blue **›** with words saying what it opens.
+  row; where the PR stands, its steps joined by a line (**Built** first) on the card's own surface; the **Not ready**
+  fold (below); the **Review** row (below); the ticket's chat; the buttons last. Every fold is a **›** with words saying
+  what it opens.
+- The **Not ready · N left before merge** fold is open with the card. It has one row for each thing that is not
+  green, and **N** counts them, the approval's row too. Each row has a mark, its words and, at the right, who acts: a
+  session's name (its menu, with what it does now and when it was told in its hover), **GitHub**, a teammate, or
+  **You** (its hover says what you do). A finding is one row each, a teammate's comment one row, a required check that
+  fails one row, a conflict one row, your calls one row each, a change a session handed to the fix session one row,
+  and a merge GitHub refused or blocks one row. A criterion a finding names is that finding's row only. A green dot
+  is never shown: a red diamond is critical, an amber one major, a ring minor. A **›** opens the row to the item in
+  full. Under the rows one muted line names the points with nothing open, *"Comments, criteria, waits, questions,
+  your call: clear"*, then **2 optional checks failed · 7 passed** as a fold of the checks nothing requires, each
+  with its details and **Re-run**. With no row left it reads **Ready to merge · all clear**, in green.
 - A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
   unpushed; every teammate comment is answered and read; every criterion of the ticket is met (out of scope does not
   count); nothing is waited for (no wait mark, the PR it builds on is merged); no question is open to anyone (the
@@ -139,10 +148,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now*, *Mark it
   ready on GitHub* or *Answer it in its box*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
   the next review confirms"*, grey: it is nobody's move.
-- The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
-  min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
-  is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the sentence that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,
-  nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›"*, the › lists each one).
+- A session's name in the fold is a menu: pick another session there, or **Stop telling** or **Tell again**. Its hover
+  says when it was told and what it does now (*"Fixing #107 · working · 2 runs going"*, what the session set with
+  `pr-watch-ctl.sh now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
+  API-12."* Under the fold, small, what Auto-push did (*"pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›"*, the › lists each one).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
@@ -153,28 +162,13 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   reduced motion on, nothing moves and the times still tick. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
   A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
-  first open point (*"after #109"*, then *"an approval"* once #109 has merged); **Not ready** at the card's top names every
-  open point in the checklist's order (*"Waits for #109 to merge, then a teammate's approval"*).
-- **Open** spans the card and has no name; it is left out when empty.
-  - **Open · nothing that blocks** (or *"2 that block"*): every open item, one row each, grouped by who has it
-    (below); a failing check that is not required is a grey ✕ row at the end, and does not count as blocking.
-  - **Settled · 12** is the last fold of the opened Review, closed, one count for every finding, comment and change
-    settled. Opened, a heading per kind (**Finding**, **Comments**, **Change handed to the session**) and a row each,
-    always one line, at any width: a green ✓, the title cut with "…", and what settled it at the end (*"fixed"*,
-    *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
-    fixed), **Where**, its replies behind **› 3 replies**, and **Copy as prompt**.
-- The other parts, each only when it has something to say:
-  - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
-    A wait on you keeps only the link, what it holds and **Clear**: the card's sentence says your move.
-  - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
-  - **Sessions**: one line for each PR Watch session on the PR, read each check, never guessed: *"Fixing #107 ·
-    working · 2 runs going"*, *"Implementing · idle · waits for Fixing #108's test run · since 13:45"*. It says
-    working or idle, what the session set with `pr-watch-ctl.sh now` (what it waits for, since when), and its runs
-    in the background with how long each has run; the hover lists them. A session that set no line says only what
-    PR Watch reads. A review that works is never "may be waiting for your answer". Your own sessions get no line.
-  - **Merge**: why Merge does not go, only when it is held, refused, blocked by GitHub or on another base; the
-    **Merge** step says the rest.
-  - On a phone each name is a heading above its part, as on a wide screen.
+  first open point (*"after #109"*, then *"an approval"* once #109 has merged); the fold has a row for every open
+  point (*"Waits for #109 to merge"*, then *"an approval"*).
+- **Settled · 12** is the last fold of the opened Review, closed, one count for every finding, comment and change
+  settled. Opened, a heading per kind (**Finding**, **Comments**, **Change handed to the session**) and a row each,
+  always one line, at any width: a green ✓, the title cut with "…", and what settled it at the end (*"fixed"*,
+  *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
+  fixed), **Where**, its replies behind **› 3 replies**, and **Copy as prompt**.
 - The **Review** row: **Review**, then the criteria's count, *"AC 8 of 10 met · 1 out of scope"* (it names no partly or
   missed one: each is a row of its own above), with a **⌄** that opens the review (**Summary** when no criteria were
   read), and **What it did ›** at the right, which opens the review's steps and actions in a panel, whose header picks

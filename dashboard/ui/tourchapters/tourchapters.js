@@ -60,13 +60,13 @@ const TOUR = (() => {
   const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false},
     live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads", fix: true,
       busy: true, now: "running tests", nowSince: ago(120)}], ci: {state: "running", running: 1,
-    passed: 8, runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs: ui/cirunning/
+    passed: 8, failing: [{name: "lint", required: false}], runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs (ui/cirunning/) and one not required that failed (the optional fold)
     review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."},
       {id: "f3", severity: "minor", file: "src/payments/names.py", line: 3, problem: "A name is unclear.", mark: "fixed"}]},
     ready: {ready: false, approval: false, missing: [{point: 1, kind: "findings", say: "2 findings \u00b7 PAY-12", owner: "PAY-12"},
-      {point: 6, kind: "running", say: "test running", owner: "GitHub"}]},   // its first line (ui/mineready/)
+      {point: 6, kind: "running", say: "test running", owner: "GitHub"}]},   // its fold's rows (ui/readyfold/)
     wait: {ticket: "PAY-12", mark: null},              // its ⋯ menu's Waits for someone… (ui/waitmark/)
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
@@ -75,7 +75,7 @@ const TOUR = (() => {
   function mineSample() {                               // its Auto-fix and its sentence drawn here: the page draws only a PR of the status
     const pr = minePr(), card = fromHtml(mineCard.html(pr)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
-    mineMove.mount(card, [pr]); mineGroups.mount(card, [pr]); mineGroups.bind(card);
+    mineMove.mount(card, [pr]); readyFold.mount(card, [pr]); mineGroups.bind(card); readyFold.bind(card);
     return card;
   }
   const mineBand = "#prs .band.mine", cards = `:is(${mineBand}, ${mineBand} > .tgroup, ${mineBand} .tgprs-in)`;   // a card sits in the band, in its ticket's group (ui/ticketgroups/) or in a ticket card's PRs (ui/groupcard/)
@@ -91,7 +91,6 @@ const TOUR = (() => {
   }, put: el => { const into = document.querySelector(mineBand);
     into.insertBefore(el, into.querySelector(":scope > .minecard, :scope > .tgroup, :scope > .clear, :scope > .mergedlist")); }};
   const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
-  const partOf = kind => `${openCard} > .mparts > .mpart[data-part="${kind}"]`;   // a part, by its name (ui/mineparts/)
   const opened = mine("no PR of yours is opened right now.", noneOpened);
 
   // Panels and menus: a list with nothing in it shows one example row, first in it (its "nothing yet" line hidden)
@@ -237,20 +236,13 @@ const TOUR = (() => {
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: `${mineBand} > .tgroup:first-of-type`, title: "Grouped by ticket.", text: "One PR, one card. A story keeps its subtasks' PRs together.", example: grouped},
       {at: `${openCard} > .top`, or: `${cards} > .minecard > .top`, title: "A PR of yours.",
-        text: "Ready, or the first thing missing and who acts. Click to open.", example: mine("you have no open PR right now.")},
-      {at: `${openCard} > .mready`, title: "Ready or not.", text: "Ready or not, then each point: green done, amber to act, ring waiting.",
-        example: opened},
-      {at: `${openCard} > .mmove:has(.mmsay, .mmnow)`, title: "Whose move.", text: "Who acts next, and the one thing to do. The name switches the session.",
-        example: opened},
+        text: "Ready to merge, or how much is left. Click to open.", example: mine("you have no open PR right now.")},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Green is done; a breathing dot is at work, a still one waits.",
         example: opened},
       {at: `${openCard} .mmap`, title: "Where it is.", text: "Map shows each state this PR passed, where it waits, and what comes next.", example: opened},
-      {at: `${partOf("open")} > .mpbody > .mohead`, title: "Open.", text: "What is still open, one row each. Grey is not required.", example: opened},
-      {at: `${partOf("open")} > .mpbody > .mohead + .mogroup > .mogh`, title: "Who has it.",   // ui/mineopen/
-        text: "One group per owner: a session, the review or you. Red means stuck.", example: opened},
-      {at: ["waits", "branch", "sessions", "merge"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
-        text: "Each part starts with its name: Waits, Branch, Sessions and Merge.", example: opened},
-      {at: partOf("sessions"), title: "Sessions.", text: "What each PR Watch session does now, and what it waits for.", example: opened},
+      {at: `${openCard} > .rfold > summary`, title: "Not ready.", text: "What is left before merge. Who acts is on the right.", example: opened},
+      {at: `${openCard} .rfgreen`, title: "All clear.", text: "Everything green, named once.", example: opened},
+      {at: `${openCard} .rfsoft > summary`, title: "Optional checks.", text: "Checks not required that failed. They never block a merge.", example: opened},
       {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file.", example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, its session fixes this PR. On by itself when fully automatic.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only

@@ -4309,10 +4309,13 @@ shipped is in `CHANGELOG.md`.
   chrome tests", "yes"; "when I ask for UI changes I ALWAYS want to preview the changes before queueing them".
 - **A fold's content starts after its chevron, with a thin line under the chevron (2026-10-24).** One shared fold
   piece: the caret's column, then the title; the content in the same columns, a 1 px line down the caret column's
-  middle to the content's end; a fold inside a fold steps in one column with its own line. Why: the maintainer,
-  "content should be after chevron, indentation, can be achieved by having a general component" (their scenario-rs
-  expandable), "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what"
-  (dev/mockups/fold-indent/fold-indent.png).
+  middle to the content's end; a fold inside a fold steps in one column with its own line. The same piece opens and
+  closes every fold: the chevron and the whole title bar toggle it, links and buttons on the bar do not; My tickets'
+  story and subtask rows use it too (2026-10-24). Why: the maintainer, "content should be after chevron, indentation,
+  can be achieved by having a general component" (their scenario-rs expandable), "I like fold indent B with the line,
+  makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png). On My tickets'
+  subtasks: "subtask chevrons don't work, but also chevrons usually have titlebars as well that close it, like the
+  story itself, it works, do you have a common component for collapsible element?", "One fold component".
 - **Corners come in three sizes, 8 / 6 / 4 px, or round (2026-10-24).** --radius-l 8 px for surfaces (cards, the
   side chat, dialogs, popups, a menu's box), --radius-m 6 px for controls and boxes inside a surface, --radius-s 4 px
   for small marks in text; no other value. Round stays for avatars, dots, switches and every progress or step bar
@@ -4367,3 +4370,6 @@ shipped is in `CHANGELOG.md`.
   it. Why: the maintainer, "I want X to hide the chat, when I press chat button again I want to continue, end chat
   should say End chat session to be more precise, and should be more than just a hyperlink I think", "Queue both"
   (dev/mockups/chat-session-end/chat-session-end.png).
+- **My tickets: an opened subtask stands 8 px apart from the next row (2026-10-24).** Each opened subtask's surface
+  has --space-s under it, so two opened subtasks never touch; closed rows keep their spacing. Why: the maintainer,
+  "there's no spacing between expanded tickets", "Queue it" (dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png).

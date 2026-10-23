@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """nowhook.py moved into a plugin; this path stays for the Stop hook in the launch settings of sessions started before the move: it runs `bin/devsession/nowhook.py`."""
 import os
 import runpy

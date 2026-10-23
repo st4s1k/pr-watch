@@ -25,7 +25,7 @@ export function controlWorld({ alive = [], files = {}, now = new Date(2026, 9, 7
     read: (name) => w.files.get(name) ?? '',
     write: (name, text) => w.files.set(name, text),
     append: (name, line) => w.files.set(name, (w.files.get(name) ?? '') + line + '\n'),
-    named: (start) => [...w.files.keys()].filter((n) => n.startsWith(start)).sort(),
+    named: (start) => [...w.files.keys()].filter((n) => n.startsWith(start)).sort((a, b) => Number(a > b) - Number(a < b)),
     pids: (lane = '') => w.pidsOf.filter((pid) => !lane || w.laneOf[pid] === lane),   // laneOf: each pid's runner
     end: (pid) => w.ended.push(pid),
     tail: (n) => ['line one', 'line two'].slice(-n),
@@ -38,4 +38,4 @@ export function controlWorld({ alive = [], files = {}, now = new Date(2026, 9, 7
 }
 
 // The STOP files and marks in state/: their names, in order
-export const marks = (w) => [...w.files.keys()].filter((n) => /^(STOP(-[a-z]+)?$|\.restart|PAUSED(-[a-z]+)?$)/.test(n)).sort()
+export const marks = (w) => [...w.files.keys()].filter((n) => /^(STOP(-[a-z]+)?$|\.restart|PAUSED(-[a-z]+)?$)/.test(n)).sort((a, b) => Number(a > b) - Number(a < b))

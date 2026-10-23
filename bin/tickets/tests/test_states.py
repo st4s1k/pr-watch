@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, statecheck, statemachine  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, claims, finish, prstates, shadow, statelayout, statepage, states, starts, work  # noqa: E402
+from tickets import api, claims, finish, prs, prstates, read, shadow, statelayout, statepage, states, starts, work  # noqa: E402
+from tickets.tests.startfixtures import FakeActs, row  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 14, 41, tzinfo=timezone.utc)
 PAGE = os.path.join(REPO, statepage.PAGE)
@@ -159,6 +160,39 @@ class Derived(unittest.TestCase):
         self.assertEqual(mapped, {"starting": "starting", "started": "running", "failed": "stopped",
                                   "ended": "ended"})
         self.assertIsNone(states.session_state({}))
+
+
+    def test_a_working_ticket_done_in_the_kept_read_is_left(self):
+        derive = states.derive_step
+        self.assertEqual(derive({"step": "build"}, {}, False, done=True), "left")
+        self.assertEqual(derive({"step": "build"}, {}, False, done=False), "build")
+        self.assertEqual(derive({"step": "pr"}, {}, False, done=True), "pr", "at pr, finish.py decides")
+        self.assertEqual(derive({"step": "pr"}, {"delivered": {"merged": [5]}}, False), "done")
+
+
+class Delivered(unittest.TestCase):
+
+    def test_a_story_with_every_subtask_done_and_every_entry_merged_or_over_is_done_with_its_numbers(self):
+        """Seen on API-4664: one subtask left with its PR merged, one closed in Jira with no PR: the story stayed at pr."""
+        kit = Kit(answers={("pr", "list"): []})
+        self.addCleanup(kit.close)
+        state, at = kit.state_dir, kit.clock()
+        rows = [row("ABC-1", parent="EPIC-1"), *[row(key, "Closed", "done", subtask=True)
+                                                   for key in ("ABC-11", "ABC-12", "ABC-13")]]
+        files.write_json(read.path(state), {"at": "2026-10-09T13:00:00Z", "site": "https://acme.atlassian.net", "rows": rows})
+        files.write_json(starts.path(state), {"ABC-1": {"key": "ABC-1", "repo": "api", "state": "started", "session": "s-1",
+                                                         "subtasks": ["ABC-11", "ABC-12", "ABC-13"]}})
+        work.step(state, "ABC-1", "pr", at)
+        merged = {"number": 5, "sha": "", "at": "2026-10-09T13:00:00Z"}
+        files.write_json(finish.path(state), {
+            "ABC-11": {"story": "ABC-1", "repo": "api", "since": "", "merged": merged},
+            "ABC-12": {"story": "ABC-1", "repo": "api", "since": "", "back": True, "over": True, "pr": 6},
+            "ABC-13": {"story": "ABC-1", "repo": "api", "since": "", "over": True, "pr": 7, "closed": True}})
+        finish.follow(kit, state, lambda config: {}, FakeActs(), prs.Reads(kit))
+        shadow.follow(kit, state)
+        kept = files.read_json(states.path(state))["step"]["ABC-1"]
+        self.assertEqual((kept["state"], kept["delivered"]), ("done", {"merged": [5, 6], "closed": [7]}))
+        self.assertEqual(states.step_entry(state, "ABC-1")["state"], "done")
 
 
 class Page(unittest.TestCase):

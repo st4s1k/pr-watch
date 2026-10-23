@@ -7,9 +7,9 @@ is left to subtasks.py: the next one takes its session. So is a ticket whose ses
 (finish.owed(): it ends once the session says `step <KEY> done`, or finish.py gave up). A PR still open, closed, or
 GitHub down: nothing.
 
-A story built as itself has no PR of its own: its session ends once every subtask's PR merged or closed (at least one
-merged; finish.json), nothing is asked of you and no delivery is owed (story_merged()). The record then says
-"delivered", so My tickets' row can say "3 PRs merged" (own.py).
+A story built as itself has no PR of its own: its session ends once its steps say it is done (every subtask Done in Jira,
+its PR merged or closed, at least one merged: finish.py, states.py), nothing is asked of you and no delivery is owed
+(story_delivered()). The record then says "delivered", so My tickets' row can say "3 PRs merged" (own.py).
 
 Why: on 2026-10-22 a story whose subtask PRs #109 to #111 had all merged stayed on My PRs with no PR for good."""
 from __future__ import annotations
@@ -20,8 +20,9 @@ from datetime import datetime, timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
+from core.statemachine import CHECK  # noqa: E402
 from settings import api as settings  # noqa: E402
-from tickets import finish, prs, read, start, starts, storywork, subtasks, work  # noqa: E402
+from tickets import finish, prs, read, shadow, start, starts, states, storywork, subtasks, work  # noqa: E402
 
 WHY = "its PR #{number} merged"                       # the record's "error", and the window's end
 STORY_WHY = "its PRs {numbers} merged"                 # the same, for a story built as itself
@@ -42,27 +43,17 @@ def merged(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> dict
     return found if found and found["state"] == "merged" else None
 
 
-def story_merged(state_dir: str, story: str, record: dict) -> dict | None:
-    """{"number", "state", "mergedAt", "numbers"} of a story built as itself once each of its subtasks' PRs merged or
-    closed (finish.json, finish.merges()) or its step is done, and one at least merged: "number" and "mergedAt" are the last merge's,
-    "numbers" every merge's in the subtasks' order. None for any other record, or while a subtask is not over."""
-    subtasks = record.get("subtasks") or []
-    if record.get("key") != story or not subtasks:
+def story_delivered(state_dir: str, story: str, record: dict) -> dict | None:
+    """{"numbers", "mergedAt"} of a story built as itself once its steps say it is done with PRs delivered (finish.py,
+    states.py): "numbers" every merged PR's in the subtasks' order, "mergedAt" when the story moved to done. None for any
+    other record, or while the story is not done. The story's state is seen here first: shadow.py runs after this."""
+    if record.get("key") != story or not record.get("subtasks"):
         return None
-    data, kept, merged = finish.merges(state_dir), finish.kept(state_dir), []
-    for key in subtasks:
-        entry = data.get(key) or kept.get(key) or {}
-        if entry.get("story") not in (story, None) and not work.record(state_dir, key).get("step") == work.DONE:
-            return None                                   # an entry of another story's: not this subtask's PR
-        if entry.get("merged"):
-            merged.append(entry["merged"])
-        elif not entry.get("over") and work.record(state_dir, key).get("step") != work.DONE:
-            return None
-    if not merged:
+    shadow.ticket(state_dir, story, CHECK)
+    kept = states.step_entry(state_dir, story)
+    if kept.get("state") != "done" or not kept.get("delivered"):
         return None
-    last = max(merged, key=lambda one: one.get("at") or "")
-    return {"number": last["number"], "state": "merged", "mergedAt": last.get("at"),
-            "numbers": [one["number"] for one in merged]}
+    return {"numbers": kept["delivered"]["merged"], "mergedAt": kept["at"]}
 
 
 def end(host: Host, state_dir: str, acts: start.Acts, reads: prs.Reads | None = None) -> None:
@@ -75,7 +66,7 @@ def end(host: Host, state_dir: str, acts: start.Acts, reads: prs.Reads | None = 
         if record.get("state") != "started" or not record.get("key") or subtasks.waits(kept, story, record, worked) \
                 or any(finish.owed(config, state_dir, key) for key in [record["key"], *(record.get("subtasks") or [])]):
             continue
-        whole = story_merged(state_dir, story, record)
+        whole = story_delivered(state_dir, story, record)
         if whole and storywork.asking(storywork.said(state_dir, story, record), record["key"]):
             continue
         found = whole or merged(config, state_dir, record, reads)

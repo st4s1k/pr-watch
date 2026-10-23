@@ -218,6 +218,37 @@ class Finish(unittest.TestCase):
         self.assertEqual((entry["merged"]["number"], entry["since"]), (200, "2026-10-06T07:00:00Z"))
         self.assertIn(("ABC-1", "story", movepoints.OWN), movepoints.found(self.state, set()))
 
+    def test_a_subtask_with_no_step_whose_pr_opened_before_the_storys_last_pr_step_is_found_merged(self):
+        """Seen on API-4814: its steps ran under the story's key, the story said `step pr` again after the PR opened."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Review", "indeterminate", subtask=True)]
+        self.setup([MERGED], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11"]), rows=rows, story="ABC-1")
+        shutil.rmtree(work.folder(self.state, "ABC-11"))
+        work.step(self.state, "ABC-1", "pr", self.kit.clock().replace(hour=9, minute=50))   # the PR opened at 08:30
+        self.check()
+        self.assertEqual(finish.kept(self.state)["ABC-11"]["merged"]["number"], 199)
+
+    def test_a_left_subtask_whose_pr_merged_gets_an_entry_with_its_number_and_is_never_told(self):
+        """Seen on API-4819: stopped as reassigned, its PR merged that night; the story's count and end need the merge."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Progress", "indeterminate", subtask=True)]
+        self.setup([MERGED], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11"]), rows=rows, story="ABC-1",
+                   step="build")
+        work.stop(self.state, "ABC-11", "reassigned", self.kit.clock())
+        self.check()
+        entry = finish.kept(self.state)["ABC-11"]
+        self.assertEqual((entry["pr"], entry["over"], entry.get("merged")), (199, True, None))
+        self.assertEqual((self.acts.messages, self.acts.marks), ([], []), "the story's session owes nothing for it")
+        self.assertEqual(finish.number(entry), 199)
+
+    def test_a_subtask_done_in_jira_with_no_pr_is_over(self):
+        """Seen on API-4820: closed in Jira as covered by another ticket, no PR; its step stayed `plan`."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "Closed", "done", subtask=True)]
+        self.setup([], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11"]), rows=rows, story="ABC-1",
+                   step="plan")
+        self.check()
+        entry = finish.kept(self.state)["ABC-11"]
+        self.assertEqual((entry["over"], entry.get("pr"), entry.get("merged")), (True, None, None))
+        self.assertEqual(self.acts.messages, [])
+
     def test_done_drops_the_entry(self):
         self.setup([MERGED])
         self.check()

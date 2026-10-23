@@ -153,7 +153,8 @@ class Next(unittest.TestCase):
         self.follow(kit)
         self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
         self.assertEqual(self.acts.closed, [], "its session had ended: nothing to close")
-        self.assertEqual([call[1][:2] for call in kit.github.calls if call[1][:2] == LIST], [], "no look needed")
+        self.assertEqual([call[1][:2] for call in kit.github.calls if call[1][:2] == LIST], [LIST],
+                         "the next goes without a look; the one look is finish.py's read back of the ticket that left")
 
     def test_with_its_pr_open_the_next_starts_based_on_its_branch_when_it_depends_on_it(self):
         kit = self.kit([pr(201, "OPEN", "abc-11-void")],

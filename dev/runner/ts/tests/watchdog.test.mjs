@@ -459,3 +459,13 @@ test('unreleased commits: cut when the tag is 3 h old, also at 21:30 when the la
   assert.deepEqual(w.started, ['pr-watch-release-again LANE= /t/run-queue.sh release'])
   assert.equal(w.said.at(-1), 'watchdog: unreleased commits on main: release cut')
 })
+
+test('a release that failed and is tagged on origin since gets no doctor and no cut', async () => {
+  const w = watchWorld({ stopAt: 4, alive: ['pr-watch-queue'] })
+  w.taggedNow = ['v1.80.0']
+  await watching(w, () => {
+    w.logLines = [ago(1, '  release v1.80.0 failed (see x)')]
+  })
+  assert.deepEqual([w.tasks, w.started], [[], []])
+  assert.deepEqual(w.said.filter((l) => !l.includes('is on it')), ['watchdog: the runner release v1.80.0 failed, since released'])
+})

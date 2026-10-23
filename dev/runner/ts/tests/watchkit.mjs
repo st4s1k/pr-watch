@@ -27,12 +27,13 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
   claude = null, dark = false, tests = true, alive = [], macs = [], ...opts } = {}) {
   const w = controlWorld({ ...opts, alive: tests ? [...new Set([...alive, 'pr-watch-tests'])] : alive })   // tests: false: the tests job is gone
   return Object.assign(w, {
-    logLines: lines, tagTime: 0, unreleasedNow: false, procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,
+    logLines: lines, tagTime: 0, unreleasedNow: false, taggedNow: [], procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,
     lines: () => w.logLines,
     stopped: () => stopAt > 0 && w.looks >= stopAt,
     seconds: () => NOW,
     tagAt: () => w.tagTime,
     unreleased: () => w.unreleasedNow,
+    tagged: (version) => w.taggedNow.includes(version),
     sleep: (s) => {
       w.slept.push(s)
       w.looks++

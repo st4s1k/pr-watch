@@ -20,6 +20,10 @@ export type ReleaseWorld = MacWaitWorld & {
   changelogAt(sha: string): string                  // CHANGELOG.md at <sha>
   cut(version: string, sha: string): boolean        // bin/release.sh <version> on <sha>, in ../pr-watch-work/release; what
                                                     // it says in sessions/release-<version>.log
+  check(sha: string): { log: string; failed: string[] }   // the suite (no page tests) on <sha>: its log, and the tests that
+                                                    // still fail in the rerun; none: green
+  queueFailed(version: string, log: string, failed: string[]): void   // each failure a bug item, first in the tests
+                                                    // runner's queue (bugitems.ts queueBugs)
   keepFailed(version: string): string               // that log kept as release-<version>-failed-<HHMM>.log: its path
   seconds(): number                                 // now, seconds since 1970
   tagAt(): number                                   // when the newest tag was cut, seconds since 1970; 0 when none
@@ -37,17 +41,29 @@ export function nextVersion(last: string, changelog: string): string {
   return added ? `v${major}.${minor + 1}.0` : `v${major}.${minor}.${patch + 1}`
 }
 
-// main's head released as the next version; said in queue.log either way (a release that fails stops nothing)
+// main's head released as the next version, once the suite is green on it (a red one queues its failures first for the
+// tests runner and cuts nothing: the next try, a push after 3 h or the watchdog's cut, runs it again); said in
+// queue.log either way (a release that fails stops nothing)
 export function releaseCut(w: ReleaseWorld) {
   holdWhile(w)                                      // a ticket session waits for the Mac: no cut starts (it runs under
                                                     // the ship lock: the other runner's ship holds too)
   w.fetch()
   let head = w.mainHead()
+  let checked = false                               // the suite runs once a cut, not again for each cut that main moved under
   for (let again = 0; ; again++) {
     const next = nextVersion(w.newestTag(), w.changelogAt(head))
     if (!next) {
       w.say('  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)')
       return
+    }
+    if (!checked) {
+      const red = w.check(head)
+      if (red.failed.length) {
+        w.queueFailed(next, red.log, red.failed)
+        w.say(`  release waits: ${red.failed.length} tests to fix`)
+        return
+      }
+      checked = true
     }
     if (w.cut(next, head)) {
       w.say(`  released ${next}`)

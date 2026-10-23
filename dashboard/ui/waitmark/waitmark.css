@@ -4,13 +4,13 @@
    dialog, its "Holds" choice one radio per line in the text's weight. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .wmline > b { color: var(--title); font-weight: 600; }
-  .wmby { color: var(--muted); font-size: var(--text-s); white-space: nowrap; }
+  .wmby { color: var(--muted); font-size: var(--size-small); white-space: nowrap; }
   .wmline a, .minecard .mwhen a { text-decoration: none; white-space: nowrap; }
   .wmline a:hover, .minecard .mwhen a:hover { text-decoration: underline; }
   .wmform { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 4px; }
-  .wmfield { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-  .wmfield input { font: inherit; font-weight: 400; font-size: 13px; padding: 5px 8px; border-radius: 6px;
+  .wmfield { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: var(--size-small); font-weight: 600; }
+  .wmfield input { font: inherit; font-weight: 400; font-size: var(--size-body); padding: 5px 8px; border-radius: 6px;
     border: 1px solid var(--line); background: var(--panel); color: var(--text); }
   .wmopt { font-weight: 400; }
-  .wmscope { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 400; }
+  .wmscope { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: var(--size-body); font-weight: 400; }
 }

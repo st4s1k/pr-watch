@@ -13,12 +13,12 @@
   border-radius: 12px; box-shadow: var(--shadow); width: fit-content; max-width: 100%; }
 .stepper button { border: 0; background: none; display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 9px;
   color: var(--muted); font-weight: 600; }
-.stepper button .n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px;
+.stepper button .n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--size-tiny);
   background: var(--grey-bg); color: var(--muted); }
 .stepper button.on { background: var(--primary-bg); color: var(--on-primary); } .stepper button.on .n { background: var(--on-primary); color: var(--primary-ink); }
 .stepper button.done .n { background: var(--green); color: var(--on-green); }
 .card { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 22px; }
-.card h2 { font-size: 18px; color: var(--text); text-transform: none; letter-spacing: -.01em; margin: 0 0 2px; }
+.card h2 { font-size: var(--size-sheet); color: var(--text); text-transform: none; letter-spacing: -.01em; margin: 0 0 2px; }
 .card .lead { color: var(--muted); margin: 0 0 14px; }
 .rows { margin: 4px 0 0; }
 .crow { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; }
@@ -30,43 +30,43 @@
 .crow .fix code { user-select: all; }
 .group-title { margin: 14px 0 2px; }
 .logincode { margin: 8px 0 2px; padding: 12px 14px; border-radius: 12px; background: var(--blue-bg); color: var(--blue); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.logincode .code { font: 700 22px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; color: var(--text); }
+.logincode .code { font: 700 var(--size-big) ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .08em; color: var(--text); }
 .logincode a { color: var(--blue); font-weight: 650; }
 .form { display: grid; grid-template-columns: 170px 1fr; gap: 10px 14px; align-items: center; margin: 6px 0 4px; }
 @media (max-width: 620px) { .form { grid-template-columns: 1fr; } }
 .form > label { font-weight: 600; }
-.form .help, .form .err { grid-column: 2; margin-top: -6px; } .form .help { color: var(--muted); font-size: 12.5px; }
+.form .help, .form .err { grid-column: 2; margin-top: -6px; } .form .help { color: var(--muted); font-size: var(--size-small); }
 .form.bad .tnum { border-color: var(--red); }
 @media (max-width: 620px) { .form .help, .form .err { grid-column: 1; } }
 input[type=text], input[type=number], input[type=password], input[type=search] {
   width: 100%; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
 button.ddbox { --dd-py: 7px; --dd-px: 10px; --dd-r: 9px; } .form > .ddbox { width: 100%; }   /* a list of ours (ui/dropdown/), as the fields */
-.err, .ok { font-size: 12.5px; font-weight: 600; } .err { color: var(--red); } .ok { color: var(--green); }
+.err, .ok { font-size: var(--size-small); font-weight: 600; } .err { color: var(--red); } .ok { color: var(--green); }
 .picker { border: 1px solid var(--line); border-radius: 12px; max-height: 340px; overflow-y: auto; margin-top: 8px; }
-.owner { padding: 8px 12px 2px; font-weight: 700; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+.owner { padding: 8px 12px 2px; font-weight: 700; color: var(--muted); font-size: var(--size-small); text-transform: uppercase; letter-spacing: .05em;
   position: sticky; top: 0; background: var(--panel); }
 .pick { display: flex; gap: 8px; align-items: center; padding: 5px 12px; }
 .pick:hover { background: var(--grey-bg); }
-.pick .lock { color: var(--muted); font-size: 11.5px; }
+.pick .lock { color: var(--muted); font-size: var(--size-tiny); }
 .chosen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chosen .pill { gap: 6px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }   /* a long owner/name wraps */
-.chosen .pill button { border: 0; background: none; padding: 0 0 0 2px; color: inherit; font-size: 12px; }
+.chosen .pill button { border: 0; background: none; padding: 0 0 0 2px; color: inherit; font-size: var(--size-small); }
 .addrow { display: flex; gap: 8px; margin-top: 8px; }
 .addrow input { flex: 1; }
 .opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
 .opt + .opt { border-top: 1px solid var(--line); }
 .opt .text { flex: 1; } .opt .text b { display: block; }
 .opt .more { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
-.opt .more label { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.opt .more label { font-size: var(--size-small); color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .opt .more input { width: 90px; }
 .opt .more .switch input { width: 30px; }
 .opt .more .hourpair { display: flex; gap: 10px; } .opt .more .hourpair[hidden] { display: none; }
-.section { margin: 18px 0 6px; font-weight: 700; font-size: 15px; }
+.section { margin: 18px 0 6px; font-weight: 700; font-size: var(--size-heading); }
 /* an option says what it gives and when you need it first; the technical detail (paths, files) after it, smaller */
-.why { display: block; color: var(--text); font-size: 13px; margin-top: 1px; }
-.detail { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.why { display: block; color: var(--text); font-size: var(--size-body); margin-top: 1px; }
+.detail { display: block; color: var(--muted); font-size: var(--size-small); margin-top: 3px; }
 .jirabox { margin: 4px 0 6px; }
-.where { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+.where { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--size-body); }
 .where .path { color: var(--muted); }
 .because { display: block; margin-top: 4px; } .because:empty { display: none; }
 .nav { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
@@ -76,20 +76,20 @@ button.ddbox { --dd-py: 7px; --dd-px: 10px; --dd-r: 9px; } .form > .ddbox { widt
 .bigdone { text-align: center; padding: 10px 0; }
 .bigdone .icon { width: 44px; height: 44px; border-radius: 14px; margin: 0 auto 8px; }
 .bigdone .icon svg { width: 22px; height: 22px; }
-.bigdone .what { font-weight: 700; font-size: 16px; }
-.tag { flex: none; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--grey-bg); color: var(--muted); }
+.bigdone .what { font-weight: 700; font-size: var(--size-heading); }
+.tag { flex: none; font-size: var(--size-tiny); font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--grey-bg); color: var(--muted); }
 /* step 2's "Your team (optional)": a preset ticks its repos in the list below it */
 .teambox { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
 .teambox > b { display: block; }
-.teambox .hint { display: block; color: var(--muted); font-size: 12.5px; margin: 2px 0 8px; }
+.teambox .hint { display: block; color: var(--muted); font-size: var(--size-small); margin: 2px 0 8px; }
 .teambox .err { margin: 0 0 8px; }
 .teampick { display: flex; gap: 8px; } .teampick button { flex: none; } .teampick .ddbox { flex: 1; min-width: 0; }
 .teambox .warnbox { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-bottom: 0; }
 .teambox .warnbox .linkbtn { flex: none; color: inherit; text-decoration: underline; }
 .teamtag { background: var(--blue-bg); color: var(--blue); cursor: help; }
-details.raw { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
+details.raw { margin: 6px 0 0; color: var(--muted); font-size: var(--size-small); }
 details.raw summary { font-weight: 600; padding: 4px 0; }
-details.raw pre { font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+details.raw pre { font: var(--size-tiny)/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--grey-bg); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; max-height: 260px; overflow-y: auto; }
 .coffee-line { display: flex; align-items: center; gap: 6px; margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .coffee-line svg { width: 15px; height: 15px; color: var(--amber); flex: none; }

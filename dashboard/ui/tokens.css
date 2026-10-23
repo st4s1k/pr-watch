@@ -1,4 +1,4 @@
-/* The tokens: every colour of every theme, and the spaces and radii, as custom properties. The only CSS with colour
+/* The tokens: every colour of every theme, and the spaces, radii and font sizes, as custom properties. The only CSS with colour
    values (the guard test counts them everywhere else); components and pages use var(--…) only.
    Themes: Light, Dark, GitHub Light, GitHub Dark, Ocean Breeze, Cosmic, Steampunk, Spring, Spring Night. <html
    data-theme> is set by theme.js before the page paints; an Auto it paints as its family's Light or Dark, as macOS is
@@ -17,7 +17,9 @@
 :root {
   --space-xs: 4px; --space-s: 8px; --space-m: 14px;
   --radius-s: 6px; --radius-m: 10px; --radius-l: 14px;
-  --text-s: 12.5px;
+  --size-tiny: 11px; --size-small: 12.5px; --size-body: 13px; --size-title: 14px; --size-heading: 15.5px;
+  --size-sheet: 18px; --size-page: 20px; --size-big: 22px; --size-hero: 28px;
+  --size-dot: 9px;                                                /* a glyph in a fixed 12 px dot (the "?" and the status ●) */
   /* one look across the app (mockups/redesign-rows, the maintainer 2026-10-08): titles in Ubuntu Sans, the rest in
      Noto Sans (dashboard/fonts.css), the system font when a file does not load */
   --font-title: "Ubuntu Sans", -apple-system, system-ui, sans-serif;
@@ -82,6 +84,7 @@
 }
 :root[data-theme="ocean"] {
   --title: #061a2e; --faint: #5b7186; --hair: #dde9f2; --well: #f4f9fc; --edge: #c9dae6; --knob-off: #788ea1;
+  --band-from: #0077b8; --band-to: #1d63ed; --on-band: #ffffff;                   /* the header band, and the text on it */
 }
 :root[data-theme="spring"] {
   --title: #0e1212; --faint: #5f6d6a; --hair: #e0ebea; --well: #f5f8f8; --edge: #cfdcda; --knob-off: #7f8e8c;

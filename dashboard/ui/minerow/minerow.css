@@ -40,5 +40,5 @@
   /* every fold blue words after the one caret (ui/caret/), nothing grey to click: a finding's, the criteria, the
      fixed ones, the steps */
   .minecard details > summary { width: fit-content; color: var(--blue); font-weight: 500; }
-  .minecard .cardbar .cbleft .switch { gap: 8px; font-size: 13px; font-weight: 500; color: var(--text); }   /* Auto-fix, then its switch */
+  .minecard .cardbar .cbleft .switch { gap: 8px; font-size: var(--size-body); font-weight: 500; color: var(--text); }   /* Auto-fix, then its switch */
 }

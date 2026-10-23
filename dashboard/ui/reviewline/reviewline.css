@@ -17,9 +17,9 @@
   /* the body: under the title text, after the divider; a running review: its stages' bar takes the divider */
   .revbody, .card.revcard .lockbox > .prow + * { margin: 12px 0 0 var(--rv-in); padding-top: 12px; border-top: 1px solid var(--hair); }
   .lockbox + .revbody { margin-top: 10px; padding-top: 0; border-top: 0; }
-  .revbody > .bgline { margin: 0 0 6px; font-size: 12.5px; }
+  .revbody > .bgline { margin: 0 0 6px; font-size: var(--size-small); }
   .revbody > .bgline .meta { font-size: inherit; }
-  .revline { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .revline { font-size: var(--size-small); color: var(--muted); overflow-wrap: anywhere; }
 
   /* one row of links, normal weight */
   .card.revcard .cardbar { margin-top: 10px; }

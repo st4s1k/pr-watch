@@ -55,7 +55,24 @@ the same rule (runner/groom.py).
 
 
 
-1. **The chat's message box is its docked bottom section: text on top, a plus and a paper plane below.** *(S · polish)*
+1. **× hides the chat and the chat button brings it back where it was, even after its session ended.** *(S · behaviour)*
+   The maintainer, 2026-10-24, told that End chat stops the session now and × only hides the box (the session ends by itself after 30 idle minutes and reopening then starts an empty new chat): "I want X to hide the chat, when I press chat button again I want to continue".
+   Where: bin/chat/session.py (end(), sweep(), send(), drop(), start()), bin/chat/thread.py (find_open), bin/chat/api.py open_chat(), bin/chat/addresses.py opened()/sent(), bin/chatstart.py launch(), dashboard/ui/chat/chat.js (ended box rule, line ~99 and ~104).
+   Cause: end() sets state "ended"; find_open() skips ended chats, so the chat button opens a new empty chat; the page hides the box of an ended chat; drop() empties `session`, so the old Claude session id is lost.
+   Resume or restart: today a restart is a NEW Claude conversation (chatstart.launch makes a new uuid; session.prompt_of puts the last 40 messages in the first prompt as "the chat so far"). bin/devhands.py launch() already takes `resume=True` (`claude --resume <id>`, the conversation goes on, its name kept). Prefer resume: keep the old id, resume it, fall back to a new session with the thread only when the resume fails (Claude no longer has it).
+   Fix:
+   1. Keep the id: drop() writes the old id to `last_session` (a new field) before it empties `session`.
+   2. End chat session, idle (30 min) and a window that ended no longer set state "ended" for a chat that keeps its thread (every use but New ticket): they do what stop() does, state "held", hold "stopped", one line in the thread with action "start-and-send": "You ended its session. Your next message starts it again." / "Its session ended after 30 idle minutes. Your next message starts it again." The chat button then finds it (find_open already accepts held), shows the thread and the box.
+   3. A message to a held-stopped chat starts the session by itself, then delivers (today send() answers "Not sent: its session is gone" and wants a press): start() runs, then the message goes. start() launches with resume=True and `last_session` when there is one; `text` = the unsent messages (not the 40-message thread, the conversation has it). If the resume fails (devhands.Refused or the window ends at once), start a new session with prompt_of() as today and say so once in the thread: "Its old session was gone; this one has read the thread."
+   4. The page: a held-stopped chat shows its box (no "This chat has ended."); × only hides (onClose), nothing to change there.
+   5. New ticket keeps its rule (bug dev/inbox/bugs/71-new-ticket-chat-stays.item): End chat session ends the chat (state "ended", kept as today) and Panel closes through its `onEnded`; find_open skips an ended New ticket chat, so the New ticket button opens a new chat. Item b does not change bug 71; the two meet only in end(): add a spec flag (`keeps_thread`, true for all but New ticket) that picks held-stopped or ended. An idle New ticket chat still ends.
+   Test first, seen failing: tests/test_chat*.py (fake acts): end a chat of a keeps-thread use, open_chat again returns the same id; send then starts the session with resume and the old id; a New ticket chat ended is not found again. Fails today: a new chat is opened.
+   Docs: docs/using/ side chat page: "× hides the chat, the chat button brings it back; End chat session stops the session, the next message starts it again".
+   Overlap checked: WORK.md items 1, 3, 5, 6 (chat layout and close mark: no shared code beyond chat.js:88-90, built first); dev/inbox/done 06, 11, 18, 22 built; bug 71 as above; the held item chat-session-end-button.item (look only).
+   Confirmed: the maintainer's "Queue both", 2026-10-24, on dev/mockups/chat-session-end/chat-session-end.png.
+   Queued: 2026-10-24 02:18
+
+2. **The chat's message box is its docked bottom section: text on top, a plus and a paper plane below.** *(S · polish)*
    The maintainer, 2026-10-24: "too much wasted space here in chat that can be used for the message, I mean the padding, and attach can be a big plus svg with a background on hover, and send could be a plane svg, not a big button" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/400feb56-141e-4418-8581-468e4d8af124/images/191.png); "like in slack"; "make the bottom part of the chat designated purely for message input, without unused space, padding can be inside the darker area"; "agreed on 8a" on dev/mockups/chat-composer/chat-composer.png row 8. Copy its values from that folder's extra.css (the mk-d8 rules and the icon buttons).
    Where: dashboard/ui/chat/chat.css (.cht-in, .cht-bar), chatbox.js (Box).
    Fix:
@@ -69,16 +86,6 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "agreed on 8a", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-2. **Header: "between checks" readable on a coloured header, and the interval picker fits its value.** *(S · polish)*
-   The maintainer, 2026-10-24, with a screenshot of the Ocean header: "between checks text contrast", and that the picker should adjust its width to its content; on dev/mockups/header-interval/header-interval.png: "Fit the value exactly" (the white "between checks" on Ocean stays as drawn).
-   Where: dashboard/index.html (#everyBtn width 96 px, #everyWords colour, renderPresets line 952 the button's words), the ocean header rules in dashboard/common.css (next to `header .version`) or dashboard/ui/shell/shell.css (ocean block).
-   Fix:
-   1. "between checks" takes the header's own text colour on Ocean: `:root[data-theme="ocean"] header #everyWords { color: var(--on-band); }`, as the title, owner line and version. No new colour; the other themes keep --muted.
-   2. The picker is as wide as its current value plus its padding and chevron: drop `width: 96px` from #everyBtn (`width: auto`); padding stays 14 px left, 30 px right, the chevron pinned at 11 px. "1m" is tight, "manual" wider; the picker and "between checks" shift when the value changes. The menu-bar panel's button already is `width: auto`: unchanged.
-   Test: none (page tests parked; the maintainer checks it in the app, Ocean first).
-   Docs: docs/using/header/README.md and docs/using/themes/ if their pictures show the header with the picker (the picker gets narrower, "between checks" turns white on Ocean); re-shoot those that do.
-   Confirmed: the maintainer's "Queue it", 2026-10-24, on the redrawn dev/mockups/header-interval/header-interval.png.
-   Queued: 2026-10-24 01:51
 3. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
    The maintainer, 2026-10-23, v1.253.4: "a lot of unused space, no way to zoom, the legent could be at the bottom, or top" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/189.png: the diagram takes the pane's top third, its words tiny, the lower half empty); 2026-10-24: "A" on dev/mockups/stages-space/stages-space.png (A, and "A zoomed"). Copy its values from that folder's extra.css (.mk-a, .mk-zoom, .mk-pct).
    Where: dashboard/ui/statemap/mapdiagram.js (Diagram, Legend) and mapdiagram.css (.sm-dframe, .smap svg, .sm-legend). One Diagram draws the PR's, the ticket's and the reviewed PR's maps: all three change.
@@ -110,7 +117,54 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-5. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+5. **One fold component for every fold: its content after the chevron with a thin line under it, and the chevron and the whole title bar open and close it.** *(L · behaviour)*
+   The maintainer, 2026-10-24, v1.253.4: "content should be after chevron, indentation, can be achieved by having a general component" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/188.png: a card's "Ready for review" fold, its rows under the chevron), pointing at st4s1k/scenario-rs gui/src/app/warp-core/expandable (header grid [icon | title], content grid [an icon-wide column with a line at its middle | content]); then "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png, B; copy its values from that folder's extra.css).
+   Where: a shared fold piece beside ui/caret/ (the caret's 18 px column, 6-8 px gap: make one gap), used by every fold: ui/readyfold/ (the card's state fold), ui/bandfold/ (the band heading: its cards are the h2's siblings, so they need a wrapper), ui/mineopen/ (Settled and its sections), and the other users of caretUi, .fcaret and <details>/<summary> under dashboard/ui (about 24 files).
+   Fix: the content starts under the title's first letter; a 1 px --line runs down the middle of the caret column from under the chevron to the content's end; a fold inside a fold steps in one more column with its own line. Drop the own left margins and lines that would double it (findings.css .fsettled, .ffix; mineopen.css .mobody's 20 px). A row whose › sits at its right end (.moopen) is a different kind of fold and stays. On a phone the same, the column 18 px.
+   Added 2026-10-24: the maintainer, on My tickets (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png, story API-1662 with subtasks opened): "can't close the chevron", "subtask chevrons don't work, but also chevrons usually have titlebars as well that close it, like the story itself, it works, do you have a common component for collapsible element?", then "One fold component" to: the shared fold piece owns opening and closing too, not only the look. Opened directly, not through a jump.
+   Behaviour (with the look above, in the same shared piece):
+   a. The chevron and the whole title bar toggle the fold; links and buttons on the bar (a Jira key ↗, Stages, ⋯, switches) do their own thing and never toggle it. Keyboard: the bar is one button (Enter, Space), aria-expanded on it.
+   b. Every fold uses the piece, including My tickets' story card and its subtask rows (dashboard/ui/mytickets/mytickets.js builds them by hand on caretUi today: :45, :142, :154) and the six fold pieces under dashboard/ui (fold, bandfold, draftfold, foldlast, queuefold, readyfold) and the <details>/<summary> users. One open/close state per fold, kept the way each fold keeps it today.
+   c. Also check dashboard/ui/tickettab/tickettab.js:34-41: `wanted` (from an address #my-tickets/<KEY>/map) is cleared only when its Stages button is found, so a closed subtask with no map is opened again on every draw; clear it after its one draw, found or not.
+   Test first, seen failing: on My tickets, an opened subtask closes by its chevron and by its title bar, and stays closed after the next draw; the story the same; a click on the Jira key ↗ does not toggle.
+   Other folds: none beyond the test above (page tests parked); the maintainer checks them in the app.
+   Docs: re-shoot docs pictures that show an open fold.
+   Confirmed: the maintainer's pick, 2026-10-24.; the behaviour: the maintainer's \"One fold component\", 2026-10-24.
+   Queued: 2026-10-24 02:18
+6. **Header: "between checks" readable on a coloured header, the interval picker fits its value, and the header's icon buttons hover well on Ocean.** *(S · polish)*
+   The maintainer, 2026-10-24, with a screenshot of the Ocean header: "between checks text contrast", and that the picker should adjust its width to its content; on dev/mockups/header-interval/header-interval.png: "Fit the value exactly" (the white "between checks" on Ocean stays as drawn). Then, with a screenshot of the bell hovered on Ocean: "ocean breeze header button hover problem".
+   Where: dashboard/index.html (#everyBtn width 96 px, #everyWords colour, renderPresets line 952 the button's words), the ocean header rules in dashboard/common.css (next to `header .version`) or dashboard/ui/shell/shell.css (ocean block, next to `header .gear { color: var(--on-primary) }`).
+   Fix:
+   1. "between checks" takes the header's own text colour on Ocean: `:root[data-theme="ocean"] header #everyWords { color: var(--on-band); }`, as the title, owner line and version. No new colour; the other themes keep --muted.
+   2. The picker is as wide as its current value plus its padding and chevron: drop `width: 96px` from #everyBtn (`width: auto`); padding stays 14 px left, 30 px right, the chevron pinned at 11 px. "1m" is tight, "manual" wider; the picker and "between checks" shift when the value changes. The menu-bar panel's button already is `width: auto`: unchanged.
+   3. Hover on Ocean's band. The sun (theme), bell and gear are all `.gear`; `header .gear:hover { background: var(--grey-bg); color: var(--text) }` (ui/shell/shell.css line 39) paints near-white behind their white icon (Ocean's `header .gear { color: var(--on-primary) }` keeps it white), so the icon vanishes. Add `:root[data-theme="ocean"] header .gear:hover { background: color-mix(in srgb, var(--on-band) 22%, transparent); color: var(--on-band); }`. No new token. Power (`filter: brightness(1.08)`) and every other theme stay as they are.
+   Test: none (page tests parked; the maintainer checks it in the app, Ocean first, hovering sun, bell and gear).
+   Docs: docs/using/header/README.md and docs/using/themes/ if their pictures show the header with the picker (the picker gets narrower, "between checks" turns white on Ocean); re-shoot those that do.
+   Confirmed: points 1 and 2: the maintainer's "Queue it", 2026-10-24, on the redrawn dev/mockups/header-interval/header-interval.png. Point 3: the maintainer's "Yes, fold it in", 2026-10-24, on dev/mockups/header-hover/header-hover.png.
+   Queued: 2026-10-24 02:18
+7. **"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*
+   The maintainer, 2026-10-24: "end chat should say End chat session to be more precise, and should be more than just a hyperlink I think".
+   Where: dashboard/ui/chat/chat.js:88 (the head's `<button class="cht-link muted" ...>End chat</button>`), dashboard/ui/chat/chat.css (head rules, next to .cht-head).
+   Fix:
+   1. The words are "End chat session" (aria-label the same). Nothing else changes in what it does.
+   2. It is the app's small button, the same as Stages: `<button class="small">`, base `button` rule (1 px --line border, --panel fill, --radius-m 10 px, weight 550) plus `padding: 2px 12px; font-size: var(--size-small)` (as `.tkact button.small`, `.s2act button.small`). No chevron, no colour: it opens nothing and is not dangerous enough for red. Hover is the base `button:hover` (--grey-bg).
+   3. In the head, in this order at the right: the button, then the close mark in its 28 px button (item "Every close mark is one SVG X", built first; the × sits 6 px closer to the edge so its X lines up with the head's 20 px padding). Gap between them 12 px (the head's own).
+   4. The New ticket chat shows the button too (no ×: the New ticket button hides it; on a phone its own × stays top right). A borrowed chat (the ticket's own session) still has none.
+   Test: none (page tests parked); the maintainer checks it in the app, Ocean Breeze and Dark too.
+   Docs: docs pages whose pictures show a chat head (re-shoot); grep docs for "End chat" (docs/using/my-prs/README.md:77 says "no End chat" for the ticket's chat: unchanged, the words follow).
+   Overlap checked: WORK.md item 6 (every close mark one SVG X) edits the same head line; build this after it. Items 18, 22 are built. dev/inbox/bugs/71-new-ticket-chat-stays.item uses the same button ("End chat" in its text: read "End chat session" after this). The held item chat-x-hides-continues.item changes what the button does; this one only its look and words.
+   Confirmed: the maintainer's "Queue both", 2026-10-24, on dev/mockups/chat-session-end/chat-session-end.png.
+   Queued: 2026-10-24 02:18
+
+8. **Opened subtasks on My tickets stand apart: 8 px under each opened subtask's surface.** *(S · polish)*
+   The maintainer, 2026-10-24: "there's no spacing between expanded tickets" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png: API-2192's surface ends where API-2194's starts). Picture: dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png (today and after, Dark and Light).
+   Where: dashboard/ui/ticketsubs/ticketsubs.css, `.s2one { margin: -2px 0 2px; ... }`.
+   Fix: the bottom margin of `.s2one` becomes `var(--space-s)` (8 px, the app's gap between rows); the top stays -2px, so the caret keeps its place. Closed lines unchanged. Independent of WORK.md item 6 (fold indent): that one changes folds, this one the space between two opened lines; if item 6 rebuilds `.s2d`, build this after it.
+   Test: none (page tests parked); the maintainer checks it in the app.
+   Docs: re-shoot a docs picture that shows two opened subtasks, if any.
+   Confirmed: waits for the maintainer's yes.
+   Queued: 2026-10-24 02:18
+9. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -119,26 +173,18 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-6. **Every fold's content starts after its chevron, with a thin line under the chevron down to the content's end.** *(M · polish)*
-   The maintainer, 2026-10-24, v1.253.4: "content should be after chevron, indentation, can be achieved by having a general component" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/188.png: a card's "Ready for review" fold, its rows under the chevron), pointing at st4s1k/scenario-rs gui/src/app/warp-core/expandable (header grid [icon | title], content grid [an icon-wide column with a line at its middle | content]); then "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png, B; copy its values from that folder's extra.css).
-   Where: a shared fold piece beside ui/caret/ (the caret's 18 px column, 6-8 px gap: make one gap), used by every fold: ui/readyfold/ (the card's state fold), ui/bandfold/ (the band heading: its cards are the h2's siblings, so they need a wrapper), ui/mineopen/ (Settled and its sections), and the other users of caretUi, .fcaret and <details>/<summary> under dashboard/ui (about 24 files).
-   Fix: the content starts under the title's first letter; a 1 px --line runs down the middle of the caret column from under the chevron to the content's end; a fold inside a fold steps in one more column with its own line. Drop the own left margins and lines that would double it (findings.css .fsettled, .ffix; mineopen.css .mobody's 20 px). A row whose › sits at its right end (.moopen) is a different kind of fold and stays. On a phone the same, the column 18 px.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   Docs: re-shoot docs pictures that show an open fold.
-   Confirmed: the maintainer's pick, 2026-10-24.
-   Queued: 2026-10-24 01:18
+10. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
+    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
+    Fix:
+    1. Three tokens: --radius-l 8 px (surfaces: a card, the side chat, dialogs, Settings sections, popups, a menu's box), --radius-m 6 px (controls and boxes in a surface: buttons, fields, dropdowns and their items, the chat's cards, the quote box, menu items), --radius-s 4 px (small marks in text: code, kbd, small badges). --r-surface becomes --radius-l. Every border-radius uses one of them; the mockup's map: 18/16/14/12 → l, 10/9/8/7 → m, 6/5/4/3 → s; the dropdown's --dd-r → m; the non-switch 999px buttons → m, the small badges (.pill, .badge, .rtag) → s.
+    2. Round stays round: avatars and dots (50%), switches, and every bar: the review's step rail (ui/reviewrail/: .rail .bar, its segments), the check steps' bars (ui/checksteps/: .cs-slot, .cs-bar, .cs-bar.thin) and any other progress or step bar: ends fully round (half the bar's height, or 999px).
+    3. 0, 1.5 px and 2 px hairline cases stay; border-radius: inherit stays. Radii written in JS strings take the tokens too.
+    Test: none (page tests parked); the maintainer checks it in the app.
+    Docs: re-shoot docs pictures only if a page's look changed in them.
+    Confirmed: the maintainer's pick, 2026-10-24.
+    Queued: 2026-10-24 01:18
 
-7. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
-   The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
-   Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
-   Fix:
-   1. Three tokens: --radius-l 8 px (surfaces: a card, the side chat, dialogs, Settings sections, popups, a menu's box), --radius-m 6 px (controls and boxes in a surface: buttons, fields, dropdowns and their items, the chat's cards, the quote box, menu items), --radius-s 4 px (small marks in text: code, kbd, small badges). --r-surface becomes --radius-l. Every border-radius uses one of them; the mockup's map: 18/16/14/12 → l, 10/9/8/7 → m, 6/5/4/3 → s; the dropdown's --dd-r → m; the non-switch 999px buttons → m, the small badges (.pill, .badge, .rtag) → s.
-   2. Round stays round: avatars and dots (50%), switches, and every bar: the review's step rail (ui/reviewrail/: .rail .bar, its segments), the check steps' bars (ui/checksteps/: .cs-slot, .cs-bar, .cs-bar.thin) and any other progress or step bar: ends fully round (half the bar's height, or 999px).
-   3. 0, 1.5 px and 2 px hairline cases stay; border-radius: inherit stays. Radii written in JS strings take the tokens too.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   Docs: re-shoot docs pictures only if a page's look changed in them.
-   Confirmed: the maintainer's pick, 2026-10-24.
-   Queued: 2026-10-24 01:18
 
 
 

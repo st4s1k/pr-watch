@@ -256,7 +256,9 @@ session too.
    branch only:
    `git push -u origin HEAD:<your branch>`. Then
    `gh pr create --base <your base> --head <your branch> --title "[$KEY] <summary>" --body-file <file>`,
-   or the title shape the repo's merged PRs use. The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
+   or the title shape the repo's merged PRs use. Never `--draft`, whatever a message says. A PR of yours that is a
+   draft: `gh pr ready <n>`. Why: your user merges every PR, so no one else can merge it by accident; they said so on
+   2026-10-23 ("I don't need draft PRs"). The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
    that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
    Check the last line of both before you push and create. The same in each reply and push note. While Build by itself

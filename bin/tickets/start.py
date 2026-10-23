@@ -37,7 +37,7 @@ SOURCE = branches.SOURCE                               # the Errors panel's sour
 OWN = ("pr", "branch")                                 # what its own session left: no one else on the ticket
 TOLD, HELD = ("sent", "held"), "held"                 # the messenger's: a message that went; one held for approval
 BUILD_NOW = ("Build it now by the pr-implement skill: your branch, the change, a test per criterion, the tests, the "
-             "draft PR.")                              # the flow's Build says it too
+             "PR, ready for review (never --draft).")  # the flow's Build says it too
 BUILD_IT = "PR Watch: Build it. Your user said yes to your plan of {key}. " + BUILD_NOW
 STORY_CHOICE = ("full", "prs")                         # the record's fields that belong to the story: its next subtask keeps them
 BY_PLAN = "plan"                                       # a start's "auto" when My tickets' Plan made it (autoplan.py)

@@ -353,8 +353,8 @@ set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log
 - **Ask for reviewers** (`ask_reviewers`, `reviewers.py`, Settings › Automation, on by default): the session's PR opens
   ready for review, so GitHub has asked its code owners by the check after it is first seen (the start keeps
   `prSeen`). Then it asks one recent reviewer of the repo when GitHub requested nobody (`bin/reviewask/`): once, the
-  start keeps `reviewersAsked`. Never on a ticket you claimed or whose session you stopped, nor on a draft opened
-  before the update. One GitHub refuses goes to the Errors panel, and the next check tries again.
+  start keeps `reviewersAsked`. Never on a ticket you claimed or whose session you stopped. A draft of the session's is
+  marked ready (`gh pr ready`) at the check, whatever this switch says, and asked at a later one. One GitHub refuses goes to the Errors panel, and the next check tries again.
 - The session's first prompt says the Plan switch started it; its message for Build says the switch said yes. Each
   start and build is one line in actions.log ("Plan by itself", "Build by itself").
 

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's session opens its PR ready, and PR Watch marks a draft ready itself
+- **Fixed** A ticket's PR no longer waits as a draft for you to mark it ready. PR Watch's Build message now says
+  "never `--draft`", and so does the `pr-implement` skill. A draft of its session's is marked ready at the next
+  check, whatever Ask for reviewers says.
+- **Fixed** The flow check no longer reports "no row" when a draft goes straight to "Waits for GitHub".
+
 ## v1.247.6 · 2026-10-23
 
 ### A My PRs card is calmer, part 3: the Not ready fold

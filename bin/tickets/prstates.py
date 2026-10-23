@@ -28,6 +28,7 @@ def _back(frm: str, words: str) -> list:
 PR = Table(
     "pr",
     [Row(("Draft",), "In review"),
+     Row(("Draft",), "Waits for GitHub", words="marked ready, nothing open"),
      Row(("In review",), "Fixing", words="findings"),
      Row(("Waits for GitHub",), "Fixing", words="a comment"),
      Row(("Fixing",), "Staged", words="fixes staged"),

@@ -112,8 +112,9 @@ export function flakyItem(f: Failed, sha: string, at: string, before: string[]):
 // become bug items, one per test file (fileOf: a file with one new failure keeps that test's own item), at most
 // MOST_BUGS new items (a test queued already takes no place: the list comes in the same order each run, so the first
 // 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add); tests-job.json names
-// each failed, and queued once queue-add took its item
-export function queueBugs(w: World, tag: string, log: string, failedAll: string[]) {
+// each failed, and queued once queue-add took its item. Returns how many failures were new (not queued already, no
+// page test): only those hold a release cut (DECISIONS, 2026-10-23)
+export function queueBugs(w: World, tag: string, log: string, failedAll: string[]): number {
   const pages = failedAll.filter((l) => isPageTest(failedOf(l).test))   // no bug for a page test
   const failed = failedAll.filter((l) => !pages.includes(l))
   if (pages.length) w.say(`  tests ${tag}: page tests not queued: ${pages.map((l) => failedOf(l).test).join(', ')}`)
@@ -155,6 +156,7 @@ export function queueBugs(w: World, tag: string, log: string, failedAll: string[
     added++
     w.testsJob('queued', tag, f.test)
   }
+  return [...fresh.values()].reduce((n, group) => n + group.length, 0)
 }
 
 // queue_flakes <sha> <log>: each test in <failed> (failedLines of the run's <log>) passed in the rerun:

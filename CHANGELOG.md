@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs and My tickets jump to each other with a button, and the card you land on lights up
+- **Added** On My tickets, a row whose ticket runs on My PRs has a **My PRs** button where **Start** was. It opens that
+  ticket's card on My PRs and lights it for a moment. **My tickets** after the key on a My PRs card jumps back the same way.
+- **Changed** The map link is now the **Steps** button on the row, and in a subtask's detail. On a phone it moves into the
+  row's **⋯** menu. **On My PRs ›** and **Map ›** on the card are gone.
+- **Changed** The opened card of a running ticket is two lines: the **Fully automatic** switch, **Open terminal** and
+  **Stop**, then **Comments**. **Stop** is now plain, not red.
+- **Changed** A ticket's card on My PRs no longer says **PR Watch works**. **Waits for you** stays.
+
 ## v1.249.0 · 2026-10-23
 
 ### A finding's severity is its mark; a change handed with a finding shows in that finding

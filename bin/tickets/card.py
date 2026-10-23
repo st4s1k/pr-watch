@@ -24,7 +24,7 @@ AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 
       "done": 5}                                       # its step: the card's current one
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
 YOU, NOT_YOU = "You:", "Nothing for you now:"          # the owner line's two labels
-WORD = {YOURS: "Waits for you", ITS: "PR Watch works"}   # the head's word by tone, on My PRs
+WORD = {YOURS: "Waits for you"}                      # the head's word on My PRs; none while it works: "Nothing for you now" says it
 WORKS = ("starting", "answered", "planning", "building", "finishing")   # situation.py's names where its session works
 NOW_WORD = {YOURS: "yours", ITS: "working"}              # under the current step
 KEPT = " Its branch, worktree and plan stay."
@@ -163,7 +163,7 @@ def card(record: dict, said: dict, pr: dict | None, parts: list | None = None) -
     if finished and said.get("every"):
         listed = said["every"]
     runs = record.get("state") == "started"              # its session hears an answer, and has a window
-    word = WORD[YOURS] if told["tone"] == YOURS else WORD[ITS] if name in WORKS else ""
+    word = WORD[YOURS] if told["tone"] == YOURS else ""
     return {**told, "questions": questions(said, record.get("key")) if runs else [],
             "dialog": record.get("dialog") if runs else None,   # dialog.current(): its question, each choice
             "word": word, "steps": step_words(steps(said, pr, told["tone"]), listed),

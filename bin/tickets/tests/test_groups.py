@@ -30,6 +30,11 @@ class Groups(unittest.TestCase):
         self.assertEqual((found["ABC-1"]["title"], found["ABC-1"]["url"], found["ABC-1"]["story"],
                           found["ABC-1"]["running"]), ("Void a market", f"{SITE}/browse/ABC-1", "ABC-1", False))
 
+    def test_a_ticket_on_my_tickets_is_listed(self):
+        """A ticket the tab lists gets "listed", so its My PRs card can jump to it; another team's ticket does not."""
+        found = groups.groups(answer(row("ABC-1", "Void a market")), {}, ["ABC-1", "XYZ-9"], SITE)
+        self.assertEqual((found["ABC-1"]["listed"], found["XYZ-9"]["listed"]), (True, False))
+
     def test_one_key_in_two_repos_one_group(self):
         """The PRs of one ticket in two repos (team-repo #118 and web #45, PR Watch's session in each) are one group."""
         cards = [{"repo": "team-repo", "number": 118, "ticket": "ABC-1"}, {"repo": "web", "number": 45, "ticket": "ABC-1"}]
@@ -58,7 +63,7 @@ class Groups(unittest.TestCase):
         found = groups.groups(answer(row("ABC-1", "Void a market")), {}, ["XYZ-9"], SITE)
         self.assertEqual(found["XYZ-9"], {"key": "XYZ-9", "story": "XYZ-9", "title": "", "url": f"{SITE}/browse/XYZ-9",
                                           "now": None, "card": None, "running": False,
-                                          "version": "0.0"})
+                                          "version": "0.0", "listed": False})
 
     def test_group_carries_its_version(self):
         """Stop on My PRs sends the version of the ticket's states, as My tickets' press does; unknown: 0.0."""

@@ -22,12 +22,13 @@
   .s2.theirs .s2t, .s2.theirs .tkey, .s2.theirs .s2st { color: var(--muted); }   /* someone else's: grey whatever its status */
   .s2one { --tint: color-mix(in srgb, var(--text) 5%, transparent); margin: -2px 0 2px; padding: 0 0 8px; border-radius: 8px;
     background: var(--tint); box-shadow: -8px 0 0 var(--tint), 8px 0 0 var(--tint); }   /* the surface bleeds 8 px each side by shadow: a box pushed out would be a cut text */
-  .s2one .tgo, .s2one .s2st.prog, .s2one .tkonprs { color: color-mix(in srgb, var(--blue) 88%, var(--text)); }   /* blue on the tint: 4.5:1 in every theme */
+  .s2one .tgo, .s2one .s2st.prog { color: color-mix(in srgb, var(--blue) 88%, var(--text)); }   /* blue on the tint: 4.5:1 in every theme */
   .s2one .s2 { padding-top: 6px; }                      /* with the -2 px above: its caret keeps its place */
   .s2d { margin: 0 0 0 26px; padding: 2px 0 0; font-size: var(--size-small); }
   .s2d p { margin: 0 0 4px; }
   .s2act { display: flex; gap: 8px; margin: 6px 0 2px; }
-  .s2act button.small { padding: 2px 12px; font-size: var(--size-small); }
+  .s2act button.small, .s2jump button.small { padding: 2px 12px; font-size: var(--size-small); }
+  .s2jump { display: flex; gap: 8px; margin-top: 4px; }
   @container (max-width: 760px) {
     .s2 { grid-template-columns: 18px 70px minmax(0, 1fr); row-gap: 1px; }
     .s2st { grid-column: 3; grid-row: 2; }

@@ -293,6 +293,13 @@ class Components(unittest.TestCase):
                 with self.subTest(path=os.path.relpath(path, REPO), template=template[:60]):
                     self.assertIsNone(re.search(r"[=>]\{", template), "htm takes ${x}, not JSX's {x}")
 
+    def test_a_help_circle_is_built_only_by_the_shared_help(self):
+        for path in ui_files(".js"):
+            if os.path.basename(path) == "switchhelp.js":
+                continue
+            with open(path, encoding="utf-8") as handle:
+                self.assertNotIn('class="swhelp"', handle.read(), f"{path} draws switchHelp.Circle, not its own circle")
+
     def test_every_component_is_served_and_every_ui_file_is_listed(self):
         listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER + pages.SETUP_UI_JS + pages.SETUP_UI_CSS) - set(pages.VENDORED)
         on_disk = {os.path.relpath(path, DASHBOARD) for path in ui_files(".js") + ui_files(".css")}

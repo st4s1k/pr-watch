@@ -75,6 +75,9 @@ SWITCHES = (
     ("ticket_full", "My tickets' Fully automatic", False,
      "The tickets PR Watch starts get Auto-fix and Auto-push on their PRs, and a fix session, from the first push.",
      "Their PRs wait for you in My PRs. A ticket's own Flow switch wins over this one."),
+    ("ticket_card_full", "A ticket's Fully automatic", False,
+     "The ticket's PRs get Auto-fix and Auto-push on, and a fix session, from the first push.",
+     "Follows the switch at the top of My tickets until you set it here."),
 )
 
 

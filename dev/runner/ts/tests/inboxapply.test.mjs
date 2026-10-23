@@ -1,11 +1,12 @@
 // inbox-apply (runner/ts/tools/inbox-apply.mjs) on a made-up WORK.md and inbox in a temp repo: an item's "- " dropped
 // and its Queued line written once; a removal and an item from the same moment go both or neither (2026-10-07); a
 // removal not found holds its item; a file that breaks the apply fails alone; a file applied stays in the inbox, one
-// refused goes to done/ at once; the strings check's words put out of an item (2026-10-19). Run:
+// refused goes to done/ at once; the strings check's words put out of an item (2026-10-19); a dropped item archived
+// first (2026-10-23). Run:
 //   node --test runner/ts/tests/inboxapply.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -49,7 +50,7 @@ function inbox(it) {
   writeFileSync(work, WORK)
   const box = join(d, 'inbox')
   return {
-    work, box,
+    d, work, box,
     put: (name, text, ago = 0) => {
       const path = join(box, name)
       writeFileSync(path, text)
@@ -141,4 +142,20 @@ test("a team repo in an inbox item lands as team-repo, said; one with nothing to
   plain.put('01-bug.item', '**A card is wrong.** *(S · bug)* Seen on #115.\n')
   assert.ok(!plain.apply().err.includes('scrubbed'))
   assert.ok(plain.text().includes('Seen on #115.'))
+})
+
+test('a dropped item is archived first: its text, the time and why, in its lane; a held one stays queued, unarchived', (it) => {
+  const k = inbox(it)
+  k.put('remove-bug.txt', 'A small bug\nWhy: fixed by hand in abc1234\n', 7200)
+  k.put('remove-ask.txt', 'A question\n', 5000)
+  k.put('remove-held.txt', 'A feature\n')           // held: the item of its moment is refused
+  k.put('01-bad.item', '1. **Bad.** *(S · bug)* x\n')
+  k.apply()
+  const archived = (lane, name) => readFileSync(join(k.d, 'queue', 'archive', lane, name), 'utf8')
+  assert.match(archived('bugs', 'a-small-bug.item'),
+    /^\*\*A small bug\.\*\* \*\(S · bug\)\* Text\.\nDropped: \d{4}-\d\d-\d\d \d\d:\d\d · fixed by hand in abc1234\n$/)
+  assert.match(archived('app', 'a-question.item'),
+    /^\*\*A question\.\*\* Should it\?\nMore words\.\nDropped: [\d -:]+ · removed through the inbox \(remove-ask\.txt\)\n$/)
+  assert.ok(!existsSync(join(k.d, 'queue', 'archive', 'app', 'a-feature.item')))
+  assert.ok(k.text().includes('**A feature.**') && !k.text().includes('**A small bug.**'))
 })

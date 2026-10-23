@@ -16,7 +16,7 @@
 # (tests/run.sh, or the command in RELEASE_TESTS); the README pictures are taken again, with vX.Y.Z in their header
 # (docs/development/make-theme-preview.sh and docs/development/make-screenshots.sh, or the command in
 # RELEASE_PICTURES, into the temp folder $PICTURES; without Chrome they stay as they are, and a picture script that
-# fails stops the release, with its log); the upstream branch did not move meanwhile. Then that heading becomes
+# fails is logged, with its log, and the release goes on); the upstream branch did not move meanwhile. Then that heading becomes
 # "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", with the pictures that changed (each in
 # the folder of the doc that shows it, docs/<doc>/ or docs/<doc>/<part>/: where it is already, a new
 # settings-<section>.png in docs/configuration/<section>/, a new <part>.png or <part>-<what>.png in docs/using/<part>/,
@@ -161,8 +161,8 @@ else
     if [ "$(wc -l < "$log")" -le 240 ]; then cat "$log" >&2; else
       { head -200 "$log"; echo "... (lines cut) ..."; tail -40 "$log"; } >&2
     fi
-    rm -f "$log"
-    fail "the README pictures failed: no release. Fix what their log above says, or release with --no-pictures"
+    say "the README pictures failed (their log above): the release goes on, the pictures stay as they are"   # they are docs (the maintainer, 2026-10-23)
+    rm -rf "$PICTURES"; mkdir "$PICTURES"
   }
   rm -f "$log"
   for png in "$PICTURES"/*.png; do

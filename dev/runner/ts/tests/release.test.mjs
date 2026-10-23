@@ -113,3 +113,22 @@ test('a ticket session waits for the Mac: no cut until it ends, said once', () =
   assert.deepEqual(w.slept, [POLL, POLL])
   assert.deepEqual(w.said, ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', '  released v1.3.0'])
 })
+
+test('a red suite on main cuts nothing, queues each failure first and says how many tests to fix', () => {
+  const w = shipKit()
+  w.red = ['FAIL test_a.A.test_x: no', 'FAIL test_b.B.test_y: no']
+  releaseCut(w)
+  assert.deepEqual(w.checked, ['main0'])
+  assert.deepEqual(w.queued, [['v1.3.0', w.red]])
+  assert.deepEqual(w.steps, ['fetch'])              // no cut
+  assert.deepEqual(w.said, ['  release waits: 2 tests to fix'])
+})
+
+test('a green suite is run once: a cut that main moved under is cut again without it', () => {
+  const w = shipKit()
+  w.heads = ['main0', 'main1']
+  w.cuts = [false, true]
+  releaseCut(w)
+  assert.equal(w.checked.length, 1)
+  assert.deepEqual(w.queued, [])
+})

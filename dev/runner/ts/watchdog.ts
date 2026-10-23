@@ -34,6 +34,7 @@ export const CUT = 'pr-watch-release-again'          // the tmux session that cu
 // waits for the ship lock
 
 export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
+  tagged(version: string): boolean                 // that release is tagged on origin
   unreleased(): boolean                             // main has commits after the newest tag
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
@@ -84,6 +85,10 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
   if (!r) return false
   mark(w, l, k.lines, r.n + 1)
   const what = `release ${r.version} failed`
+  if (w.tagged(r.version)) {                        // cut since (a later push or the watchdog's cut): no doctor, no cut
+    w.say(`watchdog: ${l.name} ${what}, since released`)
+    return true
+  }
   const cure = await doctor(w, l, what, `${l.name}'s release ${r.version} failed ("${said(r.line).trim()}"). Find why ` +
     'and fix its cause; the watchdog cuts it again after you (run-queue.sh release), so do not cut it yourself')
   if (cure.how === 'again') mark(w, l, k.lines, r.n)

@@ -1960,19 +1960,18 @@ class Release(Copies):
         self.assertEqual(self.tags(self.remote), ["v1.0.0", "v1.1.0", "v1.2.0"])
         self.assertFalse(os.path.exists(taken), "no picture script ran")
 
-    def test_a_picture_script_that_fails_stops_the_release(self):
+    def test_a_picture_script_that_fails_is_logged_and_the_release_goes_on(self):
         broken = f'{self.PICTURES} && echo "Chrome did not start" >&2 && exit 3'
         result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES=broken)
-        self.nothing_released(result, "the README pictures failed: no release. Fix what their log above says, or release with --no-pictures")
+        self.released(result)
         self.assertIn("Chrome did not start", result.stderr, "the end of the log")
         self.assertEqual(self.pictures(), [], "no picture taken lands in docs/")
-        self.assertEqual(self.uploaded(), [])
 
     def test_a_failed_picture_command_keeps_its_whole_log_in_the_output(self):
         noisy = (f'{self.PICTURES} && echo "cannot import name planread" >&2 && for i in $(seq 50); do echo "line $i" >&2; done'
                  f' && exit 3')
         result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES=noisy)
-        self.nothing_released(result, "the README pictures failed: no release.")
+        self.released(result)
         self.assertIn("cannot import name planread", result.stderr, "the first error, not only the last lines")
         self.assertIn("line 50", result.stderr)
         self.assertNotIn("pr-watch-pictures.", result.stderr, "no temp file that may vanish")
@@ -1994,17 +1993,17 @@ class Release(Copies):
                     self.assertEqual(len(log.read().splitlines()), 2)
                 os.remove(runs)
 
-    def test_a_picture_command_that_times_out_twice_stops_the_release(self):
+    def test_a_picture_command_that_times_out_twice_does_not_stop_the_release(self):
         runs, command = self.timing_out(2)
         result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES=command)
-        self.nothing_released(result, "the README pictures failed: no release. Fix what their log above says, or release with --no-pictures")
+        self.released(result)
         with open(runs) as log:
             self.assertEqual(len(log.read().splitlines()), 2)
 
     def test_a_picture_command_that_fails_another_way_is_not_run_again(self):
         runs, command = self.timing_out(5, "Chrome did not start")
         result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES=command)
-        self.nothing_released(result, "the README pictures failed: no release. Fix what their log above says, or release with --no-pictures")
+        self.released(result)
         with open(runs) as log:
             self.assertEqual(len(log.read().splitlines()), 1)
 
@@ -2142,6 +2141,12 @@ class Release(Copies):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("the tests failed: no release", result.stderr)
         self.assertEqual((self.tags(self.src), self.tags(self.remote), self.created()), (["v1.0.0"], ["v1.0.0"], []))
+
+    def released(self, result):
+        """A release that went on, whatever its pictures did: the pictures failed, said so, and left docs/ alone."""
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("the README pictures failed (their log above): the release goes on", result.stdout)
+        self.assertIn("v1.1.0", self.tags(self.remote))
 
     def nothing_released(self, result, why):
         self.assertNotEqual(result.returncode, 0, result.stdout)

@@ -75,7 +75,9 @@ LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgrou
                        "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog
                        "ui/startdialog/startdialog.js",
                        "ui/ticketmenu/ticketmenu.js", "ui/groupcard/groupcard.js", "ui/ticketgroups/ticketgroups.js",   # and its ⋯ menu, My PRs' groups by ticket and a running one's card
-                       "ui/mytickets/mytickets.js")}   # the tab
+                       "ui/mytickets/mytickets.js"),   # the tab
+         "reviewmap": ("ui/statemap/mapreview.js",),   # a teammate's PR's map, in the same popup (ui/statemap/)
+         "mapstates": ("ui/statemap/mapstates.js",)}   # the map's gallery states: only the gallery loads them
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",   # components: its lists and time field
                           "ui/skillhow/markdown.js", "ui/skillhow/skillhow.js", "ui/extrasrows/extrasrows.js")   # and How it works (only here)

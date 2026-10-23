@@ -309,7 +309,6 @@ REPO_ACTIONS = {f"repo-{action}": action for action in ("auto-review-on", "auto-
 PLIST_KEYS = ("label", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
-LOG_PR = re.compile(r"^(\S+) (\S+) PR (\d+)\b")
 LOG_LINE = logread.LOG_LINE                             # a log entry (logread.py)
 
 # The caller's PATH first (their gh wins); Homebrew's usual places only as a fallback for a bare launchd env.
@@ -355,7 +354,7 @@ PHONE = phone_api.register(prwatch.HOST, phone_api.Top(   # Open on your phone: 
     token=lambda: TOKEN, handler=lambda: Handler, config_exists=lambda: config_exists(), read_raw=prwatch.read_raw,
     save_config=prwatch.save_config, dry_run=DRY_RUN))
 refs_api.register(prwatch.HOST, lambda: settings_now())   # the reference repos: Settings' list and Fetch now
-ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES, **ticketchatroutes.ROUTES, **reviews_api.run_routes, **skillsteps.ROUTES}   # the features' and plugins' own addresses
+ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES, **ticketchatroutes.ROUTES, **reviews_api.run_routes, **reviews_api.map_routes(lambda: status()), **skillsteps.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()
@@ -698,24 +697,6 @@ def reason_of(pr, turn):
         else "Approved"
 
 
-def event_lines(count=4000):
-    """{(repo name, PR number): [(time, reason, decision)]} from events.log, oldest first. The reason is what
-    watch-prs.py said ("new replies or reviews from james"), without the size; the decision is the watcher's review
-    decision ("auto", "notify only (first look)"; "" when none). actions.log is left out on purpose: a hold or a
-    failure of pr-watch's is not the PR's activity."""
-    found_lines = {}
-    try:
-        with open(os.path.join(WATCH_DIR, "events.log")) as log:
-            for line in deque(log, maxlen=count):
-                found = LOG_PR.match(line)
-                if found:
-                    reason, _, decision = (line.rstrip("\n").split("): ", 1)[1] if "): " in line else "").partition(" · review: ")
-                    found_lines.setdefault((found.group(2), int(found.group(3))), []).append((found.group(1), reason, decision))
-    except OSError:
-        pass
-    return found_lines
-
-
 def marks_of(name, whole=False):
     """{PR number (str): when the last review pass on it was marked} (bin/reviews/reviewmarks.py). whole: {PR number: the
     mark} ({"head", "at", "ready", ...})."""
@@ -782,7 +763,7 @@ def head_now(repo_name, number):
 
 def pushes_since(repo_name, number, since):
     """How many pushes events.log has for the PR after `since` (a stamp)."""
-    return sum(1 for at, text, _ in event_lines().get((repo_name, number), [])
+    return sum(1 for at, text, _ in reviews_api.event_lines(WATCH_DIR).get((repo_name, number), [])
                if text.startswith("pushed") and since and at > since)
 
 
@@ -817,7 +798,7 @@ def status():
     data["repos"], health = netpause_api.page(WATCH_DIR, prwatch.clock(), data["repos"], prwatch.read_health(config))
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
-    events = event_lines()
+    events = reviews_api.event_lines(WATCH_DIR)
     claims = prwatch.live_claims(config)                 # who holds each running review pass
     sessions = background.listing(config)                # the review sessions the watcher started (tmux)
     reopened = background.load(background.home(config, "reopened.json"), {})

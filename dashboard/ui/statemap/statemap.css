@@ -33,6 +33,7 @@
   .sm-words { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: var(--size-small); }
   .sm-words:empty { display: none; }
   .sm-why { margin: 0 22px 4px 48px; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
+  .sm-round { margin: 0 22px 2px 48px; color: var(--muted); font-size: var(--size-small); font-variant-numeric: tabular-nums; }   /* a round of Reviewing now */
   .sm-mark { color: var(--green); font-weight: 700; text-align: center; }
   .sm-ahead .sm-name { color: var(--muted); font-weight: 500; }
   .sm-ring, .sm-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; justify-self: center; }
@@ -55,6 +56,6 @@
     .sm-head, .sm-sub, .sm-line, .sm-note, .sm-h { padding-left: 16px; padding-right: 16px; }
     .sm-row { padding-left: 16px; padding-right: 16px; }
     .sm-now .sm-row { padding-left: 14px; }
-    .sm-why { margin-left: 42px; margin-right: 16px; }
+    .sm-why, .sm-round { margin-left: 42px; margin-right: 16px; }
   }
 }

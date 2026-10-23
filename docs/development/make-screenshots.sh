@@ -37,6 +37,7 @@
 #     my-prs-tickets.png      A ticket with one PR as one card, and a story with two, from the gallery
 #     my-prs-map.png          A card's Map: "Where it is", a PR that waits for GitHub, from the gallery
 #     my-tickets-map.png      A ticket's Map: "Where it is", a ticket at Building, from the gallery
+#     cards-map.png           A teammate's PR's Map: "Where it is", a reviewed PR at Approved, from the gallery
 #     my-tickets.png          A story's card opened on My tickets, a subtask expanded, from the gallery
 #     questions-for-others.png  Questions for others alone: a question that blocks, opened, with its copies and the
 #                                        answer box, from the gallery
@@ -515,6 +516,12 @@ try:
         shot("my-tickets-map", 1240, None, drawn("a ticket at Building", "statemap-frame")
                                            + " && document.querySelectorAll('.gstate[data-state=\"a ticket at Building\"] svg g.b').length > 0",
              header=False, clip=part('.gstate[data-state="a ticket at Building"] .statemap-frame', pad=0))
+
+        # A teammate's PR you review: "Where it is" for one at Approved, from the gallery
+        fresh(f"{base}/gallery?t={token}&only=mapreview&theme={THEME}")
+        shot("cards-map", 1240, None, drawn("a reviewed PR at Approved", "statemap-frame")
+                                      + " && document.querySelectorAll('.gstate[data-state=\"a reviewed PR at Approved\"] svg g.b').length > 0",
+             header=False, clip=part('.gstate[data-state="a reviewed PR at Approved"] .statemap-frame', pad=0))
 
         # A story's card on My tickets: its subtasks, one expanded, and its comments, from the gallery
         fresh(f"{base}/gallery?t={token}&only=mytickets&theme={THEME}")

@@ -1,6 +1,6 @@
 // ---------- "Where it is": the list, Done, Now and To go, of a PR's map and a ticket's (ui/statemap/statemap.js, mapticket.js) ----------
 // List draws the rows of mapRows.rows(). A done or now row opens its when, by and why (shown, toggle(key)); its `detail` is a
-// string, or markup where the map adds to it. tone: now is amber while it waits, blue while it runs, green once it ended.
+// string, or markup where the map adds to it; `rounds`, a review map's Reviewing now: one grey line under it for each. tone: now is amber while it waits, blue while it runs, green once it ended.
 const mapList = (() => {
   const {html, useState} = htmPreact;
 
@@ -16,7 +16,8 @@ const mapList = (() => {
 
   const Row = ({row, shown, toggle, mark}) => html`<button type="button" class="sm-row" aria-expanded=${!!shown[row.key]}
     onClick=${() => toggle(row.key)}>${mark}<span class="sm-name">${row.label}</span><span class="sm-words">${row.words}</span><span class="sm-t">${
-    row.time || (row.since && `since ${row.since}`)}</span></button>${shown[row.key] && html`<div class="sm-why">${row.detail}</div>`}`;
+    row.time || (row.since && `since ${row.since}`)}</span></button>${(row.rounds || []).map(round => html`<div class="sm-round">${round}</div>`)}${
+    shown[row.key] && html`<div class="sm-why">${row.detail}</div>`}`;
 
   const done = html`<span class="sm-mark" aria-hidden="true">✓</span>`;
   const dot = html`<span class="sm-dot" aria-hidden="true"></span>`;

@@ -40,6 +40,10 @@ const TOUR = (() => {
   const buttons = {title: "The card's buttons.", text: "Next walks the PRs waiting for you. Skip passes one. Open on GitHub opens it."};
   // a band's stop: its heading and its first row lit; a band with no PR shows an example band, drawn with one row, in
   // its place among the bands (while the bands are drawn: not on My PRs, not at Next's end)
+  const openedIn = (turn, more) => { const pr = reviewedPr(Object.assign({turn}, more)); return bandFold.sample(turn, prRow.opened(pr, cardOf(pr))); };   // an opened card in a band
+  const reviewedPr = more => Object.assign(tourPr(), {ci: {state: "green"}, reviewDecision: "APPROVED", past: {head: "abc1234", at: ago(3600),   // a card with its review's result
+    reviewed: {title: "4 steps done, 2 skipped", did: [], startedAt: ago(3780), endedAt: ago(3600), head: "abc1234",
+      steps: STEPS.map(([name, what], i) => i < 4 ? {name, what, state: "done", actions: i + 3} : {name, what, state: "skipped", why: "nothing to post"})}}}, more);
   const band = (name, cls, title, text, say, row) => ({at: [`#prs .band${cls} > h2`, `#prs .band${cls} > :nth-child(2)`], title, text,
     example: {say, in: "#prs > .band.me", draw: () => bandFold.sample(name, row(Object.assign(tourPr(), {turn: name}))),
       put: el => bandFold.put($("prs"), el, name)}});
@@ -207,12 +211,10 @@ const TOUR = (() => {
       // an opened card of others' PRs ends with its review's one line (ui/reviewline/): the result, its head, when, how long
       {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
         example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
-          draw: () => {
-            const pr = Object.assign(tourPr(), {turn: "author", ci: {state: "green"}, reason: "Author must update the branch", reviewDecision: "APPROVED",
-              past: {head: "abc1234", at: ago(3600), reviewed: {title: "4 steps done, 2 skipped", did: [], startedAt: ago(3780), endedAt: ago(3600), head: "abc1234",
-                steps: STEPS.map(([name, what], i) => i < 4 ? {name, what, state: "done", actions: i + 3} : {name, what, state: "skipped", why: "nothing to post"})}}});
-            return bandFold.sample("author", prRow.opened(pr, cardOf(pr)));
-          }}},
+          draw: () => openedIn("author", {reason: "Author must update the branch"})}},
+      {at: "#prs .card .smrev", title: "Review map.", text: "Map shows where this review stands, who moves it, and what comes next.",
+        example: {say: "no opened card has a review map.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
+          draw: () => openedIn("author", {reason: "Author must update the branch"})}},
       // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
       {at: ["#prs .card .bgline.gone", "#prs .card .cardbar .approve.again"], title: "Approve again.",
         text: "A review with open findings dropped your approval. Approve again posts it back.",

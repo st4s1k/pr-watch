@@ -36,25 +36,6 @@ NOT_STARTED = "not started"                            # a subtask of a story wi
 OPENED = ("Draft", "In review")                        # the states a PR's history starts in when kept from its opening
 
 
-def _kind(table: statemachine.Table, state: str) -> str:
-    return (table.owners.get(state) or ("", ""))[1]
-
-
-def _rows(entries: List[Tuple[statemachine.Table, Dict[str, Any]]], now: Optional[Tuple[str, str]]) -> List[Dict[str, Any]]:
-    """One row per state the moves reached, in the order first reached, by time; the one `now` ((table name, state))
-    is not done."""
-    moves = sorted(((one["at"], table, one) for table, entry in entries for one in entry.get("moves") or []),
-                   key=lambda found: found[0])
-    rows: Dict[Tuple[str, str], Dict[str, Any]] = {}
-    for at, table, one in moves:
-        row = rows.setdefault((table.name, one["to"]), {"table": table.name, "state": one["to"],
-                                                         "label": statemachine.label(table, one["to"]),
-                                                         "kind": _kind(table, one["to"]), "first": at,
-                                                         "count": 0})
-        row.update(last=at, count=row["count"] + 1, by=one["by"], why=one["why"])
-    return [row for key, row in rows.items() if key != now]
-
-
 def _who(host: Host, state_dir: str, repo: str, number: str, table: statemachine.Table, state: str) -> str:
     """Who takes the state's step: an Auto switch while it is on, else "you", else the table's words for its owner."""
     config = dict(host.config(), state_dir=state_dir)
@@ -86,17 +67,11 @@ def picture(query: Dict[str, List[str]]) -> Tuple[int, Dict[str, Any]]:
     return 200, {"ok": True, "svg": diagram(part), "css": diagram_css()}
 
 
-def _taken(entries: List[Tuple[statemachine.Table, Dict[str, Any]]]) -> List[str]:
-    """The moves the PR made, "<table>:<from>><to>", as an arrow of the picture names them."""
-    return sorted({f"{table.name}:{one['from'] or ''}>{one['to']}" for table, entry in entries
-                   for one in entry.get("moves") or []})
-
-
 def _now(table: statemachine.Table, entry: Dict[str, Any], who: str) -> Dict[str, Any]:
     state = entry["state"]
     return {"part": table.name, "state": state, "label": statemachine.label(table, state), "since": entry.get("at"),
             "words": ((entry.get("moves") or [{}])[-1]).get("why") or "",
-            "running": _kind(table, state) in RUNNING and who != "you" and state not in ENDED}
+            "running": statemachine.kind(table, state) in RUNNING and who != "you" and state not in ENDED}
 
 
 def answer(host: Host, state_dir: str, repo: str, number: str) -> Tuple[int, Dict[str, Any]]:
@@ -112,9 +87,9 @@ def answer(host: Host, state_dir: str, repo: str, number: str) -> Tuple[int, Dic
     ahead = statemachine.way(prstates.PR, state, "Merged", prstates.SIDE)
     return 200, {"ok": True, "pr": key, "ticket": ticket, "story": read.story_of(state_dir, ticket) if ticket else None,
                  "prs": sorted(name for name, one in kept.items() if ticket and one.get("ticket") == ticket) or [key],
-                 "done": _rows([(prstates.PR, entry)], (prstates.PR.name, state)),
+                 "done": statemachine.rows([(prstates.PR, entry)], (prstates.PR.name, state)),
                  "now": _now(prstates.PR, entry, _who(host, state_dir, repo, number, prstates.PR, state)),
-                 "taken": _taken([(prstates.PR, entry)]),
+                 "taken": statemachine.taken([(prstates.PR, entry)]),
                  "toGo": [{"part": prstates.PR.name, "state": one, "label": statemachine.label(prstates.PR, one),
                            "who": _who(host, state_dir, repo, number, prstates.PR, one)} for one in ahead],
                  "keptFrom": min(one["at"] for one in kept_moves) if kept_moves else None, "partial": partial}
@@ -193,9 +168,9 @@ def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
     state, moves = entry["state"], entry.get("moves") or []
     prs = files.read_json(prkeep.path(state_dir)).get(prstates.PR.name) or {}
     return 200, {"ok": True, "ticket": key, "title": _title(state_dir, key),
-                 "done": _rows([(states.STEP, entry)], (states.STEP.name, state)),
+                 "done": statemachine.rows([(states.STEP, entry)], (states.STEP.name, state)),
                  "now": _now(states.STEP, entry, states.STEP.owners[state][0]),
-                 "taken": _taken([(states.STEP, entry)]),
+                 "taken": statemachine.taken([(states.STEP, entry)]),
                  "toGo": [{"part": states.STEP.name, "state": one, "label": statemachine.label(states.STEP, one),
                            "who": states.STEP.owners[one][0]}
                           for one in _to_done(state)],

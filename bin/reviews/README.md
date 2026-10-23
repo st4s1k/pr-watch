@@ -24,6 +24,9 @@ job per module:
 - `actions.py`: what the review did, in plain words, per step, from the session's own log.
 - `searchcalls.py`: a grep, rg or find run in Bash, read as the Grep or Glob tool call it stands for, for `actions.py`.
 - `passstates.py`: the review of a head and a short pass as state tables (REVIEW, PASS): one line of the state log per move.
+- `reviewstates.py`: the states of a teammate's PR you review as a table (REVIEWED) and its drawing: "Where it is".
+- `reviewfacts.py`: what events.log, the runs, the passes' moves and GitHub's approvals keep of one PR, in time order.
+- `reviewmap.py`: those facts turned into moves of REVIEWED, and `GET /api/map/review` with its diagram.
 - `passmark.py`: a PR's mark: what is news since the last pass, what a pass's end records.
 - `calls.py`: a session's tool calls judged: the why each description gives, the hook that refuses one without it,
   a call that changes something.

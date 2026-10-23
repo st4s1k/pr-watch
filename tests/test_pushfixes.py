@@ -73,9 +73,20 @@ def git(folder, *args):
 
 class Base(unittest.TestCase):
     """Your checkout on the PR's branch at the head reviewed, its origin GitHub's address for reads and a bare repo of
-    ours for pushes; the private review with f1 and f2; Enable Auto-fix and the PR's own Auto-fix on."""
+    ours for pushes; the private review with f1 and f2; Enable Auto-fix and the PR's own Auto-fix on; each reply to the
+    review handed to it at once."""
 
     def setUp(self):
+        say = thread.say
+
+        def say_and_hand_over(state_dir, repo_name, number, sender, to, *rest, **named):
+            said = say(state_dir, repo_name, number, sender, to, *rest, **named)
+            if to == thread.REVIEW:   # a reply to the review reaches it as it is said (bin/localreview.py's sent())
+                thread.given(state_dir, repo_name, number, thread.REVIEW, len(thread.of(state_dir, repo_name, number)["log"]))
+            return said
+        handing = mock.patch.object(thread, "say", say_and_hand_over)
+        handing.start()
+        self.addCleanup(handing.stop)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.notes = os.path.join(self.tmp, "notifications.log")

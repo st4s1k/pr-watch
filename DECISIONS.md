@@ -4376,8 +4376,13 @@ shipped is in `CHANGELOG.md`.
 - **The tab row is split over the side column on every tab, and My tickets gets a side column too (2026-10-24).**
   My PRs · My tickets over the cards; Logs, Check for updates, Activity, Sessions and Errors together at the side
   column's left edge, their normal gap, never spread over its width. My tickets has its own side column, as wide as My
-  PRs': it will show the chosen ticket like Jira (title, attributes, description, then its comments) and the New ticket
-  chat; its design is a mockup in progress (dev/mockups/mytickets-side/). Why: the maintainer, "this layout looks
+  PRs'. It shows the opened ticket like Jira: key ↗, title, the attributes (status, priority, assignee, type, sprint,
+  points, parent), the description, then its comments, newest last (labels and attachments stay out). Opening a row (the
+  fold's one toggle: chevron or title bar) shows it, a subtask too; closing leaves the column; the chosen row has a
+  2 px blue line. Nothing opened: the hint "Choose a ticket to see it here." The New ticket chat takes the column; its
+  × or End chat session returns the ticket. The card loses its Comments fold and the row its status · points · priority
+  line; the column sticks and fits the window like the side chat. Picture: dev/mockups/mytickets-side/mytickets-side.png.
+  Why: the maintainer, "this layout looks
   weird", "can't decide without visual example", "C but I have other plans for the side column on tickets, like
   showing the ticket and the comments could move there, below the ticket with it's attributes, title, description,
-  like in jira" (dev/mockups/tab-row/tab-row-options.png).
+  like in jira" (dev/mockups/tab-row/tab-row-options.png); "(a) Opening it", "A short hint", "Yes" (a subtask shows too).

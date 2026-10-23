@@ -118,6 +118,12 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Implementing a ticket (one row today) | Opus, high | as the tree, since 2026-10-15 |
 | Planning a ticket | Opus, high | queued: the two ticket rows |
 | Building a ticket | Sonnet, high | queued: the two ticket rows |
+| Dev chat's agents: queue edits, items, checks, mockups | Sonnet, high (small edits medium) | as the tree, since 2026-10-24 |
+| Dev chat's agents: design debates, hard bugs | Opus, high | as the tree, since 2026-10-24 |
+
+The dev chat's agents ran on Opus by inheritance until 2026-10-24: 94 of them took 8.4 % of a week, mostly queue
+edits. A fork always runs on the chat's own model, so Sonnet work goes to a general-purpose agent with its model
+set (the maintainer, 2026-10-24: "Sonnet, Opus for hard ones").
 
 Haiku has no session of its own here: no session kind only reads. Its one place is a helper that finds files for
 a plan session, at low. A trial, agreed 2026-10-15: once the plan/build split ships, the bug runner builds on

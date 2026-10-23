@@ -53,8 +53,12 @@ def front_matter(text):
     match = re.match(r"\A---\n(.*?)\n---\n", text, re.S)
     if not match:
         return "", text
-    title = re.search(r"^title: *['\"]?(.*?)['\"]?$", match.group(1), re.M)
-    return (title.group(1) if title else ""), text[match.end():]
+    line = next((one[len("title:"):].lstrip(" ") for one in match.group(1).split("\n") if one.startswith("title:")),
+                None)                                      # a plain loop, not a pattern: the page is GitHub's text
+    if line is None:
+        return "", text[match.end():]
+    line = line[1:] if line[:1] in ("'", '"') else line
+    return (line[:-1] if line[-1:] in ("'", '"') else line), text[match.end():]
 
 
 def clean(markdown):

@@ -58,7 +58,7 @@ def failure_kind(text):
 
 REMOTE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/](.+?)(?:\.git)?/*$", re.I)
 HEAD = re.compile(r"HTTP/\S+ (\d{3})\b.*?\r?\n\r?\n", re.S)   # -i: the status line and headers, then a blank line
-ETAG = re.compile(r"(?im)^etag:\s*(.+?)\s*$")
+ETAG = re.compile(r"(?im)^etag:([^\r\n]*)")          # its line; stripped where read (linear on GitHub's head)
 
 
 def remote_address(url):
@@ -76,7 +76,7 @@ def head(stdout):
     if not found:
         return None
     etag = ETAG.search(found.group(0))
-    return int(found.group(1)), etag.group(1) if etag else None, stdout[found.end():]
+    return int(found.group(1)), (etag.group(1).strip() or None) if etag else None, stdout[found.end():]
 
 
 READS = {("pr", "list"), ("pr", "view"), ("pr", "diff"), ("pr", "checks"), ("pr", "status"), ("release", "list"),

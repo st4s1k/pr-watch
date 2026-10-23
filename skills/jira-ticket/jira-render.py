@@ -18,6 +18,47 @@ def field(src: str, tag: str) -> str:
     return m.group(1) if m else ""
 
 
+ISSUEKEY = re.compile(r"<issuekey[^>]*>([^<]+)</issuekey>")
+
+
+# The links and the comments are read with find(), not one lazy pattern over the whole export: such a pattern
+# backtracks for long on Jira's text.
+def links_of(it: str) -> list:
+    """The key of each <issuelink>: the first <issuekey> after it."""
+    keys, at = [], 0
+    while (start := it.find("<issuelink>", at)) >= 0:
+        key = ISSUEKEY.search(it, start + len("<issuelink>"))
+        if not key:
+            break
+        keys.append(key.group(1))
+        at = key.end()
+    return keys
+
+
+def attribute(tag: str, name: str, at: int) -> tuple:
+    """(the value of name="..." in a tag from `at` on, where it ends); (None, at) when the tag has none."""
+    start = tag.find(f'{name}="', at)
+    end = tag.find('"', start + len(name) + 2) if start >= 0 else -1
+    return (tag[start + len(name) + 2:end], end + 1) if end >= 0 else (None, at)
+
+
+def comments_of(it: str) -> list:
+    """(author, created, body) of each <comment author="..." created="...">...</comment>, in order."""
+    found, at = [], 0
+    while (start := it.find("<comment", at)) >= 0 and (end := it.find(">", start)) >= 0:
+        tag, at = it[start:end], start + 1
+        author, after = attribute(tag, "author", 0)
+        created, _ = attribute(tag, "created", after)
+        if author is None or created is None:
+            continue                                   # <comments>, or a tag without the two
+        close = it.find("</comment>", end + 1)
+        if close < 0:
+            break
+        found.append((author, created, it[end + 1:close]))
+        at = close + len("</comment>")
+    return found
+
+
 def text(raw: str) -> str:
     s = re.sub(r"<!\[CDATA\[|\]\]>", "", raw)
     s = re.sub(r"(?i)<br\s*/?>", "\n", s)
@@ -62,7 +103,7 @@ def main() -> int:
     if subs:
         print("subtasks: " + ", ".join(subs))
 
-    links = re.findall(r"<issuelink>.*?<issuekey[^>]*>([^<]+)</issuekey>", it, re.S)
+    links = links_of(it)
     if links:
         print("links   : " + ", ".join(sorted(set(links))))
 
@@ -76,8 +117,7 @@ def main() -> int:
             print(" and ask for a new export before you quote the ticket.)")
 
     if "--comments" in flags or not text(field(it, "description")):
-        body = re.findall(r'<comment[^>]*author="([^"]*)"[^>]*created="([^"]*)"[^>]*>(.*?)</comment>',
-                          it, re.S)
+        body = comments_of(it)
         if body:
             print("\n" + "=" * 72)
             print(f"COMMENTS ({len(body)})")

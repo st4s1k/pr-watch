@@ -709,9 +709,9 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   tab = want ? want.name : "all"; recentPage = 1; cardWanted = want && (want.pr || want.ticket) ? want : null; render(); if (cardWanted) readSoon();
 });
 
-function fileNames(text) {                              // "…resolved your comment on src/a/b/request.ts": the file's name
-  return String(text ?? "").replace(/(?:[\w.-]+\/)+([\w-][\w.-]*\.\w+)(?![\w/])/g, "$1");   // alone; owner/name stays
-}
+function fileNames(text) { return String(text ?? "").replace(/[\w./-]+/g, folderless); }   // "…on src/a/b/x.ts": the file's name alone; owner/name stays
+const isFile = (s, last, t = s.slice(1), d = t.search(/\.\w/)) => s[0] !== "." && d >= 0 && (last || /[.-]/.test(t.slice(d + 2)));
+function folderless(run) { const p = run.split("/"), kept = []; for (let i = 0, k, m; i < p.length; i += k + 1) { for (k = 0; i + k < p.length - 1 && p[i + k]; k++); for (m = i + k; m > i && !isFile(p[m], m === p.length - 1); m--); for (let j = m > i ? m : i; j <= i + k; j++) kept.push(p[j]); } return kept.join("/"); }   // a loop: a pattern backtracks on GitHub's text
 function secondsSince(iso) { return iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)) : null; }
 function ago(iso) { const s = secondsSince(iso); return s === null ? "" : s < 10 ? "just now" : span(s) + " ago"; }
 // every time the pages write, by one rule (prwatch.when() is the same): 14:41 today, yesterday 14:41 (tomorrow 08:00),
@@ -1509,9 +1509,9 @@ function renderTimeline() {                           // newest first (the serve
   openRelease($("timeline"));
 }
 function timelineItem(item) {                          // one line of Recent: what, when, by whom; a click opens the PR
-  const [colour, icon] = KIND[item.kind] || KIND.other;
+  const [colour, icon] = KIND[item.kind] || KIND.other, what = item.short || item.text, short = fileNames(what);
   const inner = `<span class="icon ${colour}">${ICON[icon]}</span>
-    <div><div class="what"${fileNames(item.short || item.text) !== (item.short || item.text) ? ` title="${esc(item.short || item.text)}"` : ""}>${esc(fileNames(item.short || item.text))}</div><div class="when"><span data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</span>${item.author && !item.author.said   // "· by James Okafor" unless its text names them
+    <div><div class="what"${short !== what ? ` title="${esc(what)}"` : ""}>${esc(short)}</div><div class="when"><span data-at="${esc(item.at)}">${esc(whenAgo(item.at))}</span>${item.author && !item.author.said   // "· by James Okafor" unless its text names them
       ? `<span class="by" title="${esc(item.author.login)}"> · by ${esc(item.author.name || item.author.login)}</span>` : ""}</div></div>`;
   const release = item.kind === "update" && whatsNew.releaseOf(item.text);   // an update: its release's notes
   return item.url ? `<a class="item" href="${esc(item.url)}" target="_blank" rel="noopener" title="Open the PR">${inner}</a>`
@@ -1797,7 +1797,7 @@ async function openTerminal(button) {
   const now = termNow = {id: null, queue: "", sending: null, abort: new AbortController(), repo, pr: Number(pr), dev: !!button.dataset.dev};
   try { await loadXterm(); } catch (failure) { if (termNow === now) termSay(`The terminal did not load: ${failure.message}`, true); return; }
   if (termNow !== now) return;
-  const term = now.term = new Terminal({cursorBlink: true, fontSize: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--size-body")), scrollback: 5000,
+  const term = now.term = new Terminal({cursorBlink: true, fontSize: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--size-body")), scrollback: 5000,
     fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace',
     theme: {background: "#0f1115", foreground: "#e7e9ee", cursor: "#e7e9ee", selectionBackground: "#3a4a6b"}});
   now.fit = new FitAddon.FitAddon(); term.loadAddon(now.fit);

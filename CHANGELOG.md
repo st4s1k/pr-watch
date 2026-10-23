@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Long texts from GitHub and Jira read fast
+
+- **Fixed** A very long comment, PR text or Jira ticket no longer slows the dashboard or the ticket reader. The
+  text checks that read them now take one pass. Nothing else changes for you.
+
 ### A ticket's session opens its PR ready, and PR Watch marks a draft ready itself
 - **Fixed** A ticket's PR no longer waits as a draft for you to mark it ready. PR Watch's Build message now says
   "never `--draft`", and so does the `pr-implement` skill. A draft of its session's is marked ready at the next

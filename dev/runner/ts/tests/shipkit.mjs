@@ -117,6 +117,11 @@ export function shipKit() {
       w.queued.push([version, failed])
       return w.fresh ?? failed.length
     },
+    red1: null,                                      // the last red check ({ sha, failed, at }), kept by markRed
+    lastRed: () => w.red1,
+    markRed: (sha, failed) => {
+      w.red1 = { sha, failed, at: w.now }
+    },
     cut: (version, sha) => {
       step(`cut ${version} at ${sha}`)
       return w.cuts.shift() ?? true

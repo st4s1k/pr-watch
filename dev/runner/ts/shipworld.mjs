@@ -143,6 +143,17 @@ export function shipWorld(f, end = '') {
       return runInto(releaseLog(f.t, version), 'bin/release.sh', [version],   // (the tests job tests each release)
         { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${sha}` }) }).status === 0
     },
+    lastRed: () => {                                 // state/release-red.json: { sha, failed, at }
+      try {
+        return JSON.parse(readFileSync(join(f.t, 'state', 'release-red.json'), 'utf8'))
+      } catch {
+        return null
+      }
+    },
+    markRed: (sha, failed) => {
+      mkdirSync(join(f.t, 'state'), { recursive: true })
+      writeFileSync(join(f.t, 'state', 'release-red.json'), JSON.stringify({ sha, failed, at: Math.floor(Date.now() / 1000) }))
+    },
     keepFailed: (version) => keepFailed(releaseLog(f.t, version)),
     // the park
     subject: (sha) => out(f.repo, 'log', '-1', '--format=%s', sha),

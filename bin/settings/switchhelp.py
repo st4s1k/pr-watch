@@ -72,6 +72,9 @@ SWITCHES = (
      "A plan that is ready is built without your Build it, whatever its points, inside the working hours. A "
      "ticket you claimed waits for you.",
      "The row waits for your Build it."),
+    ("ticket_full", "My tickets' Fully automatic", False,
+     "The tickets PR Watch starts get Auto-fix and Auto-push on their PRs, and a fix session, from the first push.",
+     "Their PRs wait for you in My PRs. A ticket's own Flow switch wins over this one."),
 )
 
 

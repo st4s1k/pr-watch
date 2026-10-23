@@ -124,8 +124,10 @@ it makes the PR not ready, and asks the architect here which holds.
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first
-push. The dialog opens on the choice you made last; a ticket Plan starts by itself takes it. The row says *"· fully
-automatic"*, and the opened ticket's **Flow** switch changes it later, for the PRs it has open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
+push. The dialog opens on the **Fully automatic** switch of the flow below, and a ticket Plan starts by itself follows
+that switch. A pick unlike the switch, or the opened ticket's **Flow** switch, is the ticket's own: it stays when the
+switch changes. The row says *"· fully automatic"*, and the **Flow** switch changes it later, for the PRs it has
+open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
 it reads the ticket and the reference repos, checks the repo and plans one test per acceptance criterion. PR Watch
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
 component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. With several repos watched, then the one where
@@ -157,8 +159,8 @@ Before it pushes its PR, PR Watch asks Jira whether the
 ticket is still yours. Reassigned, Done or out of its sprint: the session stops, keeps its work, and its row says
 *"Stopped before the push: …"*.
 
-At the top of the tab, under its first line, is the flow: **Plan** and **Build**, each a switch, then *"then
-My PRs: Review, Fix, Push, Merge"*. Both are off by default; each runs only inside the working hours. A name's
+At the top of the tab, under its first line, is the flow: **Plan**, **Build** and **Fully automatic**, each a switch, then
+*"then My PRs: Review, Fix, Push, Merge"*. All three are off by default; each runs only inside the working hours. A name's
 hover says what its switch does.
 
 - **Plan** starts PR Watch's session by itself on each story, and each ticket that is no story, with a To Do ticket
@@ -170,6 +172,10 @@ hover says what its switch does.
   While Build takes a plan, its row has no Build it: *"Builds by itself · waiting since 20:31"*. After 10 minutes
   inside the working hours it turns amber, *"Builds by itself · waiting 12 min, longer than usual"*, and the Errors
   panel says which ticket waits and why. That record goes once the build starts.
+- **Fully automatic** is every ticket's default for what happens to its PRs: on, the PRs of the tickets PR Watch
+  starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Off, they wait for you in
+  My PRs. A ticket whose own choice you set (Start's dialog, or its card's **Flow** switch) keeps it. Turning the
+  switch changes the PRs of the tickets that follow it, not the others.
 
 At the check after the session's PR opens, when GitHub asked nobody to review (no code owners), PR Watch asks one
 recent reviewer of the repo, in turn ([Ask for reviewers](../configuration/automation/README.md#ask-for-reviewers)).

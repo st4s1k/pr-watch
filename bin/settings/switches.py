@@ -1,7 +1,7 @@
 """The switches the dashboard, the menu-bar panel and pr-watch-ctl.sh flip in config.json (prwatch.py set-auto-review,
 set-auto-rebase, set-auto-fix, set-auto-push, set-auto-merge, set-mine-review): Automatic review, everywhere or for
 one repo, and Auto-rebase, Auto-fix, Auto-push, Merge (bin/automerge/) and My PRs' Auto review (bin/minereview.py),
-everywhere only; My tickets' Plan and Build (set-ticket-plan, …: bin/tickets/flow.py), off by default. A repo's
+everywhere only; My tickets' Plan, Build and Fully automatic (set-ticket-plan, …: bin/tickets/flow.py), off by default. A repo's
 switch is on unless turned off there: on is not written."""
 from __future__ import annotations
 
@@ -32,14 +32,17 @@ SWITCHES = {"set-auto-review": ("auto_review.enabled", "Automatic review", repo_
             "set-ticket-plan": ("tickets.auto_plan", "My tickets' Plan", None,
                                 ": your sprints' To Do tickets nobody is on are planned, in the working hours"),
             "set-ticket-build": ("tickets.auto_build", "My tickets' Build", None,
-                                 ": every ready plan is built by itself, in the working hours")}
+                                 ": every ready plan is built by itself, in the working hours"),
+            "set-ticket-full": ("tickets.auto_full", "My tickets' Fully automatic", None,
+                                ": the tickets that follow it get Auto-fix and Auto-push on their PRs")}
 
 
 # the pages' switches by the names pr-watch-ctl.sh gives them ("auto-fix" of auto-fix-on), each as settings.log names
 # the switch a page flipped ("dashboard: Auto-fix switch")
 PAGE_NAMES = {"auto-review": "Automatic review", "notify": "Notifications", "auto-rebase": "Auto-rebase",
               "auto-fix": "Auto-fix", "auto-push": "Auto-push", "auto-merge": "Merge", "mine-review": "My PRs Auto review",
-              "ticket-plan": "My tickets' Plan", "ticket-build": "My tickets' Build"}
+              "ticket-plan": "My tickets' Plan", "ticket-build": "My tickets' Build",
+              "ticket-full": "My tickets' Fully automatic"}
 
 
 def put(raw: Dict[str, Any], key: str, value: Any) -> None:

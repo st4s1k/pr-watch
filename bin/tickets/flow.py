@@ -1,7 +1,8 @@
 """My tickets' flow: Plan and Build run by themselves, each while its switch is on (both off by default), in
 config.json's block "tickets". Plan (`auto_plan`): PR Watch plans each To Do ticket of your active sprints that nobody
 is on and nothing blocks (autoplan.py). Build (`auto_build`): every plan that is ready is built without your Build it,
-whatever its points (autobuild.py). `at_once`, 1 to 4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
+whatever its points (autobuild.py). Fully automatic (`auto_full`, off): every ticket's default for Auto-fix and
+Auto-push on the PRs of the tickets PR Watch starts; a ticket's own choice wins (automode.py). `at_once`, 1 to 4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
 only: it is automatic work. Jira moves (`jira_moves`, jiramoves.py): each point of a ticket's work and the Jira
 status it moves the ticket to, by itself or asked first (move.py). Testing statuses (`testing_statuses`, none by
 default): the names, split by commas, of statuses that count as testing besides those with "test" or "QA" in their
@@ -24,10 +25,10 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 BLOCK = "tickets"                                      # its block of config.json
 ASK = "ask_reviewers"                                  # Settings › Automation's Ask for reviewers
 FINISH = "finish_in_jira"                              # Settings › Automation's Finish in Jira
-DEFAULTS = {"auto_plan": False, "auto_build": False, "at_once": 1, "testing_statuses": "", ASK: True, FINISH: True}
-PLAN, BUILD = "auto_plan", "auto_build"   # its switches
+DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_full": False, "at_once": 1, "testing_statuses": "", ASK: True, FINISH: True}
+PLAN, BUILD, FULL = "auto_plan", "auto_build", "auto_full"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
-NAMES = {"plan": PLAN, "build": BUILD}   # the page's names of the switches, in the flow's order
+NAMES = {"plan": PLAN, "build": BUILD, "full": FULL}   # the page's names of the switches, in the flow's order
 # Settings › Tickets' number, checked as you type and by Save (bin/settings/ fields.py's rules)
 RULES = {f"{BLOCK}.at_once": {"least": AT_ONCE[0], "most": AT_ONCE[1],
                               "rule": f"a whole number from {AT_ONCE[0]} to {AT_ONCE[1]}"}}
@@ -47,7 +48,7 @@ def block(config: dict) -> dict:
 
 
 def on(config: dict, switch: str) -> bool:
-    """One of PLAN, BUILD: on only when config.json says so."""
+    """One of PLAN, BUILD, FULL: on only when config.json says so."""
     return block(config).get(switch) is True
 
 
@@ -63,7 +64,7 @@ def finishes(config: dict) -> bool:
 
 
 def switches(config: dict) -> dict:
-    """{"plan", "build"}: each switch on or off, as the tab's flow draws them."""
+    """{"plan", "build", "full"}: each switch on or off, as the tab's flow draws them."""
     return {name: on(config, switch) for name, switch in NAMES.items()}
 
 

@@ -86,7 +86,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     kept = read.opened(host, config, state_dir) if fresh else read.kept(state_dir)
     if kept.get("site") != read.site_of(config):
         kept = {}                                         # another site's read: none of yours
-    mode = automode.last(state_dir)                       # Start's dialog opens on the last choice
+    mode = flow.on(config, flow.FULL)                     # Start's dialog opens on the switch
     asked = questions.listed(state_dir, host.clock(), read.site_of(config))   # Questions for others, at its top
     if not login:
         return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config), startFull=mode,
@@ -95,7 +95,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     versions = door.versions(state_dir)                   # after the sweep: it moves the sessions that ended
     found = who.facts(state_dir, on(config))
     shown = own.lines(state_dir, found, acts.prompted, acts.dialog,
-                      buildwait.taken(config, state_dir, kept), host.clock(), acts.live)
+                      buildwait.taken(config, state_dir, kept), host.clock(), acts.live, full=mode)
     mine = {**autoplan.queued(config, state_dir, kept, found), **shown}
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
@@ -139,11 +139,8 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
 
 
 def _start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, full: object) -> tuple:
-    """Start with the dialog's choice ("full": true or false; none: the last one, automode.py), remembered first."""
-    chosen = full if isinstance(full, bool) else None
-    if chosen is not None:
-        automode.remember(state_dir, chosen)
-    return storystart.start(host, state_dir, on, acts, key, full=chosen)
+    """Start with the dialog's choice ("full": true or false; none: the record's own, else the switch, automode.py)."""
+    return storystart.start(host, state_dir, on, acts, key, full=full if isinstance(full, bool) else None)
 
 
 def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
@@ -235,10 +232,10 @@ def builds_by_itself(config: dict, story: str | None) -> bool:
     return bool(story) and flow.on(config, flow.BUILD) and bool(start_record(config["state_dir"], story).get("session"))
 
 
-# True while PR Watch's own session holds the story and Start's dialog chose Fully automatic (automode.py): its PRs get
+# True while PR Watch's own session holds the story and it is Fully automatic, its own choice or the switch (automode.py): its PRs get
 # a fix session at once (bin/fixsession.py), with Auto-fix and Auto-push on at first sight
 fully_automatic = automode.fully_automatic
-adopt_prs = automode.adopt_prs                         # (state_dir, repo, {PR number: its ticket keys}) -> the
+adopt_prs = automode.adopt_prs                         # (config, repo, {PR number: its ticket keys}) -> the
                                                        # "<repo>#<PR>" of those whose story is fully automatic
 
 
@@ -433,6 +430,7 @@ def register(host: Host) -> None:
     """Its block of config.json, "tickets" (My tickets' flow: flow.DEFAULTS). Reads Jira after each check of the
     watcher, logged in, in a process of its own (read.at_check()); then, at the first check after a read that worked,
     looks for the branches on origin that name its tickets."""
+    automode.register(host)
     host.on("settings", lambda: {flow.BLOCK: dict(flow.DEFAULTS, jira_moves=jiramoves.DEFAULT)})
     host.on("check", lambda config, state_dir, at: read.at_check(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))

@@ -136,8 +136,8 @@ const TOUR = (() => {
       {at: "#activityBtn", title: "Activity.", text: "Everything PR Watch did under your name, newest first."},
       {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started. A rogue one is red; End it closes it."},
       {at: "#errorsBtn", title: "Errors.", text: "Every problem PR Watch ran into, once each, with what to do."},
-      {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan and Build run by themselves while on. With Build on, Build it hides.",
-        example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true}),
+      {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan and Build run by themselves while on; Fully automatic fixes and pushes their PRs.",
+        example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true, build: true, full: true}),
           put: el => $("prs").prepend(el)}},                // above the bands, as the tab draws it
       {at: "#prs .tknew", title: "New ticket.", text: "Paste anything; its chat drafts a Jira ticket. Created only when you press.",
         example: {say: "the New ticket button on My tickets.", in: "#prs", put: el => $("prs").prepend(el),

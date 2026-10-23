@@ -85,9 +85,9 @@ class Routes(unittest.TestCase):
         self.assertEqual(self.table["POST", api.AUTO]({"key": "API-1", "on": True}, state)[0], 200)
         self.assertTrue(starts.kept(state)["API-1"]["full"])
         self.assertEqual(self.acts.automatic_calls, [(["api#5", "api#6"], True)], "its open PRs, switched on")
-        self.assertTrue(api.fully_automatic(state, "API-1"))
+        self.assertTrue(api.fully_automatic(kit.config(), "API-1"))
         self.assertEqual(self.table["POST", api.AUTO]({"key": "API-1", "on": False}, state)[0], 200)
-        self.assertFalse(api.fully_automatic(state, "API-1"))
+        self.assertFalse(api.fully_automatic(kit.config(), "API-1"))
         status, got = self.table["POST", api.AUTO]({"key": "API-9", "on": True}, state)
         self.assertEqual((status, got["message"]), (409, "no PR Watch session on API-9"))
 
@@ -105,12 +105,12 @@ class Routes(unittest.TestCase):
         kit = self.kit()
         files.write_json(starts.path(kit.state_dir), {"API-1": {"key": "API-12", "after": "API-11", "repo": "api",
                                                                  "state": "started", "session": "s", "full": True}})
-        self.assertEqual(api.adopt_prs(kit.state_dir, "api", {5: {"API-11"}, 6: {"API-99"}}), {"api#5"})
+        self.assertEqual(api.adopt_prs(kit.config(), "api", {5: {"API-11"}, 6: {"API-99"}}), {"api#5"})
 
-    def test_start_asks_the_dialogs_choice_and_the_tab_offers_the_last_one(self):
+    def test_the_dialog_opens_on_the_switch(self):
         kit = self.kit()
-        self.assertFalse(self.table["GET", api.TICKETS]({}, kit.state_dir)[1]["startFull"], "none chosen yet")
-        self.table["POST", api.START]({"key": "API-1", "full": True}, kit.state_dir)
+        self.assertFalse(self.table["GET", api.TICKETS]({}, kit.state_dir)[1]["startFull"], "the switch is off")
+        kit.settings_now["tickets"] = {"auto_full": True}
         self.assertTrue(self.table["GET", api.TICKETS]({}, kit.state_dir)[1]["startFull"], "the dialog opens on it")
 
     def test_no_login_asks_nothing(self):

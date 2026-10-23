@@ -29,8 +29,8 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import boot, clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (automode, branches, clonefiles, pick, read, repoclues, search, situation, starts, storywork, view, who,  # noqa: E402
-                     work)
+from tickets import (automode, branches, clonefiles, flow, pick, read, repoclues, search, situation, starts,  # noqa: E402
+                     storywork, view, who, work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -160,7 +160,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     """Start (or Resume) on ticket `key`: (200, {"ok": True}) once its start is kept and launched, else (4xx,
     {"ok": False, "message": why, in the row's words}). auto: "plan" when My tickets' flow starts it by itself (a key
     of STARTED; its record keeps it, for the session's first prompt), "" for your Start. full: the dialog's Fully
-    automatic (automode.py); None keeps the record's, else takes the last choice."""
+    automatic pick (automode.py); None keeps the record's own choice, else the ticket follows the switch."""
     config, now = config_of(host, state_dir), host.clock()
     row, rows = row_of(state_dir, key)
     if not read.signed(host, config) or not row:
@@ -202,7 +202,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
               "at": now.strftime(clock.STAMP), **sprint_of(row), **told, **story_prs, **after,
               **({"waiting": waiting} if waiting else {}), **({"byPlan": planned} if planned else {}),
               **({"auto": mark} if mark else {}),
-              "full": full if full is not None else held.get("full", automode.last(state_dir))}
+              **automode.kept_choice(full, held, flow.on(config, flow.FULL))}
     if not starts.claim(state_dir, story, record):
         return 409, no(f"PR Watch's session is on {story} already")
     os.makedirs(work.folder(state_dir, key), exist_ok=True)

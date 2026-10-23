@@ -212,7 +212,7 @@ class Parts(unittest.TestCase):
                                                               "needs": "Also needs: a PR in platform: yours"})
 
     def test_its_prs_part_carries_the_fully_automatic_switch_and_what_it_means(self):
-        words = "From the dialog at Start. Off: its PRs wait for you in My PRs."
+        words = "Follows the switch at the top of My tickets until you set it here."
         self.assertEqual(of()["prs"], {"full": False, "line": words})
         self.assertEqual(of(dict(STARTED, full=True))["prs"], {"full": True, "line": words})
 
@@ -243,6 +243,17 @@ class TheRowsCard(unittest.TestCase):
         got = own.lines(state, {}, live=lambda state_dir, record: said)
         self.assertEqual(got["ABC-11"]["live"], said)
         self.assertNotIn("live", got["ABC-12"], "a ticket that waits has no session of its own yet")
+
+    def test_a_ticket_with_no_choice_of_its_own_follows_the_switch_in_its_row_and_card(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-card-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11"),
+                                              "ABC-2": dict(STARTED, key="ABC-21", full=False)})
+        on, off = own.lines(state, {}, full=True), own.lines(state, {}, full=False)
+        self.assertEqual([on["ABC-11"]["card"]["prs"]["full"], on["ABC-21"]["card"]["prs"]["full"],
+                          off["ABC-11"]["card"]["prs"]["full"]], [True, False, False])
+        self.assertTrue(on["ABC-11"]["text"].endswith("fully automatic."), on["ABC-11"]["text"])
+        self.assertFalse(on["ABC-21"]["text"].endswith("fully automatic."))
 
     def test_lines_give_each_held_ticket_its_card_and_the_row_carries_it_a_waiting_one_none(self):
         state = tempfile.mkdtemp(prefix="pr-watch-card-")

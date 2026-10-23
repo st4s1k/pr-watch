@@ -35,6 +35,7 @@ const tourSettingsChapter = (() => {
     ...section("automation", "Automation.", "Each step PR Watch takes by itself. Turn one off to do it by hand.", [
       [field("tickets.auto_plan"), "Plan by itself.", "Your To Do tickets get a session that writes a plan."],
       [field("tickets.auto_build"), "Build by itself.", "A ready plan is built, with a test per criterion and a PR."],
+      [field("tickets.auto_full"), "Fully automatic.", "PRs of started tickets get Auto-fix and Auto-push at once."],
       [field("tickets.ask_reviewers"), "Ask for reviewers.", "A ready PR nobody was asked on gets one recent reviewer, in turn."],
       [field("tickets.finish_in_jira"), "Finish in Jira.", "After a merge, the session writes the QA note."],
       [field("auto_review.mine.on"), "Private review.", "Each new PR and push of yours gets a private review."],

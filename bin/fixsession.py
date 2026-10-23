@@ -44,8 +44,8 @@ BEGUN = "start"                                        # in a push's sha place: 
 
 def automatic(config, story):
     """True while the story's PRs each get a fix session of their own: it builds by itself (tickets.builds_by_itself())
-    or Start's dialog chose Fully automatic (tickets.fully_automatic())."""
-    return tickets.builds_by_itself(config, story) or tickets.fully_automatic(config["state_dir"], story)
+    or it is Fully automatic (tickets.fully_automatic())."""
+    return tickets.builds_by_itself(config, story) or tickets.fully_automatic(config, story)
 
 
 def name(key, number):

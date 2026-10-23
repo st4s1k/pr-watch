@@ -60,14 +60,19 @@ class Settings(unittest.TestCase):
         kit = Kit()
         self.addCleanup(kit.close)
         api.register(kit)
-        self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "at_once": 1,
+        self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_full": False,
+                                                 "at_once": 1,
                                                  "testing_statuses": "", "ask_reviewers": True,
                                                  "finish_in_jira": True, "jira_moves": jiramoves.DEFAULT})
 
-    def test_the_stepper_reads_its_two_switches_and_settings_checks_its_two_numbers(self):
-        self.assertEqual(flow.switches({}), {"plan": False, "build": False}, "all off by default")
+    def test_fully_automatic_is_off_by_default(self):
+        self.assertIs(flow.switches({})["full"], False)
+        self.assertIs(flow.switches({"tickets": {"auto_full": True}})["full"], True)
+
+    def test_the_stepper_reads_its_three_switches_and_settings_checks_its_two_numbers(self):
+        self.assertEqual(flow.switches({}), {"plan": False, "build": False, "full": False}, "all off by default")
         self.assertEqual(flow.switches({"tickets": {"auto_plan": True, "auto_ready": True, "auto_build": "yes"}}),
-                         {"plan": True, "build": False}, "an old config's auto_ready is read as nothing")
+                         {"plan": True, "build": False, "full": False}, "an old config's auto_ready is read as nothing")
         self.assertEqual(api.RULES, {"tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}})
 
     def test_a_place_in_a_queue(self):
@@ -284,11 +289,11 @@ class Follow(Setup):
         kit = self.kit([inside("ABC-8")], repos=REPOS[:1])
         kit.settings_now["tickets"] = {"auto_plan": True, "auto_build": True}
         self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
-                         {"plan": True, "build": True})
+                         {"plan": True, "build": True, "full": False})
         kit.jira.signed = None
         kit.settings_now["tickets"] = {}
         self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
-                         {"plan": False, "build": False})
+                         {"plan": False, "build": False, "full": False})
 
     def test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step(self):
         kit = self.kit([inside("ABC-8")], repos=REPOS[:1])

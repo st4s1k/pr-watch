@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's Stages map shows every subtask key in a calm colour
+
+- **Changed** In a story's Stages map, the subtask keys under the boxes are now grey, not amber. The amber meant "now, waits" in the legend.
+- **Fixed** The keys under the lowest box, such as a done subtask under Done, were cut off. The picture now has room for every key.
+- **Fixed** The subtask list follows the legend. A done subtask has ✓, a started one an amber dot, and one not started a ring.
+
 ## v1.253.5 · 2026-10-23
 
 ### A Stages map that starts late says so

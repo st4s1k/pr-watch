@@ -23,6 +23,7 @@
   .smap svg .b.mb-now.merged rect { fill: color-mix(in srgb, var(--green) 18%, transparent); stroke: var(--green); }
   .smap svg .sm-badge { font: 600 var(--size-tiny) "Noto Sans", system-ui, sans-serif; fill: var(--green); }
   .smap svg .sm-nowtag { font: 700 var(--size-tiny) "Noto Sans", system-ui, sans-serif; fill: var(--amber); }
+  .smap svg .sm-subkey { font: 600 var(--size-tiny) "Noto Sans", system-ui, sans-serif; fill: var(--muted); }
   .smap svg .b.mb-now.run .sm-nowtag { fill: var(--blue); }
   .smap svg .b.mb-now.merged .sm-nowtag { fill: var(--green); }
   .smap svg .b[data-state] { cursor: default; }

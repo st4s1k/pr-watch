@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: The check interval dropdown holds only the value; "between checks" sits beside it.
-Next bug: Every PR Watch session's Stop hook runs again
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,15 +43,7 @@ Next bug: Every PR Watch session's Stop hook runs again
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Every PR Watch session's Stop hook runs again: bin/nowhook.py is executable with a python3 first line.** *(S · bug)*
-   Seen 2026-10-23 13:02 in API-4822 · Implementing: "Stop hook error: Failed with non-blocking status code: /bin/sh: /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/nowhook.py: Permission denied".
-   Cause: the move-outs commit ee0e6708 (01:55 today, in v1.244.2 on) turned bin/nowhook.py into a shim for bin/devsession/nowhook.py and changed its mode 100755 => 100644, with no `#!` line (it starts with its docstring). The Stop hook runs the path itself, and bin/guard/api.py:23 NOW_HOOK still names bin/nowhook.py, so every session's Stop hook fails since then, the new ones too, and a session's now line gets no Stop-time update.
-   Fix: bin/nowhook.py gets `#!/usr/bin/env python3` as its first line and mode 100755 (git update-index --chmod=+x); the docstring stays under it. NOW_HOOK keeps the old path: running sessions' launch settings name it.
-   Test first, seen failing: a test that every path a hook command names (HOOK, NOW_HOOK in bin/guard/api.py) is executable in git (mode 100755) and starts with `#!`.
-   No visible change; no docs page.
-   Confirmed: found by the dev session from the maintainer's screenshot, 2026-10-23.
-   Queued: 2026-10-23 13:22
-2. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
+1. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
    Seen 2026-10-23 in API-4822 · Implementing: its instructions.md says "Jira is written by pr-watch only. A guard refuses those commands", while pr-implement (skills/pr-implement/SKILL.md:23, :38) says "in Jira only a comment or a move on your tickets", and the guard's grant lists the session's own keys. The session stopped and asked which rule wins before posting its story's status comment with Finish in Jira on.
    Cause: bin/tickets/extraprompt.py:31, the header written into every ticket's instructions.md, still has the old limit.
    Fix: that line says what the guard allows: "in Jira, only a comment or a move on your own tickets". bin/tickets/tests/test_instructions.py:195 checks the new words (test first, seen failing).
@@ -59,7 +51,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: found by the dev session from the API-4822 session's question, 2026-10-23 (DECISIONS "Your instructions": the guard's limits stand above them; pr-implement's Jira line is the guard's).
    Queued: 2026-10-23 13:44
 
-3. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
+2. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0 (a screenshot of My PRs: a no-PR ticket's card above a one-PR ticket's card): why two card styles? Its steps sit in a darker rounded box; the PR card's Built to Merge steps sit on the card's own surface.
    Cause: part 1 of "A My PRs card is calmer" took the box off the PR card's step bar (dashboard/ui/minestrip/minestrip.css) but not off the ticket card's rail: dashboard/ui/groupcard/groupcard.css:26-27, `.tgrail { … padding: 16px 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent) }`. The rule it misses, settled 2026-10-22 in the ticket card round (specs/card-redesign.md round 8; WORK.md's item, "Also settled"): one rounded surface, no inner box; the step bar has no darker rounded box inside the card, set apart by spacing only.
    Fix, tokens only: `.tgrail` loses its background and corners; `margin: var(--space-m) 22px 0; padding: var(--space-s) 0` (22 px is the card's own side today). Nothing else on the card changes.
@@ -71,7 +63,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: settled by the maintainer, 2026-10-22 (round 8, "no inner box"); seen again 2026-10-23 on the screenshot.
    Also (the maintainer, 2026-10-23: "allow folding but default unfolded"; DECISIONS "My PRs groups PRs by ticket", Then 2026-10-23): the no-PR ticket card folds like a PR card: a chevron on its title row at the PR card's x; open by default; folded it shows its title row and its state sentence ("Nothing for you now: ..."). The chevron stays at its x and y open and closed.
    Queued: 2026-10-23 13:44
-4. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
+3. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
    Seen by the maintainer, 2026-10-23, v1.246.0 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/161.png and 162.png): hovering the "?" after a ticket card's Flow · Fully automatic switch shows an empty white tip, and the browser's own tooltip "Follows the switch at the top of My tickets until you set it here." under it.
    Cause: dashboard/ui/ticketcard/ticketcard.js:52 builds its own `<span class="swhelp" ... title=${prs.line}>?</span>`. The shared help (dashboard/ui/switchhelp/switchhelp.js:15, :45) catches every `.swhelp` and shows the words of its `data-help` id, which this span has none of: an empty tip; its `title` adds the browser's tooltip.
    Fix: the card draws `switchHelp.Circle` with a help id (e.g. "ticket_full") whose words are card.py's PRS_LINE, kept in bin/settings/switchhelp.py with the other switches' words; no `title` on it. Any other hand-built `.swhelp` (grep dashboard/ for `class="swhelp"`) goes the same way.
@@ -79,7 +71,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No docs change; no new picture.
    Confirmed: the maintainer, 2026-10-23: "tooltip is empty but also has a browser tooltip".
    Queued: 2026-10-23 14:04
-5. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
+4. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0, after opening it: "what is this and how do I exit it" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/164.png).
    Cause: dashboard/ui/questions/questions.js:78-88: the "Add a decision" button sets open, and only a kept decision sets it back (:88); the form has no way out but a reload.
    Fix: a quiet "Cancel" link left of "Keep the decision" and Esc in any of its fields close it, back to the "Add a decision" button, nothing kept; what was typed is dropped. Its first line also says what it is for in plain words: "A decision made outside Jira (a Slack thread, a call): the story's PR reviews read it."
@@ -87,7 +79,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Docs: docs/using/README.md, where "Add a decision" is named, says Cancel closes it. No new picture.
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 14:04
-6. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
+5. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
    The maintainer, 2026-10-23, v1.247.6: "the animation as I understand it is on top of text, but it is misaligned" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/168.png: "Reading the code" over the stage bars, "Next check" and "Queue" under it; the light copy "Readin t" shows about 4 px above and left of the words).
    57dd4db6 (v1.247.0, "its light sweep sits on the words, not above them") was meant to fix this; on v1.247.6 it still shows. Cause not confirmed: dashboard/ui/reviewrail/reviewrail.css:15-28 (.sweep window, its ::before copy, the two keyframes) and stepsweep.js are where to look.
    Fix: find the cause by measuring in the real page with headless Chrome ($CHROME): the copy's text box against the words' text box, at a few moments of the animation, on both surfaces that draw it (.lockbox and .minerail). Make them match, the smallest change. Name the cause in the commit.

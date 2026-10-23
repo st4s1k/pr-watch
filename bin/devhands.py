@@ -260,6 +260,7 @@ class Hands:
         who = ["--resume", session] if resume else ["--session-id", session, "--name", name]
         command, settings = firstprompt.command(config, session, claude, text), guard.settings(limits, config["state_dir"])
         settings = with_status(settings, status) if status else settings
+        background.trust(config, where)                   # a resume in a folder Claude Code never saw would ask
         if tmux.server_of(window):                        # last: the window a check looks at is gone for no longer
             tmux.kill(window)
         ownmodes.keep(config["state_dir"], session, rules)

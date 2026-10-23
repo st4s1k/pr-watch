@@ -214,6 +214,17 @@ class DevStart(Setup):
         gone = devstart.card(self.config, "api", 199, review, {"state": "ended"}, ["f1"])
         self.assertEqual(gone["state"], "ended", "its window is gone: nothing to keep")
 
+    def test_a_fix_session_that_ended_says_so_even_while_its_window_is_up_at_a_prompt(self):
+        """2026-10-23, #121: the window stood at "Do you trust this folder?", the session had ended, the card kept
+        "is fixing"."""
+        self.due()
+        devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
+        kept = devstart.read(self.config)[TIE]
+        review = selfreview.read(self.config, "api", 199)
+        own = devstart.card(self.config, "api", 199, review, {"state": "ended", "ended": {"name": kept["name"], "at": "x"}},
+                            ["f1"])
+        self.assertEqual(own["state"], "ended")
+
     def test_its_first_prompt_has_it_follow_pr_watchs_own_fix_skill_never_your_own(self):
         self.due()
         hands = FakeHands()
@@ -532,7 +543,10 @@ class Guard(unittest.TestCase):
         if state is None:
             state = tempfile.mkdtemp()
             self.addCleanup(shutil.rmtree, state, True)
+        self.claude_home = tempfile.mkdtemp()           # where the launch marks its folder trusted (.claude.json)
+        self.addCleanup(shutil.rmtree, self.claude_home, True)
         with mock.patch.object(tmux, "server_of", return_value=None), \
+                mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.claude_home}), \
                 mock.patch.object(tools, "find", return_value="/bin/claude"), \
                 mock.patch.object(background, "pane_path", return_value="/bin"), \
                 mock.patch.object(devhands, "auth", return_value={}), \
@@ -541,6 +555,12 @@ class Guard(unittest.TestCase):
                                     self.WHERE, "s1", "ABC-120 · Auto-fix", text,
                                     devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags, rules, system, resume)
         return list(run.call_args.args)
+
+    def test_a_launch_marks_its_folder_trusted_so_a_resume_never_stops_at_the_trust_question(self):
+        self.launched(resume=True)
+        with open(os.path.join(self.claude_home, ".claude.json")) as found:
+            data = json.load(found)
+        self.assertTrue(data["projects"][os.path.realpath(self.WHERE)]["hasTrustDialogAccepted"])
 
     def test_a_launch_that_resumes_goes_on_in_the_same_conversation_on_the_new_flags(self):
         """Build it on a ticket whose building row names another model (the maintainer, 2026-10-15): the window starts

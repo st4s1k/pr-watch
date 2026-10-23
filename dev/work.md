@@ -1269,3 +1269,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   check (commit, how many tests failed, time) in state/release-red.json. A second release try on the same commit now
   says "release waits: <sha7> already red at HH:MM, N tests to fix" and skips the suite; a new commit runs the check as
   before. Live at the runners' restart.
+- **A Queue or Bugs item is released as soon as it is pushed; tests do not decide the release** *(S · behaviour)*
+  c201247: A Queue or Bugs push is now released at once, with no suite before the cut (queue.log: "released vX.Y.Z"
+  under "pushed"). A tests-runner push only pushes and goes out with the next release or the watchdog's cut. The release
+  check, its red marker and its "release waits" lines are gone. The board's In flight shows "with the next release" and
+  no time for a tests-runner item (board 1.59.2, reloads by itself); the runners take the rest at their restart. Not
+  done: the ship lock's note naming the replayed sha.

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the state map's missing way back to In review
+- **Fixed** A PR that waited for GitHub, was staged or needed your call could not go back to In review. That
+  happens when a new head comes in. The state map now has those rows, so the move is no longer logged as refused.
+
 ## v1.251.0 · 2026-10-23
 
 ### Ask › on a My PRs card quotes the row in the ticket's chat

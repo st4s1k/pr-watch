@@ -20,6 +20,10 @@ class Moves(unittest.TestCase):
         for frm, to in [("Fixing", "Pushing"), ("Pushing", "Staged"), ("Fixing", "In review")]:
             self.assertIsNotNone(statemachine.allowed(PR, frm, to, "check"), f"{frm} to {to}")
 
+    def test_a_check_sees_a_new_head_send_an_open_state_back_to_in_review(self):
+        for frm in ("Waits for GitHub", "Staged", "Your call"):
+            self.assertIsNotNone(statemachine.allowed(PR, frm, "In review", "check"), f"{frm} to In review")
+
     def test_the_quick_moves_are_drawn(self):
         drawn = {(frm, to) for frm, to, _ in statemachine.moves(PR)}
         self.assertLessEqual({("Fixing", "Pushing"), ("Pushing", "Staged"), ("Fixing", "In review")}, drawn)

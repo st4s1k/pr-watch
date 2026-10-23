@@ -40,6 +40,8 @@ PR = Table(
      Row(("Staged",), "Pushing", words="push word"),
      Row(("Pushing",), "In review", words="review reads it"),
      Row(("In review",), "Waits for GitHub", words="nothing open"),
+     Row(("Waits for GitHub",), "In review", words="a new head to read"),
+     Row(("Staged", "Your call"), "In review"),
      Row(OPEN, "Held"),
      *_back("Held", ""),
      Row(OPEN, "Behind main", words="main moved"),

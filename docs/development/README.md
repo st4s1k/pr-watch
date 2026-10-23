@@ -152,7 +152,8 @@ docs/development/make-screenshots.sh --version v1.2.0     # the others, each int
 
 `bin/build-app.sh` builds the app (`app/*.swift`: `main.swift` starts it, `PRWatch.swift` is the app,
 `Stream.swift` the server's event stream for the menu-bar icon, `Summary.swift` what that icon shows) and the DMG into
-`dist/` and prints the SHA-256.
+`dist/` and prints the SHA-256. It also builds `bin/prw` with cargo: no cargo stops it (`dev/setup.sh rust`
+installs it). A release needs swiftc.
 
 Each release gets its DMG twice over:
 

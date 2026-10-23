@@ -16,7 +16,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
 
 **Review**
 - Reviews teammates' PRs with Claude Code in your working hours, each step shown live.
-- Holds the merge while it reviews, then leaves plain comments and a verdict.
+- Holds the merge while it reviews, then leaves plain comments; a verdict only where a rule says full.
 
 **My PRs**
 - Reviews your PRs in private first. That review never reaches GitHub.

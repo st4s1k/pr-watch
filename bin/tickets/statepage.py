@@ -67,8 +67,8 @@ def page() -> str:
         "## Who owns each state", "", *_owners(), "",
         "## Sessions", "",
         "This is the plan. Today a ticket's session is named `ABC-11 · Implementing` and a PR's fix session "
-        "`ABC-11 · Fixing #201`. The conflict and check sessions come in a later step. Nothing else starts a Claude "
-        "session. The app's own code does the rest.", "",
+        "`ABC-11 · Fixing #201`. The conflict and failing-check passes start their own Claude "
+        "sessions. Nothing else starts one. The app's own code does the rest.", "",
         "| # | Session | Name | Owns | Starts when | Ends when |", "|---|---|---|---|---|---|",
         *[f"| {number} | {job} | {name} | {owns} | {starts} | {ends} |"
           for number, (job, name, owns, starts, ends) in enumerate(SESSIONS, 1)], "", NAMES, "",

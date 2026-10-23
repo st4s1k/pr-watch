@@ -1,6 +1,6 @@
 # Settings → Reviews
 
-What a review may do, its limits, and how much of your Claude plan it may use. The switches that start a review are in [Automation](../automation/README.md). Back to
+What a review may do, its limits, and the model per kind; plan use is in Settings › Usage. The switches that start a review are in [Automation](../automation/README.md). Back to
 [Configuration](../README.md) or the [README](../../../README.md). How reviews run:
 [Reviews with Claude Code](../../reviews/README.md).
 

@@ -62,7 +62,7 @@ for each new event whether a coding-agent session should start a review pass ("a
 you ("notify only (<reason>)"): off, repo off, outside the working hours, over max_lines, or max_per_day
 reached. The "auto" decisions are counted per local day in <state_dir>/review-count.json.
 
-The working hours ("working_hours" {on, from, to}, local time, 08:00-19:00 by default; a config from before reads
+The working hours ("working_hours" {on, from, to}, local time, off by default (always working), 08:00-19:00 once on; a config from before reads
 auto_review.hours, and Save moves it) are optional: off (a new install's default; a config with hours but no "on"
 has them on) means always working, at any hour. On, they are the whole checker's: inside them the watcher checks every
 check_interval; outside every after_hours_interval (default 1 h; 0: none until the hours start), with no

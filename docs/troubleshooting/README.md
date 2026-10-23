@@ -28,7 +28,7 @@ GitHub and dismiss it, or restart the review.
 The watcher reads it at every start, `check_interval` too. A new `label` or `state_dir`, or Manual (`0`) switched on
 or off, needs **Save** in Settings, or `./install.sh`.
 
-**The banner says "GitHub unreachable" or a tab shows a red "!".**
+**The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a tab shows a red "!".**
 `gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay,
 greyed, "as of" the last good check.
 

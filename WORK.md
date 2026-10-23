@@ -119,7 +119,16 @@ the same rule (runner/groom.py).
 
 
 
-1. **The check interval dropdown holds only the value; "between checks" sits beside it.** *(S · polish)*
+1. **Start on a ticket of a future sprint moves it into the active sprint; its card says when Plan would take it.** *(S · behaviour)*
+   The maintainer, 2026-10-23: "why autoflow didn't start this ticket?" (API-4934, a Task in "Sportsbo Sprint 22", future, starts 2026-10-28; the active one is Sprint 21). Plan takes only To Do tickets of an active sprint (bin/tickets/autoplan.py:75), and the card said nothing. Then "ok" to the card saying why, and: "when I hit Start I want sprint to change in ticket to current". DECISIONS: "Start on a ticket of a future sprint moves it into the active sprint".
+   1. The card: a To Do ticket of a future sprint shows one muted line on its card in My tickets (dashboard/ui/ticketcard/): "Starts by itself when <sprint name> begins, <Mon D>." Nothing for a ticket of an active sprint.
+   2. Start: on such a ticket, PR Watch's own code first moves it into the active sprint of the same board (Jira Agile API: the board from its sprint, that board's active sprint, then POST /rest/agile/1.0/sprint/<id>/issue). A subtask: its story moves. No active sprint on that board: no move, the start goes on. Then the start goes on as today. Same place as the other Jira moves (bin/tickets/move.py), never a session.
+   3. A failed move: one line in Errors, tried again at the next check; the start is not held.
+   Test first, seen failing: unit tests for the move (future sprint → the call with the active sprint's id; subtask → its story's key; active sprint already → no call; no active sprint → no call) and for the card's line (component tests' way, no page test).
+   Docs: docs/using/ My tickets page: one sentence each for the line and the move. No new picture.
+   Confirmed: the maintainer, 2026-10-23.
+   Queued: 2026-10-23 15:06
+2. **The check interval dropdown holds only the value; "between checks" sits beside it.** *(S · polish)*
    The maintainer, 2026-10-23: the header's picker reads "1m between checks ⌄" inside the button. It becomes `[ 1m ⌄ ]  between checks`: the button holds only the value, and "between checks" is plain text next to it that never changes with the pick.
    - Where: dashboard/index.html renderPresets() (~945, `words` puts gapText() + CHEVRON in #everyBtn): the button gets the bare value ("1m", "30s", "2h", "manual", the menu's short() form, ui/pickmenu/pickmenu.js:7). Add a plain span after the button in .every (dashboard/ui/shell/shell.js:43), muted text, not clickable.
    - CSS index.html ~24-34: #everyBtn drops its fixed 180 px for a width that fits the widest value ("manual"), so the words beside it never jump; chevron stays at its right edge.
@@ -131,18 +140,6 @@ the same rule (runner/groom.py).
    - Docs: docs/using/header/README.md:60 ("The **1m between checks** in the header": say the button holds the value, the words sit beside it); re-shoot docs/using/header/header.png with docs/development/make-screenshots.sh. TOUR stops at #everyBtn (ui/tourchapters/tourchapters.js:124, ui/tourmenubar/tourmenubar.js:43) still fit: no change.
    Overlap: none queued (checked origin/main WORK.md, dev/inbox, dev/queue). Follows "The check interval reads '1m between checks'" (shipped).
    Confirmed: the maintainer, 2026-10-23: "yes".
-   Queued: 2026-10-23 12:14
-2. **Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.** *(S · polish)*
-   The maintainer, 2026-10-23, v1.245.0, Steampunk: the brass line under the header sits right on the repo tabs ("All team-repo orders trading ..."); they touch it and need room below it.
-   Where: the dashboard's header (dashboard/ui/shell/shell.js header()), Steampunk only.
-   Cause: dashboard/common.css:69 draws the line at the header's bottom edge (`header::after`, `bottom: 0`, no room taken), and the tabs start right at that edge. Ocean, the only other theme with an edge under the header, keeps 16 px under its band (dashboard/ui/shell/shell.css:47, `margin-bottom: 16px`); Steampunk got no such rule.
-   Fix: one rule for both themes: shell.css:47 becomes `:root:is([data-theme="ocean"], [data-theme="steampunk"]) body:not(.panel) header { margin-bottom: var(--space-l); }`, and dashboard/ui/tokens.css:18 adds `--space-l: 16px` to the spacing scale. Ocean stays as it is (the raw 16 px goes into the token); the line itself does not change.
-   Phone width (620 px and under): the same gap, nothing else moves (checked in a shot at 400 px).
-   Picture: before, after and Ocean today, shot 2026-10-23 at 1000 px with the maintainer's ten repo tabs (the tab bar on two rows).
-   No page test (page tests parked); the size guard (tests/test_architecture.py) is not touched, no raw size added.
-   Docs: docs/using/themes/themes.png, the Steampunk slice moves down 16 px: re-shoot with docs/development/make-theme-preview.sh. docs/using/header/ shows the default theme: no change.
-   Overlap: none in WORK.md Bugs or Queue, dev/inbox or dev/queue. dev/inbox/02-interval-value-only.item changes the same header row (the picker), not the line or the tabs: no fold-in.
-   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
    Queued: 2026-10-23 12:14
 3. **A My PRs card is calmer: one card per one-PR ticket, the steps under the title, and one "Not ready · N left before merge" fold that lists only what is not green.** *(L · feature)* Why: a colleague who saw the app for the first time said the PR cards feel crowded; the maintainer saw a wide unused left gutter (the ticket card's 96 px "PRs" column). Spec: dev/specs/card-redesign.md (every round the maintainer settled, the rows' table, the DECISIONS text). Pictures: dev/specs/card-redesign-now.png (today), dev/specs/card-redesign-accepted.png (build to it; CSS values in dev/mockups/card-redesign/a6.html), dev/specs/review-row-accepted-1100.png, -1100-open.png, -520.png and -520-open.png (the Review row, round 10), dev/specs/side-chat-accepted.png (the side chat, round 12). Where the spec's words and the picture differ, the words win: no step bar on a closed card, the fold's chevron amber, the Review row in place of A6's "Review, chat and plan", no "Chat, plan and settled" fold (round 12), no "· 1 partly" in the Review row's count, and "Ask ›" always shown, muted, in the opened Review (side-chat-accepted.png hides it at rest).
    Expected: closed, a card is its title row and one status line, "Not ready · 3 left before merge" ("Not ready" amber, the chevron amber: the one exception to blue folds) or "Ready to merge · all clear" in green with nothing to open. Opened: the title, one step bar (Built, Review, Fix, Push, Merge), the fold, then the Review row, then the bar (Auto-fix, Auto-push, Chat, Review now, ⋯). The Review row: "Review", the criteria count as the dropdown that opens the review ("AC 8 of 10 met · 1 out of scope ⌄"), "What it did ›" at the right (the steps panel, as today). The count says only met and out of scope, never partly or missed (each is already a row in the fold), and stays one line: at 520 px it fits; narrower, "What it did ›" moves into the opened review. Opened: the summary, then two lines per criterion (its words; the file name:line in blue and the test name, muted, cut at the line's end; the full path and test name on hover), its verdict at the right, then the out-of-scope and source lines, then "Settled · N" as its last closed fold (round 12). The fold lists only what is not green, one row each, who acts in one right column (a session's name is its menu: Switch to / Tell again / Stop telling / Start a new fix session; GitHub; a teammate; You), then one muted line naming the green points ("Review, comments, waits, questions, your call: clear"), then "2 optional checks failed · 7 passed" as a fold. Gone: the state sentence, the 8-row checklist, "Open · N that block", the named parts, the "PRs" column. Each thing once. A finding shows its severity by its shape; the tooltip says "Critical: the review found a real fault". A change handed with a finding shows only in its details: "Asked by <session>, with this fix: <text>"; one with no finding is its own row, "asked by <session>". A story with several subtask PRs stays grouped. My PRs only: other bands' cards, My tickets and the menu-bar panel stay.
@@ -185,7 +182,19 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-22: "by state", "two boxes", "B but adaptive, not hard set", "Map › on Quiet rows: yes"; the Comments-only Quiet state from dev/specs/review-states.md "Settled" 1 ("yes").
    Queued: 2026-10-22 14:32
 
-5. **My tickets: a sprint heading has room under it, and Map › sits right after On My PRs ›.** *(S · polish)*
+5. **Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.** *(S · polish)*
+   The maintainer, 2026-10-23, v1.245.0, Steampunk: the brass line under the header sits right on the repo tabs ("All team-repo orders trading ..."); they touch it and need room below it.
+   Where: the dashboard's header (dashboard/ui/shell/shell.js header()), Steampunk only.
+   Cause: dashboard/common.css:69 draws the line at the header's bottom edge (`header::after`, `bottom: 0`, no room taken), and the tabs start right at that edge. Ocean, the only other theme with an edge under the header, keeps 16 px under its band (dashboard/ui/shell/shell.css:47, `margin-bottom: 16px`); Steampunk got no such rule.
+   Fix: one rule for both themes: shell.css:47 becomes `:root:is([data-theme="ocean"], [data-theme="steampunk"]) body:not(.panel) header { margin-bottom: var(--space-l); }`, and dashboard/ui/tokens.css:18 adds `--space-l: 16px` to the spacing scale. Ocean stays as it is (the raw 16 px goes into the token); the line itself does not change.
+   Phone width (620 px and under): the same gap, nothing else moves (checked in a shot at 400 px).
+   Picture: before, after and Ocean today, shot 2026-10-23 at 1000 px with the maintainer's ten repo tabs (the tab bar on two rows).
+   No page test (page tests parked); the size guard (tests/test_architecture.py) is not touched, no raw size added.
+   Docs: docs/using/themes/themes.png, the Steampunk slice moves down 16 px: re-shoot with docs/development/make-theme-preview.sh. docs/using/header/ shows the default theme: no change.
+   Overlap: none in WORK.md Bugs or Queue, dev/inbox or dev/queue. dev/inbox/02-interval-value-only.item changes the same header row (the picker), not the line or the tabs: no fold-in.
+   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
+   Queued: 2026-10-23 12:14
+6. **My tickets: a sprint heading has room under it, and Map › sits right after On My PRs ›.** *(S · polish)*
    The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it; "On My PRs ›" at the left, "Map ›" alone at the far right of the same row).
    Where: My tickets, an opened ticket card (ui/ticketcard/), a story's Subtasks line (ui/ticketsubs/), a subtask's detail.
    Cause 1: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.
@@ -196,7 +205,7 @@ the same rule (runner/groom.py).
    Docs: docs/using/README.md:46 "**Map ›** at the top right" becomes "next to **On My PRs ›**, in a story's Subtasks line". my-tickets.png needs no new shot (its sample has no Map and no heading). Tour stop "Ticket map." (tourchapters.js:163) keeps working. DECISIONS: one line on the ticket map's decision: Map › sits right after On My PRs ›.
    Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
    Queued: 2026-10-23 12:14
-6. **My PRs keeps a gap under its last row, as at its sides, also when it is grouped by ticket.** *(S · polish)*
+7. **My PRs keeps a gap under its last row, as at its sides, also when it is grouped by ticket.** *(S · polish)*
    The maintainer, 2026-10-23, v1.246.0 (a screenshot: the last row, a one-PR ticket's card, folded and under the mouse; its hover wash ends 1 px above the bottom of My PRs, 6 px from its side): "missing padding here".
    Cause: dashboard/ui/minerow/minerow.css:15 gives the last row its 5 px only when it is a direct child of the band (`.band.mine > .minecard:last-child`). Grouped by ticket, every card sits in a `section.tgroup` (dashboard/ui/ticketgroups/ticketgroups.js:79 wraps a one-PR ticket's card too), so the rule never matches. The same at the end of a running ticket's card (ui/groupcard/): dashboard/ui/groupcard/groupcard.css:7 `.tgcard { margin: 6px var(--pad) 0 }` gives it 18 px at its sides and 0 under it when it is the band's last.
    Fix, tokens only: a new token in dashboard/ui/tokens.css, `--wash-in: 6px` ("a row's hover wash: in from its surface's sides, and under its last row"). dashboard/ui/rowhover/rowhover.css:12 and :20 `inset: 1px 6px` become `inset: 1px var(--wash-in)`. minerow.css:15 becomes `:is(.band.mine, .band.mine > .tgroup:last-child) > .minecard:last-child:not(.open) { margin-bottom: calc(var(--wash-in) - 1px); }` (the wash is 1 px in from the row). groupcard.css gets `.band.mine > .tgcard:last-child { margin-bottom: var(--pad); }`.
@@ -207,33 +216,13 @@ the same rule (runner/groom.py).
    Fits with: "My tickets: a sprint heading has room under it…" (My tickets' groups only, scoped to .band.tickets; no shared lines). "A My PRs card is calmer" parts 3 to 5 do not touch this spot.
    Confirmed: the maintainer, 2026-10-23: "missing padding here".
    Queued: 2026-10-23 13:40
-7. **An opened PR card has room above its title row, as at its sides.** *(S · polish)*
+8. **An opened PR card has room above its title row, as at its sides.** *(S · polish)*
    The maintainer, 2026-10-23, v1.246.0: "some padding inside the card on top would be nice" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/163.png: #121 opened, its title row and the "secrets / scanning failed" status sit close to the card's top edge).
    Fix: an opened card's surface keeps the same room above its title row as at its sides (a spacing token, e.g. var(--pad); no raw size), so the title row moves down inside the surface. A closed row keeps its height; the chevron keeps its x and y open and closed relative to the title.
    Find first: where part 1 of "A My PRs card is calmer" draws the opened card's surface (dashboard/ui/minerow/, minecard/, groupcard/).
    Fits with Queue item "My PRs keeps a gap under its last row…" (same files, its new --wash-in token): whichever builds second keeps both.
    No page test (page tests parked); no docs change.
    Confirmed: the maintainer, 2026-10-23.
-   Queued: 2026-10-23 14:16
-8. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
-   The maintainer, 2026-10-23: "can we have a special tint for stories that are not pure prs?"; on the first round "I don't like teal and the gradient is too short, light theme is almost invisible, also could be theme dependent colors"; then "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png (every theme; each cell a no-PR card open, the same folded, then a folded PR card).
-   Which cards: a ticket's own card, ui/groupcard/ (`.tgcard`: a ticket with no PR yet, or a story's card that groups its PRs). Never a PR card (ui/minecard/, a one-PR ticket's card too), never a plain group (`.tgroup` with no card), not My tickets' cards.
-   Today: dashboard/ui/groupcard/groupcard.css:7-8, `.tgcard { … background: color-mix(in srgb, var(--text) 4%, transparent) }`.
-   Fix, tokens only: a new token `--surface-ticket` in every colour block of dashboard/ui/tokens.css, built only from that theme's own tokens; `.tgcard` takes `background: var(--surface-ticket)`. Flat, no border, no shadow. The wash runs across the whole card: strongest at the top-left, a third of that at the right edge, over the plain --panel (the 4 % text lift goes). Each value is `linear-gradient(110deg, color-mix(in srgb, var(<first>) <n>%, var(--panel)), color-mix(in srgb, var(<second>) <m>%, var(--panel)))`, as drawn:
-   - Light (`:root`): --blue 14% → --blue 4.7%
-   - Dark (`:root[data-theme="dark"]` and Auto's dark copy, kept equal): --blue 12% → --blue 4%
-   - GitHub Light: --blue 9% → --focus 3%
-   - GitHub Dark: --blue 14% → --focus 4.7%
-   - Ocean Breeze: --blue 14% → --focus 4.7%
-   - Cosmic: --blue 16% → --merged 5.3%
-   - Steampunk: --blue 9% (its brass) → --amber 3%
-   - Spring: --hl 14% → --green 4.7%
-   - Spring Night: --focus 14% → --green 4.7%
-   Each strength is the strongest (up to 14 % light, 16 % dark) that keeps the card's title, text, muted text, links and owner words at 4.5:1 on the wash's strongest spot. The mockup's lowest: Light 5.09 (muted), Dark 4.61 (muted), GitHub Light 4.57 (link), GitHub Dark 4.57 (link), Ocean Breeze 4.83 (link), Cosmic 5.13 (muted), Steampunk 4.61 (link), Spring 4.81 (link), Spring Night 4.56 (muted).
-   Test first, seen failing (tests/test_pages.py's token tests, no browser): test_every_theme_has_every_token_and_both_darks_match fails until every block has --surface-ticket; a new check per theme: the first stop (its hue mixed into --panel at its %, mixed from the hexes) keeps --title, --text, --muted, --blue and the owner words (--blue 62 % into --text) at 4.5:1 or more.
-   Docs: docs/using/my-prs/README.md, "### A ticket in progress" (line 44): one sentence, "Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards."; retake docs/using/my-prs/my-prs-tickets.png. docs/using/themes/themes.png shows no ticket card: no retake. Tour: no new stop.
-   Fits with: Bugs "A ticket with no PR yet: its Read to PR steps sit on its card's surface…" (the same card: its .tgrail and its fold; whichever builds second keeps both, the steps then sit on the wash). Queue "My PRs keeps a gap under its last row…" and inbox "An opened PR card has room above its title row…" (other rules in the same files).
-   Confirmed: the maintainer, 2026-10-23, "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png, after "no teal", "the gradient is too short" and "theme dependent colors".
    Queued: 2026-10-23 14:16
 9. **A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.** *(M · bug, two parts)*
    Seen on v1.245.0, API-4664's card on My PRs (the maintainer's screenshot, 2026-10-23): "team-repo · No PR yet · fully automatic", "Nothing for you now: the delivery is done.", the step bar Read to PR all "done". The truth: its 6 PRs merged (#107 to #111, #113), none open; all 7 subtasks Closed in Jira, the story Ready to Test. Yet tickets/states.json keeps the story at step "pr" (v1) and its session "running", so the card stays on My PRs, and its three texts read three other things: the count reads the merge list (own.py:187-188, prstand.py:19-23, finish.merges() finish.py:42-46, empty here: API-4815 to API-4818 said `step done` on 2026-10-21, before the list shipped in v1.238.0), the sentence and the bar read the newest subtask's step in session.json (storywork.py:34-39: API-4818 "done"; card.py:104, :115, situation.py:15).
@@ -253,6 +242,27 @@ the same rule (runner/groom.py).
    Tests first, each seen failing: bin/tickets/tests/test_finish.py: a subtask with no step of its own whose PR opened before the story's last `step pr` is found merged; a "left" subtask whose PR merged gets an entry. bin/tickets/tests/test_states.py: a working ticket Done in the kept read is "left"; a story with every subtask Done and every entry merged or over is "done", its PR numbers kept. bin/tickets/tests/test_mergedend.py: that story's session ends, "delivered". bin/tickets/tests/test_own.py beside test_a_delivered_story_row_says_its_prs_merged (~305): with an empty merge list and the story "done" in states.json with 6 merged, the card says "6 PRs merged", "the delivery is done", all steps done.
    Docs: docs/using/my-prs/README.md:38-41 (when a story leaves My PRs), docs/how-it-works/ticket-states/ (the new row: the diagram test fails until it has its arrow).
    Queued: 2026-10-23 12:57
+
+10. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
+    The maintainer, 2026-10-23: "can we have a special tint for stories that are not pure prs?"; on the first round "I don't like teal and the gradient is too short, light theme is almost invisible, also could be theme dependent colors"; then "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png (every theme; each cell a no-PR card open, the same folded, then a folded PR card).
+    Which cards: a ticket's own card, ui/groupcard/ (`.tgcard`: a ticket with no PR yet, or a story's card that groups its PRs). Never a PR card (ui/minecard/, a one-PR ticket's card too), never a plain group (`.tgroup` with no card), not My tickets' cards.
+    Today: dashboard/ui/groupcard/groupcard.css:7-8, `.tgcard { … background: color-mix(in srgb, var(--text) 4%, transparent) }`.
+    Fix, tokens only: a new token `--surface-ticket` in every colour block of dashboard/ui/tokens.css, built only from that theme's own tokens; `.tgcard` takes `background: var(--surface-ticket)`. Flat, no border, no shadow. The wash runs across the whole card: strongest at the top-left, a third of that at the right edge, over the plain --panel (the 4 % text lift goes). Each value is `linear-gradient(110deg, color-mix(in srgb, var(<first>) <n>%, var(--panel)), color-mix(in srgb, var(<second>) <m>%, var(--panel)))`, as drawn:
+    - Light (`:root`): --blue 14% → --blue 4.7%
+    - Dark (`:root[data-theme="dark"]` and Auto's dark copy, kept equal): --blue 12% → --blue 4%
+    - GitHub Light: --blue 9% → --focus 3%
+    - GitHub Dark: --blue 14% → --focus 4.7%
+    - Ocean Breeze: --blue 14% → --focus 4.7%
+    - Cosmic: --blue 16% → --merged 5.3%
+    - Steampunk: --blue 9% (its brass) → --amber 3%
+    - Spring: --hl 14% → --green 4.7%
+    - Spring Night: --focus 14% → --green 4.7%
+    Each strength is the strongest (up to 14 % light, 16 % dark) that keeps the card's title, text, muted text, links and owner words at 4.5:1 on the wash's strongest spot. The mockup's lowest: Light 5.09 (muted), Dark 4.61 (muted), GitHub Light 4.57 (link), GitHub Dark 4.57 (link), Ocean Breeze 4.83 (link), Cosmic 5.13 (muted), Steampunk 4.61 (link), Spring 4.81 (link), Spring Night 4.56 (muted).
+    Test first, seen failing (tests/test_pages.py's token tests, no browser): test_every_theme_has_every_token_and_both_darks_match fails until every block has --surface-ticket; a new check per theme: the first stop (its hue mixed into --panel at its %, mixed from the hexes) keeps --title, --text, --muted, --blue and the owner words (--blue 62 % into --text) at 4.5:1 or more.
+    Docs: docs/using/my-prs/README.md, "### A ticket in progress" (line 44): one sentence, "Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards."; retake docs/using/my-prs/my-prs-tickets.png. docs/using/themes/themes.png shows no ticket card: no retake. Tour: no new stop.
+    Fits with: Bugs "A ticket with no PR yet: its Read to PR steps sit on its card's surface…" (the same card: its .tgrail and its fold; whichever builds second keeps both, the steps then sit on the wash). Queue "My PRs keeps a gap under its last row…" and inbox "An opened PR card has room above its title row…" (other rules in the same files).
+    Confirmed: the maintainer, 2026-10-23, "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png, after "no teal", "the gradient is too short" and "theme dependent colors".
+    Queued: 2026-10-23 14:16
 
 ## Later (parked, not in the queue)
 

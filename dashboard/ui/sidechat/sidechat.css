@@ -7,8 +7,8 @@
   .sidechat .cht { flex: 1; min-height: 0; max-height: none; }
   @media (min-width: 821px) {
     .grid.chatting > .side { display: none; }
-    .grid > .sidechat { grid-area: side; margin-left: calc(-1 * var(--cols-gap)); position: sticky; top: 12px; align-self: start;
-      height: calc(100vh - 24px); }
+    .grid > .sidechat { grid-area: side; position: sticky; top: var(--cols-gap); align-self: start;
+      height: var(--chat-h, calc(100vh - 2 * var(--cols-gap))); }   /* --chat-h: sidechat.js fit(), one gap above the window's bottom */
   }
   @media (max-width: 820px) {
     .sidechat { position: fixed; left: 0; right: 0; bottom: 0; height: 50vh; z-index: 30; padding-top: 12px; background: var(--panel);

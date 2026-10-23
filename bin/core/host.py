@@ -1,15 +1,14 @@
 """The host: what every feature plugs into (ARCHITECTURE.md, "The host and its hook points"). It stays small: the
-hook points, each a written contract (POINTS), and core's services a feature may use. A feature's register(host)
-hooks what it needs and never imports the watcher, the dashboard or another feature's insides; turning a feature off
-is not registering it. A feature's tests plug it into the test kit instead (tests/kit.py: this host with fakes)."""
+hook points, each a written contract (POINTS), and core's services a feature may use. A feature may offer points of
+its own (its api.py's POINTS, named after it) and name the features it needs (NEEDS): plug() takes them in need
+order. A feature's register(host) hooks what it needs and never imports the watcher, the dashboard or another
+feature's insides; turning a feature off is not registering it. A feature's tests plug it into the test kit instead
+(tests/kit.py: this host with fakes)."""
 from typing import Any
 
 POINTS = {                                             # each hook point: when it runs, what a hook gets and gives back
     "check": "after each check of the watcher, its steps done: hook(config, state_dir, at); gives nothing",
     "pr.changed": "a PR the watcher read changed since its last check: hook(config, repo, pr, before); gives nothing",
-    "rebase.done": "pr-watch pushed a rebase of a PR of yours, skipped it, or only set its base after the PR below "
-                   "merged (bin/rebase/): hook(config, repo, number, result), result as bin/rebase/results.py keeps "
-                   "it; gives nothing",
     "card.parts": "what a PR's card shows: hook(config, repo, pr) -> a list of parts, [] for none",
     "routes": "the dashboard's addresses: hook() -> {(method, path): handler(request, state_dir) -> (status, answer)}",
     "settings": "a feature's block of config.json: hook() -> {key: its defaults}; the config is filled in with them",
@@ -45,12 +44,45 @@ class Host:
         self.clock, self.config, self.notify, self.github, self.log = clock, config, notify, github, log
         self.jira: Any = jira
         self.plan: Any = plan
-        self.hooks = {point: [] for point in POINTS}
+        self.points = dict(POINTS)
+        self.hooks = {point: [] for point in self.points}
+        self.plugged = set()
 
     def hooked(self, point):
-        if point not in POINTS:
-            raise KeyError(f"no hook point {point!r}: the points are {', '.join(POINTS)}")
+        if point not in self.points:
+            raise KeyError(f"no hook point {point!r}: the points are {', '.join(self.points)}")
         return self.hooks[point]
+
+    @staticmethod
+    def name_of(feature):
+        """A feature's name: its module's first part (rebase.api -> rebase, heldmine -> heldmine)."""
+        return feature.__name__.split(".")[0]
+
+    def offer(self, feature):
+        """Takes the points a feature offers (its POINTS, each named <feature>.<x>) and counts it plugged; returns the
+        host. A point taken twice or named after another feature is a ValueError."""
+        name = self.name_of(feature)
+        for point in getattr(feature, "POINTS", {}):
+            if not point.startswith(f"{name}.") or point in self.points:
+                raise ValueError(f"{name} may not offer {point!r}: a point is named {name}.<x> and offered once")
+            self.points[point], self.hooks[point] = feature.POINTS[point], []
+        self.plugged.add(name)
+        return self
+
+    def plug(self, *features):
+        """Plugs each feature in need order: it offers its points, then registers (if it has register). One whose NEEDS
+        are not all plugged waits for them; the ones still waiting at the end are skipped. Returns the host."""
+        waiting = [f for n, f in {self.name_of(f): f for f in features}.items() if n not in self.plugged]
+        while waiting:
+            ready = [f for f in waiting if set(getattr(f, "NEEDS", ())) <= self.plugged]
+            if not ready:
+                return self
+            for feature in ready:
+                self.offer(feature)
+                if hasattr(feature, "register"):
+                    feature.register(self)
+            waiting = [f for f in waiting if f not in ready]
+        return self
 
     def on(self, point, hook):
         """Hooks `hook` to `point` (one of POINTS); a point's hooks run in the order they were hooked."""

@@ -7,7 +7,7 @@ and merged into the default branch, gets `gh pr edit <n> --base <default branch>
 that lives on, such as an integration branch, keeps its PRs). Then steps.rebase_one moves its own commits (after the
 last commit it shares with that PR's last head) onto main, as any Auto-rebase: the same skips, the push with lease,
 its review carried over, one PR comment ("#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."). One
-already on main gets only the new base (the host's rebase.done point hears that too, as "current"). Each PR logs "below merged" in the stack table
+already on main gets only the new base (the rebase.done point hears that too, as "current"). Each PR logs "below merged" in the stack table
 (stackstates.py), then its result, or "kept" for a branch that lives on. One try per (main
 head, PR head), as Auto-rebase's; the PRs built on it follow it (stack.py).
 """

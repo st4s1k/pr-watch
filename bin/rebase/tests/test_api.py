@@ -25,6 +25,9 @@ class Contract(unittest.TestCase):
                          GIVES, "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
 
+    def test_it_offers_rebase_done(self):
+        self.assertEqual(sorted(api.POINTS), ["rebase.done"])
+
     def test_it_hooks_no_point(self):
         """The top calls what it gives (bin/minesteps.py, bin/rebasenow.py, the dashboard): no register(host)."""
         self.assertFalse(hasattr(api, "register"))

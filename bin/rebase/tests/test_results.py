@@ -17,7 +17,7 @@ from rebase import api, results  # noqa: E402
 class Results(unittest.TestCase):
 
     def setUp(self):
-        self.kit = Kit()
+        self.kit = Kit().plug(api)
         self.addCleanup(self.kit.close)
         self.config = self.kit.config()
         self.state = self.kit.state_dir

@@ -2,7 +2,7 @@
 """After pr-watch pushes a rebase of a PR of yours (Auto-rebase, Rebase now, a PR built on another moved with it, one
 whose base PR merged: bin/rebase/), skips one, or only sets its base after the PR below merged, the PR's ticket's
 session hears it in one line (bin/ticketsession.py), so it never rebases the same branch at once: ticket-workflow
-rebases only when Auto-rebase is off or pr-watch skipped the PR. The host's rebase.done point brings each result; the
+rebases only when Auto-rebase is off or pr-watch skipped the PR. The rebase.done point brings each result; the
 plugin words it (session_line()).
 
 The line is a message of the PR's thread from pr-watch (thread.REBASE), carried as any other (bin/threadcarry.py):
@@ -32,7 +32,7 @@ from thread import api as thread  # noqa: E402
 import ticketsession  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
-POINT = "rebase.done"                                  # the host's point (bin/rebase/outcome.py fires it)
+POINT = "rebase.done"                                  # rebase's point (bin/rebase/outcome.py fires it)
 SAID = "rebase"                                        # tell.json: the last line said, by its heads and outcome
 
 
@@ -74,6 +74,6 @@ def tell(config, repo, number, result, now):
 
 
 def register(host):
-    """Hooks tell() to the host's rebase.done point (in the watcher's step that rebases, bin/minesteps.py, and Rebase
+    """Hooks tell() to the rebase.done point (in the watcher's step that rebases, bin/minesteps.py, and Rebase
     now's run, bin/rebasenow.py)."""
     host.on(POINT, lambda config, repo, number, result: tell(config, repo, number, result, host.clock()))

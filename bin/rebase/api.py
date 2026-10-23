@@ -5,11 +5,14 @@ trial-merged into main so that only one in conflict gets a short pass that sugge
 
 It hooks no point: the top calls what it gives here. The functions that need the host take it first; what they need
 of the rest of PR Watch comes in as arguments (a private review after a push, the review sessions that run now, the
-short passes' Top for the conflict pass); each push or skip fires the host's rebase.done point (outcome.py). Each
+short passes' Top for the conflict pass); each push or skip fires its own rebase.done point (POINTS, outcome.py). Each
 name is typed where it is defined; tests/typecheck.py checks the types."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+POINTS = {"rebase.done": "pr-watch pushed a rebase of a PR of yours, skipped it, or only set its base after the PR "
+                         "below merged: hook(config, repo, number, result), result as results.py keeps it; gives "
+                         "nothing"}
 from rebase import auto, clone, conflictpass, conflictrecord, linemap, now, outcome  # noqa: E402
 from rebase import held, localbranch, rangediff, samepatches, stack, stackstates, steps, words  # noqa: E402
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)

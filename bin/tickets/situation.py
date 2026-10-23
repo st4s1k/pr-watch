@@ -24,7 +24,8 @@ RULES = (   # (name, holds(record, said, pr)): the first that holds names it
     ("build held", lambda record, said, pr: said.get("step") == "planned" and bool(record.get("held"))),
     ("prompt", lambda record, said, pr: bool(record.get("prompt"))),
     ("plan ready", lambda record, said, pr: plan_waits(record, said)),
-    ("finishing", lambda record, said, pr: said.get("step") == "pr" and bool(said.get("merged"))),
+    ("finishing", lambda record, said, pr: said.get("step") == "finishing"
+     or said.get("step") == "pr" and bool(said.get("merged"))),
     ("pr", lambda record, said, pr: said.get("step") == "pr" and bool(pr)),
     ("blocked", lambda record, said, pr: bool(said.get("blocking"))),
     ("answered", lambda record, said, pr: bool(said.get("answer"))),

@@ -238,6 +238,19 @@ class Finish(unittest.TestCase):
         self.assertEqual((entry["pr"], entry["over"], entry.get("merged")), (199, True, None))
         self.assertEqual((self.acts.messages, self.acts.marks), ([], []), "the story's session owes nothing for it")
         self.assertEqual(finish.number(entry), 199)
+        self.assertEqual([one for one in movepoints.found(self.state, set()) if one[0] == "ABC-11"], [],
+                         "a read back moves nothing in Jira")
+
+    def test_a_subtask_that_opens_its_own_pr_after_a_read_back_is_followed_again(self):
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Progress", "indeterminate", subtask=True)]
+        self.setup([], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11"]), rows=rows, story="ABC-1",
+                   step="build")
+        work.stop(self.state, "ABC-11", "reassigned", self.kit.clock())
+        self.check()
+        self.assertTrue(finish.kept(self.state)["ABC-11"]["over"], "read back: no PR")
+        work.step(self.state, "ABC-11", "pr", self.kit.clock().replace(hour=8))
+        self.check([MERGED])
+        self.assertEqual(finish.kept(self.state)["ABC-11"]["merged"]["number"], 199)
 
     def test_a_subtask_done_in_jira_with_no_pr_is_over(self):
         """Seen on API-4820: closed in Jira as covered by another ticket, no PR; its step stayed `plan`."""
@@ -248,6 +261,7 @@ class Finish(unittest.TestCase):
         entry = finish.kept(self.state)["ABC-11"]
         self.assertEqual((entry["over"], entry.get("pr"), entry.get("merged")), (True, None, None))
         self.assertEqual(self.acts.messages, [])
+        self.assertEqual([one for one in movepoints.found(self.state, set()) if one[1] == "pr"], [], "no PR opened")
 
     def test_done_drops_the_entry(self):
         self.setup([MERGED])

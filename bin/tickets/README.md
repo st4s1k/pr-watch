@@ -252,6 +252,10 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   (before the switch) is not finished. The row says "Nothing for you now: PR #199 merged; its session finishes the delivery
   in Jira.", then "Nothing for you now: the delivery is done." (`delivery.py`); its own status in Jira is the row's status
   line. Off: nothing of this.
+- **A story is done when GitHub and Jira say so** (`finish.py`, `delivered.py`): a ticket that left you or is Done in
+  Jira gets an entry too, read back once for its PR (kept as `pr`, never told). A story built as itself whose every
+  subtask is Done in Jira and merged or over is `delivered`; the check moves it to `done` in `states.json`, which its
+  card, count and session end read.
 - **Its PR merged, its session ends** (`mergedend.py`): after each check, a running session at step `pr` whose draft
   PR merged ends once the merge is older than a review pass's stay-open time (`auto_review.stay_open_minutes`,
   default 30). Its window closes, its record is "ended" with "its PR #201 merged", and Activity says "ABC-11: PR

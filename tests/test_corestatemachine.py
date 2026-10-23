@@ -47,6 +47,12 @@ class Door(unittest.TestCase):
         self.assertEqual(len(lines), 2)
         self.assertTrue(lines[1].endswith("job ABC-1: read → build by session v2"), lines[1])
 
+    def test_the_same_state_again_keeps_a_new_extra_and_logs_nothing(self):
+        self.move("read", "check")
+        said = self.move("read", "check", extra={"pr": 7})
+        kept = files.read_json(self.path)["job"]["ABC-1"]
+        self.assertEqual((said["version"], kept["pr"], len(kept["moves"]), len(self.lines())), (1, 7, 1, 1))
+
     def test_a_move_with_no_row_is_logged_would_refuse_and_kept(self):
         self.move("read", "check")
         self.move("build", "session")

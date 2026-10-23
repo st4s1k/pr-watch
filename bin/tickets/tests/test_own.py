@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402
-from tickets import finish, own, questions, read, starts, view, work  # noqa: E402
+from tickets import finish, own, questions, read, starts, states, view, work  # noqa: E402
 
 NOW = datetime(2026, 10, 9, 12, 41, tzinfo=timezone.utc)
 STARTED = {"key": "ABC-8", "repo": "api", "why": "from the parent's PRs", "state": "started"}
@@ -25,6 +25,11 @@ PR = {"repo": "api", "number": 201, "draft": True}
 
 def said(record, step=None, question=None, plan=None, pr=None, **more):
     return own.line(record, {"step": step, "question": question, "plan": plan or PLAN, **more}, pr)
+
+
+def kept(state, key, to, **extra):
+    """`key` is in step `to` in states.json, as the check keeps it (shadow.py), with `extra` in its entry."""
+    states.seen(state, states.STEP, key, to, "check", extra=extra)
 
 
 def lined(got):
@@ -292,14 +297,14 @@ class Words(unittest.TestCase):
         subtasks = [f"ABC-{n}" for n in range(11, 16)]
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-1", subtasks=subtasks)})
         work.step(state, "ABC-1", "pr", NOW)
-        files.write_json(finish.path(state), {key: {"story": "ABC-1", "merged": {"number": 107 + at}}
-                                              for at, key in enumerate(subtasks[:2])})
+        for at, key in enumerate(subtasks[:2]):
+            kept(state, key, "done", pr=107 + at)
         found = {key: {"pr": dict(PR, number=109 + at)} for at, key in enumerate(subtasks[2:])}
         got = own.lines(state, found, wait=lambda pr: f"#{pr['number']} waits for a review")["ABC-1"]
         self.assertEqual((got["kind"], got["label"], got["text"]),
                          ("pr", "Nothing for you now:", "PRs open \u00b7 2 of 5 merged \u00b7 #109 waits for a review"))
         self.assertEqual(own.lines(state, found)["ABC-1"]["text"], "PRs open \u00b7 2 of 5 merged", "no reader: no wait")
-        files.write_json(finish.path(state), {})
+        files.write_json(states.path(state), {})
         self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "it opens the PR.", "no PR yet")
 
     def test_a_delivered_story_row_says_its_prs_merged(self):
@@ -309,13 +314,28 @@ class Words(unittest.TestCase):
         subtasks = ["ABC-11", "ABC-12", "ABC-13"]
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-1", subtasks=subtasks, state="ended",
                                                             delivered=True, error="its PRs #1, #2, #3 merged")})
-        files.write_json(finish.path(state), {key: {"story": "ABC-1", "merged": {"number": at + 1}}
-                                              for at, key in enumerate(subtasks)})
+        kept(state, "ABC-1", "done", delivered={"merged": [1, 2, 3], "closed": []})
         got = own.lines(state, {})["ABC-1"]
         self.assertEqual((got["kind"], lined(got), got["title"], got.get("button")),
                          ("waits", "Nothing for you now: the delivery is done.", "3 PRs merged", None))
-        files.write_json(finish.path(state), {"ABC-11": {"story": "ABC-1", "merged": {"number": 1}}})
+        files.write_json(states.path(state), {})
+        kept(state, "ABC-1", "done", delivered={"merged": [1], "closed": []})
         self.assertEqual(own.lines(state, {})["ABC-1"]["title"], "1 PR merged")
+
+    def test_a_done_story_reads_its_count_and_steps_from_states(self):
+        """Bug (2026-10-23): API-4664's card said "No PR yet" and read the newest subtask's step, with its 6 PRs merged."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        subtasks = [f"ABC-{n}" for n in range(11, 17)]
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-1", subtasks=subtasks, state="ended",
+                                                            delivered=True, error="its PRs #1 to #6 merged")})
+        work.step(state, "ABC-1", "pr", NOW)
+        work.step(state, "ABC-16", "plan", NOW.replace(hour=14))          # the newest step in session.json
+        kept(state, "ABC-1", "done", delivered={"merged": [1, 2, 3, 4, 5, 6], "closed": []})
+        got = own.lines(state, {})["ABC-1"]
+        self.assertEqual((lined(got), got["title"]), ("Nothing for you now: the delivery is done.", "6 PRs merged"))
+        self.assertEqual(got["card"]["merged"], 6)
+        self.assertEqual({one["state"] for one in got["card"]["steps"]}, {"done"}, got["card"]["steps"])
 
 
 def row(key, category="new", status="To Do"):

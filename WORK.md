@@ -44,17 +44,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **End chat on the New ticket chat closes its box, and My tickets shows as before it was opened.** *(S · bug)*
-   The maintainer, 2026-10-24 (v1.253.x): "New ticket, opened chat, press end chat, chat window still there". Screenshot: /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/202.png. After End chat the box stays under the My tickets heading, empty but for "This chat has ended.", above the ticket list.
-   Where: dashboard/ui/newticket/newticket.js:22-24 (Panel) and dashboard/ui/chat/chat.js:89 (End chat button, `act("/close")` at ~:72-79).
-   Cause: End chat only posts /close and reloads the chat, which then shows "This chat has ended." (chat.js:99). Nothing tells the page. Panel never hears the end: its own state (`asking` in mytickets.js:181) stays on, so the box stays. The panel's separate × is the only way out (onClose). The side chat has the same single path but is closed by its × (sidechat.js close()).
-   Fix: Chat takes an optional `onEnded`; `act` calls it after a "/close" that answered ok. Panel passes `onEnded=${onClose}` (mytickets then runs setAsking(false), the box unmounts). Other chats pass nothing and behave as today. Keep the panel's × as it is.
-   Test first, seen failing: in tests/test_components.py (the New ticket panel, fake gh, one Chrome part): open the New ticket chat on My tickets, press End chat; the page has no `.tkpanel` and no `.cht` box under My tickets. Fails today: the box stays with "This chat has ended."
-   Docs: none (no page says what End chat does for this chat). No Settings row, no tour stop.
-   Overlap checked: WORK.md, dev/inbox, dev/inbox/bugs: only the shipped New ticket chat items (dev/inbox/done/06-new-ticket-chat.item); nothing open.
-   Confirmed: the maintainer's bug report, 2026-10-24.
-   Queued: 2026-10-24 01:56
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

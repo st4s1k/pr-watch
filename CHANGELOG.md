@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### End chat closes the New ticket box
+
+- **Fixed** Pressing End chat in the New ticket chat now closes its box. Before, the box stayed open under the My tickets heading with only "This chat has ended.". My tickets looks as it did before you opened the chat.
+
 ## v1.254.1 · 2026-10-24
 
 ### The side chat keeps a gap and fits the window

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.250.0 · 2026-10-23
 
 ### My PRs and My tickets jump to each other with a button, and the card you land on lights up
 - **Added** On My tickets, a row whose ticket runs on My PRs has a **My PRs** button where **Start** was. It opens that

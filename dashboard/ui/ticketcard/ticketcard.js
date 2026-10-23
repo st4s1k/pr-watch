@@ -13,7 +13,7 @@
 // repo (c.parts); Acceptance: each criterion of its plan with its status. Then, while a session holds the ticket, Flow:
 // the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto") and a "?" whose hover says what off
 // means; Comments: the story's own (ui/jiracomments/), a spoiler; then the
-// buttons, none when there is none to show: Stop while it runs, and in its place (first, the same width) the row's
+// buttons (a To Do ticket of a future sprint opens with one muted line, r.later: when Plan would take it), none when there is none to show: Stop while it runs, and in its place (first, the same width) the row's
 // Resume once it ended; the row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac,
 // while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
 // and Comments. A ticket whose session runs (r.onPrs, the link to its card on My PRs) has only a short card: the rest
@@ -68,6 +68,7 @@ const ticketCard = (() => {
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
       ${(r.map || (r.onPrs && !r.subtasks)) && html`<p class="tkhead">${r.onPrs && !r.subtasks && html`<a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}${r.map && stateMap.link(r.key)}</p>`}
+      ${r.later && html`<p class="tkhead tdim tklater">${r.later}</p>`}
       ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} comments=${got}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer))}</div>`)}
@@ -143,6 +144,7 @@ const ticketCard = (() => {
     "its session ended": {c: samples.ended, r: row},
     "on the phone: no terminal": {c: samples.asks, r: row, local: false},
     "no session of PR Watch's on it": {c: null, r: row},
+    "a ticket of a future sprint": {c: null, r: Object.assign({}, row, {later: "Starts by itself when Sprint 22 begins, Wed 28 Oct."})},
     "a session that runs: the short card": {c: samples.building, r: Object.assign({}, row, {onPrs: "#my-prs/ticket/API-191"})},
   })}), {TicketCard, samples});
 })();

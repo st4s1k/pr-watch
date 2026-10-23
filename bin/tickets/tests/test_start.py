@@ -34,6 +34,17 @@ class Start(Setup):
         self.assertEqual(kit.lines, ["ABC-8: Start on My tickets: PR Watch starts its session in api "
                                      f"({pick.ONLY})"])
 
+    def test_start_on_a_ticket_of_a_future_sprint_moves_it_into_the_active_one_and_a_failure_holds_nothing(self):
+        later = dict(row("ABC-8"), sprint={"id": 22, "name": "Sprint 22", "state": "future"})
+        kit = self.kit([later], repos=REPOS[:1], jira_answers={
+            "/rest/agile/1.0/sprint/22": {"originBoardId": 5},
+            "/rest/agile/1.0/board/5/sprint": {"values": [{"id": 21, "state": "active"}]},
+            "/rest/agile/1.0/sprint/21/issue": {}})
+        self.assertEqual(self.start(kit, "ABC-8"), (200, {"ok": True}))
+        self.assertEqual(self.jira.calls[-1][1:], ("/rest/agile/1.0/sprint/21/issue", {"issues": ["ABC-8"]}))
+        down = self.kit([later], repos=REPOS[:1])
+        self.assertEqual(self.start(down, "ABC-8"), (200, {"ok": True}), "the failed call does not hold the start")
+
     def test_a_branch_the_fresh_look_finds_keeps_it_off_and_the_row_says_whose(self):
         kit = self.kit([row("ABC-8")], answers={("api", "graphql"): refs("abc-8-void", "ABC-80", "main")})
         self.assertEqual(self.start(kit, "ABC-8"), (409, {"ok": False, "message": "Branch abc-8-void on origin"}))

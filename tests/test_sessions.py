@@ -1993,26 +1993,48 @@ class Background(unittest.TestCase):
         """The refused steps in the Errors panel."""
         return sorted(message.rsplit(": ", 1)[1] for message in self.errors() if "a step was refused" in message)
 
-    def web_read(self):
-        """What FAKE_GH_PEEK's file held when the check that ran with it first listed web's PRs: after api's look.
-        calls.log keeps every check's calls; the ones run without FAKE_GH_PEEK have no peek."""
-        return next((call["peek"] for call in self.box.calls()
-                     if "peek" in call and "list" in call["args"] and "acme/web" in call["args"]), "web not read")
+    def held_cycle(self, path, ready, **env):
+        """A check with web's reads held at the gate (FAKE_GH_GATE_ON) until `ready(what the JSON file at `path` holds
+        then, None if it is not there or half written)` is true; returns what it held. Repos are read side by side, so
+        web's reads wait until api's look started or queued its pass (30 s at most, the gate's cap): a start only at
+        the check's end never makes `ready` true while web waits, and the test fails."""
+        gate = os.path.join(self.box.home, "gate")
+        open(gate, "w").close()
+        step = subprocess.Popen(CYCLE, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                env=dict(self.box.env, PR_WATCH_NOW=self.clock, PR_WATCH_BEAT="3600",
+                                         FAKE_GH_GATE=gate, FAKE_GH_GATE_ON="acme/web", **env))
+        self.addCleanup(step.kill)
+
+        def held():
+            try:
+                with open(path) as source:
+                    found = json.load(source)
+            except (OSError, ValueError):
+                return None
+            return {"found": found} if ready(found) else None
+
+        found = self.box.wait_for(held, step=0.05)
+        os.remove(gate)
+        _, err = step.communicate(timeout=120)
+        self.assertEqual(step.returncode, 0, err)
+        self.assertIsNotNone(found, "not there while web was being read")
+        return found["found"]
 
     def test_a_queued_pass_starts_right_after_its_repo_s_look_while_a_worker_is_free(self):
         """The maintainer: "my prs new review shows Go first, while a new worker hasn't picked up the job yet, even
         though there were free workers". A pass the check queues starts right after its repo's look, through the start
-        step (bin/startsoon.py), not at the end of the whole check: web is read with it running already."""
-        self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=os.path.join(self.box.state, "background", "sessions.json"))
-        self.assertIn("pr-watch-api-215", self.web_read() or {}, "started before the check read web")
+        step (bin/startsoon.py), not at the end of the whole check: it runs already while web's reads are held."""
+        self.held_cycle(os.path.join(self.box.state, "background", "sessions.json"),
+                        lambda found: "pr-watch-api-215" in found, FAKE_CLAUDE="hang")
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], []), "once")
 
     def test_with_every_worker_busy_a_queued_pass_waits_for_one(self):
         self.cycle(FAKE_CLAUDE="hang")
         self.new_pr(220, 5)
         self.set_clock(minutes=1)
-        self.cycle(FAKE_CLAUDE="hang", FAKE_GH_PEEK=os.path.join(self.box.state, "background", "queue.json"))
-        self.assertEqual([entry["pr"] for entry in self.web_read() or []], [220], "queued at api's look")
+        held = self.held_cycle(os.path.join(self.box.state, "background", "queue.json"),
+                               lambda found: 220 in [entry["pr"] for entry in found], FAKE_CLAUDE="hang")
+        self.assertEqual([entry["pr"] for entry in held], [220], "queued at api's look")
         self.assertEqual((self.started(), self.queued()), (["pr-watch-api-215"], [220]), "its one worker busy")
         self.assertEqual(AtOnce.line(self)["api#220"]["place"], 1, "first in its queue: the card's Go first")
 
@@ -3396,8 +3418,8 @@ class Background(unittest.TestCase):
         and still nothing starts; the queue keeps it, waiting."""
         self.quiet(5)
         self.working()
-        self.cycle(FAKE_GH_PEEK=os.path.join(self.box.state, "background", "queue.json"))
-        read = self.web_read() or []
+        read = self.held_cycle(os.path.join(self.box.state, "background", "queue.json"),
+                               lambda found: 215 in [entry["pr"] for entry in found])
         self.assertEqual([(entry["pr"], bool(entry.get("wait"))) for entry in read], [(215, True)],
                          "queued at api's look, waiting for its author")
         self.assertEqual((self.started(), self.queued()), ([], [215]))
@@ -3927,7 +3949,8 @@ class PrivateReview(unittest.TestCase):
         args = self.box.wait_for(lambda: self.claude_args(), timeout=20, step=0.1)[-1]
         self.assertTrue(args[0].startswith("Review your own PR 199 "), args[0])
         folder = os.path.join(self.box.state, "self-review", "api")
-        self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]), os.path.realpath(folder))
+        added = [os.path.realpath(args[at + 1]) for at, arg in enumerate(args) if arg == "--add-dir"]
+        self.assertIn(os.path.realpath(folder), added)
         self.assertTrue(permrules.launched(args)["deny"])
 
     def test_a_private_review_that_dies_says_why_and_never_mentions_a_claim_or_lock(self):

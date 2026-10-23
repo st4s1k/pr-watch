@@ -724,7 +724,7 @@ argument: the lock links it. Before the verdict, write the broad search and each
 ```bash
 <review-plan.py> answer <status-file> <n> yes <answer>
 <review-plan.py> answer <status-file> <n> no <answer> <comment-link>
-<review-plan.py> searched <status-file> <files> <lines> <found> [<earlier comments, one line>]
+<review-plan.py> searched <status-file> <files> <lines> <found> [<earlier-comments>]
 <review-plan.py> limit <status-file> <not-checked>
 ```
 

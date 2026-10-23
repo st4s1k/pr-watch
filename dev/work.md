@@ -1237,3 +1237,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   is 3 hours old, so nothing finished waits overnight. run-queue.sh release and the doctor's cut still cut at once. Live
   at the runners' and the watchdog's restart. Waits: the suite check before the cut, a failed README picture not
   stopping a release, and no doctor for a release tagged since.
+- **Releases are cut a few times a day, not per item: the check before the cut, the pictures, a release since made.**
+  *(S · behaviour)* 58ece86: Before a cut the suite (no page tests) runs on main's head: red cuts nothing, queues each
+  failure first for the tests runner and says "release waits: N tests to fix"; the watchdog's next try runs it again. A
+  README picture that fails is logged and the release goes on (bin/release.sh). A failed release that is tagged on
+  origin since starts no doctor and no cut ("since released"). Live at the runners' restart. Not built: the tests job
+  still tests each release tag, not main.

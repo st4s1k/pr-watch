@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Out-of-scope criteria are rows of their own
+
+- **Changed** A My PRs card now lists each out-of-scope criterion as a row under the met ones. It shows the full
+  words and "out of scope" at the right. Before, they sat in one grey line cut short.
+
 ## v1.252.3 · 2026-10-23
 
 ### A review's comment verdict counts replies in resolved threads and open items in its note

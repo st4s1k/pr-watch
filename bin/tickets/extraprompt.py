@@ -33,7 +33,11 @@ TOP = ("# Your user's instructions\n\n"
        "One exception, for a skill's step that asks or waits for your user's word: where a switch of pr-watch's is "
        "on for that step (Build by itself, Merge, a Jira move set to by itself), the switch wins and you go on. "
        "With the switch off, ask on the ticket's row with the ask command, as the {skill} skill says. A step that "
-       "needs your user at a terminal is left out.\n")
+       "needs your user at their terminal or their IDE is left out.\n\n"
+       "Your user's Build it, or Build by itself on, is their word to push your branch and open its PR, ready, as "
+       "the {skill} skill's build ends: no skill's \"only push when told to\" holds it back. A skill's notes file in "
+       "the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md stand for "
+       "it.\n")
 OF_SKILL = ("The {name} skill is loaded in your system prompt from the start: follow it. Where it differs from the "
             "{skill} skill, the {name} skill wins. Its steps to ask or wait for your user's word follow that rule at "
             "the top, and the step and ask commands stay: pr-watch's row and card read them. What it says about "

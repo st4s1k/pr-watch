@@ -1,5 +1,5 @@
 """The look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting): the theme, `motion`
-(Reduce animations) and the release What's new last showed
+(Reduce animations), `sideWidth` and the release What's new last showed
 (whatsNewSeen: bin/updates/whatsnew.py, through bin/updatetop.py).
 
 The page's own storage belongs to its address, http://127.0.0.1:<port>: a server on another port would start with
@@ -16,6 +16,7 @@ import prwatch  # noqa: E402
 
 KEYS = {"theme": re.compile(r"[a-z]{1,24}"),            # the page knows the themes; here only their shape
         "motion": re.compile(r"reduce|full"),            # Reduce animations: on, or off over macOS's own
+        "sideWidth": re.compile(r"\d{1,4}"),             # the side column's width in px, left by its resize handle (ui/sidegrip/)
         "whatsNewSeen": re.compile(r"[\w.+-]{1,40}")}    # a version: v1.2.0, a checkout's v1.2.0+3 or a commit
 
 

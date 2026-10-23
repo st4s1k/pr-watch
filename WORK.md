@@ -114,6 +114,14 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Docs: docs/using/my-prs/README.md:219 "a popup over the page in the same frame as What the review did" becomes "a popup that fills the window, the same gap on every side"; docs/using/README.md:48 "a small picture of the steps" becomes "the picture of the steps". No new shots (they come from the gallery frame). dev/specs/state-map.md "What you see": one line, the popup fills the window with the same gap on every side.
    DECISIONS: in "A card's Map opens "Where it is"…", its Then (2026-10-22) sentence "The popup is the wider one and grows with the window, no fixed width; the diagram's text stays as it is." becomes "Every map's popup fills the window with the same gap on all four sides (40 px), no fixed width or height; the diagram is drawn at its own size, smaller only to fit." Why: the maintainer, 2026-10-23: "how about leaving left and right same gaps as below and above". CHANGELOG **Fixed**.
    Queued: 2026-10-23 12:57
+9. **Every PR Watch session's Stop hook runs again: bin/nowhook.py is executable with a python3 first line.** *(S · bug)*
+   Seen 2026-10-23 13:02 in API-4822 · Implementing: "Stop hook error: Failed with non-blocking status code: /bin/sh: /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/nowhook.py: Permission denied".
+   Cause: the move-outs commit ee0e6708 (01:55 today, in v1.244.2 on) turned bin/nowhook.py into a shim for bin/devsession/nowhook.py and changed its mode 100755 => 100644, with no `#!` line (it starts with its docstring). The Stop hook runs the path itself, and bin/guard/api.py:23 NOW_HOOK still names bin/nowhook.py, so every session's Stop hook fails since then, the new ones too, and a session's now line gets no Stop-time update.
+   Fix: bin/nowhook.py gets `#!/usr/bin/env python3` as its first line and mode 100755 (git update-index --chmod=+x); the docstring stays under it. NOW_HOOK keeps the old path: running sessions' launch settings name it.
+   Test first, seen failing: a test that every path a hook command names (HOOK, NOW_HOOK in bin/guard/api.py) is executable in git (mode 100755) and starts with `#!`.
+   No visible change; no docs page.
+   Confirmed: found by the dev session from the maintainer's screenshot, 2026-10-23.
+   Queued: 2026-10-23 13:22
 
 ## Queue (in order)
 

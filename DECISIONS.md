@@ -4268,3 +4268,8 @@ shipped is in `CHANGELOG.md`.
   to merge · all clear" stays. Changes the "Not ready" decision of 2026-10-22 for this case only. GitHub's own word
   for a PR open to review. Why: the maintainer, "I wouldn't call waiting for an approval "Not ready", if we don't have
   anything else to review or fix, we are ready to be reviewed by a person"; "ok".
+- **The state map's button is called "Stages" everywhere (2026-10-23).** The button that opens a PR's or a ticket's
+  state map says "Stages", a small button with no chevron (it opens in place), on My tickets' rows and on My PRs
+  cards; the popup's title says "Stages" too. It replaces "Map ›" and the "Steps" of the jump buttons' decision.
+  Why: the maintainer, "its not only steps its a whole state diagram", "how about simply Stage, instead of Map, like
+  what stage is this PR", "or stages", "ok".

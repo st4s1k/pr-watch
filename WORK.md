@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: A My PRs card is calmer, part 3: the Not ready fold
-Next bug: none
+Next bug: A session PR Watch starts again never stops at "Do you trust this folder?"
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,13 +43,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A background review may grep its own folder: its folders include it, as a short pass's do.** A public background review is refused a grep of a file in its own folder (~/.pr-watch/background/<name>/), because only the checkout, tickets_dir, the skills and its Claude project folder are its folders. *(S · bug)*
-   Error 494230d15a15 (2026-10-23 09:02:20Z, v1.245.0, warning, background reviews): "Background review of team-repo #134: a step was refused: grep -n -i -A3 "24 hours\|24h\|fires\|Given\|alert" ~/.pr-watch/background/pr-watch-team-repo-134/API-4100.xml" (https://github.….com/team-repo-team-repo/team-repo-team-repo/pull/134). The session went on without it.
-   Cause: bin/reviews/launch.py start() gives a public review `projectfolder.flags(where)` + `top.review_flags(config)` (bin/reviewtools.py launch_flags(): records_folder() adds tickets_dir and ~/.claude/skills only). The own folder (`records.home(config, name)`) is written to (Edit and rm rules in allowed_tools()) but never added with --add-dir, so don't-ask mode refuses a Bash grep there. Short passes add it (bin/shortpasses/shortpass.py folder_flags()).
-   Fix: add `["--add-dir", own]` for the public review too (launch.py, next to projectfolder.flags(where)), read only as now. Test: in bin/reviews tests, a public review's launch flags hold `--add-dir <own>`.
-   Queued: 2026-10-23 12:14
-
-2. **A session PR Watch starts again never stops at "Do you trust this folder?", and a fix session that ended says so on its card.** *(S · bug)*
+1. **A session PR Watch starts again never stops at "Do you trust this folder?", and a fix session that ended says so on its card.** *(S · bug)*
    The maintainer, 2026-10-23, v1.245.0 (screenshot of team-repo #121, API-4951): the card said "API-4951 · Fixing #121 is fixing "Retry count is off by one" › Open terminal", Fix "0 of 1 · on it 19 h", while that session had not run since 22:22Z; f2's new PR description was never posted.
    What happened: the state folder moved to ~/.pr-watch on 2026-10-22 ~21:58Z; Claude Code's trust in ~/.claude.json stayed under the old paths. At 22:22Z bin/claudeupdate.py restarted the fix session of #121 and the ticket sessions of API-4951 and API-4664 on Claude Code 2.1.309 in their new folders: each window stopped at "Is this a project you trust?". At 22:25Z bin/ticketsession.py saw #121's session gone ("ended; its PRs' cards ask which session is told next"), but the card kept "is fixing … on it".
    Cause 1: bin/devhands.py:246 launch() never calls background.trust(config, where); only worktree() and at_main() do. So a resume (claudeupdate.py:58 and :82, ticketstart.py:330) in a folder not yet trusted waits for an answer nobody gives.
@@ -60,7 +54,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Workaround used 2026-10-23 09:12Z: "Start a new fix session" for #121 (the card's move, posted as thread-tell do=start, since the card hid it). API-4951 · Implementing and API-4664's session still wait at the trust question in their windows.
    Queued: 2026-10-23 12:14
 
-3. **A ticket's session restarted on a new Claude Code keeps its story's subtasks in its guard.** *(S · bug)*
+2. **A ticket's session restarted on a new Claude Code keeps its story's subtasks in its guard.** *(S · bug)*
    actions.log, 2026-10-22 22:22:57Z and 22:22:58Z, v1.244.1: "API-4664: its session's guard holds API-4664 only: Jira did not list its subtasks ('Hands' object has no attribute 'subtasks')", the same for API-4951. Jira was fine: it is a code error.
    Cause: bin/claudeupdate.py:105 `hands = hands or devhands.Hands()`. ticket_turn() → restart_ticket() → ticketstart.limits_of() (claudeupdate.py:79) → story_subtasks() calls hands.subtasks(), which only ticketstart.Hands has (bin/ticketstart.py:87-93). The AttributeError is caught at ticketstart.py:197-202 and logged as Jira's.
    What it means: the restarted session's guard holds the ticket's own key only, so it may not push a subtask's branch or comment on a subtask.
@@ -68,26 +62,26 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Test first, seen failing: tests/test_claudeupdate.py: turn() with no hands given restarts a ticket session whose limits hold the story's subtasks (tickets.subtasks_of patched), and actions.log has no "did not list its subtasks" line.
    Queued: 2026-10-23 12:14
 
-4. **A plan card in a ticket's chat offers Build it only while its plan waits for it.** *(S · bug)*
+3. **A plan card in a ticket's chat offers Build it only while its plan waits for it.** *(S · bug)*
    The maintainer's screenshot, 2026-10-23, v1.245.0: API-4951's Chat row (its draft PR #121 open since 2026-10-22) shows in red "Its plan is not waiting for Build it".
    Cause: the plan card keeps its Build it button for good: bin/ticketchat/spec.py:66 gives every "plan" message the button, and dashboard/ui/chat/chatmessage.js:60 draws it on each card, old or new. The thread (chats/862d71df) is plan 08:57, status "Building: the plan is approved." 09:00, pr-ready 09:37. A press now gets the 409 of bin/tickets/start.py:247, shown as the red note (dashboard/ui/ticketchat/ticketchat.js:31), which stays until the page reloads.
    Fix: the chat part draws a card's buttons only while the card waits, by the rule the closed row already uses (bin/ticketchat/summary.py:16 line_of(): no message of yours and no "status" or "pr-ready" after it). The spec names those kinds next to its buttons, so ui/chat/ stays general.
    Check in a shot (dev/pictures/mock.py): a ticket chat with plan, status and pr-ready shows the plan card with no Build it; one with only the plan shows it. No page test (page tests parked).
    Queued: 2026-10-23 12:14
 
-5. **A rebase that carries the private review over keeps a title or description fix the review already read, so Auto-push still gives the word.** *(S · bug)*
+4. **A rebase that carries the private review over keeps a title or description fix the review already read, so Auto-push still gives the word.** *(S · bug)*
    Seen on team-repo #121 (API-4951): f2 was a PR description fix. At 2026-10-22 09:50Z the review read the session's sent diff, marked f2 "fixed locally" and said "Ready to push". At 13:36Z Auto-rebase moved the PR to aad5b2e and carried the review over. The carry reopened f2 and dropped the read, so pushready.settled() said "the review has not read the local work" and the push word never came. The new body went up only on 2026-10-23 09:17Z, after a new fix session sent the fix again.
    Cause: bin/selfcarry.py:31-35 (carry()) clears every "fixed locally" mark and pops record["local"], because a read of your checkout was against the old head. A diff the session sent with its reply (local "folder" == localreview.SENT) for a finding with no file (a title or description one) does not depend on the head.
    Fix: in carry(), when local["folder"] is localreview.SENT and every finding marked fixed locally has no "file", keep the marks and set local["head"] to `new`; else as now. Import localreview inside carry(), because localreview imports selfcarry (bin/localreview.py:47).
    Test first, seen failing: tests/test_localreview.py next to test_auto_rebase_carrying_the_review_opens_a_finding_fixed_locally_again (:679): a description finding fixed locally from a sent diff stays fixed locally after carry(), local["head"] is the new head, and pushready.settled() gives its id. The existing test (a checkout read) still reopens.
    Queued: 2026-10-23 12:57
 
-6. **A private review may search its ticket's session folder: the folder its rules line names is one of its folders.** A private review of a ticket's PR is told to read your rules in <state_dir>/tickets/<KEY>/, but a find there is refused, because that folder is not one of its folders. *(S · bug)*
+5. **A private review may search its ticket's session folder: the folder its rules line names is one of its folders.** A private review of a ticket's PR is told to read your rules in <state_dir>/tickets/<KEY>/, but a find there is refused, because that folder is not one of its folders. *(S · bug)*
    Error 793d0e999884 (2026-10-23 09:20:10Z, v1.245.0, warning, background reviews): "Private review of team-repo #121: a step was refused: find ~/.pr-watch/tickets/API-4951" (https://github.….com/team-repo-team-repo/team-repo-svc-team-repo/pull/121). The session went on without it.
    Cause: bin/selfstart.py prints tickets.rules_lines() (bin/tickets/rules.py start_lines(): the path of instructions-shared.md in tickets.folder(state_dir, key)), so the review reads in that folder. bin/selftools.py launch_flags() adds only its record folder and reviewtools.records_folder() (tickets_dir, ~/.claude/skills) with --add-dir, so don't-ask mode refuses a find, ls or grep there. Fix: add the ticket's folder (read only) with --add-dir when the PR has a ticket and the folder is there, as tickets_dir is.
    Queued: 2026-10-23 12:57
 
-7. **A ticket's session opens its PR ready for review, never a draft, and PR Watch marks a draft of its session's ready itself.** *(S · bug)*
+6. **A ticket's session opens its PR ready for review, never a draft, and PR Watch marks a draft of its session's ready itself.** *(S · bug)*
    Seen on team-repo #121 (API-4951): on 2026-10-22 09:37Z its implementing session ran `gh pr create --draft`, "as PR Watch's Build message asked". The card then asked "Mark it ready on GitHub" for a day, until the maintainer did it by hand. The maintainer, 2026-10-23: "I thought we discussed this long time ago that I don't need draft PRs cause I'm the one merging and you by association, but no one else can merge our PR by accident." DECISIONS "A ticket you start is planned and built by PR Watch's own session" (2026-10-17): the PR opens ready.
    Cause: bin/tickets/start.py:39-40 BUILD_NOW ends "the draft PR." Build by itself sends it (bin/tickets/autobuild.py:17), and Build it and parts too (start.py:41, parts.py:47). The skill never says no: skills/pr-implement/SKILL.md:258 runs `gh pr create` without `--draft`, but nothing forbids it.
    Fix, three parts:
@@ -99,7 +93,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Also (the flow watch, 2026-10-23): team-repo#121 went Draft -> Waits for GitHub when the maintainer marked it ready, its review already done and nothing open; bin/tickets/prstates.py:30 has only Draft -> In review, so the check said "no row from Draft to Waits for GitHub". Add Row(("Draft",), "Waits for GitHub", words="marked ready, nothing open").
    Queued: 2026-10-23 12:57
 
-8. **buildwait.py says what it waits for while it waits, and gives up before a Bash call's 10 minutes end.** *(S · bug)*
+7. **buildwait.py says what it waits for while it waits, and gives up before a Bash call's 10 minutes end.** *(S · bug)*
    Seen on API-4822's orders session, 2026-10-23 09:15Z: one Bash call ran an edit, then `buildwait.py`, then `pgrep -fl plexus.classworlds.launcher.Launcher`. At 600 s Claude Code moved the call to the background with no output. A later pgrep found only that call's zsh (pid 85618; its command line holds the class name), so the session reported "buildwait matched its own shell". Run alone at 09:25:44Z, buildwait waited 51 s, then said "no build running".
    Cause: not a self-match. bin/guard/buildprocs.py:48-53 (`running()`) already skips the caller and its parents, and :27 matches a row only from the command line's start, so that zsh is never a build (tests/test_buildwait.py:45, :58 and :78 cover it; the report's zsh line checks False). buildwait waited on a real build or a busy Mac (the tests runner started PR Watch test runs at 12:14 local, a BUILDS row) but said nothing: it prints only at its end (bin/buildwait.py:82), and its limit is 1200 s (bin/buildwait.py:23), past a Bash call's most of 600 s. The skills ask for "a timeout of 25 min" (skills/pr-implement/SKILL.md:245, skills/pr-fix/SKILL.md:179), which a Bash call cannot have. So the session never sees what holds it, and guesses.
    Fix: bin/buildwait.py: LIMIT 540 (under a Bash call's 600 s). wait() takes `say` (default: print, flushed) and says one line each time what holds the Mac changes: "waits for: 4242 java … plexus.classworlds…" (the first build, as the end line names it) or "waits for: the Mac is busy: load 41". A call moved to the background then still shows it in its output. Both skills: "a timeout of 10 min (600000 ms, a Bash call's most); it gives up after 9 min with a line naming the build: run it again while it still names one".
@@ -108,7 +102,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Also (seen 12:42, 2026-10-23): API-4822 waited again since 12:33 on the dev runners' one-file test runs (`tests/run.sh test_ticketctl`, `tests/run.sh tickets.tests.test_start.Pick`), each a few seconds, back to back, so a job session waits its full 20 min whenever a runner builds or tests. buildprocs does not count PR Watch's own one-file runs (tests/run.sh with one module) as a build; a full tests/run.sh still counts.
    Queued: 2026-10-23 12:57
 
-9. **Every "Where it is" map fills the window with the same gap on all four sides, and its diagram is drawn at its own size.** *(S · bug)*
+8. **Every "Where it is" map fills the window with the same gap on all four sides, and its diagram is drawn at its own size.** *(S · bug)*
    Seen on v1.245.0, API-4822's ticket map (the maintainer's screenshot, 2026-10-23): the popup is about half of a 1728 px window, and the ticket's diagram (its own size 1210 × 430) is shrunk to about 500 px, its text about 6 px, unreadable. The maintainer, 2026-10-23: "how about leaving left and right same gaps as below and above".
    Cause: every map (a PR's, a ticket's, later a teammate's PR's) opens in one sheet, `class="sheet didsheet mapsheet"` (dashboard/ui/statemap/statemap.js:85), so it takes What it did's fixed width: dashboard/ui/didpanel/didpanel.css:4 `.modal > .sheet.didsheet { max-width: 864px }`. dashboard/ui/statemap/statemap.css:7 resets only its padding. The page's `.modal` keeps 16 px at the sides and 40 px above and below (dashboard/index.html:143). The 2026-10-22 decision "grows with the window, no fixed width" was never built: it is point 5 of the queued feature ""Where it is" for a teammate's PR" (WORK.md:132). statemap.css:8 (`.statemap-frame`, 864 × 720) is only the gallery's and the docs shots' frame: it stays.
    Fix, tokens only:

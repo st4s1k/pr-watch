@@ -39,6 +39,16 @@ class Contract(unittest.TestCase):
         self.assertEqual(code, 0, said)
 
 
+class HookFiles(unittest.TestCase):
+
+    def test_every_path_a_hook_command_names_is_executable_and_starts_with_a_shebang(self):
+        for path in (api.HOOK, api.NOW_HOOK):
+            with self.subTest(path=path):
+                self.assertTrue(os.access(path, os.X_OK), path + " is not executable")
+                with open(path) as handle:
+                    self.assertTrue(handle.readline().startswith("#!"), path + " has no #! first line")
+
+
 class Settings(unittest.TestCase):
 
     def test_the_limits_add_the_temp_folders_and_read_the_jira_sites_host(self):

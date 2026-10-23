@@ -8,6 +8,7 @@ from typing import Any, Callable, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import api as chat  # noqa: E402
+from ticketchat import summary  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 NAME = "Ticket"
@@ -63,5 +64,5 @@ def make(host: Any, acts_of: Callable[[], Any]) -> chat.Spec:
     """The spec of the Ticket chat. host: the app's host; acts_of(): the tickets' acts (bin/ticketstart.py's ACTS, got
     when an answer goes, so a process that only reads the chat does not load it)."""
     return chat.Spec(name=NAME, skill="pr-implement", kind="building", tools=("plan", "ticket-needed", "question-for", "pr-ready"),
-                     buttons={"plan": ("Build it",), "ticket-needed": ("Open a ticket…", "Chat about it", "Not needed")},
+                     settles=summary.ENDS, buttons={"plan": ("Build it",), "ticket-needed": ("Open a ticket…", "Chat about it", "Not needed")},
                      borrow=chat.Borrow(session=session_of, told=told, deliver=deliver_with(host, acts_of)))

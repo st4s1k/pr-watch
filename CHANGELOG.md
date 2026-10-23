@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A skill link into the old state folder is re-pointed to the copy
+
+- **Fixed** Background reviews start again when a skill link points to a folder that is gone. A link in
+  `~/.claude/skills` to a missing `skills/<name>` now points to the copy in `~/.pr-watch` at the next sync.
+- **Fixed** The message for such a link names the missing path, with no hint to re-run setup.
+
 ### Fixed a failing test of the pr-implement skill's After the merge part
 - **Fixed** Nothing changes for you, only a test. `test_skill_holds_after_the_merge` failed since v1.205.1 because it still looked for the session's own Jira moves. The skill now leaves the move to PR Watch, so the test looks for that.
 

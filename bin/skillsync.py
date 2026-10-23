@@ -55,7 +55,8 @@ OPTIONAL = {"ticket-workflow"}                           # installed only when a
 def state(config, name, sources=()):
     """How ~/.claude/skills/<name> stands: "copy" (a link to its copy in the state folder), "old" (a link into a
     copy of pr-watch: this one, or one of `sources`, e.g. the app an update replaced), "missing", "link" (a link
-    elsewhere) or "folder" (a real folder: a skill of your own)."""
+    elsewhere), "broken" (a link to a missing .../skills/<name>, e.g. the old state folder, while the copy exists) or
+    "folder" (a real folder: a skill of your own)."""
     target = link_path(name)
     if not os.path.lexists(target):
         return "missing"
@@ -67,6 +68,9 @@ def state(config, name, sources=()):
     for folder in (prwatch.REPO_DIR,) + tuple(sources):
         if real == os.path.realpath(os.path.join(folder, "skills", name)):
             return "old"
+    if not os.path.exists(target) and real.endswith(os.sep + os.path.join("skills", name)) \
+            and os.path.isdir(copy_dir(config, name)):
+        return "broken"
     return "link"
 
 
@@ -341,11 +345,16 @@ def update(config, sources=(), added=()):
     others are. Returns the steps; "skills unchanged" when there was nothing to do."""
     steps = []
     found = installed(config, sources)
-    ours = {name for name, how in found.items() if how in ("copy", "old")}
+    ours = {name for name, how in found.items() if how in ("copy", "old", "broken")}
     if not ours:
         return channelsgone.close(config) or ["skills unchanged"]
     for name, how in found.items():
-        if how in ("copy", "old"):
+        if how == "broken":
+            os.remove(link_path(name))
+            os.symlink(copy_dir(config, name), link_path(name))     # the copy is there: only the link was stale
+            step, _ = sync_one(config, name, "copy")
+            step = step or f"skill {name}: link re-pointed to {copy_dir(config, name)}"
+        elif how in ("copy", "old"):
             step, _ = sync_one(config, name, how, source=linked_into(name, sources) if how == "old" else None)
         elif name in OPTIONAL:
             continue                                     # only when asked for, never from an update

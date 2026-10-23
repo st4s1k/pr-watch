@@ -224,6 +224,28 @@ class TakenIn(Skills):
         self.assertFalse(os.path.lexists(os.path.join(self.home, ".claude", "skills", ".taken.json")))
 
 
+class BrokenLink(Skills):
+    """A link in ~/.claude/skills to a missing .../skills/<name> (the old state folder) is re-pointed to the copy."""
+
+    def link(self):
+        return os.path.join(self.home, ".claude", "skills", "a")
+
+    def test_a_link_into_a_missing_old_state_folder_is_re_pointed_to_the_copy(self):
+        os.remove(self.link())
+        os.symlink(os.path.join(self.root, "old-state", "skills", "a"), self.link())
+        skillsync.update(self.config)
+        self.assertEqual(os.path.realpath(self.link()), os.path.realpath(self.copy))
+        self.assertTrue(os.path.exists(os.path.join(self.link(), "SKILL.md")))
+
+    def test_a_link_of_yours_to_a_folder_elsewhere_stays(self):
+        elsewhere = os.path.join(self.root, "mine", "a")
+        self.put(elsewhere, "SKILL.md", "mine\n")
+        os.remove(self.link())
+        os.symlink(elsewhere, self.link())
+        skillsync.update(self.config)
+        self.assertEqual(os.path.realpath(self.link()), os.path.realpath(elsewhere))
+
+
 class Author(Skills):
     """Which session made the edit: Claude Code's logs."""
 

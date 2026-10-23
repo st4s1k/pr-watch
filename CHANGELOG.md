@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixes from a code scan
+
+- **Fixed** When the dashboard does not answer, a chat, New ticket, Copy or the review panel no longer leaves an
+  error in the browser's console. Nothing else changes for you.
+
 ### Fixed two failing tests of the rebase line told to a ticket's session
 
 - **Fixed** Nothing changes for you, only tests. `test_a_push_tells_the_tickets_session_once_in_one_line_with_no_answer_asked` and `test_a_skip_tells_why_and_a_new_pair_is_told_again` failed since v1.205.1 because every message to a session now ends with a `(message <id>)` mark. The tests now read the line without the mark.

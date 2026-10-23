@@ -68,7 +68,7 @@ const stateMap = (() => {
     link = button; link.setAttribute("aria-expanded", "true");
     frame.classList.add("open"); deps.syncLayers();
     render(null, sheet);                                // nothing drawn before the answer
-    show(link.dataset.map, true);
+    void show(link.dataset.map, true);
   }
   function close() {
     if (!isOpen()) return;

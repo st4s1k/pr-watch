@@ -70,8 +70,8 @@ async function tick($: EngineInterface) {
   board.ticks += 1
   if (now >= board.nextCheck && !board.inflight) {
     board.nextCheck = now + CHECK_EVERY_MS
-    refresh($, true)
-  } else if (board.ticks % LOCAL_EVERY_TICKS === 0 && !board.inflight) refresh($)
+    void refresh($, true)
+  } else if (board.ticks % LOCAL_EVERY_TICKS === 0 && !board.inflight) void refresh($)
   board.left = Math.max(0, Math.ceil((board.nextCheck - now) / 1000))
   $.ui.invalidate('ui.render')
 }
@@ -194,7 +194,7 @@ export const register: Register = (on) => {
     board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)
-    wire.refresh = () => { if (board.known) refresh($) }
+    wire.refresh = () => { if (board.known) void refresh($) }
     wire.pick = (key) => pick($, key)
     wire.keepPick = () => keepPick($)
     // One set of timers per loaded module; a reload stops them and the new module starts its own

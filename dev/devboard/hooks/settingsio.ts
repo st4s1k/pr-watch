@@ -35,7 +35,7 @@ function later($: EngineInterface, e: { requestId?: string; element: string }) {
   if (timer) timer.cancel()
   timer = $.clock.after(SETTINGS_MS, () => {
     timer = null
-    write($)
+    void write($)
   })
 }
 

@@ -85,7 +85,7 @@ const chatBox = (() => {
         onShow=${() => setRows(rows.map((r, j) => j === i ? {...r, shown: !r.shown} : r))} onDrop=${() => setRows(rows.filter((_, j) => j !== i))}/>`)}</div>` : ""}
       <textarea ref=${area} aria-label="Message" placeholder=${off || "Message"} disabled=${!!off} maxlength="20000" onPaste=${pasted}
         onInput=${event => { grow(event.currentTarget); keep(chatId, event.currentTarget.value); setHas(!!event.currentTarget.value.trim()); }}
-        onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send(); } }}></textarea>
+        onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send().catch(() => {}); } }}></textarea>
       ${why ? html`<p class="cht-why" role="alert">${why}</p>` : ""}
       <div class="cht-bar"><span class="cht-attachw"><button class=${"cht-attach" + (menu ? " on" : "")} aria-haspopup="menu" aria-expanded=${menu} disabled=${!!off}
           onClick=${() => setMenu(!menu)}>+ Attach</button>

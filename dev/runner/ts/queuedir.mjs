@@ -204,11 +204,13 @@ export function archive(lane, name, text, why, at = new Date()) {
 }
 
 // An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) archived as a file's
-// text, the number or dash and the indent out; its lane by its tag (bugs, else app) unless named. Its name there;
-// null for no item
+// text, the number or dash and the list's indent (any width) out; its lane by its tag (bugs, else app) unless named.
+// Its name there; null for no item
 export function archiveListed(block, why, lane = null) {
   if (!block.trim()) return null
-  const text = block.split('\n').map((l, i) => (i ? l.replace(/^ {1,3}/, '') : l.replace(/^(?:\d+\.|-) /, ''))).join('\n')
+  const [first, ...rest] = block.split('\n')
+  const cut = Math.min(...rest.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length), 99)
+  const text = [first.replace(/^(?:\d+\.|-) /, ''), ...rest.map((l) => (l.trim() ? l.slice(cut) : ''))].join('\n')
   return archive(lane ?? (laneOf(text) === 'bugs' ? 'bugs' : 'app'), slug(titleOf(text)), text, why)
 }
 

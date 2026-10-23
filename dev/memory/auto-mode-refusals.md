@@ -18,3 +18,4 @@ In this repo's auto mode (2026-10-16):
 
 Pushing a landed commit to main (`git push origin <branch>:main`) is allowed. Remote Control (/rc) was hidden while
 ~/.claude/settings.json set ANTHROPIC_BASE_URL to the rtk proxy; rtk was removed 2026-10-16 ([[rtk-removed]]).
+- release.sh needs its folder on a branch that tracks origin/main (detached HEAD fails "no upstream"): in ../pr-watch-work.noindex/release use `git checkout -B release origin/main && git branch -u origin/main` (2026-10-23). An agent's push to main may be refused by auto mode; the dev chat pushes it only on the maintainer's word.

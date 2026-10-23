@@ -47,7 +47,7 @@
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
 - [Sessions report to dev](sessions-report-to-dev.md) — chain review/fix > story session > dev, both ways; each knows one level up and one down; reviews are out of my reach
-- [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is the groom's (run-queue.sh groom)
+- [Grooming means](grooming-means.md) — check every queued item against the latest decisions; archive (never delete) or merge; order is the groom's (run-queue.sh groom)
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
 - [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree
@@ -85,4 +85,4 @@
 - [Mac stays awake](mac-stays-awake.md) — lid close sleeps despite Amphetamine; pmset -c disablesleep 1 since 2026-10-22 (charger only)
 - [Design tokens](design-tokens.md) — shared tokens/variables for type, colour, spacing; no per-component sizes or greys
 - [Decisions, not memory](decisions-not-memory.md) — a decision goes into DECISIONS.md the same day; new work follows it at once, never old way then rewrite
-- [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts, batched releases
+- [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts; release per main/bugs item, tests never gate it

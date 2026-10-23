@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: A My PRs card is calmer, part 3: the Not ready fold
-Next bug: A private review may search its ticket's session folder: the folder its rules line names is one of its folders.
+Next bug: next bug
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,12 +43,7 @@ Next bug: A private review may search its ticket's session folder: the folder it
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A private review may search its ticket's session folder: the folder its rules line names is one of its folders.** A private review of a ticket's PR is told to read your rules in <state_dir>/tickets/<KEY>/, but a find there is refused, because that folder is not one of its folders. *(S · bug)*
-   Error 793d0e999884 (2026-10-23 09:20:10Z, v1.245.0, warning, background reviews): "Private review of team-repo #121: a step was refused: find ~/.pr-watch/tickets/API-4951" (https://github.….com/team-repo-team-repo/team-repo-svc-team-repo/pull/121). The session went on without it.
-   Cause: bin/selfstart.py prints tickets.rules_lines() (bin/tickets/rules.py start_lines(): the path of instructions-shared.md in tickets.folder(state_dir, key)), so the review reads in that folder. bin/selftools.py launch_flags() adds only its record folder and reviewtools.records_folder() (tickets_dir, ~/.claude/skills) with --add-dir, so don't-ask mode refuses a find, ls or grep there. Fix: add the ticket's folder (read only) with --add-dir when the PR has a ticket and the folder is there, as tickets_dir is.
-   Queued: 2026-10-23 12:57
-
-2. **A ticket's session opens its PR ready for review, never a draft, and PR Watch marks a draft of its session's ready itself.** *(S · bug)*
+1. **A ticket's session opens its PR ready for review, never a draft, and PR Watch marks a draft of its session's ready itself.** *(S · bug)*
    Seen on team-repo #121 (API-4951): on 2026-10-22 09:37Z its implementing session ran `gh pr create --draft`, "as PR Watch's Build message asked". The card then asked "Mark it ready on GitHub" for a day, until the maintainer did it by hand. The maintainer, 2026-10-23: "I thought we discussed this long time ago that I don't need draft PRs cause I'm the one merging and you by association, but no one else can merge our PR by accident." DECISIONS "A ticket you start is planned and built by PR Watch's own session" (2026-10-17): the PR opens ready.
    Cause: bin/tickets/start.py:39-40 BUILD_NOW ends "the draft PR." Build by itself sends it (bin/tickets/autobuild.py:17), and Build it and parts too (start.py:41, parts.py:47). The skill never says no: skills/pr-implement/SKILL.md:258 runs `gh pr create` without `--draft`, but nothing forbids it.
    Fix, three parts:
@@ -60,7 +55,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Also (the flow watch, 2026-10-23): team-repo#121 went Draft -> Waits for GitHub when the maintainer marked it ready, its review already done and nothing open; bin/tickets/prstates.py:30 has only Draft -> In review, so the check said "no row from Draft to Waits for GitHub". Add Row(("Draft",), "Waits for GitHub", words="marked ready, nothing open").
    Queued: 2026-10-23 12:57
 
-3. **buildwait.py says what it waits for while it waits, and gives up before a Bash call's 10 minutes end.** *(S · bug)*
+2. **buildwait.py says what it waits for while it waits, and gives up before a Bash call's 10 minutes end.** *(S · bug)*
    Seen on API-4822's orders session, 2026-10-23 09:15Z: one Bash call ran an edit, then `buildwait.py`, then `pgrep -fl plexus.classworlds.launcher.Launcher`. At 600 s Claude Code moved the call to the background with no output. A later pgrep found only that call's zsh (pid 85618; its command line holds the class name), so the session reported "buildwait matched its own shell". Run alone at 09:25:44Z, buildwait waited 51 s, then said "no build running".
    Cause: not a self-match. bin/guard/buildprocs.py:48-53 (`running()`) already skips the caller and its parents, and :27 matches a row only from the command line's start, so that zsh is never a build (tests/test_buildwait.py:45, :58 and :78 cover it; the report's zsh line checks False). buildwait waited on a real build or a busy Mac (the tests runner started PR Watch test runs at 12:14 local, a BUILDS row) but said nothing: it prints only at its end (bin/buildwait.py:82), and its limit is 1200 s (bin/buildwait.py:23), past a Bash call's most of 600 s. The skills ask for "a timeout of 25 min" (skills/pr-implement/SKILL.md:245, skills/pr-fix/SKILL.md:179), which a Bash call cannot have. So the session never sees what holds it, and guesses.
    Fix: bin/buildwait.py: LIMIT 540 (under a Bash call's 600 s). wait() takes `say` (default: print, flushed) and says one line each time what holds the Mac changes: "waits for: 4242 java … plexus.classworlds…" (the first build, as the end line names it) or "waits for: the Mac is busy: load 41". A call moved to the background then still shows it in its output. Both skills: "a timeout of 10 min (600000 ms, a Bash call's most); it gives up after 9 min with a line naming the build: run it again while it still names one".
@@ -69,7 +64,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Also (seen 12:42, 2026-10-23): API-4822 waited again since 12:33 on the dev runners' one-file test runs (`tests/run.sh test_ticketctl`, `tests/run.sh tickets.tests.test_start.Pick`), each a few seconds, back to back, so a job session waits its full 20 min whenever a runner builds or tests. buildprocs does not count PR Watch's own one-file runs (tests/run.sh with one module) as a build; a full tests/run.sh still counts.
    Queued: 2026-10-23 12:57
 
-4. **Every "Where it is" map fills the window with the same gap on all four sides, and its diagram is drawn at its own size.** *(S · bug)*
+3. **Every "Where it is" map fills the window with the same gap on all four sides, and its diagram is drawn at its own size.** *(S · bug)*
    Seen on v1.245.0, API-4822's ticket map (the maintainer's screenshot, 2026-10-23): the popup is about half of a 1728 px window, and the ticket's diagram (its own size 1210 × 430) is shrunk to about 500 px, its text about 6 px, unreadable. The maintainer, 2026-10-23: "how about leaving left and right same gaps as below and above".
    Cause: every map (a PR's, a ticket's, later a teammate's PR's) opens in one sheet, `class="sheet didsheet mapsheet"` (dashboard/ui/statemap/statemap.js:85), so it takes What it did's fixed width: dashboard/ui/didpanel/didpanel.css:4 `.modal > .sheet.didsheet { max-width: 864px }`. dashboard/ui/statemap/statemap.css:7 resets only its padding. The page's `.modal` keeps 16 px at the sides and 40 px above and below (dashboard/index.html:143). The 2026-10-22 decision "grows with the window, no fixed width" was never built: it is point 5 of the queued feature ""Where it is" for a teammate's PR" (WORK.md:132). statemap.css:8 (`.statemap-frame`, 864 × 720) is only the gallery's and the docs shots' frame: it stays.
    Fix, tokens only:
@@ -81,7 +76,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Docs: docs/using/my-prs/README.md:219 "a popup over the page in the same frame as What the review did" becomes "a popup that fills the window, the same gap on every side"; docs/using/README.md:48 "a small picture of the steps" becomes "the picture of the steps". No new shots (they come from the gallery frame). dev/specs/state-map.md "What you see": one line, the popup fills the window with the same gap on every side.
    DECISIONS: in "A card's Map opens "Where it is"…", its Then (2026-10-22) sentence "The popup is the wider one and grows with the window, no fixed width; the diagram's text stays as it is." becomes "Every map's popup fills the window with the same gap on all four sides (40 px), no fixed width or height; the diagram is drawn at its own size, smaller only to fit." Why: the maintainer, 2026-10-23: "how about leaving left and right same gaps as below and above". CHANGELOG **Fixed**.
    Queued: 2026-10-23 12:57
-5. **Every PR Watch session's Stop hook runs again: bin/nowhook.py is executable with a python3 first line.** *(S · bug)*
+4. **Every PR Watch session's Stop hook runs again: bin/nowhook.py is executable with a python3 first line.** *(S · bug)*
    Seen 2026-10-23 13:02 in API-4822 · Implementing: "Stop hook error: Failed with non-blocking status code: /bin/sh: /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/nowhook.py: Permission denied".
    Cause: the move-outs commit ee0e6708 (01:55 today, in v1.244.2 on) turned bin/nowhook.py into a shim for bin/devsession/nowhook.py and changed its mode 100755 => 100644, with no `#!` line (it starts with its docstring). The Stop hook runs the path itself, and bin/guard/api.py:23 NOW_HOOK still names bin/nowhook.py, so every session's Stop hook fails since then, the new ones too, and a session's now line gets no Stop-time update.
    Fix: bin/nowhook.py gets `#!/usr/bin/env python3` as its first line and mode 100755 (git update-index --chmod=+x); the docstring stays under it. NOW_HOOK keeps the old path: running sessions' launch settings name it.
@@ -89,7 +84,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No visible change; no docs page.
    Confirmed: found by the dev session from the maintainer's screenshot, 2026-10-23.
    Queued: 2026-10-23 13:22
-6. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
+5. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
    Seen 2026-10-23 in API-4822 · Implementing: its instructions.md says "Jira is written by pr-watch only. A guard refuses those commands", while pr-implement (skills/pr-implement/SKILL.md:23, :38) says "in Jira only a comment or a move on your tickets", and the guard's grant lists the session's own keys. The session stopped and asked which rule wins before posting its story's status comment with Finish in Jira on.
    Cause: bin/tickets/extraprompt.py:31, the header written into every ticket's instructions.md, still has the old limit.
    Fix: that line says what the guard allows: "in Jira, only a comment or a move on your own tickets". bin/tickets/tests/test_instructions.py:195 checks the new words (test first, seen failing).
@@ -97,7 +92,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: found by the dev session from the API-4822 session's question, 2026-10-23 (DECISIONS "Your instructions": the guard's limits stand above them; pr-implement's Jira line is the guard's).
    Queued: 2026-10-23 13:44
 
-7. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
+6. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0 (a screenshot of My PRs: a no-PR ticket's card above a one-PR ticket's card): why two card styles? Its steps sit in a darker rounded box; the PR card's Built to Merge steps sit on the card's own surface.
    Cause: part 1 of "A My PRs card is calmer" took the box off the PR card's step bar (dashboard/ui/minestrip/minestrip.css) but not off the ticket card's rail: dashboard/ui/groupcard/groupcard.css:26-27, `.tgrail { … padding: 16px 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent) }`. The rule it misses, settled 2026-10-22 in the ticket card round (specs/card-redesign.md round 8; WORK.md's item, "Also settled"): one rounded surface, no inner box; the step bar has no darker rounded box inside the card, set apart by spacing only.
    Fix, tokens only: `.tgrail` loses its background and corners; `margin: var(--space-m) 22px 0; padding: var(--space-s) 0` (22 px is the card's own side today). Nothing else on the card changes.
@@ -109,7 +104,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: settled by the maintainer, 2026-10-22 (round 8, "no inner box"); seen again 2026-10-23 on the screenshot.
    Also (the maintainer, 2026-10-23: "allow folding but default unfolded"; DECISIONS "My PRs groups PRs by ticket", Then 2026-10-23): the no-PR ticket card folds like a PR card: a chevron on its title row at the PR card's x; open by default; folded it shows its title row and its state sentence ("Nothing for you now: ..."). The chevron stays at its x and y open and closed.
    Queued: 2026-10-23 13:44
-8. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
+7. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
    Seen by the maintainer, 2026-10-23, v1.246.0 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/161.png and 162.png): hovering the "?" after a ticket card's Flow · Fully automatic switch shows an empty white tip, and the browser's own tooltip "Follows the switch at the top of My tickets until you set it here." under it.
    Cause: dashboard/ui/ticketcard/ticketcard.js:52 builds its own `<span class="swhelp" ... title=${prs.line}>?</span>`. The shared help (dashboard/ui/switchhelp/switchhelp.js:15, :45) catches every `.swhelp` and shows the words of its `data-help` id, which this span has none of: an empty tip; its `title` adds the browser's tooltip.
    Fix: the card draws `switchHelp.Circle` with a help id (e.g. "ticket_full") whose words are card.py's PRS_LINE, kept in bin/settings/switchhelp.py with the other switches' words; no `title` on it. Any other hand-built `.swhelp` (grep dashboard/ for `class="swhelp"`) goes the same way.
@@ -117,7 +112,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No docs change; no new picture.
    Confirmed: the maintainer, 2026-10-23: "tooltip is empty but also has a browser tooltip".
    Queued: 2026-10-23 14:04
-9. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
+8. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0, after opening it: "what is this and how do I exit it" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/164.png).
    Cause: dashboard/ui/questions/questions.js:78-88: the "Add a decision" button sets open, and only a kept decision sets it back (:88); the form has no way out but a reload.
    Fix: a quiet "Cancel" link left of "Keep the decision" and Esc in any of its fields close it, back to the "Add a decision" button, nothing kept; what was typed is dropped. Its first line also says what it is for in plain words: "A decision made outside Jira (a Slack thread, a call): the story's PR reviews read it."

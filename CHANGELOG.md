@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### test_pushfixes fails on v1.236.4: 42 tests
+
+- **Fixed** Nothing changes for you, only tests. The push tests now hand each reply to the review over at once, as the app does. The review's read of the local fix sees those replies again.
+
 ### Fixed a failing test of the two sessions' shared rules
 
 - **Fixed** Nothing changes for you, only a test. `test_both_skills_hold_the_same_rules_word_for_word` failed since

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your instructions file says Build it is the word to push
+
+- **Fixed** A ticket's session no longer stops to ask which skill wins on pushing. `instructions.md` now says your
+  Build it, or Build by itself on, is the word to push the branch and open its PR, ready.
+- **Changed** A step that needs you at your terminal or your IDE is left out. A skill's notes file, such as a
+  `WORK.md`, is never written in the tickets folder: the session's `$WORK/plan.md` and `notes.md` stand for it.
+
 ## v1.250.0 · 2026-10-23
 
 ### My PRs and My tickets jump to each other with a button, and the card you land on lights up

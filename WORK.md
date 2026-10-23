@@ -53,6 +53,22 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    during the pictures is released, its tag on top of that commit.
    Queued: 2026-10-24 02:44
 
+2. **Fix every open SonarQube issue once, so main starts at zero.** *(M · bug)*
+   The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues, could we fix them all before releasing on each pre-release?"; picked "Clean as you code" (this is its step 1).
+   Why: 21 issues are open (scan of 2026-10-23 11:12 UTC), none new. The per-build check (tools item 09) only works if the baseline is zero.
+   Where: the 21 issues, from `sonar api get "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN,CONFIRMED&ps=500"`:
+   - javascript:S7773 (4): dashboard/index.html:1800, dev/pictures/contrast.js:84, dev/runner/ts/cloudworld.mjs:43, dev/runner/ts/records.mjs:38. typescript:S7773 (8): dev/devboard/hooks/gate.ts:57 and :59, hooks/input.ts:175, hooks/reader/originlock.ts:20, dev/usage/py.ts:58, plugins/ticketboard/ticketboard/hooks/reader/jira.ts:128, .../reader/tickets.ts:62 (two issues).
+   - javascript:S8786 (4): dev/runner/ts/queuedir.mjs:190 and :197, dev/runner/ts/tools/groom.mjs:160, dashboard/index.html:713. python:S8786 (5): bin/core/github.py:61, bin/tickets/pick.py:26, skills/jira-ticket/jira-render.py:65 and :79, skills/writing-std/references/readers.py:56.
+   Fix:
+   - Read each rule's text on the server (`/api/rules/show?key=<rule>`), then the smallest fix at each line. No refactor beside it.
+   - A real false positive: mark it won't-fix with one line of reason (`/api/issues/do_transition`, transition `wontfix`, then a comment). Never bend the code to please the rule.
+   - Two builds at most: build 1 is dashboard/, bin/, skills/ (PR Watch itself: the feature runner); build 2 is dev/ and plugins/ (the tools runner; the item is split by area, the second half is queued as tools item "Fix open SonarQube issues in dev/ and plugins/" when this one is built). If it fits one build, one build.
+   - Last step: run `dev/sonar-rescan.sh`; it must print 0 open for Reliability, Security and Maintainability. A different count is listed in the commit message, not hidden.
+   Test: none new (rule fixes, no behaviour change); the touched files' own tests pass; the rescan is the check.
+   Docs: none visible. CHANGELOG: "Nothing changes for you".
+   Confirmed: "Clean as you code", 2026-10-24.
+   Queued: 2026-10-24 02:54
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.
@@ -64,7 +80,64 @@ the same rule (runner/groom.py).
 
 
 
-1. **The chat's message box is its docked bottom section: text on top, a plus and a paper plane below.** *(S · polish)*
+1. **My tickets keeps a ticket's description in Jira's own format, and draws it.** *(S · behaviour)*
+   The maintainer, 2026-10-24, for the side column on My tickets: "showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira". Picture: dev/mockups/mytickets-side/mytickets-side.png (the Description part: a list, links, folded past a few lines with Show all).
+   Where: bin/tickets/search.py `row()` (description: `flat_text(...)[:DESCRIPTION]`, plain words for Start's repo pick), the row's data to the page (bin/tickets/view.py), dashboard/ui/commentbody/commentbody.js (draws Jira's format for comments; reuse it).
+   Fix: the row keeps the description's own format next to the flat text (a new key; the flat text stays for pick.py). The page draws it with commentbody's nodes. A row with a huge description keeps its cap (20000 letters of text; the format is cut with it, never half a node). No new Jira call: the field is already asked.
+   Test first, seen failing: a fake Jira issue whose description has a paragraph, a list and a link: the row carries the format and still the flat text; one over the cap is cut at a node.
+   Docs: none until the side column ships (item 31).
+   Confirmed: the maintainer's words above; the design, 2026-10-24.
+   Queued: 2026-10-24 02:54
+
+2. **The comments and the details move to the side column: the card has no Comments fold, the row has no status · points · priority line.** *(M · behaviour)*
+   The maintainer, 2026-10-24: "showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira"; "Yes" (an opened subtask shows in the column too). Picture: dev/mockups/mytickets-side/mytickets-side.png (panel 5; the column's comments in panel 1). My defaults, not objected to: the row's muted line goes, the Comments fold leaves.
+   Needs first: item 31 (the column).
+   Where: dashboard/ui/ticketcard/ticketcard.js (`spoilpart` with jiraComments.Spoiler, line 80), ui/ticketsubs/ (each subtask's Comments spoiler), ui/jiracomments/, ui/mytickets/mytickets.js and bin/tickets/own.py (the row's status line, "<status> in Jira · points · priority"; the owner line stays).
+   Fix: the column ends with Comments · N, open, the chosen ticket's own, newest last, as the card draws them today (ui/jiracomment/); the thread scrolls with the column. The story card and each opened subtask lose their Comments fold; a subtask's comments show when it is the chosen one. The row keeps "· N comments" on the subtask line. The card keeps Subtasks, Repo, Acceptance, Question, Steps, Start, Resume, Build it and the jump buttons. The decision "Comments · N, a spoiler" (My tickets: one click opens one card) is replaced.
+   Test first, seen failing: a ticket with three comments: its card has no Comments fold, its column lists the three in order; the row has no status line.
+   Docs: docs/using/README.md (the My tickets picture and its words), the TOUR stop from item 31 names the comments.
+   Confirmed: the maintainer's words above, 2026-10-24.
+   Queued: 2026-10-24 02:54
+
+3. **Add a decision moves to the story: a "Decisions · N" part in the side column; Questions for others shows only when it holds a question.** *(M · behaviour)*
+   The maintainer, 2026-10-24, on the two bare lines under "My tickets 7": "this is confusing"; picked option C. Picture: dev/mockups/mytickets-head/mytickets-head.png (Light), mytickets-head-cosmic.png (Cosmic); panel C.
+   Needs first: item 31 (the side column). The read time on the heading line is its own item, 34a-mytickets-read-time.
+   Not in this change: "New ticket" stays where it is today (the big button at the heading's right). The mockup drew it small by the count; that is not part of this.
+   Where: dashboard/ui/questions/questions.js (`AddDecision`, lines 76-103; `List` with no question draws only it), dashboard/ui/mytickets/mytickets.js (the `questionsUi.List` call), the new ui/ticketside/ part from item 31, bin/tickets/decisions.py (the decisions to list).
+   Fix:
+   1. Questions for others draws nothing when it holds no question: no heading, no lone "Add a decision".
+   2. The side column gets "Decisions · N" under the attributes (date, the agreement, its link; newest first, as the review reads them) and, under the list, "Add a decision" (blue link). The story is the open ticket, so no Story field. Its box is `AddDecision`'s, opening in the column. A ticket with none shows only "Add a decision".
+   3. Not added: no row ⋯ menu entry, no always-shown "Questions for others · none".
+   Test first, seen failing: a list with no question has no "Add a decision" in the band; a ticket with two decisions lists both in the column, and Add a decision there keeps one on that ticket.
+   Docs: docs/using/README.md (the My tickets picture and the words on adding a decision), the TOUR stop from item 31 names Decisions.
+   Confirmed: the maintainer's "C", 2026-10-24, on dev/mockups/mytickets-head/mytickets-head.png.
+   Queued: 2026-10-24 02:54
+
+4. **One fold component for every fold: its content after the chevron with a thin line under it, and the chevron and the whole title bar open and close it.** *(L · behaviour)*
+   The maintainer, 2026-10-24, v1.253.4: "content should be after chevron, indentation, can be achieved by having a general component" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/188.png: a card's "Ready for review" fold, its rows under the chevron), pointing at st4s1k/scenario-rs gui/src/app/warp-core/expandable (header grid [icon | title], content grid [an icon-wide column with a line at its middle | content]); then "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png, B; copy its values from that folder's extra.css).
+   Where: a shared fold piece beside ui/caret/ (the caret's 18 px column, 6-8 px gap: make one gap), used by every fold: ui/readyfold/ (the card's state fold), ui/bandfold/ (the band heading: its cards are the h2's siblings, so they need a wrapper), ui/mineopen/ (Settled and its sections), and the other users of caretUi, .fcaret and <details>/<summary> under dashboard/ui (about 24 files).
+   Fix: the content starts under the title's first letter; a 1 px --line runs down the middle of the caret column from under the chevron to the content's end; a fold inside a fold steps in one more column with its own line. Drop the own left margins and lines that would double it (findings.css .fsettled, .ffix; mineopen.css .mobody's 20 px). A row whose › sits at its right end (.moopen) is a different kind of fold and stays. On a phone the same, the column 18 px.
+   Added 2026-10-24: the maintainer, on My tickets (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png, story API-1662 with subtasks opened): "can't close the chevron", "subtask chevrons don't work, but also chevrons usually have titlebars as well that close it, like the story itself, it works, do you have a common component for collapsible element?", then "One fold component" to: the shared fold piece owns opening and closing too, not only the look. Opened directly, not through a jump.
+   Behaviour (with the look above, in the same shared piece):
+   a. The chevron and the whole title bar toggle the fold; links and buttons on the bar (a Jira key ↗, Stages, ⋯, switches) do their own thing and never toggle it. Keyboard: the bar is one button (Enter, Space), aria-expanded on it.
+   b. Every fold uses the piece, including My tickets' story card and its subtask rows (dashboard/ui/mytickets/mytickets.js builds them by hand on caretUi today: :45, :142, :154) and the six fold pieces under dashboard/ui (fold, bandfold, draftfold, foldlast, queuefold, readyfold) and the <details>/<summary> users. One open/close state per fold, kept the way each fold keeps it today.
+   c. Also check dashboard/ui/tickettab/tickettab.js:34-41: `wanted` (from an address #my-tickets/<KEY>/map) is cleared only when its Stages button is found, so a closed subtask with no map is opened again on every draw; clear it after its one draw, found or not.
+   Test first, seen failing: on My tickets, an opened subtask closes by its chevron and by its title bar, and stays closed after the next draw; the story the same; a click on the Jira key ↗ does not toggle.
+   Other folds: none beyond the test above (page tests parked); the maintainer checks them in the app.
+   Docs: re-shoot docs pictures that show an open fold.
+   Confirmed: the maintainer's pick, 2026-10-24.; the behaviour: the maintainer's \"One fold component\", 2026-10-24.
+   Queued: 2026-10-24 02:18
+5. **My tickets' heading shows when the list was read, in its own line, muted; the bare note line goes.** *(S · behaviour)*
+   The maintainer, 2026-10-24, on the two bare lines under "My tickets 7": "this is confusing"; picked option C. Picture: dev/mockups/mytickets-head/mytickets-head.png (Light), mytickets-head-cosmic.png (Cosmic); panel C.
+   Needs first: nothing. Item 34 (Add a decision moves to the side column) follows 31 and is separate.
+   Not in this change: "New ticket" stays where it is today (the big button at the heading's right). The mockup drew it small by the count; that is not part of this.
+   Where: dashboard/ui/mytickets/mytickets.js (the h2 and `<p class="bandnote">` with `a.note`, lines 183-186; the gallery's notes, lines 294-317), dashboard/ui/mytickets/mytickets.css (`.bandnote`), bin/tickets/ where the note's words are made.
+   Fix: the read time joins the heading's line, muted, body size: "My tickets 7 · read from Jira 02:26". A failed read says "Jira did not answer 02:31" there (amber as today). "Connect Jira to see your tickets." and "No open ticket of yours" keep their own line (they have a button or are the answer). The bare `.bandnote` line goes when it holds only the read time.
+   Test first, seen failing: the heading line holds "read from Jira 02:26" and no `.bandnote` line follows; a failed read shows "Jira did not answer 02:31" in the heading line.
+   Docs: docs/using/README.md (the My tickets words and picture).
+   Confirmed: the maintainer's "C", 2026-10-24, on dev/mockups/mytickets-head/mytickets-head.png.
+   Queued: 2026-10-24 02:54
+6. **The chat's message box is its docked bottom section: text on top, a plus and a paper plane below.** *(S · polish)*
    The maintainer, 2026-10-24: "too much wasted space here in chat that can be used for the message, I mean the padding, and attach can be a big plus svg with a background on hover, and send could be a plane svg, not a big button" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/400feb56-141e-4418-8581-468e4d8af124/images/191.png); "like in slack"; "make the bottom part of the chat designated purely for message input, without unused space, padding can be inside the darker area"; "agreed on 8a" on dev/mockups/chat-composer/chat-composer.png row 8. Copy its values from that folder's extra.css (the mk-d8 rules and the icon buttons).
    Where: dashboard/ui/chat/chat.css (.cht-in, .cht-bar), chatbox.js (Box).
    Fix:
@@ -78,7 +151,18 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "agreed on 8a", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-2. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
+7. **Header: "between checks" readable on a coloured header, the interval picker fits its value, and the header's icon buttons hover well on Ocean.** *(S · polish)*
+   The maintainer, 2026-10-24, with a screenshot of the Ocean header: "between checks text contrast", and that the picker should adjust its width to its content; on dev/mockups/header-interval/header-interval.png: "Fit the value exactly" (the white "between checks" on Ocean stays as drawn). Then, with a screenshot of the bell hovered on Ocean: "ocean breeze header button hover problem".
+   Where: dashboard/index.html (#everyBtn width 96 px, #everyWords colour, renderPresets line 952 the button's words), the ocean header rules in dashboard/common.css (next to `header .version`) or dashboard/ui/shell/shell.css (ocean block, next to `header .gear { color: var(--on-primary) }`).
+   Fix:
+   1. "between checks" takes the header's own text colour on Ocean: `:root[data-theme="ocean"] header #everyWords { color: var(--on-band); }`, as the title, owner line and version. No new colour; the other themes keep --muted.
+   2. The picker is as wide as its current value plus its padding and chevron: drop `width: 96px` from #everyBtn (`width: auto`); padding stays 14 px left, 30 px right, the chevron pinned at 11 px. "1m" is tight, "manual" wider; the picker and "between checks" shift when the value changes. The menu-bar panel's button already is `width: auto`: unchanged.
+   3. Hover on Ocean's band. The sun (theme), bell and gear are all `.gear`; `header .gear:hover { background: var(--grey-bg); color: var(--text) }` (ui/shell/shell.css line 39) paints near-white behind their white icon (Ocean's `header .gear { color: var(--on-primary) }` keeps it white), so the icon vanishes. Add `:root[data-theme="ocean"] header .gear:hover { background: color-mix(in srgb, var(--on-band) 22%, transparent); color: var(--on-band); }`. No new token. Power (`filter: brightness(1.08)`) and every other theme stay as they are.
+   Test: none (page tests parked; the maintainer checks it in the app, Ocean first, hovering sun, bell and gear).
+   Docs: docs/using/header/README.md and docs/using/themes/ if their pictures show the header with the picker (the picker gets narrower, "between checks" turns white on Ocean); re-shoot those that do.
+   Confirmed: points 1 and 2: the maintainer's "Queue it", 2026-10-24, on the redrawn dev/mockups/header-interval/header-interval.png. Point 3: the maintainer's "Yes, fold it in", 2026-10-24, on dev/mockups/header-hover/header-hover.png.
+   Queued: 2026-10-24 02:18
+8. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
    The maintainer, 2026-10-23, v1.253.4: "a lot of unused space, no way to zoom, the legent could be at the bottom, or top" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/189.png: the diagram takes the pane's top third, its words tiny, the lower half empty); 2026-10-24: "A" on dev/mockups/stages-space/stages-space.png (A, and "A zoomed"). Copy its values from that folder's extra.css (.mk-a, .mk-zoom, .mk-pct).
    Where: dashboard/ui/statemap/mapdiagram.js (Diagram, Legend) and mapdiagram.css (.sm-dframe, .smap svg, .sm-legend). One Diagram draws the PR's, the ticket's and the reviewed PR's maps: all three change.
    Fix:
@@ -92,7 +176,7 @@ the same rule (runner/groom.py).
    Docs: docs/using/my-prs/README.md "Stages": the legend at the bottom and the zoom (⌘ + scroll, pinch, drag, Fit); re-shoot my-prs-map.png, docs/using/my-tickets-map.png and docs/using/cards/cards-map.png.
    Confirmed: the maintainer's "A", 2026-10-24. Two rows: dropped (the maintainer, 2026-10-24, "Drop it"). Scroll pans when zoomed: "Yes"; "touchpad smoothly, like mac does".
    Queued: 2026-10-24 01:18
-3. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+9. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -109,75 +193,88 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-4. **One fold component for every fold: its content after the chevron with a thin line under it, and the chevron and the whole title bar open and close it.** *(L · behaviour)*
-   The maintainer, 2026-10-24, v1.253.4: "content should be after chevron, indentation, can be achieved by having a general component" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/188.png: a card's "Ready for review" fold, its rows under the chevron), pointing at st4s1k/scenario-rs gui/src/app/warp-core/expandable (header grid [icon | title], content grid [an icon-wide column with a line at its middle | content]); then "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png, B; copy its values from that folder's extra.css).
-   Where: a shared fold piece beside ui/caret/ (the caret's 18 px column, 6-8 px gap: make one gap), used by every fold: ui/readyfold/ (the card's state fold), ui/bandfold/ (the band heading: its cards are the h2's siblings, so they need a wrapper), ui/mineopen/ (Settled and its sections), and the other users of caretUi, .fcaret and <details>/<summary> under dashboard/ui (about 24 files).
-   Fix: the content starts under the title's first letter; a 1 px --line runs down the middle of the caret column from under the chevron to the content's end; a fold inside a fold steps in one more column with its own line. Drop the own left margins and lines that would double it (findings.css .fsettled, .ffix; mineopen.css .mobody's 20 px). A row whose › sits at its right end (.moopen) is a different kind of fold and stays. On a phone the same, the column 18 px.
-   Added 2026-10-24: the maintainer, on My tickets (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png, story API-1662 with subtasks opened): "can't close the chevron", "subtask chevrons don't work, but also chevrons usually have titlebars as well that close it, like the story itself, it works, do you have a common component for collapsible element?", then "One fold component" to: the shared fold piece owns opening and closing too, not only the look. Opened directly, not through a jump.
-   Behaviour (with the look above, in the same shared piece):
-   a. The chevron and the whole title bar toggle the fold; links and buttons on the bar (a Jira key ↗, Stages, ⋯, switches) do their own thing and never toggle it. Keyboard: the bar is one button (Enter, Space), aria-expanded on it.
-   b. Every fold uses the piece, including My tickets' story card and its subtask rows (dashboard/ui/mytickets/mytickets.js builds them by hand on caretUi today: :45, :142, :154) and the six fold pieces under dashboard/ui (fold, bandfold, draftfold, foldlast, queuefold, readyfold) and the <details>/<summary> users. One open/close state per fold, kept the way each fold keeps it today.
-   c. Also check dashboard/ui/tickettab/tickettab.js:34-41: `wanted` (from an address #my-tickets/<KEY>/map) is cleared only when its Stages button is found, so a closed subtask with no map is opened again on every draw; clear it after its one draw, found or not.
-   Test first, seen failing: on My tickets, an opened subtask closes by its chevron and by its title bar, and stays closed after the next draw; the story the same; a click on the Jira key ↗ does not toggle.
-   Other folds: none beyond the test above (page tests parked); the maintainer checks them in the app.
-   Docs: re-shoot docs pictures that show an open fold.
-   Confirmed: the maintainer's pick, 2026-10-24.; the behaviour: the maintainer's \"One fold component\", 2026-10-24.
-   Queued: 2026-10-24 02:18
-5. **Header: "between checks" readable on a coloured header, the interval picker fits its value, and the header's icon buttons hover well on Ocean.** *(S · polish)*
-   The maintainer, 2026-10-24, with a screenshot of the Ocean header: "between checks text contrast", and that the picker should adjust its width to its content; on dev/mockups/header-interval/header-interval.png: "Fit the value exactly" (the white "between checks" on Ocean stays as drawn). Then, with a screenshot of the bell hovered on Ocean: "ocean breeze header button hover problem".
-   Where: dashboard/index.html (#everyBtn width 96 px, #everyWords colour, renderPresets line 952 the button's words), the ocean header rules in dashboard/common.css (next to `header .version`) or dashboard/ui/shell/shell.css (ocean block, next to `header .gear { color: var(--on-primary) }`).
-   Fix:
-   1. "between checks" takes the header's own text colour on Ocean: `:root[data-theme="ocean"] header #everyWords { color: var(--on-band); }`, as the title, owner line and version. No new colour; the other themes keep --muted.
-   2. The picker is as wide as its current value plus its padding and chevron: drop `width: 96px` from #everyBtn (`width: auto`); padding stays 14 px left, 30 px right, the chevron pinned at 11 px. "1m" is tight, "manual" wider; the picker and "between checks" shift when the value changes. The menu-bar panel's button already is `width: auto`: unchanged.
-   3. Hover on Ocean's band. The sun (theme), bell and gear are all `.gear`; `header .gear:hover { background: var(--grey-bg); color: var(--text) }` (ui/shell/shell.css line 39) paints near-white behind their white icon (Ocean's `header .gear { color: var(--on-primary) }` keeps it white), so the icon vanishes. Add `:root[data-theme="ocean"] header .gear:hover { background: color-mix(in srgb, var(--on-band) 22%, transparent); color: var(--on-band); }`. No new token. Power (`filter: brightness(1.08)`) and every other theme stay as they are.
-   Test: none (page tests parked; the maintainer checks it in the app, Ocean first, hovering sun, bell and gear).
-   Docs: docs/using/header/README.md and docs/using/themes/ if their pictures show the header with the picker (the picker gets narrower, "between checks" turns white on Ocean); re-shoot those that do.
-   Confirmed: points 1 and 2: the maintainer's "Queue it", 2026-10-24, on the redrawn dev/mockups/header-interval/header-interval.png. Point 3: the maintainer's "Yes, fold it in", 2026-10-24, on dev/mockups/header-hover/header-hover.png.
-   Queued: 2026-10-24 02:18
-6. **"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*
-   The maintainer, 2026-10-24: "end chat should say End chat session to be more precise, and should be more than just a hyperlink I think".
-   Where: dashboard/ui/chat/chat.js:88 (the head's `<button class="cht-link muted" ...>End chat</button>`), dashboard/ui/chat/chat.css (head rules, next to .cht-head).
-   Fix:
-   1. The words are "End chat session" (aria-label the same). Nothing else changes in what it does.
-   2. It is the app's small button, the same as Stages: `<button class="small">`, base `button` rule (1 px --line border, --panel fill, --radius-m 10 px, weight 550) plus `padding: 2px 12px; font-size: var(--size-small)` (as `.tkact button.small`, `.s2act button.small`). No chevron, no colour: it opens nothing and is not dangerous enough for red. Hover is the base `button:hover` (--grey-bg).
-   3. In the head, in this order at the right: the button, then the close mark in its 28 px button (item "Every close mark is one SVG X", built first; the × sits 6 px closer to the edge so its X lines up with the head's 20 px padding). Gap between them 12 px (the head's own).
-   4. The New ticket chat shows the button too (no ×: the New ticket button hides it; on a phone its own × stays top right). A borrowed chat (the ticket's own session) still has none.
-   Test: none (page tests parked); the maintainer checks it in the app, Ocean Breeze and Dark too.
-   Docs: docs pages whose pictures show a chat head (re-shoot); grep docs for "End chat" (docs/using/my-prs/README.md:77 says "no End chat" for the ticket's chat: unchanged, the words follow).
-   Overlap checked: WORK.md item 6 (every close mark one SVG X) edits the same head line; build this after it. Items 18, 22 are built. dev/inbox/bugs/71-new-ticket-chat-stays.item uses the same button ("End chat" in its text: read "End chat session" after this). The held item chat-x-hides-continues.item changes what the button does; this one only its look and words.
-   Confirmed: the maintainer's "Queue both", 2026-10-24, on dev/mockups/chat-session-end/chat-session-end.png.
-   Queued: 2026-10-24 02:18
+10. **My tickets has a side column that shows the opened ticket like Jira: key, title, attributes, description; "Choose a ticket to see it here." until one is opened; the New ticket chat takes it and gives it back.** *(L · feature)*
+    The maintainer, 2026-10-24: "C but I have other plans for the side column on tickets, like showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira"; on how it is chosen: "(a) Opening it"; nothing chosen: "A short hint"; an opened subtask shows too: "Yes". Picture: dev/mockups/mytickets-side/mytickets-side.png (panels 1-4).
+    Needs first: item 30 (the description in Jira's format) and item 7 (the fold component: opening is its toggle).
+    Where: dashboard/ui/shell/shell.css (`.grid.wide > .side { display: none }` hides the column on My tickets; it shows it, as wide as My PRs', with the resize handle that shipped in 43dffff6 and the sticky fit of ui/sidechat/), a new ui/ticketside/ part (ticketside.js, ticketside.css), ui/tickettab/tickettab.js and ui/mytickets/mytickets.js (the choosing), the New ticket chat's place (ui/sidechat/).
+    Fix:
+    1. Opening a row (the chevron or the title bar: the fold's one toggle) also shows that ticket in the column; opening a subtask shows the subtask. Closing leaves the column as it is. The chosen row has a 2 px --blue line at its left edge. The key stays the link to Jira.
+    2. The column: one surface (--panel, --radius-l). Top to bottom: key ↗, title, an attribute block of two columns, small muted label over value, in Jira's order (Status with its dot, Priority with Jira's arrow, Assignee, Type, Sprint, Points, Parent as a key link), then Description (rendered, folded past about 6 lines with Show all). Labels, attachments: not shown. Sticky and fits the window like the side chat; it scrolls inside.
+    3. Nothing opened yet (or the ticket left your list): the column shows the hint, "Choose a ticket to see it here." and "Open a row, or press its key." No ticket is chosen for you; nothing is kept between visits.
+    4. New ticket pressed: the New ticket chat takes the column (its rules as in the chat decisions: × hides it, End chat session closes it); either returns the ticket shown before, with its mark on the row.
+    5. 1100 px and narrower: the column is as wide as My PRs' (about 400 px); on a phone it stays under the list, as My PRs' does.
+    Test first, seen failing: opening a row (and a subtask) shows its ticket in the column; closing the row does not change it; with nothing opened the column shows the hint; after New ticket's × the previous ticket shows again.
+    Docs: docs/using/README.md (the My tickets part, with a new picture of the column), a TOUR stop for the column (tooltip: title four words or fewer, line fifteen or fewer, writing-std; page order).
+    Confirmed: the maintainer's words above, 2026-10-24. My defaults, not objected to: the column sticks and fits the window like the side chat; labels and attachments stay out.
+    Queued: 2026-10-24 02:54
 
-7. **Opened subtasks on My tickets stand apart: 8 px under each opened subtask's surface.** *(S · polish)*
-   The maintainer, 2026-10-24: "there's no spacing between expanded tickets" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png: API-2192's surface ends where API-2194's starts). Picture: dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png (today and after, Dark and Light).
-   Where: dashboard/ui/ticketsubs/ticketsubs.css, `.s2one { margin: -2px 0 2px; ... }`.
-   Fix: the bottom margin of `.s2one` becomes `var(--space-s)` (8 px, the app's gap between rows); the top stays -2px, so the caret keeps its place. Closed lines unchanged. Independent of WORK.md item 6 (fold indent): that one changes folds, this one the space between two opened lines; if item 6 rebuilds `.s2d`, build this after it.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   Docs: re-shoot a docs picture that shows two opened subtasks, if any.
-   Confirmed: waits for the maintainer's yes.
-   Queued: 2026-10-24 02:18
-8. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
-   The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
-   Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
-   Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   Docs: re-shoot docs pictures that show a ×.
-   Confirmed: the maintainer's pick, 2026-10-23.
-   Queued: 2026-10-24 01:18
+11. **"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*
+    The maintainer, 2026-10-24: "end chat should say End chat session to be more precise, and should be more than just a hyperlink I think".
+    Where: dashboard/ui/chat/chat.js:88 (the head's `<button class="cht-link muted" ...>End chat</button>`), dashboard/ui/chat/chat.css (head rules, next to .cht-head).
+    Fix:
+    1. The words are "End chat session" (aria-label the same). Nothing else changes in what it does.
+    2. It is the app's small button, the same as Stages: `<button class="small">`, base `button` rule (1 px --line border, --panel fill, --radius-m 10 px, weight 550) plus `padding: 2px 12px; font-size: var(--size-small)` (as `.tkact button.small`, `.s2act button.small`). No chevron, no colour: it opens nothing and is not dangerous enough for red. Hover is the base `button:hover` (--grey-bg).
+    3. In the head, in this order at the right: the button, then the close mark in its 28 px button (item "Every close mark is one SVG X", built first; the × sits 6 px closer to the edge so its X lines up with the head's 20 px padding). Gap between them 12 px (the head's own).
+    4. The New ticket chat shows the button too (no ×: the New ticket button hides it; on a phone its own × stays top right). A borrowed chat (the ticket's own session) still has none.
+    Test: none (page tests parked); the maintainer checks it in the app, Ocean Breeze and Dark too.
+    Docs: docs pages whose pictures show a chat head (re-shoot); grep docs for "End chat" (docs/using/my-prs/README.md:77 says "no End chat" for the ticket's chat: unchanged, the words follow).
+    Overlap checked: WORK.md item 6 (every close mark one SVG X) edits the same head line; build this after it. Items 18, 22 are built. dev/inbox/bugs/71-new-ticket-chat-stays.item uses the same button ("End chat" in its text: read "End chat session" after this). The held item chat-x-hides-continues.item changes what the button does; this one only its look and words.
+    Confirmed: the maintainer's "Queue both", 2026-10-24, on dev/mockups/chat-session-end/chat-session-end.png.
+    Queued: 2026-10-24 02:18
 
-9. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
-   The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
-   Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
-   Fix:
-   1. Three tokens: --radius-l 8 px (surfaces: a card, the side chat, dialogs, Settings sections, popups, a menu's box), --radius-m 6 px (controls and boxes in a surface: buttons, fields, dropdowns and their items, the chat's cards, the quote box, menu items), --radius-s 4 px (small marks in text: code, kbd, small badges). --r-surface becomes --radius-l. Every border-radius uses one of them; the mockup's map: 18/16/14/12 → l, 10/9/8/7 → m, 6/5/4/3 → s; the dropdown's --dd-r → m; the non-switch 999px buttons → m, the small badges (.pill, .badge, .rtag) → s.
-   2. Round stays round: avatars and dots (50%), switches, and every bar: the review's step rail (ui/reviewrail/: .rail .bar, its segments), the check steps' bars (ui/checksteps/: .cs-slot, .cs-bar, .cs-bar.thin) and any other progress or step bar: ends fully round (half the bar's height, or 999px).
-   3. 0, 1.5 px and 2 px hairline cases stay; border-radius: inherit stays. Radii written in JS strings take the tokens too.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   Docs: re-shoot docs pictures only if a page's look changed in them.
-   Confirmed: the maintainer's pick, 2026-10-24.
-   Queued: 2026-10-24 01:18
+12. **Opened subtasks on My tickets stand apart: 8 px under each opened subtask's surface.** *(S · polish)*
+    The maintainer, 2026-10-24: "there's no spacing between expanded tickets" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png: API-2192's surface ends where API-2194's starts). Picture: dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png (today and after, Dark and Light).
+    Where: dashboard/ui/ticketsubs/ticketsubs.css, `.s2one { margin: -2px 0 2px; ... }`.
+    Fix: the bottom margin of `.s2one` becomes `var(--space-s)` (8 px, the app's gap between rows); the top stays -2px, so the caret keeps its place. Closed lines unchanged. Independent of WORK.md item 6 (fold indent): that one changes folds, this one the space between two opened lines; if item 6 rebuilds `.s2d`, build this after it.
+    Test: none (page tests parked); the maintainer checks it in the app.
+    Docs: re-shoot a docs picture that shows two opened subtasks, if any.
+    Confirmed: waits for the maintainer's yes.
+    Queued: 2026-10-24 02:18
+13. **The side column's five links sit together at its left edge, not spread over its width.** *(S · polish)*
+    The maintainer, 2026-10-24, with a screenshot of a wide window (side column dragged to half the page): "this layout looks weird". Logs, Check for updates, Activity, Sessions and Errors were spread over the whole column with big gaps. Not a build's break: `justify-content: space-between` on `.grid > .links` dates from 2026-10-08 (124b30914) and looked fine at 400 px; the resize handle (43dffff6, 2026-10-24) only made the column wide enough to show it. "Check for updates" is not a different control: all five are the same `.linkbtn`. It reads darker only because the pointer rested on it after the click (hover colour is --text, the rest --muted).
+    Where: dashboard/ui/shell/shell.css line 64 (`.grid > .links`).
+    Fix: `justify-content: flex-start` in place of `space-between`; the gap stays `var(--space-xs) var(--space-m)`. The five links sit left, under the column's left edge, as the tabs sit at the left of theirs. The two underlines already line up (same row, same padding); unchanged. At 320 px "Errors" wraps to a second line, as today.
+    Test: none (page tests parked); the maintainer checks it in the app, side column wide and narrow.
+    Docs: the docs pictures that show the links row, if any; re-shoot those.
+    Confirmed: the maintainer's "C" (the split row stays on both tabs, links grouped at the column's left edge), 2026-10-24, on dev/mockups/tab-row/tab-row-options.png. My tickets' own side column is a separate design (ticket details and comments, the New ticket chat), not this item.
+    Queued: 2026-10-24 02:54
+
+14. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
+    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
+    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
+    Test: none (page tests parked); the maintainer checks it in the app.
+    Docs: re-shoot docs pictures that show a ×.
+    Confirmed: the maintainer's pick, 2026-10-23.
+    Queued: 2026-10-24 01:18
+
+15. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
+    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
+    Fix:
+    1. Three tokens: --radius-l 8 px (surfaces: a card, the side chat, dialogs, Settings sections, popups, a menu's box), --radius-m 6 px (controls and boxes in a surface: buttons, fields, dropdowns and their items, the chat's cards, the quote box, menu items), --radius-s 4 px (small marks in text: code, kbd, small badges). --r-surface becomes --radius-l. Every border-radius uses one of them; the mockup's map: 18/16/14/12 → l, 10/9/8/7 → m, 6/5/4/3 → s; the dropdown's --dd-r → m; the non-switch 999px buttons → m, the small badges (.pill, .badge, .rtag) → s.
+    2. Round stays round: avatars and dots (50%), switches, and every bar: the review's step rail (ui/reviewrail/: .rail .bar, its segments), the check steps' bars (ui/checksteps/: .cs-slot, .cs-bar, .cs-bar.thin) and any other progress or step bar: ends fully round (half the bar's height, or 999px).
+    3. 0, 1.5 px and 2 px hairline cases stay; border-radius: inherit stays. Radii written in JS strings take the tokens too.
+    Test: none (page tests parked); the maintainer checks it in the app.
+    Docs: re-shoot docs pictures only if a page's look changed in them.
+    Confirmed: the maintainer's pick, 2026-10-24.
+    Queued: 2026-10-24 01:18
 
 
+
+
+16. **The column gap is 16 px at every width, and the resize handle's line shows only on hover.** *(S · polish)*
+    The maintainer, 2026-10-24, with a screenshot (Cosmic): "gap is a kinda big". Shown the options on dev/mockups/column-gap/column-gap.png: "16 px, line on hover". In the screenshot the line stayed lit at rest.
+    Where: dashboard/ui/shell/shell.css:61 (`--cols-gap: 28px`) and :69 (the 1100 px rule's `--cols-gap: 20px`), dashboard/ui/sidechat/sidechat.js:36 (the `|| 28` fallback), dashboard/ui/sidegrip/sidegrip.css and sidegrip.js.
+    Fix:
+    1. `--cols-gap` is 16 px (--space-l) at every width: one value in shell.css, the 20 px in the 1100 px rule goes; the fallback in sidechat.js is 16.
+    2. The handle stays 12 px wide, centred in the gap. Its line is hidden at rest, 2 px --focus on hover, focus-visible and drag (as now; nothing else changes). The col-resize cursor area is the 12 px.
+    3. The stuck line: the line stayed lit at rest, most likely the `.drag` class never cleared when the release happened outside the window. Clear it on pointerup, pointercancel, lostpointercapture and window blur (sidegrip.js `end`).
+    Test: one, where a break hurts: a drag whose pointerup lands outside the handle leaves no `.drag`. The rest: the maintainer checks the gap in the app, Cosmic and Light.
+    Docs: pictures that show the gap between the cards and the side column, if any (grep docs for the side chat and side column pictures; re-shoot).
+    Overlap checked: WORK.md and dev/inbox/: no item on the gap. Items 12 and 23 shipped. Item 31 (My tickets side column) uses the same handle and gap: build this first.
+    Confirmed: the maintainer's pick, 2026-10-24, on dev/mockups/column-gap/column-gap.png.
+    Queued: 2026-10-24 02:54
 
 
 ## Later (parked, not in the queue)

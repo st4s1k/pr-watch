@@ -6,9 +6,11 @@ gives up after a limit: it cannot hang.
     buildwait.py [--limit SECONDS] [--poll SECONDS]
 
 It also waits while the 1-minute load is above twice the cores ("the Mac is busy: load 151").
-Prints "no build running" and exits 0 when none runs and the load is low; after the limit (default 1200 s) prints which build still runs
+Prints "no build running" and exits 0 when none runs and the load is low; after the limit (default 540 s) prints which build still runs
 and exits 1. While it waits it leaves a mark (bin/guard/macwait.py: pr-watch-ctl.sh mac-waits), so PR Watch's own test runs hold.
-Run it with a timeout in the tool call, one longer than the limit.
+While it waits it says, one line each time what holds the Mac changes ("waits for: 4242 java …"), so a call moved to
+the background still shows it. Run it with a timeout of 600000 ms (a Bash call's most): it gives up before, run it again
+while it still names a build.
 """
 import contextlib
 import os
@@ -20,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guard.api import buildprocs  # noqa: E402
 from guard.api import macwait  # noqa: E402
 
-LIMIT = 1200
+LIMIT = 540                                            # under a Bash call's 600 s
 POLL = 10
 
 
@@ -38,16 +40,25 @@ def load():
     return os.getloadavg()[0]
 
 
-def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load, cores=None):
+def say_now(line):
+    print(line, flush=True)
+
+
+def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load, cores=None, say=say_now):
     """(True, "no build running") once none runs and the load is at most twice the cores, else (False, the line naming
-    what still holds the Mac) when `limit` seconds have passed."""
+    what still holds the Mac) when `limit` seconds have passed. `say` gets one line each time what holds the Mac changes."""
     start = now()
     cores = cores or os.cpu_count() or 1
+    holder = None
     while True:
         builds = buildprocs.running(listing(), me=me)
         busy = load()
         if not builds and busy <= 2 * cores:
             return True, "no build running"
+        key = builds[0] if builds else "busy"
+        if key != holder:
+            holder = key
+            say(f"waits for: {builds[0][0]} {builds[0][1][:60]}" if builds else f"waits for: the Mac is busy: load {round(busy)}")
         spent = now() - start
         if spent >= limit:
             if builds:

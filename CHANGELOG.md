@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The side chat keeps a gap and fits the window
+
+- **Fixed** The side chat now stands one column gap (28 px) away from the cards, not touching them.
+- **Fixed** The chat always fits the window: it ends one gap above the bottom, so its message field stays in view without scrolling.
+
 ## v1.254.0 · 2026-10-24
 
 ### The side column has a resize handle

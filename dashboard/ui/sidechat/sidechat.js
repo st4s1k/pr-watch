@@ -30,6 +30,13 @@ const sideChat = (() => {
     return el;
   }
 
+  function fit() {                                      // the pane ends one column gap above the window's bottom at any scroll
+    const el = pane(), cell = document.querySelector(".grid > .prsbox");   // the cell's top, not the pane's: sticky moves the pane
+    if (!el || el.hidden || !cell || sheet()) return el && el.style.removeProperty("--chat-h");
+    const gap = parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 28;
+    el.style.setProperty("--chat-h", Math.max(200, window.innerHeight - gap - Math.max(cell.getBoundingClientRect().top, gap)) + "px");
+  }
+
   function lift(from) {                                 // a phone: the card's button, or the asked row, just above the sheet
     const over = (from.closest(".acrow, .moitem") || from).getBoundingClientRect().bottom - window.innerHeight / 2 + 8;
     if (over > 0) window.scrollBy(0, over);
@@ -42,6 +49,7 @@ const sideChat = (() => {
     el.hidden = false;
     document.querySelector(".grid").classList.add("chatting");
     document.body.classList.toggle("chatsheet", sheet());
+    fit();
     pressed();
     const box = el.querySelector("textarea");
     if (box) box.focus({preventScroll: true});
@@ -78,8 +86,10 @@ const sideChat = (() => {
   window.addEventListener("keydown", e => {            // on the way up: the card's ⋯ menu, a sheet or a dialog on top closes first
     if (e.key === "Escape" && shown && !e.defaultPrevented) { e.preventDefault(); close(); }
   });
+  window.addEventListener("scroll", fit, {passive: true});
+  window.addEventListener("resize", fit);
   window.addEventListener("hashchange", () => { if (shown && !MINE.test(location.hash)) close(); });
-  window.matchMedia(SHEET).addEventListener("change", e => { if (shown) document.body.classList.toggle("chatsheet", e.matches); });
+  window.matchMedia(SHEET).addEventListener("change", e => { if (shown) { document.body.classList.toggle("chatsheet", e.matches); fit(); } });
 
   return {open, close, toggle, ask, quoted: () => [...quotes.values()].map(q => q.id), openKey: () => shown};
 })();

@@ -96,7 +96,8 @@ const TESTS_NOTE = '\n\nRUN ONE FILE, overrides steps 3 and 5 on running tests (
   'runner: "it runs only the failing test\'s file to confirm a fix, never the full suite"): find why the test fails ' +
   '(`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone), fix the code or the test so it passes for the ' +
   'right reason, then run that test\'s module once: `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`. Never the whole ' +
-  'suite and never a whole other module; the tests job tests the release.'
+  'suite and never a whole other module; the tests job tests the release. ' +
+  'Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.'
 
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,

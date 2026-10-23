@@ -37,11 +37,28 @@ export function failedOf(line: string): Failed {
 // A test the runner can run alone, module.Class.test_name: not a class whose setUpClass broke, a hung part or a check
 export const namesATest = (test: string) => /\.test_[A-Za-z0-9_]+$/.test(test)
 
+// A page test draws the dashboard or panel in a browser; no bug for one (the maintainer, 2026-10-23: "park page tests")
+const PAGE_FILES = ['test_pages', 'test_components', 'test_carets', 'test_mytickets', 'test_jiracomments', 'test_native.Page']
+export const isPageTest = (test: string) => PAGE_FILES.some((p) => test.startsWith(p))
+
 // <needle> in the queue's text, a title wrapped onto its next line too
 export const inQueue = (queue: string, needle: string) => queue.replace(/\s+/g, ' ').includes(needle)
 
+// The file a test_architecture.Ratchet failure names ("bin/x.py grew: ..."): its own bug, never a raised limit; else ''
+export function ratchetFile(f: Failed): string {
+  const m = f.test.startsWith('test_architecture.Ratchet.') ? /^(?:\w+: )?(\S+) (?:grew|has \d+ lines)/.exec(f.error) : null
+  return m?.[1] ?? ''
+}
+
 // The bug item of <test>, found on release <tag> at <at> ("2026-10-07 14:41"): a check of tests/run.sh, or a test
 export function bugItem(f: Failed, tag: string, at: string): Item {
+  const big = ratchetFile(f)
+  if (big) {
+    const title = `${big} grew past its limit in ${tag}.`
+    const text = `**${title}** *(S · bug)* Found by the tests job on release ${tag} (${at}): ${f.error}. Move or split ` +
+      'the code into its plugin; never raise tests/architecture.json. Alone: `tests/run.sh ' + f.test + '`.\n'
+    return { name: 'bug-ratchet-' + big.replace(/[^A-Za-z0-9]+/g, '-'), title, text }
+  }
   const title = `${f.test} fails on ${tag}.`
   const found = `Found by the tests job on release ${tag} (${at})`
   const why = f.test.startsWith('check.')
@@ -96,16 +113,20 @@ export function flakyItem(f: Failed, sha: string, at: string, before: string[]):
 // MOST_BUGS new items (a test queued already takes no place: the list comes in the same order each run, so the first
 // 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add); tests-job.json names
 // each failed, and queued once queue-add took its item
-export function queueBugs(w: World, tag: string, log: string, failed: string[]) {
+export function queueBugs(w: World, tag: string, log: string, failedAll: string[]) {
+  const pages = failedAll.filter((l) => isPageTest(failedOf(l).test))   // no bug for a page test
+  const failed = failedAll.filter((l) => !pages.includes(l))
+  if (pages.length) w.say(`  tests ${tag}: page tests not queued: ${pages.map((l) => failedOf(l).test).join(', ')}`)
   let added = 0, refused = 0        // new items queue-add took, and those it refused: each counts to 8 on its own
   const isQueued = (test: string) =>  // on this release or one before: its own item, or a file's item that lists it
     inQueue(w.queue(), `**${test} fails on`) || inQueue(w.queue(), `\`tests/run.sh ${test}\``)
   const fs = failed.map(failedOf)
+  const groupOf = (f: Failed) => ratchetFile(f) ? f.test : fileOf(f.test)   // a ratchet failure is its own group
   const fresh = new Map<string, Failed[]>()         // the new failures by test file, in the order they came
-  for (const f of fs) if (!isQueued(f.test)) fresh.set(fileOf(f.test), [...(fresh.get(fileOf(f.test)) ?? []), f])
+  for (const f of fs) if (!isQueued(f.test)) fresh.set(groupOf(f), [...(fresh.get(groupOf(f)) ?? []), f])
   const done = new Map<string, boolean>()           // a file's item tried: true when queue-add took it
   for (const f of fs) {
-    const file = fileOf(f.test)
+    const file = groupOf(f)
     if (done.has(file) && fresh.get(file)?.includes(f)) {
       w.testsJob('failed', tag, f.test)
       if (done.get(file)) w.testsJob('queued', tag, f.test)

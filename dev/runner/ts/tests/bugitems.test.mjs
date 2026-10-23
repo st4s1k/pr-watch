@@ -235,3 +235,19 @@ test('a failure is queued in the tests queue, not in Bugs', (it) => {
   assert.deepEqual(w.add(item), { ok: true, said: 'tests place 1 of 1' })
   assert.equal(readFileSync(join(t, 'args'), 'utf8'), `queue-add bug-x ${join(t, 'sessions', 'bug-x.item')} --lane tests\n`)
 })
+
+test('a page test failure queues no bug and is said in one line; the others queue', () => {
+  const w = world()
+  queueBugs(w, 'v1.2.3', 'log', ['FAIL test_pages.Card.test_a: no', 'FAIL test_update.U.test_b: no',
+    'FAIL test_native.PageX.test_c: no'])
+  assert.deepEqual(w.added.map((i) => i.title), ['test_update.U.test_b fails on v1.2.3.'])
+  assert.ok(w.said.includes('  tests v1.2.3: page tests not queued: test_pages.Card.test_a, test_native.PageX.test_c'))
+})
+
+test('a ratchet failure is its own item, one per file, never a raised limit', () => {
+  const w = world()
+  queueBugs(w, 'v1.2.3', 'log', ['FAIL test_architecture.Ratchet.test_lines: AssertionError: bin/x.py grew: move it',
+    'FAIL test_architecture.Ratchet.test_other: AssertionError: bin/y.py grew: move it'])
+  assert.deepEqual(w.added.map((i) => i.title), ['bin/x.py grew past its limit in v1.2.3.', 'bin/y.py grew past its limit in v1.2.3.'])
+  assert.match(w.added[0].text, /never raise tests\/architecture\.json/)
+})

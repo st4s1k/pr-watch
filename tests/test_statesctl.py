@@ -28,10 +28,8 @@ TABLES = ["session", "step", "pr", "question", "jira", "stack", "review", "pass"
 class States(unittest.TestCase):
 
     def setUp(self):
-        self.state = tempfile.mkdtemp(dir=HOME)
-        self.addCleanup(shutil.rmtree, self.state, True)
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
-            json.dump({"me": "octo", "state_dir": self.state, "repos": [{"repo": "acme/api"}]}, out)
+            json.dump({"me": "octo", "repos": [{"repo": "acme/api"}]}, out)
         self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
 
     def ctl(self, *words):
@@ -42,7 +40,7 @@ class States(unittest.TestCase):
         done = self.ctl("--json")
         self.assertEqual(done.returncode, 0, done.stderr)
         said = json.loads(done.stdout)
-        self.assertEqual(said["log"], os.path.join(self.state, "state-machine.log"))
+        self.assertEqual(said["log"], os.path.join(HOME, "state-machine.log"))   # the state folder is the config file's folder
         tables = {one["name"]: one for one in said["tables"]}
         self.assertEqual(list(tables), TABLES)
         self.assertEqual(tables["pr"]["limits"], {"Conflicts with main": 3})

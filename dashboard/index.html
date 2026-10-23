@@ -2097,6 +2097,7 @@ document.addEventListener("click", e => {             // the path the click took
 });
 window.addEventListener("storage", e => { if (e.key === THEME_KEY) renderThemePickers(); });   // another tab chose
 themeStart(keys => post("/api/ui", keys));
+sideGrip.start(document.querySelector(".grid"), $("sidegrip"));
 renderThemePickers();
 
 // ---------- Errors: one row per distinct error (errors.log), newest first: filter, acknowledge, copy ----------

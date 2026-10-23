@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The side column has a resize handle
+
+- **Added** You can drag the gap between the cards and the side column to resize it, from 320 px to half the page.
+  Double-click the gap for 400 px. The arrow keys move it 16 px when it has focus.
+- **Added** This Mac keeps the width in `ui.json` as `sideWidth`, and the page uses it before it paints.
+  A width you set also holds on windows under 1100 px.
+
 ## v1.253.8 · 2026-10-24
 
 ### A background review's find in a skill folder is refused again

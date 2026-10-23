@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: none
+Next: Stages is the same small button everywhere, at the end of each card's action row, and never wraps.
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -67,21 +67,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **The side column has a resize handle in the column gap: drag from 320 px to half the page, double-click for 400 px.** *(S · feature)*
-   The maintainer, 2026-10-23, v1.253.4: "the ability to resize the sidebar, given that we have chat there now, but a general handle to resize would suffice, no matter what's in the sidebar"; 2026-10-24: "Yes" to dev/mockups/chat-compact/chat-compact.png panel 6.
-   Where: dashboard/ui/shell/shell.css:61 (.grid's grid-template-columns: minmax(0, 1fr) 400px; under 1100 px 1.6fr / 1fr), a small piece ui/sidegrip/ (its JS and CSS, loaded with the shell), dashboard/looks.py KEYS (the kept width) and POST /api/ui.
-   Fix:
-   1. One handle down the column gap between the cards and the side column, whatever the side column shows (the side, the side chat). Invisible at rest; on hover a 2 px line in the --focus tone down the gap's middle and the col-resize cursor.
-   2. Drag: the side column follows, from 320 px to half the grid's width. Double-click: back to 400 px.
-   3. The width is kept on this Mac: ui.json's "sideWidth" (looks.py KEYS, digits only), read before the page paints like the theme, written when a drag ends. A kept width wider than half the grid shows as half.
-   4. A dragged width also holds under 1100 px; with none kept, the 1100 px rule stays as it is. Under 820 px (one column) there is no handle.
-   5. The handle has role separator, aria-orientation vertical, aria-valuenow (the width in px); the arrow keys move it 16 px when focused.
-   Test: looks.py keeps a "sideWidth" of digits and drops anything else (a unit test beside the theme's); the page parts: none (page tests parked), the maintainer checks it in the app.
-   Docs: docs/using/README.md, the side column (item 3): one line on the handle. TOUR: none (the handle is hidden until hovered; no new stop).
-   Confirmed: the maintainer's "Yes", 2026-10-24.
-   Queued: 2026-10-24 01:18
-
-2. **Stages is the same small button everywhere, at the end of each card's action row, and never wraps.** *(S · polish)*
+1. **Stages is the same small button everywhere, at the end of each card's action row, and never wraps.** *(S · polish)*
    The maintainer, 2026-10-23, v1.253.4: "what's up with stages in quiet and why there's no consistency, if we use buttons, same style everywhere" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/179.png: on All, a review card's row "Review now · What it did › · Stages" has Stages as a plain link; Quiet rows put it beside the state word, and at #252 and #269 it breaks into "Stag" / "es"); "what's up with that stages button near merge, is it lost, does it look ok to you?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/181.png: on a My PRs card it floats above Merge's end at the step bar's top right). DECISIONS: "The state map's button is called Stages everywhere".
    Fix:
    1. One look: the small button of My tickets' row slot, on My tickets, My PRs cards, review cards and Quiet rows; white-space: nowrap, so it never breaks.
@@ -92,7 +78,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's two questions, 2026-10-23; the dev session settled the place (the action row, as review cards already have it).
    Queued: 2026-10-24 01:18
 
-3. **The chat's message box is its docked bottom section: text on top, a plus and a paper plane below.** *(S · polish)*
+2. **The chat's message box is its docked bottom section: text on top, a plus and a paper plane below.** *(S · polish)*
    The maintainer, 2026-10-24: "too much wasted space here in chat that can be used for the message, I mean the padding, and attach can be a big plus svg with a background on hover, and send could be a plane svg, not a big button" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/400feb56-141e-4418-8581-468e4d8af124/images/191.png); "like in slack"; "make the bottom part of the chat designated purely for message input, without unused space, padding can be inside the darker area"; "agreed on 8a" on dev/mockups/chat-composer/chat-composer.png row 8. Copy its values from that folder's extra.css (the mk-d8 rules and the icon buttons).
    Where: dashboard/ui/chat/chat.css (.cht-in, .cht-bar), chatbox.js (Box).
    Fix:
@@ -106,7 +92,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "agreed on 8a", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-4. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
+3. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
    The maintainer, 2026-10-23, v1.253.4: "a lot of unused space, no way to zoom, the legent could be at the bottom, or top" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/189.png: the diagram takes the pane's top third, its words tiny, the lower half empty); 2026-10-24: "A" on dev/mockups/stages-space/stages-space.png (A, and "A zoomed"). Copy its values from that folder's extra.css (.mk-a, .mk-zoom, .mk-pct).
    Where: dashboard/ui/statemap/mapdiagram.js (Diagram, Legend) and mapdiagram.css (.sm-dframe, .smap svg, .sm-legend). One Diagram draws the PR's, the ticket's and the reviewed PR's maps: all three change.
    Fix:
@@ -120,7 +106,7 @@ the same rule (runner/groom.py).
    Docs: docs/using/my-prs/README.md "Stages": the legend at the bottom and the zoom (⌘ + scroll, pinch, drag, Fit); re-shoot my-prs-map.png, docs/using/my-tickets-map.png and docs/using/cards/cards-map.png.
    Confirmed: the maintainer's "A", 2026-10-24. Two rows: dropped (the maintainer, 2026-10-24, "Drop it"). Scroll pans when zoomed: "Yes"; "touchpad smoothly, like mac does".
    Queued: 2026-10-24 01:18
-5. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+4. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -137,7 +123,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-6. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+5. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -146,7 +132,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-7. **Every fold's content starts after its chevron, with a thin line under the chevron down to the content's end.** *(M · polish)*
+6. **Every fold's content starts after its chevron, with a thin line under the chevron down to the content's end.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "content should be after chevron, indentation, can be achieved by having a general component" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/188.png: a card's "Ready for review" fold, its rows under the chevron), pointing at st4s1k/scenario-rs gui/src/app/warp-core/expandable (header grid [icon | title], content grid [an icon-wide column with a line at its middle | content]); then "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png, B; copy its values from that folder's extra.css).
    Where: a shared fold piece beside ui/caret/ (the caret's 18 px column, 6-8 px gap: make one gap), used by every fold: ui/readyfold/ (the card's state fold), ui/bandfold/ (the band heading: its cards are the h2's siblings, so they need a wrapper), ui/mineopen/ (Settled and its sections), and the other users of caretUi, .fcaret and <details>/<summary> under dashboard/ui (about 24 files).
    Fix: the content starts under the title's first letter; a 1 px --line runs down the middle of the caret column from under the chevron to the content's end; a fold inside a fold steps in one more column with its own line. Drop the own left margins and lines that would double it (findings.css .fsettled, .ffix; mineopen.css .mobody's 20 px). A row whose › sits at its right end (.moopen) is a different kind of fold and stays. On a phone the same, the column 18 px.
@@ -155,7 +141,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-24.
    Queued: 2026-10-24 01:18
 
-8. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+7. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:

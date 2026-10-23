@@ -81,6 +81,7 @@ const pageShell = (() => {
     <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav></div>
     ${links()}
     <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Check now: the watcher reads GitHub again">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
+    <div class="sidegrip" id="sidegrip" role="separator" aria-orientation="vertical" aria-label="Side column width" tabindex="0" title="Drag to resize · double-click for 400 px" aria-valuenow="400" aria-valuemin="320" aria-valuemax="640"></div>
     <div class="prsbox"><section id="prs" aria-label="Open PRs"></section></div>
     <div class="side">
       <section class="sec" id="lineBox"><h2>Review queue</h2><div class="rline" id="lineList"></div></section>

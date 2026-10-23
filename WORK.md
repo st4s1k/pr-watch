@@ -44,15 +44,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **The state map's diagram shows its edge labels whole and fills its pane, with no empty band above and below.** *(S · bug)*
-   The maintainer, 2026-10-23, v1.251.5 (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/174.png, API-4822's "Where it is"): at the right edge the labels "every PR merg…" and "every subtask l…" run past the picture; the diagram sits in the middle with about a third of the pane empty above it and below it. Then "you're the boss" while away; the dev session queued it.
-   Where: dashboard/ui/statemap/mapdiagram.js (scaled to its pane, never cropped, says its header) and the picture GET /api/map/diagram sends (bin/tickets/statemap.py or what draws the SVG). Cause not confirmed: the SVG's viewBox may end before its widest labels, and the pane may keep a fixed height.
-   Fix: the picture's box takes in every label; the pane's height follows the scaled picture (top-aligned), so no band is left empty. Nothing else in the popup changes.
-   Test first, seen failing: a unit test on the served SVG: every text element's box lies inside the viewBox (ticket part and PR part).
-   No docs change.
-   Confirmed: the dev session, 2026-10-23, under "you're the boss".
-   Queued: 2026-10-23 19:44
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

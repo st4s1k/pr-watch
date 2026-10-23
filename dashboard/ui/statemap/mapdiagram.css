@@ -7,8 +7,8 @@
   .sm-list { border-right: 1px solid var(--hair); padding-bottom: 12px; min-width: 0; overflow-y: auto; }
   .sm-diagram { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .sm-dfold { align-self: flex-start; padding: 10px 16px 0; font-size: var(--size-body); display: none; }
-  .sm-dframe { flex: 1; min-height: 0; position: relative; overflow: hidden; }   /* the picture is scaled to this pane, never cropped */
-  .smap svg { position: absolute; inset: 6px 16px; margin: auto; max-width: calc(100% - 32px); max-height: calc(100% - 12px); display: block;   /* its own size, smaller only to fit */
+  .sm-dframe { flex: 0 1 auto; min-height: 0; display: flex; padding: 6px 16px 0; }   /* as tall as the scaled picture, never cropped */
+  .smap svg { flex: 0 1 auto; min-width: 0; min-height: 0; width: 100%; height: auto; display: block;   /* the picture's own ratio, top-aligned, smaller only to fit */
     --surface: transparent; --fg: var(--text); --rule: color-mix(in srgb, var(--muted) 22%, transparent);
     --line: color-mix(in srgb, var(--muted) 70%, transparent); --group: color-mix(in srgb, var(--muted) 5%, transparent);
     --accent: var(--blue); --accent-soft: transparent; --code: var(--muted); --code-soft: transparent; --you: var(--muted); --you-soft: transparent;

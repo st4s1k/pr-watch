@@ -73,7 +73,7 @@ PR = Layout(
             ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)]},
     sides={("Reworking", "Pushing"): -1})
 
-VIEWS = {"pr": (10, 636, 1064, 668), "step": (0, 0, 1210, 430)}   # a part's own top and size, for its picture alone
+VIEWS = {"pr": (10, 630, 1064, 674), "step": (0, 0, 1290, 430)}   # a part's own top and size, for its picture alone
 ALONE = {"step": [("step", states.STEP, TICKET)]}      # a part's own layout, where the picture of it alone is not the big one's
 
 PARTS = [("session", states.SESSION, SESSION), ("step", states.STEP, STEP), ("pr", prstates.PR, PR)]

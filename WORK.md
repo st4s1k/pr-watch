@@ -44,6 +44,15 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A release that main moved under by notes only goes on, instead of failing.** *(S · bug)* On 2026-10-24 the
+   release v1.254.3 was cut four times and failed: main moved during each cut, every time by DECISIONS.md or
+   WORK.md commits a few minutes apart, while each cut takes about 4 minutes for its pictures. `bin/release.sh` stops
+   with "moved while the tests ran" whenever main moved. When every new commit on main touches only files that never
+   ship and none the release commit changes (DECISIONS.md, WORK.md, dev/), the release should replay its commit over
+   the new main and go on. Any other move still stops it as now. Test: a cut where a DECISIONS.md commit lands
+   during the pictures is released, its tag on top of that commit.
+   Queued: 2026-10-24 02:44
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

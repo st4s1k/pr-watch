@@ -277,10 +277,11 @@ class Skill(unittest.TestCase):
         self.assertEqual(ticketctl.CLAIMED, 3)
 
     def test_it_never_merges_and_writes_to_jira_only_on_its_tickets(self):
-        """The maintainer, 2026-10-16: "yes change guard": a comment or a move on its tickets, never In Progress."""
+        """The maintainer, 2026-10-16: "yes change guard": a comment or a move on its tickets; since the Jira moves
+        settings, PR Watch makes every move itself and the session moves a ticket to no status."""
         self.assertNotIn("gh pr merge", self.text)
         self.assertIn("In Jira, write only a comment or a move, and\n   only on your tickets", self.text)
-        self.assertIn("Never move it to In Progress", self.text, "PR Watch makes that move, never the session")
+        self.assertIn("Never move a ticket to any status", self.text, "PR Watch makes every move, never the session")
 
     def test_your_answer_is_steering_a_comment_it_asks_for_included(self):
         self.assertIn("**Your user's answer is steering.**", self.text)

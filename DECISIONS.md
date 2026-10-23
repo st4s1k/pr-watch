@@ -4387,3 +4387,9 @@ shipped is in `CHANGELOG.md`.
   weird", "can't decide without visual example", "C but I have other plans for the side column on tickets, like
   showing the ticket and the comments could move there, below the ticket with it's attributes, title, description,
   like in jira" (dev/mockups/tab-row/tab-row-options.png); "(a) Opening it", "A short hint", "Yes" (a subtask shows too).
+- **My tickets' heading shows the read time in its own line; Add a decision lives in the side column (2026-10-24).**
+  "My tickets 7 · read from Jira 02:26": muted, on the heading's line; no bare note line under it (a failed read says
+  "Jira did not answer 02:31" there). "Add a decision" is a part of the story in the side column, "Decisions · N" under
+  the attributes with its Add; not in the row's ⋯ menu (each thing once). Questions for others shows only when it holds
+  a question: no heading, no lone link. "New ticket" stays where it is. Picture: dev/mockups/mytickets-head/mytickets-head.png
+  (panel C). Why: the maintainer, "this is confusing" (two bare lines under the heading); "C".

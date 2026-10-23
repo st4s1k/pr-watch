@@ -178,6 +178,10 @@ class Hands:
         claude = tools.find("claude")
         if not claude or not tools.find("tmux"):
             raise Refused("Claude Code or tmux is not installed")
+        link = os.path.dirname(background.skill_file(skill))
+        if os.path.islink(link) and not os.path.exists(link):
+            raise Refused(f"the {skill} skill's link points to {os.readlink(link)}, which is missing (the next "
+                          "sync re-points it)")
         if not os.path.isfile(background.skill_file(skill)):
             raise Refused(f"the {skill} skill is not installed (⚙ Settings → Re-run setup → Extras, Install the review "
                           "skills)")

@@ -1,7 +1,7 @@
 /* What the review did (ui/didpanel/didpanel.js), and Where it is (ui/statemap/): a sheet over the page as Logs is, as tall as the window allows; the
    steps left, the picked step's rows right, scrolling on their own. Mockup D, mockups/whatitdid3 (.wd, .md) */
 @layer components {
-  .modal > .sheet.didsheet { display: flex; flex-direction: column; max-width: 864px; height: calc(100vh - 80px); height: calc(100dvh - 80px);
+  .modal > .sheet.didsheet { display: flex; flex-direction: column; max-width: 864px; height: calc(100vh - 2 * var(--sheet-gap)); height: calc(100dvh - 2 * var(--sheet-gap));
     padding: 20px 0 0; overflow: hidden; line-height: 1.35; }   /* dvh: a phone's toolbar left out, as Settings */
   .didtop { display: flex; align-items: flex-start; gap: 16px; padding: 0 22px 12px; }
   .didtop h2 { margin: 0; font-size: var(--size-sheet); font-weight: 700; color: var(--title); letter-spacing: -.01em; }

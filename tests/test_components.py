@@ -4071,7 +4071,10 @@ class Components(ReadOnly):
         before = page.js("[scrollY, (r => [r.x, r.y, r.width, r.height])(document.querySelector('.minecard').getBoundingClientRect())]")
         page.js("link().click(); 0")
         page.wait("!!document.querySelector('#stateMap.open g.b[data-state]')")
-        self.assertEqual(rect("#stateMap .sheet"), did, "the same frame as What it did, a margin on every side")
+        self.assertEqual(did[2], 864, "What it did keeps its 864 px")
+        self.assertEqual(rect("#stateMap .sheet"), [40, 40, 1360, 820], "the window's size less 40 px on every side")
+        self.assertEqual(page.js("(s => s.getBoundingClientRect().width - Math.min(s.getAttribute('viewBox').split(' ')[2], s.parentNode.clientWidth - 32))"
+                                 "(document.querySelector('#stateMap .smap svg'))"), 0, "the diagram is drawn at its own size, smaller only to fit")
         self.assertTrue(page.js("[$('page').inert, topLayer() === $('stateMap')]") == [True, True], "the page under it is inert")
         self.assertEqual(page.js("[scrollY, (r => [r.x, r.y, r.width, r.height])(document.querySelector('.minecard').getBoundingClientRect())]"),
                          before, "the page does not move while it is open")

@@ -156,6 +156,18 @@ def _to_done(state: str) -> List[str]:
     return statemachine.way(states.STEP, state, "done", avoid)
 
 
+def _unrecorded(moves: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The done rows of the steps before the first one kept, when the kept moves start past Reading: passed, with no
+    time ("notRecorded"), since PR Watch did not keep them."""
+    first = min(moves, key=lambda one: one["at"])["to"] if moves else None
+    if first in (None, "read", "plan"):
+        return []
+    before = [one for one in ["read", *statemachine.way(states.STEP, "read", first, ("left", "over"))] if one != first]
+    return [{"table": states.STEP.name, "state": one, "label": statemachine.label(states.STEP, one),
+             "kind": statemachine.kind(states.STEP, one), "first": None, "last": None, "count": 0, "by": "", "why": "",
+             "notRecorded": True} for one in before]
+
+
 def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
     """GET map?ticket=: (200, the map of the story or ticket `key`: its steps only), or (404, why) when no step is kept."""
     steps = states.steps(state_dir)
@@ -167,13 +179,16 @@ def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
         return 404, {"ok": False, "message": f"No states kept for {key}"}
     state, moves = entry["state"], entry.get("moves") or []
     prs = files.read_json(prkeep.path(state_dir)).get(prstates.PR.name) or {}
+    earlier = _unrecorded(moves)
+    chain = [one["state"] for one in earlier]
     return 200, {"ok": True, "ticket": key, "title": _title(state_dir, key),
-                 "done": statemachine.rows([(states.STEP, entry)], (states.STEP.name, state)),
+                 "done": [*earlier, *statemachine.rows([(states.STEP, entry)], (states.STEP.name, state))],
                  "now": _now(states.STEP, entry, states.STEP.owners[state][0]),
-                 "taken": statemachine.taken([(states.STEP, entry)]),
+                 "taken": sorted({*statemachine.taken([(states.STEP, entry)]),
+                                  *(f"step:{before}>{to}" for before, to in zip(chain, chain[1:] + [moves[0]["to"]]) if earlier)}),
                  "toGo": [{"part": states.STEP.name, "state": one, "label": statemachine.label(states.STEP, one),
                            "who": states.STEP.owners[one][0]}
                           for one in _to_done(state)],
                  "prs": [{"pr": name, "state": one["state"], "label": statemachine.label(prstates.PR, one["state"])}
                          for name, one in sorted(prs.items()) if one.get("ticket") == key and one.get("state")],
-                 "keptFrom": min(one["at"] for one in moves) if moves else None}
+                 "keptFrom": min(one["at"] for one in moves) if moves else None, "partial": bool(earlier)}

@@ -44,6 +44,21 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A review that reads a push made during its pass can end with a comment verdict at that new head**
+   A push during a review pass makes end-pass skip the comment verdict and exit 1, even when the pass read the new head and pinned its comment to it.
+   *(S · bug)*
+   
+   What the record says (error 8ac98c15ed47, warning, reported by pr-watch-auth-252, v1.251.6, 2026-10-23T16:51:13Z):
+   "auth PR 252: end-pass skipped the comment verdict and exited 1 because the head moved mid-pass, though the pass read the new head (range-diff: only test imports) and pinned its comment to it; there is no way to pass the new head".
+   Detail: "no verdict: its head moved to 183d831 since the pass read 946cdf1".
+   Link: https://github.….com/team-repo-team-repo/team-repo-auth/pull/252
+   
+   Where to look:
+   - bin/watch-prs.py end_pass, the `verdict == "comment"` branch: it fails when `pr["headRefOid"] != head`, where `head` is the head end-pass was given.
+   - bin/reviews/launch.py: the prompt tells the pass to end with "the head start-pass printed", so a pass that read the push has no allowed way to name the head it read. end-pass's own <head> argument would take the new head (full_head resolves it), but the prompt and skills/pr-review/SKILL.md (the end-pass line) say start-pass's head.
+   - Expected: either the pass may name the head it last read (the prompt and skill say so, and the review's record moves to that head), or a push mid-pass ends the pass plainly (no verdict, no error record) and PR Watch starts the recheck at the new head. Not an error record for an ordinary push.
+   Queued: 2026-10-23 19:56
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

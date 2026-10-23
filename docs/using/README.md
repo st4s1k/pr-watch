@@ -128,7 +128,9 @@ push. The dialog opens on the choice you made last; a ticket Plan starts by itse
 automatic"*, and the opened ticket's **Flow** switch changes it later, for the PRs it has open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
 it reads the ticket and the reference repos, checks the repo and plans one test per acceptance criterion. PR Watch
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
-component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. Else your first repo,
+component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. With several repos watched, then the one where
+the parent's and linked tickets are merged, then the one whose code holds the most names the ticket uses, such as
+`order_legs`. Else your first repo,
 and the session asks. Your answer steers it. A PR comment your answer asks for, it posts. A Jira comment, it writes to
 the ticket's folder for you to post: PR Watch writes nothing to Jira but its moves. Name another repo PR
 Watch watches in your answer, and the session moves there. When the plan needs a change in a second repo PR Watch

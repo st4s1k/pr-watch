@@ -143,7 +143,7 @@ def flat_text(node) -> str:
 def row(issue: dict, site: str, ids: dict) -> dict:
     """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate, done), type,
     subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
-    past (past()), blockedBy, dependsOn, components (their names), description (flat_text(); both for Start's pick of
+    past (past()), blockedBy, dependsOn, linked (every linked key, done or not), components (their names), description (flat_text(); both for Start's pick of
     a repo, pick.py)}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
@@ -159,6 +159,8 @@ def row(issue: dict, site: str, ids: dict) -> dict:
             "past": past(fields.get(ids["sprint"])) if ids.get("sprint") else None,
             "blockedBy": blocked_by(fields.get("issuelinks") or []),
             "dependsOn": depends_on(fields.get("issuelinks") or []),
+            "linked": [link[side].get("key") for link in fields.get("issuelinks") or []
+                       for side in ("inwardIssue", "outwardIssue") if link.get(side)],
             "components": [one["name"] for one in fields.get("components") or [] if isinstance(one, dict)
                            and one.get("name")],
             "description": flat_text(fields.get("description")).strip()[:DESCRIPTION]}

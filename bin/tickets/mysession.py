@@ -21,7 +21,7 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (claims, clonefiles, family, fields, instructions, pick, read, search,  # noqa: E402
+from tickets import (claims, clonefiles, family, fields, instructions, pick, read, repoclues, search,  # noqa: E402
                      start as starting, starts, who)
 
 CHOICE, OPENED = "mine.json", "mysessions.json"        # the skill (instructions folder); the sessions (tickets folder)
@@ -131,8 +131,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: starting
     try:
         lead = left[0] if left else row                   # a story's repo: its subtasks' PRs and branches
         repo = held["repo"] if held.get("repo") in watched else \
-            pick.pick(watched, lead, rows, found, clonefiles.lister(state_dir),
-                                 pick.full_names(config))[0]
+            pick.pick(watched, lead, rows, found, clonefiles.lister(state_dir), pick.full_names(config),
+                      repoclues.merged(host, config), repoclues.holds(host, config))[0]
     except ValueError as failure:
         return 409, {"ok": False, "message": str(failure)}
     claimed, _ = claims.claim(state_dir, key, BY, now)

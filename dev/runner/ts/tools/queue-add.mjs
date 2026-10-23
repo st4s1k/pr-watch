@@ -6,6 +6,9 @@
 // is refused (exit 2). The app's lanes still use the inbox until the queue folder takes them (work.md: the queue is a
 // folder of item files).
 //
+// An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own
+// item (the maintainer, 2026-10-22).
+//
 // The item file holds the item's text as in WORK.md, no number (bold title first, then "*(<size> · <kind>)*", the
 // maintainer's words, Spec: ...); one the runner's apply could not read is refused with why. The place is counted on
 // the queue as the runner will see it at its next look: WORK.md of the build in progress (../pr-watch-work/dev), without

@@ -62,7 +62,10 @@ function foldRules(t: string, scope: Scope): string {
     'the oldest ' +
     "part's Queued: line. " +
     `An item whose code a queued spec's later step rewrites anyway is asked about (${t}/run-queue.sh groom ask ${ask} ` +
-    '"<title start>" "<the spec and its step>"), never dropped.'
+    '"<title start>" "<the spec and its step>"), never dropped. ' +
+    'A queued app item that names a loose file for new code (new code goes in bin/<feature>/), or asks to raise ' +
+    'tests/architecture.json, is asked about the same way. ' +
+    'An item is about 10 lines: what you\'ll see first, then the smallest build; an XL is split into parts, each its own item.'
 }
 
 // The groom session's task: <added> the new titles, read first

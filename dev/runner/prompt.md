@@ -27,7 +27,8 @@ and never start anything with run_in_background.
    spec. Look changes: build only what an approved mockup or the item's words fix; if a look is not settled, render
    a mockup into {TOOLS}/mockups/, put the question under "Waiting for the maintainer", move the
    item one place down in the queue, commit WORK.md in ../pr-watch-work/dev, and end with WAITING.
-3. Build it yourself, with tests that fail without the change. Test narrowly while building: only the test classes or
+3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item).
+   Tests, that fail without the change, only for PR Watch's pushes, merges, replies and state; none for looks. Test narrowly while building: only the test classes or
    single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); at the end run the tests you
    added or changed once more, by class, and the modules of the source files you changed only when they are small;
    never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
@@ -105,7 +106,9 @@ Clean code is part of done (the maintainer, 2026-10-03: "it would be your respon
 clean, and SOLID"). For every change:
 - One job per module and per component; a new concern gets its own file, never another section in a big one. The big
   legacy files (dashboard/index.html, dashboard/server.py, bin/prwatch.py, bin/background.py) may only shrink: move
-  what you touch out into its own module when it is reasonable, never add a new feature inside them.
+  what you touch out into its own module when it is reasonable, never add a new feature inside them. New PR Watch
+  code goes in bin/<feature>/; a loose file your build changes under 200 lines moves into its plugin, a bigger one
+  gets its move-out queued as an item; never raise tests/architecture.json (the maintainer, 2026-10-22).
 - SOLID in plain terms: a component or function does one thing (S); new states/kinds are added to a table or registry,
   not to an if-chain (O); things that look alike take the same shape of data (L); a component gets only the props it
   uses, never the whole state (I); network, clock, files and GitHub are reached through one module each that tests

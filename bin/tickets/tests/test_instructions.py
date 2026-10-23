@@ -192,7 +192,7 @@ class Extra(Folders):
             self.assertIn(decided, top, "what yours decide is named: the PR's description too")
         self.assertIn("Only pr-watch's limits stand above them", top)
         self.assertIn("never merge, push to main or another branch than your own", top)
-        self.assertIn("Jira is written by pr-watch only", top)
+        self.assertIn("in Jira, only a comment or a move on your own tickets", top)
         self.assertIn("leave a step the guard refuses out, never try it", top)
         self.assertNotIn("only adds checks", top + words + line, "the 2026-10-12 rule is replaced")
         self.assertIn("win over it", line, "the first prompt says so too")

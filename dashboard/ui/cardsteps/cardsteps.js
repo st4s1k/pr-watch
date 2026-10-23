@@ -3,8 +3,8 @@
 // with its action count; then "What it did" at the right, which opens them in the panel (ui/didpanel/) as it does
 // for a finished pass, and keeps it current while the pass runs. Once the pass ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
 // PRs card with the review's facts after it (line()); on an opened card of others' PRs the review line (ui/reviewline/)
-// takes its numbers (brief()) and its link (didLink()). Its bar's segments too (Reviewing now's). Others' PRs and your private reviews
-// alike. The page's esc, span and ICON.
+// takes its numbers (brief()) and its link (didLink()). Its bar's segments too. Your private reviews alike. The page's
+// esc, span and ICON.
 const cardSteps = (() => {
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
   const SEGMENT = {done: "done", working: "now", skipped: "skip"};
@@ -51,14 +51,14 @@ const cardSteps = (() => {
   }
 
   // "✓ Reviewed in 6 min · 6 steps · 61 actions", facts (HTML) after it, What it did at its right; result: the card's
-  // {tone, words} for the panel's summary ("1 finding" amber), or null
-  function oneLine(key, done, facts = "", result = null) {
+  // {tone, words} for the panel's summary ("1 finding" amber), or null; link false: without What it did (the card has it elsewhere)
+  function oneLine(key, done, facts = "", result = null, link = true) {
     const f = numbers(done);
     opens[key] = {key, running: false, done, result};
     const words = [`Reviewed${f.took === null ? "" : " in " + span(f.took)}`, f.skipped ? done.title : `${done.steps.length} steps`,
       f.actions ? actions(f.actions) : ""].filter(Boolean).join(" · ");
     return `<div class="csdone"><span class="csok">✓</span><span class="csline">${esc(words)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`
-      + `${askDid(key, "Every step and what it did, in a panel")}</div>`;
+      + `${link ? askDid(key, "Every step and what it did, in a panel") : ""}</div>`;
   }
 
   // "3 min, 4 steps, 26 actions" of a finished pass, for the review line of an opened card of others' PRs
@@ -81,8 +81,8 @@ const cardSteps = (() => {
 
   // a My PRs card's Review part ends with it (ui/mineparts/): "✓ Reviewed in 6 min · 6 steps · at 4f1c2a0 · Opus ·
   // questions until 14:41"; facts: HTML after its words, notes: HTML on a line above it; "" with no finished pass here
-  function line(key, done, facts = "", notes = "", result = null) {
-    return ran(done) ? (notes ? `<div class="csnotes">${notes}</div>` : "") + oneLine(key, done, facts, result) : "";
+  function line(key, done, facts = "", notes = "", result = null, link = true) {
+    return ran(done) ? (notes ? `<div class="csnotes">${notes}</div>` : "") + oneLine(key, done, facts, result, link) : "";
   }
 
   function follow(prs, cards) {                         // the stream's reviewing cards ({lock}) onto My PRs' running

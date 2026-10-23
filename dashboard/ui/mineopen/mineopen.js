@@ -1,25 +1,20 @@
 // ---------- My PRs: the Open part and the Settled fold, one row per item, the open ones grouped by who owns them ----------
-// The maintainer, 2026-10-10, on #195's card: "need to improve the visual on my pr cards, hard to read, a lot of
-// text, little structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival,
-// extra.css: .rv-group, .rv-item), and to specs/mycard-full-accepted.png (mockups/full-card, extra.css: .sf-row,
-// .sf-sec, .sf-fold, .fc-find): the card's two last-but-one parts. The findings, the teammates' comments, the failing
-// checks and a conflict (ui/mineitems/), one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment,
-// a grey ✕ a check not required, a red one a required one, a hollow red ◆ the conflict, a green ✓ a settled one), its
-// title (a comment: "lena: first words"), the severity word small and muted, "new", then at the end where it is, its
-// clock when it has one, or what settled it, and the caret that opens it. open() is the Open part: "Open · 2 that
-// block" (or "nothing that blocks"), the owners' groups (ui/mineowners/), each under its name and state with a coloured
-// left edge: "API-12 · told 23:10 · no answer" (red), "API-7 ⌄ · on it 3 min" (blue), "You" (amber), then the checks
-// not required as plain rows. The session told is a menu in its group (ui/telling/) unless the card's sentence already is
-// (mineMove.picks(): one menu a card); its group also says how it got the PR and, behind a fold with words, the
-// others on the ticket. settled() is the Settled part: one closed fold, "Settled · 1 finding, 3 comments, 8 changes",
-// opening to a heading per kind and a row each. A row opens under itself (a click, or Enter on its caret: a button with
-// aria-expanded) to the item in full (BODIES: ui/findings/: its text, owner, newest 3 replies, then where, Send to my
-// session, its status menu and Copy as prompt, its fix behind a fold; ui/teamcomments/ the same, no Send; a handed
-// change: what, who handed it and why, what the fix session did; ui/ci/, ui/rebase/; a settled finding: what it found,
-// how it was settled, where, SETTLED_BODIES), kept as you left it; one that waits for your call starts open, as does one
-// whose owner line holds Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open.
-// mount() draws the session's menu after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState
-// and htmPreact; a view gives {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
+// The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little structure",
+// then "now looks better" to specs/mycard-owners-accepted.png and specs/mycard-full-accepted.png (mockups/mycard-rival,
+// mockups/full-card). One row each for the findings, the teammates' comments, the failing checks and a conflict
+// (ui/mineitems/): its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, a grey ✕ a check not required, a red
+// one a required one, a hollow red ◆ the conflict, a green ✓ a settled one), its title, the severity word small and
+// muted, "new", at the end where it is, its clock or what settled it, and the caret that opens it. open() is the Open
+// part: "Open · 2 that block" (or "nothing that blocks"), the owners' groups (ui/mineowners/), each under its name and
+// state with a coloured left edge: "API-12 · told 23:10 · no answer" (red), "API-7 ⌄ · on it 3 min" (blue), "You"
+// (amber), then the checks not required as plain rows. The session told is a menu in its group (ui/telling/) unless the
+// card's sentence already is (mineMove.picks()); its group also says how it got the PR and, behind a fold, the others
+// on the ticket. settled() is the Review's last fold: "Settled · 12" (every row), closed, opening to a heading per kind
+// and a row each. A row opens under itself (a click, or Enter on its caret) to the item in full (BODIES: ui/findings/,
+// ui/teamcomments/, a handed change, ui/ci/, ui/rebase/; a settled finding: SETTLED_BODIES), kept as you left it; one that
+// waits for your call starts open. Its name mineGroups: the page's mineOpen() says whether a card is open. mount() draws
+// the session's menu after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState and
+// htmPreact; a view gives {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
 const mineGroups = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opened = new Map();                             // "api#195 f1" → open: your click, kept through a redraw
@@ -60,9 +55,9 @@ const mineGroups = (() => {
       `<div class="mogfacts">${esc(g.also.text)}</div>`) : ""}${g.items.map(i => row(pr, i, bodies, v)).join("")}</div>`;
   }
 
-  const SETTLED = {                                     // a settled kind: [its word in the count, its heading, its heading for many]
-    finding: ["finding", "Finding", "Findings"], comment: ["comment", "Comment", "Comments"],
-    change: ["change", "Change handed to the session", "Changes handed to the session"],
+  const SETTLED = {                                     // a settled kind: [its heading, its heading for many]
+    finding: ["Finding", "Findings"], comment: ["Comment", "Comments"],
+    change: ["Change handed to the session", "Changes handed to the session"],
   };
   const SETTLED_BODIES = Object.assign({}, BODIES, {finding: (pr, i) => findingsUi.settled(pr, i.item)});
   const blocks = n => n ? (n === 1 ? "1 that blocks" : `${n} that block`) : "nothing that blocks";
@@ -78,9 +73,8 @@ const mineGroups = (() => {
     const done = mineItems.settled(pr), by = Object.fromEntries(Object.keys(SETTLED).map(kind => [kind, done.filter(i => i.kind === kind)]));
     const kinds = Object.keys(SETTLED).filter(kind => by[kind].length);
     if (!kinds.length) return "";
-    const counts = kinds.map(kind => `${by[kind].length} ${SETTLED[kind][0]}${by[kind].length === 1 ? "" : "s"}`).join(", ");
-    return fold(`settled ${keyOf(pr)}`, `Settled<span class="mocount"> · ${counts}</span>`, kinds.map(kind => `<div class="mosec">${
-      SETTLED[kind][by[kind].length === 1 ? 1 : 2]}</div>${by[kind].map(i => row(pr, i, bodies, view)).join("")}`).join(""), "mofold mosettled");
+    return fold(`settled ${keyOf(pr)}`, `Settled<span class="mocount"> · ${done.length}</span>`, kinds.map(kind => `<div class="mosec">${
+      SETTLED[kind][by[kind].length === 1 ? 0 : 1]}</div>${by[kind].map(i => row(pr, i, bodies, view)).join("")}`).join(""), "mofold mosettled");
   }
 
   function toggle(item) {                               // a row opens or folds; opened, a long fix is measured (foldUi)

@@ -3,53 +3,55 @@
 // runs (ui/ticketgroups/ passes it: info.running and info.card, bin/tickets/card.py's words) is one card on the band's
 // surface: the title line with the card's word at the right ("Waits for you" amber, "PR Watch works" blue), the repo,
 // the count of its PRs and "fully automatic", the state sentence and whose move it is, then the Read-Plan-Build-Test-PR
-// rail (each step's words under its dot), then its rows: In its window (Claude Code's question, answered there), PRs
-// (every PR's card, only here), Chat (the placeholder ui/ticketchat/ fills), Plan (its criteria; folded under the PRs),
-// and the buttons: Open terminal (on the Mac, while it runs), Open in Jira, Stop. Stop is the page's to send: bind() hands
-// it the ticket's key. The page's esc and foldUi.
+// rail (each step's words under its dot; only with no PR yet), then its rows, each name a small heading over the content:
+// In its window (Claude Code's question, answered there), the PRs' cards (a story's, under its subtask lines, no label),
+// Chat (the placeholder ui/ticketchat/ fills), Plan (its criteria; with no PR yet), and the buttons: Open terminal (on
+// the Mac, while it runs) and Stop. Stop is the page's to send, after it asks: bind() hands it the ticket's key. The key's
+// link opens Jira, there is no other. The page's esc and ask.
 const groupCard = (() => {
   const rail = steps => !steps || !steps.length ? "" : `<ol class="tgrail">${steps.map(s =>
     `<li class="${s.state === "done" ? "done" : s.state ? "now " + s.state : ""}"><i></i>${esc(s.name)}<small>${esc(s.words || "")}</small></li>`).join("")}</ol>`;
 
-  const row = (name, inner, cls = "") => `<div class="tgrow${cls}"><b>${name}</b><div>${inner}</div></div>`;
-  const criteria = n => `${n} ${n === 1 ? "criterion" : "criteria"}`;
+  const row = (name, inner) => `<div class="tgrow"><b>${name}</b><div>${inner}</div></div>`;
 
-  // the plan's criteria: listed when no PR is under them, else folded under "N criteria, M met"; the PRs' reviews' partly
-  // and missed verdicts are not met: "12 criteria, 11 met \u00b7 1 partly"
-  function plan(c, key, xs) {
+  // the plan's criteria of a session with no PR yet, each with its status
+  function plan(c) {
     const list = c.criteria || [];
     if (!list.length) return c.empty ? row("Plan", `<span class="tgdim">${esc(c.empty)}</span>`) : "";
-    const lines = list.map((one, n) => `<div>${n + 1}. ${esc(one.text)}${one.status ? ` <span class="tgdim">· ${esc(one.status)}</span>` : ""}</div>`).join("");
-    const worst = new Map();                            // each criterion once, whatever PR reviewed it: missed over partly
-    for (const x of xs) for (const a of (x.pr.review || {}).acs || []) {
-      if ((a.verdict === "partly" || a.verdict === "missed") && worst.get(a.ac) !== "missed") worst.set(a.ac, a.verdict);
-    }
-    const gaps = verdict => [...worst.values()].filter(v => v === verdict).length;
-    const partly = gaps("partly"), missed = gaps("missed"), done = list.filter(one => one.status === "done").length;
-    const met = `${criteria(list.length)}, ${Math.max(0, done - partly - missed)} met${partly ? ` \u00b7 ${partly} partly` : ""}${missed ? ` \u00b7 ${missed} missed` : ""}`;
-    return row("Plan", xs.length ? foldUi.hidden(met, lines, `plan:${key}`) : lines);
+    return row("Plan", list.map((one, n) => `<div>${n + 1}. ${esc(one.text)}${one.status ? ` <span class="tgdim">· ${esc(one.status)}</span>` : ""}</div>`).join(""));
   }
 
-  const buttons = (c, key, url, local) => `<div class="tgbot">${local && c.term ? `<button class="small" data-term="${esc(key)}" data-ticket="${esc(key)}" data-title="${
-    esc(key)}: PR Watch's session on it">Open terminal</button>` : ""}<a class="tglink" href="${esc(url)}" target="_blank" rel="noopener">Open in Jira</a>${
-    c.stop ? `<button class="small danger tgstop" data-tgstop="${esc(key)}">Stop</button>` : ""}</div>`;
+  // the ticket session's buttons and question, also on a one-PR ticket's card (ui/minecard/); cls: the button's class
+  const terminal = (key, cls) => `<button class="${cls}" data-term="${esc(key)}" data-ticket="${esc(key)}" data-title="${esc(key)}: PR Watch's session on it"
+    title="Its session's window in a terminal here">Open terminal</button>`;
+  const stop = (key, cls) => `<button class="${cls}" data-tgstop="${esc(key)}" title="Ends the ticket's session; its branch and plan stay">Stop</button>`;
+  const asked = c => `${esc(c.dialog.text)} <span class="tgdim">Answer it in its window.</span>`;
+
+  const buttons = (c, key, local) => `<div class="tgbot">${local && c.term ? terminal(key, "small") : ""}${c.stop ? stop(key, "small tgstop") : ""}</div>`;
 
   // g: the group ({key, xs}); info: its ticket's group (bin/tickets/groups.py); p: {say: the state sentence, prs: the
-  // PRs' cards, count: "2 PRs", jira: its link, local: the page runs on the Mac}
+  // PRs' cards, count: "2 PRs", jira: its link, local: the page runs on the Mac}. With PRs (a story) its subtask lines
+  // and their cards are the card; without, the rail and the plan
   function html(g, info, p) {
-    const c = info.card, key = g.key, repo = (c.repo || {}).name;
+    const c = info.card, key = g.key, repo = (c.repo || {}).name, prs = g.xs.length > 0;
     const title = info.title ? `<b>[${esc(key)}] ${esc(info.title)}</b>` : `<b>${esc(key)}</b>`;
     const meta = `${repo ? `<b>${esc(repo)}</b> · ` : ""}<span class="tgcount">${p.count}</span>${(c.prs || {}).full ? " · fully automatic" : ""}`;
     return `<section class="tgroup tgcard" id="ticket-${esc(key)}" data-ticket="${esc(key)}"><div class="tghead"><div class="tgtitle">${title}${p.jira}${
-      c.word ? `<span class="tgword ${esc(c.tone || "")}">${esc(c.word)}</span>` : ""}</div><div class="tgmeta">${meta}</div>${p.say}</div>${rail(c.steps)}${
-      c.dialog ? row("In its window", `${esc(c.dialog.text)} <span class="tgdim">Answer it in its window.</span>`) : ""}${
-      g.xs.length ? row("PRs", `<div class="tgprs-in">${p.prs}</div>`, " tgprs") : ""}${row("Chat", `<div class="tgchat" data-chat="${esc(key)}" data-running="1"></div>`)}${
-      plan(c, key, g.xs)}${buttons(c, key, info.url, p.local)}</section>`;
+      c.word ? `<span class="tgword ${esc(c.tone || "")}">${esc(c.word)}</span>` : ""}</div><div class="tgmeta">${meta}</div>${p.say}</div>${prs ? "" : rail(c.steps)}${
+      c.dialog ? row("In its window", asked(c)) : ""}${
+      prs ? `<div class="tgprs-in">${p.prs}</div>` : ""}${row("Chat", `<div class="tgchat" data-chat="${esc(key)}" data-running="1"></div>`)}${
+      prs ? "" : plan(c)}${buttons(c, key, p.local)}</section>`;
   }
 
-  const bind = (root, onStop) => root.querySelectorAll("[data-tgstop]").forEach(button => {
-    button.onclick = () => { button.disabled = true; onStop(button.dataset.tgstop); };
+  const bind = (root, onStop) => root.querySelectorAll("[data-tgstop]").forEach(button => {   // Stop asks first, as a review's does
+    button.onclick = async () => {
+      const key = button.dataset.tgstop;
+      const choice = await ask({title: `Stop the session on ${key}?`, sub: "Its session ends. Its PRs stay open.",
+        buttons: [{label: "Cancel", value: "cancel"}, {label: "Stop", value: "stop", danger: true}], focus: "cancel"});
+      if (choice !== "stop") return;
+      button.disabled = true; onStop(key);
+    };
   });
 
-  return {html, bind};
+  return {html, bind, terminal, stop, asked};
 })();

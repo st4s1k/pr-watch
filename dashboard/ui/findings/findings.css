@@ -6,11 +6,11 @@
    Safari 16.5 */
 @layer components {
   .card .csug .fhead { font-size: var(--size-body); line-height: 1.5; color: var(--muted); margin: 0 0 4px; }   /* the conflict pass's heading */
-  .freview .fhead { line-height: 1.45; color: var(--muted); margin: 0; }   /* the review's summary, the Review part's first line */
+  .freview .fhead { max-width: var(--measure); line-height: 1.45; color: var(--muted); margin: 0; }   /* the review's summary, the Review part's first line */
   .finding { min-width: 0; scroll-margin-top: 12px; }   /* in normal flow: Show less brings its top back */
   .finding + .finding { margin-top: 12px; }
   .finding .linkbtn { font-size: var(--size-small); padding: 0 2px; white-space: nowrap; }
-  .finding .ftext { line-height: 1.45; overflow-wrap: anywhere; }
+  .finding .ftext { max-width: var(--measure); line-height: 1.45; overflow-wrap: anywhere; }
   .finding .fline, .ffix .fline { font-size: var(--size-small); color: var(--muted); text-decoration: none; }
   .ffix .fline { margin-right: 6px; }
   .finding .fline:hover, .ffix a.fline:hover { color: var(--blue); }

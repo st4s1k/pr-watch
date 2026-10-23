@@ -1229,7 +1229,7 @@ function renderMine() {
   inPlace.put($("prs"), `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
     + rebaseUi.summary() + `<p class="bandnote"><span class="counts">${parts.join(" · ")}</span>${parts.length ? " · p" : "P"}${writes ? "rivate reviews" : "rivate, nothing goes to GitHub"}</p>`
     + '<div data-mineflow></div>'   // the header's look and the flow: ui/mineflow/
-    + (ticketTab.mineCards(shown, x => mineCard(x.pr, x.s)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
+    + (ticketTab.mineCards(shown, (x, t) => mineCard.html(x.pr, x.s, t)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
     + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>");   // your merged ones last, their own list
   mineRowUi.bind(document, (key, open) => {             // a row opens or folds its card (ui/minerow/)
     const pr = prs.find(p => `${p.repo}#${p.number}` === key);
@@ -1241,24 +1241,8 @@ function renderMine() {
   threadUi.bind(document); mineMove.mount(document, state.myPrs || []); mineGroups.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); tellingUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
-  foldUi.bind(document); findingsUi.bind(document); criteriaUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; out of scope; Merged's; From reviewers; Open's rows; Review's fold
+  foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers; Open's rows; Review's fold
   stateMap.bind(document, key => prs.find(p => `${p.repo}#${p.number}` === key)); lightCard();   // Map › opens Where it is (ui/statemap/)
-}
-function mineCard(pr, s = mineState(pr)) {             // the row, its words whose move (ui/minemove/) or its state's; opened: whose move, where it stands (ui/minestrip/), its parts (ui/mineparts/), the buttons last
-  const key = `${pr.repo}#${pr.number}`, r = pr.review, b = pr.background, q = pr.queued, moveRow = mineMove.row(pr, s);
-  const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil, open = mineOpen(pr, s);
-  const fact = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
-    ? `<span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when.replace(/^#\d+( · )?/, ""));
-  const team = teamUi.open(pr).length > 0, fix = autofixUi.slot(pr, LOCAL_PAGE), copyAll = !running && (anyOpen(r) || team)
-    ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`
-      + (anyOpen(r) ? threadUi.sendAllButton(pr, LOCAL_PAGE) : "") : "";
-  const session = sessionLine.buttons(pr);              // the last line: Auto-fix and Auto-push left; Review now, Copy all, ⋯ right
-  const bar = open ? cardBar.html(key, {left: fix, main: mineButton(pr, s, true) + session.main + copyAll, more: [...session.more, ...tellingUi.items(pr, LOCAL_PAGE), waitMark.item(pr, LOCAL_PAGE)]}) : "";
-  const rail = running ? mineRowUi.rail(stageLine.stages(pr, stageProps(pr, "mine")), b.progress,   // only while it runs
-    queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
-  return `<div class="card minecard s-${(moveRow || s).colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
-    + mineRowUi.top(pr, moveRow || s, {open, fact: moveRow ? "" : esc(mineReady.row(pr, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
-    + (open ? mineReady.line(pr, when) + mineMove.slot(pr) + mineStrip.html(pr, undefined, {map: true}) + mineParts.html(pr, s) + bar : "") + "</div>";
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};

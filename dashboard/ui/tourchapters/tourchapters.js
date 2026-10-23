@@ -73,7 +73,7 @@ const TOUR = (() => {
     past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: [],
       startedAt: ago(3960), endedAt: ago(3600), head: "abc1234"}}});
   function mineSample() {                               // its Auto-fix and its sentence drawn here: the page draws only a PR of the status
-    const pr = minePr(), card = fromHtml(mineCard(pr)), fix = card.querySelector(".fixslot");
+    const pr = minePr(), card = fromHtml(mineCard.html(pr)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
     mineMove.mount(card, [pr]); mineGroups.mount(card, [pr]); mineGroups.bind(card);
     return card;
@@ -235,7 +235,7 @@ const TOUR = (() => {
       {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those that need you."},
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
-      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs, any repo, under one line. One may wait for another's merge.", example: grouped},
+      {at: `${mineBand} > .tgroup:first-of-type`, title: "Grouped by ticket.", text: "One PR, one card. A story keeps its subtasks' PRs together.", example: grouped},
       {at: `${mineBand} .tgchat:not(:empty)`, or: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "A ticket's chat.",
         text: "Ask its session anything; its questions and plan show here.", example: grouped},
       {at: `${openCard} > .top`, or: `${cards} > .minecard > .top`, title: "A PR of yours.",
@@ -250,18 +250,15 @@ const TOUR = (() => {
       {at: `${partOf("open")} > .mpbody > .mohead`, title: "Open.", text: "What is still open, one row each. Grey is not required.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mohead + .mogroup > .mogh`, title: "Who has it.",   // ui/mineopen/
         text: "One group per owner: a session, the review or you. Red means stuck.", example: opened},
-      {at: `${partOf("settled")} .mosettled > summary`, title: "Settled.",
-        text: "Every finding, comment and change settled. Click to see each.", example: opened},
-      {at: ["waits", "branch", "sessions", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
-        text: "Each part starts with its name: Waits, Branch, Sessions, Merge and Review.", example: opened},
+      {at: ["waits", "branch", "sessions", "merge"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
+        text: "Each part starts with its name: Waits, Branch, Sessions and Merge.", example: opened},
       {at: partOf("sessions"), title: "Sessions.", text: "What each PR Watch session does now, and what it waits for.", example: opened},
-      {at: partOf("review"), title: "Review.", text: "How the criteria went. Out-of-scope ones sit in a fold of their own.",
-        example: opened},
+      {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file.", example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, its session fixes this PR. On by itself when fully automatic.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},
-      {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Waits for someone… holds the PR or its story. One on you says Your go.",
+      {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Copy all as prompt, Open terminal, Stop, and Waits for someone….",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // its Waits for someone…: on the Mac only
       {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × or Clear all takes them off this page.",
         example: {say: "nothing of yours merged lately.", in: mineBand, draw: () => mergedList.sample({byYou: true}),

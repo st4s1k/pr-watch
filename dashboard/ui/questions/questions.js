@@ -88,10 +88,12 @@ const questionsUi = (() => {
       if (got && got.ok) { setOpen(false); setKept(`Kept on ${key.trim()}: its PRs' reviews read it.`); }
       else setWhy((got && got.message) || "refused");
     };
-    return html`<div class="qcard qadding">
-      <div class="qlbl">Add a decision: an agreement that answers no question</div>
+    const close = () => { setOpen(false); setWhy(""); setLink(""); setKey(story); };   // nothing kept: what was typed is dropped
+    return html`<div class="qcard qadding" onKeyDown=${event => event.key === "Escape" && close()}>
+      <div class="qlbl">A decision made outside Jira (a Slack thread, a call): the story's PR reviews read it.</div>
       <label class="qkeyfield"><span>Story</span><input value=${key} placeholder="API-12" onInput=${event => setKey(event.currentTarget.value)}/></label>
-      <${answerBox.AnswerBox} why=${why} busy=${busy} hint=${HINT} sendLabel="Keep the decision" onSend=${send}>
+      <${answerBox.AnswerBox} why=${why} busy=${busy} hint=${HINT} sendLabel="Keep the decision" onSend=${send}
+        cancel=${html`<button class="qcancel" onClick=${close}>Cancel</button>`}>
         <${LinkField} link=${link} setLink=${setLink}/><//>
     </div>`;
   };

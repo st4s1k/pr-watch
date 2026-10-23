@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets' "Add a decision" form closes again
+
+- **Fixed** On My tickets, the "Add a decision" form had no way out but a reload. It now has a quiet **Cancel** beside
+  **Keep the decision**, and Esc in any of its fields does the same. Nothing is kept and what you typed is dropped.
+- **Changed** The form's first line now says what it is for: a decision made outside Jira, which the story's PR reviews read.
+- **Fixed** Nothing changes for you, only the component gallery: it stopped drawing at the ticket chat's button, which
+  used the page's icons before they existed.
+
 ## v1.248.4 · 2026-10-23
 
 ### A ticket card's Fully automatic "?" shows one tip

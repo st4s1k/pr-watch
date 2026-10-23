@@ -118,8 +118,8 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         else top.review_tools(config, own, here, spelled)
     never = shortpasses.launch_flags(pass_kind, spelled) if pass_kind \
         else top.private_flags(config, repo["name"], spelled) if private else top.review_flags(config)
-    never = projectfolder.flags(where) + (shortpasses.folder_flags(own) if pass_kind else []) + never
-    # (its saved tool output, and a short pass's own folder: the pass greps both, a read)
+    never = projectfolder.flags(where) + (shortpasses.folder_flags(own) if pass_kind or not private else []) + never
+    # (its saved tool output, and the own folder of a short pass or a public review: both grep it, a read)
     done = tmux.run(
         "new-session", "-d", "-s", name, "-c", where,
         *session_env(top, name, claude, repo["host"], config["state_dir"]),

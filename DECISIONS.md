@@ -4281,16 +4281,17 @@ shipped is in `CHANGELOG.md`.
   with no ⋯. The row's buttons keep fixed columns; a count says the rows it shows. Why: the maintainer, "it seems like
   the only session control in my tickets, all the other controls are in My PRs", "but isn't that ticket done"; then
   "you're the boss" while away; the dev session settled it (dev/mockups/tab-jumps/mytickets-cleanup.png).
-- **The side chat stands one column gap from the cards and always fits the window (2026-10-23).** One gap, 28 px
-  (--cols-gap), around it: from the cards, above it when stuck, below it at the window's bottom. At the page's top it
+- **The side chat stands one column gap from the cards and always fits the window (2026-10-23, gap 2026-10-24).** One gap, 16 px
+  (--cols-gap, --space-l), at every width, around it: from the cards, above it when stuck, below it at the window's bottom. At the page's top it
   starts where it does; scrolled, it sticks one gap from the top. Its thread scrolls inside; the message field never
-  leaves the window. The side column, whatever it shows, has a resize handle in that gap (2026-10-24): hidden until
-  hovered, then a 2 px focus-tone line; a drag sets it from 320 px to half the page, a double-click back to 400 px;
-  the width is kept on this Mac (ui.json). Why: the maintainer, "we need some space between chat and main view",
-  "chat should always be in the viewport, I don't want to scroll to find the chat text input box", "yes"
-  (dev/mockups/chat-compact/chat-compact.png panels 1 and 4), "28 px"; "the ability to resize the sidebar, given that
-  we have chat there now, but a general handle to resize would suffice, no matter what's in the sidebar", "Yes"
-  (panel 6).
+  leaves the window. The side column, whatever it shows, has a resize handle in that gap (2026-10-24): 12 px wide,
+  centred, its line hidden until hovered, focused or dragged, then a 2 px focus-tone line; a drag sets it from 320 px
+  to half the page, a double-click back to 400 px; the width is kept on this Mac (ui.json). Why: the maintainer, "we
+  need some space between chat and main view", "chat should always be in the viewport, I don't want to scroll to find
+  the chat text input box", "yes" (dev/mockups/chat-compact/chat-compact.png panels 1 and 4), "28 px"; "the ability
+  to resize the sidebar, given that we have chat there now, but a general handle to resize would suffice, no matter
+  what's in the sidebar", "Yes" (panel 6). 2026-10-24: "gap is a kinda big", then "16 px, line on hover"
+  (dev/mockups/column-gap/column-gap.png), replacing 28 px (20 px at 1100 px).
 - **The chat is bubbles, Telegram style (2026-10-23, bubbles 2026-10-24).** No avatar column, no name line: yours at
   the right, the session's at the left, at most 80 % wide, 6 px corners, line height 1.4, the text's size kept. The
   time sits inside the bubble at its bottom right, on the last line when it fits; nothing under a bubble. 4 px

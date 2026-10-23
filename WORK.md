@@ -110,6 +110,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No visible change; no docs page.
    Confirmed: found by the dev session from the API-4822 session's question, 2026-10-23 (DECISIONS "Your instructions": the guard's limits stand above them; pr-implement's Jira line is the guard's).
    Queued: 2026-10-23 13:44
+
 9. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0 (a screenshot of My PRs: a no-PR ticket's card above a one-PR ticket's card): why two card styles? Its steps sit in a darker rounded box; the PR card's Built to Merge steps sit on the card's own surface.
    Cause: part 1 of "A My PRs card is calmer" took the box off the PR card's step bar (dashboard/ui/minestrip/minestrip.css) but not off the ticket card's rail: dashboard/ui/groupcard/groupcard.css:26-27, `.tgrail { … padding: 16px 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent) }`. The rule it misses, settled 2026-10-22 in the ticket card round (specs/card-redesign.md round 8; WORK.md's item, "Also settled"): one rounded surface, no inner box; the step bar has no darker rounded box inside the card, set apart by spacing only.
@@ -120,6 +121,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No docs change (docs/using/my-prs/README.md:55 names the five steps, not their box), no new picture, no tour stop.
    Fits with: "My PRs keeps a gap under its last row…" (groupcard.css too, another rule; whichever builds second keeps both).
    Confirmed: settled by the maintainer, 2026-10-22 (round 8, "no inner box"); seen again 2026-10-23 on the screenshot.
+   Also (the maintainer, 2026-10-23: "allow folding but default unfolded"; DECISIONS "My PRs groups PRs by ticket", Then 2026-10-23): the no-PR ticket card folds like a PR card: a chevron on its title row at the PR card's x; open by default; folded it shows its title row and its state sentence ("Nothing for you now: ..."). The chevron stays at its x and y open and closed.
    Queued: 2026-10-23 13:44
 
 ## Queue (in order)

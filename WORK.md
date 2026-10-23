@@ -99,6 +99,14 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Docs: docs/using/README.md, where "Add a decision" is named, says Cancel closes it. No new picture.
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 14:04
+7. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
+   The maintainer, 2026-10-23, v1.247.6: "the animation as I understand it is on top of text, but it is misaligned" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/168.png: "Reading the code" over the stage bars, "Next check" and "Queue" under it; the light copy "Readin t" shows about 4 px above and left of the words).
+   57dd4db6 (v1.247.0, "its light sweep sits on the words, not above them") was meant to fix this; on v1.247.6 it still shows. Cause not confirmed: dashboard/ui/reviewrail/reviewrail.css:15-28 (.sweep window, its ::before copy, the two keyframes) and stepsweep.js are where to look.
+   Fix: find the cause by measuring in the real page with headless Chrome ($CHROME): the copy's text box against the words' text box, at a few moments of the animation, on both surfaces that draw it (.lockbox and .minerail). Make them match, the smallest change. Name the cause in the commit.
+   Test first, seen failing: one measuring check in the component tests' way (no page test): the copy's left and top equal the words' within 0.5 px, paused at a few points of the animation.
+   Docs: none; the look is unchanged.
+   Confirmed: the maintainer, 2026-10-23.
+   Queued: 2026-10-23 15:00
 
 ## Queue (in order)
 

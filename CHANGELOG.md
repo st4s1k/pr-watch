@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the states list's log path
+
+- **Fixed** Nothing changes for you, only a test. `test_states_json_lists_every_table_with_limits_expects_and_the_logs_path` failed since v1.245.0 because it expected the log in a `state_dir` from the config. The state folder is now the config file's folder, and the test expects that.
+
 ### A review searches NuGet's cache with `prw libfile`
 
 - **Fixed** A background review no longer tries a raw `find ~/.nuget`, which was refused. The `pr-review`, `pr-implement` and `pr-fix` skills now name NuGet's `~/.nuget/packages` and the search forms `libfile <cache> --find <name>` and `--grep <text>`. They say a raw `find` or `grep` in a cache is refused.

@@ -1751,10 +1751,10 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"setMine({json.dumps(red)}, {{review: null, current: false}}),"
                                  " document.querySelector('.band.mine > .bandnote').firstChild.textContent"),
                          "1 need you", "never also not reviewed")
-        self.assertEqual(page.js(f"setMine({json.dumps(amber)}), {card}"), ["s-amber", "labeler failed", []], "amber, folded, never \"Nothing found\" beside a failing check")
+        self.assertEqual(page.js(f"setMine({json.dumps(amber)}), {card}"), ["s-green", "Nothing found", []], "only a check that is not required fails: the green card's word, not the check's")
         key = "state.myPrs[0].repo + '#' + state.myPrs[0].number"
         self.assertEqual(page.js(f"mineFold[{key}] = {{kind: 'clean labeler failed', open: true}}, setMine({json.dumps(amber)}), {card}"),
-                         ["s-amber open", "labeler failed", [["cifail amber", f"labeler failed · {at2}", None]]])
+                         ["s-green open", "Nothing found", [["cifail amber", f"labeler failed · {at2}", None]]], "the optional fold keeps it")
         page.js(f"delete mineFold[{key}], 0")
         self.assertEqual(page.js(f"setMine({json.dumps({'state': 'green', 'running': 0, 'failing': [], 'redAt': None})}), {card}"),
                          ["s-green", "Nothing found", []], "green again: no line")
@@ -5240,9 +5240,10 @@ class Components(ReadOnly):
         clean = "{number: 7, current: true, review: {reviewedAt: '2026-10-06T10:00:00Z', findings: [{id: 'f1', mark: 'done', severity: 'minor'}]}"
         word = lambda extra: page.js(f"(s => [s.word, s.colour])(mineState(Object.assign({clean}}}, {extra})))")  # noqa: E731
         self.assertEqual(word("{}"), ["Nothing open", "green"])
-        self.assertEqual(word("{ci: {state: 'amber', failing: [{name: 'labeler', required: false}]}}"), ["labeler failed", "amber"])
+        self.assertEqual(word("{ci: {state: 'amber', failing: [{name: 'labeler', required: false}]}}"), ["Nothing open", "green"],
+                         "a check that is not required never takes the word")
         self.assertEqual(word("{ci: {state: 'amber', failing: [{name: 'a', required: false}, {name: 'b', required: false}]}}"),
-                         ["2 checks failing", "amber"])
+                         ["Nothing open", "green"])
         gap = "{ready: {ready: false, approval: true, missing: [{point: 3, kind: 'criteria', say: 'AC 9 partly \u00b7 you', owner: 'you'}]}}"
         self.assertEqual(word(gap), ["Not ready", "amber"])
         stuck = "{thread: {owners: {c1: {kind: 'review stuck', since: new Date(Date.now() - 22 * 60000).toISOString()}}}}"

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.253.0 · 2026-10-23
 
 ### A ticket's own card has a soft wash in your theme's colours
 - **Added** A ticket's own card on My PRs has a soft wash of your theme's colour, strongest at the top left. It

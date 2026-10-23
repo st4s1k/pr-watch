@@ -28,6 +28,7 @@
 #     logs.png                1240x900   the Logs sheet at Events, nothing of the page behind it
 #     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open, the thread of
 #                                        your session and the review under one
+#     my-prs-chat.png         A ticket's chat with a criterion quoted above its box (Ask ›), from the gallery
 #     cards.png               the PR column alone, with background reviews on: Go first, Queued, the pills
 #     review-queue.png        the Review queue alone: a Review now, a new PR, your own in private
 #     phone.png               390x844    the dashboard on a phone
@@ -432,6 +433,10 @@ try:
         os.makedirs(os.path.join(support, "self-review", "api"), exist_ok=True)
         with open(os.path.join(support, "self-review", "api", "199.json"), "w") as file:
             json.dump({"repo": "api", "pr": 199, "head": head, "reviewedAt": CHECK, "summary": "", "previousHead": "1" * 40,
+                       "acs_from": "Acceptance criteria", "acs_numbered": True,
+                       "acs": [{"ac": "1", "says": "Retries three times.", "verdict": "met", "file": "src/retry.py", "line": 42,
+                                "test": "retriesThreeTimes"},
+                               {"ac": "2", "says": "The wait grows each time.", "verdict": "partly", "file": "src/retry.py", "line": 50}],
                        "fixed": [{"id": "f1", "file": "src/client.py", "line": 8, "problem": "No timeout on the call."}],
                        "findings": [
                            {"id": "f2", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
@@ -487,6 +492,12 @@ try:
         fresh(f"{base}/gallery?t={token}&only=ticketneeded&theme={THEME}")
         shot("ticket-needed", 1240, None, drawn("asks", "ticketneeded-frame"),
              header=False, clip=part('.gstate[data-state="asks"] .ticketneeded-frame', pad=0))
+
+        # A ticket's chat with a criterion quoted above its box (Ask ›), from the gallery
+        fresh(f"{base}/gallery?t={token}&only=ticketchat&theme={THEME}")
+        shot("my-prs-chat", 1240, None, drawn("asked about a row", "ticketchat-frame")
+                                        + " && !!document.querySelector('.gstate[data-state=\"asked about a row\"] .cht-quote')", header=False,
+             clip=part('.gstate[data-state="asked about a row"] .ticketchat-frame', pad=0))
 
         # A ticket with one PR as one card and a story with two subtask PRs, from the gallery
         fresh(f"{base}/gallery?t={token}&only=ticketgroups&theme={THEME}")

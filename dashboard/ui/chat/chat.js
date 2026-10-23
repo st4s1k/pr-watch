@@ -8,7 +8,7 @@
 // call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live,
 // noAnswer, seen}, with poll 0. "New" divides what came since you last looked; "↓ new" takes you to the bottom. What you
 // have seen is kept in the chat's folder (POST /api/chat/seen, once the bottom is in view), so a reload, the phone and
-// the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in.
+// the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in. quote ({head, words}) and onUnquote: a row quoted above the box (Ask ›, ui/askrow/); a send carries it and drops it.
 // Phone: the same thread, the box at the bottom. The look: mockups/chat-part2.
 const chatPart = (() => {
   const {html, render, useState, useRef, useEffect, useLayoutEffect, useCallback} = htmPreact;
@@ -21,7 +21,7 @@ const chatPart = (() => {
   function Chat({id, open, title = "Chat", name = "Session", letter = "S", slot = null, onCard = () => {}, off = "", data,
                  onClose = null, onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
                  poll = POLL, read = id => api.get(WHERE, {id}), send = (id, body) => api.post(WHERE + "/send", {id, ...body}),
-                 call = (path, body) => api.post(WHERE + path, body)}) {
+                 call = (path, body) => api.post(WHERE + path, body), quote = null, onUnquote = () => {}}) {
     const [chatId, setChatId] = useState(id || (data && data.chat.id));
     const [state, setState] = useState(data || {chat: null, messages: [], live: null, noAnswer: false});
     const [seen, setSeen] = useState(data && data.seen != null ? data.seen : null);
@@ -100,7 +100,7 @@ const chatPart = (() => {
       </div>
       ${away ? html`<button class="cht-newbtn" onClick=${down}>↓ new</button>` : ""}
       ${slot}
-      ${ended ? "" : html`<${chatBox.Box} chatId=${chatId || "none"} busy=${busy || !chatId} onSend=${sendIt} boxRef=${boxRef}
+      ${ended ? "" : html`<${chatBox.Box} chatId=${chatId || "none"} busy=${busy || !chatId} onSend=${sendIt} boxRef=${boxRef} quote=${quote} onUnquote=${onUnquote}
         off=${typeof off === "function" ? off(chat) : off}/>`}
     </section>`;
   }

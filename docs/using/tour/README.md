@@ -17,7 +17,7 @@ something new came. Back to [Using the dashboard](../README.md) · the [README](
      Recent. On a phone it keeps the same order.
   2. **My PRs**: it opens the My PRs tab and starts with the tab, Auto-rebase and the flow. Then one PR of yours
      from top to bottom: its row, where it stands, the Not ready fold with who acts on each row, All clear,
-     the optional checks, Review, Auto-fix, Review now and the card's ⋯. Last your merged PRs. With no
+     the optional checks, Review, Ask about it, Auto-fix, Review now and the card's ⋯. Last your merged PRs. With no
      open PR of yours it shows an example PR with findings. At the end the tab you were on comes back.
   3. **Panels and menus**: it opens each panel and menu in turn, shows its parts and closes it again. First the
      header's, from left to right: the interval's menu with its working hours, What's new, Themes, then

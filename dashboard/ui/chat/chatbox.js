@@ -42,8 +42,9 @@ const chatBox = (() => {
 
   // chatId: the draft's key; busy: a send runs; onSend({text, texts, files}) -> a promise of true when it went;
   // boxRef: {current} gets {quote(text)}, for a message's Quote; off: why the box is off (text), "" while it is on:
-  // the field and Send are disabled and the field says why
-  const Box = ({chatId, busy = false, onSend, boxRef, text = "", rows: first = [], off = ""}) => {
+  // the field and Send are disabled and the field says why; quote: {head, words} above the field (a row of a card,
+  // ui/askrow/), sent in front of your words as a quote and dropped by onUnquote (×, or a send)
+  const Box = ({chatId, busy = false, onSend, boxRef, text = "", rows: first = [], off = "", quote = null, onUnquote = () => {}}) => {
     const area = useRef(null), file = useRef(null);
     const [rows, setRows] = useState(first), [menu, setMenu] = useState(false), [adding, setAdding] = useState(false), [why, setWhy] = useState("");
     const [has, setHas] = useState(!!text);
@@ -61,9 +62,10 @@ const chatBox = (() => {
     const send = async () => {
       const said = area.current.value.trim();
       if (off || busy || (!said && !rows.length)) return;
-      const ok = await onSend({text: said, texts: rows.filter(r => r.kind === "text").map(({name, text}) => ({name, text})),
+      const quoted = quote ? `${[quote.head, ...(quote.words ? quote.words.split("\n") : [])].map(line => "> " + line).join("\n")}\n\n` : "";
+      const ok = await onSend({text: quoted + said, texts: rows.filter(r => r.kind === "text").map(({name, text}) => ({name, text})),
         files: rows.filter(r => r.kind === "file").map(({name, b64}) => ({name, b64}))});
-      if (ok) { setRows([]); put(""); }
+      if (ok) { setRows([]); put(""); if (quote) onUnquote(); }
     };
     const pasted = event => {
       const said = event.clipboardData && event.clipboardData.getData("text");
@@ -83,6 +85,8 @@ const chatBox = (() => {
       ${adding ? html`<${AddText} onCancel=${() => setAdding(false)} onAttach=${row => { add({kind: "text", ...row}); setAdding(false); }}/>` : ""}
       ${rows.length ? html`<div class="cht-rows">${rows.map((row, i) => html`<${Row} row=${row} onKeep=${() => keepIn(row, i)}
         onShow=${() => setRows(rows.map((r, j) => j === i ? {...r, shown: !r.shown} : r))} onDrop=${() => setRows(rows.filter((_, j) => j !== i))}/>`)}</div>` : ""}
+      ${quote ? html`<div class="cht-quote"><b>${quote.head}</b><span>${quote.words}</span>
+        <button class="cht-link muted cht-x" aria-label="Remove the quote" onClick=${onUnquote}>×</button></div>` : ""}
       <textarea ref=${area} aria-label="Message" placeholder=${off || "Message"} disabled=${!!off} maxlength="20000" onPaste=${pasted}
         onInput=${event => { grow(event.currentTarget); keep(chatId, event.currentTarget.value); setHas(!!event.currentTarget.value.trim()); }}
         onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send().catch(() => {}); } }}></textarea>

@@ -4,11 +4,14 @@
 // pane is a bottom sheet over the lower half (`body.chatsheet`), and the page scrolls so the card's button stays in view.
 // × in its head, Escape or the same Chat button closes it and gives the focus back to the button; leaving My PRs closes it
 // too. The pane is outside #prs: My PRs' redraws never touch it, so an open chat keeps its draft, cursor and scroll.
-// The chat itself is ticketChat.pane(key, onClose) (ui/ticketchat/). Loads with My tickets' part (pages.py).
+// Ask › on a card's row (ui/askrow/) opens the ticket's chat with that row quoted above the box: ask() keeps the quote
+// per ticket while the page lives, the box's × or a send drops it (unquote()), and askRow.mark() edges the asked row.
+// The chat itself is ticketChat.pane(key, onClose, quote, onUnquote) (ui/ticketchat/). Loads with My tickets' part (pages.py).
 const sideChat = (() => {
   const {render} = htmPreact;
   const SHEET = "(max-width: 820px)", MINE = /^#my-prs(\/|$)/;
   let shown = "", opener = null;                        // the ticket whose chat is open, and the button that opened it
+  const quotes = new Map();                             // ticket key => {id, head, words}: the row its box quotes
 
   const pane = () => document.getElementById("sideChat");
   const buttons = key => [...document.querySelectorAll(".cbchat[data-chatkey]")].filter(b => !key || b.dataset.chatkey === key);
@@ -27,15 +30,15 @@ const sideChat = (() => {
     return el;
   }
 
-  function lift(from) {                                 // a phone: the card's button just above the sheet
-    const over = from.getBoundingClientRect().bottom - window.innerHeight / 2 + 8;
+  function lift(from) {                                 // a phone: the card's button, or the asked row, just above the sheet
+    const over = (from.closest(".acrow, .moitem") || from).getBoundingClientRect().bottom - window.innerHeight / 2 + 8;
     if (over > 0) window.scrollBy(0, over);
   }
 
   function open(key, from) {
     const el = made();
     shown = key; opener = from || null;
-    render(ticketChat.pane(key, close), el);   // keyed by the ticket: another ticket starts a fresh chat
+    render(ticketChat.pane(key, close, quotes.get(key), () => unquote(key)), el);   // keyed by the ticket: another ticket starts a fresh chat
     el.hidden = false;
     document.querySelector(".grid").classList.add("chatting");
     document.body.classList.toggle("chatsheet", sheet());
@@ -58,6 +61,18 @@ const sideChat = (() => {
     ticketChat.refresh();                               // the dot is read again: what you saw is not new
   }
 
+  function ask(key, from, quote) {                      // Ask › on a row: its chat opens (or is drawn again) with the row quoted
+    quotes.set(key, quote);
+    open(key, from);
+    askRow.mark();
+  }
+
+  function unquote(key) {
+    quotes.delete(key);
+    if (shown === key) render(ticketChat.pane(key, close, undefined, () => unquote(key)), pane());
+    askRow.mark();
+  }
+
   const toggle = (key, from) => key === shown ? close() : open(key, from);
 
   window.addEventListener("keydown", e => {            // on the way up: the card's ⋯ menu, a sheet or a dialog on top closes first
@@ -66,5 +81,5 @@ const sideChat = (() => {
   window.addEventListener("hashchange", () => { if (shown && !MINE.test(location.hash)) close(); });
   window.matchMedia(SHEET).addEventListener("change", e => { if (shown) document.body.classList.toggle("chatsheet", e.matches); });
 
-  return {open, close, toggle, openKey: () => shown};
+  return {open, close, toggle, ask, quoted: () => [...quotes.values()].map(q => q.id), openKey: () => shown};
 })();

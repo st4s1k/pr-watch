@@ -81,6 +81,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   ticket…**, **Chat about it** and **Not needed**; the first two open My tickets, where the New ticket chat is. A
   button PR Watch refuses says why under the chat.
 - With no session running for the ticket, the box says *"No session runs for this ticket"* and **Send** is off.
+- **Ask ›** on a criterion of the opened Review, or on a row of the Not ready fold, opens the chat with that row quoted
+  above your words. **×** removes the quote. It goes with your message.
+
+![A ticket's chat beside the card, with a criterion quoted above the box](my-prs-chat.png)
 
 ## A card
 
@@ -175,7 +179,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   missed one: each is a row of its own above), with a **⌄** that opens the review (**Summary** when no criteria were
   read), and **What it did ›** at the right, which opens the review's steps and actions in a panel, whose header picks
   any earlier run of the PR (it opens on the newest with findings; on a phone a plain select). Opened: the review's
-  summary, each criterion, what the last push fixed, what starts the next review, **✓ Reviewed in 6 min · 6 steps**
+  summary, each criterion (its **Ask ›** under its verdict), what the last push fixed, what starts the next review, **✓ Reviewed in 6 min · 6 steps**
   with the review's facts after it (*"at 4f1c2a0 · Opus · questions until 14:41"*), and last **Settled · N**. While a
   review runs, its steps show here instead of the count.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go

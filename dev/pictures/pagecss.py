@@ -3,9 +3,11 @@
 style(dash) is index.html's <style> with its marks filled: ui/tokens.css at /*{{TOKENS_CSS}}*/, the shared look
 (pages.py COMMON_CSS: common.css, native.css) at /*{{COMMON_CSS}}*/, inside the page's @layer base, and the parts'
 styles (pages.py UI_CSS) at /*{{UI_CSS}}*/. So a part's rules beat common.css's `a` and `button` rules, as on the
-page. The file lists are read from pages.py: a file added there comes here by itself."""
+page. Each joined file comes without its comments, as pages.py serves it (served()). The file lists are read from
+pages.py: a file added there comes here by itself."""
 import ast
 import os
+import re
 
 
 def read(dash, name):
@@ -25,9 +27,15 @@ def lists(dash):
     return found
 
 
+def served(dash, name):
+    """A file as the page gets it: a CSS file without its comments (pages.py served())."""
+    text = read(dash, name)
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S) if name.endswith(".css") else text
+
+
 def joined(dash, names):
     """The files one after the other, each under its name, as pages.py joins them."""
-    return "\n".join(f"/* {name} */\n{read(dash, name)}" for name in names)
+    return "\n".join(f"/* {name} */\n{served(dash, name)}" for name in names)
 
 
 def style(dash, page="index.html"):

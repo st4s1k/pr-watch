@@ -44,19 +44,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **The side chat keeps one column gap around it and always fits the window, its message field in view.** *(S · bug)*
-   The maintainer, 2026-10-23, v1.253.4: "we need some space between chat and main view" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png: the chat touches the cards' column), then "chat should always be in the viewport, I don't want to scroll to find the chat text input box"; "yes" to dev/mockups/chat-compact/chat-compact.png panels 1 and 4; 2026-10-24: "28 px" for the gap above and below too (panel 4).
-   Where: dashboard/ui/sidechat/sidechat.css:10-11 (margin-left: calc(-1 * var(--cols-gap)); top: 12px; height: calc(100vh - 24px) while the chat starts below the header and the tab row) and ui/sidechat/sidechat.js.
-   Fix:
-   1. Drop the negative margin: the chat starts one --cols-gap (28 px, 20 px under 1100 px) right of the cards.
-   2. The same gap above and below: the chat ends one --cols-gap above the window's bottom at any scroll; at the page's top it starts where it does now and is shorter; scrolled, it sticks one --cols-gap from the top and fills the window; at the page's end it ends on the last card's line (the page's bottom padding, 28 px, is the same gap). Its thread scrolls inside; the message field never leaves the window. A resize or scroll listener that sets the height from the chat's top, or a CSS way that does the same.
-   3. The 820 px bottom sheet stays as it is.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   No docs change.
-   Confirmed: the maintainer's "yes", 2026-10-23; "28 px" (above and below as well), 2026-10-24.
-   Queued: 2026-10-24 01:18
-
-2. **End chat on the New ticket chat closes its box, and My tickets shows as before it was opened.** *(S · bug)*
+1. **End chat on the New ticket chat closes its box, and My tickets shows as before it was opened.** *(S · bug)*
    The maintainer, 2026-10-24 (v1.253.x): "New ticket, opened chat, press end chat, chat window still there". Screenshot: /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/202.png. After End chat the box stays under the My tickets heading, empty but for "This chat has ended.", above the ticket list.
    Where: dashboard/ui/newticket/newticket.js:22-24 (Panel) and dashboard/ui/chat/chat.js:89 (End chat button, `act("/close")` at ~:72-79).
    Cause: End chat only posts /close and reloads the chat, which then shows "This chat has ended." (chat.js:99). Nothing tells the page. Panel never hears the end: its own state (`asking` in mytickets.js:181) stays on, so the box stays. The panel's separate × is the only way out (onClose). The side chat has the same single path but is closed by its × (sidechat.js close()).

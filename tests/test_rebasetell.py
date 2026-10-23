@@ -5,6 +5,7 @@ A ticket's session, 2026-10-13: its own rebase and Auto-rebase raced twice for o
 sandbox: temporary folders, a fake session list, the send and the clock given."""
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -67,7 +68,7 @@ class Told(unittest.TestCase):
         self.sent = []
 
     def send(self, config, target, text):
-        self.sent.append((target["name"], text))
+        self.sent.append((target["name"], re.sub(r"\n\n\(message [0-9a-f]{8}\)$", "", text)))   # the mark deliver() adds
         return "sent", ""
 
     def look(self, folder):

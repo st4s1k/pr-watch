@@ -2,7 +2,7 @@
 
 Every state a ticket can be in, who owns it, and what PR Watch does with it. Back to [How it works](../README.md) and the [README](../../../README.md).
 
-The picture and this page are drawn by `docs/development/draw-ticket-states.py` from the tables in `bin/tickets/states.py` and the places in `bin/tickets/statelayout.py`. A test fails when they are out of date. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's Map lights one PR's way through this picture. A ticket's Map lights its own steps; a PR's Map lights the PR's states.
+The picture and this page are drawn by `docs/development/draw-ticket-states.py` from the tables in `bin/tickets/states.py` and the places in `bin/tickets/statelayout.py`. A test fails when they are out of date. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's Map lights one PR's way through this picture.
 
 ## The picture
 
@@ -17,7 +17,6 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 - A state that waits for you reminds you once after 4 hours, on the card and on your phone.
 - Chat: from any state you can write to the ticket's session. An ended session resumes in the same conversation. Its answer decides the move. Only an answer: no move. The plan changes: back to Planning. The open PR needs a change: Reworking. A new ticket is needed: a card for it.
 - One job holds the branch at a time, in this order: conflict, rebase, fixes, check, push.
-- A ticket whose plan names a change in a second watched repo has a session in each repo, each with its own PR and these states.
 
 ## Who owns each state
 
@@ -57,7 +56,7 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 
 ## Sessions
 
-This is the plan. Today a ticket's session is named `ABC-11 · Implementing` and a PR's fix session `ABC-11 · Fixing #201`. The conflict and check sessions come in a later step. Nothing else starts a Claude session. The app's own code does the rest.
+This is the plan. Today a ticket's session is named `ABC-11 · Implementing` and a PR's fix session `ABC-11 · Fixing #201`. The conflict and failing-check passes start their own Claude sessions. Nothing else starts one. The app's own code does the rest.
 
 | # | Session | Name | Owns | Starts when | Ends when |
 |---|---|---|---|---|---|

@@ -14,7 +14,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
  watcher  (LaunchAgent: runs without any app open, survives restarts)
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
-   ├── background reviews ─────── Claude Code in tmux, one PR at a time (automatic review on)
+   ├── background reviews ─────── Claude Code in tmux, one per queue by default, up to 8 at once (automatic review on)
    └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
                                  a quick look at the release list every 5 min
         ▲

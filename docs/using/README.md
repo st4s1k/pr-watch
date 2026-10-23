@@ -9,7 +9,7 @@ Back to the [README](../../README.md). One task in a line or two: [How do I…](
 
 From the top:
 
-1. **The header**, one row: the title, the status, **Check now**, the picker (**every 1m**: how often it checks),
+1. **The header**, one row: the title, the status, **Check now**, the picker (**1m between checks**, or **manual**),
    and on the right Update, the version, the coffee, the theme (a sun, moon or half moon), the bell (notifications), Settings (a cog) and **Power**.
 2. **The main column**: the tab bar (**All**, one tab per repo, **My PRs**, each counting the PRs that wait for
    you, then **My tickets**), then the PRs in bands by who has the next move: **Your turn** first. Each band is one
@@ -159,7 +159,7 @@ hover says what its switch does.
   session. The ones it starts next say *"Queued · 1st"*. A session that ended by itself (a crash) is started again
   once; a second crash, or one you stopped, is yours to **Resume**. After the Mac restarts, every session the restart
   ended is started again, once per restart.
-- **Build** presses Build it for you on a ready plan, for a ticket of up to 3 points. A ticket with no points waits.
+- **Build** presses Build it for you on a ready plan, whatever its points; only a ticket you claimed waits.
   While Build takes a plan, its row has no Build it: *"Builds by itself · waiting since 20:31"*. After 10 minutes
   inside the working hours it turns amber, *"Builds by itself · waiting 12 min, longer than usual"*, and the Errors
   panel says which ticket waits and why. That record goes once the build starts.
@@ -168,7 +168,7 @@ At the check after the session's PR opens, when GitHub asked nobody to review (n
 recent reviewer of the repo, in turn ([Ask for reviewers](../configuration/automation/README.md#ask-for-reviewers)).
 The session lists a test CI does not run in the PR under "Not run by CI".
 
-Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at
+Settings › [Tickets](../configuration/tickets/README.md) holds how many sessions work at
 once (1 to 4, default 1). Its **Your instructions** add your own rules on top of PR Watch's skill: a file on your Mac,
 an installed skill, or text, for every repo or one repo. Its **Start in my session** names your own skill: a ticket's
 **⋯** then opens your own session on it with that skill, and PR Watch keeps off the ticket.

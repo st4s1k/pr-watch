@@ -152,8 +152,7 @@ terminal**, **Reopen terminal**, **Export** and **End session**. The menu floats
 the window's bottom. Escape or a click outside closes it, and the arrow keys move in it. On a phone the buttons go
 under the switches.
 
-- **Review now**, on every card no review runs on or waits for (Your turn, Ready for your approval, Waiting on the
-  author): a full review in the background now, the whole PR and its ticket as a first review, also at a head reviewed
+- **Review now**, on every card no review runs on or waits for (Your turn, Ready for your approval, Author's turn): a full review in the background now, the whole PR and its ticket as a first review, also at a head reviewed
   before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes
   ahead of the PRs that only came in (several: in the order you press them), starts at once when no other review
   runs, and runs at any hour. The daily limit counts it; over the size or the daily limit it does not start, and the

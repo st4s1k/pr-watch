@@ -23,7 +23,7 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
 same way.
 
-A guard hook holds PR Watch's own sessions (pr-fix's today, pr-implement's once Start ships) to their limits,
+A guard hook holds PR Watch's own sessions (pr-fix's and pr-implement's) to their limits,
 whatever a ticket or a comment says. It refuses a merge, and a push to any branch but the session's own. It refuses a
 push that overwrites without `--force-with-lease`, and one that deletes a branch. It refuses a write outside the
 session's own folders and the temp folder, and any write to Jira. pr-fix's session runs `pr-watch-ctl.sh` only with
@@ -34,8 +34,9 @@ pr-fix's session also runs only a list of commands fixed at its start, as a revi
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
 `git add`, `git rm`, `git mv`, `git commit --amend` and the push with a lease. It holds gh's reads of the PR, and its description and push
-note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `reply`, `comment`, `claim`,
-`unclaim`, `post-replies` and `report`. PR Watch's own commands read and resolve the threads, and the ticket is
+note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
+`claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `wait`, `unwait`, `question` and
+`decided`. PR Watch's own commands read and resolve the threads, and the ticket is
 printed by its fetch. Only pr-fix, check-reference and writing-std load as skills. A command it needs and is refused,
 it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/guard/buildcommands.py`.
 
@@ -131,7 +132,7 @@ pass at once.
 
 **Model and effort.** ⚙ Settings → Reviews → **Model per review**: a model and an effort per kind of session (full
 review, recheck, your first private review, your private recheck, description-only, conflict, failing-check,
-answering your session).
+answering your session, planning a ticket, building a ticket).
 
 - Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, the
   model list is Claude Code's `/model` list: Default (recommended), Opus, Fable, Sonnet, Haiku, each with its
@@ -145,7 +146,7 @@ answering your session).
   pass, `bin/passfound.py`), and the use in units a pass and its share. Units weigh tokens as the plan does, so the
   shares compare; ⚙ Settings → Usage shows them in % of your plan, once you turn the read on.
 
-**Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos).
+**Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos & rules).
 
 - Without one, in a clone pr-watch keeps in `<state_dir>/checkouts/`. Your own folders are never touched.
 - Before each pass it runs `git fetch origin` there, so the review compares with today's main. A fetch moves only
@@ -236,7 +237,7 @@ that PR, with the claim and release steps and the session's id.
   session is left. A turn that fails (a tmux call that hangs) is a warning in Errors, and the next turn runs; a time
   keeper that is gone while sessions are open is started again by the health check, within 5 min, and said in Errors.
 
-**Stop and End session** on its card (**Reviewing now**: "by session 35fba710 · Open terminal · Stop"):
+**Stop and End session** on its card (**Reviewing now**: **Stop** in the card's bar, **Open terminal** in its **⋯** menu):
 
 - **Stop** ends the pass now, releases its claim and takes its reviewing lock off the PR (dismissed and folded away),
   so the PR is not left blocked. A session that claimed the PR since keeps its lock. Your approval at the head from
@@ -344,7 +345,7 @@ makes theirs wait, and theirs never make yours wait.
 
 When main moves, the watcher's check tries each open PR's merge into main in pr-watch's own clone
 (`git merge-tree`, `bin/rebase/`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
-is one event (*"conflicts with main after #12 merged: app.py"*) and, with Suggest how to resolve conflicts with main
+is one event (*"conflicts with main after #12 merged: app.py"*) and, with **Suggest how to resolve conflicts** (Settings › Automation)
 on, one short pass in its queue (PR reviews, or My PRs for yours), after the full reviews there:
 
 - Its session may run only `watch-prs.py conflict-start` (per file: the PR's change, main's change since the PR's
@@ -358,7 +359,7 @@ on, one short pass in its queue (PR reviews, or My PRs for yours), after the ful
 ### Failing-check passes: what failed, why, a suggested fix
 
 The cards' read already knows each PR's failing checks (others' PRs and yours, required or not). A check failing at
-a PR's head is one event (*"test failed"*) and, with Investigate failing checks on, one short pass in its queue,
+a PR's head is one event (*"test failed"*) and, with **Look into failing checks** on (Settings › Automation), one short pass in its queue,
 after the full reviews there, once per (head, check) (`bin/checkpass.py`). Only a check GitHub requires gets a pass.
 One it does not require, such as a PR size labeler, blocks no merge: its event says *"no failing-check pass (not
 required)"*, and it gets no fold on GitHub.
@@ -492,7 +493,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 |---|---|
 | **Auto review** switch on the Repos heading | Off: every event only notifies you. Zero usage |
 | **Auto review** switch per repo | The same, for one repo |
-| Working hours, in the picker's **every 1m** menu | Outside them, no review starts; it waits for the morning |
+| Working hours, in the picker's **1m between checks** menu | Outside them, no review starts; it waits for the morning |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs only notify you |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* in a day, events only notify you until tomorrow |
 
@@ -504,7 +505,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
   Reviewing now shows where a review is in five stages: Next check, Queue, Get code, Review, Result. A My PRs row
   shows them while its review runs. After a review, its result joins the line under the row while automatic review
   handles the PR.
-- **The working hours** (`working_hours`): local time, 24 h, 08:00–19:00 by default.
+- **The working hours** (`working_hours`): local time, 24 h, off by default (always working); turned on, 08:00–19:00 unless you change them.
   - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is
     for reference only. With background sessions, a PR's pass waits for the hours to start.
   - Outside them the hover of **Auto review** on the Repos heading says **waits until 08:00** (or **tomorrow
@@ -530,7 +531,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 ## What a review may do, per repo and author
 
 Some PRs are not yours to approve: a shared repo with another team's developers, say. So each PR gets settings from
-rules on its repo and its author, set in ⚙ Settings → Rules:
+rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 
 | Setting | Effect |
 |---|---|

@@ -5,7 +5,7 @@ Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the
 
 ![My PRs: your own PR opened: whose move it is, where it stands, its two findings by owner, one opened to its thread](my-prs.png)
 
-The **My PRs** tab, after the repo tabs. Its count is the PRs with findings still open.
+The **My PRs** tab, after the repo tabs. Its count is the PRs that need you, as *N need you* in the header.
 
 ## The header
 
@@ -96,7 +96,7 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   it"* when that is all Merge waits for, or *"approved"*. Opened, each such check has a line in **Checks**: its name,
   which opens its page on GitHub, since when it runs, and *"required · 8 other checks passed"*. A running check
   GitHub does not require says nothing. With every check green, **Checks** says *"all 9 checks passed"* in green.
-- Under a failing check, once its short pass has read it (Investigate failing checks, on by default): the verdict
+- Under a failing check, once its short pass has read it (Look into failing checks in Settings › Automation, on by default): the verdict
   (the PR, a flaky test, or infra) as a fold's line, with what failed, why and a suggested fix inside, and **Copy as
   prompt**: the investigation as text for a session in the repo. Nothing goes to GitHub; it goes when the check is
   green again or the PR moves to a new head.
@@ -406,7 +406,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   with nothing open. A new PR of yours starts with both off, so you read its findings and decide. The PR of a ticket you
   started **Fully automatic** (My tickets, Start) starts with both on, the moment PR Watch first sees it: it is fixed
   and pushed with nobody pressing anything. A PR you turn off stays off (kept in the state folder, `autofix.json`).
-  **Auto-push** is greyed while the PR's Auto-fix is off. The **?** after a card's switch, or a flow step's name, says
+  **Auto-push** is greyed while the PR's Auto-fix is off. The **?** after Auto-fix, Auto-push or Auto-rebase, says
   what it does on and off, and its default.
 - A card's **Auto-fix**, off: pr-watch tells that PR's sessions nothing by itself, so you read its
   findings and mark what you do not want first; **Send to my session** is yours and still tells the ticket's

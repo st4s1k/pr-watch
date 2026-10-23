@@ -7,7 +7,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 - **Check right now**: press **Check now**. It says what it found, such as *"api #209: reply from james"* or
   *"nothing new"*. [More](../header/README.md#check-now-and-power)
-- **Check more or less often**: open **every 1m** in the header. Pick **manual**, 1 min to 1 hour, or your own
+- **Check more or less often**: open **1m between checks** in the header. Pick **manual**, 1 min to 1 hour, or your own
   interval. [More](../header/README.md#how-often-it-checks-the-picker)
 - **Check slower at night**: in the same menu, turn on **Working hours**, set their times, and pick how often inside
   and outside them. [More](../header/README.md#how-often-it-checks-the-picker)
@@ -50,7 +50,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../my-prs/README.md#the-private-review)
 - **See when your PR's checks fail or still run**: open its card on **My PRs** and look at **Checks**.
   [More](../my-prs/README.md#a-card)
-- **See your teammates' comments on your PRs**: open its card on **My PRs** and look at **From reviewers**.
+- **See your teammates' comments on your PRs**: open its card on **My PRs** and their comments are rows in its **Open** part.
   [More](../my-prs/README.md#your-teammates-comments)
 - **See what merged today**: look at **Merged today**, at the end of **All**. Yours are at the end of **My PRs**.
   [More](../cards/README.md#a-merged-pr)

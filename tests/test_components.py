@@ -312,6 +312,24 @@ class Components(ReadOnly):
         page.js("document.querySelectorAll('.gstate').forEach(f => f.style.width = '720px'); 0")
         self.assertEqual(page.js(layout), [2, "flex"], "with room: two columns, the captions")
 
+    def test_add_a_decision_closes_with_cancel_and_with_esc_and_keeps_nothing(self):
+        """My tickets' "Add a decision" (the gallery's opened one): Cancel and Esc in any field close it, back to the
+        button, and nothing is posted; the first line says what it is for."""
+        page = self.page("/gallery?only=questions", "document.querySelectorAll('.gstate').length > 0")
+        state = '[data-state="Add a decision, opened"]'
+        opened, again = f"{state} .qadding", f"{state} .qadd .qagain"
+        count = lambda: page.js(f"document.querySelectorAll('{opened}').length")
+        self.assertIn("A decision made outside Jira", page.js(f"document.querySelector('{opened} .qlbl').textContent"))
+        page.click(f"{opened} .abfoot .qcancel")
+        self.assertEqual(count(), 0, "Cancel closes the form")
+        self.assertEqual(page.js(f"document.querySelector('{again}').textContent"), "Add a decision")
+        for field in (".qkeyfield input", "textarea"):
+            page.click(again)
+            page.js(f"document.querySelector('{opened} {field}').focus(); 0")
+            page.key("Escape", 27)
+            self.assertEqual(count(), 0, f"Esc in {field} closes it")
+        self.assertEqual(page.errors(), [])
+
     def test_the_repos_slice(self):
         """The rows the list shows: one repo's tab or all, the ones with an error first, "as of" only when stale."""
         page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate').length > 0")

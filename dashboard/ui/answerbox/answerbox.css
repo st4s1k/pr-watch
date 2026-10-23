@@ -12,7 +12,8 @@
   .abfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px;
     border-top: 1px solid var(--line); }
   .abhint { color: color-mix(in srgb, var(--muted) 80%, var(--text)); font-size: var(--size-small); }
-  .abfoot button { flex: none; margin-left: auto; }
+  .abacts { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+  .abfoot button { flex: none; }
   @media (hover: none) and (pointer: coarse) {          /* a phone: no ⌘Return to tell of, Send alone */
     .abhint { display: none; }
   }

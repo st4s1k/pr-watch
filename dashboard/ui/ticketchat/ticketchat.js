@@ -38,11 +38,11 @@ const ticketChat = (() => {
   }
 
   const shown = (key, running) => known[key] || running;
-  const INSIDE = `${ICON.reply}<span class="cbchat-w">Chat</span><i class="cbchat-dot" aria-hidden="true"></i>`;
+  const inside = () => `${ICON.reply}<span class="cbchat-w">Chat</span><i class="cbchat-dot" aria-hidden="true"></i>`;
 
   function fill(button) {                               // the bar's Chat button: shown when the ticket has a chat or a session
     const key = button.dataset.chatkey, unread = !!(known[key] || {}).unread;
-    if (!button.firstChild) button.innerHTML = INSIDE;
+    if (!button.firstChild) button.innerHTML = inside();
     button.hidden = !shown(key, button.dataset.running === "1");
     button.classList.toggle("unread", unread);
     button.setAttribute("aria-label", unread ? "Chat, new messages" : "Chat");

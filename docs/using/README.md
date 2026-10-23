@@ -117,7 +117,8 @@ the PR's Ready line counts it at point 5. The session asks with `pr-watch-ctl.sh
 ![Questions for others: one opened, with its copies and the answer box](questions-for-others.png)
 
 Each answer is kept as a **decision** of the story, with its link. **Add a decision**, under the list, keeps an
-agreement that answers no question: a thread pasted as it is, with its link. The private review of each PR of the
+agreement that answers no question: a thread pasted as it is, with its link. **Cancel**, or Esc in any of its
+fields, closes the form and keeps nothing. The private review of each PR of the
 story reads every decision as it reads the ticket, and a new one starts a recheck. When the ticket, the architecture
 and a decision disagree, the newest wins. A decision newer than the architecture keeps the PR ready, with a heads-up
 on its Ready line: *"architecture not yet updated for …"*. An architecture change newer than a decision and against

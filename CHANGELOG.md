@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A background review can search its own folder
+
+- **Fixed** A background review of someone else's PR can now search the files in its own folder, such as a ticket export. Before, `grep` there was refused and the review went on without it. It is a read only, as for a short pass.
+
 ### Fixed a failing test of the page's fonts
 
 - **Fixed** Nothing changes for you, only a test. `test_titles_take_ubuntu_sans_the_rest_noto_sans_and_the_panel_the_system_font`

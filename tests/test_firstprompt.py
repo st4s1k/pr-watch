@@ -96,6 +96,16 @@ class AReviewStart(Base):
         self.assertEqual(run[-7:], [";", "set-option", "-w", "-t", "=pr-watch-api-215:", "remain-on-exit", "on"],
                          "its window still kept for how it ended")
 
+    def test_a_public_review_may_read_its_own_folder(self):
+        repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
+        with mock.patch.object(launch, "prompt_of", return_value="Review"):
+            run = launches.new_session(self.config, repo, {"pr": 215}, self.tmp,
+                                       datetime(2026, 10, 9, 22, 47, tzinfo=timezone.utc), "s-1",
+                                       os.path.join(self.tmp, "bin"))
+        own = launch.records.home(self.config, "pr-watch-api-215")
+        added = [run[at + 1] for at, arg in enumerate(run) if arg == "--add-dir"]
+        self.assertIn(own, added)
+
 
 if __name__ == "__main__":
     unittest.main()

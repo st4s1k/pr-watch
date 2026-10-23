@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A release goes on when main moved by notes only
+
+- **Fixed** Nothing changes for you, only how releases are cut. `bin/release.sh` stopped with "moved while the tests ran"
+  when a commit to `DECISIONS.md`, `WORK.md` or `dev/` landed during the tests or pictures. It now goes on top of
+  that commit. Any other move still stops it.
+
 ## v1.254.4 · 2026-10-24
 
 ### × hides the chat and the chat button brings it back

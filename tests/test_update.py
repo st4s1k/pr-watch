@@ -2163,6 +2163,20 @@ class Release(Copies):
                 f" && git -C {self.installed} push -q origin main")
         self.nothing_released(self.release("v1.1.0", tests=push), "origin/main moved while the tests ran")
 
+    def test_main_moved_by_notes_only_the_release_goes_on(self):
+        """A DECISIONS.md commit lands while the tests run: the release goes on, its tag on top of that commit."""
+        self.git(self.installed, "pull", "-q", "--ff-only")
+        push = (f"touch {self.ran} && echo rule >> {self.installed}/DECISIONS.md"
+                f" && git -C {self.installed} add DECISIONS.md"
+                f" && git -C {self.installed} -c user.name=Test -c user.email=test@example.invalid"
+                f" -c commit.gpgsign=false commit -q -m 'a decision'"
+                f" && git -C {self.installed} push -q origin main")
+        result = self.release("v1.1.0", "--no-dmg", tests=push)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("moved by notes only", result.stdout)
+        self.assertEqual(self.git(self.src, "rev-parse", "v1.1.0^"), self.git(self.remote, "rev-parse", "v1.1.0^"))
+        self.assertIn("DECISIONS.md", self.git(self.src, "show", "--name-only", "--format=", "v1.1.0^"))
+
     def test_a_failed_push_takes_the_release_back(self):
         hook = os.path.join(self.remote, "hooks", "pre-receive")
         with open(hook, "w") as out:

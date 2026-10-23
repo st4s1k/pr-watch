@@ -9,19 +9,19 @@ const mapLit = (() => {
   const id = (part, state) => `${part}:${state}`;
   const FROM_CARD = "from the card, before the kept states";   // a done row the card shows, that the kept moves do not hold (maprows.js withCard)
   const route = map => [map.now, ...map.toGo].filter(Boolean);
-  const tag = (g, cls, words) => {                      // a small word in a box's top right corner
-    const rect = g.querySelector("rect"), text = document.createElementNS(NS, "text");
-    text.setAttribute("class", cls); text.setAttribute("x", +rect.getAttribute("x") + +rect.getAttribute("width") - 8);
-    text.setAttribute("y", +rect.getAttribute("y") + 15); text.setAttribute("text-anchor", "end"); text.textContent = words;
-    g.append(text);
+  const put = (g, cls, words, x, y, anchor) => {        // a small word in a box's group, at (x, y)
+    const text = document.createElementNS(NS, "text");
+    text.setAttribute("class", cls); text.setAttribute("x", x); text.setAttribute("y", y); text.setAttribute("text-anchor", anchor);
+    text.textContent = words; g.append(text);
   };
+  const edge = g => { const rect = g.querySelector("rect"); return {x: +rect.getAttribute("x"), y: +rect.getAttribute("y"), w: +rect.getAttribute("width"), h: +rect.getAttribute("height")}; };
+  const tag = (g, cls, words) => { const {x, y, w} = edge(g); put(g, cls, words, x + w - 8, y + 15, "end"); };   // in a box's top right corner
   const mark = (el, name) => { el.classList.remove("mb-d", "mb-now", "mb-go", "mb-off", "waits", "run", "merged"); el.classList.add(...name.split(" ").filter(Boolean)); };
 
   function light(svg, map, tone) {
     const done = new Set(map.done.map(row => id(row.table, row.state))), now = map.now && id(map.now.part, map.now.state);
     const way = route(map), ahead = new Set(way.slice(1).map(row => id(row.part, row.state)));
     const goes = new Set(way.slice(1).map((row, i) => `${row.part}:${way[i].state}>${row.state}`));   // an arrow of the way still to go
-    const took = new Set(map.taken);
     svg.querySelectorAll(".sm-badge, .sm-nowtag").forEach(el => el.remove());
     svg.querySelectorAll("g.b[data-state]").forEach(g => {
       const name = g.dataset.state;
@@ -29,6 +29,11 @@ const mapLit = (() => {
       else if (done.has(name)) { mark(g, "mb-d"); tag(g, "sm-badge", "✓"); }
       else mark(g, ahead.has(name) ? "mb-go" : "mb-off");
     });
+    arrows(svg, new Set(map.taken), goes);
+  }
+
+  // an arrow the PR took is me-d, one of the way still to go me-go, every other me-off (its words with it)
+  function arrows(svg, took, goes) {
     svg.querySelectorAll("path.e[data-moves]").forEach(path => {
       const moves = path.dataset.moves.split(";").map(move => `${path.dataset.part}:${move}`);
       const kind = moves.some(move => took.has(move)) ? "d" : moves.some(move => goes.has(move)) ? "go" : "off";
@@ -36,6 +41,18 @@ const mapLit = (() => {
       const words = path.nextElementSibling;
       if (words && words.classList.contains("lbl")) words.setAttribute("class", `lbl ml-${kind}`);
     });
+  }
+
+  // a story's picture (the ticket's steps): nothing lit, each box holds its subtasks' keys under it, one to a line, the rest faint
+  function place(svg, subtasks) {
+    svg.querySelectorAll(".sm-badge, .sm-nowtag").forEach(el => el.remove());
+    svg.querySelectorAll("g.b[data-state]").forEach(g => {
+      const keys = subtasks.filter(one => one.state && id("step", one.state) === g.dataset.state).map(one => one.key);
+      const {x, y, w, h} = edge(g);
+      mark(g, keys.length ? "" : "mb-off");
+      keys.forEach((key, line) => put(g, "sm-nowtag", key, x + w / 2, y + h + 14 + 13 * line, "middle"));
+    });
+    arrows(svg, new Set(), new Set());
   }
 
   // what a hovered box says: its kept move when done, "next, after <state>" to go, else its owner and notes
@@ -49,5 +66,5 @@ const mapLit = (() => {
     return [...box.querySelectorAll("text:not(.sm-badge):not(.sm-nowtag)")].slice(1).map(text => text.textContent).join(" · ") || "not on its way";
   }
 
-  return {light, say, id, FROM_CARD};
+  return {light, place, say, id, FROM_CARD};
 })();

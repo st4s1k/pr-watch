@@ -9,10 +9,10 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import statemachine  # noqa: E402
+from core import files, statemachine  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, prkeep, prstates, statelayout, states, statemap  # noqa: E402
+from tickets import api, prkeep, prstates, read, statelayout, states, statemap  # noqa: E402
 from tickets.tests.startfixtures import FakeActs  # noqa: E402
 
 KEY = "api#109"
@@ -35,6 +35,100 @@ class Map(unittest.TestCase):
     def step(self, *moves, ticket="ABC-1"):
         for state, at in moves:
             statemachine.move(self.state, states.path(self.state), states.STEP, ticket, state, "session", at=at)
+
+    def story(self, *subs):
+        """The kept read with story ABC-9 (the family read's) and its subtasks of yours: (key, title)."""
+        parent = {"key": "ABC-9", "title": "The story"}
+        files.write_json(read.path(self.state), {
+            "family": [{"key": "ABC-9", "title": "The story", "subtask": False, "parent": None}],
+            "rows": [{"key": key, "title": title, "subtask": True, "parent": parent,
+                      "url": "https://jira.example/browse/" + key} for key, title in subs]})
+
+    def test_a_ticket_s_map_is_its_steps_only(self):
+        kit = self.kit()
+        self.step(("read", "2026-10-22T07:00:00Z"), ("plan", "2026-10-22T07:10:00Z"),
+                  ("planned", "2026-10-22T07:20:00Z"), ("build", "2026-10-22T07:30:00Z"))
+        status, got = statemap.ticket(self.state, "ABC-1")
+        self.assertEqual((status, got["ticket"]), (200, "ABC-1"))
+        self.assertEqual([row["label"] for row in got["done"]], ["Reading", "Planning", "Plan ready"])
+        self.assertEqual((got["now"]["label"], got["now"]["part"], got["now"]["since"]),
+                         ("Building", "step", "2026-10-22T07:30:00Z"))
+        self.assertEqual([row["label"] for row in got["toGo"]], ["Testing", "PR open", "Finishing", "Done"])
+        self.assertEqual({row.get("table") or row["part"] for row in [*got["done"], *got["toGo"]]}, {"step"})
+        self.assertIn("step:plan>planned", got["taken"])
+        self.assertEqual(got["keptFrom"], "2026-10-22T07:00:00Z")
+
+    def test_a_done_ticket_is_not_running(self):
+        self.kit()
+        self.step(("pr", "2026-10-22T07:00:00Z"), ("finishing", "2026-10-22T07:10:00Z"), ("done", "2026-10-22T07:20:00Z"))
+        got = statemap.ticket(self.state, "ABC-1")[1]
+        self.assertEqual((got["now"]["label"], got["now"]["running"], got["toGo"]), ("Done", False, []))
+
+    def test_a_ticket_with_nothing_kept_is_a_404(self):
+        self.kit()
+        self.assertEqual(statemap.ticket(self.state, "ABC-1"), (404, {"ok": False, "message": "No states kept for ABC-1"}))
+
+    def test_a_ticket_s_map_lists_its_prs_with_their_states(self):
+        self.kit()
+        self.step(("pr", "2026-10-22T07:00:00Z"))
+        self.pr(("Waits for GitHub", "2026-10-22T09:00:00Z"), ticket="ABC-1")
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ticket="ABC-2", key="web#8")
+        got = statemap.ticket(self.state, "ABC-1")[1]
+        self.assertEqual(got["prs"], [{"pr": KEY, "state": "Waits for GitHub", "label": "Waits for GitHub"}])
+
+    def test_a_story_lists_its_subtasks_with_their_states(self):
+        self.kit()
+        self.story(("ABC-2", "One"), ("ABC-3", "Two"), ("ABC-4", "Three"), ("ABC-5", "Four"))
+        self.step(("plan", "2026-10-22T07:00:00Z"), ticket="ABC-2")
+        self.step(("build", "2026-10-22T08:00:00Z"), ticket="ABC-3")
+        self.step(("pr", "2026-10-22T09:00:00Z"), ticket="ABC-4")
+        status, got = statemap.ticket(self.state, "ABC-9")
+        self.assertEqual((status, got["story"], got["title"]), (200, "ABC-9", "The story"))
+        self.assertEqual([(one["key"], one["title"], one["label"], one["since"]) for one in got["subtasks"]],
+                         [("ABC-2", "One", "Planning", "2026-10-22T07:00:00Z"),
+                          ("ABC-3", "Two", "Building", "2026-10-22T08:00:00Z"),
+                          ("ABC-4", "Three", "PR open", "2026-10-22T09:00:00Z"),
+                          ("ABC-5", "Four", "not started", None)])
+
+    def test_a_story_whose_subtasks_kept_nothing_is_a_404(self):
+        self.kit()
+        self.story(("ABC-2", "One"))
+        self.assertEqual(statemap.ticket(self.state, "ABC-9")[0], 404)
+
+    def test_the_route_answers_a_ticket(self):
+        kit = self.kit().plug(api)
+        self.step(("build", "2026-10-22T07:00:00Z"))
+        table = api.routes(kit, lambda config: {}, FakeActs())
+        status, got = table["GET", statemap.MAP]({"ticket": ["ABC-1"]}, self.state)
+        self.assertEqual((status, got["ticket"], got["now"]["state"]), (200, "ABC-1", "build"))
+
+    def test_the_step_diagram_has_only_step_boxes_and_a_plain_pr_box(self):
+        self.kit()
+        svg = statemap.diagram("step")
+        for state in states.STEP.labels:
+            self.assertIn(f'data-state="step:{state}"', svg)
+        self.assertNotIn('data-state="pr:', svg)
+        self.assertNotIn('data-state="session:', svg)
+        self.assertFalse(statelayout.TICKET.boxes["pr"].frame)
+        x, y, w, h = statelayout.VIEWS["step"]
+        self.assertIn(f'viewBox="{x} {y} {w} {h}"', svg)
+
+    def test_every_step_box_sits_inside_its_view(self):
+        x, y, w, h = statelayout.VIEWS["step"]
+        self.assertEqual(set(statelayout.TICKET.boxes), set(states.STEP.labels))
+        for state, box in statelayout.TICKET.boxes.items():
+            self.assertTrue(x <= box.x and box.x + box.w <= x + w and y <= box.y and box.y + box.h <= y + h,
+                            f"{state} is outside the ticket's view")
+
+    def test_mark_sets_map_on_kept_rows_and_their_story(self):
+        self.kit()
+        self.step(("build", "2026-10-22T07:00:00Z"), ticket="ABC-2")
+        answer = {"groups": [{"rows": [{"key": "ABC-9", "subtasks": [{"key": "ABC-2"}, {"key": "ABC-3"}]},
+                                       {"key": "ABC-7", "subtasks": []}]}]}
+        statemap.mark(answer, self.state)
+        story, other = answer["groups"][0]["rows"]
+        self.assertEqual((story.get("map"), story["subtasks"][0].get("map"), story["subtasks"][1].get("map"),
+                          other.get("map")), (True, True, None, None))
 
     def test_a_merged_prs_to_go_is_empty(self):
         kit = self.kit()

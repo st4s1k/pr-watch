@@ -2,7 +2,8 @@
 // Every row opens its card with a click (ui/mytickets/): one rounded surface whose top is the row, the parts inside it,
 // each a small muted heading over full-width content, no label column. It says no state sentence: the row's owner
 // line does (bin/tickets/card.py writes every word). In order: "On My PRs ›" (a ticket whose session runs and that has
-// no subtasks); Subtasks · N (ui/ticketsubs/); for a ticket whose session has not handed over to My PRs: In its window:
+// no subtasks) and, at the right of the same row, "Map ›" when the ticket or a subtask of it has a step kept (r.map: the
+// ticket's own map, ui/statemap/mapticket.js); Subtasks · N (ui/ticketsubs/); for a ticket whose session has not handed over to My PRs: In its window:
 // Claude Code's own question dialog open in its window, each choice a button that answers it there; Question: each
 // question, your answer box and Send (from the phone too, ui/answerbox/), under its ticket's key when a story's session
 // asks under its subtasks' keys; once you send, "Your answer: … · sending…" in the box's place at once, then the
@@ -63,7 +64,7 @@ const ticketCard = (() => {
   function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
-      ${r.onPrs && !r.subtasks && html`<p class="tkhead"><a class="tkonprs" href=${r.onPrs}>On My PRs ›</a></p>`}
+      ${(r.map || (r.onPrs && !r.subtasks)) && html`<p class="tkhead">${r.onPrs && !r.subtasks && html`<a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}${r.map && stateMap.link(r.key)}</p>`}
       ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer))}</div>`)}

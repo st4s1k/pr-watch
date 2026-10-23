@@ -7,13 +7,15 @@
 // waits and blue while a session or the app works on it (mineStrip.tone, the card's Merge step too). A tap on a done or now
 // row opens its when, by and why under it. Esc, a click on the scrim or Close shuts it, the focus back on Map ›;
 // #my-prs/<repo>/<n>/map opens it once (ui/cardfocus/). It is read when opened and when another PR is picked, never by a
-// timer; a status read draws the card again, so bind() finds the link again. The page's api.
+// timer; a status read draws the card again, so bind() finds the link again. A My tickets card's link(key) shows the
+// ticket's own map instead (ui/statemap/mapticket.js); a PR or subtask opened from it has "‹ <where it came from>" in the head.
+// The page's api.
 const stateMap = (() => {
-  const {html, render, useState} = htmPreact;
+  const {html, render} = htmPreact;
 
-  const Row = ({row, shown, toggle, mark}) => html`<button type="button" class="sm-row" aria-expanded=${!!shown[row.key]}
-    onClick=${() => toggle(row.key)}>${mark}<span class="sm-name">${row.label}</span><span class="sm-words">${row.words}</span><span class="sm-t">${
-    row.time || (row.since && `since ${row.since}`)}</span></button>${shown[row.key] && html`<div class="sm-why">${row.detail}</div>`}`;
+  // back: what the map before it is called ("ABC-1", "api #7"), "" for the first; onBack, onClose: its two buttons
+  const Head = ({back, onBack, onClose}) => html`<div class="sm-head"><span class="sm-lead">${back && html`<button type="button" class="linkbtn sm-back"
+    onClick=${onBack}>‹ ${back}</button>`}<b>Where it is</b></span><button type="button" class="linkbtn sm-close" onClick=${onClose}>Close</button></div>`;
 
   const sub = map => {
     const [repo] = map.pr.split("#");
@@ -26,45 +28,44 @@ const stateMap = (() => {
   };
 
   // map: the answer of /api/map, or null (nothing kept, or failed: it says which); pr: the card's PR, for its open points
-  function Panel({map, pr, view, failed = false, onPick = () => {}, onClose = () => {}}) {
-    const [shown, setShown] = useState({});
-    const toggle = key => setShown(was => Object.assign({}, was, {[key]: !was[key]}));
-    const open = (list, name) => { const row = [...list.done, list.now].find(one => one && one.ids.includes(name)); if (row) setShown(was => Object.assign({}, was, {[row.key]: true})); };   // a click on a box
-    const head = html`<div class="sm-head"><b>Where it is</b><button type="button" class="linkbtn sm-close" onClick=${onClose}>Close</button></div>`;
+  function Panel({map, pr, view, failed = false, back = "", onPick = () => {}, onOpen = () => {}, onBack = () => {}, onClose = () => {}}) {
+    const {shown, toggle, reveal} = mapList.useShown();
+    const head = html`<${Head} back=${back} onBack=${onBack} onClose=${onClose}/>`;
+    if (map && !map.pr && typeof mapTicket !== "undefined") return html`<${mapTicket.Panel} map=${map} view=${view} back=${back} onOpen=${onOpen} onBack=${onBack} onClose=${onClose}/>`;
     if (!map) return html`<div class="sm">${head}<p class="sm-note">${failed ? "Could not read it: try again." : "Nothing kept yet: the next check keeps its state."}</p></div>`;
     const full = mapRows.withCard(map, pr, view), list = mapRows.rows(full, pr, view), {line, now} = list;
     const merged = !!full.now && full.now.state === "Merged", tone = now && (merged ? "merged" : mineStrip.tone(now.running));
-    const mark = html`<span class="sm-mark" aria-hidden="true">✓</span>`;
     return html`<div class="sm">${head}
       <div class="sm-sub">${sub(map)}${map.prs.length > 1 && html` · <${Pick} map=${map} onPick=${onPick}/>`}</div>
       <p class="sm-line">${now && !merged ? html`<b>${line.done}</b> done · now <b class=${"sm-nowname " + tone}>${line.now}</b>${line.words && `: ${line.words}`} · <b>${line.toGo}</b> to go`
         : html`<b>${line.done}</b> done · merged`}</p>
       ${list.kept && html`<p class="sm-note sm-kept">${list.kept}</p>`}
       ${!map.ticket && html`<p class="sm-note">No PR Watch session: its steps are not kept</p>`}
-      <div class="sm-body"><div class="sm-list">
-      ${list.done.length > 0 && html`<h3 class="sm-h">Done · ${list.done.length}</h3><div class="sm-done">${
-        list.done.map(row => html`<${Row} key=${row.key} row=${row} shown=${shown} toggle=${toggle} mark=${mark}/>`)}</div>`}
-      ${now && html`<h3 class=${"sm-h " + tone}>Now</h3><div class=${"sm-now " + tone}><${Row} row=${now} shown=${shown} toggle=${toggle}
-        mark=${html`<span class="sm-dot" aria-hidden="true"></span>`}/></div>`}
-      ${list.toGo.length > 0 && html`<h3 class="sm-h">To go · ${list.toGo.length}</h3><div class="sm-go">${list.toGo.map(one =>
-        html`<div class="sm-row sm-ahead"><span class="sm-ring" aria-hidden="true"></span><span class="sm-name">${one.label}</span><span class="sm-words">${one.who}</span></div>`)}</div>`}
-      </div><${mapDiagram.Diagram} map=${full} tone=${tone || ""} view=${view} onBox=${name => open(list, name)}/></div>
+      <div class="sm-body"><div class="sm-list"><${mapList.List} list=${list} tone=${tone} shown=${shown} toggle=${toggle}/>
+      </div><${mapDiagram.Diagram} map=${full} tone=${tone || ""} view=${view} onBox=${name => reveal(list, name)}/></div>
     </div>`;
   }
 
-  let deps = null, frame = null, sheet = null, link = null, prOf = () => null, asked = 0;   // the page's {syncLayers, top}, the popup and its sheet, the link, the card's PR of a key, the newest read
+  let deps = null, frame = null, sheet = null, link = null, prOf = () => null, asked = 0, shownKey = "", trail = [];   // the page's {syncLayers, top}, the popup and its sheet, the link, the card's PR of a key, the newest read, the map shown and the ones it came from
   const isOpen = () => !!frame && frame.classList.contains("open");
   const layer = () => isOpen() ? frame : null;
+  const TICKET = "ticket:";                             // a key of a ticket's map; any other is a PR's, "<repo>#<n>"
+  const named = key => key.startsWith(TICKET) ? key.slice(TICKET.length) : key.replace("#", " #");
   async function show(key, first = false) {
-    const [repo, number] = key.split("#"), mine = ++asked;
+    const [repo, number] = key.split("#"), mine = ++asked, ticket = key.startsWith(TICKET);
     let answer;
-    try { answer = await api.get("/api/map", {repo, number}); } catch (e) { answer = {failed: true}; }
+    shownKey = key;
+    try { answer = await api.get("/api/map", ticket ? {ticket: key.slice(TICKET.length)} : {repo, number}); } catch (e) { answer = {failed: true}; }
     if (mine !== asked || !isOpen()) return;            // closed, or another read since
-    draw(answer.ok ? answer : null, prOf(key), !!answer.failed);
+    draw(answer.ok ? answer : null, ticket ? null : prOf(key), !!answer.failed);
     if (first) sheet.querySelector(".sm-close").focus({preventScroll: true});   // a keyboard reaches the popup; Esc and Close give the focus back
   }
-  const draw = (map, pr, failed) => render(html`<${Panel} map=${map} pr=${pr} failed=${failed} view=${ownerUi.view()} onPick=${show} onClose=${shut}/>`, sheet);
+  const go = key => { trail.push(shownKey); void show(key); };   // a PR or a subtask opened from a map: ‹ comes back to this one
+  const back = () => void show(trail.pop());
+  const draw = (map, pr, failed) => render(html`<${Panel} map=${map} pr=${pr} failed=${failed} view=${ownerUi.view()} back=${trail.length ? named(trail[trail.length - 1]) : ""}
+    onPick=${show} onOpen=${go} onBack=${back} onClose=${shut}/>`, sheet);
   function open(button) {
+    trail = [];
     link = button; link.setAttribute("aria-expanded", "true");
     frame.classList.add("open"); deps.syncLayers();
     render(null, sheet);                                // nothing drawn before the answer
@@ -72,7 +73,7 @@ const stateMap = (() => {
   }
   function close() {
     if (!isOpen()) return;
-    frame.classList.remove("open"); asked++;
+    frame.classList.remove("open"); asked++; trail = [];
     link.setAttribute("aria-expanded", "false"); deps.syncLayers();
   }
   const shut = () => { const back = link; close(); back.focus({preventScroll: true}); };   // Close, Esc, the scrim: the focus goes back to the link
@@ -94,12 +95,17 @@ const stateMap = (() => {
   // root: the page; find(key): the card's PR. Each [data-map] opens it; a popup open at a redraw follows its link, or closes
   function bind(root, find) {
     prOf = find;
-    root.querySelectorAll("[data-map]").forEach(button => { button.onclick = () => open(button); });
-    if (!isOpen()) return;
+    root.querySelectorAll(`[data-map]:not([data-map^="${TICKET}"])`).forEach(button => { button.onclick = () => open(button); });
+    if (!isOpen() || link.dataset.map.startsWith(TICKET)) return;   // a ticket's map is not the My PRs page's to follow
     const again = root.querySelector(`[data-map="${link.dataset.map}"]`);
     if (again) { link = again; again.setAttribute("aria-expanded", "true"); } else close();
   }
 
+  // "Map ›" on a My tickets card: the link to the map of ticket `key` (ui/ticketcard/, ui/ticketsubs/)
+  const ticketKey = key => TICKET + key;
+  const mapLink = key => html`<button type="button" class="linkbtn tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
+    onClick=${e => open(e.currentTarget)}>Map ›</button>`;
+
   return Object.assign(part("statemap", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame", states: mapRows.states}),
-    {mount, layer, bind});
+    {mount, layer, bind, link: mapLink, ticketKey, Head});
 })();

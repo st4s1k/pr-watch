@@ -668,7 +668,7 @@ function parseHash() {                                  // #api, #api/209 (a car
   const h = decodeURIComponent((location.hash || "").slice(1));   // #errors, #logs/<tab>, #sessions, #update, #whatsnew
   if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall"].includes(h)
       || h.startsWith("settings/") || h.startsWith("logs/") || tourHash("#" + h)) return null;
-  if (h === "my-prs" || "#" + h === ticketTab.HASH) return {name: h === "my-prs" ? MINE_TAB : ticketTab.KEY, pr: null, terminal: false};
+  if (h === "my-prs" || ticketTab.owns(h)) return {name: h === "my-prs" ? MINE_TAB : ticketTab.KEY, pr: null, terminal: false};   // owns: #my-tickets, or …/<KEY>/map (opens that Map ›)
   if (h.startsWith("my-prs/ticket/")) {                 // #my-prs/ticket/ABC-12: that ticket's group on My PRs (My tickets' "On My PRs ›")
     return {name: MINE_TAB, ticket: h.split("/")[2], pr: null, mine: true, terminal: false, made: readNo};
   }

@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket's Map opens its own map
+
+- **Added** A ticket's card on My tickets has **Map ›** at its top right, and a subtask's detail has it too. It opens
+  **Where it is** for the ticket. It shows only the ticket's steps, Reading to Done: what is done, now and to go.
+  `#my-tickets/<KEY>/map` opens it.
+- **Added** The **PR open** row lists the ticket's PRs. Each one opens that PR's map in the same window, and **‹** goes
+  back. A story's Map lists its subtasks with their steps, and a tap opens a subtask's map.
+
 ### A row's "+2 more" checks open on a click
 
 - **Changed** A row with more than 3 failing checks still shows 3, then **+2 more**. A click on it now shows every

@@ -12,7 +12,8 @@
     border-radius: 0 0 12px 12px; background: var(--well); font-size: 13px;
     --tk-amber: color-mix(in srgb, var(--amber) 80%, var(--text));
     --tk-green: color-mix(in srgb, var(--green) 80%, var(--text)); --tk-blue: color-mix(in srgb, var(--blue) 80%, var(--text)); }
-  .tkhead { margin: 0 0 14px; }
+  .tkhead { display: flex; align-items: baseline; margin: 0 0 14px; }
+  .tkmap { margin-left: auto; font-size: var(--text-s); }   /* Map ›, quiet, at the top right of the card */
   .tpart { display: block; padding: 0; }
   .tpart + .tpart, .tkhead + .tpart { margin-top: 14px; }
   .tpart > b { display: block; margin: 0 0 4px; color: var(--muted); font-weight: 600; font-size: var(--text-s); }

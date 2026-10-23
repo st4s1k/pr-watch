@@ -100,8 +100,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
     said = move.said(state_dir, host.clock())
-    return dict(view.view(kept, login, found, host.clock(), mine, menus, heads, said), flow=flow.switches(config),
-                startFull=mode, versions=versions, questions=asked)
+    return dict(statemap.mark(view.view(kept, login, found, host.clock(), mine, menus, heads, said), state_dir),
+                flow=flow.switches(config), startFull=mode, versions=versions, questions=asked)
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
@@ -169,7 +169,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
                                   (drafts.py)
         GET  /api/tickets/comments {"key"}: the comments your Jira account posted on the story and its subtasks,
                                   newest first, read from Jira (jiracomments.py)
-        GET  /api/map             ?repo=&number=: a PR's kept states, what is done, now and to go (statemap.py)
+        GET  /api/map             ?repo=&number= or ?ticket=: a PR's or a ticket's kept states, done, now, to go (statemap.py)
         GET  /api/map/diagram     ?part=pr: one part of the picture without its style, which the map lights (statemap.py)
         GET  /api/tickets/jiramoves  Settings › Tickets' Jira moves: the rows, the project's statuses (jiramoves.py)
         POST /api/tickets/jiramoves/read   the same, the statuses read from Jira again
@@ -189,8 +189,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
             ("GET", COMMENTS): lambda query, state_dir: jiracomments.listed(host, state_dir, _asked(query, "key")),
             ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
                                                                  _asked(query, "name")),
-            ("GET", statemap.MAP): lambda query, state_dir: statemap.answer(host, state_dir, _asked(query, "repo"),
-                                                                            _asked(query, "number")),
+            ("GET", statemap.MAP): lambda query, state_dir: statemap.get(host, state_dir, query),
             ("GET", statemap.DIAGRAM): lambda query, state_dir: statemap.picture(query),
             **jiramoves.routes(host),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},

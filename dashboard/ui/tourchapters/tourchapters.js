@@ -160,6 +160,14 @@ const TOUR = (() => {
         example: {say: "a ticket on My tickets.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
       {at: "#prs .tkown", title: "Who acts.", text: "You, in amber, when it waits for you. Else nothing for you now.",
         example: {say: "a ticket's owner line.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
+      {at: "#prs .tkmap", title: "Ticket map.", text: "Map shows each step this ticket passed, where it waits, and what comes next.",
+        example: {say: "a ticket card's Map link.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
+          const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain link
+          box.className = "tkcard";
+          if (typeof stateMap === "undefined") box.innerHTML = '<p class="tkhead"><button type="button" class="linkbtn tkmap">Map \u203a</button></p>';
+          else htmPreact.render(htmPreact.html`<p class="tkhead">${stateMap.link("API-212")}</p>`, box);
+          return box;
+        }}},
       {at: "#prs .tksubs", title: "Subtasks.", text: "Each subtask, its status and who acts. Click one for more.",
         example: {say: "a story's subtasks, in its card.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
           const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain line

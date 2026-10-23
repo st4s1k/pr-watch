@@ -32,7 +32,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui
          "ui/ruledrag/ruledrag.js", "ui/rulegrid/rulegrid.js", "ui/rulegroups/rulegroups.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
          "ui/queuestart/queuestart.js", "ui/queuefold/queuefold.js", "ui/queuerow/queuerow.js",
          "ui/sessionline/sessionline.js", "ui/cardbar/cardbar.js", "ui/approve/approve.js",
-         "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/reviewline/reviewline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/reviewrail/stepsweep.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/mineready/mineready.js", "ui/minemove/minemove.js", "ui/minestrip/minestrip.js", "ui/statemap/maplit.js", "ui/statemap/maprows.js", "ui/statemap/mapdiagram.js", "ui/statemap/statemap.js", "ui/waitmark/waitmark.js", "ui/mineitems/mineitems.js", "ui/itemwords/itemwords.js", "ui/mineowners/mineowners.js", "ui/handedwhat/handedwhat.js", "ui/mineopen/mineopen.js", "ui/mineparts/mineparts.js",
+         "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/reviewline/reviewline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/reviewrail/stepsweep.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/mineready/mineready.js", "ui/minemove/minemove.js", "ui/minestrip/minestrip.js", "ui/statemap/maplit.js", "ui/statemap/maprows.js", "ui/statemap/maplist.js", "ui/statemap/mapdiagram.js", "ui/statemap/statemap.js", "ui/waitmark/waitmark.js", "ui/mineitems/mineitems.js", "ui/itemwords/itemwords.js", "ui/mineowners/mineowners.js", "ui/handedwhat/handedwhat.js", "ui/mineopen/mineopen.js", "ui/mineparts/mineparts.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",
          "ui/cardfocus/cardfocus.js", "ui/nextround/nextround.js", "ui/bandfold/bandfold.js", "ui/tickettab/tickettab.js",
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
@@ -68,6 +68,7 @@ LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgrou
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)
                        "ui/ticketneeded/ticketneeded.js",   # a ticket's session's ask for a ticket, under its story's row
                        "ui/questions/questions.js",   # then Questions for others (its answer box and age: the two above)
+                       "ui/statemap/mapticket.js",   # a ticket's map, in the popup My PRs' Map › opens (ui/statemap/)
                        "ui/ticketsubs/ticketsubs.js",   # a story's subtasks, the part of its card
                        "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog
                        "ui/startdialog/startdialog.js",

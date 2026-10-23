@@ -4031,7 +4031,10 @@ shipped is in `CHANGELOG.md`.
   the ticket's states only (Reading to Done); a story's lists its subtasks, each with its state. Still one drawing:
   each map draws one table of the same picture code. Why: the whole picture opened scrolled into its middle, the PR's
   way out of view. The maintainer: "why not show only PR states? also a ticket map can be with states for the
-  ticket, this way it is compact and not overwhelming", then "yes, fold and queue it".
+  ticket, this way it is compact and not overwhelming", then "yes, fold and queue it". Built: `statemap.ticket` (GET
+  `/api/map?ticket=`), `statelayout.TICKET` and `ALONE` (its own place set, `?part=step`), `ui/statemap/mapticket.js`
+  (the ticket's and the story's panel), `maplist.js` (the list both maps share), `mapLit.place` (a story's keys on the
+  boxes).
 - **A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours.** Queued is its own
   band: the PR has an entry in the review queue (Auto review took it, or a Review now waits for a worker), from any
   band. Your turn holds what only you move on (Review now, or Auto review back on). A Comments-only review that leaves

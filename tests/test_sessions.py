@@ -5275,8 +5275,8 @@ class Reopen(unittest.TestCase):
     def hook(self, session, tool="Edit", command=None, background_name=None):
         call = {"tool_name": tool, "session_id": session,
                 "tool_input": {"command": command, "description": "Read X — to see Y"} if command else {"file_path": "/x"}}
-        env = dict(self.box.env, PR_WATCH_NOW=self.clock, **({"PR_WATCH_BACKGROUND": background_name}
-                                                             if background_name else {}))
+        env = dict(self.box.env, PR_WATCH_NOW=self.clock,       # a review window always has its tmux name in the env
+                   PR_WATCH_BACKGROUND=background_name or "pr-watch-api-215")
         return subprocess.run([os.path.join(REPO, "bin", "background.py"), "why"], capture_output=True, text=True,
                               input=json.dumps(call), env=env)
 

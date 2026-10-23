@@ -176,9 +176,9 @@ const TOUR = (() => {
           else ticketSubs.draw(box, ticketSubs.states["a story's subtasks"]);
           return box;
         }}},
-      {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links.",
-        example: {say: "the Jira comments part of a story's card.", in: "#prs", put: el => $("prs").prepend(el),
-          draw: () => fromHtml('<div class="tkcard"><details class="tpart jcpart"><summary><b>Jira comments \u00b7 2</b></summary></details></div>')}},
+      {at: "#prs .tkcard .spoilpart", title: "Comments.", text: "Jira's comments as a thread. Each subtask has its own.",
+        example: {say: "the Comments spoiler of a story's card.", in: "#prs", put: el => $("prs").prepend(el),
+          draw: () => fromHtml('<div class="tkcard"><div class="tpart spoilpart"><button class="spoil">Comments <span class="n">\u00b7 2</span></button></div></div>')}},
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,
         text: "PRs waiting for you, newest first. Click a heading to fold its band."},

@@ -1,51 +1,51 @@
-// ---------- jiracomments: the Jira comments of a story's opened card, what your account posted for it ----------
-// "Jira comments · N", closed at first, in the ticket card's named parts after Acceptance (ui/ticketcard/). Open, a
-// row per comment you posted on the story or one of its subtasks, newest first: its time, the ticket's key ("· edited
-// 17:31" when it was changed), its first line (the whole text on hover) and ↗ to the comment in Jira, in a new tab.
-// None: "No comments posted yet."; a failed read: "Can't read Jira comments: <why>". Read when the card opens and
-// again when the tab's read changes (GET /api/tickets/comments, bin/tickets/jiracomments.py); every row shows, the
-// part scrolls past 12. The maintainer said yes (2026-10-16): the part, a row's time, key, first line and ↗, "edited"
-// with the edit's time.
+// ---------- jiracomments: the Comments spoiler of a ticket's card, everyone's comments as a thread ----------
+// "› Comments · 4", closed at first, in the ticket card (ui/ticketcard/) after Flow; each subtask's detail has its own
+// (ui/ticketsubs/). Open, a thread: a row per comment, oldest first, newest last (scrolled to the end): the author's
+// first letter, the name, "3 h ago ↗" (a link to the comment in Jira, in a new tab; the day and time, and the edit's
+// day, on hover) and the body drawn from Jira's own format (adf() below: text, lists, tables, code, quotes, panels,
+// links, mentions). A body over 8 lines is cut with "Show all". None: "No comments yet." (no spoiler); a failed read:
+// "Can't read Jira comments: <why>". Read once for the story and its subtasks when the card opens and again when the
+// tab's read changes (GET /api/tickets/comments, bin/tickets/jiracomments.py); a spoiler stays open while the page
+// stays loaded. Look: specs/ticket-redesign-comments.png (mockups/ticket-redesign, A4 with A5's one surface).
 const jiraComments = (() => {
-  const {html, render, useState, useEffect} = htmPreact;
+  const {html, render, useState, useEffect, useRef} = htmPreact;
   const PATH = "/api/tickets/comments";
+  const opened = new Set();                             // the keys whose thread shows: kept while the page stays loaded
   const fetched = ({key}) => api.get(PATH, {key})
     .catch(failure => ({ok: false, message: `Can't read Jira comments: ${failure.message || "no answer"}`}));
 
-  const row = c => html`<div class="jcrow" key=${c.id}>
-    <span class="jcmeta">${c.at} · ${c.key}${c.edited && ` · ${c.edited}`}</span>
-    <span class="jcline" title=${c.text}>${c.line}</span>
-    <a class="jcgo" href=${c.url} target="_blank" rel="noopener" aria-label=${`Open the comment on ${c.key} in Jira`}>↗</a>
-  </div>`;
-
   // k: the story's key; stamp: changes when the tab's read does (it reads again); read({key}): its {ok, rows, message}
-  // (the server's, by default)
-  function JiraComments({k, stamp, read = fetched}) {
+  // (the server's, by default). Returns the answer, null until it is in.
+  function useComments(k, stamp, read = fetched) {
     const [got, setGot] = useState(null);
     useEffect(() => { let on = true; read({key: k}).then(answer => on && setGot(answer)).catch(() => {}); return () => { on = false; }; },
       [k, stamp]);
-    const rows = got && got.ok ? got.rows : null;
-    const body = !got ? html`<p class="jcwait">Reading Jira…</p>`
-      : !got.ok ? html`<p class="jcfail">${got.message}</p>`
-      : rows.length === 0 ? html`<p class="jcnone">No comments posted yet.</p>` : html`<div class="jcrows">${rows.map(row)}</div>`;
-    return html`<details class="tpart jcpart"><summary><b>Jira comments${rows ? ` · ${rows.length}` : ""}</b></summary>
-      <div class="jcbody">${body}</div></details>`;
+    return got;
+  }
+  const count = (got, key) => got && got.ok ? got.rows.filter(c => c.key === key).length : 0;
+
+  // got: the answer of useComments; k: the ticket whose comments these are; small: a subtask's
+  function Spoiler({got, k, small = false}) {
+    const [, redraw] = useState(0);
+    const thread = useRef(null), open = opened.has(k), n = count(got, k);
+    useEffect(() => { if (open && thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [open, n]);
+    if (got && !got.ok) return html`<p class="jcfail">${got.message}</p>`;
+    if (got && n === 0) return html`<p class="jcnone">No comments yet.</p>`;
+    const toggle = () => { open ? opened.delete(k) : opened.add(k); redraw(x => x + 1); };
+    return html`<div class=${"jcspoil" + (small ? " small" : "")}><button class="spoil" aria-expanded=${open ? "true" : "false"}
+      onClick=${toggle}><span class=${caretUi.cls(open)} aria-hidden="true"></span>Comments${got && html`<span class="n">· ${n}</span>`}</button>
+      ${open && (got ? html`<div class="thread" ref=${thread}>${got.rows.filter(c => c.key === k).map(c => html`<${jiraComment.Comment} key=${c.id} c=${c}/>`)}</div>`
+        : html`<p class="jcwait">Reading Jira…</p>`)}</div>`;
   }
 
-  const draw = (el, {k = "ABC-8", read}) => render(html`<${JiraComments} k=${k} stamp="" read=${read}/>`, el);
+  const draw = (el, {k = "ABC-8", got, small = false}) => { opened.add(k); render(html`<${Spoiler} got=${got} k=${k} small=${small}/>`, el); };
 
-  const one = (key, id, at, line, edited = "") => ({key, id, at, edited, line, text: line + "\nThe rest of the comment.",
-    url: `https://acme.atlassian.net/browse/${key}?focusedCommentId=${id}`});
-  const says = answer => () => Promise.resolve(answer);
-  const many = Array.from({length: 15}, (_, n) => one(n % 2 ? "ABC-9" : "ABC-8", String(100 + n), `16 Oct ${String(18 - n).padStart(2, "0")}:05`,
-    `Comment number ${15 - n} on the story`));
+  // the samples, for the gallery: comments, none, failed, on a phone
+  const says = (...list) => ({ok: true, rows: list});
   return Object.assign(part("jiracomments", {draw, frame: "jiracomments-frame", states: {
-    "comments": {read: says({ok: true, rows: [one("ABC-9", "3", "16 Oct 17:20", "@ana the chart part is in", "edited 17:31"),
-      one("ABC-8", "2", "16 Oct 12:02", "Plan posted: four criteria, the first is built"),
-      one("ABC-8", "1", "15 Oct 09:40", "Started on it")]})},
-    "none": {read: says({ok: true, rows: []})},
-    "failed": {read: says({ok: false, message: "Can't read Jira comments: HTTP 500"})},
-    "many": {read: says({ok: true, rows: many})},
-    "on a phone": {read: says({ok: true, rows: many.slice(0, 3)}), frame: "jiracomments-frame narrow"},
-  }}), {JiraComments});
+    "comments": {got: says(...jiraComment.samples)},
+    "none": {got: says()},
+    "failed": {got: {ok: false, message: "Can't read Jira comments: HTTP 500"}},
+    "on a phone": {got: says(...jiraComment.samples.slice(0, 2)), frame: "jiracomments-frame narrow"},
+  }}), {useComments, Spoiler, count});
 })();

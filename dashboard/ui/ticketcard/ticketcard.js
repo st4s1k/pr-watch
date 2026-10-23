@@ -12,10 +12,10 @@
 // green with ✓, the current one amber or blue; Repo: the repo and why, what else it needs, and its session in each other
 // repo (c.parts); Acceptance: each criterion of its plan with its status. Then, while a session holds the ticket, Flow:
 // the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto") and a "?" whose hover says what off
-// means; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed; then the
+// means; Comments: the story's own (ui/jiracomments/), a spoiler; then the
 // buttons: Stop while it runs, and in its place (first, the same width) the row's Resume once it ended; the row's
 // Build it (on a phone, where the row has no room for it), Open terminal (on the Mac, while its session runs), Open in
-// Jira. A ticket with no session of PR Watch's has no c: Subtasks, Jira comments and the buttons. A ticket whose session
+// Jira. A ticket with no session of PR Watch's has no c: Subtasks, Comments and the buttons. A ticket whose session
 // runs (r.onPrs, the link to its card on My PRs) has only a short card: the rest of it is the My PRs card's
 // (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
@@ -55,17 +55,18 @@ const ticketCard = (() => {
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
   // onMove(subtask, yes): Move or Not now on a subtask's Jira move; onTerm(button): Open terminal; sent(q): your answer {text, why} to
   // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onChoose(dialog, n): a choice;
-  // stamp: changes when the tab's read does (its Jira comments read again); readComments: theirs, the server's by default
+  // stamp: changes when the tab's read does (its comments read again); readComments: theirs, the server's by default
   // Stop, then the row's own counterpart (Resume) in its place: one slot, first, so nothing before it comes or goes
   const slot = (c, r, busy, onAct, onPress) => c && c.stop ? html`<button class="small danger" disabled=${busy}
     onClick=${() => onAct("stop")}>Stop</button>` : r.button && !r.button.primary && html`<button class="small"
     disabled=${busy} onClick=${() => onPress()}>${r.button.label}</button>`;
 
   function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
+    const got = jiraComments.useComments(r.key, stamp, readComments);   // the story's and its subtasks': one read
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
       ${(r.map || (r.onPrs && !r.subtasks)) && html`<p class="tkhead">${r.onPrs && !r.subtasks && html`<a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}${r.map && stateMap.link(r.key)}</p>`}
-      ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove}/>`}
+      ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} comments=${got}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer))}</div>`)}
       ${full && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
@@ -75,7 +76,7 @@ const ticketCard = (() => {
       ${full && named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       ${c && c.prs && flow(c.prs, busy, onAct)}
-      <${jiraComments.JiraComments} k=${r.key} stamp=${stamp} read=${readComments}/>
+      <div class="tpart spoilpart"><${jiraComments.Spoiler} got=${got} k=${r.key}/></div>
       <div class="tbtns">
         ${!r.onPrs && html`<span class="tslot">${slot(c, r, busy, onAct, onPress)}</span>`}
         ${!r.onPrs && r.button && r.button.primary && html`<button class="small primary rowact" disabled=${busy}

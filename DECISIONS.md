@@ -4157,7 +4157,8 @@ shipped is in `CHANGELOG.md`.
   headings, no label column: Subtasks · N (one line each, a click opens its detail on one small surface), Flow (Fully
   automatic and its ?, one line), Jira comments. No subtask rows in the list. The chevrons of the row, the card and a
   subtask line keep their place when a fold opens. Parts 2 (the Comments spoiler and thread) and 3 (no Jira part and no
-  Open in Jira, the no-path line, contrast, the picture) follow. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
+  Open in Jira, the no-path line, contrast, the picture) follow. Part 2 built 2026-10-23: Comments · N, a spoiler:
+  everyone's comments as a thread drawn from Jira's format, newest last; each subtask its own. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
   subtasks", "this column eats up a lot of horizontal space", "I hate this connection between title and content: the
   content is rounded, the title is a rectangle", then "yes" (specs/ticket-redesign-accepted.png).
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds still land on main one

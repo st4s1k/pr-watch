@@ -4297,3 +4297,9 @@ shipped is in `CHANGELOG.md`.
   change is still shown as a mockup before it is queued, every time. The docs pictures stay. Why: the maintainer,
   "I'm your headless chrome remember? we decided to reduce tests in favor of speed and economy, especially headless
   chrome tests", "yes"; "when I ask for UI changes I ALWAYS want to preview the changes before queueing them".
+- **A fold's content starts after its chevron, with a thin line under the chevron (2026-10-24).** One shared fold
+  piece: the caret's column, then the title; the content in the same columns, a 1 px line down the caret column's
+  middle to the content's end; a fold inside a fold steps in one column with its own line. Why: the maintainer,
+  "content should be after chevron, indentation, can be achieved by having a general component" (their scenario-rs
+  expandable), "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what"
+  (dev/mockups/fold-indent/fold-indent.png).

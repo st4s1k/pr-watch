@@ -139,7 +139,17 @@ the same rule (runner/groom.py).
    For the dev session, not the build: dev/memory/card-structure.md's "one sentence first" line gets the new shape once part 2 ships (its words in the spec).
    Confirmed: the maintainer, 2026-10-22: "yes, queue it", after choosing each round on dev/specs/card-redesign-accepted.png (mockup A6); and 2026-10-22, the maintainer's approval of the "Also settled" line (no inner box, no label column, quiet links, the contrast pass, the chevron in place); and 2026-10-22, "yes" to dropping Open in Jira from the ⋯ menu (the ticket key link already opens Jira); and 2026-10-22, the Review row: "I like it btw, compare.png 3" (panel 3 of dev/mockups/review-row/compare.png); and 2026-10-22, "wide window: yes"; and 2026-10-22, "I want a beautiful chat button on the PR card not hidden in a spoiler", then "yes" to dev/specs/side-chat-accepted.png with Ask always shown faint.
    Queued: 2026-10-22 01:49
-2. **The check interval dropdown holds only the value; "between checks" sits beside it.** *(S · polish)*
+2. **Docs sweep: docs/configuration/README.md, docs/troubleshooting/README.md.** *(S · docs)*
+   The docs sweep of 2026-10-23 found these pages no longer matching the app.
+   - docs/configuration/README.md
+   - It still says state_dir listed as a setting under Advanced; it is state_dir is no setting; the state folder is ~/.pr-watch since v1.244.0.
+   - Re-shoot docs/configuration/general/settings-general.png: with docs/development/make-screenshots.sh (themes.png: make-theme-preview.sh), at its size (1240 × 940 px), never by hand.
+   - docs/troubleshooting/README.md
+   - It still says a new state_dir needs Save in Settings; it is state_dir is no setting; only a new label needs Save since v1.244.0.
+   Change only what drifted; the page's other words stay.
+   Confirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc" (the daily docs sweep queues each page that drifted).
+   Queued: 2026-10-23 13:40
+3. **The check interval dropdown holds only the value; "between checks" sits beside it.** *(S · polish)*
    The maintainer, 2026-10-23: the header's picker reads "1m between checks ⌄" inside the button. It becomes `[ 1m ⌄ ]  between checks`: the button holds only the value, and "between checks" is plain text next to it that never changes with the pick.
    - Where: dashboard/index.html renderPresets() (~945, `words` puts gapText() + CHEVRON in #everyBtn): the button gets the bare value ("1m", "30s", "2h", "manual", the menu's short() form, ui/pickmenu/pickmenu.js:7). Add a plain span after the button in .every (dashboard/ui/shell/shell.js:43), muted text, not clickable.
    - CSS index.html ~24-34: #everyBtn drops its fixed 180 px for a width that fits the widest value ("manual"), so the words beside it never jump; chevron stays at its right edge.
@@ -152,7 +162,7 @@ the same rule (runner/groom.py).
    Overlap: none queued (checked origin/main WORK.md, dev/inbox, dev/queue). Follows "The check interval reads '1m between checks'" (shipped).
    Confirmed: the maintainer, 2026-10-23: "yes".
    Queued: 2026-10-23 12:14
-3. **Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.** *(S · polish)*
+4. **Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.** *(S · polish)*
    The maintainer, 2026-10-23, v1.245.0, Steampunk: the brass line under the header sits right on the repo tabs ("All team-repo orders trading ..."); they touch it and need room below it.
    Where: the dashboard's header (dashboard/ui/shell/shell.js header()), Steampunk only.
    Cause: dashboard/common.css:69 draws the line at the header's bottom edge (`header::after`, `bottom: 0`, no room taken), and the tabs start right at that edge. Ocean, the only other theme with an edge under the header, keeps 16 px under its band (dashboard/ui/shell/shell.css:47, `margin-bottom: 16px`); Steampunk got no such rule.
@@ -162,17 +172,6 @@ the same rule (runner/groom.py).
    No page test (page tests parked); the size guard (tests/test_architecture.py) is not touched, no raw size added.
    Docs: docs/using/themes/themes.png, the Steampunk slice moves down 16 px: re-shoot with docs/development/make-theme-preview.sh. docs/using/header/ shows the default theme: no change.
    Overlap: none in WORK.md Bugs or Queue, dev/inbox or dev/queue. dev/inbox/02-interval-value-only.item changes the same header row (the picker), not the line or the tabs: no fold-in.
-   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
-   Queued: 2026-10-23 12:14
-4. **My tickets: a sprint heading has room under it, and Map › sits right after On My PRs ›.** *(S · polish)*
-   The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it; "On My PRs ›" at the left, "Map ›" alone at the far right of the same row).
-   Where: My tickets, an opened ticket card (ui/ticketcard/), a story's Subtasks line (ui/ticketsubs/), a subtask's detail.
-   Cause 1: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.
-   Cause 2: dashboard/ui/ticketcard/ticketcard.css:16 `.tkmap { margin-left: auto }` pushes Map › to the far right; Map › is a button.linkbtn, bolder (550) than the link beside it. A story shows Map › alone on that row (ticketcard.js:70), and On My PRs › in the Subtasks line (ticketsubs.js:62). In a subtask's detail (ticketsubs.js:53) Map › is glued to "PR #201 on My PRs ›".
-   Fix, tokens only: mytickets.css `.band.tickets > .tgroup:not(.fold) { padding-bottom: var(--space-s) }` (8 px, the surface's own side inset; scoped: My PRs' groups share .tgroup). ticketcard.css `.tkhead` gets `gap: var(--space-m)`; `.tkmap` loses `margin-left: auto`, takes `font-weight: inherit`. ticketsubs.css `.s2d .tkonprs + .tkmap { margin-left: var(--space-m) }`. A story: the card's head row only when it has no subtasks; Map › goes in the Subtasks line, "… · On My PRs › · Map ›".
-   Not changed: a My PRs card's Map › stays at the top right of its steps (its own decision).
-   Picture: /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/scratchpad/tkfix/mytickets-map-spacing-before-after.png. Check it on the running app in Dark and GitHub Light; no page test (page tests parked).
-   Docs: docs/using/README.md:46 "**Map ›** at the top right" becomes "next to **On My PRs ›**, in a story's Subtasks line". my-tickets.png needs no new shot (its sample has no Map and no heading). Tour stop "Ticket map." (tourchapters.js:163) keeps working. DECISIONS: one line on the ticket map's decision: Map › sits right after On My PRs ›.
    Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
    Queued: 2026-10-23 12:14
 5. **"Where it is" for a teammate's PR you review: Map › on its card and its Quiet row, the review's own states, its way lit.** *(L · feature)*
@@ -199,7 +198,29 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-22: "by state", "two boxes", "B but adaptive, not hard set", "Map › on Quiet rows: yes"; the Comments-only Quiet state from dev/specs/review-states.md "Settled" 1 ("yes").
    Queued: 2026-10-22 14:32
 
-7. **A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.** *(M · bug, two parts)*
+6. **My tickets: a sprint heading has room under it, and Map › sits right after On My PRs ›.** *(S · polish)*
+   The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it; "On My PRs ›" at the left, "Map ›" alone at the far right of the same row).
+   Where: My tickets, an opened ticket card (ui/ticketcard/), a story's Subtasks line (ui/ticketsubs/), a subtask's detail.
+   Cause 1: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.
+   Cause 2: dashboard/ui/ticketcard/ticketcard.css:16 `.tkmap { margin-left: auto }` pushes Map › to the far right; Map › is a button.linkbtn, bolder (550) than the link beside it. A story shows Map › alone on that row (ticketcard.js:70), and On My PRs › in the Subtasks line (ticketsubs.js:62). In a subtask's detail (ticketsubs.js:53) Map › is glued to "PR #201 on My PRs ›".
+   Fix, tokens only: mytickets.css `.band.tickets > .tgroup:not(.fold) { padding-bottom: var(--space-s) }` (8 px, the surface's own side inset; scoped: My PRs' groups share .tgroup). ticketcard.css `.tkhead` gets `gap: var(--space-m)`; `.tkmap` loses `margin-left: auto`, takes `font-weight: inherit`. ticketsubs.css `.s2d .tkonprs + .tkmap { margin-left: var(--space-m) }`. A story: the card's head row only when it has no subtasks; Map › goes in the Subtasks line, "… · On My PRs › · Map ›".
+   Not changed: a My PRs card's Map › stays at the top right of its steps (its own decision).
+   Picture: /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/scratchpad/tkfix/mytickets-map-spacing-before-after.png. Check it on the running app in Dark and GitHub Light; no page test (page tests parked).
+   Docs: docs/using/README.md:46 "**Map ›** at the top right" becomes "next to **On My PRs ›**, in a story's Subtasks line". my-tickets.png needs no new shot (its sample has no Map and no heading). Tour stop "Ticket map." (tourchapters.js:163) keeps working. DECISIONS: one line on the ticket map's decision: Map › sits right after On My PRs ›.
+   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
+   Queued: 2026-10-23 12:14
+7. **My PRs keeps a gap under its last row, as at its sides, also when it is grouped by ticket.** *(S · polish)*
+   The maintainer, 2026-10-23, v1.246.0 (a screenshot: the last row, a one-PR ticket's card, folded and under the mouse; its hover wash ends 1 px above the bottom of My PRs, 6 px from its side): "missing padding here".
+   Cause: dashboard/ui/minerow/minerow.css:15 gives the last row its 5 px only when it is a direct child of the band (`.band.mine > .minecard:last-child`). Grouped by ticket, every card sits in a `section.tgroup` (dashboard/ui/ticketgroups/ticketgroups.js:79 wraps a one-PR ticket's card too), so the rule never matches. The same at the end of a running ticket's card (ui/groupcard/): dashboard/ui/groupcard/groupcard.css:7 `.tgcard { margin: 6px var(--pad) 0 }` gives it 18 px at its sides and 0 under it when it is the band's last.
+   Fix, tokens only: a new token in dashboard/ui/tokens.css, `--wash-in: 6px` ("a row's hover wash: in from its surface's sides, and under its last row"). dashboard/ui/rowhover/rowhover.css:12 and :20 `inset: 1px 6px` become `inset: 1px var(--wash-in)`. minerow.css:15 becomes `:is(.band.mine, .band.mine > .tgroup:last-child) > .minecard:last-child:not(.open) { margin-bottom: calc(var(--wash-in) - 1px); }` (the wash is 1 px in from the row). groupcard.css gets `.band.mine > .tgcard:last-child { margin-bottom: var(--pad); }`.
+   Not changed: the wash's 6 px at the sides (its own look, ui/rowhover/); an opened last card's 10 px.
+   Checked in a scratch copy of v1.246.0, 1300 px, dark: the last row's wash 6 px at its side and 6 px under it (was 1); a running ticket's card last, 18 px at its sides and under it (was 0).
+   Tests: no new page test (page tests parked, DECISIONS 2026-10-23). The existing check in tests/test_pages.py (an ungrouped last row: margin-bottom 5px, its wash's gap under it equal to its side) still holds. tests/architecture.json's dashboard_bytes is already over on v1.246.0 (1,223,769 > 1,223,519); this adds about 230 bytes.
+   No docs page, no tour stop: no words change.
+   Fits with: "My tickets: a sprint heading has room under it…" (My tickets' groups only, scoped to .band.tickets; no shared lines). "A My PRs card is calmer" parts 3 to 5 do not touch this spot.
+   Confirmed: the maintainer, 2026-10-23: "missing padding here".
+   Queued: 2026-10-23 13:40
+8. **A story's state moves to done from what GitHub and Jira say now, and its card reads only that state.** *(M · bug, two parts)*
    Seen on v1.245.0, API-4664's card on My PRs (the maintainer's screenshot, 2026-10-23): "team-repo · No PR yet · fully automatic", "Nothing for you now: the delivery is done.", the step bar Read to PR all "done". The truth: its 6 PRs merged (#107 to #111, #113), none open; all 7 subtasks Closed in Jira, the story Ready to Test. Yet tickets/states.json keeps the story at step "pr" (v1) and its session "running", so the card stays on My PRs, and its three texts read three other things: the count reads the merge list (own.py:187-188, prstand.py:19-23, finish.merges() finish.py:42-46, empty here: API-4815 to API-4818 said `step done` on 2026-10-21, before the list shipped in v1.238.0), the sentence and the bar read the newest subtask's step in session.json (storywork.py:34-39: API-4818 "done"; card.py:104, :115, situation.py:15).
    Why the story never moves on:
    1. API-4814's merge is never seen. Its steps ran under the story's key, so finish.owe() (finish.py:70-73) gives its entry the story's stepAt as "since". The story said `step pr` again at 2026-10-16T13:14Z, after #107 opened (2026-10-15T18:18Z), and prs.newest() (prs.py:47) skips PRs opened before "since". The entry waits for ever, with no "merged" and no "over".

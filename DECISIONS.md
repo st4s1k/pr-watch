@@ -2802,9 +2802,15 @@ shipped is in `CHANGELOG.md`.
   "Build it, then I decide" (its PRs wait for you in My PRs) or "Fully automatic" (its PRs get Auto-fix and Auto-push at
   first sight, and a fix session at once). The choice is the story record's `full`, its row says "· fully automatic"
   while the session starts or runs, and the opened ticket's "Its PRs" switch changes it later and flips the PRs it has
-  open (`POST /api/tickets/auto`). The dialog opens on the choice made last (`startmode.json`); a ticket Plan starts by
-  itself, and a Resume, take it (bin/tickets/automode.py). Why: the maintainer, 2026-10-20, "maybe a dialog?", "the
+  open (`POST /api/tickets/auto`). The dialog opens on My tickets' Fully automatic switch (below); a ticket Plan starts
+  by itself, and a Resume, take it (bin/tickets/automode.py). Why: the maintainer, 2026-10-20, "maybe a dialog?", "the
   dialog looks good". Not in scope: My PRs grouped by ticket, and Start in my session (no dialog).
+  Then (2026-10-23) My tickets' flow gets a third switch after Build, Fully automatic (`tickets.auto_full`, off by
+  default): every ticket's default. A ticket follows it until its own Flow switch, or a pick in Start's dialog unlike
+  the switch, sets it; then its own wins, on or off. A flip of the switch flips only the tickets that follow it, and
+  their open PRs. It replaces `startmode.json`'s last pick: Start's dialog opens on the switch. Why: the maintainer,
+  2026-10-23: "add a global fully automatic toggle here, after build connected to it", then "ok" to the mockup and
+  to Start opening on the switch.
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

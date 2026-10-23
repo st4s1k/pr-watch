@@ -95,6 +95,7 @@ export function shipKit() {
     write: (path, text) => {
       w.written[path] = text
     },
+    lane: '',                                        // the feature runner's; bugs and testfix to try the others
     shipTree: () => step('ship tree'),
     push: (sha) => {
       step(`push ${sha}`)
@@ -106,22 +107,6 @@ export function shipKit() {
     seconds: () => w.now,
     tagAt: () => w.tagTime,
     changelogAt: () => w.changelog,
-    red: [],                                         // the tests that fail in the check before a cut (none: green)
-    checked: [], queued: [],                         // each sha checked; each (version, failed) queued first
-    fresh: null,                                     // how many failures were new (null: all of them)
-    check: (sha) => {
-      w.checked.push(sha)
-      return { log: '/t/sessions/release-check.log', failed: w.red }
-    },
-    queueFailed: (version, log, failed) => {
-      w.queued.push([version, failed])
-      return w.fresh ?? failed.length
-    },
-    red1: null,                                      // the last red check ({ sha, failed, at }), kept by markRed
-    lastRed: () => w.red1,
-    markRed: (sha, failed) => {
-      w.red1 = { sha, failed, at: w.now }
-    },
     cut: (version, sha) => {
       step(`cut ${version} at ${sha}`)
       return w.cuts.shift() ?? true

@@ -52,18 +52,6 @@ test('a Release within its usual time is not stuck; far past it, it is', async (
   expect((await flight(io(), late, input({ ship: t })))?.stages[3]).toMatchObject({ name: 'Release', stuck: true })
 })
 
-test("a Release in its check runs as long as the suite does before it is stuck", async () => {
-  const check = [at('09:00', '  release check: the suite on abc1234'), at('09:23', '  release check: the rerun of 2 failed')]
-  const log = [...LOG, ...check, at('11:01', '  3cf1224 parses'), at('11:02', '  pushed 3cf1224 to main'),
-    at('11:03', '  release check: the suite on 3cf1224')]
-  const s = await shipping(io(), log, '', { version: 'v1.80.1' }, { sha: '3cf1224abc', secs: 3500 })   // 58 min
-  expect((await flight(io(), log, input({ ship: s })))?.stages.some((x) => x.stuck)).toBe(false)
-  const old = [...LOG, ...check, at('10:01', '  3cf1224 parses'), at('10:02', '  pushed 3cf1224 to main'),
-    at('10:03', '  release check: the suite on 3cf1224')]
-  const t = await shipping(io(), old, '', { version: 'v1.80.1' }, { sha: '3cf1224abc', secs: 7200 })   // 2 h
-  expect((await flight(io(), old, input({ ship: t })))?.stages[3]).toMatchObject({ name: 'Release', stuck: true })
-})
-
 test("not stuck while it waits on purpose: the other runner's turn at the ship lock, a fix session while paused", async () => {
   const late = [...LOG, at('11:01', '  3cf1224 parses'), at('11:02', '  pushed 3cf1224 to main')]
   const t = await shipping(io(), late, '', null, { sha: '3cf1224abc', secs: 3600 })

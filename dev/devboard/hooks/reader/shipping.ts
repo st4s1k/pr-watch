@@ -63,9 +63,10 @@ async function checking(io: Io, run: ShipRun): Promise<Ship> {
 }
 
 // The item handed to its check last: its check, push and release, each waits, running, done or failed. <log>: the
-// items' lines only (the tests job's left out); <run>: the ship that runs now, if one does
+// items' lines only (the tests job's left out); <run>: the ship that runs now, if one does; <releases>: false for the
+// tests runner, whose push is not released at once (2026-10-23): it goes out with the next release
 export async function shipping(io: Io, log: string[], tested: string, releaseNow: { version: string } | null,
-  run: ShipRun | null = null): Promise<Ship | null> {
+  run: ShipRun | null = null, releases = true): Promise<Ship | null> {
   const repo = filesOf(io).repo
   let sha = tested
   let at: number | null = null
@@ -107,7 +108,7 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
     const tag = (await out(io, 'git', '-C', repo, 'tag', '--contains', pushed, '--sort=v:refname')).split(/\s+/)
       .find((t) => RELEASE.test(t))                                  // (a test-only fix writes no changelog section)
     if (tag) [state.release, state.version] = ['done', tag]
-    else if (has(/  nothing to release/)) [state.release, state.later] = ['waits', true]
+    else if (!releases || has(/  nothing to release/)) [state.release, state.later] = ['waits', true]
   }
   if (has(/  parked "/)) state.parked = true
   if (run) state.running_secs = run.secs

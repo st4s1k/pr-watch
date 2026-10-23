@@ -119,7 +119,7 @@ export async function laneRunner(io: Io, lines: string[], table: Proc[], tree: S
     ;[b.size, b.kind] = await sizeKind(io, b.item, '', lane.tmux)
   }
   const rel = releasing(table, tree, true)
-  const ship = await shipping(io, lines, '', rel, shipRun(table, tree))
+  const ship = await shipping(io, lines, '', rel, shipRun(table, tree), lane !== TESTS_FILES)
   const shippingNow = !!(ship && !ship.parked && !(ship.check === 'done' && ship.push === 'done' && ship.release === 'done'))
   const last = lines[lines.length - 1] || ''
   const restarting = await planned(io, lane.tmux)    // a planned restart (run-queue.sh restart): no red stop, no amber

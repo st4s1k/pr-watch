@@ -3,12 +3,10 @@
 // park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, parkitem.mjs,
 // bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
-import { queueBugs } from './bugitems.ts'
 import { hold, noteOf } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { macWaits } from './macworld.mjs'
@@ -18,9 +16,8 @@ import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { releaseClock } from './releasetime.mjs'
-import { failedModules, JOBS, rerunOf } from './suite.ts'
 import { sleep } from './waitsworld.mjs'
-import { bugWorld, fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, quietGit, runInto, runTests,
+import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, quietGit, runInto, runTests,
   sayer } from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
@@ -29,30 +26,6 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
   '-c', `merge.changelog.driver=${t}/run-queue.sh changelog-merge %O %A %B`, '-c', 'merge.keepmain.driver=true',
   '-c', `merge.workmd.driver=${t}/run-queue.sh workmd-merge %O %A %B`,
   '-c', `merge.ratchet.driver=${t}/run-queue.sh ratchet-merge %O %A %B`]
-
-const PIN = 'Pinned: first (the maintainer, 2026-10-23: "yes add the release check")\n'
-
-// The suite before a cut (the maintainer, 2026-10-23): every test module but the page tests, on <sha> in the release
-// folder <rel> at 4 jobs; what fails is run again by name, as the tests job does. Its log: sessions/release-check-<sha7>.log
-function checkMain(f, rel, sha, say) {
-  const log = join(f.t, 'sessions', `release-check-${sha.slice(0, 7)}.log`)
-  if (!isDir(rel)) ok(f.repo, 'worktree', 'add', '-q', '--detach', rel, sha)   // made at its first use (a new Mac's)
-  ok(rel, 'checkout', '-q', '-f', '--detach', sha)
-  if (!existsSync(join(rel, 'tests', 'run.sh'))) return { log, failed: [] }   // no suite there, nothing to check
-  const modules = readdirSync(join(rel, 'tests')).filter((n) => /^test_.*\.py$/.test(n) && n !== 'test_pages.py')
-    .map((n) => n.slice(0, -3))
-  const run = (tests, out) => {
-    runTests(out, rel, tests, { TEST_JOBS: String(JOBS) })
-    return splitLines(readFileSync(out, 'utf8'))
-  }
-  say(`  release check: the suite on ${sha.slice(0, 7)}`)   // the watchdog times a Release from these lines
-  const full = run(modules, log)
-  if (full.some((l) => l.startsWith('ALL CHECKS PASSED'))) return { log, failed: [] }
-  const failed = failedLines(full)
-  say(`  release check: the rerun of ${failed.length} failed`)
-  const again = run(rerunOf(failedModules(full), failed.map((l) => (l.split(/\s+/)[1] ?? '').replace(/:$/, ''))), log + '.rerun')
-  return { log, failed: failedLines(again) }
-}
 
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again
@@ -70,6 +43,7 @@ export function shipWorld(f, end = '') {
   return {
     fix: f.fix,
     dev: f.dev,
+    lane: f.lane,
     ship,
     park,
     say: sayer(f),
@@ -131,28 +105,12 @@ export function shipWorld(f, end = '') {
     ...releaseClock(f.repo),
     newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
-    check: (sha) => checkMain(f, rel, sha, sayer(f)),
-    queueFailed: (version, log, failed) => {         // first in the tests runner's queue: the new ones stop the release
-      const bugs = bugWorld(f)
-      return queueBugs({ ...bugs, add: (item) => bugs.add({ ...item, text: item.text + PIN }) }, version, log, failed)
-    },
-    cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>
+    cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha> (RELEASE_TESTS)
       if (held === lock) lockWorld(f).note(lock, noteOf({ who: f.who, what: `release ${version}` }))   // its step now
       if (!isDir(rel)) ok(f.repo, 'worktree', 'add', '-q', '--detach', rel, sha)   // made at its first use (a new Mac's)
       if (ok(rel, 'checkout', '-q', '-B', 'release-cut', sha)) ok(rel, 'branch', '-q', '--set-upstream-to=origin/main')
       return runInto(releaseLog(f.t, version), 'bin/release.sh', [version],   // (the tests job tests each release)
         { cwd: rel, env: ownEnv({ RELEASE_TESTS: `test "$(git rev-parse HEAD)" = ${sha}` }) }).status === 0
-    },
-    lastRed: () => {                                 // state/release-red.json: { sha, failed, at }
-      try {
-        return JSON.parse(readFileSync(join(f.t, 'state', 'release-red.json'), 'utf8'))
-      } catch {
-        return null
-      }
-    },
-    markRed: (sha, failed) => {
-      mkdirSync(join(f.t, 'state'), { recursive: true })
-      writeFileSync(join(f.t, 'state', 'release-red.json'), JSON.stringify({ sha, failed, at: Math.floor(Date.now() / 1000) }))
     },
     keepFailed: (version) => keepFailed(releaseLog(f.t, version)),
     // the park

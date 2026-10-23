@@ -44,6 +44,23 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A Stages map whose history starts late says so, and does not draw the earlier stages as "not on its way".** *(S · bug)*
+   The maintainer, 2026-10-23, v1.253.4: "no previous stages?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/177.png: API-4953's Stages, "0 done · now PR open · 2 to go"; Reading to Testing all faint, which the legend calls "not on its way"). Its PR opened Wed 01:00, likely before PR Watch kept its stages (not confirmed: the map's data has "keptFrom" and "partial", bin/tickets/statemap.py:1-12).
+   Fix: when the kept moves start after the work began (partial, or a ticket whose first kept step is past Reading), the summary line says "kept from Wed 01:00: earlier stages were not recorded"; the stages before the first kept one are drawn as passed (the done look, with no time), not faint; the list shows them under Done with "not recorded" in place of a time.
+   Test first, seen failing: bin/tickets/tests/ for statemap: a ticket whose first kept step is PR open gives the earlier steps as passed with no time, and a keptFrom line.
+   No docs change.
+   Confirmed: the maintainer's question, 2026-10-23; the dev session settled it.
+   Queued: 2026-10-23 23:25
+
+2. **A story's Stages map shows its subtasks' keys in the box's own tone, every key in view, and a done subtask with ✓.** *(S · bug)*
+   The maintainer, 2026-10-23, v1.253.4: "ticket subtasks stages look weird, the amber ticket numbers under the stage" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/182.png: API-4664's map; the keys API-4820 and API-4819 under Not yours and API-4815 to 4817 under Done are amber, which the legend says means "now, waits"; API-4818, Done since Wed 20:27, is missing under Done: the keys run past the diagram's pane; the list's rows all have the "to go" ring, done ones too).
+   Where: dashboard/ui/statemap/mapdiagram.js (the keys under the boxes) and maplist.js (a story's subtask rows).
+   Fix: the keys take the muted text colour (the box's own tone, never a legend colour); the pane makes room for every key under a box (with "bin/tickets/statemap" or mapdiagram's fit, as the bug "The state map's diagram shows its edge labels whole" did for labels); the list's icon follows the legend: ✓ for a done subtask, ● in the now tone for one that runs or waits, ○ for one not started, faint for not yours.
+   Test: none (page tests parked); the builder checks API-4664's map in a shot.
+   No docs change.
+   Confirmed: the maintainer's report, 2026-10-23; the dev session settled it.
+   Queued: 2026-10-23 23:25
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -72,7 +72,7 @@ class Look(unittest.TestCase):
         git(self.work, "checkout", "-q", "-b", "feat")
         self.head = self.commit("one\ntwo-pr\nthree\n", "Change two", "feat")
         git(self.work, "checkout", "-q", "main")
-        self.kit = Kit(config={"repos": [API]}, answers={("api", "repos/acme/api"): "main"})
+        self.kit = Kit(config={"repos": [API]}, answers={("api", "repos/acme/api"): "main"}).plug(api)
         self.addCleanup(self.kit.close)
         self.config = self.kit.config()
         git(self.folder, "clone", "-q", self.remote, os.path.join(self.kit.state_dir, "checkouts", "api"))

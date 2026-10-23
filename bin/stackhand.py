@@ -5,7 +5,7 @@ session as a change to make, as `pr-watch-ctl.sh change` hands one (bin/handchan
 PR's fix session in the automatic flow, gets it at once, the card lists it as its open item, and it settles and is
 pushed like any handed change. Only with the PR's Auto-fix on (the flow's rule: off, pr-watch hands nothing by
 itself); once per (the new head it was to move onto, the PR's head). The skip itself is one line in actions.log and
-on the card already (bin/rebase/outcome.py). The host's rebase.done point brings each result.
+on the card already (bin/rebase/outcome.py). The rebase.done point brings each result.
 
 Why: 2026-10-16, a PR's fix session pushed its base PR on Auto-push's word; the four PRs on it were left behind, one
 of them in conflict, and nothing said so: the ticket's session had to ask and rebase them by hand.
@@ -24,7 +24,7 @@ import prwatch  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
-POINT = "rebase.done"                                  # the host's point (bin/rebase/outcome.py fires it)
+POINT = "rebase.done"                                  # rebase's point (bin/rebase/outcome.py fires it)
 SAID = "stackhand"                                     # tell.json: the (new head, PR head) last handed
 BY = "PR Watch"                                        # who hands it, on the card and in the message
 WHAT = ("Rebase this branch yourself onto {new}: PR Watch cannot, it conflicts in {files}. Run `git rebase --onto "
@@ -68,6 +68,6 @@ def hand(config, repo, number, result, now):
 
 
 def register(host):
-    """Hooks hand() to the host's rebase.done point (in the watcher's step that rebases, bin/minesteps.py, and Rebase
+    """Hooks hand() to the rebase.done point (in the watcher's step that rebases, bin/minesteps.py, and Rebase
     now's run, bin/rebasenow.py)."""
     host.on(POINT, lambda config, repo, number, result: hand(config, repo, number, result, host.clock()))

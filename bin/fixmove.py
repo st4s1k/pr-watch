@@ -2,7 +2,7 @@
 """After pr-watch pushes a rebase of a PR (Auto-rebase, Rebase now: bin/rebase/), the worktree PR Watch made of the PR
 for its fix session (<state_dir>/checkouts/.dev/<repo>-<PR>, bin/devhands.py) moves to the new head, what the session
 staged and changed kept, and the session hears it in one line (thread.REBASE, as bin/rebasetell.py's, with the PR's
-Auto-fix on). The host's rebase.done point brings each result (hooked before rebasetell's: the worktree moves before
+Auto-fix on). The rebase.done point brings each result (hooked before rebasetell's: the worktree moves before
 the session hears the rebase).
 
 The worktree and the rebase share pr-watch's one clone, so after the push origin's branch is the new head already:
@@ -45,7 +45,7 @@ import selfreview  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
-POINT = "rebase.done"                                  # the host's point (bin/rebase/outcome.py fires it)
+POINT = "rebase.done"                                  # rebase's point (bin/rebase/outcome.py fires it)
 MOVED, UNSTAGED, CONFLICT, LEFT = "moved", "unstaged", "conflict", "left"
 UNFINISHED = ("MERGE_HEAD", "rebase-merge", "rebase-apply")
 WORDS = {
@@ -246,7 +246,7 @@ def catch_up_all(config, now):
 
 
 def register(host):
-    """Hooks move() to the host's rebase.done point (bin/minesteps.py and bin/rebasenow.py, before rebasetell's), and
+    """Hooks move() to the rebase.done point (bin/minesteps.py and bin/rebasenow.py, before rebasetell's), and
     catch_up_all() to check."""
     host.on(POINT, lambda config, repo, number, result: move(config, repo, number, result, host.clock()))
     host.on("check", lambda config, state_dir, at: catch_up_all(config, host.clock()))

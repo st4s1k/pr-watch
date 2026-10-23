@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 from core.host import Host  # noqa: E402
 import devtell  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+from rebase import api as rebase_api  # noqa: E402
 import rebasetell  # noqa: E402
 import selfreview  # noqa: E402
 import threadcarry  # noqa: E402
@@ -82,6 +83,7 @@ class Told(unittest.TestCase):
 
     def test_a_push_tells_the_tickets_session_once_in_one_line_with_no_answer_asked(self):
         host = Host(clock=lambda: T0, config=lambda: self.config, notify=None, github=None, log=None)
+        host.plug(rebase_api)
         rebasetell.register(host)
         host.fire("rebase.done", self.config, API, 199, pushed())
         self.carry()

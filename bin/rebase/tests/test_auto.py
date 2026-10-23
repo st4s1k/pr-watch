@@ -49,7 +49,7 @@ class Base(unittest.TestCase):
         self.kit = Kit(config={"repos": [API]}, answers={
             ("api", "repos/acme/api"): "main",                                     # its default branch
             ("api", "repos/acme/api/pulls/199/commits?per_page=100"): [],           # nobody else's commits
-            ("api", "-X", "POST"): {"id": 1}})                                     # the PR comment
+            ("api", "-X", "POST"): {"id": 1}}).plug(api)                           # the PR comment
         self.addCleanup(self.kit.close)
         self.config = self.kit.config()
 

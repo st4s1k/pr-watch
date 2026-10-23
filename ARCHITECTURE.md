@@ -80,7 +80,6 @@ written contract (`core/host.py`, `POINTS`):
 |---|---|---|---|
 | `check` | after each check of the watcher, its steps done | config, state folder, the time (a stamp) | nothing |
 | `pr.changed` | a PR the watcher read changed since its last check | config, repo, PR, the PR before | nothing |
-| `rebase.done` | pr-watch pushed a rebase of a PR of yours, skipped it, or only set its base (`bin/rebase/`) | config, repo, PR number, its result | nothing |
 | `card.parts` | a PR's card is drawn | config, repo, PR | a list of parts |
 | `routes` | the dashboard starts | nothing | `{(method, path): handler(request, state folder) -> (status, answer)}` |
 | `settings` | the config is read | nothing | `{key: defaults}`: the config is filled in with them |
@@ -89,6 +88,15 @@ written contract (`core/host.py`, `POINTS`):
 | `errors` | a failure is reported, or works again | `"report"` or `"recovered"`, then `prwatch.report`'s arguments | the record, or None |
 | `errors.held` | a failure is about to be reported, before `errors` | `prwatch.report`'s arguments | True keeps it out (the network pause) |
 | `report.filed` | a session filed `pr-watch-ctl.sh report` (`bin/errors/ctl.py`) | config, the record, the words reported, the window it ran in (`PR_WATCH_BACKGROUND`, `""` for none) | nothing (a private review's goes to its ticket's session: `bin/reporttell.py`) |
+
+### A plugin's own points
+
+A plugin's `api.py` may offer points of its own in `POINTS`, each named after it: `rebase.done` (pr-watch pushed a
+rebase of a PR of yours, skipped it, or only set its base; hook gets config, repo, PR number, its result; gives nothing)
+is in `bin/rebase/api.py`. The host takes them when it plugs the plugin (`Host.plug`), so a point exists only while its
+plugin is plugged. An add-on names the plugins it needs in `NEEDS`: `plug` takes them in need order, and one whose
+need is not plugged is skipped. The layers test (`tests/layers.py`) holds three rules: an add-on imports and hooks
+only what it needs, needs go two levels deep at most, and needs never go round.
 
 `pr.changed` and `card.parts` have no hook yet: the cards' and the watcher's move-outs fire them. `check` gets the
 PRs read too once the watcher's check moves (today each repo is read by `watch-prs.py`, a process of its own).
@@ -138,6 +146,9 @@ kit.clock.move(minutes=11)
 kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
 kit.messages, kit.reported, kit.github.calls, kit.lines, kit.files()
 ```
+
+An add-on's tests: `kit.offer(need_api).plug(addon_api)` (the need stands in without running), then
+`kit.fire("reviews.step", …)` for its points.
 
 No install, no dashboard, no Chrome, no other feature. The host's own tests: `tests/test_kit.py`.
 

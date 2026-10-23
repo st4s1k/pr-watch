@@ -5,6 +5,7 @@ import os
 import sys
 import unittest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -26,13 +27,39 @@ def bare(**services):
 class Host(unittest.TestCase):
 
     def test_the_hook_points_are_the_written_ones(self):
-        self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "errors.held", "pr.changed",
-                                               "rebase.done", "report.filed", "routes", "save.compare", "save.done",
-                                               "settings"])
+        self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "errors.held", "pass.start",
+                                               "pr.changed", "report.filed", "routes", "save.compare", "save.done", "settings"])
         with self.assertRaisesRegex(KeyError, "no hook point 'cards'"):
             bare().on("cards", print)
         with self.assertRaisesRegex(KeyError, "the points are check, pr.changed"):
             bare().fire("cards")
+
+    def test_a_plugin_offers_its_points_named_after_it(self):
+        found = bare().plug(SimpleNamespace(__name__="shop.api", POINTS={"shop.sold": "an item sold"}))
+        found.on("shop.sold", lambda item: item * 2)
+        self.assertEqual(found.fire("shop.sold", 4), [8])
+        for name in ("sold", "cart.sold"):
+            with self.assertRaisesRegex(ValueError, name):
+                bare().offer(SimpleNamespace(__name__="shop.api", POINTS={name: ""}))
+        with self.assertRaisesRegex(ValueError, "shop.sold"):
+            found.offer(SimpleNamespace(__name__="shop.api", POINTS={"shop.sold": ""}))
+
+    def test_plugins_plug_in_need_order_and_one_whose_need_is_off_is_skipped(self):
+        order = []
+
+        def stub(name, *needs):
+            return SimpleNamespace(__name__=f"{name}.api", NEEDS=needs, register=lambda host: order.append(name))
+        base, addon, sub = stub("base"), stub("addon", "base"), stub("sub", "addon")
+        bare().plug(sub, addon, base)
+        self.assertEqual(order, ["base", "addon", "sub"])
+        order.clear()
+        bare().plug(addon)
+        self.assertEqual(order, [], "its need is not plugged: skipped")
+        bare().offer(base).plug(addon)
+        self.assertEqual(order, ["addon"])
+        order.clear()
+        bare().plug(base, base)
+        self.assertEqual(order, ["base"], "plugged once")
 
     def test_a_point_runs_its_hooks_in_order_and_gives_back_what_each_gave(self):
         found = bare()
@@ -186,6 +213,10 @@ class TheAppsHost(unittest.TestCase):
         self.assertEqual([len(prwatch.HOST.hooked(point)) for point in ("save.compare", "save.done")], [1, 1],
                          "the reviews compare their kinds as sessions read them, and drop what a switch off stops")
         self.assertIs(prwatch.HOST.hooked("save.compare")[0], reviews.models_as_read)
+
+    def test_this_host_offers_rebase_done_and_plugs_each_feature_once(self):
+        self.assertIn("rebase.done", prwatch.HOST.points)
+        self.assertEqual(len(prwatch.FEATURES), len({prwatch.HOST.name_of(f) for f in prwatch.FEATURES}))
 
     def test_the_config_is_the_settings_feature_s_read_on_this_host(self):
         state = Kit()                                  # only for its folder

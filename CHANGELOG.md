@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An opened PR card has room above its title row
+
+- **Changed** An opened PR card in My PRs now has the same room above its title row as at its sides. The title and its chevron move down together; a closed row keeps its height.
+
 ## v1.251.3 · 2026-10-23
 
 ### My PRs keeps a gap under its last row

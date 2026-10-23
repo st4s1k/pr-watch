@@ -111,6 +111,24 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No visible change; no docs page.
    Confirmed: found by the dev session from the maintainer's screenshot, 2026-10-23.
    Queued: 2026-10-23 13:22
+9. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
+   Seen 2026-10-23 in API-4822 · Implementing: its instructions.md says "Jira is written by pr-watch only. A guard refuses those commands", while pr-implement (skills/pr-implement/SKILL.md:23, :38) says "in Jira only a comment or a move on your tickets", and the guard's grant lists the session's own keys. The session stopped and asked which rule wins before posting its story's status comment with Finish in Jira on.
+   Cause: bin/tickets/extraprompt.py:31, the header written into every ticket's instructions.md, still has the old limit.
+   Fix: that line says what the guard allows: "in Jira, only a comment or a move on your own tickets". bin/tickets/tests/test_instructions.py:195 checks the new words (test first, seen failing).
+   No visible change; no docs page.
+   Confirmed: found by the dev session from the API-4822 session's question, 2026-10-23 (DECISIONS "Your instructions": the guard's limits stand above them; pr-implement's Jira line is the guard's).
+   Queued: 2026-10-23 13:44
+10. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
+    The maintainer, 2026-10-23, v1.246.0 (a screenshot of My PRs: a no-PR ticket's card above a one-PR ticket's card): why two card styles? Its steps sit in a darker rounded box; the PR card's Built to Merge steps sit on the card's own surface.
+    Cause: part 1 of "A My PRs card is calmer" took the box off the PR card's step bar (dashboard/ui/minestrip/minestrip.css) but not off the ticket card's rail: dashboard/ui/groupcard/groupcard.css:26-27, `.tgrail { … padding: 16px 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent) }`. The rule it misses, settled 2026-10-22 in the ticket card round (specs/card-redesign.md round 8; WORK.md's item, "Also settled"): one rounded surface, no inner box; the step bar has no darker rounded box inside the card, set apart by spacing only.
+    Fix, tokens only: `.tgrail` loses its background and corners; `margin: var(--space-m) 22px 0; padding: var(--space-s) 0` (22 px is the card's own side today). Nothing else on the card changes.
+    Not a miss, left as the spec says: the no-PR card keeps its big title, its sentence, Plan and its own bar ("A ticket with no PR yet keeps its rail and rows as today", spec "The card, top to bottom"). The accepted picture (dev/specs/card-redesign-accepted.png) draws a no-PR ticket as a folded row like a PR's; that shape is not in any part: the maintainer's call.
+    Checked in a scratch copy of v1.246.0, 1300 px, dark: the steps on the card's surface, their dots, names and words where they were, no box.
+    Tests: no new page test (page tests parked, DECISIONS 2026-10-23).
+    No docs change (docs/using/my-prs/README.md:55 names the five steps, not their box), no new picture, no tour stop.
+    Fits with: "My PRs keeps a gap under its last row…" (groupcard.css too, another rule; whichever builds second keeps both).
+    Confirmed: settled by the maintainer, 2026-10-22 (round 8, "no inner box"); seen again 2026-10-23 on the screenshot.
+    Queued: 2026-10-23 13:44
 
 ## Queue (in order)
 

@@ -22,7 +22,7 @@ import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } fro
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
-import { planAndBuild, planNote, type PlanWorld } from './plan.ts'
+import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { nap, ready } from './waits.ts'
 
 export const NET_WAIT = 300                         // before the same item again after the network dropped, doubled
@@ -271,6 +271,9 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (!(await finish())) return 'stopping'
         if (w.pushQueue()) w.say('  pushed the queue change')
         base = ''
+      } else if (cannotCheck(end.result)) {         // no commit, no retry: parked with its words, the lane goes on
+        if (!(await finish())) return 'stopping'
+        if (!parkIt('-', cannotCheck(end.result), item, `stopping: could not park ${item}`)) return 'stopping'
       } else if (end.stopped) {                     // its STOP came while paused: the loop's head ends it
         w.setAside(used)
         start = used

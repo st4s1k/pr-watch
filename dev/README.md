@@ -475,7 +475,7 @@ build session (the build line, also fixes, rebases, docs sweeps) follows it, tes
 `ts/buildloop.ts` and `ts/toolsloop.ts`); an S item has no plan session. A build that finds the plan wrong ends
 "plan wrong: <why>" and gets one more plan and one more build. A build or fix that fails (FAILED, PARKED or no result;
 `ship.ts`'s and `toolsland.ts`'s fix that leaves its check failing too) gets one more session on Opus, high, in a clean
-folder, then today's path (stop, park); none when it ran on Opus already. The review subagent of an M, L or XL item runs
+folder, then today's path (stop, park); none when it ran on Opus already or ended "cannot check here: <why>" (the bug lane parks it with the why). The review subagent of an M, L or XL item runs
 on Opus, high. The tools runner's In flight row says "planning", then "building" in its note.
 The runners yield to ticket work (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): PR Watch's
 `pr-watch-ctl.sh mac-waits --json` lists the ticket sessions that wait for the Mac (`runner/ts/macwait.ts`, read in

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_RESET } from '../limitwait.ts'
-import { planAndBuild, planNote, planned, sizeOf, wrongPlan } from '../plan.ts'
+import { cannotCheck, planAndBuild, planNote, planned, sizeOf, wrongPlan } from '../plan.ts'
 
 // A made-up world: <ends>, each session's end in order ({ result, model, limited, offline }); <plan>: what the plan file
 // holds; <fresh>: each answer of the folder's cleaning (none left: true)
@@ -156,4 +156,13 @@ test('a build that ends on the API credit: no Opus retry, no fresh folder; its e
   assert.deepEqual(labels(w), ['build'])
   assert.equal(end.credit, true)
   assert.deepEqual(w.steps, ['fresh true', 'building'])
+})
+
+test('a build that cannot check here gets no second session; its end is the answer', async () => {
+  const w = kit({ size: 'S', ends: [{ result: 'FAILED x · cannot check here: needs WebKit' }, ready] })
+  const end = await planAndBuild(w, w.run)
+  assert.deepEqual(labels(w), ['build'])
+  assert.equal(end.result, 'FAILED x · cannot check here: needs WebKit')
+  assert.equal(cannotCheck(end.result), 'needs WebKit')
+  assert.equal(cannotCheck('FAILED x · red'), '')
 })

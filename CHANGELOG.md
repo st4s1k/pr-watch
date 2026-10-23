@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's session restarted on a new Claude Code keeps its story's subtasks
+
+- **Fixed** A ticket's session that PR Watch restarts on a new Claude Code can again push a subtask's branch and comment on a subtask. Its guard lost the story's subtasks, because the restart asked Jira through the wrong helper. It now uses the right one.
+
 ## v1.247.1 · 2026-10-23
 
 ### A session PR Watch starts again no longer stops at the trust question

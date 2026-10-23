@@ -102,3 +102,26 @@ class RestartTicket(Base):
     def test_a_busy_ticket_session_is_left(self):
         row = {"session": "s1", "pid": 1, "busy": True, "waiting": "", "version": "2.1.301"}
         self.assertEqual(claudeupdate.turn(self.config, NOW, [row], "2.1.303", self.hands), [])
+
+
+class RestartTicketGuard(Base):
+    """A restart with no hands given reads the story's subtasks from Jira, for the session's guard."""
+
+    def test_a_restart_with_no_hands_keeps_the_storys_subtasks_in_the_guard(self):
+        files.write_json(devstart.path(self.config), {})
+        record = {"key": "ABC-11", "repo": "api", "state": "started", "session": "s1", "tmux": "pr-watch+dev-api-ABC-1",
+                  "where": "/w/api-ABC-11", "name": "ABC-11 build"}
+        files.write_json(starts.path(self.config["state_dir"]), {"ABC-1": record})
+        launched = []
+        row = {"session": "s1", "pid": 1, "busy": False, "waiting": "", "version": "2.1.301"}
+        with mock.patch("claudeupdate.tickets.subtasks_of", return_value=["ABC-12"]), \
+                mock.patch("claudeupdate.ticketstart.system_of", return_value=""), \
+                mock.patch("claudeupdate.ticketstart.status_of", return_value=""), \
+                mock.patch("claudeupdate.devhands.watched", return_value={}), \
+                mock.patch("claudeupdate.reviews.model_chosen", return_value=([], {})), \
+                mock.patch("claudeupdate.devhands.Hands.launch",
+                           lambda *args, **kwargs: launched.append(args[8])):
+            claudeupdate.turn(self.config, NOW, [row], "2.1.303")
+        log = open(os.path.join(self.config["state_dir"], "actions.log")).read()
+        self.assertNotIn("did not list its subtasks", log)
+        self.assertIn("ABC-12", str(launched))

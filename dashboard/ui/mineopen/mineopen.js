@@ -3,20 +3,21 @@
 // then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival, mockups/full-card). One row each for
 // the findings, the teammates' comments, the failing checks and a conflict (ui/mineitems/): its mark (◆ critical red,
 // ◆ major amber, ○ minor, ☐ a comment, a grey ✕ a check not required, a red one a required one, a hollow red ◆ the
-// conflict, a green ✓ a settled one), its title, the severity word small and muted, "new", at the end where it is, its
-// clock or what settled it, and the caret that opens it. The Not ready fold (ui/readyfold/) draws the open ones with
-// row(), its own right column in place of the state; settled() is the Review's last fold: "Settled · 12" (every row),
-// closed, opening to a heading per kind and a row each. A row opens under itself (a click, or Enter on its caret) to
-// the item in full (BODIES: ui/findings/, ui/teamcomments/, a handed change, ui/ci/, ui/rebase/; a settled finding:
-// SETTLED_BODIES), kept as you left it; one that waits for your call starts open. Its name mineGroups: the page's
-// mineOpen() says whether a card is open. bind() the rows and folds. The page's esc, ICON and mineState; a view gives
+// conflict, a green ✓ a settled one; a finding's mark says its severity in words in its tooltip and aria-label, and on
+// focus or a tap), its title, "new", at the end where it is, its clock or what settled it, and the caret that opens
+// it. The Not ready fold (ui/readyfold/) draws the open ones with row(), its own right column in place of the state;
+// settled() is the Review's last fold: "Settled · 12" (every row), closed, opening to a heading per kind and a row
+// each. A row opens under itself (a click, or Enter on its caret) to the item in full (BODIES: ui/findings/ with the
+// change handed for it, ui/teamcomments/, a handed change, ui/ci/, ui/rebase/; a settled finding: SETTLED_BODIES),
+// kept as you left it; one that waits for your call starts open. Its name mineGroups: the page's mineOpen() says
+// whether a card is open. bind() the rows and folds. The page's esc, ICON and mineState; a view gives
 // {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
 const mineGroups = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opened = new Map();                             // "api#195 f1" → open: your click, kept through a redraw
   const folds = new Set();                              // the folds you opened: "also api#195", "settled api#195"
   const BODIES = {                                      // what a row opens to, by its kind: the whole item
-    finding: (pr, i) => findingsUi.one(pr, i.item),
+    finding: (pr, i) => findingsUi.one(pr, i.item) + asked(pr, i.item.id),
     comment: (pr, i, v) => teamUi.one(pr, i.item, v.when, ICON.robot, v),
     change: (pr, i, v) => handed(i.item, v),
     check: (pr, i, v) => ciUi.one(pr, i.item, v.when, ICON.robot),
@@ -28,14 +29,24 @@ const mineGroups = (() => {
     h.why ? ` · ${why(h.why)}` : ""}${h.done ? ` · done ${esc(v.when(h.done.at))}: ${esc(h.done.did)}${
     h.done.pushed ? ` · pushed ${esc(h.done.pushed.slice(0, 7))}` : ""}` : ""}</div>`;
 
+  const asked = (pr, findingId) => mineItems.riders(pr, findingId).map(h =>   // a change handed for this finding
+    `<div class="meta">Asked by ${esc(h.by)}, with this fix: ${esc(h.what)}</div>`).join("");
+  const SEVERITY = {critical: "Critical: the review found a real fault", major: "Major: a fault to fix before merge",
+    minor: "Minor: a small point, worth fixing"};
+  const mark = i => {                                   // a finding's mark carries its severity in words (a tap on a phone focuses it)
+    if (i.kind !== "finding" || i.word) return `<span class="momk ${i.word ? "ok" : i.mark}" aria-hidden="true">${i.glyph || ""}</span>`;
+    const words = esc(SEVERITY[i.severity] || SEVERITY.minor);
+    return `<span class="momk ${i.mark}" tabindex="0" role="img" aria-label="${words}" title="${words}" data-tip="${words}"></span>`;
+  };
+
   // your call, and Start a new one (ui/owner/: nobody claimed it), have no other place on the card: open at first
   const startsOpen = i => i.call || !!i.owner && i.owner.acts === "nobody";
   function row(pr, i, bodies, v, right) {               // its line, then what it opens to; right (HTML) takes the place of the state
     const id = `${keyOf(pr)} ${i.id}`, open = opened.has(id) ? opened.get(id) : startsOpen(i), body = bodies[i.kind];
     const title = (i.who ? `<span class="mowho">${esc(i.who)}:</span> ` : "") + `<span class="motitle">${esc(i.who ? i.words : i.title)}</span>`;
     const state = i.word || (i.clock || {}).text || i.where;
-    return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow"><span class="momk ${i.word ? "ok" : i.mark}" aria-hidden="true">${i.glyph || ""}</span>`
-      + `<span class="motext">${title}${i.severity ? `<span class="mosev">${esc(i.severity)}</span>` : ""}${i.fresh ? '<span class="monew">new</span>' : ""}</span>`
+    return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow">${mark(i)}`
+      + `<span class="motext">${title}${i.fresh ? '<span class="monew">new</span>' : ""}</span>`
       + (right ?? `<span class="mostate${i.clock ? ` ${i.clock.tone}` : ""}">${ownerUi.ticking(esc(state), (i.clock || {}).since)}</span>`)
       + (body ? `<button type="button" class="moopen" aria-expanded="${open}" aria-label="${esc(`${i.ref} ${i.title}`)}">${caretUi.html(open)}</button>` : "<span></span>") + "</div>"   // nothing to open: an empty cell
       + `<div class="mobody"${open ? "" : " hidden"}>${body ? body(pr, i, v) : ""}</div></div>`;
@@ -66,7 +77,7 @@ const mineGroups = (() => {
   }
   function bind(root) {                                 // a click on a row, not on a link or a control of its own, opens it
     root.querySelectorAll(".moitem").forEach(item => item.querySelector(":scope > .morow").onclick = e => {
-      if (!e.target.closest("a, button:not(.moopen), [data-dd]")) toggle(item);
+      if (!e.target.closest("a, button:not(.moopen), [data-dd], .momk[tabindex]")) toggle(item);
     });
     root.querySelectorAll("details[data-mofold]").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.mofold) : folds.delete(d.dataset.mofold));
   }
@@ -102,14 +113,21 @@ const mineGroups = (() => {
     review: {findings: [f("f1", "major", "The retry never stops.", "src/retry.go", 9, {mark: "fixed"}),
       f("f2", "minor", "A name is unclear.", "src/name.rs", 3, {mark: "not relevant"})]}};
   const handing = {repo: "api", number: 107, current: true, ci: {state: "green", passed: 10, failing: []},   // the story's session handed it
-    review: {findings: [f("f1", "minor", "A name is unclear.", "src/name.rs", 3, {mark: "not relevant"})]},
+    review: {findings: [f("f1", "minor", "A name is unclear.", "src/name.rs", 3, {mark: "not relevant"}),
+      f("f2", "minor", "The lock's timer is never read.", "src/lock.py", 12, {ac: "9"})]},
     thread: {tell: tell({number: 107, name: "API-14-api", told: {at: ago(5), status: "delivered"}}), owners: {}},
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
-      at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
+      finding: "f2", at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
       done: {did: "renamed it", at: ago(30), pushed: "4a1b2c3d"}}]};
+  function open(pr) {                                   // the gallery's open findings, each opened to its handed change (the page's globals findingsUi.one reads are not here)
+    return mineItems.open(pr).filter(i => i.kind === "finding").map(i => {
+      opened.set(`${keyOf(pr)} ${i.id}`, true);
+      return row(pr, i, {finding: () => asked(pr, i.item.id)}, view);
+    }).join("");
+  }
   function draw(el, pr) {                               // in an opened card's Settled fold
     el.innerHTML = `<div class="band mine"><div class="card minecard open"><div class="mparts"><div class="mpart wide" data-part="settled"><div class="mpbody">${
-      settled(pr, {view, bodies: {change: BODIES.change}})}</div></div></div></div></div>`;
+      open(pr)}${settled(pr, {view, bodies: {change: BODIES.change}})}</div></div></div></div></div>`;
     bind(el);
   }
   return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {

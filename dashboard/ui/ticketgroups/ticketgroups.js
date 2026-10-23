@@ -119,6 +119,10 @@ const ticketGroups = (() => {
       owner: "You:", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
     "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "its PRs are open, on My PRs.",
       owner: "Nothing for you now:", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
+    "a ticket card and a story card": {shown: [ex(11, "API-9"), ex(21, "API-8"), ex(22, "API-7")], tickets: {"API-9": running({say: "its PR is open, on My PRs.",
+      owner: "Nothing for you now:", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"])),
+      "API-8": info("API-8", "Settle its bets", {story: "API-5"}), "API-7": info("API-7", "Tell its users", {story: "API-5"}),
+      "API-5": info("API-5", "Void a market")}},
     "a story card with a PR that waits for you": {shown: [ex(11, "API-9", {word: "2 findings", colour: "amber", needs: true}), ex(13, "API-9")], tickets: {"API-9": running({
       say: "its draft PR is open, on My PRs.", owner: "Nothing for you now:", tone: "run", merged: 0}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "a story with merged PRs": {shown: [ex(12, "API-9"), ex(14, "API-9")], tickets: {"API-9": running({say: "its session finishes the delivery in Jira.", owner: "Nothing for you now:", tone: "run",

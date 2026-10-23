@@ -114,14 +114,25 @@ test('a ticket session waits for the Mac: no cut until it ends, said once', () =
   assert.deepEqual(w.said, ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', '  released v1.3.0'])
 })
 
-test('a red suite on main cuts nothing, queues each failure first and says how many tests to fix', () => {
+test('a red suite on main with a new failure cuts nothing, queues each failure first and says how many are new', () => {
   const w = shipKit()
   w.red = ['FAIL test_a.A.test_x: no', 'FAIL test_b.B.test_y: no']
+  w.fresh = 1
   releaseCut(w)
   assert.deepEqual(w.checked, ['main0'])
   assert.deepEqual(w.queued, [['v1.3.0', w.red]])
   assert.deepEqual(w.steps, ['fetch'])              // no cut
-  assert.deepEqual(w.said, ['  release waits: 2 tests to fix'])
+  assert.deepEqual(w.said, ['  release waits: 1 new tests to fix'])
+})
+
+test('a red suite whose failures are all queued already is cut, and says so', () => {
+  const w = shipKit()
+  w.red = ['FAIL test_a.A.test_x: no', 'FAIL test_b.B.test_y: no']
+  w.fresh = 0
+  releaseCut(w)
+  assert.deepEqual(w.queued, [['v1.3.0', w.red]])
+  assert.deepEqual(w.steps, ['fetch', 'cut v1.3.0 at main0'])
+  assert.deepEqual(w.said, ['  release: 2 old failures, none new', '  released v1.3.0'])
 })
 
 test('a green suite is run once: a cut that main moved under is cut again without it', () => {

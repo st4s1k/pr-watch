@@ -22,8 +22,8 @@ export type ReleaseWorld = MacWaitWorld & {
                                                     // it says in sessions/release-<version>.log
   check(sha: string): { log: string; failed: string[] }   // the suite (no page tests) on <sha>: its log, and the tests that
                                                     // still fail in the rerun; none: green
-  queueFailed(version: string, log: string, failed: string[]): void   // each failure a bug item, first in the tests
-                                                    // runner's queue (bugitems.ts queueBugs)
+  queueFailed(version: string, log: string, failed: string[]): number // each failure a bug item, first in the tests
+                                                    // runner's queue (bugitems.ts queueBugs): how many were new
   keepFailed(version: string): string               // that log kept as release-<version>-failed-<HHMM>.log: its path
   seconds(): number                                 // now, seconds since 1970
   tagAt(): number                                   // when the newest tag was cut, seconds since 1970; 0 when none
@@ -41,9 +41,10 @@ export function nextVersion(last: string, changelog: string): string {
   return added ? `v${major}.${minor + 1}.0` : `v${major}.${minor}.${patch + 1}`
 }
 
-// main's head released as the next version, once the suite is green on it (a red one queues its failures first for the
-// tests runner and cuts nothing: the next try, a push after 3 h or the watchdog's cut, runs it again); said in
-// queue.log either way (a release that fails stops nothing)
+// main's head released as the next version, once the suite has no new failure on it (a new one queues its failures
+// first for the tests runner and cuts nothing: the next try, a push after 3 h or the watchdog's cut, runs it again; a
+// failure queued already as a test bug never holds the cut: DECISIONS, 2026-10-23); said in queue.log either way (a
+// release that fails stops nothing)
 export function releaseCut(w: ReleaseWorld) {
   holdWhile(w)                                      // a ticket session waits for the Mac: no cut starts (it runs under
                                                     // the ship lock: the other runner's ship holds too)
@@ -59,9 +60,12 @@ export function releaseCut(w: ReleaseWorld) {
     if (!checked) {
       const red = w.check(head)
       if (red.failed.length) {
-        w.queueFailed(next, red.log, red.failed)
-        w.say(`  release waits: ${red.failed.length} tests to fix`)
-        return
+        const fresh = w.queueFailed(next, red.log, red.failed)
+        if (fresh) {
+          w.say(`  release waits: ${fresh} new tests to fix`)
+          return
+        }
+        w.say(`  release: ${red.failed.length} old failures, none new`)
       }
       checked = true
     }

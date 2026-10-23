@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the broken config page
+
+- **Fixed** Nothing changes for you, only a test. `test_the_server_starts_and_the_page_says_what_is_wrong` failed since v1.245.0
+  because it looked for `config.json.broken` and `config.json.bak` in the wrong folder. It now reads them next to `config.json`.
+
 ### Every font size comes from one shared scale
 
 - **Changed** Nothing changes for you, except that a few odd sizes now round to the scale. Every font size on the page is

@@ -9,7 +9,7 @@
    No hand: a plain control has the arrow, as in a Mac app (DECISIONS.md). Flat selectors: no CSS nesting before
    Safari 16.5 */
 @layer components {
-  .minecard:not(.open, .lit, .onround) > .top > .caret { inset: 1px 6px; transition: background-color .12s; }
+  .minecard:not(.open, .lit, .onround) > .top > .caret { inset: 1px var(--wash-in); transition: background-color .12s; }
   .minecard:not(.open, .lit, .onround) > .top:hover > .caret { background: color-mix(in srgb, var(--text) 5%, transparent); }
   .minecard:not(.open, .lit, .onround) > .top:hover .fcaret, .onerow:hover > .fcaret { color: var(--text); }
   .minecard .fcaret, .onerow > .fcaret { transition: color .12s; }
@@ -17,7 +17,7 @@
   :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard:not(.open, .lit, .onround):has(> .top:hover):not(:has(> .minerail)) + .minecard::before { opacity: 0; }
 
   .onerow { z-index: 0; }                               /* its own stacking context: the wash goes under its words */
-  .onerow::after { content: ""; position: absolute; inset: 1px 6px; z-index: -1; border-radius: 8px;
+  .onerow::after { content: ""; position: absolute; inset: 1px var(--wash-in); z-index: -1; border-radius: 8px;
     transition: background-color .12s; }
   .onerow:hover::after { background: color-mix(in srgb, var(--text) 5%, transparent); }
   #prs > .band > .onerow:hover::before, #prs > .band > .onerow:hover + :is(.card, .row, .onerow)::before { opacity: 0; }

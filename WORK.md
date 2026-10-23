@@ -44,13 +44,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A background review's find in a skill folder is refused again**: a `find` in `~/.claude/skills/jira-ticket` was refused, because that folder is a link into `~/.pr-watch/skills`, which is not one of the review's folders.
-   *(S · bug)* Came back after A private review can search the skills' files with grep, rg and find (v1.215.5), commit 56b9d39: start from why that fix did not hold.
-   Error record 9b4aa6df5866 (warning, background reviews, v1.253.6, 2026-10-23T22:08:03Z): "Background review of team-repo #122: a step was refused: find ~/.claude/skills/jira-ticket -maxdepth 1". Link: https://github.….com/team-repo-team-repo/team-repo-svc-team-repo/pull/122.
-   v1.215.5 added `~/.claude/skills` as a read folder (`--add-dir`), but each installed skill there is a link to its copy in `<state_dir>/skills`, and Claude Code checks the real path. Look at `bin/reviewtools.py` `records_folder()` (add `<state_dir>/skills`, or each skill link's real folder) and the same list for private passes (`bin/selftools.py`, `bin/selfreview.py`).
-   Queued: 2026-10-24 01:13
-
-2. **The side chat keeps one column gap around it and always fits the window, its message field in view.** *(S · bug)*
+1. **The side chat keeps one column gap around it and always fits the window, its message field in view.** *(S · bug)*
    The maintainer, 2026-10-23, v1.253.4: "we need some space between chat and main view" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png: the chat touches the cards' column), then "chat should always be in the viewport, I don't want to scroll to find the chat text input box"; "yes" to dev/mockups/chat-compact/chat-compact.png panels 1 and 4; 2026-10-24: "28 px" for the gap above and below too (panel 4).
    Where: dashboard/ui/sidechat/sidechat.css:10-11 (margin-left: calc(-1 * var(--cols-gap)); top: 12px; height: calc(100vh - 24px) while the chat starts below the header and the tab row) and ui/sidechat/sidechat.js.
    Fix:

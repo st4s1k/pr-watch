@@ -226,6 +226,19 @@ class SkillsFolder(unittest.TestCase):
             self.assertFalse([rule for rule in selftools.allowed_tools(config, "api", background.spelled, APP, 199)
                               if rule.startswith("Edit(") and skills in rule], "no write rule for a skill folder")
 
+    def test_a_skill_that_is_a_link_gets_the_folder_the_link_points_into(self):
+        """Seen 2026-10-23 (v1.253.6): a `find ~/.claude/skills/jira-ticket` was refused again: the skill is a link into
+        <state_dir>/skills, and Claude Code checks the real path."""
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            real = os.path.join(home, "state", "skills")
+            os.makedirs(os.path.join(real, "jira-ticket"))
+            skills = os.path.join(home, ".claude", "skills")
+            os.makedirs(skills)
+            os.symlink(os.path.join(real, "jira-ticket"), os.path.join(skills, "jira-ticket"))
+            flags = reviewtools.launch_flags({"state_dir": os.path.join(home, "state")})
+            self.assertIn(os.path.realpath(real), flags)
+            self.assertIn(skills, flags)
+
 
 class ToolResultsFolder(unittest.TestCase):
     """Seen 2026-10-20 (v1.210.1): a conflict pass's `grep` of the file Claude Code saved a long output in

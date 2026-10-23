@@ -7,7 +7,7 @@
 // waits and blue while a session or the app works on it (mineStrip.tone, the card's Merge step too). A tap on a done or now
 // row opens its when, by and why under it. Esc, a click on the scrim or Close shuts it, the focus back on Map ›;
 // #my-prs/<repo>/<n>/map opens it once (ui/cardfocus/). It is read when opened and when another PR is picked, never by a
-// timer; a status read draws the card again, so bind() finds the link again. A My tickets card's link(key) shows the
+// timer; a status read draws the card again, so bind() finds the link again. A My tickets row's link(key), "Steps", shows the
 // ticket's own map instead (ui/statemap/mapticket.js); a PR or subtask opened from it has "‹ <where it came from>" in the head.
 // The page's api.
 const stateMap = (() => {
@@ -101,10 +101,10 @@ const stateMap = (() => {
     if (again) { link = again; again.setAttribute("aria-expanded", "true"); } else close();
   }
 
-  // "Map ›" on a My tickets card: the link to the map of ticket `key` (ui/ticketcard/, ui/ticketsubs/)
+  // "Steps" on a My tickets row and in a subtask's detail: the button to the map of ticket `key` (ui/mytickets/, ui/ticketsubs/)
   const ticketKey = key => TICKET + key;
-  const mapLink = key => html`<button type="button" class="linkbtn tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
-    onClick=${e => open(e.currentTarget)}>Map ›</button>`;
+  const mapLink = key => html`<button type="button" class="small tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
+    onClick=${e => open(e.currentTarget)}>Steps</button>`;
 
   return Object.assign(part("statemap", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame", states: mapRows.states}),
     {mount, layer, bind, link: mapLink, ticketKey, Head});

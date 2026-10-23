@@ -1,11 +1,11 @@
 // ---------- Subtasks · N: the part of a story's opened card on My tickets that lists its subtasks ----------
 // The maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of subtasks"
 // (specs/ticket-redesign.md): a story's row opens its one card, and its subtasks are this part of it, never rows under
-// the story. A head line, "6 closed, 1 not yours · 5 PRs merged · On My PRs ›" (the link while its session runs), then
+// the story. A head line, "6 closed, 1 not yours · 5 PRs merged", then
 // one line per subtask: caret, key ↗ (the line's one link, to Jira), short title (the whole one on hover), its status
 // (a dot and the kind's colour) and who acts (its owner line's label and words; "Nothing left" once it is closed).
 // A click on a line opens its detail in place, the line and the detail one small surface: one sentence of where it
-// is, "PR #107 on My PRs ›" when it has a PR and "Map ›" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
+// is, then "My PRs" (ui/tabjump/) when it has a PR or its session runs and "Steps" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
 // subtask with a Jira move asked of you shows it open, with Move and Not now (onMove(subtask, yes)). A line says
 // "· 2 comments" after its owner, and its detail ends with the subtask's own Comments spoiler (ui/jiracomments/);
 // comments: the one read of the story's card (jiraComments.useComments).
@@ -25,10 +25,11 @@ const ticketSubs = (() => {
 
   // where a subtask is: its card's owner line when its session holds it, else the words of its row
   const sentence = s => s.card ? `${s.card.owner} ${s.card.say}` : s.now ? s.now.title || owner(s.now) : "No session on it.";
-  const prLink = s => {                                 // "PR #107 on My PRs ›" when its row links to a PR's card
-    const at = s.now && /^#my-prs\/.+\/(\d+)$/.exec(s.now.href || "");
-    return at && html`<a class="tkonprs" href=${s.now.href}>PR #${at[1]} on My PRs ›</a>`;
+  const prsJump = s => {                                // "My PRs": to the PR's card when its row links to one, else to its ticket's
+    const href = s.now && /^#my-prs\//.test(s.now.href || "") ? s.now.href : s.onPrs;
+    return href && html`<a class="small tabjump" href=${href}>My PRs</a>`;
   };
+  const jumps = s => { const prs = prsJump(s), steps = s.map && stateMap.link(s.key); return (prs || steps) && html`<div class="s2jump">${prs}${steps}</div>`; };
 
   const keyed = toggle => event => {
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); toggle(); }
@@ -50,7 +51,7 @@ const ticketSubs = (() => {
       <span class="s2nx" title=${who}>${who}${comments(got, s.key)}</span>
     </div>`;
     return open ? html`<div class="s2one" key=${s.key}>${one}<div class="s2d"><p>${asked(s) ? s.jira.text : sentence(s)}</p>${s.jira && s.jira.failed && html`<p>${s.jira.text}</p>`}${
-      moves(s, busy, onMove)}${prLink(s)}${s.map && stateMap.link(s.key)}<div class="subspoil"><${jiraComments.Spoiler} got=${got} k=${s.key} small/></div></div></div>`
+      moves(s, busy, onMove)}${jumps(s)}<div class="subspoil"><${jiraComments.Spoiler} got=${got} k=${s.key} small/></div></div></div>`
       : one;
   };
 
@@ -59,7 +60,7 @@ const ticketSubs = (() => {
     const toggle = key => () => { expanded.has(key) ? expanded.delete(key) : expanded.add(key); redraw(n => n + 1); };
     const subs = r.subtasks, merged = (r.card || {}).merged || 0;
     return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}</b>
-      <div class="s2head">${counts(subs, merged)}${r.onPrs && html` · <a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}</div>
+      <div class="s2head">${counts(subs, merged)}</div>
       ${subs.map(s => line(s, expanded.has(s.key), toggle(s.key), busy, onMove, got))}
     </div>`;
   }

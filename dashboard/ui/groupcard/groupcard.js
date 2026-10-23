@@ -1,7 +1,7 @@
 // ---------- A running ticket's group on My PRs as a card: its words, its steps, its rows ----------
 // The maintainer, 2026-10-16: "My PRs should be grouped by ticket" (mockups/ticket-card4). A group whose PR Watch session
 // runs (ui/ticketgroups/ passes it: info.running and info.card, bin/tickets/card.py's words) is one card on the band's
-// surface: the title line with the card's word at the right ("Waits for you" amber, "PR Watch works" blue), the repo,
+// surface: the title line with "My tickets" (ui/tabjump/, a jump to its row; when the tab lists the ticket) after the key and the card's word at the right ("Waits for you" amber; none while it works), the repo,
 // the count of its PRs and "fully automatic", the state sentence and whose move it is, then the Read-Plan-Build-Test-PR
 // rail (each step's words under its dot; only with no PR yet), then its rows, each name a small heading over the content:
 // In its window (Claude Code's question, answered there), the PRs' cards (a story's, under its subtask lines, no label),
@@ -37,7 +37,7 @@ const groupCard = (() => {
     const c = info.card, key = g.key, repo = (c.repo || {}).name, prs = g.xs.length > 0;
     const title = info.title ? `<b>[${esc(key)}] ${esc(info.title)}</b>` : `<b>${esc(key)}</b>`;
     const meta = `${repo ? `<b>${esc(repo)}</b> · ` : ""}<span class="tgcount">${p.count}</span>${(c.prs || {}).full ? " · fully automatic" : ""}`;
-    return `<section class="tgroup tgcard" id="ticket-${esc(key)}" data-ticket="${esc(key)}"><div class="tghead"><div class="tgtitle">${title}${p.jira}${
+    return `<section class="tgroup tgcard" id="ticket-${esc(key)}" data-ticket="${esc(key)}"><div class="tghead"><div class="tgtitle">${title}${p.jira}${info.listed ? `<a class="small tabjump tgjump" href="#my-tickets/${esc(key)}">My tickets</a>` : ""}${
       c.word ? `<span class="tgword ${esc(c.tone || "")}">${esc(c.word)}</span>` : ""}</div><div class="tgmeta">${meta}</div>${p.say}</div>${prs ? "" : rail(c.steps)}${
       c.dialog ? row("In its window", asked(c)) : ""}${
       prs ? `<div class="tgprs-in">${p.prs}</div>` : ""}${

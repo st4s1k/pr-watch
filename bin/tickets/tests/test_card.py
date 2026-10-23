@@ -117,9 +117,10 @@ class Sentence(unittest.TestCase):
                          ("the delivery is done.", "Nothing for you now:", "", "", ""))
         self.assertEqual(len(got["criteria"]), 3, "the story's own Plan")
 
-    def test_the_word_is_said_only_while_its_session_works(self):
-        self.assertEqual(of(step="build")["word"], "PR Watch works")
-        self.assertEqual(of(step="pr", merged=199)["word"], "PR Watch works", "finishing the delivery")
+    def test_the_word_is_said_only_when_it_waits_for_you(self):
+        """2026-10-23: "PR Watch works" went; "Nothing for you now" already says it."""
+        self.assertEqual(of(step="build")["word"], "")
+        self.assertEqual(of(step="pr", merged=199)["word"], "", "finishing the delivery")
         self.assertEqual(of(step="pr", pr=PR)["word"], "", "its PR is open: the PR rows say whose move it is")
         self.assertEqual(of(step="plan", question="q")["word"], "Waits for you")
 
@@ -199,7 +200,7 @@ class Parts(unittest.TestCase):
         self.assertEqual([(one["name"], one["words"]) for one in asking["steps"]],
                          [("Read", "done"), ("Plan", "yours"), ("Build", ""), ("Test", ""), ("PR", "")])
         building = of(step="build")
-        self.assertEqual(building["word"], "PR Watch works")
+        self.assertEqual(building["word"], "")
         self.assertEqual([(one["name"], one["words"]) for one in building["steps"]],
                          [("Read", "done"), ("Plan", "3 criteria"), ("Build", "working"), ("Test", ""), ("PR", "")])
         none = of(step="build", plan=dict(PLAN, criteria=[]))

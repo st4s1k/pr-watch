@@ -21,11 +21,12 @@ def rows_of(answer: dict) -> dict:
 
 
 def one(key: str, read: dict, site: str, running: bool, version: str = "0.0") -> dict:
-    """The group of ticket `key`: its row's words (read: rows_of()'s), or its key and link alone when it is not there."""
+    """The group of ticket `key`: its row's words (read: rows_of()'s), or its key and link alone when it is not there;
+    "listed": the ticket is on My tickets, so its My PRs card can jump to it."""
     head, story = read.get(key) or ({}, key)
     return {"key": key, "story": story, "title": head.get("title") or "",
             "url": head.get("url") or f"{site}/browse/{key}", "now": head.get("now"), "card": head.get("card"),
-            "running": running, "version": version}
+            "running": running, "version": version, "listed": key in read}
 
 
 def groups(answer: dict, started: dict, keys: list, site: str = "") -> dict:

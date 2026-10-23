@@ -4309,3 +4309,13 @@ shipped is in `CHANGELOG.md`.
   (the review's rail, the check steps): their ends fully round. Why: the maintainer, "can you also reduce the radius
   used in the app? and make it consistent", "I like A your pick in radius.png, but I don't like that it affects
   this: those should be round and pretty" (the review's step rail; dev/mockups/radius/radius.png).
+- **The chat's message box is the chat's bottom section (2026-10-24).** Docked edge to edge, no margin, no border or
+  corners of its own: a darker area (--well) with a 1 px --edge line on top, 14 px inside, its bottom corners the
+  chat's. Inside, Slack's order: the quote, the text across the full width, then a row with a plus at the left
+  (Attach, its menu as today) and a paper plane at the right (Send), each a 32 px icon button with a tooltip; the
+  plane is faint while there is nothing to send, the primary ink when there is; "⌘Return sends" moves into the
+  plane's tooltip. Why: the maintainer, "too much wasted space here in chat that can be used for the message",
+  "attach can be a big plus svg with a background on hover, and send could be a plane svg, not a big button", "why
+  not put the + and send at the bottom row, and above the text input, like in slack?", "make the bottom part of the
+  chat designated purely for message input, without unused space, padding can be inside the darker area",
+  "agreed on 8a" (dev/mockups/chat-composer/chat-composer.png row 8).

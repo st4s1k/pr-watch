@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR with only others left to act says "Ready for review"
+
+- **Changed** A My PRs card whose only open row is a teammate's approval now says `Ready for review · waits for a teammate's approval`, in blue, not `Not ready` in amber. Running checks are named too: `waits for checks and a teammate's approval`.
+- **Changed** Any row of yours or PR Watch's still says `Not ready · N left before merge`.
+
 ## v1.252.1 · 2026-10-23
 
 ### A review that read a push during its pass can end with its comment verdict

@@ -46,12 +46,19 @@ const readyFold = (() => {
     return [...out, ...own("change", () => true).map(x => Object.assign(x, {point: 8})), ...merge, ...approval];
   }
 
-  const status = pr => pr.ready ? {n: rows(pr).length} : null;
-  const words = n => n ? `<b class="rfno">Not ready</b><span class="rfrest"> · ${n} left before merge</span>`
+  // Only a teammate's approval left, with or without checks still running: "Ready for review" (the maintainer, 2026-10-23)
+  function review(list) {
+    const approvals = list.filter(x => x.item.kind === "approval").length;
+    return approvals && list.every(x => ["approval", "running"].includes(x.item.kind)) ? {approvals, checks: list.some(x => x.item.kind === "running")} : null;
+  }
+  const status = (pr, view) => { if (!pr.ready) return null; const list = rows(pr, view); return {n: list.length, review: review(list)}; };
+  const waitsFor = r => `waits for ${r.checks ? "checks and " : ""}${r.approvals > 1 ? `${r.approvals} approvals` : "a teammate's approval"}`;
+  const words = (n, r) => r ? `<b class="rfreview">Ready for review</b><span class="rfrest"> · ${waitsFor(r)}</span>`
+    : n ? `<b class="rfno">Not ready</b><span class="rfrest"> · ${n} left before merge</span>`
     : '<b class="rfok">Ready to merge</b><span class="rfrest"> · all clear</span>';
-  function closed(pr) {                                 // the closed card's line; "" where the state says it (a review that runs or waits in line)
-    const s = status(pr);
-    return s && !mineReady.ownLine(pr) ? words(s.n) : "";
+  function closed(pr, view) {                                 // the closed card's line; "" where the state says it (a review that runs or waits in line)
+    const s = status(pr, view);
+    return s && !mineReady.ownLine(pr) ? words(s.n, s.review) : "";
   }
 
   function ask(pr, item) {                              // Ask › on a row: a finding's title and place over its problem, a comment's author and words, else its title
@@ -86,7 +93,7 @@ const readyFold = (() => {
     const list = rows(pr, view), key = keyOf(pr), t = (pr.thread || {}).tell || null, ctx = {t, told: mineOwners.groups(pr, view).find(g => g.told)};
     const heads = (pr.ready.headsUp || []).map(h => `<p class="mrheads">Heads-up: ${esc(h)}</p>`).join("");   // a doc lag: no point
     if (!list.length) return `<div class="rfold ok">${caretUi.html(false)}${words(0)}</div>${heads}${optional(pr, view)}`;
-    return `<details class="rfold" data-rfold="${esc(key)}"${shut.has(key) ? "" : " open"}><summary>${words(list.length)}</summary>`
+    return `<details class="rfold${review(list) ? " review" : ""}" data-rfold="${esc(key)}"${shut.has(key) ? "" : " open"}><summary>${words(list.length, review(list))}</summary>`
       + list.map(row => mineGroups.row(pr, Object.assign(row.item, {owner: row.item.owner || null}), BODIES, view, who(pr, row, view, ctx))).join("")
       + green(pr, list) + heads + optional(pr, view) + "</details>";
   }

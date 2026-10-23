@@ -128,7 +128,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - Closed, a card is its row and one line: **Not ready · 3 left before merge** (**Not ready** amber) or **Ready to
-  merge · all clear** (green, nothing to open).
+  merge · all clear** (green, nothing to open). When only a teammate's approval is left (checks still running
+  too), it says **Ready for review · waits for a teammate's approval** in blue.
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
   row; where the PR stands, its steps joined by a line (**Built** first) on the card's own surface; the **Not ready**
   fold (below); the **Review** row (below); the ticket's chat; the buttons last. Every fold is a **›** with words saying

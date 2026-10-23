@@ -21,11 +21,12 @@
 .ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
 .chip .hand { display: none; } .chip.manual .ring { display: none; }   /* Manual: a still hand, nothing counts down */
 .chip.manual .hand { display: flex; } .chip .hand svg { width: 18px; height: 18px; }
-/* the interval picker, in the header after Check now ("1m between checks", "manual"): a fixed width, its words centred, a
+/* the interval picker, in the header after Check now ("1m", "manual", "between checks" beside it): a fixed width, a
    drawn chevron pinned at its right edge; its menu (ui/pickmenu) under it. The menu-bar panel has the same one */
-.every { position: relative; flex: none; }
-#everyBtn { position: relative; width: 180px; padding: 7px 28px 7px 14px; border: 0; background: var(--grey-bg); color: var(--text);
-  font-weight: 650; white-space: nowrap; text-align: center; }
+.every { position: relative; flex: none; display: flex; align-items: center; gap: 8px; }
+#everyBtn { position: relative; width: 96px; padding: 7px 28px 7px 14px; border: 0; background: var(--grey-bg); color: var(--text);
+  font-weight: 650; white-space: nowrap; text-align: left; }
+#everyWords { color: var(--muted); white-space: nowrap; } body.panel #everyWords { display: none; }
 #everyBtn:hover { background: var(--line); }
 #everyBtn .pchev { position: absolute; right: 11px; top: 50%; width: 12px; height: 12px; transform: translateY(-50%); color: var(--muted); }
 #everyMenu { left: 0; right: auto; }
@@ -931,10 +932,13 @@ function putHours(hours, switched) {                   // the picker's menu (ui/
   return act("hours", $("everyMenu"), hours, early);   // a refused time: its field puts back the one in force (ui/pickmenu)
 }
 
-function gapText(seconds, short) {                      // the picker: "manual", "1m between checks", "2m ..." (120 s from Settings), "1h ..."; short: the panel's "1m between"
+function gapValue(seconds) {                           // the dashboard's button: "manual", "1m", "2m" (120 s from Settings), "1h"
   if (!seconds) return "manual";
-  const t = seconds < 60 ? null : timeShown(seconds), gap = t ? `${t.number}${t.unit === 3600 ? "h" : "m"}` : `${seconds}s`;
-  return `${gap} between${short ? "" : " checks"}`;
+  const t = seconds < 60 ? null : timeShown(seconds);
+  return t ? `${t.number}${t.unit === 3600 ? "h" : "m"}` : `${seconds}s`;
+}
+function gapText(seconds, short) {                      // the picker's words: "manual", "1m between checks"; short: the panel's "1m between"
+  return seconds ? `${gapValue(seconds)} between${short ? "" : " checks"}` : "manual";
 }
 const MOON = '<svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z"/></svg>';
 const CHEVRON = '<svg class="pchev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
@@ -943,7 +947,8 @@ function renderPresets() {                             // the picker says the in
   const w = state.watcher, hours = (state.autoReview || {}).hours || {}, every = Number(w.interval);
   const night = !!w.afterHours;                          // outside the working hours: the after-hours interval, in a night tint
   const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every, split = hoursSplit(hours);
-  const words = `${night && PANEL ? MOON : ""}${esc(gapText(shown, PANEL))}${CHEVRON}`;   // the panel's line is 300 px: its moon says after hours
+  const words = `${night && PANEL ? MOON : ""}${esc(PANEL ? gapText(shown, true) : gapValue(shown))}${CHEVRON}`;   // the panel's line is 300 px: its moon says after hours; the dashboard's button holds the value, "between checks" sits beside it
+  $("everyWords").hidden = !shown;
   if ($("everyBtn").dataset.drawn !== words) { $("everyBtn").innerHTML = words; $("everyBtn").dataset.drawn = words; }
   $("everyBtn").classList.toggle("night", night);
   const both = split ? `\nWorking hours ${hours.window}: ${every ? timeText(every) + " between checks" : "manual"} · after hours: ${after ? timeText(after) + " between checks" : "manual"}` : "";

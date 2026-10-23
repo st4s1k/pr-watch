@@ -2278,7 +2278,7 @@ class Pages(unittest.TestCase):
         10 s), so a pick only saves it. A value from Settings that is not a preset shows as it is."""
         page = self.page()
         self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#controls') !== null, $('everyBtn').closest('#chip'), $('presets')]"),
-                         ["1m between checks", True, None, None], "in the control bar; no row of presets on the page")
+                         ["1m", True, None, None], "in the control bar; no row of presets on the page")
         self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu [role=menuitem]')].map(b => b.textContent)"),
                          ["manual", "1m", "5m", "15m", "30m", "1h"])
         self.assertEqual(page.js("[document.querySelectorAll('#everyMenu svg, #everyMenu [aria-checked]').length,"
@@ -2286,13 +2286,13 @@ class Pages(unittest.TestCase):
         said = "(w => { const was = w.interval; w.interval = %d; renderPresets(); const t = $('everyBtn').textContent;" \
                " w.interval = was; renderPresets(); return t; })(state.watcher)"
         self.assertEqual([page.js(said % s) for s in (60, 300, 0, 120, 3600, 5400)],
-                         ["1m between checks", "5m between checks", "manual", "2m between checks", "1h between checks", "90m between checks"])
+                         ["1m", "5m", "manual", "2m", "1h", "90m"])
         before = len(self.box.launchctl())
         self.pick(page, 900)
-        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "15m between checks"], "at once")
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "15m"], "at once")
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          "checking every 15 min")
-        self.assertEqual(page.js("$('everyBtn').textContent"), "15m between checks", "the answer keeps it")
+        self.assertEqual(page.js("$('everyBtn').textContent"), "15m", "the answer keeps it")
         self.assertEqual([call for call in self.box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")], [])
         self.assertEqual(self.plist()["StartInterval"], 10)
         with open(self.box.config) as saved:
@@ -2344,7 +2344,7 @@ class Pages(unittest.TestCase):
         page.key("ArrowDown", 40)
         page.key("Enter", 13)                              # 5 min
         page.wait("document.getElementById('toastText').textContent === 'checking every 5 min'")
-        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "5m between checks"])
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "5m"])
         for width in (390, 320):
             page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
             page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"

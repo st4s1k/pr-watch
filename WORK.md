@@ -68,6 +68,24 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 15:00
 
+4. **The instructions file says Build it is the word to push and open the PR, a step at the IDE is left out, and a skill's notes go in $WORK.** *(S · bug)*
+   Seen 2026-10-23 in API-4934 · Implementing (fully automatic, Build by itself on): its instructions.md puts the user's ticket-workflow skill over pr-implement; ticket-workflow says "Only push when told to", waits for the user's IDE import pass, and writes WORK.md in the tickets folder. pr-implement's build ends with a push and its PR, ready, and never writes in the tickets folder (PR Watch reads it to see who is on a ticket). The session stopped to ask which wins.
+   Cause: bin/tickets/extraprompt.py:26-36 (TOP): its exception covers a step that waits for the user's word only through "a switch of pr-watch's"; it does not name Build it as the word to push, names only "a terminal" for steps left out, and says nothing of the tickets folder.
+   Fix: TOP adds, in plain words, three points, naming no skill: (1) your user's Build it, or Build by itself on, is their word to push your branch and open its PR, ready, as the pr-implement skill's build ends; (2) a step that needs your user at their terminal or their IDE is left out; (3) a skill's notes file in the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md stand for it. Comes after bug "The instructions file names the same Jira limit as pr-implement" (built, 39ea77a), on the same text.
+   Test first, seen failing: bin/tickets/tests/test_instructions.py checks the three points in the written file.
+   No visible change; no docs page.
+   Confirmed: found by the dev session from the API-4934 session's question, 2026-10-23 (DECISIONS "Your instructions": a switch wins over a skill's wait; the guard's limits stand above).
+   Queued: 2026-10-23 15:58
+
+5. **A PR's state map has a row back to In review when a new head comes in while it waits for GitHub.** *(S · bug)*
+   Seen 2026-10-23 by the flow watch: "Flow: team-repo#118 Waits for GitHub → In review by check: no row from Waits for GitHub to In review · No private review of this head (pr)". The check moved it rightly (a new head with no private review: bin/myprs/ready.py:43), but the PR table has no such row, so the move is logged as refused.
+   Cause: bin/tickets/prstates.py:30-60 (PR = Table(...)): In review → Waits for GitHub ("nothing open") has no way back; only Fixing and Pushing go to In review.
+   Fix: add Row(("Waits for GitHub",), "In review", words="a new head to read"). Check which other open states the check can move to In review for the same reason (a new head with no private review: Your call, Staged) and add those rows too, with the same words; none that the check never makes.
+   Test first, seen failing: bin/tickets/tests/test_states.py: the move Waits for GitHub → In review by check is allowed, not "no row from".
+   Docs: the state map's page is drawn from this table (statepage.py): it shows the new row by itself; no new picture.
+   Confirmed: found by the dev session from the flow watch's line, 2026-10-23.
+   Queued: 2026-10-23 15:58
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -49,6 +49,8 @@ def launch_flags(config):
 def records_folder(config):
     """["--add-dir", folder] for each read-only folder that is there: tickets_dir (a session's own folder for its reads
     of the ticket, the public review's and a private pass's: bin/selfreview.py) and ~/.claude/skills (a grep of a
-    skill's file). Writes stay with allowed_tools(): only tickets_dir and the session's own folder."""
-    folders = [config.get("tickets_dir") or "", os.path.join(os.path.expanduser("~"), ".claude", "skills")]
-    return [flag for folder in folders if os.path.isdir(folder) for flag in ("--add-dir", folder)]
+    skill's file) and <state_dir>/tickets (a ticket session's folder, where its rules line points). Writes stay with
+    allowed_tools(): only tickets_dir and the session's own folder."""
+    folders = [config.get("tickets_dir") or "", os.path.join(os.path.expanduser("~"), ".claude", "skills"),
+               os.path.join(config.get("state_dir") or "", "tickets") if config.get("state_dir") else ""]
+    return [flag for folder in dict.fromkeys(folders) if folder and os.path.isdir(folder) for flag in ("--add-dir", folder)]

@@ -193,9 +193,21 @@ class RecordFolder(unittest.TestCase):
             self.assertEqual(flags[4:], ["--disallowedTools", *selftools.denied_tools(background.spelled)])
             self.assertNotIn(f"Edit(/{tickets}/**)", selftools.allowed_tools(config, "api", background.spelled, APP,
                                                                                199), "no write there")
-            gone = dict(config, tickets_dir=os.path.join(state, "none"))
+            os.rmdir(tickets)
+            gone = dict(config, tickets_dir=tickets)
             self.assertEqual(selftools.launch_flags(gone, "api", background.spelled)[:3],
                              ["--add-dir", folder, "--disallowedTools"], "not there: only its record folder")
+
+
+    def test_a_private_pass_gets_the_state_tickets_folder_its_rules_line_names(self):
+        """A private review of a ticket's PR is told to read your rules in <state_dir>/tickets/<KEY>/; a find there
+        was refused, as that folder was not one of its folders."""
+        with tempfile.TemporaryDirectory() as state:
+            rules = os.path.join(state, "tickets")
+            os.makedirs(rules)
+            config = {"state_dir": state, "tickets_dir": os.path.join(state, "records")}
+            self.assertIn(rules, selftools.launch_flags(config, "api", background.spelled))
+            self.assertNotIn(f"Edit(/{rules}/**)", selftools.allowed_tools(config, "api", background.spelled, APP, 199))
 
 
 class SkillsFolder(unittest.TestCase):

@@ -43,6 +43,13 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A review searches NuGet's cache with prw libfile --find, not find: the pr-review skill names NuGet and --find.** A background review still runs `find ~/.nuget` and is refused, because the pr-review skill's libfile section names neither NuGet nor `--find` and `--grep`. *(S · bug)*
+   Error 8aff4e985703 (2026-10-23 07:00:14Z, v1.244.2, warning, background reviews): "Background review of auth #267: a step was refused: find ~/.nuget ~/.pr-watch/checkouts/.passes/auth-267 -maxdepth 4 -iname "acme.api.events*"" (https://github.….com/team-repo-team-repo/team-repo-auth/pull/267). The session went on without it.
+   Came back after v1.226.0 "`prw libfile` finds a package or a file in a package cache": the prompt (bin/reviews/launch.py) names `--find` and NuGet, but skills/pr-review/SKILL.md's section "What the version the repo pins really ships" lists only Maven, Gradle, npm, Python, Go and Cargo, says to find the package with the Glob tool, and shows no `--find` or `--grep`. pr-implement's cache row lacks NuGet too.
+   Where to look: skills/pr-review/SKILL.md (that section and its code block), skills/pr-implement/SKILL.md (the "library version pinned" row), skills/pr-fix/SKILL.md line 227 (lacks NuGet).
+   Fix: in each, add NuGet's `~/.nuget/packages` to the caches, and the two search forms: `libfile <cache or folder> --find <name>` and `--grep <text> [--include <glob>]`; say a raw `find` or `grep` in a cache is refused. Test: a skill test that pr-review's libfile section names NuGet, `--find` and `--grep`.
+   Queued: 2026-10-23 10:03
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

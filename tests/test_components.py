@@ -4189,10 +4189,10 @@ class Components(ReadOnly):
                  f" i.querySelector('.motext').textContent, i.querySelector('.mostate').textContent])]))({state}")
         self.assertEqual(page.js(f"{shown}('one owner, stuck'))"), [["mogroup red", "s:API-12", "API-12 · told 23:10 · no answer Open terminal", False,
             "2 others on this ticket get nothing", [
-                ["momk crit", "AC 3 is not met: an empty limit is still refused.critical", "limits.ts:25"],
-                ["momk crit", "AC 5 partly met: the log lacks its codecritical", "order_handler.py:57"],
-                ["momk minor", "The description says nothing of AC 5minornew", "description"],
-                ["momk minor", "“The refusal names the limit” holds only sometimesminornew", "stuck 22 min"]]]],
+                ["momk crit", "AC 3 is not met: an empty limit is still refused.", "limits.ts:25"],
+                ["momk crit", "AC 5 partly met: the log lacks its code", "order_handler.py:57"],
+                ["momk minor", "The description says nothing of AC 5new", "description"],
+                ["momk minor", "“The refusal names the limit” holds only sometimesnew", "stuck 22 min"]]]],
             "#195: one owner, stuck, plain (the sentence holds its menu); the review's own titles, f1 its first sentence"
             " (part 4); a row's own clock in place of where")
         heads = "(n => document.querySelector(`.gstate[data-state=\"${n}\"] .mohead`).textContent)"
@@ -4206,12 +4206,12 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"{shown}('three owners'))"), [
             ["mogroup amber", "you", "You", False, None, [["momk check", "build (ubuntu-latest) failed: TierUsageIT", "required"]]],
             ["mogroup blue", "s:API-7", "API-7 · on it 3 min · claimed #194 at 23:10 · told 23:10", True, None, [
-                ["momk major", "Assignments that start tomorrow are not countedmajor", "tier_usage.py:41"],
+                ["momk major", "Assignments that start tomorrow are not counted", "tier_usage.py:41"],
                 ["momk comment", "lena: Why not reuse the existing window query?", "usage_query.go:88"]]]],
             "#194: you first, then the session on it, its name the menu as the sentence names nobody; f2's own title, the"
             " check's failing test (part 4)")
         self.assertEqual(page.js(f"{shown}('conflicts'))"), [["mogroup amber", "you", "You", False, None, [
-            ["momk major", "The timeout is not passed on.major", "client.go:12"],
+            ["momk major", "The timeout is not passed on.", "client.go:12"],
             ["momk conflict", "Conflicts with main", "2 files"]]]], "nobody told: every item yours, but a check not required (a row of its own)")
         page.js("""window.view = {when: () => '23:10', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '3 min', local: true};
           window.ago = m => new Date(Date.now() - m * 60000).toISOString(); 0""")
@@ -4553,7 +4553,7 @@ class Components(ReadOnly):
             const r = d.querySelector('.morow'), t = r.querySelector('.motitle'), s = getComputedStyle(t), top = e => e.getBoundingClientRect().top;
             return [t.textContent, t.textContent.includes('…'), s.textOverflow, s.whiteSpace, t.scrollWidth <= t.clientWidth + 0.5,
                     Math.round(t.getBoundingClientRect().height / parseFloat(s.lineHeight)),
-                    r.querySelector('.mosev').getBoundingClientRect().left - t.getBoundingClientRect().right > 0,
+                    !r.querySelector('.mosev'),   // the severity is the mark's, not a word
                     ['.mostate', '.moopen'].map(c => Math.abs(top(r.querySelector(c)) - top(t)) < 2)]; })(document.createElement('div'))"""
                         % json.dumps(long))
         self.assertEqual(frame, [first, False, "ellipsis", "nowrap", False, 1, True, [True, True]],

@@ -1249,3 +1249,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   each item at once, whatever the Mac's load (the maintainer, 2026-10-22). The load guard is deleted: loadwait.ts and
   its test, the testfix.load setting, and the board's "Waiting: load" line; README, specs and the load-limits note say
   so. Live at the runners' restart; the board reloads by itself.
+- **Items are short and tests go where a break would hurt.** *(S · behaviour)* a3be4c0: The prompts that write, plan or
+  build items now say an item is about 10 lines (what you'll see, then the smallest build) and an XL is split into
+  parts. The app builds test only pushes, merges, replies and state, none for looks; the tools builds test where a break
+  stops a runner or loses work. New PR Watch code goes in bin/<feature>/, a loose file under 200 lines moves into its
+  plugin, tests/architecture.json is never raised, and the groom asks about a queued item that does. Live at the
+  runners' restart.

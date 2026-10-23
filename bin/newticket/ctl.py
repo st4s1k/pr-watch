@@ -17,14 +17,13 @@ USAGE = 'usage: pr-watch-ctl.sh ticket-draft <chat> set <field>=<value>... | bod
 MAX_BODY = 1 << 20                                     # bytes of a body file
 
 
-def _changed(host, chat_id: str, parts: List[str], before: int) -> int:
-    """One Changed line for what `parts` say, its Undo the version before; 0, or 0 and "nothing changed"."""
+def _changed(host, chat_id: str, parts: List[str], before: int) -> None:
+    """One Changed line for what `parts` say, its Undo the version before; none: "nothing changed"."""
     if not parts:
         print("nothing changed")
-        return 0
+        return
     message = chat.post(host, chat_id, "changed", "Changed: " + " · ".join(parts), undo=str(before))
     print(f"kept changed #{message['n']}")
-    return 0
 
 
 def _show(host, config: Mapping, chat_id: str, found: dict) -> int:
@@ -119,13 +118,15 @@ def main(host, argv: List[str], environ: Mapping[str, str] = os.environ) -> int:
             if not pairs:
                 raise ValueError(USAGE)
             found, parts = draft.update(state_dir, chat_id, lambda one: draft.set_fields(one, pairs))
-            return _changed(host, chat_id, parts, found["version"] - 1)
+            _changed(host, chat_id, parts, found["version"] - 1)
+            return 0
         if word == "body":
             text, cut = clean.clean(_body_of(rest))
             found, parts = draft.update(state_dir, chat_id, lambda one: draft.set_body(one, text))
             if cut:
                 chat.post(host, chat_id, "status", "Cut from the draft: " + " and ".join(cut), who="app")
-            return _changed(host, chat_id, parts, found["version"] - 1)
+            _changed(host, chat_id, parts, found["version"] - 1)
+            return 0
         if word == "edit" and len(rest) == 1:
             return _edit(host, config, chat_id, rest[0])
         if word in ("needs", "show") and not rest:

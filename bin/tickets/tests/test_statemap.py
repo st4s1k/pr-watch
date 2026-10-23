@@ -58,6 +58,24 @@ class Map(unittest.TestCase):
         self.assertIn("step:plan>planned", got["taken"])
         self.assertEqual(got["keptFrom"], "2026-10-22T07:00:00Z")
 
+    def test_a_ticket_kept_from_its_pr_shows_the_earlier_steps_as_not_recorded(self):
+        self.kit()
+        self.step(("pr", "2026-10-22T07:00:00Z"))
+        got = statemap.ticket(self.state, "ABC-1")[1]
+        self.assertEqual([(row["label"], row["first"], row["last"], row["notRecorded"]) for row in got["done"]],
+                         [(label, None, None, True) for label in ("Reading", "Planning", "Plan ready", "Building", "Testing")])
+        self.assertTrue(got["partial"])
+        self.assertEqual(got["keptFrom"], "2026-10-22T07:00:00Z")
+        self.assertIn("step:test>pr", got["taken"])
+        self.assertEqual([row["label"] for row in got["toGo"]], ["Finishing", "Done"])
+
+    def test_a_ticket_kept_from_reading_is_not_partial(self):
+        self.kit()
+        self.step(("read", "2026-10-22T07:00:00Z"))
+        got = statemap.ticket(self.state, "ABC-1")[1]
+        self.assertFalse(got["partial"])
+        self.assertFalse(any(row.get("notRecorded") for row in got["done"]))
+
     def test_a_done_ticket_is_not_running(self):
         self.kit()
         self.step(("pr", "2026-10-22T07:00:00Z"), ("finishing", "2026-10-22T07:10:00Z"), ("done", "2026-10-22T07:20:00Z"))

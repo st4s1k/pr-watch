@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A Stages map that starts late says so
+
+- **Fixed** A ticket's Stages map no longer shows the stages before its first kept one as "not on its way". They now
+  look done, say "not recorded" in place of a time, and a line says "Kept from <time>: earlier stages were not
+  recorded". This was API-4953, kept from "PR open".
+
 ## v1.253.4 · 2026-10-23
 
 ### Stop in a card's ⋯ menu is red

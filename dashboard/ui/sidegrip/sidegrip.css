@@ -1,0 +1,5 @@
+/* the resize handle in the column gap (ui/sidegrip/): invisible at rest; hovered or dragged, a 2 px line in the focus tone down its middle */
+.sidegrip { position: absolute; top: 0; bottom: 0; width: 12px; cursor: col-resize; touch-action: none; z-index: 2; outline: none; }
+.sidegrip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; border-radius: 1px; background: transparent; }
+.sidegrip:hover::after, .sidegrip:focus-visible::after, .sidegrip.drag::after { background: var(--focus); }
+@media (max-width: 820px) { .sidegrip { display: none; } }

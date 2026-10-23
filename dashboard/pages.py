@@ -19,7 +19,7 @@ import settings.api as settings_api  # noqa: E402
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui/scrollhold/scrollhold.js", "ui/caret/caret.js", "ui/foldlast/foldlast.js", "ui/pager/pager.js",   # each may use the ones before it
          "ui/tipplace/tipplace.js", "ui/realinput/realinput.js", "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/bgline/bgline.js", "ui/bell/bell.js",
-         "ui/thememenu/thememenu.js", "ui/themetiles/themetiles.js", "ui/motionfield/motionfield.js",
+         "ui/thememenu/thememenu.js", "ui/themetiles/themetiles.js", "ui/motionfield/motionfield.js", "ui/sidegrip/sidegrip.js",
          "ui/cidot/cidot.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
          "ui/owner/owner.js", "ui/stalemain/stalemain.js", "ui/checkpills/checkpills.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
          "ui/mineswitches/mineswitches.js", "ui/mineflow/mineflow.js", "ui/mergeline/mergeline.js", "ui/onecommit/onecommit.js",
@@ -52,7 +52,7 @@ UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/shell/shell.
           "ui/rules/rules.css", "ui/rulegrid/rulegrid.css", "ui/rulegroups/rulegroups.css", "ui/criteria/criteria.css", "ui/askrow/askrow.css",
           "ui/findings/findings.css", "ui/teamcomments/teamcomments.css", "ui/cardsteps/cardsteps.css", "ui/didpanel/didpanel.css", "ui/sessionline/sessionline.css",
           "ui/prrow/prrow.css", "ui/reviewline/reviewline.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
-          "ui/recent/recent.css", "ui/hairline/hairline.css",
+          "ui/recent/recent.css", "ui/hairline/hairline.css", "ui/sidegrip/sidegrip.css",
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/usagechart/usagechart.css", "ui/usagetab/usagetab.css", "ui/heldpass/heldpass.css", "ui/instructions/instructions.css", "ui/jiramoves/jiramoves.css", "ui/automation/automation.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",

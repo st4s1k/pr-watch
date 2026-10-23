@@ -16,7 +16,8 @@ From the top:
    surface, each PR a row in it.
 3. **The side column**: the links (**Logs**, **Check for updates**, **Activity**, **Sessions**, **Errors**), the
    **Review queue**, your **Repos** with their count and **Auto review** for all of them on their heading, and
-   **Recent** with its pages (‹ 1 2 ›) on its heading.
+   **Recent** with its pages (‹ 1 2 ›) on its heading. Drag the gap between the cards and this column to
+   resize it, from 320 px to half the page; double-click the gap for 400 px.
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 

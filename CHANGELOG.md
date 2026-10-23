@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Steampunk's brass line keeps the tabs clear
+
+- **Changed** In the Steampunk theme, the repo tabs now sit 16 px below the brass line under the header. Before, they touched it. Ocean looks the same as before.
+
 ## v1.251.1 · 2026-10-23
 
 ### Fixed the state map's missing way back to In review

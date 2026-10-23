@@ -652,3 +652,10 @@ test('the tests runner starts its item at once, whatever the load', async () => 
   assert.deepEqual(w.said.slice(0, 1), ['start: A test.'])
   assert.equal(w.slept, 0)
 })
+
+test('the build prompts carry the no-page-test line', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const f of ['prompt.md', 'prompt-cloud-app.md', 'prompt-plan.md'])
+    assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /Write no page test/, f)
+  assert.match(buildPrompt('P', 'b', DEV, 'testfix', false, 'X.'), /Write no page test/)
+})

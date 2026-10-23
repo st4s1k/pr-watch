@@ -91,8 +91,8 @@ On a phone the owner line moves under the title text as well.
 
 ![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
 
-- **Stages** is in an opened card's row of links, after **What it did ›**, and on each one-line row in Quiet, after its
-  state. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
+- **Stages** is in an opened card's row of links, after **What it did ›**, and on each one-line row in Quiet, at the right
+  after the state. It is the same small button everywhere and never wraps. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
   `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.

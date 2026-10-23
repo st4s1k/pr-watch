@@ -42,8 +42,6 @@
   .mstage.waiting :is(.mfact, .mword) { color: var(--text); }
   .mdoing { font-size: var(--size-tiny); color: color-mix(in srgb, var(--blue) 65%, var(--muted)); max-width: 100%; padding: 0 6px; }
   :root[data-motion="reduce"] .mstage.active .mdot::after { opacity: 0; }
-  .mmapcell { position: absolute; top: 4px; right: 12px; }
-  .mstrip:has(.mmapcell) { padding-top: 28px; }   /* the link above the dots, not over one */
   .minestrip-frame { padding: var(--space-s) var(--space-m); }
 
   .mword { display: none; }

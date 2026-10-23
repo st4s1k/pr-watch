@@ -98,10 +98,9 @@ const mineStrip = (() => {
       st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword" aria-hidden="true">${
       SAID[st.state]}</span></div>`;
   }
-  const mapLink = pr => `<div class="mmapcell"><button type="button" class="small mmap" data-map="${esc(`${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Stages</button></div>`;
   const BUILT = {name: "Built", state: "done", fact: ""};   // the ticket's Read, Plan, Build, Test, PR in one step: done once a PR is open
-  const html = (pr, view = ownerUi.view(), {map, built} = {}) => `<div class="mstrip${built ? " built" : ""}" role="list" aria-label="Where it stands">${
-    [...(built ? [BUILT] : []), ...stages(pr, view)].map(st => stage(pr, st, view)).join("")}${map ? mapLink(pr) : ""}</div>`;   // map: the Stages button (ui/statemap/); built: Built first
+  const html = (pr, view = ownerUi.view(), {built} = {}) => `<div class="mstrip${built ? " built" : ""}" role="list" aria-label="Where it stands">${
+    [...(built ? [BUILT] : []), ...stages(pr, view)].map(st => stage(pr, st, view)).join("")}</div>`;   // built: Built first
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};

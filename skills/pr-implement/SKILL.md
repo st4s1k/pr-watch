@@ -242,8 +242,9 @@ session too.
    that is fine. A proof that needs many runs (a race: 12, say) is one command that prints one line per run, its
    number and pass or fail, so you wait once, not 12 times. A "you have not been heard from" reminder while you wait
    gets one line of where you are, then you wait on.
-   **Before a repo's full test run,** `"$PRW/bin/buildwait.py"` (one call, a timeout of 25 min): it returns when no
-   build of any tool runs on this Mac, and gives up after 20 min with a line naming the build. Never write your own
+   **Before a repo's full test run,** `"$PRW/bin/buildwait.py"` (one call, a timeout of 10 min, 600000 ms, a Bash call's
+   most): it returns when no build of any tool runs on this Mac, says what it waits for, and gives up after 9 min with a
+   line naming the build: run it again while it still names one. Never write your own
    `while pgrep` loop: it matches its own shell and waits for nothing. Why: the maintainer, 2026-10-19, after a
    session waited 40 min for no build.
 5. **Test.** `$CTL step $KEY test`. The test command PR Watch's first prompt names; none named, the one the repo's CI

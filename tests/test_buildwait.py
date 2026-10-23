@@ -63,6 +63,11 @@ class Running(unittest.TestCase):
     def test_nothing_running_is_an_empty_list(self):
         self.assertEqual(buildprocs.running(listing((1, 0, "launchd"))), [])
 
+    def test_the_zsh_of_a_call_that_names_a_build_is_not_one(self):
+        """2026-10-23: a Bash call's zsh held `pgrep -fl plexus.classworlds.launcher.Launcher` and was taken for a build."""
+        zsh = "/bin/zsh -c edit && buildwait.py && pgrep -fl plexus.classworlds.launcher.Launcher"
+        self.assertEqual(buildprocs.running(listing((ME, 85618, "python3 buildwait.py"), (85618, 1, zsh)), me=ME), [])
+
 
 class Wait(unittest.TestCase):
     def wait(self, listings, limit=100, poll=10):
@@ -89,6 +94,39 @@ class Wait(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(said.startswith("a build still runs after 30 s"), said)
         self.assertIn("4711", said)
+
+
+class Says(unittest.TestCase):
+    def wait(self, listings, limit=100, loads=None):
+        clock = {"now": 0}
+        feed, said = iter(listings), []
+        feed_load = iter(loads or [0.5] * 50)
+
+        def sleep(seconds):
+            clock["now"] += seconds
+        with mock.patch.object(buildwait, "listing", side_effect=lambda: next(feed)):
+            buildwait.wait(limit=limit, poll=10, sleep=sleep, now=lambda: clock["now"], me=ME,
+                           load=lambda: next(feed_load), cores=8, say=said.append)
+        return said
+
+    def test_the_limit_is_under_a_bash_calls_600_seconds(self):
+        self.assertLess(buildwait.LIMIT, 600)
+
+    def test_it_says_the_build_once_while_the_same_build_runs(self):
+        busy, free = listing((4242, 1, MAVEN)), listing((1, 0, "launchd"))
+        said = self.wait([busy, busy, busy, free])
+        self.assertEqual(said, [f"waits for: 4242 {MAVEN[:60]}"])
+
+    def test_it_says_again_when_the_holder_changes(self):
+        said = self.wait([listing((4242, 1, MAVEN)), listing((4243, 1, GRADLE)), listing((1, 0, "launchd"))])
+        self.assertEqual([line.split()[2] for line in said], ["4242", "4243"])
+
+    def test_it_says_a_busy_mac_with_the_load(self):
+        said = self.wait([listing((1, 0, "launchd"))] * 3, loads=[41.0, 41.0, 1.0])
+        self.assertEqual(said, ["waits for: the Mac is busy: load 41"])
+
+    def test_it_says_nothing_when_nothing_holds_it(self):
+        self.assertEqual(self.wait([listing((1, 0, "launchd"))]), [])
 
 
 class Load(unittest.TestCase):

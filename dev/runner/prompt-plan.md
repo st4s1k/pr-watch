@@ -7,6 +7,12 @@ Edit nothing in the repo, commit nothing, push nothing; you only write the plan 
 1. Read WORK.md's "Rules for building", then your item (the RUNNER NOTE names it and its folder), its spec if it has
    one, and the DECISIONS.md entries it touches (`grep -n '^- \*\*' DECISIONS.md`, then read those in full). Then read
    only the code the item names. No long exploration.
+   Finding a place (the maintainer, 2026-10-24: "Plan: Opus + Haiku (Search)", "Find a place only"): to find where
+   something is in this repo, beyond a named file or a plain string, spawn a search agent (Agent tool, model "haiku",
+   subagent_type Explore) and ask for file:line places. Open the places that matter yourself; its "found nothing"
+   proves nothing. A plain name or string is a grep, no agent. Every caller or user of a name is a grep or the code
+   tools' find-usages, never Haiku. How things relate across repos or services is yours, on your own model. Haiku
+   never edits, judges, reviews or builds.
 2. For a failing test: run that one test alone and find the cause, with file:line.
 3. Write the plan to the path the RUNNER NOTE gives, at most about 60 lines, exact names, no prose:
    - Goal: one line. A plan, like an item, is short: what you'll see first, then the smallest build (the maintainer,

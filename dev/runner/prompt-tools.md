@@ -56,5 +56,11 @@ ship, push, park, ...); its tools (runner/ts/tools/) only as this prompt or your
    do not guess; end with PARKED and the question in one line. The runner puts the item under "Waiting for the
    maintainer" with your words and keeps your branch.
 7. Keep usage low: read only the parts of big files you need; no long explorations.
+   Finding a place (the maintainer, 2026-10-24: "Plan: Opus + Haiku (Search)", "Find a place only"): to find where
+   something is in this repo, beyond a named file or a plain string, spawn a search agent (Agent tool, model "haiku",
+   subagent_type Explore) and ask for file:line places. Open the places that matter yourself; its "found nothing"
+   proves nothing. A plain name or string is a grep, no agent. Every caller or user of a name is a grep or the code
+   tools' find-usages, never Haiku. How things relate across repos or services is yours, on your own model. Haiku
+   never edits, judges, reviews or builds.
 
 End with exactly one last line: READY <full sha of your commit> <your item's title>, or PARKED <why, in one line>.

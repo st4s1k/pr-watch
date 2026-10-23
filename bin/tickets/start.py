@@ -29,7 +29,7 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import boot, clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (automode, branches, clonefiles, pick, read, search, situation, starts, storywork, view, who,  # noqa: E402
+from tickets import (automode, branches, clonefiles, pick, read, repoclues, search, situation, starts, storywork, view, who,  # noqa: E402
                      work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
@@ -184,7 +184,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     watched = [repo["name"] for repo in config.get("repos") or []]
     try:
         repo, why = (held["repo"], held.get("why") or "") if again and held.get("repo") in watched else \
-            pick.pick(watched, row, rows, found, clonefiles.lister(state_dir), pick.full_names(config))
+            pick.pick(watched, row, rows, found, clonefiles.lister(state_dir), pick.full_names(config),
+                      repoclues.merged(host, config), repoclues.holds(host, config))
     except ValueError as failure:
         return 409, no(str(failure))
     # Build it said before, the Jira move made (a Resume makes none again), Plan's one resume; a move's old session,

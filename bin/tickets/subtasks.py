@@ -21,7 +21,7 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (clonefiles, family, finish, order, pick, prs, read, search, start, starts, storystart,  # noqa: E402
+from tickets import (clonefiles, family, finish, order, pick, prs, read, repoclues, search, start, starts, storystart,  # noqa: E402
                      who, work)
 
 SAID = {"open": "its PR #{number} is open", "merged": "its PR #{number} merged", "closed": "its PR #{number} closed"}
@@ -119,8 +119,8 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
             dropped += [(key, said)] if key in waiting else []
             continue
         try:
-            repo, because = pick.pick(watched, row, rows, found, clonefiles.lister(state_dir),
-                                       pick.full_names(config))
+            repo, because = pick.pick(watched, row, rows, found, clonefiles.lister(state_dir), pick.full_names(config),
+                                       repoclues.merged(host, config), repoclues.holds(host, config))
         except ValueError as failure:
             dropped += [(key, str(failure))] if key in waiting else []
             continue

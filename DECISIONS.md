@@ -4373,3 +4373,11 @@ shipped is in `CHANGELOG.md`.
 - **My tickets: an opened subtask stands 8 px apart from the next row (2026-10-24).** Each opened subtask's surface
   has --space-s under it, so two opened subtasks never touch; closed rows keep their spacing. Why: the maintainer,
   "there's no spacing between expanded tickets", "Queue it" (dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png).
+- **The tab row is split over the side column on every tab, and My tickets gets a side column too (2026-10-24).**
+  My PRs · My tickets over the cards; Logs, Check for updates, Activity, Sessions and Errors together at the side
+  column's left edge, their normal gap, never spread over its width. My tickets has its own side column, as wide as My
+  PRs': it will show the chosen ticket like Jira (title, attributes, description, then its comments) and the New ticket
+  chat; its design is a mockup in progress (dev/mockups/mytickets-side/). Why: the maintainer, "this layout looks
+  weird", "can't decide without visual example", "C but I have other plans for the side column on tickets, like
+  showing the ticket and the comments could move there, below the ticket with it's attributes, title, description,
+  like in jira" (dev/mockups/tab-row/tab-row-options.png).

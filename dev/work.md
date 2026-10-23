@@ -1265,3 +1265,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   starts. The watchdog takes a Release's usual time from those lines (the suite's time, 25 min with none yet), so a
   check as long as a suite is no longer sent a doctor. Live at the runners' restart; the board reloads by itself.
   Rebased by hand over the new-failures-only release check (1c82c30b): both kept.
+- **A release check never runs the suite again on a commit it just found red** c69857f: The release keeps the last red
+  check (commit, how many tests failed, time) in state/release-red.json. A second release try on the same commit now
+  says "release waits: <sha7> already red at HH:MM, N tests to fix" and skips the suite; a new commit runs the check as
+  before. Live at the runners' restart.

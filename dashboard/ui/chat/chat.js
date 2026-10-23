@@ -8,7 +8,7 @@
 // call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live,
 // noAnswer, seen}, with poll 0. "New" divides what came since you last looked; "↓ new" takes you to the bottom. What you
 // have seen is kept in the chat's folder (POST /api/chat/seen, once the bottom is in view), so a reload, the phone and
-// the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in. quote ({head, words}) and onUnquote: a row quoted above the box (Ask ›, ui/askrow/); a send carries it and drops it.
+// the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in. onEnded: told after End chat was answered ok, so the page can drop the pane. quote ({head, words}) and onUnquote: a row quoted above the box (Ask ›, ui/askrow/); a send carries it and drops it.
 // Phone: the same thread, the box at the bottom. The look: mockups/chat-part2.
 const chatPart = (() => {
   const {html, render, useState, useRef, useEffect, useLayoutEffect, useCallback} = htmPreact;
@@ -19,7 +19,7 @@ const chatPart = (() => {
   const last = list => list.length ? list[list.length - 1].n : 0;
 
   function Chat({id, open, title = "Chat", name = "Session", letter = "S", slot = null, onCard = () => {}, off = "", data,
-                 onClose = null, onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
+                 onClose = null, onEnded = null, onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
                  poll = POLL, read = id => api.get(WHERE, {id}), send = (id, body) => api.post(WHERE + "/send", {id, ...body}),
                  call = (path, body) => api.post(WHERE + path, body), quote = null, onUnquote = () => {}}) {
     const [chatId, setChatId] = useState(id || (data && data.chat.id));
@@ -76,6 +76,7 @@ const chatPart = (() => {
         const answer = await call(path, {id: chatId, ...extra});
         setNote(answer && answer.ok === false && answer.message ? answer.message : "");
         await load();
+        if (path === "/close" && answer && answer.ok && onEnded) onEnded();
       } finally { pressing.current = false; }
     };
     const startAgain = () => busy ? null : sendIt({start: true});

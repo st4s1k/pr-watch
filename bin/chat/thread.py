@@ -67,6 +67,17 @@ def update(state_dir, chat_id, **fields):
         return chat
 
 
+def see(state_dir, chat_id, n):
+    """The chat's seen mark raised to message `n` (never past the last message, never lower), kept in its record;
+    the record, {} for none."""
+    with files.locked(_path(state_dir, chat_id)):
+        chat = get(state_dir, chat_id)
+        if chat:
+            chat["seen"] = max(int(chat.get("seen") or 0), min(n, last_n(state_dir, chat_id)))
+            files.write_json(_path(state_dir, chat_id), chat)
+        return chat
+
+
 def read(state_dir, chat_id, since=0):
     """The messages after number `since`, oldest first."""
     found = []

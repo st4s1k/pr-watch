@@ -7,8 +7,9 @@
 // instead: "You: 2 findings", "Nothing for you now: Waits for Lena."), its count with the merged ones ("1 open · 2 merged"), and has its group before
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
-// are the last group, "No ticket". A ticket with one PR is that PR's card (ui/minecard/), its title, key and chat on it; under a
-// several-PR ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
+// are the last group, "No ticket". A ticket with one PR is that PR's card (ui/minecard/), its title and key on it; every card
+// of a ticket has the Chat button of the ticket's chat in its bar (ui/ticketchat/; a story's subtask card: the story's:
+// `card` takes {key, running} as its third argument). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
 // bin/tickets/groups.py's {key: {key, story, title, url, card, running, version}} (GET /api/tickets/groups), read by
 // ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
 // A ticket whose session runs is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
@@ -62,13 +63,13 @@ const ticketGroups = (() => {
       + ` <span class="state ${first.colour}">${first.word}</span></p>`;
   }
 
-  const sub = (key, xs, tickets, card) => `<div class="tgsub">${link((tickets[key] || {}).url || "#", key)}${
-    (tickets[key] || {}).title ? ` · ${esc(tickets[key].title)}` : ""}</div>` + xs.map(x => card(x)).join("");
+  const sub = (key, xs, tickets, card, chat) => `<div class="tgsub">${link((tickets[key] || {}).url || "#", key)}${
+    (tickets[key] || {}).title ? ` · ${esc(tickets[key].title)}` : ""}</div>` + xs.map(x => card(x, null, chat)).join("");
 
-  function body(g, tickets, card) {
+  function body(g, tickets, card, chat) {
     if (!g.xs.length) return "";                        // its count says "No PR yet"
     const subbed = new Set([...g.subs.values()].flat()), own = g.xs.filter(x => !subbed.has(x));
-    return own.map(x => card(x)).join("") + [...g.subs].map(([key, xs]) => sub(key, xs, tickets, card)).join("");
+    return own.map(x => card(x, null, chat)).join("") + [...g.subs].map(([key, xs]) => sub(key, xs, tickets, card, chat)).join("");
   }
 
   function group(g, tickets, card, local) {
@@ -77,12 +78,12 @@ const ticketGroups = (() => {
       const one = {key: g.key, title: info.title, url: info.url, card: info.card, running: info.running, local};
       return `<section class="tgroup tgone" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}">${card(g.xs[0], one)}</section>`;
     }
-    if (info.running && info.card) return groupCard.html(g, info, {say: sentence(g, info), prs: body(g, tickets, card),
+    const chat = {key: g.key, running: !!info.running};   // the Chat button of its cards: the ticket's (the story's, for a subtask's)
+    if (info.running && info.card) return groupCard.html(g, info, {say: sentence(g, info), prs: body(g, tickets, card, chat),
       count: prs(g.xs.length, merged), jira: link(info.url, g.key), local});   // its session runs: a card (ui/groupcard/)
     const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
     return `<section class="tgroup" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}"><div class="tghead"><div class="tgtitle">${
-      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length, merged)}</span></div>${sentence(g, info)}</div><div class="tgchat" data-chat="${esc(g.key)}"${
-      info.running ? ' data-running="1"' : ""}></div>${body(g, tickets, card)}</section>`;
+      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length, merged)}</span></div>${sentence(g, info)}</div>${body(g, tickets, card, chat)}</section>`;
   }
 
   const noTicket = (g, card) => `<section class="tgroup" id="ticket-none" data-ticket=""><div class="tghead"><div class="tgtitle"><b>No ticket</b><span class="tgcount">${

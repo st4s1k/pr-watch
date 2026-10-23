@@ -1,12 +1,14 @@
 """The chat's addresses on the dashboard (the host's routes point; the top gives the acts, bin/chatstart.py):
     GET  /api/chat?id=&since=   the chat's record, its messages after number `since`, what its session does now
                                 ("live") and "noAnswer" (your last message sat 10 min unanswered)
+                                and "seen" (the last message you have read)
     POST /api/chat/open         {"spec", "args"}: the chat of that use, opened (the one open already when there is one)
     POST /api/chat/send         {"id", "text", "texts": [{"name", "text"}], "files": [{"name", "b64"}], "start"}: your
                                 message; "start": the session starts again and the unsent messages go
     POST /api/chat/stop         {"id"}: its session ends, the chat stays
     POST /api/chat/close        {"id"}: the chat ends, the thread kept
     POST /api/chat/undo         {"id", "n"}: Undo on message n
+    POST /api/chat/seen         {"id", "n"}: you have read up to message n; kept in the chat, it only rises
 A spec no use gave is 400, a chat that is not there 404. A borrowed chat (its spec's Borrow) is never stopped or closed
 from here: 409."""
 import sys
@@ -51,7 +53,8 @@ def table(host, acts):
         running = chat["state"] == "started" and chat.get("session")
         return 200, {"ok": True, "chat": public(chat), "messages": thread.read(state_dir, chat["id"], since),
                      "live": acts.live(state_dir, chat) if running else None,
-                     "noAnswer": session.unanswered(config["state_dir"], chat, host.clock())}
+                     "noAnswer": session.unanswered(config["state_dir"], chat, host.clock()),
+                     "seen": chat.get("seen", 0)}
 
     def opened(request, state_dir):
         name, args = str(request.get("spec") or ""), request.get("args") or {}
@@ -107,5 +110,15 @@ def table(host, acts):
             session.line(state_dir, chat["id"], host.clock(), f"Undone: {said}")
         return (200 if done else 409), {"ok": done, "message": said}
 
+    def seen(request, state_dir):
+        chat, missing = chat_of(request, state_dir)
+        if missing:
+            return missing
+        n = request.get("n")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+            return 400, {"ok": False, "message": 'send {"id", "n"}'}
+        return 200, {"ok": True, "seen": thread.see(state_dir, chat["id"], n)["seen"]}
+
     return {("GET", PATH): read, ("POST", PATH + "/open"): opened, ("POST", PATH + "/send"): sent,
-            ("POST", PATH + "/stop"): stopped, ("POST", PATH + "/close"): closed, ("POST", PATH + "/undo"): undone}
+            ("POST", PATH + "/stop"): stopped, ("POST", PATH + "/close"): closed, ("POST", PATH + "/undo"): undone,
+            ("POST", PATH + "/seen"): seen}

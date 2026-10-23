@@ -46,7 +46,7 @@ or title names.
 A ticket whose PR Watch session runs and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
 card; with a story's PRs, the title line, each subtask's line and its PRs' cards under them, full width, no **PRs** label.
 
-![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows Chat and Plan](my-prs-tickets.png)
+![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows Plan and the buttons](my-prs-tickets.png)
 
 - The title line has the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
   **Waits for you** (amber) while its session works on a message of yours, or **PR Watch works** (blue) only while it
@@ -55,18 +55,22 @@ card; with a story's PRs, the title line, each subtask's line and its PRs' cards
 - With no PR yet, a rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the rail
   goes: on the PR's card **Built** is its first step. A step done is green with *"done"* under it
   (**Plan** says how many criteria its plan has); the current one is amber with *"yours"* or blue with *"working"*.
-- The rows, each name a small heading over its content: **Chat** is the ticket's chat (below); **Plan** lists its
+- The rows, each name a small heading over its content: **Plan** lists its
   criteria with their status (with no PR yet). When Claude Code asks in its own window, **In its window** shows the
   question; answer it there.
-- At the bottom: **Open terminal** (on the Mac) and **Stop**, which asks first. On a one-PR card both are in its **⋯**
-  menu. **Stop** ends the session and keeps its branch, worktree and plan; **Resume** is on My tickets.
+- At the bottom: **Chat** (the ticket's chat, below), **Open terminal** (on the Mac) and **Stop**, which asks first. On a one-PR card
+  **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the session and keeps its branch, worktree and plan; **Resume** is on My tickets.
 - My tickets keeps the switches and the Jira comments; its row says **On My PRs ›**.
 
 ### A ticket's chat
 
-A ticket PR Watch's own session works on has a **Chat** row: under its title line, or the Chat row of its card. Closed, it shows what waits for you
-first, in amber: the session's question, its plan, or a ticket it says is needed. With none of those it shows the last
-thing said. A ticket with no chat and no session has no row. Press the row to open the chat, press it again to fold it.
+A ticket PR Watch's own session works on has a **Chat** button in the bar of its card (and of each PR's card of a
+ticket with several). A blue dot on it means the session wrote something since you last looked, also after a reload or on
+your phone. A ticket with no chat and no session has no button.
+
+Press **Chat** and the chat opens beside the card, in the place of the side column (Review queue, Repos and Recent hide
+while it is open). The card stays where you were. One chat is open at a time; pressing another card's **Chat** switches to
+it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept for next time.
 
 - Ask the session anything about the ticket. It answers in the chat. Nothing you type reaches Jira or GitHub.
 - The chat is the ticket's own session: it never starts one, and nothing in it ends it. There is no **End chat** and no

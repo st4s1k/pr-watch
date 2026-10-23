@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the Automation rows
+
+- **Fixed** Nothing changes for you, only a test. `test_every_stepper_key_is_an_automation_row` failed since v1.235.2
+  because it still counted 17 rows. Settings › Automation lost two rows on purpose (`tickets.in_progress_at_start`
+  and `auto_fix.new_prs`), so the test now counts 16.
+
 ### A ticket's Map opens its own map
 
 - **Added** A ticket's card on My tickets has **Map ›** at its top right, and a subtask's detail has it too. It opens

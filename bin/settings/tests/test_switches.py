@@ -56,7 +56,7 @@ class Flip(unittest.TestCase):
         for action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-auto-push", "set-auto-merge",
                        "set-mine-review", "set-ticket-plan", "set-ticket-build"):
             self.assertIn(switches.SWITCHES[action][0], rows, action)
-        self.assertEqual(len(rows), 17)
+        self.assertEqual(len(rows), 16)
 
 
 if __name__ == "__main__":

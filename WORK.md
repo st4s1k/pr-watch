@@ -92,6 +92,42 @@ the same rule (runner/groom.py).
    DECISIONS: "A card's Map opens "Where it is"…" has its Then (2026-10-22) line already; add the table's file once built. CHANGELOG **Added**.
    Confirmed: the maintainer, 2026-10-22: "by state", "two boxes", "B but adaptive, not hard set", "Map › on Quiet rows: yes"; the Comments-only Quiet state from dev/specs/review-states.md "Settled" 1 ("yes").
    Queued: 2026-10-22 14:32
+3. **The check interval dropdown holds only the value; "between checks" sits beside it.** *(S · polish)*
+   The maintainer, 2026-10-23: the header's picker reads "1m between checks ⌄" inside the button. It becomes `[ 1m ⌄ ]  between checks`: the button holds only the value, and "between checks" is plain text next to it that never changes with the pick.
+   - Where: dashboard/index.html renderPresets() (~945, `words` puts gapText() + CHEVRON in #everyBtn): the button gets the bare value ("1m", "30s", "2h", "manual", the menu's short() form, ui/pickmenu/pickmenu.js:7). Add a plain span after the button in .every (dashboard/ui/shell/shell.js:43), muted text, not clickable.
+   - CSS index.html ~24-34: #everyBtn drops its fixed 180 px for a width that fits the widest value ("manual"), so the words beside it never jump; chevron stays at its right edge.
+   - Manual: the words beside it hide ("manual between checks" reads wrong). The night tint stays on the button.
+   - Hover and aria-label stay as they are ("Checks PRs, 1m between checks; click to change").
+   - The menu's options already read bare values (manual 1m 5m 15m 30m 1h): no change.
+   - The menu-bar panel stays as it is: frozen (specs/panel-combined-accepted.png), its picker joined to Check now.
+   - No plugin holds this setting: the code stays in the dashboard. No page test (DECISIONS: page tests parked). tests/test_docs.py:90 pins "1m between checks" for everyBtn: keep those words in the docs line.
+   - Docs: docs/using/header/README.md:60 ("The **1m between checks** in the header": say the button holds the value, the words sit beside it); re-shoot docs/using/header/header.png with docs/development/make-screenshots.sh. TOUR stops at #everyBtn (ui/tourchapters/tourchapters.js:124, ui/tourmenubar/tourmenubar.js:43) still fit: no change.
+   Overlap: none queued (checked origin/main WORK.md, dev/inbox, dev/queue). Follows "The check interval reads '1m between checks'" (shipped).
+   Confirmed: the maintainer, 2026-10-23: "yes".
+   Queued: 2026-10-23 12:14
+4. **Steampunk's brass line under the header keeps the tabs clear of it, as Ocean's band does.** *(S · polish)*
+   The maintainer, 2026-10-23, v1.245.0, Steampunk: the brass line under the header sits right on the repo tabs ("All team-repo orders trading ..."); they touch it and need room below it.
+   Where: the dashboard's header (dashboard/ui/shell/shell.js header()), Steampunk only.
+   Cause: dashboard/common.css:69 draws the line at the header's bottom edge (`header::after`, `bottom: 0`, no room taken), and the tabs start right at that edge. Ocean, the only other theme with an edge under the header, keeps 16 px under its band (dashboard/ui/shell/shell.css:47, `margin-bottom: 16px`); Steampunk got no such rule.
+   Fix: one rule for both themes: shell.css:47 becomes `:root:is([data-theme="ocean"], [data-theme="steampunk"]) body:not(.panel) header { margin-bottom: var(--space-l); }`, and dashboard/ui/tokens.css:18 adds `--space-l: 16px` to the spacing scale. Ocean stays as it is (the raw 16 px goes into the token); the line itself does not change.
+   Phone width (620 px and under): the same gap, nothing else moves (checked in a shot at 400 px).
+   Picture: before, after and Ocean today, shot 2026-10-23 at 1000 px with the maintainer's ten repo tabs (the tab bar on two rows).
+   No page test (page tests parked); the size guard (tests/test_architecture.py) is not touched, no raw size added.
+   Docs: docs/using/themes/themes.png, the Steampunk slice moves down 16 px: re-shoot with docs/development/make-theme-preview.sh. docs/using/header/ shows the default theme: no change.
+   Overlap: none in WORK.md Bugs or Queue, dev/inbox or dev/queue. dev/inbox/02-interval-value-only.item changes the same header row (the picker), not the line or the tabs: no fold-in.
+   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
+   Queued: 2026-10-23 12:14
+5. **My tickets: a sprint heading has room under it, and Map › sits right after On My PRs ›.** *(S · polish)*
+   The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it; "On My PRs ›" at the left, "Map ›" alone at the far right of the same row).
+   Where: My tickets, an opened ticket card (ui/ticketcard/), a story's Subtasks line (ui/ticketsubs/), a subtask's detail.
+   Cause 1: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.
+   Cause 2: dashboard/ui/ticketcard/ticketcard.css:16 `.tkmap { margin-left: auto }` pushes Map › to the far right; Map › is a button.linkbtn, bolder (550) than the link beside it. A story shows Map › alone on that row (ticketcard.js:70), and On My PRs › in the Subtasks line (ticketsubs.js:62). In a subtask's detail (ticketsubs.js:53) Map › is glued to "PR #201 on My PRs ›".
+   Fix, tokens only: mytickets.css `.band.tickets > .tgroup:not(.fold) { padding-bottom: var(--space-s) }` (8 px, the surface's own side inset; scoped: My PRs' groups share .tgroup). ticketcard.css `.tkhead` gets `gap: var(--space-m)`; `.tkmap` loses `margin-left: auto`, takes `font-weight: inherit`. ticketsubs.css `.s2d .tkonprs + .tkmap { margin-left: var(--space-m) }`. A story: the card's head row only when it has no subtasks; Map › goes in the Subtasks line, "… · On My PRs › · Map ›".
+   Not changed: a My PRs card's Map › stays at the top right of its steps (its own decision).
+   Picture: /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/scratchpad/tkfix/mytickets-map-spacing-before-after.png. Check it on the running app in Dark and GitHub Light; no page test (page tests parked).
+   Docs: docs/using/README.md:46 "**Map ›** at the top right" becomes "next to **On My PRs ›**, in a story's Subtasks line". my-tickets.png needs no new shot (its sample has no Map and no heading). Tour stop "Ticket map." (tourchapters.js:163) keeps working. DECISIONS: one line on the ticket map's decision: Map › sits right after On My PRs ›.
+   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
+   Queued: 2026-10-23 12:14
 
 ## Later (parked, not in the queue)
 

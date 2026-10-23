@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: none
-Next bug: A story's Stages map shows its subtasks' keys in the box's own tone, every key in view, and a done subtask with ✓.
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,15 +43,6 @@ Next bug: A story's Stages map shows its subtasks' keys in the box's own tone, e
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **A story's Stages map shows its subtasks' keys in the box's own tone, every key in view, and a done subtask with ✓.** *(S · bug)*
-   The maintainer, 2026-10-23, v1.253.4: "ticket subtasks stages look weird, the amber ticket numbers under the stage" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/182.png: API-4664's map; the keys API-4820 and API-4819 under Not yours and API-4815 to 4817 under Done are amber, which the legend says means "now, waits"; API-4818, Done since Wed 20:27, is missing under Done: the keys run past the diagram's pane; the list's rows all have the "to go" ring, done ones too).
-   Where: dashboard/ui/statemap/mapdiagram.js (the keys under the boxes) and maplist.js (a story's subtask rows).
-   Fix: the keys take the muted text colour (the box's own tone, never a legend colour); the pane makes room for every key under a box (with "bin/tickets/statemap" or mapdiagram's fit, as the bug "The state map's diagram shows its edge labels whole" did for labels); the list's icon follows the legend: ✓ for a done subtask, ● in the now tone for one that runs or waits, ○ for one not started, faint for not yours.
-   Test: none (page tests parked); the builder checks API-4664's map in a shot.
-   No docs change.
-   Confirmed: the maintainer's report, 2026-10-23; the dev session settled it.
-   Queued: 2026-10-23 23:25
 
 ## Queue (in order)
 

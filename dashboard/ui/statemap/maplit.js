@@ -43,15 +43,22 @@ const mapLit = (() => {
     });
   }
 
-  // a story's picture (the ticket's steps): nothing lit, each box holds its subtasks' keys under it, one to a line, the rest faint
+  // a story's picture (the ticket's steps): nothing lit, each box holds its subtasks' keys under it, one to a line, the rest faint (the keys in the muted tone, the picture made tall enough for all)
   function place(svg, subtasks) {
-    svg.querySelectorAll(".sm-badge, .sm-nowtag").forEach(el => el.remove());
+    svg.querySelectorAll(".sm-badge, .sm-nowtag, .sm-subkey").forEach(el => el.remove());
+    let low = 0;
     svg.querySelectorAll("g.b[data-state]").forEach(g => {
       const keys = subtasks.filter(one => one.state && id("step", one.state) === g.dataset.state).map(one => one.key);
       const {x, y, w, h} = edge(g);
       mark(g, keys.length ? "" : "mb-off");
-      keys.forEach((key, line) => put(g, "sm-nowtag", key, x + w / 2, y + h + 14 + 13 * line, "middle"));
+      keys.forEach((key, line) => {
+        const at = y + h + 14 + 13 * line;
+        put(g, "sm-subkey", key, x + w / 2, at, "middle");
+        low = Math.max(low, at + 4);
+      });
     });
+    const view = svg.viewBox.baseVal;                   // room for every key under the lowest box
+    if (view && low > view.y + view.height) view.height = low - view.y;
     arrows(svg, new Set(), new Set());
   }
 

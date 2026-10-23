@@ -27,8 +27,11 @@ const mapTicket = (() => {
       <${mapDiagram.Diagram} map=${map} part="step" tone=${tone} view=${view} onBox=${name => reveal(list, name)}/></div>`;
   };
 
-  const Subtask = ({one, view, onOpen}) => html`<button type="button" class="sm-row" onClick=${() => onOpen(stateMap.ticketKey(one.key))}><span
-    class="sm-ring" aria-hidden="true"></span><span class="sm-name">${one.key} · ${one.title}</span><span class="sm-t" aria-hidden="true">›</span><span
+  const subMark = one => one.state === "done" ? html`<span class="sm-mark" aria-hidden="true">✓</span>`   // the legend's: done, now, to go
+    : html`<span class=${one.state ? "sm-dot waits" : "sm-ring"} aria-hidden="true"></span>`;
+
+  const Subtask = ({one, view, onOpen}) => html`<button type="button" class="sm-row" onClick=${() => onOpen(stateMap.ticketKey(one.key))}>${
+    subMark(one)}<span class="sm-name">${one.key} · ${one.title}</span><span class="sm-t" aria-hidden="true">›</span><span
     class="sm-words">${one.since ? `${one.label} since ${view.when(one.since)}` : one.label}</span></button>`;
 
   const Story = ({map, view, onOpen}) => {
@@ -66,6 +69,7 @@ const mapTicket = (() => {
     "a ticket at Building": {map: ticket(), view: {when: () => "08:00"}},
     "a story with three subtasks": {map: {ok: true, story: "API-212", title: "Payouts for voided bets", subtasks: [
       sub("API-213", "Find the voided bets", "plan", "Planning", 7), sub("API-214", "Send the money back", "build", "Building", 8),
-      sub("API-215", "Tell the customer", "pr", "PR open", 9), sub("API-216", "Answer the bank", null, "not started", 0)]}, view: {when: () => "09:12"}},
+      sub("API-215", "Tell the customer", "pr", "PR open", 9), sub("API-216", "Answer the bank", null, "not started", 0),
+      sub("API-217", "Log the refund", "done", "Done", 6)]}, view: {when: () => "09:12"}},
   }}), {Panel});
 })();

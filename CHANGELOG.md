@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed five failing tests of Start in my session
+
+- **Fixed** Nothing changes for you, only tests. Five `test_ticketmine.Open` tests failed since v1.236.4 with a `TypeError`. The test's stand-in for `background.pane_path` took one argument, but the code now passes the state folder too. The stand-in takes it.
+
 ### Fixed a failing test of the Automation rows
 
 - **Fixed** Nothing changes for you, only a test. `test_every_stepper_key_is_an_automation_row` failed since v1.235.2

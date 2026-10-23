@@ -48,7 +48,7 @@ class Open(unittest.TestCase):
         stands = ((tmux, "run", self.answer), (tools, "find", lambda name: f"/bin/{name}"),
                   (tmux, "alive", lambda name: name in self.running),
                   (tmux, "server_of", lambda name: "pr-watch" if self.calls else None),   # its window, once made
-                  (background, "pane_path", lambda claude: "/bin"), (tmux, "dead", lambda name: self.how),
+                  (background, "pane_path", lambda claude, state_dir="": "/bin"), (tmux, "dead", lambda name: self.how),
                   (tmux, "kill", self.killed.append))
         for module, name, fake in stands:
             patched = mock.patch.object(module, name, fake)

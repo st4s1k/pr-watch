@@ -41,9 +41,6 @@
   .tgrow > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 600; color: var(--muted); }
   .tgrow > div { min-width: 0; }
   .tgprs-in { margin: 12px calc(22px - var(--pad)); }   /* the cards' own side padding lines their text up with the rows' */
-  :is(.tgcard, .minecard) .tgchat { padding: 0; }
-  :is(.tgcard, .minecard) .tgchat-k { display: none; }
-  :is(.tgcard, .minecard) .tgchat-row { padding: 0 0 4px; }
   .tgbot { display: flex; align-items: center; gap: 22px; margin: 2px 22px 0; }
   .tgbot button.small { padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--size-heading); font-weight: 400; color: var(--blue); }   /* quiet links */
   .tgbot button.small:hover { text-decoration: underline; background: none; }

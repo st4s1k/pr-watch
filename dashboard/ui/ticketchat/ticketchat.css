@@ -1,19 +1,16 @@
-/* The Ticket chat in a ticket's group on My PRs (ui/ticketchat/ticketchat.js): one flat row under the title line, the chat
-   part (ui/chat/) under it once opened. The row's amber is the page's: --amber mixed with the text, as the groups' own
-   "Yours to answer." Loads with My tickets' part. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
-   before Safari 16.5 */
+/* The Ticket chat's Chat button in a card's bar (ui/ticketchat/ticketchat.js; the card bar's plain blue links, ui/cardbar/):
+   an icon and the word, a blue wash while its chat is open, a blue dot while the session wrote since you looked. The chat
+   itself opens in the side pane (ui/sidechat/). Loads with My tickets' part. Flat selectors: the app's lowest macOS (13.0)
+   has no CSS nesting before Safari 16.5 */
 @layer components {
-  .tgchat:empty { display: none; }
-  .tgchat { padding: 0 var(--pad) 4px; }
   .ticketchat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
-  .tgchat-row { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 0; border: 0; background: none;
-    font: inherit; font-size: var(--size-body); color: var(--muted); text-align: left; }
-  .tgchat-row:hover .tgchat-go { color: var(--text); }
-  .tgchat-k { font-weight: 650; color: var(--title); white-space: nowrap; }
-  .tgchat-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tgchat-line.waits { color: color-mix(in srgb, var(--amber) 62%, var(--text)); font-weight: 600; }
-  .tgchat-go { flex: none; color: var(--muted); }
-  .tgchat-in.open { margin-bottom: 6px; }
-  .tgchat-in .cht { margin-top: 2px; }
-  .tgchat-note { margin: 6px 0 0; font-size: var(--size-small); color: var(--red); }
+  :is(.cardbar .acts, .tgbot) .cbchat { display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--space-s); border: 0;
+    border-radius: var(--radius-s); background: none; font-weight: 400; color: var(--blue); }
+  :is(.cardbar .acts, .tgbot) .cbchat[hidden] { display: none; }
+  .cbchat svg { width: 14px; height: 14px; }
+  .cbchat[aria-pressed="true"] { background: color-mix(in srgb, var(--blue) 16%, transparent); }
+  .cbchat-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+  .cbchat.unread .cbchat-dot { display: inline-block; }
+  .cbchat-note { margin: 6px 0 0; font-size: var(--size-small); color: var(--red); }
+  @media (max-width: 620px) { .cbchat-w { display: none; } }
 }

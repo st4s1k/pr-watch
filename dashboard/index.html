@@ -687,6 +687,7 @@ function parseHash() {                                  // #api, #api/209 (a car
 if (PANEL) tab = "all";
 function chooseTab(name, address = true) {             // address false: the tour gives your tab back (ui/tourtab/)
   tab = name; recentPage = 1;
+  if (name !== MINE_TAB && typeof sideChat !== "undefined") sideChat.close();   // a ticket's chat belongs to My PRs (ui/sidechat/)
   if (cardWanted && cardWanted.name !== name) cardWanted = null;   // a card asked for on another tab: you went elsewhere
   try { localStorage.setItem("prwatch.tab", name); } catch (e) { /* storage off: the tab still works */ }
   if (address) history.replaceState(null, "", name === "all" ? location.pathname + location.search
@@ -1229,7 +1230,7 @@ function renderMine() {
   inPlace.put($("prs"), `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
     + rebaseUi.summary() + `<p class="bandnote"><span class="counts">${parts.join(" · ")}</span>${parts.length ? " · p" : "P"}${writes ? "rivate reviews" : "rivate, nothing goes to GitHub"}</p>`
     + '<div data-mineflow></div>'   // the header's look and the flow: ui/mineflow/
-    + (ticketTab.mineCards(shown, (x, t) => mineCard.html(x.pr, x.s, t)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
+    + (ticketTab.mineCards(shown, (x, t, story) => mineCard.html(x.pr, x.s, t, story)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
     + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>");   // your merged ones last, their own list
   mineRowUi.bind(document, (key, open) => {             // a row opens or folds its card (ui/minerow/)
     const pr = prs.find(p => `${p.repo}#${p.number}` === key);

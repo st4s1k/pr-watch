@@ -1,7 +1,8 @@
 """The Ticket chat's address on the dashboard (the host's routes point):
-    GET /api/ticketchat?keys=A-1,B-2   {"ok", "chats": {key: {"id", "on", "line", "waits"}}} for each key with an open
-                                       Ticket chat: its id, whether its session runs, the closed row's line and whether it
-                                       waits for you (summary.py). Opens nothing."""
+    GET /api/ticketchat?keys=A-1,B-2   {"ok", "chats": {key: {"id", "on", "line", "waits", "unread"}}} for each key with
+                                       an open Ticket chat: its id, whether its session runs, the line, whether it waits
+                                       for you and whether it said something new since you last looked (summary.py).
+                                       Opens nothing."""
 import sys
 from typing import Any, Dict, Mapping
 
@@ -21,7 +22,9 @@ def table(host: Any) -> Dict[tuple, Any]:
         for one in chat.chats(state_dir):
             key = one["args"].get("key")
             if one["spec"] == spec.NAME and one["state"] != "ended" and key in wanted:
-                line, waits = summary.line_of(chat.read(state_dir, one["id"]))
-                found[key] = {"id": one["id"], "on": one["state"] == "started", "line": line, "waits": waits}
+                messages = chat.read(state_dir, one["id"])
+                line, waits = summary.line_of(messages)
+                found[key] = {"id": one["id"], "on": one["state"] == "started", "line": line, "waits": waits,
+                              "unread": summary.unread(messages, int(one.get("seen") or 0))}
         return 200, {"ok": True, "chats": found}
     return {("GET", PATH): chats}

@@ -6,7 +6,9 @@
 // onCard(message, label): a press on a button of its own cards; off: why the box is off, text or chat => text ("" for
 // on: Send and the field are disabled, the text its placeholder); a borrowed chat (its session is the ticket's) has no End chat and no Stop; onTerm(id): Open terminal (the Mac only); read(id), send(id, body) and
 // call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live,
-// noAnswer, seen}, with poll 0. "New" divides what came while you were not at the bottom; "↓ new" takes you there.
+// noAnswer, seen}, with poll 0. "New" divides what came since you last looked; "↓ new" takes you to the bottom. What you
+// have seen is kept in the chat's folder (POST /api/chat/seen, once the bottom is in view), so a reload, the phone and
+// the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in.
 // Phone: the same thread, the box at the bottom. The look: mockups/chat-part2.
 const chatPart = (() => {
   const {html, render, useState, useRef, useEffect, useLayoutEffect, useCallback} = htmPreact;
@@ -17,21 +19,28 @@ const chatPart = (() => {
   const last = list => list.length ? list[list.length - 1].n : 0;
 
   function Chat({id, open, title = "Chat", name = "Session", letter = "S", slot = null, onCard = () => {}, off = "", data,
-                 onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
+                 onClose = null, onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
                  poll = POLL, read = id => api.get(WHERE, {id}), send = (id, body) => api.post(WHERE + "/send", {id, ...body}),
                  call = (path, body) => api.post(WHERE + path, body)}) {
     const [chatId, setChatId] = useState(id || (data && data.chat.id));
     const [state, setState] = useState(data || {chat: null, messages: [], live: null, noAnswer: false});
     const [seen, setSeen] = useState(data && data.seen != null ? data.seen : null);
+    const [since, setSince] = useState(null);             // what the server said you had seen when the chat opened: the "New" stays until you send
     const [busy, setBusy] = useState(false), [away, setAway] = useState(false), [note, setNote] = useState("");
-    const list = useRef(null), boxRef = useRef(null), atEnd = useRef(true);
+    const list = useRef(null), boxRef = useRef(null), atEnd = useRef(true), told = useRef(0);
     const {chat, messages} = state;
+    const mark = n => {                                 // the server keeps what you have seen; a test or the gallery (poll 0) none
+      if (!poll || !chatId || n <= told.current) return;
+      told.current = n; call("/seen", {id: chatId, n}).catch(() => {});
+    };
     const load = useCallback(async () => {
       if (!chatId) return;
       const found = await read(chatId);
       if (!found.ok) return;
       setState(found);
-      setSeen(old => old == null || atEnd.current ? last(found.messages) : old);   // first read, or you are at the bottom
+      setSince(old => old != null || found.seen == null || found.seen >= last(found.messages) ? old : found.seen);
+      setSeen(old => old == null ? (found.seen != null ? found.seen : last(found.messages)) : atEnd.current ? last(found.messages) : old);
+      if (atEnd.current) mark(last(found.messages));
     }, [chatId]);
     useEffect(() => {                                   // opens a chat from its spec, once
       if (chatId || !open) return;
@@ -48,7 +57,7 @@ const chatPart = (() => {
     }, [last(messages)]);
     const scrolled = () => {
       const el = list.current; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
-      if (atEnd.current) { setAway(false); setSeen(last(messages)); }
+      if (atEnd.current) { setAway(false); setSeen(last(messages)); mark(last(messages)); }
     };
     const down = () => { list.current.scrollTop = list.current.scrollHeight; };
     const sendIt = async body => {
@@ -56,7 +65,7 @@ const chatPart = (() => {
       try {
         const sent = await send(chatId, body);
         if (!sent.ok) return false;
-        atEnd.current = true; await load(); return true;
+        atEnd.current = true; setSince(-1); await load(); return true;
       } finally { setBusy(false); }
     };
     const pressing = useRef(false);
@@ -70,12 +79,14 @@ const chatPart = (() => {
       } finally { pressing.current = false; }
     };
     const startAgain = () => busy ? null : sendIt({start: true});
-    const ended = chat && chat.state === "ended", fresh = seen != null && seen > 0
-      ? messages.find(m => m.n > seen && m.who !== "you") : null;
+    const divider = since != null && since >= 0 ? since : seen;   // the divider: since the chat opened, else since you scrolled away
+    const ended = chat && chat.state === "ended", fresh = divider != null && divider > 0
+      ? messages.find(m => m.n > divider && m.who !== "you") : null;
     const tail = messages[messages.length - 1];
     return html`<section class="cht" aria-label=${title}>
       <div class="cht-head"><div class="cht-av ses" aria-hidden="true">${letter}</div><b>${title}</b><span class="g"></span>
-        ${chat && !ended && !chat.borrowed ? html`<button class="cht-link muted" onClick=${act("/close")}>End chat</button>` : ""}</div>
+        ${chat && !ended && !chat.borrowed ? html`<button class="cht-link muted" onClick=${act("/close")}>End chat</button>` : ""}
+        ${onClose ? html`<button class="cht-link muted" aria-label="Close the chat" onClick=${onClose}>×</button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
         ${messages.map(m => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
           key=${m.n} m=${m} last=${tail === m} chat=${chat || {}} name=${name} letter=${letter} live=${state.live}

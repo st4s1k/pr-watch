@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A My PRs card is calmer, part 2: the side chat
+
+- **Changed** A ticket's chat no longer sits inside its card. A **Chat** button in the card's bar opens it beside the card, in the side column's place. **×**, **Esc** or **Chat** again closes it.
+- **Added** A blue dot on **Chat** says the session wrote since you last looked. The mark is kept with the chat, so it holds after a reload and on your phone.
+- **Added** On a phone the chat opens as a sheet over the lower half, with the card just above it.
+
 ### Fixed a failing test of the states list's log path
 
 - **Fixed** Nothing changes for you, only a test. `test_states_json_lists_every_table_with_limits_expects_and_the_logs_path` failed since v1.245.0 because it expected the log in a `state_dir` from the config. The state folder is now the config file's folder, and the test expects that.

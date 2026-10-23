@@ -5,8 +5,8 @@
 // the count of its PRs and "fully automatic", the state sentence and whose move it is, then the Read-Plan-Build-Test-PR
 // rail (each step's words under its dot; only with no PR yet), then its rows, each name a small heading over the content:
 // In its window (Claude Code's question, answered there), the PRs' cards (a story's, under its subtask lines, no label),
-// Chat (the placeholder ui/ticketchat/ fills), Plan (its criteria; with no PR yet), and the buttons: Open terminal (on
-// the Mac, while it runs) and Stop. Stop is the page's to send, after it asks: bind() hands it the ticket's key. The key's
+// Plan (its criteria; with no PR yet), and the buttons: Chat (the placeholder ui/ticketchat/ fills; it opens the chat
+// beside the card, ui/sidechat/), Open terminal (on the Mac, while it runs) and Stop. Stop is the page's to send, after it asks: bind() hands it the ticket's key. The key's
 // link opens Jira, there is no other. The page's esc and ask.
 const groupCard = (() => {
   const rail = steps => !steps || !steps.length ? "" : `<ol class="tgrail">${steps.map(s =>
@@ -27,7 +27,8 @@ const groupCard = (() => {
   const stop = (key, cls) => `<button class="${cls}" data-tgstop="${esc(key)}" title="Ends the ticket's session; its branch and plan stay">Stop</button>`;
   const asked = c => `${esc(c.dialog.text)} <span class="tgdim">Answer it in its window.</span>`;
 
-  const buttons = (c, key, local) => `<div class="tgbot">${local && c.term ? terminal(key, "small") : ""}${c.stop ? stop(key, "small tgstop") : ""}</div>`;
+  const chat = (key, running) => `<button class="linkbtn cbchat" data-chatkey="${esc(key)}"${running ? ' data-running="1"' : ""} hidden></button>`;
+  const buttons = (c, key, local) => `<div class="tgbot">${chat(key, true)}${local && c.term ? terminal(key, "small") : ""}${c.stop ? stop(key, "small tgstop") : ""}</div>`;
 
   // g: the group ({key, xs}); info: its ticket's group (bin/tickets/groups.py); p: {say: the state sentence, prs: the
   // PRs' cards, count: "2 PRs", jira: its link, local: the page runs on the Mac}. With PRs (a story) its subtask lines
@@ -39,7 +40,7 @@ const groupCard = (() => {
     return `<section class="tgroup tgcard" id="ticket-${esc(key)}" data-ticket="${esc(key)}"><div class="tghead"><div class="tgtitle">${title}${p.jira}${
       c.word ? `<span class="tgword ${esc(c.tone || "")}">${esc(c.word)}</span>` : ""}</div><div class="tgmeta">${meta}</div>${p.say}</div>${prs ? "" : rail(c.steps)}${
       c.dialog ? row("In its window", asked(c)) : ""}${
-      prs ? `<div class="tgprs-in">${p.prs}</div>` : ""}${row("Chat", `<div class="tgchat" data-chat="${esc(key)}" data-running="1"></div>`)}${
+      prs ? `<div class="tgprs-in">${p.prs}</div>` : ""}${
       prs ? "" : plan(c)}${buttons(c, key, p.local)}</section>`;
   }
 
@@ -53,5 +54,5 @@ const groupCard = (() => {
     };
   });
 
-  return {html, bind, terminal, stop, asked};
+  return {html, bind, terminal, stop, asked, chat};
 })();

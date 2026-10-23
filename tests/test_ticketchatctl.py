@@ -223,6 +223,18 @@ class Ticket(unittest.TestCase):
         plan = self.thread(found["id"], "plan")[0]
         self.assertEqual((plan["fields"]["key"], plan["fields"]["build"]), ("ABC-9", "ABC-1"))
 
+    def test_the_summary_says_unread_until_the_chat_is_seen(self):
+        routes = api.routes(self.kit)
+        unread = lambda: routes["GET", "/api/ticketchat"]({"keys": [KEY]}, self.state)[1]["chats"][KEY]["unread"]  # noqa: E731
+        found = self.open()
+        self.ctl("step", KEY, "plan")
+        self.ctl("ask", KEY, QUESTION)
+        self.assertTrue(unread())
+        chat.see(self.state, found["id"], chat.last_n(self.state, found["id"]))
+        self.assertFalse(unread())
+        self.send(found["id"], "Both")
+        self.assertFalse(unread(), "a message of yours is not new to you")
+
     def test_summary_lists_only_open_chats(self):
         routes = api.routes(self.kit)
         get = lambda keys: routes["GET", "/api/ticketchat"]({"keys": [keys]}, self.state)  # noqa: E731
@@ -234,7 +246,8 @@ class Ticket(unittest.TestCase):
         other = chat.open_chat(self.kit, self.kit.config(), api.NAME, {"key": "ABC-9"}, self.acts)
         status, answer = get(f"{KEY},ABC-9,ABC-10")
         self.assertEqual(status, 200)
-        self.assertEqual(answer["chats"][KEY], {"id": found["id"], "on": True, "line": QUESTION, "waits": True})
+        self.assertEqual(answer["chats"][KEY], {"id": found["id"], "on": True, "line": QUESTION, "waits": True,
+                                                "unread": True})
         self.assertEqual((answer["chats"]["ABC-9"]["id"], answer["chats"]["ABC-9"]["on"]), (other["id"], False),
                          "its session is not there")
         self.assertNotIn("ABC-10", answer["chats"])

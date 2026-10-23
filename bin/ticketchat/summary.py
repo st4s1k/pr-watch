@@ -22,3 +22,8 @@ def line_of(messages: Sequence[Mapping[str, Any]]) -> Tuple[str, bool]:
             return said(message), True
     shown = [one for one in messages if one["kind"] not in QUIET]
     return (said(shown[-1]), False) if shown else ("", False)
+
+
+def unread(messages: Sequence[Mapping[str, Any]], seen: int) -> bool:
+    """Whether the session said something (no status or working line) after message number `seen`."""
+    return any(one["who"] == "session" and one["kind"] not in QUIET and one["n"] > seen for one in messages)

@@ -25,12 +25,12 @@ with My tickets' parts (`dashboard/pages.py`, `LATER`) until another use needs t
 | `check` | after each check: a chat held for usage tries its start again; one whose window ended, or idle 30 min, ends (its thread kept) |
 
 The addresses (`routes(host, acts)`, `addresses.py`; the dashboard adds them, `dashboard/chatroutes.py`): `GET /api/chat`,
-`POST /api/chat/open`, `send`, `stop`, `close`, `undo`. The session's command: `pr-watch-ctl.sh chat <id> <kind>
+`POST /api/chat/open`, `send`, `stop`, `close`, `undo`, `seen` (`{"id", "n"}`: you have read up to message `n`; kept as `seen` in the chat's record, it only rises and never passes the last message; `GET /api/chat` gives it back as `seen`). The session's command: `pr-watch-ctl.sh chat <id> <kind>
 "<text>" [--file <path>] [--old <a> --new <b> --undo <token>] [--source <label>=<link>]...` (`ctl.py`, run on the app's
 host by `bin/chatctl.py`): a kind that is not a tool of that chat's spec is refused with exit 2, and a Claude Code
 session (its `CLAUDE_CODE_SESSION_ID`) posts only to its own chat.
 
-`api.py` also gives `Spec`, `Borrow`, `refresh`, `add_spec`, `spec_of`, `tools_of`, `ctl_words_of`, `open_chat`, `send`, `close`, `undo`,
+`api.py` also gives `Spec`, `Borrow`, `refresh`, `add_spec`, `spec_of`, `tools_of`, `ctl_words_of`, `open_chat`, `send`, `close`, `undo`, `see`,
 `run_ctl`, and `post(host, chat_id, kind, text, who="session", **fields)`: a message in the thread for a use's own command
 (its ctl words), as the session or as the app. A spec's `clean(text)` -> `(text, what it cut)` runs on every text of yours, and on each attached file that reads as
 UTF-8 text, before the thread or the session has it (a picture stays as it is); one status line says what was cut ("Cut from what the session reads: …").

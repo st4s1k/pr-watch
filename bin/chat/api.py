@@ -12,7 +12,8 @@ Spec, Borrow, add_spec, spec_of, tools_of, SPECS = (spec.Spec, spec.Borrow, spec
                                                   spec.SPECS)
 ctl_words_of, BASE_TOOLS, CTL_WORD = spec.ctl_words_of, spec.BASE_TOOLS, spec.CTL_WORD
 Refused, IDLE, NO_ANSWER, refresh = session.Refused, session.IDLE, session.NO_ANSWER, session.refresh
-chats, get, read, last_n, attach = thread.chats, thread.get, thread.read, thread.last_n, thread.attach
+chats, get, read, last_n, attach, see = (thread.chats, thread.get, thread.read, thread.last_n, thread.attach,
+                                         thread.see)
 run_ctl, owns = ctl.main, ctl.owns                                     # pr-watch-ctl.sh chat, on the host (bin/chatctl.py)
 
 

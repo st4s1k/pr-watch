@@ -1,6 +1,6 @@
 # ticketchat
 
-A ticket's group on My PRs has a chat with the ticket's own PR Watch session. The chat is the chat part (`bin/chat/`) with
+A ticket has a chat (a Chat button in its card's bar) with the ticket's own PR Watch session. The chat is the chat part (`bin/chat/`) with
 this feature's spec; it has no session of its own: it borrows the ticket's (`Spec.borrow`), so opening it starts nothing
 and nothing in it ends the session. The page side is `dashboard/ui/ticketchat/`.
 
@@ -26,9 +26,10 @@ needed); `unask` and the build's start show as lines.
 
 `api.py` gives `make_spec(host, acts_of)`, `show(host, acts, state_dir, key, kind, text, who="session", **fields)` (a message in
 the chat of the key's story; never raises: a failure goes to Errors, source Chat), `plan_text(state_dir, key)`, `routes(host)` and
-`line_of(messages)`. The address: `GET /api/ticketchat?keys=A-1,B-2` -> `{"chats": {key: {id, on, line, waits}}}` for each key with an
+`line_of(messages)`. The address: `GET /api/ticketchat?keys=A-1,B-2` -> `{"chats": {key: {id, on, line, waits, unread}}}` for each key with an
 open Ticket chat; it opens nothing. A closed row's line (`summary.py`): the newest ask, plan or ticket-needed with nothing of
-yours after it (waits), else the last message that is no status or working line, cut at 120 characters.
+yours after it (waits), else the last message that is no status or working line, cut at 120 characters. `unread`
+(`summary.unread`): the session said something, other than a status or working line, after the chat's `seen` mark (the blue dot on the Chat button).
 
 ## The files it owns
 

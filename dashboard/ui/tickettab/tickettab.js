@@ -19,16 +19,12 @@
 // it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Steps" once.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
-  let code = null, answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
+  let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
   let tickets = null, groupsAt = 0, groupsFor = "", reading = false;   // My PRs' groups: the read, when, for which keys
   let wanted = null;                                    // the key whose map the address asks for, until it is opened
   let landing = null, lit = null;                       // the key a jump asks to land on, until it is shown; {key, until}: the one lit now
 
-  const load = () => code || (code = api.get("/api/later", {name: "mytickets"}).then(({css, js}) => {
-    if (!js) throw new Error("no part");
-    const style = document.createElement("style"); style.textContent = css; document.head.append(style);
-    const script = document.createElement("script"); script.textContent = js; document.head.append(script);
-  }).catch(failure => { code = null; throw failure; }));
+  const load = () => later("mytickets");
 
   function draw() {
     if (!box || !box.isConnected) return;

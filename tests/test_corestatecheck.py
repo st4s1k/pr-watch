@@ -10,7 +10,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import statecheck  # noqa: E402
+from core import statecheck, statedraw  # noqa: E402
 from core.statedraw import Box, Group, Layout  # noqa: E402
 from core.statemachine import Row, Table  # noqa: E402
 
@@ -81,6 +81,24 @@ class Faults(unittest.TestCase):
     def test_a_group_arrow_whose_moves_have_different_words_is_named(self):
         table = Table("t", [Row(("a",), "c", words="one"), Row(("b",), "c", words="two")], {})
         self.named(Layout(BOXES, GROUPS), "have different words", table)
+
+    def test_a_group_s_start_dot_takes_every_member_s_start(self):
+        table = Table("t", [Row((None,), "a"), Row((None,), "b"), Row(("a",), "c"), Row(("b",), "c")],
+                      {"a": ("the app", "app"), "b": ("you", "you"), "c": ("a session", "session")})
+        layout = Layout(BOXES, GROUPS, starts={"AB": (20, 68)})
+        self.assertEqual(self.faults(layout, table), [])
+        arrows = statedraw.arrows("t", table, layout)
+        self.assertIn(("AB",), [(arrow.ends[1],) for arrow in arrows if arrow.ends[0] is None])
+        self.assertEqual(len([arrow for arrow in arrows if arrow.ends[0] is None]), 1)
+
+    def test_a_group_with_out_false_keeps_each_member_s_move_out(self):
+        table = Table("t", [Row(("a",), "c", words="go"), Row(("b",), "c", words="go")],
+                      {"a": ("the app", "app"), "b": ("you", "you"), "c": ("a session", "session")})
+        group = {"AB": Group("AB", 90, 30, 360, 80, ("a", "b"), out=False)}
+        ends = lambda groups: sorted((str(arrow.ends[0]), arrow.ends[1]) for arrow in  # noqa: E731
+                                     statedraw.arrows("t", table, Layout(BOXES, groups)))
+        self.assertEqual(ends(GROUPS), [("AB", "c")])
+        self.assertEqual(ends(group), [("a", "c"), ("b", "c")])
 
 
 if __name__ == "__main__":

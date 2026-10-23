@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files, log  # noqa: E402
@@ -191,6 +191,32 @@ def way(table: Table, frm: Optional[str], to: str, avoid: tuple = ()) -> list:
 def label(table: Table, state: str) -> str:
     """The name a state's box shows."""
     return table.labels.get(state) or state[:1].upper() + state[1:]
+
+
+def kind(table: Table, state: str) -> str:
+    """The owner kind of a state ("session", "app", "you", ...), "" for none."""
+    return (table.owners.get(state) or ("", ""))[1]
+
+
+def rows(entries: List[Tuple[Table, Dict[str, Any]]], now: Optional[Tuple[str, str]]) -> List[Dict[str, Any]]:
+    """The state map's done list from kept entries ([(table, {"moves": [...]})]): one row per state the moves reached,
+    in the order first reached, by time, {"table", "state", "label", "kind", "first", "last", "count", "by", "why"};
+    the one `now` ((table name, state)) is not done."""
+    found = sorted(((one["at"], table, one) for table, entry in entries for one in entry.get("moves") or []),
+                   key=lambda item: item[0])
+    done: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for at, table, one in found:
+        row = done.setdefault((table.name, one["to"]), {"table": table.name, "state": one["to"],
+                                                         "label": label(table, one["to"]),
+                                                         "kind": kind(table, one["to"]), "first": at, "count": 0})
+        row.update(last=at, count=row["count"] + 1, by=one["by"], why=one["why"])
+    return [row for key, row in done.items() if key != now]
+
+
+def taken(entries: List[Tuple[Table, Dict[str, Any]]]) -> List[str]:
+    """The moves the entries made, "<table>:<from>><to>", as an arrow of the picture names them."""
+    return sorted({f"{table.name}:{one['from'] or ''}>{one['to']}" for table, entry in entries
+                   for one in entry.get("moves") or []})
 
 
 def as_json(table: Table) -> dict:

@@ -4070,6 +4070,8 @@ class Components(ReadOnly):
         only and fits its pane without scrolling; Esc and a click beside it close it, the focus back on Map ›."""
         page = self.dashboard(width=1440, height=900)
         page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("later('mapstates').then(() => { window.statesIn = true; }); 0")   # the gallery's fixtures: not in the page itself
+        page.wait("window.statesIn")
         page.js("""load = async () => {}; window.real = api.get;
           api.get = (path, params) => path === '/api/map' ? Promise.resolve(mapRows.states['waits for GitHub'].map) : real(path, params);
           const one = state.myPrs[0];

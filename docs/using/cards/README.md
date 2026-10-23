@@ -87,6 +87,25 @@ On a phone the owner line moves under the title text as well.
   ring waits.
 - Under that sentence, its facts in plain words (below). At the right, how long ago it last moved ("48 min").
 
+## Where it is
+
+![A teammate's PR you review: Where it is, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
+
+- **Map ›** is in an opened card's row of links, after **What it did ›**, and on each one-line row in Quiet, after its
+  state. It opens **Where it is**, the same popup as on [My PRs](../my-prs/README.md#where-it-is). The address
+  `#api/209/map` opens it too.
+- The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
+  author merges · 1 to go"*.
+- **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
+  grey line under it: when, full or recheck, and how it ended (*"nothing new"*, *"2 findings"*). A round from before
+  PR Watch kept results says *"outcome not kept"*. **Now** is amber while it waits and blue while a review runs.
+  **To go** is the way to merged. Tap a row for its when, who and why.
+- The diagram draws only this review's states. **Queued** (the app starts it) and **Your turn** (you start it) are two
+  boxes in one frame, **Waits for a review**. A Comments-only review with nothing open sits in Quiet, in its own box.
+- Now is always the card's band. The history is read from the logs and GitHub's reviews, nothing new is kept; a PR
+  that PR Watch met late shows *"Kept from Oct 22"*.
+- On a phone the list stands alone; **The diagram** opens under it.
+
 ## A merged PR
 
 A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),

@@ -1,13 +1,13 @@
 // ---------- "Where it is": the diagram beside the list (ui/statemap/, specs/state-map.md "The picture") ----------
 // Diagram draws one part of the picture, the PR's by default (GET /api/map/diagram?part=pr, read once: its class rules scoped
 // under .smap svg, and the picture without a style), lights this PR's way through it (ui/statemap/maplit.js), or a ticket's
-// steps ("step") with a story's subtasks on the boxes they are in. It is scaled to
+// steps ("step") with a story's subtasks on the boxes they are in, or a reviewed PR's ("review"). It is scaled to
 // its pane, never cropped or scrolled. Hover a box: the legend line says its when, by and why; a click picks its row in the
 // list. Under 560 px the picture sits in "› The diagram", a fold whose frame scrolls sideways, never the page.
 const mapDiagram = (() => {
   const {html, useState, useEffect, useRef} = htmPreact;
   const asked = {};                                     // each part's picture, read once
-  const picture = part => asked[part] || (asked[part] = api.get("/api/map/diagram", {part}).then(a => a.ok ? `<style>@layer components { ${a.css} }</style>${a.svg}` : "").catch(() => { delete asked[part]; return ""; }));
+  const picture = part => asked[part] || (asked[part] = api.get(part === "review" ? "/api/map/review/diagram" : "/api/map/diagram", {part}).then(a => a.ok ? `<style>@layer components { ${a.css} }</style>${a.svg}` : "").catch(() => { delete asked[part]; return ""; }));
 
   const Legend = ({tip}) => html`<div class="sm-legend"><span><b class="sm-lok">✓</b> done</span><span><i class="sm-ldot waits"></i> now, waits</span>
     <span><i class="sm-ldot run"></i> now, running</span><span><i class="sm-lring"></i> to go</span><span>faint: not on its way</span>

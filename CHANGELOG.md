@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's PR you review has a map: Map › shows where it is
+
+- **Added** **Map ›** on an opened card in the review bands, and on each one-line row in Quiet, opens **Where it is**
+  for a teammate's PR. It lists each state the review went through once, with its count and its rounds. It also
+  shows where the PR is now and the way to merged.
+- **Added** The map's diagram draws only the review's own states. **Queued** and **Your turn** are two boxes in one
+  frame, **Waits for a review**. A Comments-only review with nothing open has its own box in Quiet.
+- **Added** The history is read from `events.log`, the runs, the passes' own moves and GitHub's approvals. Nothing new
+  is kept. A round from before results were kept says "outcome not kept".
+- **Added** `#api/209/map` opens a PR's map once from an address.
+
 ## v1.251.7 · 2026-10-23
 
 ### The state map's diagram shows its labels whole and fills its pane

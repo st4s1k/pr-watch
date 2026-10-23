@@ -113,8 +113,8 @@ const bandFold = (() => {
     });
     // a fold redraws in place while its click still bubbles: the same node is a line by then (ui/inplace/), so a
     // click the card's row took must not open it again
-    root.querySelectorAll("[data-oneline]").forEach(row => row.onclick = e => {   // its "#97 ↗" opens GitHub
-      if (!e.defaultPrevented && !e.target.closest("a")) show(row.dataset.oneline, row.id, true, e, redraw);
+    root.querySelectorAll("[data-oneline]").forEach(row => row.onclick = e => {
+      if (!e.defaultPrevented && !e.target.closest("a, [data-map]")) show(row.dataset.oneline, row.id, true, e, redraw);   // its number opens GitHub, its Map › the map
     });
     root.querySelectorAll(".band.lines > :not(.onerow) .prow > .caret").forEach(button => {
       const prow = button.parentElement, card = prow.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];

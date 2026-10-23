@@ -678,7 +678,7 @@ function parseHash() {                                  // #api, #api/209 (a car
     return {name: MINE_TAB, repo, pr: Number(pr) || null, mine: true, terminal: false, map: what === "map", made: readNo};
   }
   const [name, pr, what] = h.split("/");
-  return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal", made: readNo};   // made: the reads before
+  return {name: name || "all", pr: pr ? Number(pr) : null, terminal: what === "terminal", map: what === "map", made: readNo};   // made: the reads before
 }
 (() => {
   const want = parseHash();
@@ -1084,7 +1084,7 @@ function cardOf(pr) {
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const session = sessionLine.buttons(pr);              // the bar: Approve (or again), Review now, the session's; the rare ones in ⋯
   const running = pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr), rl = rv && !running ? reviewLine.html(pr, key) : {line: "", did: ""};   // an opened card's one review line
-  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + session.main, more: session.more}));
+  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + (rv ? stateMap.reviewLink(pr) : "") + session.main, more: session.more}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
   const card = `<div class="card ${pr.turn}${rv ? " revcard" : ""}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
   if (running) return card + lockHtml(pr, facts) + (rv ? `<div class="revbody">${bar + cardSteps.running(key, pr.lock)}</div>` : bar + cardSteps.running(key, pr.lock)) + "</div>";
@@ -1150,7 +1150,7 @@ function quietText(until, unanswered, open) {         // "waits: 2 of your 3 com
 }
 function quietRow(pr) {                                 // approved or a draft: a row with a hollow mark, nothing under it
   return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`
-    + prRow.html(pr, {kind: "idle", state: prRow.why(`<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`)}) + "</div>";
+    + prRow.html(pr, {kind: "idle", state: prRow.why(`<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span> ${stateMap.reviewLink(pr)}`)}) + "</div>";
 }
 const mergedProps = key => ({when, local: LOCAL_PAGE, key});   // ui/mergedlist/'s: "all" (others'), "mine" (yours)
 const reviewNowSaid = {};                              // "web#77": {text, facts}: why Review now did not start it, on its card
@@ -1176,7 +1176,7 @@ function renderPrs() {
     {card: cardOf, quiet: quietRow}, $("prs"));
   inPlace.put($("prs"), nextRound.end() || html + mergedList.onPage(merged, mergedProps("all")));   // Next's end frame, or the bands and the merged ones last
   bindButtons(document); cardBar.bind(document); mergedList.bind(document); nextRound.bind($("prs"), renderPrs);   // the fold of the older merged ones stays as you left it
-  bandFold.bind($("prs"), renderPrs);
+  bandFold.bind($("prs"), renderPrs); stateMap.bindReview($("prs"));   // Map › on a card and a Quiet row opens Where it is (ui/statemap/)
   lightCard();
 }
 function lightCard() {                                  // #api/209, #my-prs/api/199: that card opened and lit (ui/cardfocus/)

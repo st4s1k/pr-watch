@@ -97,6 +97,8 @@ hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at ea
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git
   (`.git/info/exclude`).
 
+Where a reviewed PR stands, what it went through and what comes next: **Map ›** on its card, see [Cards](../using/cards/README.md#where-it-is).
+
 ## Background review sessions
 
 With automatic review on, the watcher starts the review itself: one Claude Code session per PR that needs a pass,

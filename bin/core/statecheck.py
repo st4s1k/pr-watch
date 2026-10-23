@@ -63,8 +63,9 @@ def _boxes(name: str, table: Table, layout: Layout) -> list:
                    if not box.frame and len(line) * width + 24 > box.w]
         if box.notes and not box.frame and statedraw.first_note(lines[1][0]) + 16 * (len(box.notes) - 1) + 8 > box.h:
             faults.append(f"{name}: the notes of {state} are taller than its box")
+    starts = {(frm, to) for frm, to, _ in statemachine.moves(table)}
     for state in layout.starts:
-        if (None, state) not in {(frm, to) for frm, to, _ in statemachine.moves(table)}:
+        if (None, state) not in starts and not _group_starts(layout, state, starts):
             faults.append(f"{name}: a start dot for {state}, which no move from no state enters")
     for group in layout.groups.values():
         frame = (group.x, group.y, group.x + group.w, group.y + group.h)
@@ -72,6 +73,12 @@ def _boxes(name: str, table: Table, layout: Layout) -> list:
                    if state in layout.boxes and not layout.boxes[state].frame
                    and not _inside(_rect(layout.boxes[state]), frame)]
     return faults
+
+
+def _group_starts(layout: Layout, name: str, starts: set) -> bool:
+    """True when `name` is a group whose every member has a move from no state: one start dot for them all."""
+    group = layout.groups.get(name)
+    return bool(group) and all((None, member) in starts for member in group.members)
 
 
 def _routes(name: str, layout: Layout, drawn: list) -> list:
@@ -132,8 +139,12 @@ def check(parts: list) -> list:
         faults += _boxes(name, table, layout)
         solid.update({(name, state): _rect(box) for state, box in layout.boxes.items() if not box.frame})
     for name, table, layout in parts:
+        starts = {(frm, to) for frm, to, _ in statemachine.moves(table)}
+        group_start = {member for name, group in layout.groups.items() if name in layout.starts
+                       and _group_starts(layout, name, starts) for member in group.members}
         if any(state not in layout.boxes for state in statemachine.states(table)) or any(
-                frm is None and to not in layout.starts for frm, to, _ in statemachine.moves(table)):
+                frm is None and to not in layout.starts and to not in group_start
+                for frm, to, _ in statemachine.moves(table)):
             faults.append(f"{name}: not drawn: a state or start dot has no place")
             continue                                   # its arrows cannot be placed
         drawn = statedraw.arrows(name, table, layout)

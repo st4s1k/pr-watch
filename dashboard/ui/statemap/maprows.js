@@ -8,11 +8,11 @@
 // opened. withCard(map, pr, view) adds, while the kept history starts after the PR opened, the steps the card shows done
 // (mineStrip.stages: Review, Fix, Push; a Fix or Push with "nothing to" is no state reached) that the kept moves do not hold, as Done rows before them (card: true, the card's fact as their words, "from the card, before the
 // kept states"): the one function both the list and the diagram read, so the map tells what the card tells. The
-// gallery's states (a waiting PR, a fix session at work, three rounds, two PRs, a subtask, no ticket, a history kept from a
-// day, one kept from a day with the card done before, nothing kept) are here too. A view gives {when} (the page's own,
-// ownerUi.view()).
+// gallery's states are in ui/statemap/mapstates.js. A view gives {when} (the page's own, ownerUi.view()).
 const mapRows = (() => {
-  const times = row => row.count > 1 ? `${row.count} ${row.state === "In review" ? "rounds" : "times"}` : "";
+  const ROUNDS = ["In review", "Reviewing now"];        // the states that come round: "3 rounds"
+  const times = row => row.count > 1 ? `${row.count} ${ROUNDS.includes(row.state) ? "rounds" : "times"}` : "";
+  const rounds = (row, view) => (row.rounds || []).map(one => [view.when(one.at), one.kind, one.outcome].filter(Boolean).join(" · "));   // a review map's Reviewing now, one line a round
   const words = row => [times(row), row.why].filter(Boolean).join(" · ");
   const CARD = {Review: ["In review"], Fix: ["Fixing"], Push: ["Staged", "Pushing"]};   // the PR states a done step of the card stands for
   const when = (row, view) => row.card ? "" : view.when(row.last);
@@ -23,7 +23,7 @@ const mapRows = (() => {
     for (const row of list) {
       const last = out[out.length - 1];
       if (joined(last, row)) Object.assign(last, {label: `${last.label}, ${row.label}`, ids: [...last.ids, mapLit.id(row.table, row.state)], words: words(row), time: when(row, view), detail: detail(row, view)});
-      else out.push({kind: row.kind, card: !!row.card, label: row.label, ids: [mapLit.id(row.table, row.state)], words: words(row), time: when(row, view), detail: detail(row, view)});
+      else out.push({kind: row.kind, card: !!row.card, label: row.label, ids: [mapLit.id(row.table, row.state)], words: words(row), time: when(row, view), detail: detail(row, view), rounds: rounds(row, view)});
     }
     return out.map((row, i) => Object.assign(row, {key: `${i}-${row.label}`}));
   }
@@ -49,30 +49,5 @@ const mapRows = (() => {
       line: {done: list.length, now: now && now.label, words: now ? now.words : "", toGo: map.toGo.length}};
   }
 
-  const at = (hour, minute) => new Date(Date.UTC(2026, 9, 22, hour, minute)).toISOString();
-  const row = (state, h, m, kind = "session", more = {}) => Object.assign({table: "pr", state, label: state, kind, first: at(h, m), last: at(h, m),
-    count: 1, by: "check", why: ""}, more);
-  const map = more => Object.assign({ok: true, pr: "api#195", ticket: "API-12", story: "API-12", prs: ["api#195"], keptFrom: at(9, 0), partial: false,
-    done: [row("In review", 9, 0, "session", {why: "1 finding from the 09:00 review"}), row("Fixing", 9, 5), row("Staged", 9, 20, "app"),
-      row("Pushing", 9, 21, "app", {why: "pushed a03f047"})],
-    taken: ["pr:>In review", "pr:In review>Fixing", "pr:Fixing>Staged", "pr:Staged>Pushing", "pr:Pushing>Waits for GitHub"],
-    now: {part: "pr", state: "Waits for GitHub", label: "Waits for GitHub", since: at(9, 30), words: "checks run, then an approval", running: false},
-    toGo: [{part: "pr", state: "Merging", label: "Merging", who: "you"}, {part: "pr", state: "Merged", label: "Merged", who: "GitHub"}]}, more);
-  const state = (more, pr = null) => ({map: map(more), pr, view: {when: () => "09:30"}});
-  const states = {
-    "waits for GitHub": state({}),
-    "a fix session runs": state({now: {part: "pr", state: "Fixing", label: "Fixing", since: at(9, 40), words: "2 findings", running: true}}),
-    "In review, 3 rounds": state({done: [row("In review", 9, 0, "session", {count: 3, why: "1 finding"}), row("Fixing", 9, 5),
-      row("Staged", 9, 20, "app"), row("Pushing", 9, 21, "app")]}),
-    "two PRs": state({prs: ["api#195", "web#7"]}),
-    "a subtask": state({ticket: "API-13", story: "API-12"}),
-    "no ticket": state({ticket: null, story: null, done: [row("In review", 9, 0)]}),
-    "history from Oct 22": state({partial: true, done: [row("Fixing", 9, 5)]}),
-    "kept from 03:03, card done before": {map: map({done: [], partial: true, keptFrom: at(3, 3), taken: ["pr:>Waits for GitHub"],
-      now: {part: "pr", state: "Waits for GitHub", label: "Waits for GitHub", since: at(3, 3), words: "an approval", running: false}}),
-      pr: {repo: "api", number: 195, current: true, calls: [], ci: {state: "green"}, thread: null, reviewDecision: null,
-        head: "aa8e194c0ffee", review: {reviewedAt: at(1, 24), findings: [{id: "f1", mark: "fixed"}]}}, view: {when: () => "01:24"}},
-    "nothing kept": {map: null, pr: null, view: {when: () => ""}},
-  };
-  return {rows, withCard, states};
+  return {rows, withCard};
 })();

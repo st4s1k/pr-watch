@@ -217,8 +217,8 @@ def lock_time(review, parsed, before=None, now=None):
 
 def review_facts(repo, number, reviews, url="", before=None, now=None):
     """What the reviews of one PR mean for the card: lock, real change requests (yours too, also under a hold the old
-    Stale-main guard left, standing or dismissed), and the head of your approval GitHub counts ("myApproval").
-    before: the PR's lock as the last check read it."""
+    Stale-main guard left), the head of your approval GitHub counts ("myApproval"), when others approved
+    ("approvedTimes"). before: the PR's lock as the last check read it."""
     counted = reviewdecision.decisive_of(reviews, repo["me"])[-1:]   # GitHub counts only your latest
     approved = [r["commit_id"] for r in counted if r["state"] == "APPROVED" and r.get("commit_id")]
     mine = [r for r in prwatch.by_time(reviews) if r["user"]["login"] == repo["me"] and r["state"] == "CHANGES_REQUESTED"]
@@ -230,15 +230,15 @@ def review_facts(repo, number, reviews, url="", before=None, now=None):
         changed, body_sum, seen = lock_time(review, parsed, before, now)
         lock = dict(parsed, id=review["id"], changedAt=stamp(changed), bodySum=body_sum, seenAt=seen,
                     url=f"{url}#pullrequestreview-{review['id']}" if url else None)
-    # each reviewer's open change request: the latest verdict with the old guard's holds left out, so a hold it
-    # left on top of your own finding never hides it
-    changes = prwatch.by_time(found for found in (prwatch.open_finding(reviews, login)
-                                                  for login in {r["user"]["login"] for r in reviews}) if found)
+    # each reviewer's open change request: the latest verdict, the old guard's holds left out (one never hides your finding)
+    changes = prwatch.by_time(f for f in (prwatch.open_finding(reviews, who) for who in {r["user"]["login"] for r in reviews}) if f)
     return {"liveLock": bool(locks), "lock": lock, "changesRequested": bool(changes),
             "changesBy": sorted(r["user"]["login"] for r in changes),
             "changesUrl": f"{url}#pullrequestreview-{changes[-1]['id']}" if changes and url else None,
-            "changesAt": changes[-1].get("submitted_at") if changes else None,
-            "myRequests": len(mine), "myApproval": approved[0][:7] if approved else None}
+            "changesAt": changes[-1].get("submitted_at") if changes else None, "myRequests": len(mine),
+            "myApproval": approved[0][:7] if approved else None,
+            "approvedTimes": [r["submitted_at"] for r in prwatch.by_time(reviews)
+                              if r["state"] == "APPROVED" and r["user"]["login"] != repo["me"]]}
 
 
 def reasons(lines):

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A plan card offers Build it only while its plan waits
+
+- **Fixed** A plan card in a ticket's chat no longer shows Build it after you built it or the session opened its PR.
+  Before, pressing it then gave the red note "Its plan is not waiting for Build it". A card now keeps its buttons only
+  until a message of yours, a status line or the PR line comes after it.
+
 ## v1.247.2 · 2026-10-23
 
 ### A ticket's session restarted on a new Claude Code keeps its story's subtasks

@@ -51,13 +51,13 @@ const chatMessage = (() => {
         html`<button class=${"small" + (i ? "" : " primary")} onClick=${() => onCard(m, label)}>${label}</button>`)}</div>` : ""}</div>`;
   };
 
-  // m: the message; last: it is the thread's last; chat: the record (its buttons); live: what the session does now
-  const Message = ({m, last, chat, name = "Session", letter = "S", live, onCard, onUndo, onQuote, onStop, onStart}) => {
+  // m: the message; settled: a card whose wait is over (no buttons); last: it is the thread's last; chat: the record (its buttons); live: what the session does now
+  const Message = ({m, last, chat, name = "Session", letter = "S", live, settled, onCard, onUndo, onQuote, onStop, onStart}) => {
     if (m.kind === "status") return html`<div class="cht-sys">${m.text}${m.fields.action ? html` <button class="cht-link"
       onClick=${onStart}>Start the session and send</button>` : ""}</div>`;
     if (m.kind === "changed") return html`<${Changed} m=${m} onUndo=${onUndo}/>`;
     if (m.kind === "working") return last ? html`<${Working} m=${m} live=${live} letter=${letter} onStop=${chat.borrowed ? null : onStop}/>` : null;
-    const says = m.kind === "say" || m.kind === "ask", cards = (chat.buttons || {})[m.kind];
+    const says = m.kind === "say" || m.kind === "ask", cards = settled ? [] : (chat.buttons || {})[m.kind];
     return html`<div class=${"cht-m" + (m.who === "you" ? " me" : "")}><${Mark} who=${m.who} letter=${letter}/><div class="cht-b">
       <${Head} m=${m} name=${name} waits=${m.kind === "ask" && last}/>
       ${m.fields.attachments && m.fields.attachments.length ? html`<${Attached} list=${m.fields.attachments}/>` : ""}

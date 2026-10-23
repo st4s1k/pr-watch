@@ -154,6 +154,12 @@ class Ticket(unittest.TestCase):
         self.assertNotIn("x" * 100, long)
         self.assertEqual(self.acts.closed, [])
 
+    def test_the_page_is_told_which_messages_end_a_cards_wait(self):
+        from chat import addresses
+        self.open()
+        record = next(one for one in chat.chats(self.state) if one["spec"] == api.NAME)
+        self.assertEqual(addresses.public(record)["settles"], ["status", "pr-ready"], "the card's buttons go with these")
+
     def test_ask_plan_needed_and_pr_show_in_chat(self):
         os.makedirs(tickets.folder(self.state, KEY), exist_ok=True)
         with open(os.path.join(tickets.folder(self.state, KEY), tickets.PLAN), "w") as out:

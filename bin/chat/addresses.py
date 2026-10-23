@@ -23,7 +23,7 @@ def public(chat):
     """The chat as the page needs it: its use's words and cards, no session ids."""
     spec = specs.spec_of(chat["spec"])
     return {"id": chat["id"], "spec": spec.name, "state": chat["state"], "hold": chat.get("hold") or "",
-            "view": spec.view, "buttons": {kind: list(labels) for kind, labels in spec.buttons.items()},
+            "view": spec.view, "buttons": {kind: list(labels) for kind, labels in spec.buttons.items()}, "settles": list(spec.settles),
             "tools": list(specs.tools_of(spec)), "borrowed": bool(spec.borrow), "at": chat["at"], "last": chat["last"]}
 
 

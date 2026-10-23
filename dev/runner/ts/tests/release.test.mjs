@@ -143,3 +143,16 @@ test('a green suite is run once: a cut that main moved under is cut again withou
   assert.equal(w.checked.length, 1)
   assert.deepEqual(w.queued, [])
 })
+
+test('two cuts on one red sha run the check once; a new sha runs it again', () => {
+  const w = shipKit()
+  w.red = ['FAIL test_a.A.test_x: no', 'FAIL test_b.B.test_y: no']
+  releaseCut(w)
+  releaseCut(w)
+  assert.equal(w.checked.length, 1)
+  assert.equal(w.said.length, 2)
+  assert.match(w.said[1], /^ {2}release waits: main0 already red at \d\d:\d\d, 2 tests to fix$/)
+  w.heads = ['main1']
+  releaseCut(w)
+  assert.deepEqual(w.checked, ['main0', 'main1'])
+})

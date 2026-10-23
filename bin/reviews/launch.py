@@ -44,7 +44,8 @@ Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it c
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
 nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them. Its \
 "ticket" line names the PR's ticket; with none there is no ticket to read: review the PR against its description.
-End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed> [--verdict \
+End it in one call: {watch} end-pass {repo} {pr} {session} <the head start-pass printed, or the newer head \
+your pass read after a push> [--verdict \
 approve|request|comment, as its verdict line says] [--note <triage note file>] (the lock off, the verdict, the note, \
 the mark and the release), also when it found nothing new: its mark records that it read what came since.
 Only an early stop (a gate, an error) ends otherwise, even one before start-pass: after it, end-pass with --no-mark; \

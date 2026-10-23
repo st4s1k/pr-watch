@@ -29,6 +29,9 @@ or title names.
 - A ticket's PRs in two repos (its plan's `Also in:`, each built by a session of PR Watch's) are one group. When the
   plan says one merges first (`Merges first:`), the other's card says *"Waits for web #45 to merge"*, and the wait
   goes by itself once #45 merges ([Merge](#merge)).
+- A ticket with one PR is that PR's card: its title line is the ticket's (*"[ABC-12] Void a market"*, with *"ABC-12 ↗"*
+  in the line under it), with no group line and no **PRs** row above it. There is no **Open in Jira**: the key's link
+  opens Jira.
 - A story groups its subtasks' PRs under its one title line. Each subtask is a muted line, *"ABC-13 ↗ · Settle its
   bets"*, with its PRs' cards under it.
 - A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's sentence and
@@ -40,22 +43,23 @@ or title names.
 
 ### A ticket in progress
 
-A ticket whose PR Watch session runs is a card, not a plain group.
+A ticket whose PR Watch session runs and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
+card; with a story's PRs, the title line, each subtask's line and its PRs' cards under them, full width, no **PRs** label.
 
-![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows PRs, Chat and Plan](my-prs-tickets.png)
+![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows Chat and Plan](my-prs-tickets.png)
 
 - The title line has the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
   **Waits for you** (amber) while its session works on a message of yours, or **PR Watch works** (blue) only while it
   works now; no word when nobody's move is next. Under it, the state sentence and whose move it is: when a PR row under
   it is amber, the sentence says so, *"Yours: 2 findings"* or *"Waits for Lena."*.
-- A rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. A step done is green with *"done"* under it
+- With no PR yet, a rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the rail
+  goes: on the PR's card **Built** is its first step. A step done is green with *"done"* under it
   (**Plan** says how many criteria its plan has); the current one is amber with *"yours"* or blue with *"working"*.
-- The rows: **PRs** has each PR's card, shown only here; **Chat** is the ticket's chat (below); **Plan** lists its
-  criteria with their status, folded behind *"2 criteria, 1 met"* once PRs are under it (a criterion the review found
-  partly met or missed is not met: *"12 criteria, 11 met · 1 partly"*). When Claude Code asks in its
-  own window, **In its window** shows the question; answer it there.
-- At the bottom: **Open terminal** (on the Mac), **Open in Jira**, and **Stop**. **Stop** ends the session and keeps
-  its branch, worktree and plan; **Resume** is on My tickets.
+- The rows, each name a small heading over its content: **Chat** is the ticket's chat (below); **Plan** lists its
+  criteria with their status (with no PR yet). When Claude Code asks in its own window, **In its window** shows the
+  question; answer it there.
+- At the bottom: **Open terminal** (on the Mac) and **Stop**, which asks first. On a one-PR card both are in its **⋯**
+  menu. **Stop** ends the session and keeps its branch, worktree and plan; **Resume** is on My tickets.
 - My tickets keeps the switches and the Jira comments; its row says **On My PRs ›**.
 
 ### A ticket's chat
@@ -80,6 +84,8 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   mark and the state's words, what it waits for under them; at the right, when it last moved. No coloured edge, no
   box. The **›** points right on a closed row and down on an opened one. A closed row lights up a little under the
   mouse, and its **›** takes the text's colour.
+- In a window wider than 1,240 px the page grows, up to 1,600 px, on every tab. Text that wraps (the review's summary,
+  a criterion's words, a finding's details, the chat) stops at about 85 characters; one-line rows use the full width.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
@@ -117,8 +123,9 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   row; **Ready** in green or **Not ready** in amber, then one row per point (the seven points below) and an
   **Approval** row, each with its name, mark, words and owner: a green dot done, an amber spinner while a required
   check runs (with since when), an amber dot to act, a grey ring waiting; whose move it is, when the rows do not
-  already say it; where the PR stands, its four steps joined by a line; **Open**, what is still open; **Settled**, one
-  closed fold; then its other parts, each with its name in a muted column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
+  already say it; where the PR stands, its steps joined by a line (**Built** first) on the card's own surface; **Open**,
+  what is still open; then its other parts, each with its name as a small muted heading over it; the **Review** row
+  (below); the ticket's chat; the buttons last. Every fold is a blue **›** with words saying what it opens.
 - A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
   unpushed; every teammate comment is answered and read; every criterion of the ticket is met (out of scope does not
   count); nothing is waited for (no wait mark, the PR it builds on is merged); no question is open to anyone (the
@@ -144,12 +151,13 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
   first open point (*"after #109"*, then *"an approval"* once #109 has merged); **Not ready** at the card's top names every
   open point in the checklist's order (*"Waits for #109 to merge, then a teammate's approval"*).
-- **Open** and **Settled** span the card and have no name beside them; both are left out when empty.
+- **Open** spans the card and has no name; it is left out when empty.
   - **Open · nothing that blocks** (or *"2 that block"*): every open item, one row each, grouped by who has it
     (below); a failing check that is not required is a grey ✕ row at the end, and does not count as blocking.
-  - **Settled · 1 finding, 3 comments, 8 changes**: one closed fold. Opened, a heading per kind (**Finding**,
-    **Comments**, **Change handed to the session**) and a row each: a green ✓, the title, and what settled it at the
-    end (*"fixed"*, *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
+  - **Settled · 12** is the last fold of the opened Review, closed, one count for every finding, comment and change
+    settled. Opened, a heading per kind (**Finding**, **Comments**, **Change handed to the session**) and a row each,
+    always one line, at any width: a green ✓, the title cut with "…", and what settled it at the end (*"fixed"*,
+    *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
     fixed), **Where**, its replies behind **› 3 replies**, and **Copy as prompt**.
 - The other parts, each only when it has something to say:
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
@@ -162,13 +170,14 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
     PR Watch reads. A review that works is never "may be waiting for your answer". Your own sessions get no line.
   - **Merge**: why Merge does not go, only when it is held, refused, blocked by GitHub or on another base; the
     **Merge** step says the rest.
-  - **Review**: one line, the criteria (*"AC 4 of 6 met · 1 partly · 1 missed"*), then the fold **The review:
-    summary, criteria, what it did**. Inside: the review's summary, each criterion, what the last push fixed, what
-    starts the next review, then **✓ Reviewed in 6 min · 6 steps** with the review's facts after it (*"at 4f1c2a0 ·
-    Opus · questions until 14:41"*) and **What it did** at its right, which opens the review's steps and actions in
-    a panel, whose header picks any earlier run of the PR (it opens on the newest with findings; on a phone a plain
-    select). While a review runs, its steps show here instead.
-  - On a phone each name is a heading above its part.
+  - On a phone each name is a heading above its part, as on a wide screen.
+- The **Review** row: **Review**, then the criteria's count, *"AC 8 of 10 met · 1 out of scope"* (it names no partly or
+  missed one: each is a row of its own above), with a **⌄** that opens the review (**Summary** when no criteria were
+  read), and **What it did ›** at the right, which opens the review's steps and actions in a panel, whose header picks
+  any earlier run of the PR (it opens on the newest with findings; on a phone a plain select). Opened: the review's
+  summary, each criterion, what the last push fixed, what starts the next review, **✓ Reviewed in 6 min · 6 steps**
+  with the review's facts after it (*"at 4f1c2a0 · Opus · questions until 14:41"*), and last **Settled · N**. While a
+  review runs, its steps show here instead of the count.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
   session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
@@ -278,7 +287,7 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   writes only its findings, and its steps into a status file on this Mac. No lock, no comment, no approval, no
   status on GitHub. Its card shows the steps as a reviewing card of others' PRs does: Lock, Comments and Verdict
   are skipped (*"a private review: no lock on GitHub"*), the others live with their action counts; when it ends,
-  the Review part's last line, **✓ Reviewed in 4 min · 3 steps done, 3 skipped**.
+  the Review row's last line, **✓ Reviewed in 4 min · 3 steps done, 3 skipped**.
 - The first review goes through the ticket criterion by criterion, before any detail: it fetches the ticket and its
   parent (the jira-ticket skill's fetch, which only prints them; nothing is written to `tickets_dir`) and judges each
   acceptance criterion met, partly, missed or out of scope, with where in the code and the test it is met. Each one
@@ -298,11 +307,12 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
 - Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold **› The fix**. A long fix
   folds; **Show all** opens it.
 - The critical ones come first, each with the word **critical**.
-- Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 partly"*, or
+- Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 out of scope"*, or
   *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
-  on the right, and where the code meets it and its test under it. The ticket's numbers show only when it has
-  them, else a bullet. Criteria out of scope are left out of the list: they wait at its end under their own closed
-  fold, *"3 out of scope"*, which opens them in place. The fold ends with where they came from: *"From ABC-12 · Acceptance criteria"*.
+  on the right (amber when partly or missed), and under it the file's name and line in blue (the full path on hover)
+  and the test's name, cut at the line's end. The ticket's numbers show only when it has
+  them, else a bullet. Criteria out of scope are left out of the list: one muted line at its end, *"Out of scope: 7 …"*,
+  names them, then where the criteria came from: *"From ABC-12 · Acceptance criteria"*.
 - A ticket with no criteria, nor its parent: *"ABC-12 has no acceptance criteria · checked against the
   description"*. The review never makes some up.
 - One about the PR's own text says *"description"* (or *"title"*) where a file would be, its fold the suggested text.

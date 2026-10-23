@@ -7,7 +7,8 @@
 // instead: "You: 2 findings", "Nothing for you now: Waits for Lena."), its count with the merged ones ("1 open · 2 merged"), and has its group before
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
-// are the last group, "No ticket". Under each ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
+// are the last group, "No ticket". A ticket with one PR is that PR's card (ui/minecard/), its title, key and chat on it; under a
+// several-PR ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
 // bin/tickets/groups.py's {key: {key, story, title, url, card, running, version}} (GET /api/tickets/groups), read by
 // ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
 // A ticket whose session runs is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
@@ -62,16 +63,20 @@ const ticketGroups = (() => {
   }
 
   const sub = (key, xs, tickets, card) => `<div class="tgsub">${link((tickets[key] || {}).url || "#", key)}${
-    (tickets[key] || {}).title ? ` · ${esc(tickets[key].title)}` : ""}</div>` + xs.map(card).join("");
+    (tickets[key] || {}).title ? ` · ${esc(tickets[key].title)}` : ""}</div>` + xs.map(x => card(x)).join("");
 
   function body(g, tickets, card) {
     if (!g.xs.length) return "";                        // its count says "No PR yet"
     const subbed = new Set([...g.subs.values()].flat()), own = g.xs.filter(x => !subbed.has(x));
-    return own.map(card).join("") + [...g.subs].map(([key, xs]) => sub(key, xs, tickets, card)).join("");
+    return own.map(x => card(x)).join("") + [...g.subs].map(([key, xs]) => sub(key, xs, tickets, card)).join("");
   }
 
   function group(g, tickets, card, local) {
     const info = tickets[g.key] || {key: g.key, title: "", url: "#"}, merged = (info.card || {}).merged || 0;
+    if (g.xs.length === 1 && !g.subs.size) {            // one PR: its card is the ticket's, title, key and chat on it
+      const one = {key: g.key, title: info.title, url: info.url, card: info.card, running: info.running, local};
+      return `<section class="tgroup tgone" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}">${card(g.xs[0], one)}</section>`;
+    }
     if (info.running && info.card) return groupCard.html(g, info, {say: sentence(g, info), prs: body(g, tickets, card),
       count: prs(g.xs.length, merged), jira: link(info.url, g.key), local});   // its session runs: a card (ui/groupcard/)
     const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
@@ -81,7 +86,7 @@ const ticketGroups = (() => {
   }
 
   const noTicket = (g, card) => `<section class="tgroup" id="ticket-none" data-ticket=""><div class="tghead"><div class="tgtitle"><b>No ticket</b><span class="tgcount">${
-    prs(g.xs.length)}</span></div></div>${g.xs.map(card).join("")}</section>`;
+    prs(g.xs.length)}</span></div></div>${g.xs.map(x => card(x)).join("")}</section>`;
 
   // shown: the page's [{pr, s}] in its order; tickets: GET /api/tickets/groups' "tickets"; card(x): one PR's card (HTML);
   // local: the page runs on the Mac (a card's Open terminal)
@@ -113,9 +118,9 @@ const ticketGroups = (() => {
       owner: "You:", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
     "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "its PRs are open, on My PRs.",
       owner: "Nothing for you now:", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
-    "a story card with a PR that waits for you": {shown: [ex(11, "API-9", {word: "2 findings", colour: "amber", needs: true})], tickets: {"API-9": running({
+    "a story card with a PR that waits for you": {shown: [ex(11, "API-9", {word: "2 findings", colour: "amber", needs: true}), ex(13, "API-9")], tickets: {"API-9": running({
       say: "its draft PR is open, on My PRs.", owner: "Nothing for you now:", tone: "run", merged: 0}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
-    "a story with merged PRs": {shown: [ex(12, "API-9")], tickets: {"API-9": running({say: "its session finishes the delivery in Jira.", owner: "Nothing for you now:", tone: "run",
+    "a story with merged PRs": {shown: [ex(12, "API-9"), ex(14, "API-9")], tickets: {"API-9": running({say: "its session finishes the delivery in Jira.", owner: "Nothing for you now:", tone: "run",
       merged: 2}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
   };

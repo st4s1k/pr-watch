@@ -943,7 +943,7 @@ class Pages(unittest.TestCase):
         card = ("((pr, on, repoOn = true) => { const was = [state.background, state.repos]; state.background ="
                 " Object.assign({}, was[0], {active: on}); state.repos = was[1].map(r => Object.assign({}, r,"
                 " r.name === pr.repo ? {autoReview: repoOn} : {})); const d = document.createElement('div');"
-                " d.innerHTML = mineCard(pr); [state.background, state.repos] = was;"
+                " d.innerHTML = mineCard.html(pr); [state.background, state.repos] = was;"
                 " const line = d.querySelector('.pushhint'); return line && line.textContent; })")
         record = {"repo": "api", "pr": 199, "head": head, "reviewedAt": "2026-09-25T10:00:00Z", "summary": "",
                   "previousHead": "1" * 40, "fixed": [{"id": "f1", "file": "src/client.py", "line": 8, "problem": "No timeout."}],
@@ -962,7 +962,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('.tab.on').textContent.trim()"), "My PRs 1", "1 PR with open findings")
         self.assertEqual(page.js("['state', 'mfacts'].map(c => document.querySelector('.minecard .' + c).textContent)"),
                          ["2 findings", "reviewed at 1990000: 3 findings, 2 open · since 1111111: 1 fixed, 1 new"])
-        carried = ("(() => { const pr = state.myPrs[0], d = document.createElement('div'); d.innerHTML = mineCard("
+        carried = ("(() => { const pr = state.myPrs[0], d = document.createElement('div'); d.innerHTML = mineCard.html("
                    "Object.assign({}, pr, {review: Object.assign({}, pr.review, {carried: {from: '2'.repeat(40), "
                    "main: '3'.repeat(40), base: 'main'}})})); return d.querySelector('.mfacts').textContent; })()")
         self.assertTrue(page.js(carried).endswith(" · carried over from 2222222 after a rebase on main 3333333"),
@@ -978,7 +978,7 @@ class Pages(unittest.TestCase):
         local = ("(() => { const pr = state.myPrs[0], f = pr.review.findings.map((x, i) => i < 2 ? Object.assign({}, x, "
                  "{mark: 'fixed locally'}) : x), d = document.createElement('div'), p = Object.assign({}, pr, {review: "
                  "Object.assign({}, pr.review, {findings: f, carried: {from: '2'.repeat(40), local: true}})});"
-                 " d.innerHTML = mineCard(p); return [d.querySelector('.state').textContent,"
+                 " d.innerHTML = mineCard.html(p); return [d.querySelector('.state').textContent,"
                  " d.querySelector('.mfacts').textContent, d.querySelector('.pushhint').textContent,"
                  " d.querySelector('.finding [data-mark]').value]; })()")
         self.assertEqual(page.js(local), ["all agreed · ready to push", "reviewed at 1990000: 3 findings, 0 open, 2 fixed "
@@ -1011,7 +1011,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(f"{card}(Object.assign({{}}, state.myPrs[0], {extra}), true)")
                           for extra in ("{background: {phase: 'reviewing', startedAt: '2026-09-25T10:00:00Z'}}",
                                         "{queued: {place: 1}}")], [None, None], "no hint while it runs or waits in line")
-        line = ("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
+        line = ("(q => { const d = document.createElement('div'); d.innerHTML = mineCard.html(Object.assign({},"
                 " state.myPrs[0], {queued: q, ready: null})); return d.querySelector('.state').textContent + ' ' + d.querySelector('.mwhen').textContent; })")
         self.assertEqual([page.js(f"{line}({q})") for q in ("{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
                          ["Queued 2nd", "Queued starts next"], "its place in its own queue")
@@ -1028,7 +1028,7 @@ class Pages(unittest.TestCase):
         # are on its last line (cardBar)
         opened = ("((pr, s = mineState(pr)) => { const key = pr.repo + '#' + pr.number, was = mineFold[key];"
                   " mineFold[key] = {kind: foldKind(s), open: true}; const d = document.createElement('div');"
-                  " d.innerHTML = mineCard(pr, s); if (was) mineFold[key] = was; else delete mineFold[key]; return d; })")
+                  " d.innerHTML = mineCard.html(pr, s); if (was) mineFold[key] = was; else delete mineFold[key]; return d; })")
         self.assertEqual(page.js(f"({opened}(Object.assign({{}}, state.myPrs[0], {{current: false, queued: {waits}}}))"
                                  ".querySelector('.cardbar .revnow') || {}).textContent"), "Review now",
                          "Review now does not wait: its button stays")
@@ -1077,7 +1077,7 @@ class Pages(unittest.TestCase):
         # a finding about the PR's description: "description" where a file would be, no steps in its prompt
         desc = ("{id: 'f9', where: 'description', file: '', line: null, problem: 'It names the wrong ticket.',"
                 " fix: 'Fixes ABC-1.', since: 'new', mark: '', link: 'https://github.com/acme/api/pull/199'}")
-        about = ("(() => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({}, state.myPrs[0],"
+        about = ("(() => { const d = document.createElement('div'); d.innerHTML = mineCard.html(Object.assign({}, state.myPrs[0],"
                  f" {{review: Object.assign({{}}, state.myPrs[0].review, {{findings: [{desc}], fixed: []}})}})); return"
                  " [d.querySelector('.finding .fline').textContent, d.querySelector('.finding .fline').href,"
                  " d.querySelectorAll('.finding .fline').length, d.querySelector('.pushhint').textContent]; })()")
@@ -8050,7 +8050,7 @@ class Pages(unittest.TestCase):
         page.click("#mine-api-199 .caret")                 # nothing needs you: folded; its buttons are on the opened card's bar
         page.wait("!!document.querySelector('.minecard [data-revmine]')")
         self.assertEqual(page.js("document.querySelector('.minecard [data-revmine]').textContent"), "Go first")
-        self.assertEqual(page.js("(h => { h.active = false; const label = mineCard(state.myPrs[0]).match(/>(Go first|Review now)</)[1];"
+        self.assertEqual(page.js("(h => { h.active = false; const label = mineCard.html(state.myPrs[0]).match(/>(Go first|Review now)</)[1];"
                                  " h.active = true; return label; })(state.autoReview.hours)"), "Review now",
                          "outside the hours a PR in line waits for them: Review now starts it")
         page.click(".minecard [data-revmine]")

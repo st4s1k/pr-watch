@@ -1,10 +1,8 @@
-/* My PRs (ui/minerow/minerow.js and the page's mineCard): the band one surface, each PR of yours a row with no box and
-   no coloured edge, a muted caret before its title (ui/caret/; mockups/carets, column A, extra.css: .minecard .pwhat). Look A's values: mockups/redesign-rows (extra.css: .sec.mine); the
-   opened card, C2 + › (mockups/cardparts, extra.css: .k-well, .k-say2, .k-car, .k-btns; the maintainer 2026-10-09:
-   "your pick"): on its own darker flat surface (the sunken one, --well), 10 px in from the band's sides and its end
-   (flow-root), whose move (ui/minemove/), where it stands (ui/minestrip/), its parts (ui/mineparts/), the buttons
-   last, no line in it (mockups/mycard-rival). The line between
-   two rows: ui/hairline/, none beside an opened card. Flat selectors: the app's lowest macOS (13.0) has no CSS
+/* My PRs (ui/minerow/minerow.js, ui/minecard/): the band one surface, each PR of yours a row with no box and no coloured
+   edge, a muted caret before its title (ui/caret/; mockups/carets, column A). Look A's values: mockups/redesign-rows
+   (extra.css: .sec.mine); the opened card, C2 + › (mockups/cardparts; the maintainer 2026-10-09: "your pick"): on its
+   own darker flat surface (--well), 10 px in from the band's sides, whose move, where it stands, its parts, the buttons
+   last, no line in it. The line between two rows: ui/hairline/, none beside an opened card. Flat selectors: no CSS
    nesting before Safari 16.5 */
 @layer components {
   .band.mine { display: flow-root; background: var(--panel); border-radius: var(--r-surface); padding: 18px 0 0; margin: 0 0 18px;

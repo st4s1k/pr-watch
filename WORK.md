@@ -44,6 +44,16 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A failing check that is not required never takes a My PRs card's top word.** *(S · bug)*
+   The maintainer, 2026-10-23, v1.248.x (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/173.png): team-repo #121 and #118 show "secrets / scanning failed" in amber as the card's top-right word, while ~/.pr-watch/dashboard-cards.json has that check `"required": false` (ci.failing) and the only thing left is an approval. #162 and #200 show "Nothing found" there. "ok" to fixing it.
+   Settled: a card lists the optional checks that failed in a fold of their own at the end (DECISIONS "A My PRs card says Not ready · N left before merge", 2026-10-22): one that is not required does not block the merge, so it never heads the card.
+   Cause not confirmed: find where the top-right word is picked (dashboard/ui/stageline/, ui/ci/ci.js:69 `${red.name} failed`, ui/minemove/); it takes ci.failing[0] without checking `required`.
+   Fix: the top word skips a failing check with required false; with only such checks failing it shows what it shows for a green PR ("Nothing found" after a review). The optional fold keeps them.
+   Test first, seen failing: a component test: a PR whose only failing check is not required shows the review's word on top, and the check in the optional fold.
+   No docs change.
+   Confirmed: the maintainer, 2026-10-23.
+   Queued: 2026-10-23 19:26
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -57,7 +57,7 @@ When something fails, the actions log gets it once, a "still failing" line at mo
 
 ![The picker's menu: the working hours and how often it checks](header-check-menu.png)
 
-The **1m between checks** in the header, right after Check now. Use it to check more or less often, or only when you ask.
+The **1m between checks** in the header, right after Check now: the button holds the value, the words "between checks" sit beside it (in Manual they hide). Use it to check more or less often, or only when you ask.
 Outside the working hours it says the slower interval in force, in a night tint.
 
 - **manual**: the one way to stop the checks for a while. No PR check by itself, not even at login; only **Check

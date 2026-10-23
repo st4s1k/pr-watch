@@ -41,6 +41,7 @@ const pageShell = (() => {
     <button id="runBtn" class="primary">Check now</button>
     <div class="every" id="everyPick">
       <button id="everyBtn" aria-haspopup="true" aria-expanded="false" aria-controls="everyMenu"></button>
+      <span id="everyWords">between checks</span>
       <div class="menu" id="everyMenu" role="group" aria-label="Checking: working hours and how often" title="" hidden></div>
     </div>
   </div>`;

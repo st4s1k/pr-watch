@@ -4,11 +4,11 @@
    macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .qband { padding: 4px 0 6px; margin: 0 var(--pad) 8px; }
-  .qhead { color: var(--title); font-weight: 650; font-size: 14.5px; display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+  .qhead { color: var(--title); font-weight: 650; font-size: var(--size-title); display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
   .qhead .n { color: var(--amber); font-weight: 600; }
-  .qnote { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  .qnote { color: var(--muted); font-weight: 400; font-size: var(--size-body); margin-left: 8px; }
   .qrow { display: grid; grid-template-columns: 18px 90px 230px 1fr 120px 60px; gap: 10px; align-items: center; padding: 9px 6px;
-    border-top: 1px solid var(--line); font-size: 13.5px; }
+    border-top: 1px solid var(--line); font-size: var(--size-body); }
   .qrow.open, .qcard { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .qrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .qkey { color: var(--muted); font-weight: 600; }
@@ -18,27 +18,27 @@
   .qwho { color: var(--text); }
   .qage { color: var(--muted); text-align: right; }
   .qcard { padding: 6px 12px 14px 124px; display: grid; gap: 8px; }
-  .qlbl { color: var(--muted); font-size: var(--text-s); font-weight: 600; margin-top: 4px; }
-  .qparts { display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; color: var(--text);
+  .qlbl { color: var(--muted); font-size: var(--size-small); font-weight: 600; margin-top: 4px; }
+  .qparts { display: grid; gap: 6px; font-size: var(--size-body); line-height: 1.45; color: var(--text);
     background: color-mix(in srgb, var(--text) 5%, transparent); padding: 12px 14px; border-radius: 8px; }
   .qpart { display: flex; }
   .qpart b { flex: none; width: 76px; color: var(--title); }
   .qparts a, .qread a { color: var(--blue); text-decoration: none; }
-  .qsearch { color: var(--muted); font-size: var(--text-s); margin-top: 4px; }
+  .qsearch { color: var(--muted); font-size: var(--size-small); margin-top: 4px; }
   .qacts { display: flex; gap: 10px; align-items: center; }
-  .qhint { color: var(--muted); font-size: var(--text-s); }
-  .qlink { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+  .qhint { color: var(--muted); font-size: var(--size-small); }
+  .qlink { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); font-size: var(--size-body); }
   .qlink span { color: var(--muted); font-weight: 600; white-space: nowrap; }
   .qlink input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; outline: none; font: inherit; color: var(--text); }
-  .qread { font-size: 13.5px; color: var(--text); padding: 10px 12px; border-left: 3px solid var(--green);
+  .qread { font-size: var(--size-body); color: var(--text); padding: 10px 12px; border-left: 3px solid var(--green);
     background: color-mix(in srgb, var(--green) 7%, transparent); border-radius: 0 8px 8px 0; }
   .qread b { color: var(--title); }
   .qread a { margin-left: 10px; }
-  .qadd { display: flex; gap: 12px; align-items: baseline; padding: 9px 6px; border-top: 1px solid var(--line); font-size: 13px; }
+  .qadd { display: flex; gap: 12px; align-items: baseline; padding: 9px 6px; border-top: 1px solid var(--line); font-size: var(--size-body); }
   .qnone .qadd { border-top: 0; padding-top: 0; }
   .qadd .qagain { margin-left: 0; }
   .qadding { padding-left: 6px; }
-  .qkeyfield { display: flex; gap: 12px; align-items: center; font-size: 13px; }
+  .qkeyfield { display: flex; gap: 12px; align-items: center; font-size: var(--size-body); }
   .qkeyfield span { color: var(--muted); font-weight: 600; }
   .qkeyfield input { width: 140px; }
   .qagain { margin-left: 14px; padding: 0; border: 0; background: none; color: var(--blue); font: inherit; }

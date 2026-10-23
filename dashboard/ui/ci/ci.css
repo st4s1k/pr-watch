@@ -7,9 +7,9 @@
   .card .cifail.amber { color: var(--amber); }
   .card .cifail .cirerun { color: var(--muted); font-weight: 500; }   /* your Re-run running (ui/ci/ rerun()) */
   .card .cifail a.nm { color: var(--blue); text-decoration: none; }
-  .card .cifound { margin: 2px 0 var(--space-s); border-left: 2px solid var(--red); padding-left: 10px; font-size: 13px; }   /* what a pass found */
+  .card .cifound { margin: 2px 0 var(--space-s); border-left: 2px solid var(--red); padding-left: 10px; font-size: var(--size-body); }   /* what a pass found */
   .card .cifound.amber { border-left-color: var(--amber); }
-  .card .cifound pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+  .card .cifound pre { margin: 4px 0 0; font-size: var(--size-small); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
   .card .cifound .fhead { color: var(--muted); margin-top: var(--space-xs); }
   .ci-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 }

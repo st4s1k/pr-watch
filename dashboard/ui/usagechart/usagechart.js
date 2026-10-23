@@ -14,9 +14,9 @@ const usageChart = (() => {
   function frame(view, top) {                           // the grid, its labels, the days or hours under it
     const x = at => LEFT + at / 100 * (RIGHT - LEFT), y = v => BOTTOM - (v - view.ymin) / (view.ymax - view.ymin) * (BOTTOM - top);
     const grid = view.xticks.map(t => `<line x1="${num(x(t.x))}" y1="${top}" x2="${num(x(t.x))}" y2="${BOTTOM}" stroke="var(--line)" opacity=".5"/>`
-      + `<text x="${num(x(t.x) + 6)}" y="${BOTTOM + 16}" fill="var(--muted)" font-size="11">${esc(t.label)}</text>`).join("")
+      + `<text x="${num(x(t.x) + 6)}" y="${BOTTOM + 16}" fill="var(--muted)">${esc(t.label)}</text>`).join("")
       + view.yticks.map(v => `<line x1="${LEFT}" y1="${num(y(v))}" x2="${RIGHT}" y2="${num(y(v))}" stroke="var(--line)"${v === view.ymin ? "" : ' opacity=".5"'}/>`
-        + `<text x="${LEFT - 6}" y="${num(y(v) + 4)}" fill="var(--muted)" font-size="11" text-anchor="end">${v} %</text>`).join("");
+        + `<text x="${LEFT - 6}" y="${num(y(v) + 4)}" fill="var(--muted)" text-anchor="end">${v} %</text>`).join("");
     return {x, y, grid};
   }
 
@@ -40,15 +40,15 @@ const usageChart = (() => {
     const used = view.used.length ? `<polygon points="${path(view.used, x, y)} ${num(x(view.used[view.used.length - 1][0]))},${BOTTOM} ${num(x(view.used[0][0]))},${BOTTOM}" fill="var(--green)" opacity=".18"/>`
       + `<polyline points="${path(view.used, x, y)}" fill="none" stroke="var(--green)" stroke-width="2.5"/>` : "";
     const now = view.now ? `<circle cx="${num(x(view.now[0]))}" cy="${num(y(view.now[1]))}" r="4" fill="var(--green)"/>`
-      + `<text x="${num(x(view.now[0]) + 8)}" y="${num(y(view.now[1]) - 6)}" fill="var(--text)" font-size="11">now ${num(view.now[1])} %</text>` : "";
+      + `<text x="${num(x(view.now[0]) + 8)}" y="${num(y(view.now[1]) - 6)}" fill="var(--text)">now ${num(view.now[1])} %</text>` : "";
     const budget = view.budget.length ? `<polyline points="${path(view.budget, x, y)}" fill="none" stroke="var(--amber)" stroke-width="2" stroke-dasharray="6 5"/>`
-      + `<text x="${num(x(view.budget[at80(view.budget)][0]))}" y="${num(y(view.budget[at80(view.budget)][1]) - 8)}" fill="var(--amber)" font-size="11" text-anchor="middle">budget</text>` : "";
+      + `<text x="${num(x(view.budget[at80(view.budget)][0]))}" y="${num(y(view.budget[at80(view.budget)][1]) - 8)}" fill="var(--amber)" text-anchor="middle">budget</text>` : "";
     const resume = view.resume ? `<polyline points="${path(view.resume, x, y)}" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="6 5"/>` : "";
     const zig = view.zig ? `<polyline points="${path(view.zig, x, y)}" fill="none" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="1.5 3"/>` : "";
     const rings = view.rings.map(r => `<circle cx="${num(x(r.x))}" cy="${num(y(r.y))}" r="3.5" fill="none" stroke="var(--amber)" stroke-width="1.5"/>`).join("");
     const catching = view.catch ? `<line x1="${num(x(view.now ? view.now[0] : 0))}" y1="${num(y(view.catch.y))}" x2="${num(x(view.catch.x))}" y2="${num(y(view.catch.y))}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 4"/>` : "";
     const marks = laid.found.map(t => `<line x1="${num(t.px)}" y1="${top}" x2="${num(t.px)}" y2="${BOTTOM}" stroke="${t.colour}" stroke-width="1" stroke-dasharray="3 3"/>`
-      + `<text x="${num(t.px)}" y="${12 + (laid.count - 1 - t.row) * ROW - 2}" fill="${t.colour}" font-size="11" text-anchor="${t.px > RIGHT - 34 ? "end" : "middle"}">${esc(t.text)}</text>`).join("");
+      + `<text x="${num(t.px)}" y="${12 + (laid.count - 1 - t.row) * ROW - 2}" fill="${t.colour}" text-anchor="${t.px > RIGHT - 34 ? "end" : "middle"}">${esc(t.text)}</text>`).join("");
     return `<svg class="uchart" width="${W}" height="${BOTTOM + 24}" viewBox="0 0 ${W} ${BOTTOM + 24}" role="img" aria-label="${esc(view.name)}: PR Watch's use against its budget">`
       + grid + budget + resume + used + catching + zig + marks + rings + now + "</svg>";
   }

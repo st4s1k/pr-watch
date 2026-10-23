@@ -2,7 +2,7 @@
    they fit */
 @layer components {
   .timefield { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-  .timefield .or { color: var(--muted); font-size: 12.5px; }
+  .timefield .or { color: var(--muted); font-size: var(--size-small); }
   .timefield input.tnum[type=number] { width: 80px; }
   .timefield button.tpick { min-width: 120px; flex: none; }
   .timefield button.tunit { min-width: 0; flex: none; }

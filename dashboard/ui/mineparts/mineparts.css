@@ -6,8 +6,8 @@
   .mparts { padding-top: 4px; }
   .mpart { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 8px 0; align-items: baseline; }
   .mpart.wide { grid-template-columns: minmax(0, 1fr); }   /* Open and Settled: over both columns, under no name */
-  .mpname { color: var(--muted); font-weight: 600; font-size: 12.5px; }
-  .mpbody { min-width: 0; font-size: 14px; }
+  .mpname { color: var(--muted); font-weight: 600; font-size: var(--size-small); }
+  .mpbody { min-width: 0; font-size: var(--size-title); }
   .mpart > .mpbody > * { margin-top: 0; margin-bottom: 0; }   /* each part's own lines start on its name's line */
   .mpart > .mpbody > * + * { margin-top: 6px; }
   .mpbody .mergeline { font-size: inherit; }            /* Merge's words, muted (ui/mergeline/) */
@@ -17,9 +17,9 @@
   /* the Review part's line: the criteria's words, then the review's fold (mockups/mycard-rival: .rv-ac, .rv-more.inline) */
   .mrfold > summary { width: fit-content; }
   .mrfold > summary::before { display: none; }          /* its caret before its words, after the criteria's */
-  .mrfold .mrac { color: var(--text); font-weight: 400; font-size: 14px; }
+  .mrfold .mrac { color: var(--text); font-weight: 400; font-size: var(--size-title); }
   .mrfold .mrac b { color: var(--title); font-weight: 700; }
-  .mrfold .mrmore { display: inline-flex; align-items: center; color: var(--blue); font-weight: 600; font-size: 13px; }
+  .mrfold .mrmore { display: inline-flex; align-items: center; color: var(--blue); font-weight: 600; font-size: var(--size-body); }
   .mrfold .mrac + .mrmore { margin-left: 10px; }
   .mrfold[open] > summary .fcaret::before { transform: rotate(90deg); }
   .mrfold > * + * { margin-top: 6px; }

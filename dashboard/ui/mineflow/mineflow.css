@@ -16,12 +16,12 @@
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.mine > h2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s) 14px; margin: 0;
-    padding: 0 var(--pad); font-size: 20px; font-weight: 700; letter-spacing: -.015em; text-transform: none; color: var(--title); }
+    padding: 0 var(--pad); font-size: var(--size-page); font-weight: 700; letter-spacing: -.015em; text-transform: none; color: var(--title); }
   .band.mine > h2 .mtitle { white-space: nowrap; flex: none; }
   .band.mine > h2 .n { font-weight: 400; color: var(--muted); }
-  .band.mine > h2 > .switch { margin-left: auto; gap: 8px; font-family: var(--font-text); font-size: 13px; font-weight: 500;
+  .band.mine > h2 > .switch { margin-left: auto; gap: 8px; font-family: var(--font-text); font-size: var(--size-body); font-weight: 500;
     letter-spacing: 0; color: var(--text); }
-  .band.mine > .bandnote { margin: 4px 0 0; padding: 0 var(--pad) 14px; font-size: 13px; color: var(--muted); }
+  .band.mine > .bandnote { margin: 4px 0 0; padding: 0 var(--pad) 14px; font-size: var(--size-body); color: var(--muted); }
   .band.mine > .bandnote b { color: var(--text); font-weight: 600; }
   .band.mine > .rbsum { padding: 0 var(--pad); }
 
@@ -35,14 +35,14 @@
   .flowstep.locked input:checked + .track { box-shadow: var(--track-still); }   /* on but locked: no glow */
   .flowstep.locked input { cursor: not-allowed; }
   .mineflow .flowstep .swhelp { display: inline; width: auto; height: auto; margin: 0; border-radius: 0; background: none;
-    font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--title); white-space: nowrap; cursor: help; }
+    font-size: var(--size-body); font-weight: 600; line-height: 1.4; color: var(--title); white-space: nowrap; cursor: help; }
   .mineflow .flowstep:not(.on) .swhelp { color: var(--muted); }
   .mineflow .flowstep .swhelp:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
   .flowlink { position: absolute; top: 7px; left: calc(50% + 24px); right: calc(-50% + 24px); height: 2px;
     background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px); }
   .flowlink.on { background: var(--flow-on); box-shadow: var(--flow-glow); }
   .mineflow.tkflow { grid-template-columns: 1fr 1fr 2fr; }
-  .flowtail { align-self: start; padding-top: 2px; color: var(--muted); font-size: 12.5px; }
+  .flowtail { align-self: start; padding-top: 2px; color: var(--muted); font-size: var(--size-small); }
   .mineflow-frame { padding: var(--space-s) var(--space-m); }
 
   @container (max-width: 267px) {

@@ -9,6 +9,6 @@
   .logrows .icon svg { width: 16px; height: 16px; }
   .logrows .icon.me, .logrows .icon.amber { color: var(--amber); } .logrows .icon.green { color: var(--green); }
   .logrows .icon.red { color: var(--red); } .logrows .icon.blue { color: var(--blue); }
-  .logrows .item .what { font-size: 13px; font-weight: 550; color: var(--text); }
-  .logrows .item .when { margin-top: 2px; font-size: 12px; }
+  .logrows .item .what { font-size: var(--size-body); font-weight: 550; color: var(--text); }
+  .logrows .item .when { margin-top: 2px; font-size: var(--size-small); }
 }

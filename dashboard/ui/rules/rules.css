@@ -2,10 +2,10 @@
    specs/rules-groups-accepted.png (mockups/rules5) and the checks of specs/rules-grid-accepted.png (mockups/rules4);
    the title, lede, group titles, rows and locked lines as mockups/rules-defaults A (its extra.css) */
 @layer components {
-  .rulesf { color: var(--text); font-size: 14px; }
+  .rulesf { color: var(--text); font-size: var(--size-title); }
   .rr-head { margin: 0 0 18px; }
-  .rr-title { font-weight: 650; font-size: 16px; margin-bottom: 4px; }
-  .rr-help { color: var(--muted); font-size: 12.5px; line-height: 1.45; max-width: 720px; }
+  .rr-title { font-weight: 650; font-size: var(--size-heading); margin-bottom: 4px; }
+  .rr-help { color: var(--muted); font-size: var(--size-small); line-height: 1.45; max-width: 720px; }
   .rr-list { position: relative; padding-left: 18px; }
   .rr-list::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px;
     background: linear-gradient(var(--line), var(--muted)); opacity: .7; }
@@ -13,8 +13,8 @@
   .rr-grp::before { content: ""; position: absolute; left: -18px; top: 6px; width: 9px; height: 9px; border-radius: 50%;
     background: var(--bg); border: 1.5px solid var(--muted); }
   .rr-gh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-  .rr-gt { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--text); }
-  .rr-gs { font-size: 12px; color: var(--muted); }
+  .rr-gt { font-size: var(--size-small); letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--text); }
+  .rr-gs { font-size: var(--size-small); color: var(--muted); }
   .rr-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
   .rr-row .ic { width: 16px; height: 16px; flex: none; color: var(--muted); }
   .rr-grip { background: none; border: 0; padding: 0; margin: 0; display: inline-flex; color: var(--muted); opacity: .8;
@@ -26,7 +26,7 @@
   .ruleline { flex-wrap: wrap; }                      /* its problem on a line under it (ui/rowcheck/, ui/ruledrag/) */
   .ruleline .rr-s { min-width: 0; }                   /* as narrow as its row: a long author name scrolls in its word */
   .rr-opt { white-space: nowrap; }   /* a setting wraps with its word, never the word alone; the space before it may break */
-  .rr-src { font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: auto; }   /* at the right, beside or under */
+  .rr-src { font-size: var(--size-small); color: var(--muted); white-space: nowrap; margin-left: auto; }   /* at the right, beside or under */
   .rr-fixed[data-fixed="everyone"] { container: rr-everyone / inline-size; }
   @container rr-everyone (max-width: 600px) {          /* under 600 px (a 760 px window): note under, rule on one line */
     .rr-src { flex-basis: 100%; text-align: right; white-space: normal; } }
@@ -36,15 +36,15 @@
   .rr-row.moving { background: var(--panel); box-shadow: var(--shadow); z-index: 2; }
   .rr-row.lifted { border: 1px solid var(--red); border-radius: 8px; background: var(--panel);
     box-shadow: var(--shadow); transform: translate(14px, -2px); }
-  .rr-err { flex-basis: 100%; padding-left: 25px; font-size: 12.5px; color: var(--red); }
+  .rr-err { flex-basis: 100%; padding-left: 25px; font-size: var(--size-small); color: var(--red); }
   .rr-drop { height: 0; margin: 4px 0 0; border-top: 2px dashed var(--red); opacity: .8; position: relative;
-    font-size: 11px; color: var(--red); line-height: 0; padding-top: 10px; text-align: right; }
-  .rr-add { margin-top: 2px; margin-left: 18px; background: none; border: 0; color: var(--blue); font-size: 14px; padding: 0; }
+    font-size: var(--size-tiny); color: var(--red); line-height: 0; padding-top: 10px; text-align: right; }
+  .rr-add { margin-top: 2px; margin-left: 18px; background: none; border: 0; color: var(--blue); font-size: var(--size-title); padding: 0; }
   .rr-row.warn { background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 7%, transparent), transparent 70%); }
-  .rr-w { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--amber); margin-top: 3px; line-height: 1.45; }
+  .rr-w { display: flex; gap: 6px; align-items: flex-start; font-size: var(--size-small); color: var(--amber); margin-top: 3px; line-height: 1.45; }
   .rr-w .wi { width: 14px; height: 14px; margin-top: 1px; color: var(--amber); }
-  .rr-note { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .rr-lost { display: block; font-size: 12px; color: var(--amber); margin-top: 2px; }   /* a built-in rule that never decides */
+  .rr-note { display: block; font-size: var(--size-small); color: var(--muted); margin-top: 2px; }
+  .rr-lost { display: block; font-size: var(--size-small); color: var(--amber); margin-top: 2px; }   /* a built-in rule that never decides */
   .rr-row.rr-moved { animation: rr-moved 1.2s ease-out; }
   @keyframes rr-moved { from { background: color-mix(in srgb, var(--blue) 14%, transparent); } }
   .rr-new:empty { display: none; }

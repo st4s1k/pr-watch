@@ -11,5 +11,5 @@
   .rline .item:not(:has(> .grip)) > .pos { margin-left: 14px; }
   .rline .lnext { color: var(--muted); }   /* a job behind this PR's row: grey, even under a blue or amber running row */
   .rline .lpause { flex: none; margin-left: auto; display: flex; gap: 8px; align-self: center; }
-  .rline .lpause .linkbtn { padding: 0 2px; font-size: 12px; }
+  .rline .lpause .linkbtn { padding: 0 2px; font-size: var(--size-small); }
 }

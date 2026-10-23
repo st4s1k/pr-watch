@@ -3,7 +3,7 @@
    header; in the menu-bar panel plain amber words on its status line. Flat selectors: the app's lowest macOS (13.0)
    has no CSS nesting before Safari 16.5 */
 @layer components {
-  .needscall { flex: none; color: var(--amber); font-size: var(--text-s); font-weight: 650; white-space: nowrap; }
+  .needscall { flex: none; color: var(--amber); font-size: var(--size-small); font-weight: 650; white-space: nowrap; }
   .needsyou { display: inline-flex; align-items: center; color: var(--amber); background: var(--amber-bg);
     box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 650; text-decoration: none;
     white-space: nowrap; }

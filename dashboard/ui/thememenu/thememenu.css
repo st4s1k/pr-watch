@@ -14,13 +14,13 @@
   .tm-row.on { background: var(--grey-bg); }
   .tm-row + .tm-row { margin-top: 2px; }
   .tm-tx { display: grid; flex: 1; min-width: 0; }
-  .tm-tx b { font-size: 13px; }
-  .tm-tx .hint { font-size: 11.5px; }
+  .tm-tx b { font-size: var(--size-body); }
+  .tm-tx .hint { font-size: var(--size-tiny); }
 
   /* a joined group of modes, the one in force filled: buttons here, radios in Settings */
   .tseg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
   .tseg > * { position: relative; display: inline-flex; align-items: center; width: auto; gap: 0; margin: 0;
-    padding: 3px 9px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 12px;
+    padding: 3px 9px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: var(--size-small);
     white-space: nowrap; }
   .tseg > * + * { border-left: 1px solid var(--line); }
   .tseg > :hover { background: var(--grey-bg); color: var(--text); }

@@ -20,10 +20,10 @@
   .band.tickets > h2 .n { font-weight: 400; color: var(--muted); }
   .band.tickets > .bandnote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0;
     padding: 0 var(--pad); }
-  .band.tickets > .bandnote button { padding: 2px 12px; font-size: 12.5px; }
+  .band.tickets > .bandnote button { padding: 2px 12px; font-size: var(--size-small); }
   .band.tickets > .flowbox { margin: 6px var(--pad) 8px; }   /* the flow: ui/mineflow/ (.tkflow) */
   .tkrow { position: relative; display: grid; grid-template-columns: 18px 82px minmax(0, 1fr); column-gap: 8px;
-    row-gap: 3px; align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: var(--text-s); }
+    row-gap: 3px; align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: var(--size-small); }
   .tkrow + .tkrow::before { content: ""; position: absolute; left: var(--pad); right: var(--pad);
     top: 0; height: 1px; background: var(--line); opacity: .6; }
   .tkrow.open::before { content: none; }   /* an opened row is the top of its card's surface */
@@ -35,31 +35,31 @@
   .tkey { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
     overflow: hidden; text-decoration: none; justify-self: start; max-width: 100%; }   /* the row's one link to Jira */
   .tkey:hover { color: var(--text); }
-  .tkey .tgo { font-size: 11px; font-weight: 400; color: var(--blue); }   /* as a.pnum .pout */
+  .tkey .tgo { font-size: var(--size-tiny); font-weight: 400; color: var(--blue); }   /* as a.pnum .pout */
   .tkl1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .tkrow .otitle { flex: 1 1 auto; font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap;
+  .tkrow .otitle { flex: 1 1 auto; font-size: var(--size-body); font-weight: 600; color: var(--title); white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .tkact { display: flex; align-items: center; gap: 8px; flex: none; }
-  .tkact button.small { padding: 2px 12px; font-size: var(--text-s); }
+  .tkact button.small { padding: 2px 12px; font-size: var(--size-small); }
   .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }
   .tkl2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
-  .tkstat { color: var(--muted); font-size: 12px; white-space: nowrap; }   /* "To Do in Jira · 3 pts · ↑ High" */
+  .tkstat { color: var(--muted); font-size: var(--size-small); white-space: nowrap; }   /* "To Do in Jira · 3 pts · ↑ High" */
   .tkprio.highest { color: var(--red); } .tkprio.high { color: var(--amber); } .tkprio.medium { color: var(--text); }
   .tkrow.done .otitle { color: var(--muted); font-weight: 500; }
   .tkrow.theirs .otitle, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
   .tkrow.theirs .tkprio { color: var(--muted); }       /* someone else's: grey whatever its status and priority */
-  .tklive { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* what its session does and waits for (bin/sessionlive.py) */
-  .tkjira { color: var(--muted); font-size: 12px; }    /* a move that could not be done (bin/tickets/move.py) */
+  .tklive { color: var(--muted); font-size: var(--size-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* what its session does and waits for (bin/sessionlive.py) */
+  .tkjira { color: var(--muted); font-size: var(--size-small); }    /* a move that could not be done (bin/tickets/move.py) */
   .tkown { min-width: 0; flex: 0 1 auto; }
-  .tkonprs { color: var(--blue); font-size: var(--text-s); text-decoration: none; white-space: nowrap; }
+  .tkonprs { color: var(--blue); font-size: var(--size-small); text-decoration: none; white-space: nowrap; }
   .tkonprs:hover { text-decoration: underline; }       /* a ticket in progress: its work is on My PRs */
-  .tkrow .tkown.pstate .why { align-items: center; gap: 8px; font-size: 13px; font-weight: 400; color: var(--text); white-space: nowrap; }
+  .tkrow .tkown.pstate .why { align-items: center; gap: 8px; font-size: var(--size-body); font-weight: 400; color: var(--text); white-space: nowrap; }
   .tkrow .tkown.pstate.m-idle .why { color: var(--muted); font-weight: 400; }   /* nothing for you now: muted */
   .tkrow .tkown.pstate .why b { font-weight: 650; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
   .tkrow .why > :is(span, a) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tkrow .mk { margin-top: 0; }
   .tkrow .tkown.pstate.dim .why { color: var(--muted); font-weight: 400; }
-  .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: 13px; }
+  .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: var(--size-body); }
   .tgroup span { color: var(--muted); font-weight: 500; }
   .tgroup.fold { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; border: 0;
     border-top: 1px solid var(--line); border-radius: 0; margin-top: 6px; padding-top: 12px; padding-bottom: 10px; background: none; text-align: left;

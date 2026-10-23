@@ -4,12 +4,12 @@
    will go away"). A My tickets row's ⋯ (ui/ticketmenu/, .tkmenu) takes the same menu. Flat selectors: the app's
    lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 10px 0 0; font-size: 13px; }
+  .cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 10px 0 0; font-size: var(--size-body); }
   .cardbar.busy { opacity: .5; pointer-events: none; }
   .card.cbopen { position: relative; z-index: 1; opacity: 1; filter: none; }   /* its ⋯ open: over the next cards, clear while grey */
   .cardbar .cbleft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
   .cardbar .acts { flex: 1 1 auto; min-width: 0; margin-left: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
-  .cardbar .acts .linkbtn { padding: 0; font-size: 13px; font-weight: 600; color: var(--blue); white-space: nowrap; }
+  .cardbar .acts .linkbtn { padding: 0; font-size: var(--size-body); font-weight: 600; color: var(--blue); white-space: nowrap; }
   .cardbar .acts .linkbtn.stop { color: var(--red); }
   .cardbar .acts .linkbtn:disabled { color: var(--muted); text-decoration: none; }   /* Queued, Queuing…, an approval out */
   .cardbar.inround .acts { flex: 0 1 auto; }        /* Next's card: its count and Next › at the right */
@@ -23,7 +23,7 @@
   :is(.cardbar, .tkmenu) .cbmenu.up { top: auto; bottom: calc(100% + 6px); }   /* near the window's bottom */
   :is(.cardbar, .tkmenu) .cbmenu[hidden] { display: none; }
   :is(.cardbar, .tkmenu) .cbmenu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none;
-    padding: 7px 8px; border-radius: 9px; text-align: left; color: var(--text); font-size: 13px; font-weight: 550;
+    padding: 7px 8px; border-radius: 9px; text-align: left; color: var(--text); font-size: var(--size-body); font-weight: 550;
     white-space: nowrap; }
   :is(.cardbar, .tkmenu) .cbmenu button:hover, :is(.cardbar, .tkmenu) .cbmenu button:focus-visible { background: var(--grey-bg); }
   @media (max-width: 700px) {                         /* a phone: the buttons go under the switches */

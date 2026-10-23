@@ -1,7 +1,7 @@
 /* A reviewing card's steps and its What it did (ui/cardsteps/cardsteps.js); its step bar: ui/reviewrail/. A finished
    review's one line: look A, mockups/reviewdid (.done1) */
 @layer components {
-  .csteps { display: grid; grid-template-columns: 16px max-content 1fr max-content; gap: 4px 12px; margin: 0 0 8px; font-size: 13px; }
+  .csteps { display: grid; grid-template-columns: 16px max-content 1fr max-content; gap: 4px 12px; margin: 0 0 8px; font-size: var(--size-body); }
   .cstep { display: contents; }
   .cstep .csmark { color: var(--muted); text-align: center; }
   .cstep .csname { font-weight: 650; }
@@ -10,11 +10,11 @@
   .cs-done .csmark, .cs-done .csstate { color: var(--green); }
   .cs-working .csmark, .cs-working .csname, .cs-working .csstate { color: var(--blue); }
   .csteps .csmore { grid-column: 1 / -1; text-align: right; }
-  .csmore .linkbtn { padding: 0 2px; font-size: 13px; }
-  .csnotes { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }   /* My PRs: what starts the next review */
-  .csdone { display: flex; gap: 8px; align-items: baseline; padding: 4px 0 6px; font-size: 13px; color: var(--muted); }
+  .csmore .linkbtn { padding: 0 2px; font-size: var(--size-body); }
+  .csnotes { margin: 0 0 4px; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }   /* My PRs: what starts the next review */
+  .csdone { display: flex; gap: 8px; align-items: baseline; padding: 4px 0 6px; font-size: var(--size-body); color: var(--muted); }
   .csdone .csok { color: var(--green); }
   .csdone .csline { min-width: 0; overflow-wrap: anywhere; }
-  .csdone .linkbtn { margin-left: auto; flex: none; padding: 0 2px; font-size: 13px; }
+  .csdone .linkbtn { margin-left: auto; flex: none; padding: 0 2px; font-size: var(--size-body); }
   .csnotes > * + *::before { content: " · "; }
 }

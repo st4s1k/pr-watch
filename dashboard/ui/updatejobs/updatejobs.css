@@ -5,6 +5,6 @@
   .ujobs .k { color: var(--muted); }
   .ujobs label.k { color: var(--text); display: flex; align-items: baseline; gap: var(--space-s); white-space: nowrap; }
   .ujobs .line { display: block; }
-  .ujobs .meta { color: var(--muted); font-size: var(--text-s); }
+  .ujobs .meta { color: var(--muted); font-size: var(--size-small); }
   .ujobs-frame { padding: var(--space-s) var(--space-m); max-width: 560px; }   /* the gallery's frame */
 }

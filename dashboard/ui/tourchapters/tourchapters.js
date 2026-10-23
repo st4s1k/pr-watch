@@ -236,8 +236,6 @@ const TOUR = (() => {
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: `${mineBand} > .tgroup:first-of-type`, title: "Grouped by ticket.", text: "One PR, one card. A story keeps its subtasks' PRs together.", example: grouped},
-      {at: `${mineBand} .tgchat:not(:empty)`, or: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "A ticket's chat.",
-        text: "Ask its session anything; its questions and plan show here.", example: grouped},
       {at: `${openCard} > .top`, or: `${cards} > .minecard > .top`, title: "A PR of yours.",
         text: "Ready, or the first thing missing and who acts. Click to open.", example: mine("you have no open PR right now.")},
       {at: `${openCard} > .mready`, title: "Ready or not.", text: "Ready or not, then each point: green done, amber to act, ring waiting.",
@@ -256,6 +254,8 @@ const TOUR = (() => {
       {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file.", example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, its session fixes this PR. On by itself when fully automatic.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
+      {at: `${openCard} .cbchat:not([hidden])`, or: `${openCard} > .cardbar`, title: "A ticket's chat.",
+        text: "Opens the ticket's chat beside the card. A dot means new messages.", example: opened},
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},
       {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Copy all as prompt, Open terminal, Stop, and Waits for someone….",

@@ -20,7 +20,6 @@
   .mreview .mrtoggle { display: inline-flex; align-items: center; min-width: 0; padding: 0; border: 0; background: none; color: var(--blue); font-weight: 400; font-size: var(--size-title); white-space: nowrap; }
   .mreview .mrtoggle:hover { background: none; }
   .mreview .mrtoggle > .mrac { color: inherit; font-weight: inherit; }   /* not My tickets' muted span (.tgroup span) */
-  .mpart:has(> .mpbody > .tgchat:empty) { display: none; }   /* the ticket's chat, when it has nothing to say */
   .mreview .mrtoggle .fcaret { margin-left: 4px; }
   .mreview .mrrow > .linkbtn { margin-left: auto; font-weight: 400; white-space: nowrap; }
   .mrbody { margin-top: 8px; min-width: 0; }

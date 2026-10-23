@@ -348,12 +348,29 @@ class Chat(unittest.TestCase):
         [changed, status] = self.thread(kit, chat)
         self.assertEqual((changed["who"], changed["fields"]["undo"], status["who"]), ("session", "1", "app"))
 
+    def test_the_seen_mark_is_kept_with_the_chat_and_only_rises(self):
+        kit = self.kit()
+        routes = api.routes(kit, self.acts)
+        chat = self.open(kit)
+        self.ctl(kit, chat["id"], "say", "a")
+        self.ctl(kit, chat["id"], "say", "b")
+        seen = lambda n: routes["POST", "/api/chat/seen"]({"id": chat["id"], "n": n}, kit.state_dir)  # noqa: E731
+        read = lambda: routes["GET", "/api/chat"]({"id": [chat["id"]]}, kit.state_dir)[1]["seen"]  # noqa: E731
+        self.assertEqual(read(), 0)
+        self.assertEqual(seen(1), (200, {"ok": True, "seen": 1}))
+        self.assertEqual((read(), thread.get(kit.state_dir, chat["id"])["seen"]), (1, 1))
+        self.assertEqual(seen(0)[1]["seen"], 1, "it only rises")
+        self.assertEqual(seen(99)[1]["seen"], 2, "never past the last message")
+        self.assertEqual(seen("x")[0], 400)
+        self.assertEqual(routes["POST", "/api/chat/seen"]({"id": "zz", "n": 1}, kit.state_dir)[0], 404)
+
     def test_routes(self):
         kit = self.kit()
         routes = api.routes(kit, self.acts)
         self.assertEqual(sorted(routes), [("GET", "/api/chat"), ("POST", "/api/chat/close"),
-                                          ("POST", "/api/chat/open"), ("POST", "/api/chat/send"),
-                                          ("POST", "/api/chat/stop"), ("POST", "/api/chat/undo")])
+                                          ("POST", "/api/chat/open"), ("POST", "/api/chat/seen"),
+                                          ("POST", "/api/chat/send"), ("POST", "/api/chat/stop"),
+                                          ("POST", "/api/chat/undo")])
         status, bad = routes["POST", "/api/chat/open"]({"spec": "nothing", "args": {}}, kit.state_dir)
         self.assertEqual((status, bad["ok"]), (400, False))
         status, opened = routes["POST", "/api/chat/open"]({"spec": "echo", "args": {}}, kit.state_dir)

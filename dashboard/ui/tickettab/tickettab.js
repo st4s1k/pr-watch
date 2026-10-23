@@ -132,7 +132,7 @@ const ticketTab = (() => {
   function mineCards(shown, card) {                     // My PRs' cards, grouped by ticket once there is a group to show
     readGroups([...new Set(shown.map(x => x.pr.ticket).filter(Boolean))]);
     if (typeof ticketGroups === "undefined" || !tickets || !Object.keys(tickets).length) return shown.map(x => card(x)).join("");
-    if (typeof ticketChat !== "undefined") { ticketChat.hold(); queueMicrotask(() => ticketChat.mount(document)); }   // the page sets this html next
+    if (typeof ticketChat !== "undefined") queueMicrotask(() => ticketChat.mount(document));   // the page sets this html next
     queueMicrotask(() => ticketGroups.bind(document, stopGroup));
     return ticketGroups.html(shown, tickets, card, LOCAL_PAGE);
   }

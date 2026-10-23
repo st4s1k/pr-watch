@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A private review can search its ticket's session folder
+
+- **Fixed** A private review of a ticket's PR can now search the folder its rules line names, `<state_dir>/tickets/<KEY>/`. Before, a `find` or `grep` there was refused, because the folder was not one of its folders. It still cannot write there.
+
 ## v1.247.4 · 2026-10-23
 
 ### Fixed Auto-push waiting after a rebase for a title or description fix

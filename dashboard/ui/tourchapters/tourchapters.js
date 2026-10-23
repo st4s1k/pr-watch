@@ -250,7 +250,6 @@ const TOUR = (() => {
         text: "Ready to merge, or how much is left. Click to open.", example: mine("you have no open PR right now.")},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Green is done; a breathing dot is at work, a still one waits.",
         example: opened},
-      {at: `${openCard} .mmap`, title: "Stages.", text: "Stages shows each state this PR passed, where it waits, and what comes next.", example: opened},
       {at: `${openCard} > .rfold > summary`, title: "Not ready.", text: "What is left; with only an approval left, Ready for review.", example: opened},
       {at: `${openCard} .rfgreen`, title: "All clear.", text: "Everything green, named once.", example: opened},
       {at: `${openCard} .rfsoft > summary`, title: "Optional checks.", text: "Checks not required that failed. They never block a merge.", example: opened},
@@ -262,6 +261,7 @@ const TOUR = (() => {
         text: "Opens the ticket's chat beside the card. A dot means new messages.", example: opened},
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},
+      {at: `${openCard} .mmap`, title: "Stages.", text: "Stages shows each state this PR passed, where it waits, and what comes next.", example: opened},
       {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Copy all as prompt, Open terminal, Stop, and Waits for someone….",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // its Waits for someone…: on the Mac only
       {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × or Clear all takes them off this page.",

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Stages is the same small button everywhere
+
+- **Changed** **Stages** is now one small button on My PRs cards, review cards and Quiet rows, as on My tickets.
+  It sits at the end of each card's row of buttons and never wraps.
+- **Changed** On a My PRs card it moved from the top right of the step bar to after **Review now**. On a Quiet row it sits at the right, after the state.
+
 ## v1.254.2 · 2026-10-24
 
 ### End chat closes the New ticket box

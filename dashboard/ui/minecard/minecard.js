@@ -17,14 +17,14 @@ const mineCard = (() => {
     const ticket = c ? [t.local && c.term && groupCard.terminal(t.key, "linkbtn"), c.stop && groupCard.stop(t.key, "linkbtn danger")] : [];   // ui/groupcard/
     const {key: chatKey, running: chatRuns} = t || story || {};
     const chat = chatKey ? groupCard.chat(chatKey, chatRuns) : "";   // ui/groupcard/
-    const bar = open ? cardBar.html(key, {left: fix, main: chat + mineButton(pr, s, true) + session.main,
+    const bar = open ? cardBar.html(key, {left: fix, main: chat + mineButton(pr, s, true) + session.main + stateMap.prLink(pr),
       more: [...copyAll, ...session.more, ...tellingUi.items(pr, LOCAL_PAGE), waitMark.item(pr, LOCAL_PAGE), ...ticket]}) : "";
     const rail = running ? mineRowUi.rail(stageLine.stages(pr, stageProps(pr, "mine")), b.progress,   // only while it runs
       queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
     const asked = c && c.dialog ? mineParts.part("In its window", groupCard.asked(c)) : "";
     return `<div class="card minecard s-${s.colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
       + mineRowUi.top(pr, s, {open, ticket: t, fact: open && pr.ready && !mineReady.ownLine(pr) ? "" : readyFold.closed(pr) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
-      + (open ? mineStrip.html(pr, undefined, {map: true, built: true}) + readyFold.html(pr) + mineMove.under(pr) + asked
+      + (open ? mineStrip.html(pr, undefined, {built: true}) + readyFold.html(pr) + mineMove.under(pr) + asked
         + mineParts.reviewRow(pr, s) + bar : "") + "</div>";
   }
 

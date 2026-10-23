@@ -108,13 +108,15 @@ const stateMap = (() => {
   }
   const bind = (root, find) => { prOf = find; wire(root, "pr"); };   // find(key): the card's PR
   const bindReview = root => wire(root, "review");
-  const reviewLink = pr => `<button type="button" class="linkbtn smrev" data-map="${esc(`${REVIEW}${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Stages</button>`;
+  const stagesButton = (cls, map) => `<button type="button" class="small stages ${cls}" data-map="${esc(map)}" aria-haspopup="dialog" aria-expanded="false">Stages</button>`;
+  const prLink = pr => stagesButton("mmap", `${pr.repo}#${pr.number}`);   // the end of a My PRs card's action row
+  const reviewLink = pr => stagesButton("smrev", `${REVIEW}${pr.repo}#${pr.number}`);
 
   // "Stages" on a My tickets row and in a subtask's detail: the button to the map of ticket `key` (ui/mytickets/, ui/ticketsubs/)
   const ticketKey = key => TICKET + key;
-  const mapLink = key => html`<button type="button" class="small tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
+  const mapLink = key => html`<button type="button" class="small stages tkmap" data-map=${ticketKey(key)} aria-haspopup="dialog" aria-expanded="false"
     onClick=${e => open(e.currentTarget)}>Stages</button>`;
 
   return Object.assign(part("statemap", {draw: (target, props) => render(html`<${Panel} ...${props}/>`, target), frame: "panel statemap-frame"}),
-    {mount, layer, bind, bindReview, reviewLink, link: mapLink, ticketKey, Head});
+    {mount, layer, bind, bindReview, prLink, reviewLink, link: mapLink, ticketKey, Head});
 })();

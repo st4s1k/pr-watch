@@ -214,8 +214,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 
 ![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go, and the PR's states lit for it](my-prs-map.png)
 
-- **Map ›** at the top right of an opened card's four steps opens **Where it is**, a popup over the
-  page in the same frame as [What the review did](../cards/README.md) (the page under it stays still). **Close**, Esc or a
+- **Map ›** at the top right of an opened card's four steps opens **Where it is**, a popup that
+  fills the window, the same gap on every side (the page under it stays still). **Close**, Esc or a
   click beside it shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
 - The head says the ticket and the repo (*"API-13 · subtask of API-12 · api"* for a subtask). When the ticket has
   more than one PR, a plain **PR #109** menu picks which one the list is about.

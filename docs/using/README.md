@@ -45,7 +45,7 @@ When Jira has no way to the status a move asks, the owner line says so in amber 
 to Ready to Test."*); its hover lists what Jira offers.
 A card whose ticket has a step kept has **Map ›** at the top right, and a subtask's detail has it too (`#my-tickets/<KEY>/map`
 opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
-with the list and a small picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
+with the list and the picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
 ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Map ›** lists its subtasks,
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.

@@ -7,6 +7,7 @@ adversarial-debate); what they changed is at the end.
 
 ## What you see
 
+- **The popup** fills the window with the same gap on every side; the diagram is drawn at its own size.
 - **The link.** "Map ›" in blue at the top right of the card's steps (Review, Fix, Push, Merge,
   `dashboard/ui/minestrip/`). It opens the panel; `#my-prs/<repo>/<n>/map` opens it too (a notification, the phone).
   Esc, a click outside or Close shuts it, as the check's steps panel does (`dashboard/ui/checksteps/`).

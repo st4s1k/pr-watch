@@ -4241,3 +4241,16 @@ shipped is in `CHANGELOG.md`.
   in Errors and is tried again at the next check; the start goes on. Why: the maintainer asked why API-4934 (Sprint 22,
   future) was not started, said "ok" to the card saying why, then: "when I hit Start I want sprint to change in ticket
   to current".
+- **My PRs and My tickets jump to each other with a button, and the card you land on lights up (2026-10-23).** On
+  My tickets, a row whose ticket runs on My PRs holds "My PRs" in its button slot (where Start, Resume and Build it
+  sit), closed or open, and "Steps" (the ticket's map, until now "Map ›") beside it; at phone width (620 px and
+  under) Steps goes into the row's ⋯ menu. On My PRs, a ticket's card has "My tickets" right after its key
+  ("API-4934 ↗"), and "PR Watch works" goes: "Nothing for you now" already says it; "Waits for you" stays. The
+  buttons are the row's small button, with no verb: the tabs' own words; a jump to the other tab ends in a small
+  SVG chevron, Steps (it opens in place) has none, ↗ stays for what leaves the app. The card you land on, either
+  way, scrolls to the middle and lights a moment as a notification's card does. With the jumps out of it, an opened
+  My tickets card of a running ticket is two lines: the Fully automatic switch, Open terminal and Stop (plain), then
+  Comments; no heading over a near-empty line. Why: the maintainer, "I want to go to the ticket somehow from here",
+  "that blue outline as in other features, highlighting exactly where to look", "too many links, On My PRs and Map
+  could be nice buttons", "what if we put the buttons in the title like start resume", "c1 but c2 if it's too
+  narrow", "let's ditch the verb", "svg chevron" (dev/mockups/tab-jumps/tab-jumps-abc.png, tab-jumps-arrows.png).

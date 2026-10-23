@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the two sessions' shared rules
+
+- **Fixed** Nothing changes for you, only a test. `test_both_skills_hold_the_same_rules_word_for_word` failed since
+  v1.205.1 because `pr-implement` now holds extra steps (a ticket to open, a question for someone else). It now
+  compares only the shared rules, up to where each session's own steps begin.
+
 ### Fixed two failing tests of the review session's prompt and the lock's count
 
 - **Fixed** Nothing changes for you, only tests. One expected the session's prompt to list three scripts, but `review-plan.py` joined them, and the session may now run `mkdir` in the review record folder. The other expected the lock on GitHub to say "working, 3 actions so far", but the lock shows a stepper and the count lives on the card. Both tests now check what is shown today.

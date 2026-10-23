@@ -1260,3 +1260,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   test_architecture ratchet failure is its own bug, "<file> grew past its limit in <tag>.": move the code into its
   plugin, never raise the limit. The build, plan, cloud and tests-runner prompts say: write no page test, fix none. The
   docs sweep already skipped dev/ pages. Live at the runners' restart.
+- **The watchdog knows the release check's time, and the check says when it starts** *(S · bug)* 919a480: The release
+  check now writes a queue.log line when its suite starts ("release check: the suite on <sha7>") and when its rerun
+  starts. The watchdog takes a Release's usual time from those lines (the suite's time, 25 min with none yet), so a
+  check as long as a suite is no longer sent a doctor. Live at the runners' restart; the board reloads by itself.
+  Rebased by hand over the new-failures-only release check (1c82c30b): both kept.

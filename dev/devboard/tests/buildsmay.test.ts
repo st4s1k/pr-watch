@@ -50,7 +50,22 @@ test('a pick writes gate.json with the mode and every number of every choice kep
   await has(ui, /stays yours/)
 })
 
-for (const [mode, key, was] of [['workdays', 'keep_day', 9], ['share', 'keep', 21], ['calendar', 'points', 41], ['budget', 'budget', 41],
+test('the share kept goes by halves: ▲ from 1 writes keep 1.5, which reads back as 1.5, builds stop at 98.5', async ($, on) => {
+  const d = { ...SHARE!, usage: { ...SHARE!.usage!, gate_keep: 1, gate_keep_set: 1 } }
+  const { calls, clock } = stubs(on, [d])
+  const ui = await opened($, 140)
+  await ui.key({ key: 'up', in: 'gate-box' })
+  await clock.advance(400)
+  const wrote = JSON.parse(calls.writes.at(-1)![1])
+  expect(wrote.keep).toBe(1.5)
+  const now = gateNow(withGate(d, { ...gateNow(d.usage), keep: wrote.keep })!.usage)
+  expect([now.keep, keepLine({ gate_keep: now.keep })]).toEqual([1.5, 98.5])
+  await ui.key({ key: 'down', in: 'gate-box' })
+  await clock.advance(400)
+  expect(JSON.parse(calls.writes.at(-1)![1]).keep).toBe(1)
+})
+
+for (const [mode, key, was] of [['workdays', 'keep_day', 9], ['share', 'keep', 20.5], ['calendar', 'points', 41], ['budget', 'budget', 41],
   ['rate', 'rate', 6]] as const) {
   test(`in ${mode} its box writes its own number (${key}), the others kept`, async ($, on) => {
     const d = CHOICES.find((c) => c.usage?.gate_mode === mode)!

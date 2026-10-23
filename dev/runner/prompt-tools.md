@@ -18,7 +18,7 @@ ship, push, park, ...); its tools (runner/ts/tools/) only as this prompt or your
 1. Read README.md, work.md (its intro) and specs/ for your item, if it has one. Your item is the first file of the tools'
    queue folder (dev/queue/tools/, one file per item); its title and the path of its file are at the end of this task.
    Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
-2. Build it, with the house rules:
+2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item), with the house rules:
    - Plain short words in comments and docs (the maintainer reads them aloud): what it does, not how clever it is; the
      maintainer's words quoted with their date where a choice came from them. run-queue.sh's style: a short plain
      comment at the end of a line.
@@ -31,7 +31,7 @@ ship, push, park, ...); its tools (runner/ts/tools/) only as this prompt or your
    - TypeScript only (DECISIONS "The dev side is TypeScript"): a pure .ts that decides, the .mjs beside it that reads
      and writes, a command as runner/ts/tools/<name>.mjs (run-queue.sh <name>). No new .py under dev/: the check's
      readers part fails on any not in specs/ts-kept.txt.
-   - A test where a break would hurt (the queue, the gate, the ship): devboard/tests/*.test.ts for the board
+   - A test where a break stops a runner or loses work (the queue, the gate, the ship); none for the board's or the runner's looks: devboard/tests/*.test.ts for the board
      (tests/kit.tsx, tests/fixtures.ts), runner/ts/tests/*.test.mjs for the runner and the tools (made-up worlds, temp
      folders). Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
    - The dev board: every line fits from 60 to 140 columns (the fits tests); a change to it bumps the version in

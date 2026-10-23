@@ -9,10 +9,15 @@ Edit nothing in the repo, commit nothing, push nothing; you only write the plan 
    only the code the item names. No long exploration.
 2. For a failing test: run that one test alone and find the cause, with file:line.
 3. Write the plan to the path the RUNNER NOTE gives, at most about 60 lines, exact names, no prose:
-   - Goal: one line.
-   - Files: each file and the change in it, by function; and in those files, the small cleanups near the change
+   - Goal: one line. A plan, like an item, is short: what you'll see first, then the smallest build (the maintainer,
+     2026-10-22: "is our development too 'right', this is a pet project after all"); an XL item is split into parts,
+     each its own item, never planned whole.
+   - Files: each file and the change in it, by function (new PR Watch code goes in bin/<feature>/; a loose file the build
+     changes under 200 lines moves into its plugin, a bigger one gets its move-out queued; never raise
+     tests/architecture.json); and in those files, the small cleanups near the change
      the boy-scout rule asks (DECISIONS.md), at most about one function each.
-   - Tests: each by file and name, what it asserts, its command run alone.
+   - Tests: only for PR Watch's pushes, merges, replies and state; none for looks; each by file and name,
+     what it asserts, its command run alone.
    - Docs, tour and changelog parts the item changes.
    - Risks, and what is out of scope.
 4. A decision only the maintainer can make (a look not settled, a choice the item leaves open): do not guess; write no

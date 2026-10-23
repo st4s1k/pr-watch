@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: The check interval dropdown holds only the value; "between checks" sits beside it.
-Next bug: none
+Next bug: Every PR Watch session's Stop hook runs again
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,19 +43,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Every "Where it is" map fills the window with the same gap on all four sides, and its diagram is drawn at its own size.** *(S · bug)*
-   Seen on v1.245.0, API-4822's ticket map (the maintainer's screenshot, 2026-10-23): the popup is about half of a 1728 px window, and the ticket's diagram (its own size 1210 × 430) is shrunk to about 500 px, its text about 6 px, unreadable. The maintainer, 2026-10-23: "how about leaving left and right same gaps as below and above".
-   Cause: every map (a PR's, a ticket's, later a teammate's PR's) opens in one sheet, `class="sheet didsheet mapsheet"` (dashboard/ui/statemap/statemap.js:85), so it takes What it did's fixed width: dashboard/ui/didpanel/didpanel.css:4 `.modal > .sheet.didsheet { max-width: 864px }`. dashboard/ui/statemap/statemap.css:7 resets only its padding. The page's `.modal` keeps 16 px at the sides and 40 px above and below (dashboard/index.html:143). The 2026-10-22 decision "grows with the window, no fixed width" was never built: it is point 5 of the queued feature ""Where it is" for a teammate's PR" (WORK.md:132). statemap.css:8 (`.statemap-frame`, 864 × 720) is only the gallery's and the docs shots' frame: it stays.
-   Fix, tokens only:
-   - dashboard/ui/tokens.css: `--sheet-gap: 40px`, a sheet's gap to the window. dashboard/index.html:143 `.modal` takes it above and below; didpanel.css:4 height `calc(100dvh - 2 * var(--sheet-gap))` (and the 100vh line).
-   - statemap.css:7 `.modal > .sheet.didsheet.mapsheet { padding: 0; max-width: none; }`, and `@media (min-width: 561px) { #stateMap.modal { padding-inline: var(--sheet-gap); } }`: the same gap on all four sides. A phone (560 px and under) keeps the `.modal`'s 16 px, as today.
-   - dashboard/ui/statemap/mapdiagram.css:11: the picture at its own size at most, smaller only to fit, centred: drop the rule's `width`/`height` (the svg's own width and height attributes, bin/core/statedraw.py:307, then apply), add `max-width: calc(100% - 32px); max-height: calc(100% - 12px); margin: auto`. So a big screen never draws the text larger than statedraw's.
-   Test first, seen failing: tests/test_components.py, next to test_the_state_map_opens_over_the_page_in_the_what_it_did_frame (:4049), a ticket's map (the gallery's ticket at Building) and a PR's: at 1440×900 and at 1920×1080 the sheet's left, right, top and bottom gaps are each 40 px and its width differs between the two; at 1920×1080 the svg's width on screen is its viewBox width (1210 for the ticket); at 520 px the sides stay 16 px. Rewrite :4049's "the same rect as What it did" to this; What it did keeps 864 px.
-   Fits with: the queued feature ""Where it is" for a teammate's PR" (WORK.md:124): this ships its point 5 and the width part of its test (:139) first, on the same frame; that build keeps them, groom drops them from it.
-   Docs: docs/using/my-prs/README.md:219 "a popup over the page in the same frame as What the review did" becomes "a popup that fills the window, the same gap on every side"; docs/using/README.md:48 "a small picture of the steps" becomes "the picture of the steps". No new shots (they come from the gallery frame). dev/specs/state-map.md "What you see": one line, the popup fills the window with the same gap on every side.
-   DECISIONS: in "A card's Map opens "Where it is"…", its Then (2026-10-22) sentence "The popup is the wider one and grows with the window, no fixed width; the diagram's text stays as it is." becomes "Every map's popup fills the window with the same gap on all four sides (40 px), no fixed width or height; the diagram is drawn at its own size, smaller only to fit." Why: the maintainer, 2026-10-23: "how about leaving left and right same gaps as below and above". CHANGELOG **Fixed**.
-   Queued: 2026-10-23 12:57
-2. **Every PR Watch session's Stop hook runs again: bin/nowhook.py is executable with a python3 first line.** *(S · bug)*
+1. **Every PR Watch session's Stop hook runs again: bin/nowhook.py is executable with a python3 first line.** *(S · bug)*
    Seen 2026-10-23 13:02 in API-4822 · Implementing: "Stop hook error: Failed with non-blocking status code: /bin/sh: /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/nowhook.py: Permission denied".
    Cause: the move-outs commit ee0e6708 (01:55 today, in v1.244.2 on) turned bin/nowhook.py into a shim for bin/devsession/nowhook.py and changed its mode 100755 => 100644, with no `#!` line (it starts with its docstring). The Stop hook runs the path itself, and bin/guard/api.py:23 NOW_HOOK still names bin/nowhook.py, so every session's Stop hook fails since then, the new ones too, and a session's now line gets no Stop-time update.
    Fix: bin/nowhook.py gets `#!/usr/bin/env python3` as its first line and mode 100755 (git update-index --chmod=+x); the docstring stays under it. NOW_HOOK keeps the old path: running sessions' launch settings name it.
@@ -63,7 +51,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No visible change; no docs page.
    Confirmed: found by the dev session from the maintainer's screenshot, 2026-10-23.
    Queued: 2026-10-23 13:22
-3. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
+2. **The instructions file names the same Jira limit as pr-implement: a comment or a move on the session's own tickets.** *(S · bug)*
    Seen 2026-10-23 in API-4822 · Implementing: its instructions.md says "Jira is written by pr-watch only. A guard refuses those commands", while pr-implement (skills/pr-implement/SKILL.md:23, :38) says "in Jira only a comment or a move on your tickets", and the guard's grant lists the session's own keys. The session stopped and asked which rule wins before posting its story's status comment with Finish in Jira on.
    Cause: bin/tickets/extraprompt.py:31, the header written into every ticket's instructions.md, still has the old limit.
    Fix: that line says what the guard allows: "in Jira, only a comment or a move on your own tickets". bin/tickets/tests/test_instructions.py:195 checks the new words (test first, seen failing).
@@ -71,7 +59,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: found by the dev session from the API-4822 session's question, 2026-10-23 (DECISIONS "Your instructions": the guard's limits stand above them; pr-implement's Jira line is the guard's).
    Queued: 2026-10-23 13:44
 
-4. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
+3. **A ticket with no PR yet: its Read to PR steps sit on its card's surface, with no darker box, as a PR card's steps do.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0 (a screenshot of My PRs: a no-PR ticket's card above a one-PR ticket's card): why two card styles? Its steps sit in a darker rounded box; the PR card's Built to Merge steps sit on the card's own surface.
    Cause: part 1 of "A My PRs card is calmer" took the box off the PR card's step bar (dashboard/ui/minestrip/minestrip.css) but not off the ticket card's rail: dashboard/ui/groupcard/groupcard.css:26-27, `.tgrail { … padding: 16px 8px 14px; border-radius: 12px; background: color-mix(in srgb, var(--text) 3.5%, transparent) }`. The rule it misses, settled 2026-10-22 in the ticket card round (specs/card-redesign.md round 8; WORK.md's item, "Also settled"): one rounded surface, no inner box; the step bar has no darker rounded box inside the card, set apart by spacing only.
    Fix, tokens only: `.tgrail` loses its background and corners; `margin: var(--space-m) 22px 0; padding: var(--space-s) 0` (22 px is the card's own side today). Nothing else on the card changes.
@@ -83,7 +71,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: settled by the maintainer, 2026-10-22 (round 8, "no inner box"); seen again 2026-10-23 on the screenshot.
    Also (the maintainer, 2026-10-23: "allow folding but default unfolded"; DECISIONS "My PRs groups PRs by ticket", Then 2026-10-23): the no-PR ticket card folds like a PR card: a chevron on its title row at the PR card's x; open by default; folded it shows its title row and its state sentence ("Nothing for you now: ..."). The chevron stays at its x and y open and closed.
    Queued: 2026-10-23 13:44
-5. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
+4. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
    Seen by the maintainer, 2026-10-23, v1.246.0 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/161.png and 162.png): hovering the "?" after a ticket card's Flow · Fully automatic switch shows an empty white tip, and the browser's own tooltip "Follows the switch at the top of My tickets until you set it here." under it.
    Cause: dashboard/ui/ticketcard/ticketcard.js:52 builds its own `<span class="swhelp" ... title=${prs.line}>?</span>`. The shared help (dashboard/ui/switchhelp/switchhelp.js:15, :45) catches every `.swhelp` and shows the words of its `data-help` id, which this span has none of: an empty tip; its `title` adds the browser's tooltip.
    Fix: the card draws `switchHelp.Circle` with a help id (e.g. "ticket_full") whose words are card.py's PRS_LINE, kept in bin/settings/switchhelp.py with the other switches' words; no `title` on it. Any other hand-built `.swhelp` (grep dashboard/ for `class="swhelp"`) goes the same way.
@@ -91,7 +79,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    No docs change; no new picture.
    Confirmed: the maintainer, 2026-10-23: "tooltip is empty but also has a browser tooltip".
    Queued: 2026-10-23 14:04
-6. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
+5. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
    The maintainer, 2026-10-23, v1.246.0, after opening it: "what is this and how do I exit it" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/164.png).
    Cause: dashboard/ui/questions/questions.js:78-88: the "Add a decision" button sets open, and only a kept decision sets it back (:88); the form has no way out but a reload.
    Fix: a quiet "Cancel" link left of "Keep the decision" and Esc in any of its fields close it, back to the "Add a decision" button, nothing kept; what was typed is dropped. Its first line also says what it is for in plain words: "A decision made outside Jira (a Slack thread, a call): the story's PR reviews read it."
@@ -99,7 +87,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Docs: docs/using/README.md, where "Add a decision" is named, says Cancel closes it. No new picture.
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 14:04
-7. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
+6. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
    The maintainer, 2026-10-23, v1.247.6: "the animation as I understand it is on top of text, but it is misaligned" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/168.png: "Reading the code" over the stage bars, "Next check" and "Queue" under it; the light copy "Readin t" shows about 4 px above and left of the words).
    57dd4db6 (v1.247.0, "its light sweep sits on the words, not above them") was meant to fix this; on v1.247.6 it still shows. Cause not confirmed: dashboard/ui/reviewrail/reviewrail.css:15-28 (.sweep window, its ::before copy, the two keyframes) and stepsweep.js are where to look.
    Fix: find the cause by measuring in the real page with headless Chrome ($CHROME): the copy's text box against the words' text box, at a few moments of the animation, on both surfaces that draw it (.lockbox and .minerail). Make them match, the smallest change. Name the cause in the commit.

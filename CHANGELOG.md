@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "Where it is" fills the window and draws its diagram at its own size
+
+- **Fixed** The "Where it is" map now fills the window with the same 40 px gap on all four sides. Its diagram is drawn at its own size, no longer shrunk to unreadable text.
+
 ## v1.247.9 · 2026-10-23
 
 ### Configuration and Troubleshooting pages match the app

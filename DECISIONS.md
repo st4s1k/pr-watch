@@ -4043,8 +4043,10 @@ shipped is in `CHANGELOG.md`.
   Quiet. The list is by state, each state once with its count, its rounds under it. Queued (the app moves it) and Your
   turn (you move it) are two boxes in one frame, "Waits for a review"; a Comments-only review with nothing open has its
   own box in Quiet. The states and moves are `dev/specs/review-states.md`'s table, drawn by `core/statedraw.py`,
-  checked by `core/statecheck.py`; the history comes from the logs and GitHub, nothing new kept. The popup is the wider
-  one and grows with the window, no fixed width; the diagram's text stays as it is. Why: the mockups
+  checked by `core/statecheck.py`; the history comes from the logs and GitHub, nothing new kept. Every map's popup
+  fills the window with the same gap on all four sides (40 px), no fixed width or height; the diagram is drawn at its own
+  size, smaller only to fit. Why: the maintainer, 2026-10-23: "how about leaving left and right same gaps as below and
+  above"; the mockups
   `dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
   not hard set", "Map › on Quiet rows: yes".
 - **"Where it is" lights the PR's own diagram, with no second drawing.** `statedraw.svg(style=False)` gives the

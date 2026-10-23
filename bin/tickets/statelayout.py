@@ -37,6 +37,16 @@ STEP = Layout(
     routes={("finishing", "over"): [(780, 1398), (150, 1398), (150, 1480)]},
     panel=(5, 285, 1080, 1280, "A TICKET'S STEPS"))
 
+TICKET = Layout(                                       # the ticket's steps alone, for a ticket's own map (statemap.ticket)
+    {"read": Box(40, 78, 108, 56), "plan": Box(208, 78, 108, 56), "planned": Box(376, 78, 108, 56),
+     "build": Box(544, 78, 108, 56), "test": Box(732, 78, 108, 56), "pr": Box(1070, 78, 108, 56),
+     "left": Box(40, 220, 170, 56), "finishing": Box(900, 220, 150, 56), "over": Box(600, 330, 150, 56),
+     "done": Box(1000, 330, 190, 56, end=True)},
+    {"WORKING": Group("WORKING", 20, 60, 1170, 94, states.WORKING)},
+    starts={"read": (10, 106), "plan": (262, 34)},
+    routes={("pr", "build"): [(1124, 78), (1124, 40), (598, 40), (598, 78)]},
+    sides=STEP.sides)
+
 PR = Layout(
     {"In review": _pr(260, 150, 180, 56), "Fixing": _pr(520, 143, 180, 70, "fix session after 10 min"),
      "Waits for GitHub": _pr(780, 150, 180, 56), "Pushing": _pr(260, 300, 180, 56), "Staged": _pr(520, 300, 180, 56),
@@ -59,6 +69,7 @@ PR = Layout(
             ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)]},
     sides={("Reworking", "Pushing"): -1})
 
-VIEWS = {"pr": (10, 636, 1064, 668)}                   # a part's own top and size, for the picture of that part alone
+VIEWS = {"pr": (10, 636, 1064, 668), "step": (0, 0, 1210, 430)}   # a part's own top and size, for its picture alone
+ALONE = {"step": [("step", states.STEP, TICKET)]}      # a part's own layout, where the picture of it alone is not the big one's
 
 PARTS = [("session", states.SESSION, SESSION), ("step", states.STEP, STEP), ("pr", prstates.PR, PR)]

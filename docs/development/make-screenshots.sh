@@ -35,6 +35,7 @@
 #     ticket-needed.png       A ticket is needed alone, with its three buttons, from the gallery
 #     my-prs-tickets.png      A ticket in progress as a card on My PRs, with two PRs in it, from the gallery
 #     my-prs-map.png          A card's Map: "Where it is", a PR that waits for GitHub, from the gallery
+#     my-tickets-map.png      A ticket's Map: "Where it is", a ticket at Building, from the gallery
 #     questions-for-others.png  Questions for others alone: a question that blocks, opened, with its copies and the
 #                                        answer box, from the gallery
 #     menu-bar-panel.png      300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
@@ -496,6 +497,12 @@ try:
         shot("my-prs-map", 1240, None, drawn("waits for GitHub", "statemap-frame")
                                        + " && document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] svg g.b').length > 0",
              header=False, clip=part('.gstate[data-state="waits for GitHub"] .statemap-frame', pad=0))
+
+        # A ticket's Map: "Where it is" for a ticket at Building, from the gallery
+        fresh(f"{base}/gallery?t={token}&only=mapticket&theme={THEME}")
+        shot("my-tickets-map", 1240, None, drawn("a ticket at Building", "statemap-frame")
+                                           + " && document.querySelectorAll('.gstate[data-state=\"a ticket at Building\"] svg g.b').length > 0",
+             header=False, clip=part('.gstate[data-state="a ticket at Building"] .statemap-frame', pad=0))
 
         # Questions for others: the gallery's first state, a question that blocks, opened
         fresh(f"{base}/gallery?t={token}&only=questions&theme={THEME}")

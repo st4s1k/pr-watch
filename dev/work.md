@@ -1255,3 +1255,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   stops a runner or loses work. New PR Watch code goes in bin/<feature>/, a loose file under 200 lines moves into its
   plugin, tests/architecture.json is never raised, and the groom asks about a queued item that does. Live at the
   runners' restart.
+- **The tests job never queues a bug for a page test, and no build writes one.** *(S · behaviour)* 463d9ae: A release
+  whose page tests fail queues no bug for them; queue.log says in one line "tests vX: page tests not queued: <tests>". A
+  test_architecture ratchet failure is its own bug, "<file> grew past its limit in <tag>.": move the code into its
+  plugin, never raise the limit. The build, plan, cloud and tests-runner prompts say: write no page test, fix none. The
+  docs sweep already skipped dev/ pages. Live at the runners' restart.

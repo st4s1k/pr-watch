@@ -26,6 +26,7 @@ TAG = re.compile(r"\[([^\]]*)\]")
 NAMED = re.compile(r"\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\b")   # a CamelCase name: a class, a test
 SHAPES = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|(?<!\w)/[\w-]+(?:/[\w{}-]+)+|" + NAMED.pattern)   # snake_case, a path, CamelCase
 NAMES_MAX = 12                                         # code names looked up at most: gh's search is rate limited
+WORD = re.compile(r"\b[A-Z][A-Za-z0-9]*\b")              # a capitalised word: camel() keeps the CamelCase ones
 
 
 def watched(config: dict, name: str | None) -> dict | None:
@@ -81,10 +82,17 @@ def by_description(watched: list, row: dict, full: dict) -> tuple | None:
                       NAMES_MANY.format(repos=", ".join(named)))
 
 
+def camel(word: str) -> bool:
+    """A CamelCase name, a class or a test: a small letter after the first, then a capital after it. A plain loop,
+    not a pattern, as the title is Jira's text."""
+    small = next((at for at in range(1, len(word)) if "a" <= word[at] <= "z"), None)
+    return small is not None and any("A" <= letter <= "Z" for letter in word[small + 1:])
+
+
 def by_file(watched: list, row: dict, files: Callable[[str], set | None]) -> tuple | None:
     """The one watched repo whose clone holds a file the title names (a CamelCase name, its extension aside); two
     such repos, or none, is no clue."""
-    named = set(NAMED.findall(row.get("title") or ""))
+    named = {word for word in WORD.findall(row.get("title") or "") if camel(word)}
     if not named:
         return None                                       # no name in the title: no clone is read
     held = {repo: sorted(one for one in files(repo) or () if one.partition(".")[0] in named) for repo in watched}

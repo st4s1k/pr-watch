@@ -29,7 +29,6 @@ WORKS = ("starting", "answered", "planning", "building", "finishing")   # situat
 NOW_WORD = {YOURS: "yours", ITS: "working"}              # under the current step
 KEPT = " Its branch, worktree and plan stay."
 NO_PLAN, NO_CRITERIA = "No plan yet.", "Its plan lists no criterion yet."
-PRS_LINE = "Follows the switch at the top of My tickets until you set it here."   # under the Fully automatic switch
 
 
 def why(record: dict, none: str) -> str:
@@ -170,7 +169,7 @@ def card(record: dict, said: dict, pr: dict | None, parts: list | None = None) -
             "word": word, "steps": step_words(steps(said, pr, told["tone"]), listed),
             "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
             "repo": repo(record, plan), "parts": list(parts or []),
-            "prs": {"full": record.get("full") is True, "line": PRS_LINE},
+            "prs": {"full": record.get("full") is True},
             "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}
                          for one in listed],
             "empty": "" if listed or finished else NO_PLAN if said.get("step") in situation.PLANNING else NO_CRITERIA,

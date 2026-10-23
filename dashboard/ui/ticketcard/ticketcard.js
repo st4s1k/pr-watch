@@ -44,12 +44,12 @@ const ticketCard = (() => {
     in its window</div>` : html`<div class="tchoices">${d.choices.map((label, n) => html`<button class="small"
     disabled=${busy} onClick=${() => onChoose(d, n)}>${label}</button>`)}</div>`}</div>`;
 
-  // Flow: the Fully automatic switch, slim as a flow's (the card's own press, bin/tickets/autoswitch.py), and a "?" whose
-  // hover says what off means
+  // Flow: the Fully automatic switch, slim as a flow's (the card's own press, bin/tickets/autoswitch.py), and a "?" (switchHelp)
+  // saying what it does and what off means
   const flow = (prs, busy, onAct) => named("Flow", html`<div class="tk-auto"><label class="switch small wordsfirst"><input
     type="checkbox" checked=${prs.full} disabled=${busy} aria-label="Fully automatic"
     onChange=${e => onAct("auto", {on: e.currentTarget.checked})}/><span class="track"></span><span>Fully automatic</span></label>
-    <span class="swhelp" role="img" tabindex="0" aria-label=${prs.line} title=${prs.line}>?</span></div>`);
+    <${switchHelp.Circle} id="ticket_card_full"/></div>`);
 
   // c: the row's card, none for a ticket PR Watch has no session on; r: its row (key, url, button, subtasks, onPrs); busy: a press waits; local: the page runs on the Mac;
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
@@ -98,8 +98,7 @@ const ticketCard = (() => {
   // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended
   const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name,
     state: n < at ? "done" : n === at ? tone : ""}));
-  const card = more => Object.assign({questions: [], dialog: null, untested: "", prs: {full: false,
-    line: "Follows the switch at the top of My tickets until you set it here."}, repo: {name: "payments", why: "from the parent's PRs",
+  const card = more => Object.assign({questions: [], dialog: null, untested: "", prs: {full: false}, repo: {name: "payments", why: "from the parent's PRs",
     needs: ""}, criteria: [], empty: "", term: true, stop: true}, more);
   const criteria = (...statuses) => ["A voided market settles its bets at stake", "A cancelled event voids its markets",
     "Settled bets are never settled twice", "A void shows in the bet's history"].slice(0, statuses.length)
@@ -115,7 +114,7 @@ const ticketCard = (() => {
     held: card({tone: "you", steps: steps(1, "you"), questions: [{key: "API-191", text: "Which market states count as void?",
         answer: "Your answer: Both, Voided and Cancelled · approve it in its session"}], criteria: criteria("", "", "")}),
     building: card({tone: "run", steps: steps(3, "run"),
-      prs: {full: true, line: "Follows the switch at the top of My tickets until you set it here."},
+      prs: {full: true},
       repo: {name: "payments", why: "from the parent's PRs", needs: ""},
       parts: [{repo: "platform", state: "started", why: ""}],
       criteria: criteria("done", "done", "done", "test written")}),

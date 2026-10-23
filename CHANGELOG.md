@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets is calmer, part 3: no Open in Jira, the no-path line on the row
+
+- **Changed** An opened ticket card on My tickets has no **Open in Jira** button any more. The key on the row opens
+  the ticket in Jira.
+- **Changed** When Jira has no way to the status a move asks, the row's owner line says so in amber: "You: Jira has no
+  way from Pending to Ready to Test." Its hover lists what Jira offers. Nothing says "Not moved: …" under the row now.
+- **Fixed** The Comments button and the subtask lines no longer reach 8 px past their box. A blue text on an opened
+  subtask passes 4.5:1 in every theme. A subtask's status and owner words are no longer cut short.
+
 ### My tickets is calmer, part 2: comments as a thread
 
 - **Added** A ticket's card has `› Comments · 4` in place of `Jira comments · 4`. Click it to read everyone's

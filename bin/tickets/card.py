@@ -10,8 +10,8 @@ the Fully automatic switch Start's dialog set, with what off means (automode.py,
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
 what its buttons may do: Open terminal and Stop while its session runs. Word: the card's one right-hand word on My PRs
 ("Waits for you" while a message is yours, "PR Watch works" only while its session works now; none when nobody's
-move is next or a PR's rows say whose it is); each step's words under its dot (step_words). The page adds Open in Jira, and
-the row's own button (Build it, Resume)."""
+move is next or a PR's rows say whose it is); each step's words under its dot (step_words). The page adds the
+row's own button (Build it, Resume)."""
 from __future__ import annotations
 
 import sys

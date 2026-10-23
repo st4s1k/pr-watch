@@ -15,13 +15,14 @@
 // it". Start and Resume are on a story's row, never a subtask's. Any click on a row but its key (Enter or Space too)
 // opens its card under it (ui/ticketcard/): one rounded surface with the row as its top; a story's subtasks are a part
 // of it (ui/ticketsubs/), never rows under the story. A move in Jira (Settings › Tickets › Jira moves): a move asked
-// first is the owner line, "You: its last subtask merged. Move it to Ready to Test?", with Move and Not now; one that
-// could not be done says "Not moved: …" under the row, muted.
+// first is the owner line, "You: its last subtask merged. Move it to Ready to Test?", with Move and Not now; one Jira
+// has no path for is the owner line too, amber: "You: Jira has no way from Pending to Ready to Test." (its hover: what
+// Jira offers); a failed call says "Move to … failed: …" under the row, muted.
 // PR Watch's own session on it (bin/tickets/own.py): "You: answer its question before it plans the build." and "You:
 // its plan is ready, 4 criteria. Build it starts the build." amber, "Nothing for you now: it builds the change, 3 of 4
 // criteria." blue while it works; while it runs the row has no button and its card has the link "On My PRs ›" to its
 // card there (#my-prs/ticket/ABC-12), where its question, plan with Build it, steps and Stop are, so its short card
-// (ui/ticketcard/) is only Subtasks, Flow (Fully automatic), Jira comments and Open in Jira; Start or Resume on one
+// (ui/ticketcard/) is only Subtasks, Flow (Fully automatic) and Comments; Start or Resume on one
 // that could not start or ended; "Nothing for you now: it waits for ABC-11's PR." dim, a story's other subtask. Else
 // who is on it: "PR #194 · on My PRs", a link to its card; "Your session is on it", "You claimed it", "Branch
 // ABC-123-void on origin", dim words with a hover. Else Start on a To Do ticket; Start opens a dialog first
@@ -87,7 +88,8 @@ const myTickets = (() => {
     onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   const NO_SESSION = {text: "No session on it"};
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", label: "You:", text: refused[r.key].why})
-    : r.jira && r.jira.ask ? now({tone: "you", label: "You:", text: r.jira.text})   // a move asked of you
+    : r.jira && (r.jira.ask || r.jira.stuck)      // a move asked of you, or one Jira has no path for (its hover: what Jira offers)
+      ? now({tone: "you", label: "You:", text: r.jira.text, title: r.jira.hover || undefined})
     : now(r.onPrs ? {...r.now, href: ""} : r.now || NO_SESSION);   // a ticket in progress: "On My PRs ›" is its one link, in its card
   // "To Do in Jira · 3 pts · ↑ High": the row's own status, never a subtask's
   const status = (r, t) => r.status && html`<span class="tkstat">${r.status} in Jira${t.points && r.points && ` \u00b7 ${r.points}`}${
@@ -104,17 +106,19 @@ const myTickets = (() => {
   const asked = (r, onAct) => r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}
     onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
     <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
-  // a move that could not be done, muted under the row ("Moved to …" and the like are the status line's)
+  // a Jira call that failed, muted under the row ("Moved to …" and the like are the status line's; no path is the owner line)
   const failed = r => r.jira && r.jira.failed && html`<div class="tkjira">${r.jira.text}</div>`;
   const keyed = flip => event => {                     // Enter or Space on a row: as a click
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
   // [the row, its card under it when opened], each keyed; t: the tab's {points, onAct, startFull: the dialog's choice at
-  // first, opened, flip, local, onTerm, stamp: its read's note, so a card's Jira comments read again}
+  // first, opened, flip, local, onTerm, stamp: its read's note, so a card's Comments read again, readComments: the
+  // gallery's, the server's by default}
   const row = (r, t) => {
     const open = t.opened.has(r.key), flip = () => t.flip(r.key);
     return [rowLine(r, t, open, event => { if (!inside(event)) flip(); }, keyed(flip)), open && html`<${ticketCard.TicketCard}
       key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
+      readComments=${t.readComments}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
       onMove=${(s, yes) => press(s.key, "jiramove", t.onAct, {point: s.jira.ask.point, yes})()}
       onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,
@@ -148,14 +152,14 @@ const myTickets = (() => {
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
-  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded}) {
+  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded, readComments}) {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), [asking, setAsking] = useState(false);
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
     const needs = ticketNeeded.placed(needed, a.groups);                         // asking: false, true (a new chat) or {id, about}
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
       onShow=${() => setAsking({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) setAsking({id: got.chat.id, about: ask.key}); }}/>`;
-    const t = {needs, need, points: a.points, stamp: a.note, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
+    const t = {needs, need, points: a.points, stamp: a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "");
     return html`<section class=${cls} aria-label="My tickets">
@@ -175,8 +179,9 @@ const myTickets = (() => {
   }
 
   const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onFlip = () => {}, onTerm = () => {},
-    local = false, opened = [], needed = [], onNeeded = async () => ({ok: true})}) => render(html`<${MyTickets} answer=${answer}
-      onSettings=${onSettings} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}/>`, el);
+    local = false, opened = [], needed = [], onNeeded = async () => ({ok: true}), readComments}) => render(html`<${MyTickets} answer=${answer}
+      onSettings=${onSettings} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}
+      readComments=${readComments}/>`, el);
 
   // the gallery's states: the design's rows and every group, a story with its subtasks and one of someone else's,
   // cards opened, every status and priority colour, a read that failed, no login, no sprint field, no active sprint,
@@ -207,6 +212,8 @@ const myTickets = (() => {
     title: "PR Watch's session takes it once API-196's PR is merged or closed"};
   const planning = {kind: "running", tone: "run", label: NOT_YOU, text: "it writes the plan.", title: "Planning · writing the plan · In payments"};
   const moveAsked = {text: "its last subtask merged. Move it to Ready to Test?", ask: {point: "story"}};   // bin/tickets/move.py
+  const noWay = {text: "Jira has no way from Pending to Ready to Test.", hover: "Jira offers Closed, Won't Do, Blocked from Pending.",
+    stuck: true, ask: null, failed: false};   // bin/tickets/move.py: a move Jira has no path for, the owner line
   const start = {label: "Start", act: "start", primary: false};
   const cards = ticketCard.samples;
   const sprint = [line("API-191", "Payments: void the bets of a voided market", "In Progress", "prog", "8 pts", "Medium",
@@ -238,9 +245,16 @@ const myTickets = (() => {
       line("API-220", "Payouts: write the audit line", "To Do", "todo", "2 pts", "Medium", {theirs: true,
         now: {kind: "theirs", tone: "", text: "Ana Lopes", title: "Not yours: PR Watch leaves it alone"}})]}),
     line("API-221", "Limits: a cap per bank", "In Review", "rev", "2 pts", "Medium", {jira: moveAsked}),
+    line("API-226", "Limits: a cap per brand", "Pending", "prog", "2 pts", "Medium", {jira: noWay}),
     line("API-216", "Limits: a cap per market", "In Progress", "prog", "", "Medium", {theirs: true,
       now: {kind: "theirs", tone: "", text: "Ana Lopes", title: "Not yours: PR Watch leaves it alone"}, button: start,
       menu: mine, subtasks: [line("API-217", "Limits: store the cap", "To Do", "todo", "2 pts", "Medium")]})];
+  const payback = line("API-222", "Payouts: pay back a voided bet", "In Progress", "prog", "8 pts", "High", {subtasks: [   // a story with no session
+    line("API-223", "Payouts: find the voided bets", "Closed", "done", "3 pts", "High"),
+    line("API-224", "Payouts: send the money back", "In Progress", "prog", "3 pts", "High", {now: opened}),
+    line("API-225", "Payouts: tell the customer", "To Do", "todo", "2 pts", "Medium", {now: {kind: "waits", tone: "",
+      label: NOT_YOU, text: "it waits for API-224's PR.", title: "PR Watch's session takes it once API-224's PR is merged or closed"}})]});
+  ticketSubs.expand("API-224");                         // its detail shows in the gallery's "a story opened, a subtask expanded"
   const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine}),
     line("API-218", "Export: a file per week", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine, subtasks: [
       line("API-219", "Export: name the weekly file", "To Do", "todo", "2 pts", "Medium")]})];
@@ -262,12 +276,16 @@ const myTickets = (() => {
     {id: "backlog", title: "Backlog", note: "3", rows: backlog, fold: true},
     {id: "past:41", title: "Sprint 41", note: "ended Mon 28 Sept · 2", rows: done("API-160", "API-161"), fold: true},
     {id: "done", title: "Done, no sprint", note: "2", rows: done("API-150", "API-151"), fold: true}];
-  const read = (more, opened = []) => ({opened, local: true, answer: Object.assign({login: true, note: "from Jira at 14:41",
+  const quiet = () => Promise.resolve({ok: true, rows: []});   // the gallery reads no Jira: none posted
+  const thread = (...keys) => () => Promise.resolve({ok: true, rows: keys.flatMap(key => jiraComment.samples.map(c => ({...c, key})))});
+  const read = (more, opened = [], readComments = quiet) => ({opened, local: true, readComments, answer: Object.assign({login: true, note: "from Jira at 14:41",
     stale: false, refused: false, count: sprint.length + started.length + future.length + backlog.length, points: true,
     flow: {plan: true}, groups}, more)});
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
     "every group, the folds closed": read({}),
     "a story opened: its subtasks in its card": read({}, ["API-212"]),
+    "a story opened, a subtask expanded": read({count: 1, groups: [{id: "open", title: "", note: "", rows: [payback], fold: false}]},
+      ["API-222"], thread("API-222", "API-224")),
     "a ticket is needed under its story's row": Object.assign(read({}), {needed: [ticketNeeded.sample({key: "API-213", story: "API-212"}).ask,
       ticketNeeded.sample({id: "cd34ef56", key: "API-193", story: "API-193", state: "chat", chat: "c1", line: "New ticket chat started · drafting from API-193's ask"}).ask]}),
     "a ticket with nothing on it opened": read({}, ["API-198"]),

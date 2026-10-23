@@ -150,9 +150,10 @@ def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads:
 
 
 def rank(shown: dict) -> int:
-    """A line's place by what happens now (ORDER), a move asked of you first; a story's, the first of it and its
-    subtasks."""
-    return min(0 if (one.get("jira") or {}).get("ask") else ORDER.get((one["now"] or {}).get("kind") or "", len(ORDER))
+    """A line's place by what happens now (ORDER), a move asked of you or one Jira has no path for first; a story's,
+    the first of it and its subtasks."""
+    return min(0 if (one.get("jira") or {}).get("ask") or (one.get("jira") or {}).get("stuck")
+               else ORDER.get((one["now"] or {}).get("kind") or "", len(ORDER))
                for one in [shown, *shown.get("subtasks", [])])
 
 

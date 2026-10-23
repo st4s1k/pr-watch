@@ -37,9 +37,12 @@ card, one rounded surface. A story's subtasks are in its card, never under its r
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
 (*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its card has
 **On My PRs ›**, which opens the ticket's card on My PRs: the question, the plan with **Build it**, the steps and
-**Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**), **Comments** and **Open
-in Jira**. **Start** and **Resume** stay on My tickets. The card of a ticket without a session of PR Watch's has its
-subtasks, **Comments** and **Open in Jira**.
+**Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**) and **Comments**. **Start** and **Resume** stay on
+My tickets. The card of a ticket without a session of PR Watch's has its subtasks and **Comments**. The key on the row
+opens the ticket in Jira.
+![A story's card on My tickets: its subtasks, one expanded, and its comments](my-tickets.png)
+When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
+to Ready to Test."*); its hover lists what Jira offers.
 A card whose ticket has a step kept has **Map ›** at the top right, and a subtask's detail has it too (`#my-tickets/<KEY>/map`
 opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
 with the list and a small picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
@@ -67,7 +70,7 @@ edit's day), and the text as Jira shows it, with lists, tables, code and links. 
 Each subtask says *"· 2 comments"* on its line, and its detail has its own spoiler. With none, it says *"No comments
 yet."*; when Jira cannot be read, *"Can't read Jira comments: …"* and why. It reads Jira when the card opens and writes
 nothing there.
-Its buttons are **Stop**, **Open terminal** (on the Mac) and **Open in Jira**. Stop keeps the branch, the worktree
+Its buttons are **Stop** and **Open terminal** (on the Mac). Stop keeps the branch, the worktree
 and the plan for **Resume**, which then shows in Stop's place. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>`

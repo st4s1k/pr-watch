@@ -298,7 +298,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   shortest allowed path of Jira transitions to that status by its name (`move.to_status()`, `jirapath.py`), a start
   only from To Do, none out of Jira's done category. What each did is in `<state_dir>/tickets/moves.json`, `{"KEY:point": {key, point, status,
   state, said, why, at}}`: `asked`, `declined`, `done` and `unreachable` are final; a failed Jira call is `failed`,
-  goes to the Errors panel and is tried again at the next check. A start whose record keeps `moved` (before Jira
+  goes to the Errors panel and is tried again at the next check. A move Jira has no path for is `unreachable`: the
+  row's owner line says, amber, "You: Jira has no way from Pending to Ready to Test."; its hover lists what Jira
+  offers ("Jira offers Closed, Won't Do from Pending."), the second line of the kept words. A start whose record keeps `moved` (before Jira
   moves) moved already. Nothing moves under a story that is not yours.
 - **Build it** shows on a plan that is ready (`planned`). It tells the session. A message that did not reach the
   session says why on the row. One Claude Code holds for your approval: the row says "You: approve Build it in its
@@ -410,7 +412,7 @@ content:
 - **Repo**: the repo and why, the plan's when it wrote them; "Also needs: …" for a second repo.
 - **Acceptance**: each criterion of `plan.md`, with "· test written" or "· done"; "No plan yet." before it.
 - The buttons: Open terminal while its session runs, on the Mac only (the page's terminal on its window,
-  `dashboard/termsession.py`); Open in Jira; Stop while it starts or runs. Stop ends the session and keeps its
+  `dashboard/termsession.py`); Stop while it starts or runs. Stop ends the session and keeps its
   branch, worktree and plan (`stop.py`); the row then has Resume.
   A running ticket's card is on My PRs, where Open terminal and Stop are too; Build it is on the plan's
   message in its chat, on a phone too.

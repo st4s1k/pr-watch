@@ -13,11 +13,11 @@
 // repo (c.parts); Acceptance: each criterion of its plan with its status. Then, while a session holds the ticket, Flow:
 // the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto") and a "?" whose hover says what off
 // means; Comments: the story's own (ui/jiracomments/), a spoiler; then the
-// buttons: Stop while it runs, and in its place (first, the same width) the row's Resume once it ended; the row's
-// Build it (on a phone, where the row has no room for it), Open terminal (on the Mac, while its session runs), Open in
-// Jira. A ticket with no session of PR Watch's has no c: Subtasks, Comments and the buttons. A ticket whose session
-// runs (r.onPrs, the link to its card on My PRs) has only a short card: the rest of it is the My PRs card's
-// (ui/groupcard/).
+// buttons, none when there is none to show: Stop while it runs, and in its place (first, the same width) the row's
+// Resume once it ended; the row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac,
+// while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
+// and Comments. A ticket whose session runs (r.onPrs, the link to its card on My PRs) has only a short card: the rest
+// of it is the My PRs card's (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
@@ -63,6 +63,8 @@ const ticketCard = (() => {
 
   function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
     const got = jiraComments.useComments(r.key, stamp, readComments);   // the story's and its subtasks': one read
+    const shown = !r.onPrs, stop = shown && slot(c, r, busy, onAct, onPress);   // none of the end buttons when a session runs
+    const primary = shown && r.button && r.button.primary, term = shown && local && c && c.term;
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
       ${(r.map || (r.onPrs && !r.subtasks)) && html`<p class="tkhead">${r.onPrs && !r.subtasks && html`<a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`}${r.map && stateMap.link(r.key)}</p>`}
@@ -77,14 +79,13 @@ const ticketCard = (() => {
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       ${c && c.prs && flow(c.prs, busy, onAct)}
       <div class="tpart spoilpart"><${jiraComments.Spoiler} got=${got} k=${r.key}/></div>
-      <div class="tbtns">
-        ${!r.onPrs && html`<span class="tslot">${slot(c, r, busy, onAct, onPress)}</span>`}
-        ${!r.onPrs && r.button && r.button.primary && html`<button class="small primary rowact" disabled=${busy}
+      ${(stop || primary || term) && html`<div class="tbtns">
+        <span class="tslot">${stop}</span>
+        ${primary && html`<button class="small primary rowact" disabled=${busy}
           onClick=${() => onPress()}>${r.button.label}</button>`}
-        ${!r.onPrs && local && c && c.term && html`<button class="small" data-term=${r.key} data-ticket=${r.key}
+        ${term && html`<button class="small" data-term=${r.key} data-ticket=${r.key}
           data-title=${`${r.key}: PR Watch's session on it`} onClick=${event => onTerm(event.currentTarget)}>Open terminal</button>`}
-        <button class="small" onClick=${() => window.open(r.url, "_blank", "noopener")}>Open in Jira</button>
-      </div>
+      </div>`}
     </div>`;
   }
 

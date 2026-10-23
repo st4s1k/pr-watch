@@ -34,7 +34,8 @@ STEP = Layout(
     {"WORKING": Group("WORKING", 262, 340, 800, 94, tuple(step for step in states.WORKING if step != "pr"))},
     starts={"read": (240, 386), "plan": (497, 314)},
     sides={("test", "pr"): -1, ("pr", "build"): -1, ("pr", "over"): -1},
-    routes={("finishing", "over"): [(780, 1398), (150, 1398), (150, 1480)]},
+    routes={("finishing", "over"): [(780, 1398), (150, 1398), (150, 1480)],
+            ("pr", "done"): [(1040, 1298), (1040, 1508), (960, 1508)]},
     panel=(5, 285, 1080, 1280, "A TICKET'S STEPS"))
 
 TICKET = Layout(                                       # the ticket's steps alone, for a ticket's own map (statemap.ticket)

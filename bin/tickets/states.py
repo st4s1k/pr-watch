@@ -12,7 +12,7 @@ import sys
 from typing import Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import log, statemachine  # noqa: E402
+from core import files, log, statemachine  # noqa: E402
 from core.statemachine import CHECK, Row, Table  # noqa: E402
 from tickets import fields  # noqa: E402
 
@@ -57,6 +57,7 @@ STEP = Table(
      Row(("pr",), "over", (CHECK,), "PR closed"),
      Row(("finishing",), "over", (CHECK,), "not done in 2 h"),
      Row(("over",), "done", (BY_SESSION,), "finished late"),
+     Row(("pr", "finishing", "over"), "done", (CHECK,), "every PR merged or closed, every subtask Done in Jira"),
      Row(WORKING, "left", (CHECK, BY_YOU), "reassigned, Done, out of sprint, or you claimed it"),
      *[Row(("left",), step, (CHECK, BY_YOU, BY_SESSION), "back on it") for step in WORKING]],
     {"read": ("plan session", "session"), "plan": ("plan session", "session"), "planned": ("you", "you"),
@@ -76,33 +77,47 @@ def path(state_dir: str) -> str:
     return os.path.join(state_dir, fields.FOLDER, FILE)
 
 
+def steps(state_dir: str) -> dict:
+    """{KEY: the STEP entry kept in states.json} ({"state", "version", "at", "moves", and what a move was given}), {} before any."""
+    return files.read_json(path(state_dir)).get(STEP.name) or {}
+
+
+def step_entry(state_dir: str, key: str) -> dict:
+    """The STEP entry kept for `key`, {} for none."""
+    return steps(state_dir).get(key) or {}
+
+
 def session_state(kept: dict) -> Optional[str]:
     """The SESSION state of a story's record in starts.json, or None for one with no known state."""
     return FROM_START.get(str((kept or {}).get("state")))
 
 
-def derive_step(record: dict, entry: dict, claimed: bool) -> Optional[str]:
+def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False) -> Optional[str]:
     """The STEP state today's files imply for one ticket: `record` is work.record() (its "step", "stopped"), `entry` its
-    finish.json entry ({} with none), `claimed` whether you claimed it or its story. None before any step or entry."""
+    finish.json entry ({} with none; "delivered" once a story's subtasks are all Done in Jira and merged or over),
+    `claimed` whether you claimed it or its story, `done` whether the kept read has it Done in Jira (a working step
+    leaves; at "pr" finish.py decides). None before any step or entry."""
     if not record.get("step") and not entry:
         return None
     step = record.get("step")
-    if step == "done":
+    if step == "done" or entry.get("delivered"):
         return "done"
     if step in (None, "pr"):                           # at work again, the entry is of the PR before: not read then
         if entry.get("over"):
             return "over"
         if entry.get("merged"):
             return "finishing"
-    return "left" if (claimed or record.get("stopped")) and step in WORKING else step
+    return "left" if (claimed or record.get("stopped") or (done and step != "pr")) and step in WORKING else step
 
 
-def seen(state_dir: str, table: Table, key: str, state: Optional[str], by: str, why: str = "") -> None:
-    """`key` is in `state` of `table`, as `by` says: the move logged and kept (statemachine.move()). A state of None
+def seen(state_dir: str, table: Table, key: str, state: Optional[str], by: str, why: str = "",
+         extra: Optional[dict] = None) -> None:
+    """`key` is in `state` of `table`, as `by` says: the move logged and kept (statemachine.move(), with `extra`
+    in the entry). A state of None
     means its record was reset (its session moved to another repo): the kept state goes. Never raises: a failure is
     one line in the log."""
     if state is not None:
-        statemachine.seen(state_dir, table, key, state, by, why=why, path=path(state_dir))
+        statemachine.seen(state_dir, table, key, state, by, why=why, extra=extra, path=path(state_dir))
         return
     try:
         statemachine.forget(path(state_dir), table, key)

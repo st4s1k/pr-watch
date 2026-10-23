@@ -56,6 +56,12 @@ def stories(state_dir: str) -> dict:
             if search.story(row)}
 
 
+def done_keys(state_dir: str) -> set:
+    """The keys of the tickets the kept read has as done (search.done()), yours and the family read's; empty with no read."""
+    data = kept(state_dir)
+    return {row["key"] for row in [*(data.get("family") or []), *(data.get("rows") or [])] if search.done(row)}
+
+
 def site_of(config: dict) -> str:
     """The Jira site of the config, as the reads use it: "https://acme.atlassian.net", "" for none."""
     return jira.site_of(config)

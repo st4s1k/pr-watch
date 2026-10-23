@@ -4,6 +4,7 @@ minutes ago, both stay. On the test kit, with fake acts; seconds."""
 import os
 import sys
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -12,7 +13,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, finish, groups, mergedend, pick, read, start, starts, work  # noqa: E402
+from tickets import api, finish, groups, mergedend, pick, prs, read, start, starts, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
 from tickets.tests.startfixtures import REPOS, SITE, FakeActs, row  # noqa: E402
 
@@ -83,21 +84,40 @@ class MergedEnds(unittest.TestCase):
         mergedend.end(kit, kit.state_dir, acts)
         self.assertEqual(acts.closed, [], "subtasks.py ends it as the next one starts")
 
-    def story(self, config=None, merged=("2026-10-06T09:00:00Z", "2026-10-06T09:10:00Z")):
-        """A story built as itself, its subtasks ABC-12 and ABC-13 merged (finish.json) and their steps done."""
+    def story(self, config=None, merged=("2026-10-06T09:00:00Z", "2026-10-06T09:10:00Z"), seen=True):
+        """A story built as itself, its subtasks ABC-12 and ABC-13 merged (finish.json), their steps done and Done in
+        Jira; with `seen`, one check of finish.py has seen the story delivered."""
         kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], **(config or {})})
         self.addCleanup(kit.close)
         self.state, self.acts = kit.state_dir, FakeActs()
         files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE, "rows": [
-            row("ABC-1", "In Progress", "indeterminate"), row("ABC-12", "In Review", "indeterminate", subtask=True),
-            row("ABC-13", "In Review", "indeterminate", subtask=True)]})
+            row("ABC-1", "In Progress", "indeterminate"), row("ABC-12", "Closed", "done", subtask=True),
+            row("ABC-13", "Closed", "done", subtask=True)]})
         files.write_json(starts.path(self.state), {"ABC-1": dict(HELD, key="ABC-1", subtasks=["ABC-12", "ABC-13"])})
         files.write_json(finish.path(self.state), {
             key: {"story": "ABC-1", "repo": "api", "since": "", "merged": {"number": number, "sha": "", "at": at}}
             for key, number, at in (("ABC-12", 1, merged[0]), ("ABC-13", 2, merged[1]))})
         for key in ("ABC-12", "ABC-13"):
             work.step(self.state, key, work.DONE, kit.clock().replace(hour=8))
+        patch = mock.patch("core.clock.now", return_value=merged[1])   # the states' stamps are the last merge's
+        patch.start()
+        self.addCleanup(patch.stop)
+        if seen:
+            self.seen(kit)
         return kit
+
+    def seen(self, kit):
+        """One check of finish.py: a story whose subtasks are Done and merged or over is delivered."""
+        finish.follow(kit, self.state, lambda config: {}, self.acts, prs.Reads(kit))
+
+    def test_a_story_done_in_states_ends_delivered(self):
+        """Its steps say it is done (finish.json "delivered"): no entry of its subtasks is needed to end it."""
+        kit = self.story(seen=False)
+        files.write_json(finish.path(self.state), {"ABC-1": {"story": "ABC-1", "repo": "api", "since": "", "delivered": {
+            "merged": [4, 5], "closed": [6]}}})
+        mergedend.end(kit, self.state, self.acts)
+        self.assertEqual(self.acts.closed, [("s-11", "its PRs #4, #5 merged")])
+        self.assertTrue(starts.kept(self.state)["ABC-1"]["delivered"])
 
     def test_a_story_whose_subtask_prs_all_merged_ends_and_leaves_my_prs(self):
         kit = self.story()
@@ -113,7 +133,7 @@ class MergedEnds(unittest.TestCase):
         """Finish in Jira on (the default): `step <SUBTASK> done` drops its finish.json entry, so the story reads the ledger."""
         kit = self.story({"tickets": {"finish_in_jira": True}})
         api.follow(kit, self.state, lambda config: {}, self.acts, FakeFacts())
-        self.assertEqual(finish.kept(self.state), {}, "follow dropped both entries")
+        self.assertEqual(list(finish.kept(self.state)), ["ABC-1"], "follow dropped both subtasks' entries")
         self.assertEqual((self.acts.closed, starts.kept(self.state)["ABC-1"]["state"]),
                          ([("s-11", "its PRs #1, #2 merged")], "ended"))
 
@@ -122,8 +142,9 @@ class MergedEnds(unittest.TestCase):
         work.ask(self.state, "ABC-12", "Which one?", kit.clock())
         mergedend.end(kit, self.state, self.acts)
         self.assertEqual((self.acts.closed, starts.kept(self.state)["ABC-1"]["state"]), ([], "started"), "it asks")
-        kit = self.story({"tickets": {"finish_in_jira": True}})
+        kit = self.story({"tickets": {"finish_in_jira": True}}, seen=False)
         work.step(self.state, "ABC-13", "pr", kit.clock())    # its session has not said done after the merge
+        self.seen(kit)
         mergedend.end(kit, self.state, self.acts)
         self.assertEqual((self.acts.closed, starts.kept(self.state)["ABC-1"]["state"]), ([], "started"), "it owes")
         self.assertTrue(finish.owed(start.config_of(kit, self.state), self.state, "ABC-13"))

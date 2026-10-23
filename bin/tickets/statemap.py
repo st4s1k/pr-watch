@@ -120,14 +120,10 @@ def answer(host: Host, state_dir: str, repo: str, number: str) -> Tuple[int, Dic
                  "keptFrom": min(one["at"] for one in kept_moves) if kept_moves else None, "partial": partial}
 
 
-def _steps(state_dir: str) -> Dict[str, Dict[str, Any]]:
-    return files.read_json(states.path(state_dir)).get(states.STEP.name) or {}
-
-
 def mark(answer: Dict[str, Any], state_dir: str) -> Dict[str, Any]:
     """My tickets' `answer` with "map" set on each line whose ticket has a step kept, and on a story row when one of
     its subtasks has: the cards' Map link."""
-    kept = {key for key, entry in _steps(state_dir).items() if entry.get("state")}
+    kept = {key for key, entry in states.steps(state_dir).items() if entry.get("state")}
     for group in answer.get("groups") or []:
         for row in group.get("rows") or []:
             subs = row.get("subtasks") or []
@@ -173,9 +169,21 @@ def get(host: Host, state_dir: str, query: Dict[str, List[str]]) -> Tuple[int, D
     return answer(host, state_dir, _first(query, "repo"), _first(query, "number"))
 
 
+def _to_done(state: str) -> List[str]:
+    """The steps after `state` up to done: through Finishing, the session's delivery, not the check's direct move from
+    a PR (a story's: states.STEP)."""
+    avoid = ("left", "over")
+    if state == "done":
+        return []
+    through = [] if state == "finishing" else statemachine.way(states.STEP, state, "finishing", avoid)
+    if state == "finishing" or through:
+        return [*through, "done"]
+    return statemachine.way(states.STEP, state, "done", avoid)
+
+
 def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
     """GET map?ticket=: (200, the map of the story or ticket `key`: its steps only), or (404, why) when no step is kept."""
-    steps = _steps(state_dir)
+    steps = states.steps(state_dir)
     story = _story(state_dir, key, steps)
     if story:
         return 200, story
@@ -190,7 +198,7 @@ def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
                  "taken": _taken([(states.STEP, entry)]),
                  "toGo": [{"part": states.STEP.name, "state": one, "label": statemachine.label(states.STEP, one),
                            "who": states.STEP.owners[one][0]}
-                          for one in statemachine.way(states.STEP, state, "done", ("left", "over"))],
+                          for one in _to_done(state)],
                  "prs": [{"pr": name, "state": one["state"], "label": statemachine.label(prstates.PR, one["state"])}
                          for name, one in sorted(prs.items()) if one.get("ticket") == key and one.get("state")],
                  "keptFrom": min(one["at"] for one in moves) if moves else None}

@@ -40,6 +40,13 @@ also has a small line under the owner line: working or idle, what the session wa
 **Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**), **Jira comments** and **Open
 in Jira**. **Start** and **Resume** stay on My tickets. The card of a ticket without a session of PR Watch's has its
 subtasks, **Jira comments** and **Open in Jira**.
+A card whose ticket has a step kept has **Map ›** at the top right, and a subtask's detail has it too (`#my-tickets/<KEY>/map`
+opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
+with the list and a small picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
+ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Map ›** lists its subtasks,
+each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
+subtask's key under the step it is in.
+![A ticket's Map, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
 The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged · On My PRs ›"*, then a line per
 subtask: its key, title, status and who acts. A click on a line opens its detail in place, on one small surface: where it
 is, and *"PR #107 on My PRs ›"* when it has a PR. The card on My PRs shows the question

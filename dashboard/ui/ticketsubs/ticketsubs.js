@@ -5,7 +5,7 @@
 // one line per subtask: caret, key ↗ (the line's one link, to Jira), short title (the whole one on hover), its status
 // (a dot and the kind's colour) and who acts (its owner line's label and words; "Nothing left" once it is closed).
 // A click on a line opens its detail in place, the line and the detail one small surface: one sentence of where it
-// is and "PR #107 on My PRs ›" when it has a PR. The lines you opened stay open while the page stays loaded. A
+// is, "PR #107 on My PRs ›" when it has a PR and "Map ›" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
 // subtask with a Jira move asked of you shows it open, with Move and Not now (onMove(subtask, yes)).
 // r: the story's row (bin/tickets/view.py's line: "subtasks", "onPrs", "card" with "merged"). A part of My tickets'
 // plugin: ui/tickettab/ fetches it with ui/ticketcard/ (dashboard/pages.py's LATER).
@@ -46,7 +46,7 @@ const ticketSubs = (() => {
       <span class="s2nx" title=${who}>${who}</span>
     </div>`;
     return open ? html`<div class="s2one" key=${s.key}>${one}<div class="s2d"><p>${asked(s) ? s.jira.text : sentence(s)}</p>${s.jira && s.jira.failed && html`<p>${s.jira.text}</p>`}${
-      moves(s, busy, onMove)}${prLink(s)}</div></div>`
+      moves(s, busy, onMove)}${prLink(s)}${s.map && stateMap.link(s.key)}</div></div>`
       : one;
   };
 
@@ -75,8 +75,9 @@ const ticketSubs = (() => {
     sub("API-216", "Payouts: answer the bank", "In Progress", "prog", {now: {kind: "asks", tone: "you", label: "You:",
       text: "answer its question before the build."}, card: {owner: "You:", say: "answer its question before the build."}}),
     sub("API-217", "Payouts: close the batch", "Closed", "done")]}, more);
+  const expand = key => { expanded.add(key); };         // a link to a subtask's map opens its line first
   return Object.assign(part("ticketsubs", {draw, frame: "ticketsubs-frame", states: {
     "a story's subtasks": {r: story()},
     "no session of PR Watch's: no link": {r: story({onPrs: undefined, card: undefined})},
-  }}), {Part});
+  }}), {Part, expand});
 })();

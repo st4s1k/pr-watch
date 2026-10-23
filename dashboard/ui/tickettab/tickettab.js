@@ -15,10 +15,12 @@
 // groups are read (GET /api/tickets/groups?keys=…: the tickets the PRs name, and each story whose session runs), then
 // fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press. Each group
 // has the placeholder of its chat (ui/ticketchat/): mineCards() has them filled once the page set the html.
+// #my-tickets/<KEY>/map (owns(), from the page's address) opens that ticket's card, or its story's, and then its "Map ›" once.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let code = null, answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
   let tickets = null, groupsAt = 0, groupsFor = "", reading = false;   // My PRs' groups: the read, when, for which keys
+  let wanted = null;                                    // the key whose map the address asks for, until it is opened
 
   const load = () => code || (code = api.get("/api/later", {name: "mytickets"}).then(({css, js}) => {
     if (!js) throw new Error("no part");
@@ -32,9 +34,24 @@ const ticketTab = (() => {
       box.innerHTML = `<div class="empty">${failed ? "My tickets did not load. It tries again in a minute." : "Reading your tickets…"}</div>`;
       return;
     }
+    const holder = wanted && cardOf(wanted);
+    if (holder && wanted !== holder) ticketSubs.expand(wanted);   // a subtask: its line shows its link
     myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
-      onTerm: openTerminal, local: LOCAL_PAGE});
+      onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : []});
+    const link = wanted && box.querySelector(`[data-map="${stateMap.ticketKey(wanted)}"]`);
+    if (link) { wanted = null; link.click(); }
   }
+
+  const cardOf = key => {                               // the key of the row whose card holds `key`: its own, or its story's
+    for (const group of answer.groups) for (const r of group.rows) if (r.key === key || (r.subtasks || []).some(s => s.key === key)) return r.key;
+    return null;
+  };
+  const owns = h => {                                   // the address h (no #) is the tab's: "my-tickets", or "my-tickets/<KEY>/map", which asks for that Map ›
+    const [name, key, what] = h.split("/");
+    if (name !== HASH.slice(1)) return false;
+    if (what === "map") { wanted = key; box = null; }   // a new box: the tab draws afresh, with that card open
+    return true;
+  };
 
   const turned = (action, on) => {                      // the answer with that switch on or off
     answer = Object.assign({}, answer, {flow: Object.assign({}, answer.flow, {[action.replace(/^ticket-/, "")]: on})});
@@ -122,5 +139,5 @@ const ticketTab = (() => {
 
   const stale = () => { askedAt = 0; groupsAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again
 
-  return {KEY, HASH, place, stale, mineCards};
+  return {KEY, HASH, place, stale, mineCards, owns};
 })();

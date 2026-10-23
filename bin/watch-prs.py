@@ -714,11 +714,17 @@ def verdict_refused(config, repo, number, verdict, note=None):
         verdict, note, lambda: thread_marks(my_threads(repo, number))["open"], into_default)
 
 
-def comment_verdict(repo, number, head, level, stacked=False):
+def comment_verdict(repo, number, head, level, stacked=False, started=None, note=None):
     """The COMMENT review a pass ends with when it may not approve: (body, ready). ready: nothing outstanding at a
     Full review, the approval left to the person. Its words are core/reviewbody.py's: a teammate's My PRs leaves them
-    out."""
-    return reviewbody.verdict(thread_marks(my_threads(repo, number))["open"], level == "full" and not stacked)
+    out. What it counts as left open: the open threads, the replies since `started` (the pass's start) in threads the
+    author resolved, and the triage note's (the file at `note`) asks as one."""
+    threads = my_threads(repo, number)
+    opened = thread_marks(threads)["open"] + _reviewthreads.replies_since(threads, started)
+    if note:
+        with open(note) as source:
+            opened += triagenote.has_open_items(source.read())
+    return reviewbody.verdict(opened, level == "full" and not stacked)
 
 
 def withdraw_lock(config, repo, number, pr):
@@ -940,7 +946,8 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
                 else:
                     body, ready = comment_verdict(repo, number, head, level,
-                                                    passverdict.stacked(into_default_of(repo, pr)))
+                                                    passverdict.stacked(into_default_of(repo, pr)),
+                                                    saved.get("started"), note)
                     clean = ready or body == reviewbody.NOTHING
                     if ready and update and not back:     # no "ready for approval": the update comes first
                         hold, ready = update, False

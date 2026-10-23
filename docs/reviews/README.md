@@ -97,7 +97,7 @@ hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at ea
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git
   (`.git/info/exclude`).
 
-Where a reviewed PR stands, what it went through and what comes next: **Map ›** on its card, see [Cards](../using/cards/README.md#where-it-is).
+Where a reviewed PR stands, what it went through and what comes next: **Stages** on its card, see [Cards](../using/cards/README.md#stages).
 
 ## Background review sessions
 

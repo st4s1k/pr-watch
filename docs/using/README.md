@@ -46,16 +46,16 @@ subtask moves its story); with no active sprint on that board it only starts.
 ![A story's card on My tickets: its subtasks, one expanded, and its comments](my-tickets.png)
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
-A row whose ticket has a step kept has **Steps** beside **My PRs** (on a phone, in the row's ⋯ menu), and a subtask's
-detail has it too (`#my-tickets/<KEY>/map` opens it). It opens **Where it is** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
+A row whose ticket has a step kept has **Stages** beside **My PRs** (on a phone, in the row's ⋯ menu), and a subtask's
+detail has it too (`#my-tickets/<KEY>/map` opens it). It opens **Stages** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
 with the list and the picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
-ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Steps** lists its subtasks,
+ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Stages** lists its subtasks,
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
-![A ticket's Map, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
+![A ticket's Stages, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
 The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a line per
 subtask: its key, title, status and who acts. A click on a line opens its detail in place, on one small surface: where it
-is, then **My PRs** when it has a PR or its session runs, and **Steps** when it has a step kept. The card on My PRs shows the question
+is, then **My PRs** when it has a PR or its session runs, and **Stages** when it has a step kept. The card on My PRs shows the question
 with an answer box and **Send** (from the phone too). A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends

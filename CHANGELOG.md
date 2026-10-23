@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The state map's button is called Stages everywhere
+
+- **Changed** The button that opens the state map says **Stages** on My PRs cards and My tickets rows. It does so in a row's ⋯ menu and on a teammate's PR you review too. Before, it said **Map ›** or **Steps**. The My PRs card's button is now a small button, like the row's.
+- **Changed** The popup it opens is titled **Stages**. The tour's stops and the docs use the same name.
+
 ## v1.253.1 · 2026-10-23
 
 ### My tickets: a sprint heading has room under it

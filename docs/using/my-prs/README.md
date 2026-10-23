@@ -218,11 +218,11 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   one-line list as on All ([a merged PR](../cards/README.md#a-merged-pr)), the title, then *"api #89 · you · 17:39"*,
   with its own **Clear all** and **Delete merged branches…**. No private review.
 
-## Where it is
+## Stages
 
-![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go, and the PR's states lit for it](my-prs-map.png)
+![A card's Stages: Stages, a PR that waits for GitHub, with what is done, where it waits now and what is still to go, and the PR's states lit for it](my-prs-map.png)
 
-- **Map ›** at the top right of an opened card's four steps opens **Where it is**, a popup that
+- **Stages** at the top right of an opened card's four steps opens **Stages**, a popup that
   fills the window, the same gap on every side (the page under it stays still). **Close**, Esc or a
   click beside it shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
 - The head says the ticket and the repo (*"API-13 · subtask of API-12 · api"* for a subtask). When the ticket has

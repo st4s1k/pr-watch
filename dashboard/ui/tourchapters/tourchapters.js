@@ -172,11 +172,11 @@ const TOUR = (() => {
         example: {say: "a ticket on My tickets.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
       {at: "#prs .tkown", title: "Who acts.", text: "You, in amber, when it waits for you. Else nothing for you now.",
         example: {say: "a ticket's owner line.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
-      {at: "#prs .tkmap", title: "Ticket steps.", text: "Steps shows each step this ticket passed, where it waits, and what comes next.",
-        example: {say: "a ticket row's Steps button.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
+      {at: "#prs .tkmap", title: "Ticket stages.", text: "Stages shows each step this ticket passed, where it waits, and what comes next.",
+        example: {say: "a ticket row's Stages button.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
           const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain button
           box.className = "tkact";
-          if (typeof stateMap === "undefined") box.innerHTML = '<button type="button" class="small tkmap">Steps</button>';
+          if (typeof stateMap === "undefined") box.innerHTML = '<button type="button" class="small tkmap">Stages</button>';
           else htmPreact.render(stateMap.link("API-212"), box);
           return box;
         }}},
@@ -212,7 +212,7 @@ const TOUR = (() => {
       {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
         example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => openedIn("author", {reason: "Author must update the branch"})}},
-      {at: "#prs .card .smrev", title: "Review map.", text: "Map shows where this review stands, who moves it, and what comes next.",
+      {at: "#prs .card .smrev", title: "Review stages.", text: "Stages shows where this review stands, who moves it, and what comes next.",
         example: {say: "no opened card has a review map.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => openedIn("author", {reason: "Author must update the branch"})}},
       // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
@@ -250,7 +250,7 @@ const TOUR = (() => {
         text: "Ready to merge, or how much is left. Click to open.", example: mine("you have no open PR right now.")},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Green is done; a breathing dot is at work, a still one waits.",
         example: opened},
-      {at: `${openCard} .mmap`, title: "Where it is.", text: "Map shows each state this PR passed, where it waits, and what comes next.", example: opened},
+      {at: `${openCard} .mmap`, title: "Stages.", text: "Stages shows each state this PR passed, where it waits, and what comes next.", example: opened},
       {at: `${openCard} > .rfold > summary`, title: "Not ready.", text: "What is left; with only an approval left, Ready for review.", example: opened},
       {at: `${openCard} .rfgreen`, title: "All clear.", text: "Everything green, named once.", example: opened},
       {at: `${openCard} .rfsoft > summary`, title: "Optional checks.", text: "Checks not required that failed. They never block a merge.", example: opened},

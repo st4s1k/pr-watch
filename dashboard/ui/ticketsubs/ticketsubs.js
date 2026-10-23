@@ -5,7 +5,7 @@
 // one line per subtask: caret, key ↗ (the line's one link, to Jira), short title (the whole one on hover), its status
 // (a dot and the kind's colour) and who acts (its owner line's label and words; "Nothing left" once it is closed).
 // A click on a line opens its detail in place, the line and the detail one small surface: one sentence of where it
-// is, then "My PRs" (ui/tabjump/) when it has a PR or its session runs and "Steps" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
+// is, then "My PRs" (ui/tabjump/) when it has a PR or its session runs and "Stages" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
 // subtask with a Jira move asked of you shows it open, with Move and Not now (onMove(subtask, yes)). A line says
 // "· 2 comments" after its owner, and its detail ends with the subtask's own Comments spoiler (ui/jiracomments/);
 // comments: the one read of the story's card (jiraComments.useComments).

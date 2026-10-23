@@ -5875,9 +5875,9 @@ class Pages(unittest.TestCase):
     OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.",
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Stages.", "Open.",
                   "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.", "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.",
+    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Stages.", "Open.", "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.",
                   "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
@@ -9919,7 +9919,7 @@ class Pages(unittest.TestCase):
         shut = f"!{panel}.classList.contains('open')"
         self.assertTrue(page.js(shut), "shut at first")
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Stages')")
         self.assertEqual(page.js("asked.filter(read => read[0] === '/api/map')"), [["/api/map", {"repo": "api", "number": "199"}]])
         self.assertIn("Waits for GitHub", page.js(f"{panel}.textContent"))
         self.assertEqual(page.js("document.querySelector('.mmap').getAttribute('aria-expanded')"), "true")
@@ -9928,11 +9928,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.activeElement === document.querySelector('.mmap')"), True, "the focus goes back to the link")
         go = "(hash => { history.replaceState(null, '', hash); dispatchEvent(new HashChangeEvent('hashchange')); return 0; })"
         page.js(f"{go}('#my-prs/api/199/map')")
-        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Stages')")
         self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the deep link opens it once, then the address is the card's")
         page.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); 0")
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Stages')")
         page.js("renderPrs(); 0")                          # a status read draws the cards again: the panel stays, on the new link
         self.assertEqual(page.js(f"[!({shut}), document.querySelector('.mmap').getAttribute('aria-expanded')]"), [True, "true"])
         page.js(f"{panel}.dispatchEvent(new MouseEvent('click', {{bubbles: true}})); 0")
@@ -9943,7 +9943,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(f"{shut} && document.activeElement === document.querySelector('.mmap')"), "Close gives the focus back")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 400, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Stages')")
         box = page.js(f"(r => [Math.round(r.left), Math.round(r.width)])({panel}.querySelector('.sheet').getBoundingClientRect())")
         self.assertEqual(box, [16, 368], "a phone: the page's width less the frame's margin")
         self.assertTrue(page.js("document.documentElement.scrollWidth <= innerWidth"), "no sideways scroll")

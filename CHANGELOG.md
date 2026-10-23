@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card is calmer, part 3: the Not ready fold
+
+- **Changed** A closed My PRs card now has one line under its title. It says **Not ready · 3 left before merge**, or **Ready to merge · all clear** in green. Opened, that line is a fold under the steps. It has one row for each thing that is not green, with who acts at the right.
+- **Changed** A session's name in the fold is its menu. Its hover says when it was told and what it does now. **You** says in its hover what you do.
+- **Changed** One muted line under the rows names the points that are clear. Optional checks that failed sit in their own fold, **2 optional checks failed · 7 passed**.
+- **Changed** The checklist, the whose-move sentence, the **Open** part and the **Waits**, **Branch**, **Sessions** and **Merge** parts are gone from the card. Anything not green in them is a row of the fold.
+- **Fixed** `bin/myprs/ready.py` now names the criterion on a gap item. The fold then shows a criterion once, as the row of the finding that names it.
+
 ## v1.247.5 · 2026-10-23
 
 ### A private review can search its ticket's session folder

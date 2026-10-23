@@ -83,9 +83,10 @@ def criteria_gaps(facts: Facts, record: Optional[Dict[str, Any]], who: Dict[str,
     for ac, verdict in criteria.gaps((record or {}).get("acs") or []).items():
         about = criteria.about_code([one for one in findings if one.get("ac") == ac])
         if about and all(one.get("mark") in FIXED for one in about):
-            found.append(item(3, "fixed", f"AC {ac} {fixed_where(record, about)} · the next review confirms", "", False))
+            found.append(dict(item(3, "fixed", f"AC {ac} {fixed_where(record, about)} · the next review confirms", "", False),
+                              ac=ac))
         else:
-            found.append(item(3, "gap", f"AC {ac} {verdict}", who["fixer"]))
+            found.append(dict(item(3, "gap", f"AC {ac} {verdict}", who["fixer"]), ac=ac))
     return found
 
 

@@ -6,7 +6,6 @@
    extra.css: .rv-say, .rv-who, .rv-dim (specs/mycard-owners-accepted.png). Flat selectors: the app's lowest macOS
    (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .minecard > .mmove { margin-top: 2px; }
   .mmsay { margin: 0; font-size: var(--size-title); line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
   .mmsay .mmyours { font-weight: 700; }
   .mmwho { font-weight: 700; }

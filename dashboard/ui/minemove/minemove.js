@@ -5,14 +5,14 @@
 // one action right after it: "API-12 ⌄ has not answered 4 findings for 49 min. Open terminal" (Stop telling and
 // Tell again stay in the name's menu while another session can be switched to, else in the card's ⋯ menu); "Your move: the check test failed. ·
 // API-12 is on the other 2"; with nobody's move, the state's words (ui/minesay/). It takes the place of the state
-// sentence and the Session part. What that part also said (how the session got the PR, when it was told, why its
+// sentence and the Session part (since 2026-10-22 the fold says it, and this sentence is no longer drawn). What that part also said (how the session got the PR, when it was told, why its
 // message did not reach it, the others on the ticket behind a fold with words) heads the session's owner group in
-// the Open part (ui/mineopen/), else sits muted under the sentence. picks(): the sentence carries the session's
-// menu, so its group's name is plain.
+// the session's row in the Not ready fold (ui/readyfold/), its hover.
 // MOVES are tried in order and the first that holds speaks; a session's own state speaks through SESSION. Built from
 // what the status already has: the session told (pr.thread.tell), each item's owner (pr.thread.owners, ui/owner/),
-// your calls (ui/needsyou/), the checks (ui/ci/). The card leaves an empty .mmove, then the push of the fixes
-// (ui/autofix/) and how a session claims a PR (ui/telling/) under it (slot()); mount() draws the sentence. The
+// your calls (ui/needsyou/), the checks (ui/ci/). The card no longer draws the sentence (2026-10-22: the Not ready fold,
+// ui/readyfold/, says it): under() is the push of the fixes (ui/autofix/) and how a session claims a PR (ui/telling/)
+// under the fold; why() says a move of yours as plain words, the tooltip of the fold's "You". The
 // page's esc, openTerminal and mineState; a view: {when, seconds, span, local}, else ownerUi.view(). Words in a
 // span: Preact put fewer after the action. sessionTone(): the session's state in its tone, for ui/minestrip/.
 // row() is the closed row's word, colour and line, as the sentence says them (the maintainer, 2026-10-13: the
@@ -123,8 +123,6 @@ const mineMove = (() => {
   const opened = new Set();                             // the folds of the others you opened: a redraw keeps them open
   const FIXING = " fixing";                             // the fold of what the session fixes: its key after the PR's
   const picked = w => typeof w !== "string" && "pick" in w;   // a word that is the session's name, its menu
-  const picks = (pr, s, view = ownerUi.view()) =>       // the sentence carries the session's menu: its group's name is plain
-    !!(pr.thread || {}).tell && move(pr, s, view).words.some(picked);
 
   function Move({pr, s, view = ownerUi.view(), onTell = () => {}, onTerm = () => {}}) {
     const said = move(pr, s, view), t = (pr.thread || {}).tell || null, one = nowOf(pr), act = view.local && !one && said.act;
@@ -149,16 +147,12 @@ const mineMove = (() => {
   }
 
   const draw = (el, props) => render(html`<${Move} ...${props}/>`, el);
-  const slot = pr => `<div class="mmove" data-move="${esc(keyOf(pr))}"></div>`   // the sentence, drawn by mount()
-    + autofixUi.pushLine(pr) + (note => note ? `<div class="mmnote">${note}</div>` : "")(tellingUi.note(pr));
-  function mount(root, prs, view = ownerUi.view()) {   // each opened card's sentence and push line, after the cards are drawn
-    autofixUi.drawPush(root, prs);
-    root.querySelectorAll(".mmove[data-move]").forEach(el => {
-      const pr = prs.find(p => keyOf(p) === el.dataset.move);
-      if (pr) draw(el, {pr, s: mineState(pr), view, onTell: (what, one) => tellingUi.tell(pr, what, one),
-        onTerm: () => openTerminal({dataset: {term: keyOf(pr), dev: "1"}, textContent: "Open terminal"})});
-    });
+  const under = pr => autofixUi.pushLine(pr) + (note => note ? `<div class="mmnote">${note}</div>` : "")(tellingUi.note(pr));   // the push of the fixes, how a session claims the PR
+  function why(pr, s, view = ownerUi.view()) {         // a move of yours as plain words, the tooltip of "You" in the fold ("you stopped telling API-12."); else ""
+    const said = move(pr, s, view);
+    return said.yours ? said.words.map(w => typeof w === "string" ? w : w.pick || "").join("") : "";
   }
+  const mount = (root, prs) => autofixUi.drawPush(root, prs);   // each opened card's push line, after the cards are drawn
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: () => "23:10", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
@@ -190,5 +184,5 @@ const mineMove = (() => {
     "fixing #195's six comments": card({tell: tell({state: "started", name: "ABC-123 · Fixing #195", ids: SIX.map(([n]) => `c${n}`),
       claimed: null})}, {fromReviewers: {threads: SIX.map(([n, text]) => ({id: `T${n}`, label: `c${n}`, by: "lena-park", name: "Lena Park",
         path: "src/db.py", line: 40 + n % 10, comments: [{id: n, by: "lena-park", text}]}))}}),
-  }}), {sessionTone, picks, row, slot, mount, draw});
+  }}), {sessionTone, row, under, why, mount, draw});
 })();

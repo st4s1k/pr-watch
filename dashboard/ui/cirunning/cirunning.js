@@ -3,7 +3,7 @@
 // and the card said nothing. While one runs on a PR with nothing else open (no failed check, no call), the row's
 // words say which, "Waits for test" (two or more: "Waits for 2 checks"), with a blue mark: something moves, nobody
 // acts. Under them since when, then "then Merge merges it" when that is all Merge waits for (its line's kind
-// "checks", bin/automerge/rules.py), else "approved" when approved. Opened, Ready's Checks row (ui/mineready/) names
+// "checks", bin/automerge/rules.py), else "approved" when approved. Opened, the Not ready fold (ui/readyfold/) names
 // it and since when. One GitHub does not require changes nothing. Mockup: mockups/ci-running. The page's esc and needsYouUi; when is a prop.
 const ciRunning = (() => {
   const runs = pr => ((pr.ci || {}).runningChecks || []).filter(c => c.required);   // the oldest first

@@ -1,5 +1,5 @@
 // ---------- My PRs: a private review's findings on its card, critical first ----------
-// An opened card's Open part lists each as a row (ui/mineopen/: its severity, title and where); the row opens to it
+// An opened card's Not ready fold lists each as a row (ui/mineopen/: its severity, title and where); the row opens to it
 // (one(), specs/mycard-owners.md, part 3): what is wrong in full and where its debate stands (pr.settle), its owner
 // (ui/owner/: who is on it and since when), its thread's newest 3 replies (threadUi), then one row: where (the file
 // and line on GitHub), Send to my session, its mark and Copy as prompt; last the fix, or the suggested words for the

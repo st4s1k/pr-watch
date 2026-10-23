@@ -2,7 +2,7 @@
 // The maintainer (2026-10-08, on #90's card): "invisible spoilers, a lot of information, no structure": the card
 // never said what it waits for or on whom. sentence() is the state's words, then its checks ("Checks green."): the
 // opened card's sentence while the PR has no checklist yet. opened() is the sentence beside the checklist
-// (ui/mineready/): the state's words only, none where the checklist says it. Built
+// (ui/readyfold/): the state's words only, none where the fold says it. Built
 // from what the status already has: the state (the page's mineState), the session told (pr.thread.tell), the
 // teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the required ones that run:
 // ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as its items' owner

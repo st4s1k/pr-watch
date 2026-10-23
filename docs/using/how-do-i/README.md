@@ -50,7 +50,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../my-prs/README.md#the-private-review)
 - **See when your PR's checks fail or still run**: open its card on **My PRs** and look at **Checks**.
   [More](../my-prs/README.md#a-card)
-- **See your teammates' comments on your PRs**: open its card on **My PRs** and their comments are rows in its **Open** part.
+- **See your teammates' comments on your PRs**: open its card on **My PRs** and their comments are rows of its **Not ready** fold.
   [More](../my-prs/README.md#your-teammates-comments)
 - **See what merged today**: look at **Merged today**, at the end of **All**. Yours are at the end of **My PRs**.
   [More](../cards/README.md#a-merged-pr)

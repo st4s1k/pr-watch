@@ -7,7 +7,7 @@
 // to it instead of whom; Send then sends the items owned (ownerUi.movable()) to the session picked at once. The card's
 // sentence (ui/minemove/) puts the name in its words; this module gives the menu (picker()), the words about the
 // session (how it got the PR, what came of its last message, the others on the ticket: facts(), also()) and the request
-// a pick sends (tell()). Those words show in the session's owner group (ui/mineopen/), else under the sentence.
+// a pick sends (tell()). Those words show in the hover of the session's name in the Not ready fold (ui/readyfold/).
 // Claimed when the session ran pr-watch-ctl.sh claim or you gave it on a card, and on it while its last message
 // reached it; "picked by PR Watch" when PR Watch only proposes it. Others on the ticket get nothing (the maintainer, on
 // round buttons that changed who got the findings with one click: "this is error prone"). The page's act, ask and esc;

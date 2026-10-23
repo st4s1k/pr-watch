@@ -25,7 +25,7 @@ A review session stopped without taking its lock off, so the PR cannot merge. Cl
 GitHub and dismiss it, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
-The watcher reads it at every start, `check_interval` too. A new `label` or `state_dir`, or Manual (`0`) switched on
+The watcher reads it at every start, `check_interval` too. A new `label`, or Manual (`0`) switched on
 or off, needs **Save** in Settings, or `./install.sh`.
 
 **The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a tab shows a red "!".**

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Configuration and Troubleshooting pages match the app
+
+- **Changed** Nothing changes for you, only the docs. The Configuration page no longer lists the state folder as a
+  setting under Advanced, and the Troubleshooting page says only a new `label` needs **Save**.
+- **Changed** The General settings picture is shot again from the current page.
+
 ## v1.247.8 · 2026-10-23
 
 ### buildwait.py says what it waits for and gives up in time

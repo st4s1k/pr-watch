@@ -24,6 +24,9 @@ export type ReleaseWorld = MacWaitWorld & {
                                                     // still fail in the rerun; none: green
   queueFailed(version: string, log: string, failed: string[]): number // each failure a bug item, first in the tests
                                                     // runner's queue (bugitems.ts queueBugs): how many were new
+  lastRed(): { sha: string; failed: number; at: number } | null   // the last check that queued new failures: its sha, how
+                                                    // many tests failed, when (seconds since 1970); null when none
+  markRed(sha: string, failed: number): void        // keep that, so the same sha is not checked again
   keepFailed(version: string): string               // that log kept as release-<version>-failed-<HHMM>.log: its path
   seconds(): number                                 // now, seconds since 1970
   tagAt(): number                                   // when the newest tag was cut, seconds since 1970; 0 when none
@@ -58,10 +61,16 @@ export function releaseCut(w: ReleaseWorld) {
       return
     }
     if (!checked) {
+      const was = w.lastRed()                       // a sha found red is not run again: 25 minutes with nothing new to learn
+      if (was && was.sha === head) {
+        w.say(`  release waits: ${short(head)} already red at ${hm(new Date(was.at * 1000))}, ${was.failed} tests to fix`)
+        return
+      }
       const red = w.check(head)
       if (red.failed.length) {
         const fresh = w.queueFailed(next, red.log, red.failed)
         if (fresh) {
+          w.markRed(head, red.failed.length)
           w.say(`  release waits: ${fresh} new tests to fix`)
           return
         }

@@ -43,6 +43,58 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **Start with no clue looks at the linked tickets' merged PRs and the code names the ticket uses before taking the first repo.** *(S · bug)*
+   The session "API-4822 · Implementing", 2026-10-23: API-4822 has no [tag], no component and no parent PRs, so Start took the first watched repo. Its text names the table `order_legs` and its columns `event_name`, `selection_name`, `market_type_code`; only orders holds `order_legs` (a migration, `OrderLegsJpaEntity`). Its epic API-4688 links API-3838, merged as orders #155.
+   Where: bin/tickets/pick.py:97-100 (`pick()`: after `by_file` it falls back to `watched[0]`, FIRST); callers start.py:187, mysession.py:134, subtasks.py:122. The row (bin/tickets/search.py:143 `row()`) keeps only blockedBy and dependsOn of the links.
+   Fix: two clues after `by_file`, before FIRST, only with two or more watched repos; a search that fails is no clue.
+   1. Merged PRs of the parent and the linked tickets: the row keeps every linked key; `gh search prs <KEY> --merged` over the watched repos; the repo with the most picks it ("API-3838 merged in orders").
+   2. Code names in the title and description (snake_case, CamelCase, a path such as /orders/{id}; plain text shapes, no language parsing: dev/memory/tech-agnostic.md): `gh search code` in each watched repo (the clones are blobless, so `git grep` would fetch every file); the repo with the most names found picks it ("orders holds order_legs"); a tie is no clue.
+   Both reach pick() as functions, as `files` does, so the tests stay offline.
+   Test first, seen failing (bin/tickets/tests/test_start.py, class Pick): watched ["billing", "orders"]; a ticket with no tag, no component, no parent PRs, its description naming `order_legs` and the three columns; a fake search where only orders holds `order_legs`: pick gives orders, not (billing, FIRST). Then a link to a ticket merged in orders, no code hits: orders again.
+   Docs: pick.py's docstring and docs/using/README.md:131 name the two clues.
+   Queued: 2026-10-23 12:14
+
+2. **A running review's step title shows once: its light sweep sits on the words, not above them.** *(S · bug)*
+   The maintainer, 2026-10-23 ~11:55, v1.244.2/v1.245.0: "something is not right here" (a screenshot: "Reading the code" drawn twice, a faded blue copy a few px above the white one, overlapping; under it the bar, "Next check · seen 11:53", "Queue · waited 0 s", "Get c… 78b6…").
+   Where: an opened others' card in Reviewing now (`.card.revcard`, dashboard/index.html:1084 `lockHtml`).
+   Cause: dashboard/ui/reviewline/reviewline.css:18 `.card.revcard .lockbox > .prow + *` gives the first part after the row, the `.bigstep`, `padding-top: 12px`; the sweep (dashboard/ui/reviewrail/reviewrail.css:19 `.sweep`, :24 its `::before` copy of the words) is `position: absolute; inset: 0`, so it starts at the padding edge, 12 px above the text (22 px font: they overlap).
+   Not the redraw: ui/inplace/ patches the text and `data-words` of the one `.bigstep`.
+   Fix: reviewrail.css, the general way: the sweep follows the step's own padding (`.bigstep .sweep { padding: inherit }`, its `::before` in flow: `position: relative; display: block`), so any padding moves the copy with the words.
+   Check in a shot (dev/pictures/mock.py): an opened revcard and a My PRs row (ui/minerow/) mid-sweep, the copy exactly on the words, every theme. No page test (page tests parked).
+   Queued: 2026-10-23 12:14
+
+3. **A background review may grep its own folder: its folders include it, as a short pass's do.** A public background review is refused a grep of a file in its own folder (~/.pr-watch/background/<name>/), because only the checkout, tickets_dir, the skills and its Claude project folder are its folders. *(S · bug)*
+   Error 494230d15a15 (2026-10-23 09:02:20Z, v1.245.0, warning, background reviews): "Background review of team-repo #134: a step was refused: grep -n -i -A3 "24 hours\|24h\|fires\|Given\|alert" ~/.pr-watch/background/pr-watch-team-repo-134/API-4100.xml" (https://github.….com/team-repo-team-repo/team-repo-team-repo/pull/134). The session went on without it.
+   Cause: bin/reviews/launch.py start() gives a public review `projectfolder.flags(where)` + `top.review_flags(config)` (bin/reviewtools.py launch_flags(): records_folder() adds tickets_dir and ~/.claude/skills only). The own folder (`records.home(config, name)`) is written to (Edit and rm rules in allowed_tools()) but never added with --add-dir, so don't-ask mode refuses a Bash grep there. Short passes add it (bin/shortpasses/shortpass.py folder_flags()).
+   Fix: add `["--add-dir", own]` for the public review too (launch.py, next to projectfolder.flags(where)), read only as now. Test: in bin/reviews tests, a public review's launch flags hold `--add-dir <own>`.
+   Queued: 2026-10-23 12:14
+
+4. **A session PR Watch starts again never stops at "Do you trust this folder?", and a fix session that ended says so on its card.** *(S · bug)*
+   The maintainer, 2026-10-23, v1.245.0 (screenshot of team-repo #121, API-4951): the card said "API-4951 · Fixing #121 is fixing "Retry count is off by one" › Open terminal", Fix "0 of 1 · on it 19 h", while that session had not run since 22:22Z; f2's new PR description was never posted.
+   What happened: the state folder moved to ~/.pr-watch on 2026-10-22 ~21:58Z; Claude Code's trust in ~/.claude.json stayed under the old paths. At 22:22Z bin/claudeupdate.py restarted the fix session of #121 and the ticket sessions of API-4951 and API-4664 on Claude Code 2.1.309 in their new folders: each window stopped at "Is this a project you trust?". At 22:25Z bin/ticketsession.py saw #121's session gone ("ended; its PRs' cards ask which session is told next"), but the card kept "is fixing … on it".
+   Cause 1: bin/devhands.py:246 launch() never calls background.trust(config, where); only worktree() and at_main() do. So a resume (claudeupdate.py:58 and :82, ticketstart.py:330) in a folder not yet trusted waits for an answer nobody gives.
+   Cause 2: bin/devstart.py:368 turns the "ended" line (LOST_LINE, :354) back into "started" while the tmux window is up (tmux.alive()). A window stuck at a prompt is up, so the card hides the ended question and its "Start a new fix session" (dashboard/ui/telling/telling.js moves()).
+   Fix 1: launch() calls background.trust(config, where) before tmux new-session, for every start and resume.
+   Fix 2: devstart.card() keeps "ended" when the session that ended is the fix session itself (the ticket's record in ticketsessions.json has kept["session"]). The story's session ending still keeps the fix session's line (the #108 case of 2026-10-20).
+   Tests first, each seen failing: tests/test_devstart.py: a launch with resume=True marks `where` trusted (a temp CLAUDE_CONFIG_DIR); card() with "ended" for its own session while its window lives says "ended"; the existing test_a_fix_session_that_lives_stays_on_the_card_whatever_the_ticket_session_line_says still passes.
+   Workaround used 2026-10-23 09:12Z: "Start a new fix session" for #121 (the card's move, posted as thread-tell do=start, since the card hid it). API-4951 · Implementing and API-4664's session still wait at the trust question in their windows.
+   Queued: 2026-10-23 12:14
+
+5. **A ticket's session restarted on a new Claude Code keeps its story's subtasks in its guard.** *(S · bug)*
+   actions.log, 2026-10-22 22:22:57Z and 22:22:58Z, v1.244.1: "API-4664: its session's guard holds API-4664 only: Jira did not list its subtasks ('Hands' object has no attribute 'subtasks')", the same for API-4951. Jira was fine: it is a code error.
+   Cause: bin/claudeupdate.py:105 `hands = hands or devhands.Hands()`. ticket_turn() → restart_ticket() → ticketstart.limits_of() (claudeupdate.py:79) → story_subtasks() calls hands.subtasks(), which only ticketstart.Hands has (bin/ticketstart.py:87-93). The AttributeError is caught at ticketstart.py:197-202 and logged as Jira's.
+   What it means: the restarted session's guard holds the ticket's own key only, so it may not push a subtask's branch or comment on a subtask.
+   Fix: claudeupdate.py:105 `hands = hands or ticketstart.Hands()` (a devhands.Hands: the fix sessions' restart works as before).
+   Test first, seen failing: tests/test_claudeupdate.py: turn() with no hands given restarts a ticket session whose limits hold the story's subtasks (tickets.subtasks_of patched), and actions.log has no "did not list its subtasks" line.
+   Queued: 2026-10-23 12:14
+
+6. **A plan card in a ticket's chat offers Build it only while its plan waits for it.** *(S · bug)*
+   The maintainer's screenshot, 2026-10-23, v1.245.0: API-4951's Chat row (its draft PR #121 open since 2026-10-22) shows in red "Its plan is not waiting for Build it".
+   Cause: the plan card keeps its Build it button for good: bin/ticketchat/spec.py:66 gives every "plan" message the button, and dashboard/ui/chat/chatmessage.js:60 draws it on each card, old or new. The thread (chats/862d71df) is plan 08:57, status "Building: the plan is approved." 09:00, pr-ready 09:37. A press now gets the 409 of bin/tickets/start.py:247, shown as the red note (dashboard/ui/ticketchat/ticketchat.js:31), which stays until the page reloads.
+   Fix: the chat part draws a card's buttons only while the card waits, by the rule the closed row already uses (bin/ticketchat/summary.py:16 line_of(): no message of yours and no "status" or "pr-ready" after it). The spec names those kinds next to its buttons, so ui/chat/ stays general.
+   Check in a shot (dev/pictures/mock.py): a ticket chat with plan, status and pr-ready shows the plan card with no Build it; one with only the plan shows it. No page test (page tests parked).
+   Queued: 2026-10-23 12:14
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

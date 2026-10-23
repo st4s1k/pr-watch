@@ -1,4 +1,4 @@
-// ---------- "Where it is" for a ticket: the popup a My tickets row's "Steps" opens (specs/state-map.md, ui/statemap/) ----------
+// ---------- "Stages" for a ticket: the popup a My tickets row's "Stages" opens (specs/state-map.md, ui/statemap/) ----------
 // The maintainer, 2026-10-22: "also a ticket map can be with states for the ticket, this way it is compact and not
 // overwhelming". The same popup as a PR's (ui/statemap/statemap.js draws its frame and asks GET /api/map?ticket=<KEY>); its
 // list and diagram are the ticket's steps only, Reading to Done (bin/tickets/statemap.py). A ticket: "<KEY> · <title>", the

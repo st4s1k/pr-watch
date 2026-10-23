@@ -87,12 +87,12 @@ On a phone the owner line moves under the title text as well.
   ring waits.
 - Under that sentence, its facts in plain words (below). At the right, how long ago it last moved ("48 min").
 
-## Where it is
+## Stages
 
-![A teammate's PR you review: Where it is, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
+![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
 
-- **Map ›** is in an opened card's row of links, after **What it did ›**, and on each one-line row in Quiet, after its
-  state. It opens **Where it is**, the same popup as on [My PRs](../my-prs/README.md#where-it-is). The address
+- **Stages** is in an opened card's row of links, after **What it did ›**, and on each one-line row in Quiet, after its
+  state. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
   `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.

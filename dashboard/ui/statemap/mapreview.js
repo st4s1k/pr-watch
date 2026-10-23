@@ -1,8 +1,8 @@
-// ---------- "Where it is" for a teammate's PR you review: the popup its card's and its Quiet row's "Map ›" open ----------
+// ---------- "Stages" for a teammate's PR you review: the popup its card's and its Quiet row's "Stages" open ----------
 // The same popup as a PR's and a ticket's (ui/statemap/statemap.js draws its frame and asks GET /api/map/review?repo=&number=,
 // bin/reviews/reviewmap.py): "<repo> #<n> · by <author>", the line "N done · now <state> · N to go", the list by state, never by
 // round (ui/statemap/maplist.js: the Reviewing now row lists its rounds in grey under it) and the review's own diagram
-// (part "review") lit as a PR's. A part of the reviews' plugin: fetched with GET /api/later when a review's Map › is first
+// (part "review") lit as a PR's. A part of the reviews' plugin: fetched with GET /api/later when a review's Stages is first
 // opened (dashboard/pages.py's LATER).
 const mapReview = (() => {
   const {html, render} = htmPreact;

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session PR Watch starts again no longer stops at the trust question
+
+- **Fixed** A fix or ticket session that PR Watch started again could stop at "Do you trust this folder?" and wait
+  for an answer nobody gave. PR Watch now marks the folder trusted at every start and restart.
+- **Fixed** A fix session that ended now says so on its card, with its "Start a new fix session". Before, the card kept
+  "is fixing" while its window stood at a prompt.
+
 ## v1.247.0 · 2026-10-23
 
 ### My tickets' flow has a Fully automatic switch

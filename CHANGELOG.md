@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the Jira rule in the implement skill
+- **Fixed** Nothing changes for you, only a test. `test_it_never_merges_and_writes_to_jira_only_on_its_tickets` failed
+  since v1.245.0 because it still looked for the old words "Never move it to In Progress". The skill now says "Never
+  move a ticket to any status", since PR Watch makes every move. The test looks for the new words.
+
 ### A My PRs card is calmer, part 2: the side chat
 
 - **Changed** A ticket's chat no longer sits inside its card. A **Chat** button in the card's bar opens it beside the card, in the side column's place. **×**, **Esc** or **Chat** again closes it.

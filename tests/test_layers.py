@@ -48,6 +48,32 @@ class Layers(unittest.TestCase):
                    "bin/c/api.py": "import a.api\n"}
         self.assertEqual(layers.violations(planted, ["a", "b", "c"]), ["circle: a -> b -> c -> a"])
 
+    def test_an_add_on_imports_and_hooks_only_what_it_needs(self):
+        planted = {
+            "bin/a/api.py": "POINTS = {'a.step': ''}\n",
+            "bin/b/api.py": "NEEDS = ('a',)\nfrom a import api\n",
+            "bin/c/api.py": "NEEDS = ('a',)\nfrom a import api\nfrom d.api import x\nHOOK = 'e.go'\nOWN = 'a.step'\n",
+            "bin/d/api.py": "import json\n",
+            "bin/e/api.py": "POINTS = {'e.go': ''}\n",
+        }
+        self.assertEqual(layers.declared(planted), {"a": ((), ("a.step",)), "b": (("a",), ()), "c": (("a",), ()),
+                                                    "d": ((), ()), "e": ((), ("e.go",))})
+        self.assertEqual(layers.violations(planted, ["a", "b", "c", "d", "e"]), [
+            "bin/c/api.py:3: d.api.x: c needs only a: name d in NEEDS",
+            "bin/c/api.py:4: e.go: hooks e's point: name e in NEEDS"])
+
+    def test_needs_go_two_levels_deep_and_never_round(self):
+        def planted(**needs):
+            return {f"bin/{name}/api.py": f"NEEDS = {tuple(found)!r}\n" for name, found in needs.items()}
+        names = ["a", "b", "c", "d", "x", "y"]
+        self.assertEqual(layers.violations(planted(a=(), b=("a",), c=("b",)), names), [])
+        self.assertEqual(layers.violations(planted(a=(), b=("a",), c=("b",), d=("c",)), names),
+                         ["too deep: d -> c -> b -> a: two levels of add-ons at most"])
+        self.assertEqual(layers.violations(planted(x=("y",), y=("x",)), names), ["needs circle: x -> y -> x"])
+        self.assertEqual(layers.violations(planted(a=("zzz",)), names),
+                         ["needs a feature that does not exist: a needs zzz"])
+        self.assertEqual(layers.declared({"bin/a/api.py": "POINTS: dict = {'a.x': ''}\n"}), {"a": ((), ("a.x",))})
+
     def test_the_standard_library_and_the_tests_modules_are_not_ours(self):
         self.assertIsNone(layers.target("json", ["errors"], {"prwatch"}))
         self.assertIsNone(layers.target("kit", ["errors"], {"prwatch"}))

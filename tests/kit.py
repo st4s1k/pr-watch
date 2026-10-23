@@ -9,6 +9,8 @@ feature: seconds.
     self.addCleanup(kit.close)
     kit.report("watcher", "error", "web watch failed: HTTP 500")
     kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
+
+An add-on's tests: `kit.offer(reviews_api).plug(addon_api)`, its need standing in without running it.
 """
 import os
 import shutil
@@ -43,12 +45,6 @@ class Kit(host.Host):
         super().__init__(clock=fakes.Clock(at), config=lambda: self.settings_now, notify=self.told,
                          github=fakes.GitHub(answers), log=self.logged, jira=jira or fakes.Jira(), plan=fakes.Plan(plan))
         self.on("errors", self.taken)
-
-    def plug(self, *features):
-        """Registers each feature (its api module) on this host; returns the kit."""
-        for feature in features:
-            feature.register(self)
-        return self
 
     def told(self, config, text, url=None, group=None, subtitle=None, critical=False, at=None, state_dir=None,
              card=None):

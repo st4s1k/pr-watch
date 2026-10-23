@@ -2,7 +2,7 @@
 head) pair, a skip is tried again only when either moves), whether main is in it already (on_main(), kept as
 "current"), its result kept for the card with its actions.log line and, for a skip, one warning in errors.log
 (record()), and what its My PRs card shows of it (card()). The results: results.py. Each push or skip, and a base
-set alone (basemerged.py), fires the host's rebase.done point (done()): the top tells the PR's ticket's session."""
+set alone (basemerged.py), fires the rebase.done point (done()): the top tells the PR's ticket's session."""
 from __future__ import annotations
 
 import sys
@@ -16,7 +16,7 @@ from core.host import Host  # noqa: E402
 from rebase import results, stackstates, words  # noqa: E402
 
 SOURCE = "auto-rebase"                                 # its records in errors.log
-DONE = "rebase.done"                                   # the host's point fired after each push, skip or base set
+DONE = "rebase.done"                                   # its own point (api.POINTS), fired per push, skip or base
 AFTER = {"rebased": "rebased", "current": "retargeted", "skipped": "skipped"}   # a result's state, its stack state
 AGAIN = {"moved": "the PR it is built on is rebased again",   # a stacked skip is tried again once its base PR moves
          "fixed": "the PR it is built on is pushed again"}
@@ -96,7 +96,7 @@ def moved(config: Dict[str, Any], repo: Dict[str, Any], number: int, result: Dic
 
 
 def done(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, result: Dict[str, Any]) -> None:
-    """The host's rebase.done point, after the result is kept and logged in the stack table: the top tells the PR's
+    """The rebase.done point, after the result is kept and logged in the stack table: the top tells the PR's
     ticket's session."""
     moved(config, repo, int(number), result)
     host.fire(DONE, config, repo, int(number), result)

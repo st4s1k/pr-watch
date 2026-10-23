@@ -40,7 +40,7 @@ suggests the resolution; finding it is code".
 - From the host (`core/host.py`): `github` (`gh`, `gh_text`: the PR's commits and its comment, Rebase now's facts,
   the default branch, the clone the first time), `clock()` (each result's time), `log(state_dir, line)` (one line in
   `actions.log` per push, skip and Rebase now), `report(…)` (a skip's warning and Rebase now's error, to the errors
-  point) and `fire("rebase.done", config, repo, number, result)` (after each push or skip, and a base set alone:
+  point) and `fire("rebase.done", config, repo, number, result)` (its own point; after each push, skip or base set alone:
   `bin/rebasetell.py` hooks it and tells the PR's ticket's session in one line).
 - From core: `core.git` (git in pr-watch's clone, with gh as the login of an https origin; the fetch from origin),
   `core.files` (a state file written whole), `core.github` (`login_problem`: never a push where gh is someone else;
@@ -61,7 +61,8 @@ suggests the resolution; finding it is code".
 
 ## What it gives
 
-It hooks no point: the top calls its api, and hears its results on the host's `rebase.done` point. Each name is
+It hooks no point; it offers `rebase.done` (`POINTS`), fired after each push, skip and base set alone. The top calls
+its api and hears its results on that point. Each name is
 typed. The functions that need the host take it first.
 
 | Name | What it gives | Who calls it |

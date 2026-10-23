@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Plugins can offer hook points of their own and name the plugins they need
+- **Changed** Nothing changes for you. A plugin's `api.py` can now offer hook points of its own (`POINTS`, named
+  `<plugin>.<x>`) and name the plugins it needs (`NEEDS`). The host takes the points when it plugs the plugin, plugs
+  plugins in need order, and skips one whose need is not plugged.
+- **Changed** `rebase.done` moved from the host's points to `bin/rebase/api.py`. Its name and its hooks are the same.
+- **Added** The layers test (`tests/layers.py`) holds three rules for add-ons. They import and hook only what they
+  need. Needs go two levels deep at most. Needs never go round.
+
 ### test_pushfixes fails on v1.236.4: 42 tests
 
 - **Fixed** Nothing changes for you, only tests. The push tests now hand each reply to the review over at once, as the app does. The review's read of the local fix sees those replies again.

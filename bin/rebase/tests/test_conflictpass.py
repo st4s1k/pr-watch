@@ -59,7 +59,7 @@ class Kind(unittest.TestCase):
 
     def setUp(self):
         defaults = {key: value for key, value in copy.deepcopy(settings.DEFAULTS).items() if key != "state_dir"}
-        self.kit = Kit(config=dict(defaults, repos=[API]))
+        self.kit = Kit(config=dict(defaults, repos=[API])).plug(api)
         self.addCleanup(self.kit.close)
         self.top, self.config, self.queued = Top(), self.kit.config(), []
         self.kind = api.conflict_pass(self.kit, self.top)

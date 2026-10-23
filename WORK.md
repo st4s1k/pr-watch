@@ -116,6 +116,22 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: settled by the maintainer, 2026-10-22 (round 8, "no inner box"); seen again 2026-10-23 on the screenshot.
    Also (the maintainer, 2026-10-23: "allow folding but default unfolded"; DECISIONS "My PRs groups PRs by ticket", Then 2026-10-23): the no-PR ticket card folds like a PR card: a chevron on its title row at the PR card's x; open by default; folded it shows its title row and its state sentence ("Nothing for you now: ..."). The chevron stays at its x and y open and closed.
    Queued: 2026-10-23 13:44
+9. **A ticket card's Fully automatic "?" shows its words in the page's own tip, once, with no browser tooltip.** *(S · bug)*
+   Seen by the maintainer, 2026-10-23, v1.246.0 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/161.png and 162.png): hovering the "?" after a ticket card's Flow · Fully automatic switch shows an empty white tip, and the browser's own tooltip "Follows the switch at the top of My tickets until you set it here." under it.
+   Cause: dashboard/ui/ticketcard/ticketcard.js:52 builds its own `<span class="swhelp" ... title=${prs.line}>?</span>`. The shared help (dashboard/ui/switchhelp/switchhelp.js:15, :45) catches every `.swhelp` and shows the words of its `data-help` id, which this span has none of: an empty tip; its `title` adds the browser's tooltip.
+   Fix: the card draws `switchHelp.Circle` with a help id (e.g. "ticket_full") whose words are card.py's PRS_LINE, kept in bin/settings/switchhelp.py with the other switches' words; no `title` on it. Any other hand-built `.swhelp` (grep dashboard/ for `class="swhelp"`) goes the same way.
+   Test first, seen failing: a check that no `.swhelp` in dashboard/ui/ is built outside switchhelp.js (grep in the architecture test), and the help id's words exist.
+   No docs change; no new picture.
+   Confirmed: the maintainer, 2026-10-23: "tooltip is empty but also has a browser tooltip".
+   Queued: 2026-10-23 14:04
+10. **My tickets' "Add a decision" form closes again: Cancel and Esc.** *(S · bug)*
+    The maintainer, 2026-10-23, v1.246.0, after opening it: "what is this and how do I exit it" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/e704f093-ed7e-40f5-b596-2dc08e8d62e4/images/164.png).
+    Cause: dashboard/ui/questions/questions.js:78-88: the "Add a decision" button sets open, and only a kept decision sets it back (:88); the form has no way out but a reload.
+    Fix: a quiet "Cancel" link left of "Keep the decision" and Esc in any of its fields close it, back to the "Add a decision" button, nothing kept; what was typed is dropped. Its first line also says what it is for in plain words: "A decision made outside Jira (a Slack thread, a call): the story's PR reviews read it."
+    Test first, seen failing: tests for questions.js (the component tests' way, no page test): Cancel and Esc close it with nothing posted.
+    Docs: docs/using/README.md, where "Add a decision" is named, says Cancel closes it. No new picture.
+    Confirmed: the maintainer, 2026-10-23.
+    Queued: 2026-10-23 14:04
 
 ## Queue (in order)
 

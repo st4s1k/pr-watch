@@ -130,9 +130,9 @@ export function shipWorld(f, end = '') {
     newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
     check: (sha) => checkMain(f, rel, sha),
-    queueFailed: (version, log, failed) => {         // first in the tests runner's queue: they stop the release
+    queueFailed: (version, log, failed) => {         // first in the tests runner's queue: the new ones stop the release
       const bugs = bugWorld(f)
-      queueBugs({ ...bugs, add: (item) => bugs.add({ ...item, text: item.text + PIN }) }, version, log, failed)
+      return queueBugs({ ...bugs, add: (item) => bugs.add({ ...item, text: item.text + PIN }) }, version, log, failed)
     },
     cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>
       if (held === lock) lockWorld(f).note(lock, noteOf({ who: f.who, what: `release ${version}` }))   // its step now

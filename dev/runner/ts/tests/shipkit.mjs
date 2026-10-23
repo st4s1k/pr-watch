@@ -108,11 +108,15 @@ export function shipKit() {
     changelogAt: () => w.changelog,
     red: [],                                         // the tests that fail in the check before a cut (none: green)
     checked: [], queued: [],                         // each sha checked; each (version, failed) queued first
+    fresh: null,                                     // how many failures were new (null: all of them)
     check: (sha) => {
       w.checked.push(sha)
       return { log: '/t/sessions/release-check.log', failed: w.red }
     },
-    queueFailed: (version, log, failed) => w.queued.push([version, failed]),
+    queueFailed: (version, log, failed) => {
+      w.queued.push([version, failed])
+      return w.fresh ?? failed.length
+    },
     cut: (version, sha) => {
       step(`cut ${version} at ${sha}`)
       return w.cuts.shift() ?? true

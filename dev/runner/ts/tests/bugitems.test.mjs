@@ -76,7 +76,7 @@ test('a line read as the runner reads it: the test, and the error after the firs
 
 test('each failure becomes a bug item with the text the bash wrote; tests-job.json says failed, then queued', () => {
   const w = world()
-  queueBugs(w, 'v1.2.0', '/s/suite.log.rerun', PRINTED.slice(0, 1).concat(PRINTED.slice(4)))
+  assert.equal(queueBugs(w, 'v1.2.0', '/s/suite.log.rerun', PRINTED.slice(0, 1).concat(PRINTED.slice(4))), 2)   // both new
   assert.deepEqual(w.added.map((i) => i.name), ['bug-test_x-A-test_a', 'bug-check-syntax'])
   assert.equal(w.added[0].text, '**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job' +
     ' on release v1.2.0 (2026-10-07 14:41), and it fails in the rerun too. First error: AssertionError: 1 != 2 : the two. Alone:' +
@@ -95,7 +95,7 @@ test('each failure becomes a bug item with the text the bash wrote; tests-job.js
 
 test('a test queued already, on an older release and its title wrapped, is said and not queued again', () => {
   const w = world({ queue: '## Bugs (in order)\n\n1. **test_x.A.test_a\n   fails on v1.1.0.** *(S · bug)* Found ...' })
-  queueBugs(w, 'v1.2.0', 'log', PRINTED.slice(0, 1))
+  assert.equal(queueBugs(w, 'v1.2.0', 'log', PRINTED.slice(0, 1)), 0)   // none new: it holds no release
   assert.deepEqual(w.added, [])
   assert.deepEqual(w.said, ['  tests v1.2.0: test_x.A.test_a already queued'])
   assert.deepEqual(w.steps, ['failed v1.2.0 test_x.A.test_a'])

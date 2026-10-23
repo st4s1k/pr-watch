@@ -4,7 +4,7 @@ What ⚙ Settings is, how it saves, and one page per section with its picture an
 [README](../../README.md).
 
 `config.json` lives in `~/.pr-watch`, with the state files. The setup writes it.
-`config.example.json` shows every key with a `_help` line. Your team's real values live only in your copy; the example
+`config.example.json` shows the main keys, each with a `_help` line; each section's page lists the rest. Your team's real values live only in your copy; the example
 is made up.
 
 ## The sections

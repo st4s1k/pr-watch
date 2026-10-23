@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The docs say what the app does today: 13 pages and one tour stop
+- **Changed** Only words change. Thirteen docs pages, the Sessions stop of the tour and the generated ticket-states
+  page now say what the app does today. For example, the banner says `Can't reach <host> from this Mac`.
+- **Fixed** The Settings pages are named as they are today: **Repos & rules**, **Automation** and **1m between checks**.
+  The reviews page lists all of pr-fix's words and all ten kinds of session.
+
 ### Fixed five failing tests of Start in my session
 
 - **Fixed** Nothing changes for you, only tests. Five `test_ticketmine.Open` tests failed since v1.236.4 with a `TypeError`. The test's stand-in for `background.pane_path` took one argument, but the code now passes the state folder too. The stand-in takes it.

@@ -172,7 +172,14 @@ else
   done
   say "README pictures: ${#changed[@]} changed${changed[*]:+ (${changed[*]})}"
 fi
-level || fail "$upstream moved while the tests ran: git pull --ff-only, then run it again"
+if ! level; then   # main moved during the tests or pictures: by notes only (files that never ship), the release goes on
+  moved=$(git diff --name-only HEAD "$upstream")
+  git merge-base --is-ancestor HEAD "$upstream" && [ -n "$moved" ] \
+    && ! grep -qvE '^(DECISIONS\.md|WORK\.md|dev/)' <<< "$moved" \
+    && git merge --quiet --ff-only "$upstream" \
+    || fail "$upstream moved while the tests ran: git pull --ff-only, then run it again"
+  say "$upstream moved by notes only ($(echo "$moved" | wc -l | tr -d ' ') files): the release goes on top of it"
+fi
 
 if [ $DRY = 1 ]; then
   if [ $DMG = 1 ]; then

@@ -1,7 +1,7 @@
 // ---------- Start on a ticket: how far PR Watch goes, asked in the page's dialog ----------
 // Start on My tickets opens it (ui/mytickets/): "Start API-12 · the ticket's title", two radio rows and Cancel and Start. "Build it, then I decide": the session plans, builds and opens the PR, and the PR's findings wait for you
 // in My PRs. "Fully automatic": the same, and its PRs get Auto-fix and Auto-push at their first push. It opens on the
-// choice made last (answer.startFull, bin/tickets/automode.py); Escape, a click outside and Cancel start nothing. It
+// Fully automatic switch (answer.startFull, bin/tickets/automode.py); Escape, a click outside and Cancel start nothing. It
 // answers {full} for Start, null for the rest. The page's ask() is the dialog; this part writes its body.
 // Look: specs/ticket-start-dialog-accepted.png (mockups/ticket-start-dialog, extra.css .dl-opt).
 // A part of My tickets' plugin: dashboard/pages.py's LATER fetches it with ui/mytickets/.

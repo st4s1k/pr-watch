@@ -36,7 +36,7 @@ class Flip(unittest.TestCase):
     def test_the_actions_and_the_pages_names_for_them(self):
         self.assertEqual(sorted(api.SWITCH_ACTIONS), ["set-auto-fix", "set-auto-merge", "set-auto-push",
                                                       "set-auto-rebase", "set-auto-review", "set-mine-review",
-                                                      "set-ticket-build", "set-ticket-plan"])
+                                                      "set-ticket-build", "set-ticket-full", "set-ticket-plan"])
         self.assertEqual(api.PAGE_SWITCHES["notify"], "Notifications", "settings.log's name of a page's flip")
         self.assertEqual(api.PAGE_SWITCHES["ticket-plan"], "My tickets' Plan")
 
@@ -45,7 +45,8 @@ class Flip(unittest.TestCase):
         self.assertTrue(api.flip(raw, "set-ticket-plan", True).startswith("My tickets' Plan on: "))
         self.assertEqual(api.flip(raw, "set-ticket-build", True),
                          "My tickets' Build on: every ready plan is built by itself, in the working hours")
-        self.assertEqual(raw, {"tickets": {"at_once": 2, "auto_plan": True, "auto_build": True}})
+        self.assertTrue(api.flip(raw, "set-ticket-full", True).startswith("My tickets' Fully automatic on: "))
+        self.assertEqual(raw, {"tickets": {"at_once": 2, "auto_plan": True, "auto_build": True, "auto_full": True}})
         with self.assertRaises(KeyError):
             api.flip(raw, "set-ticket-ready", False)
 
@@ -54,9 +55,9 @@ class Flip(unittest.TestCase):
         with open(os.path.join(REPO, "dashboard", "ui", "automation", "automation.js")) as source:
             rows = re.findall(r'^\s*\["([\w.]+)", .*"automation"\],$', source.read(), re.M)
         for action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-auto-push", "set-auto-merge",
-                       "set-mine-review", "set-ticket-plan", "set-ticket-build"):
+                       "set-mine-review", "set-ticket-plan", "set-ticket-build", "set-ticket-full"):
             self.assertIn(switches.SWITCHES[action][0], rows, action)
-        self.assertEqual(len(rows), 16)
+        self.assertEqual(len(rows), 17)
 
 
 if __name__ == "__main__":

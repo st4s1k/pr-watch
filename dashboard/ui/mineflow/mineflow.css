@@ -10,8 +10,8 @@
    every phone keeps the row (specs/flowrow-accepted.png).
    Look A's values: mockups/redesign-rows, extra.css: .mh, .sh.big, .msub; the flow's: mockups/flowfix2, extra.css:
    .ff-step-row, .ff-step (specs/mineflow-stepper-accepted.png).
-   My tickets' flow (.tkflow, in a .flowbox): its two steps in equal columns, then the words "then My PRs: …" in one
-   twice as wide, muted, level with the switches; stacked, they come last. Its values: mockups/mytickets2, extra.css:
+   My tickets' flow (.tkflow, in a .flowbox): its three steps in equal columns, then the words "then My PRs: …" across
+   two more, muted, level with the switches; from 268 to 559 px they go under the steps; stacked, they come last. Its values: mockups/mytickets2, extra.css:
    .tkflow, .flowtail (specs/mytickets-design.png).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
@@ -41,9 +41,15 @@
   .flowlink { position: absolute; top: 7px; left: calc(50% + 24px); right: calc(-50% + 24px); height: 2px;
     background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px); }
   .flowlink.on { background: var(--flow-on); box-shadow: var(--flow-glow); }
-  .mineflow.tkflow { grid-template-columns: 1fr 1fr 2fr; }
+  .tkflow > .flowtail { grid-column: span 2; }
   .flowtail { align-self: start; padding-top: 2px; color: var(--muted); font-size: var(--size-small); }
   .mineflow-frame { padding: var(--space-s) var(--space-m); }
+
+  @container (min-width: 268px) and (max-width: 559px) {   /* the words go under the three steps */
+    .mineflow.tkflow { display: flex; flex-wrap: wrap; }
+    .tkflow > .flowstep { flex: 1 1 0; }
+    .tkflow > .flowtail { flex-basis: 100%; padding-top: var(--space-m); }
+  }
 
   @container (max-width: 267px) {
     .mineflow { grid-auto-flow: row; justify-items: start; row-gap: 22px; padding: 14px var(--pad) 16px; }

@@ -6,7 +6,7 @@
 // (ui/switchhelp/): no words under it. The boxes are mineSwitches' (data-switch: bound and flipped there, after
 // mount). In a window under 300 px (the flow under 268 px) it stacks: one switch per row, the line between them
 // vertical; every phone keeps the row. The page leaves <div data-mineflow>.
-// My tickets' flow is the same stepper (tickets(): Plan, Build, then the words "then My PRs: Review, Fix, Push,
+// My tickets' flow is the same stepper (tickets(): Plan, Build, Fully automatic, then the words "then My PRs: Review, Fix, Push,
 // Merge" in a wider last column), drawn by the tab (ui/mytickets/) in a <div class="flowbox">: its switches are
 // the tab's, each step's flip(on, its label) turns it (no data-switch: mineSwitches never binds them). Its last
 // words name the first switch that is off, from Plan to Merge, where the flow stops: "· stops at Merge: off". The
@@ -16,7 +16,8 @@ const mineFlow = (() => {
   const STEPS = [{action: "mine-review", name: "Review"}, {action: "auto-fix", name: "Fix"},
     {action: "auto-push", name: "Push"}, {action: "auto-merge", name: "Merge"}];
   const TICKETS = [{key: "plan", action: "ticket-plan", name: "Plan", help: "ticket_plan"},   // bin/tickets/flow.py
-    {key: "build", action: "ticket-build", name: "Build", help: "ticket_build"}];
+    {key: "build", action: "ticket-build", name: "Build", help: "ticket_build"},
+    {key: "full", action: "ticket-full", name: "Fully automatic", help: "ticket_full"}];
   const TICKETS_TAIL = "then My PRs: " + STEPS.map(s => s.name).join(", ");   // "then My PRs: Review, Fix, Push, Merge"
   const lit = s => s.on && !s.locked;
   const nameOf = action => (STEPS.find(s => s.action === action) || {}).name;
@@ -40,7 +41,7 @@ const mineFlow = (() => {
   const draw = (el, props) => render(html`<${Flow} ...${props}/>`, el);
   const steps = () => STEPS.map(s => Object.assign({}, s, mineSwitches.step(s.action)));
   const mount = root => root.querySelectorAll("[data-mineflow]").forEach(el => draw(el, {steps: steps()}));
-  // My tickets' flow: on {plan, build} as the tab's answer says; onFlip(action, on, label) turns one
+  // My tickets' flow: on {plan, build, full} as the tab's answer says; onFlip(action, on, label) turns one
   // the first switch that is off, from Plan to Merge: where the flow stops (mineOn(action): a My PRs step is on)
   const stop = (on, mineOn) => (TICKETS.find(s => !(on || {})[s.key]) || STEPS.find(s => !mineOn(s.action)) || {}).name;
   const stopWords = (on, mineOn) => { const name = stop(on, mineOn); return name ? ` · stops at ${name}: off` : ""; };
@@ -63,7 +64,8 @@ const mineFlow = (() => {
     "Fix off: Push greyed, Merge on": sample(["Review", "Push", "Merge"], ["Push"]),
     "all off": sample([]),
     "My tickets: Plan on": tickets({plan: true}, () => {}, () => true),
-    "My tickets: Plan and Build on": tickets({plan: true, build: true}, () => {}, () => true),
+    "My tickets: Plan and Build on": tickets({plan: true, build: true, full: true}, () => {}, () => true),
+    "My tickets: Fully automatic off": tickets({plan: true, build: true}, () => {}, () => true),
     "My tickets: stops at Merge": tickets({plan: true, build: true}, () => {}, action => action !== "auto-merge"),
     "My tickets: all off": tickets({}, () => {}, () => true),
   }}), {Flow, mount, tickets, ticketsSample});

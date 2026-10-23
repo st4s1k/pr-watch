@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets' flow has a Fully automatic switch
+
+- **Added** The flow at the top of My tickets has a third switch, **Fully automatic**, after **Build**. On, the PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from their first push. It is off by default.
+- **Changed** Start's dialog opens on that switch, and a ticket Plan starts follows it. A pick unlike the switch, or the card's **Flow** switch, is the ticket's own and stays when the switch changes.
+- **Added** The switch is also in Settings › Automation as **Fully automatic** (`tickets.auto_full`). `pr-watch-ctl.sh ticket-full-on` and `ticket-full-off` turn it.
+- **Changed** Turning the switch changes the open PRs of the tickets that follow it. Your last pick in Start's dialog becomes the switch once.
+
 ### A background review can search its own folder
 
 - **Fixed** A background review of someone else's PR can now search the files in its own folder, such as a ticket export. Before, `grep` there was refused and the review went on without it. It is a read only, as for a short pass.

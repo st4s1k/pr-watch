@@ -27,6 +27,12 @@ A plan that is ready is built without your **Build it**: the change, a test per 
 
 Key `tickets.auto_build`, default `false`.
 
+### Fully automatic
+
+The PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Off: they wait for you in My PRs. A ticket's own **Flow** switch, or the pick you made in Start's dialog, wins over this one. The same switch as **Fully automatic** in the flow on My tickets.
+
+Key `tickets.auto_full`, default `false`.
+
 ### Ask for reviewers
 
 At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and

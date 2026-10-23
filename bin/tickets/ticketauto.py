@@ -31,7 +31,7 @@ def full_of(config, repos):
                 ticketkey.find(pr.get("branch"), pr.get("title"), None, config.get("jira_team"))
             if found:
                 named[pr["number"]] = {found[0]}
-        full |= tickets.adopt_prs(config["state_dir"], repo["name"], named)
+        full |= tickets.adopt_prs(config, repo["name"], named)
     return full
 
 

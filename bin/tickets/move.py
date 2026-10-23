@@ -3,8 +3,8 @@ sessions). Each point of a ticket's work (movepoints.py) moves it to the Jira st
 Tickets › Jira moves maps it to (jiramoves.py): By itself, at the next check, or Ask me, a question on the ticket's row
 that Move answers (answer()) and Not now drops. A move is the transition Jira offers whose target is that status, by its
 name, else the shortest path of transitions that passes no done, Won't Do, Blocked, Closed or Reopened status but its
-target (jirapath.py); none is no move, and the row says why: "Not moved: no way from Pending to Ready to Test; Jira
-offers Closed, Won't Do, Blocked, Reopened". The start only
+target (jirapath.py); none is no move, and the row's owner line says so: "Jira has no way from Pending to Ready to Test."
+(its hover: "Jira offers Closed, Won't Do, Blocked from Pending."). The start only
 moves a ticket Jira has in To Do, and nothing leaves Jira's done category. What each point did is kept in
 <state_dir>/tickets/moves.json, {"KEY:point": {key, point, status, state, said, why, at}}: "asked", "declined", "done" (it
 moved, or was there) and "unreachable" are final; a failed Jira call is "failed", with its words on the row, in Errors, and is
@@ -27,7 +27,11 @@ FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, f
 ASKED = "{words}. Move it to {status}?"      # the row's owner line: "You: its PR opened. Move it to Pending?"
 KEPT = 86400                                           # s the words of a move stay on the row: a day
 DONE = ("Moved", "Already")                            # the words of a move that is done
-NOT_DONE = ("Not moved", "Move to")                    # the words of one that could not be: the row says them, muted
+NOT_DONE = ("Move to",)                                # the words of a failed call: the row says them, muted
+STUCK = "Jira has no way"                              # the owner line of a move Jira has no path for starts so
+NO_WAY = STUCK + " from {at} to {status}."
+OFFERS = "Jira offers {targets} from {at}."            # its hover, after a newline in the kept words
+OFFERS_NONE = "Jira offers no move from {at}."
 
 
 def issue(key: str) -> str:
@@ -74,8 +78,8 @@ def _lowered(why: str) -> str:
 
 def to_status(host: Host, site: str, state_dir: str, key: str, status: str, point: str, why: str = "") -> str:
     """Moves ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Left in Y: not
-    To Do" for a start of a ticket not in To Do, "Left in Y: done", "Not moved: no way from Y to X; Jira offers Z" or
-    "Not moved: Jira offers no move from Y"). Takes the one transition to `status` when Jira offers it, else the
+    To Do" for a start of a ticket not in To Do, "Left in Y: done"; with no path, "Jira has no way from Y to X." and
+    on a second line "Jira offers Z from Y." or "Jira offers no move from Y."). Takes the one transition to `status` when Jira offers it, else the
     shortest path jirapath.py finds. jira.Failed when a call failed."""
     ticket = host.jira.call(site, issue(key) + "?fields=status,issuetype,project").get("fields") or {}
     now = ticket.get("status") or {}
@@ -98,8 +102,8 @@ def to_status(host: Host, site: str, state_dir: str, key: str, status: str, poin
     if route:
         return _walk(host, site, state_dir, key, (name, offered), route, (status, why))
     targets = [(one.get("to") or {}).get("name") for one in offered if (one.get("to") or {}).get("name")]
-    return (f"Not moved: no way from {name} to {status}; Jira offers {', '.join(targets)}" if targets
-            else f"Not moved: Jira offers no move from {name}")
+    offers = OFFERS.format(targets=", ".join(targets), at=name) if targets else OFFERS_NONE.format(at=name)
+    return NO_WAY.format(at=name, status=status) + "\n" + offers
 
 
 def _walk(host: Host, site: str, state_dir: str, key: str, start: tuple, route: list, goal: tuple) -> str:
@@ -198,8 +202,9 @@ def answer(host: Host, state_dir: str, key: str, point: str, yes: bool) -> tuple
 
 
 def said(state_dir: str, now: datetime) -> dict:
-    """{key: {"text", "ask": {"point"} or None, "failed"}}: what each ticket's row says of its Jira moves: the question it waits
-    on (the newest), else the words of the newest move of the last day."""
+    """{key: {"text", "hover", "ask": {"point"} or None, "failed", "stuck"}}: what each ticket's row says of its Jira
+    moves: the question it waits on (the newest), else the words of the newest move of the last day. "stuck" is a move
+    Jira has no path for (its "hover" says what Jira offers); "failed" a call that failed."""
     found = {}
     for record in sorted(kept(state_dir).values(), key=lambda one: one.get("at") or ""):
         seen = clock.since(record.get("at"), now)
@@ -207,6 +212,7 @@ def said(state_dir: str, now: datetime) -> dict:
         if not asked and (not record.get("said") or record.get("state") == "declined" or seen is None or seen > KEPT):
             continue
         if asked or not (found.get(record["key"]) or {}).get("ask"):
-            found[record["key"]] = {"text": record["said"], "ask": {"point": record["point"]} if asked else None,
-                                    "failed": record["said"].startswith(NOT_DONE)}
+            text, _, hover = record["said"].partition("\n")
+            found[record["key"]] = {"text": text, "hover": hover, "ask": {"point": record["point"]} if asked else None,
+                                    "failed": text.startswith(NOT_DONE), "stuck": text.startswith(STUCK)}
     return found

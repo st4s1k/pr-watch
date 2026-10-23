@@ -2850,7 +2850,7 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-22) a click on any row but its key opens its card, a ticket's with no session of PR Watch's too; a
   story's subtasks are a part of it, "Subtasks · N", never rows under its row; the card says no state sentence (the
   row's owner line does: "You: …" or "Nothing for you now: …", `card.SAY`), has Flow, not "Its PRs", and keeps Open in
-  Jira until the Jira part goes (My tickets: one click opens one card). Why: the maintainer, 2026-10-22: "it's confusing
+  Jira until the Jira part goes (My tickets: one click opens one card). Then (2026-10-23) no Open in Jira. Why: the maintainer, 2026-10-22: "it's confusing
   that my tickets title opens a panel and list of subtasks".
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
@@ -3776,8 +3776,8 @@ shipped is in `CHANGELOG.md`.
   Pending picks its own. PR Watch's code makes every move, along the shortest path of Jira transitions that passes no done, Won't Do, Blocked,
   Closed or Reopened status but its target, each step read fresh from Jira (`bin/tickets/move.py`,
   `bin/tickets/jirapath.py`), never a session: the guard keeps Jira writes out of them. Ask me puts a question on the ticket's row in My tickets, with Move
-  and Not now. A status no such path reaches moves nothing and the row names what Jira offers, final for that
-  point; nothing leaves Jira's done category, and a start moves only from To Do. A failed call is one line in Errors and
+  and Not now. A status no such path reaches moves nothing and the row's owner line says "You: Jira has no way from Pending to Ready to Test." (its hover: what Jira offers; then,
+  2026-10-23, My tickets: one click opens one card), final for that point; nothing leaves Jira's done category, and a start moves only from To Do. A failed call is one line in Errors and
   is tried again at the next check, never kept as done. A ticket with no parent takes the story row when its PR merges.
   The old switch In Progress when it starts is gone; a config with it off and no rows reads as no move at the start.
   Why: the maintainer, 2026-10-15, on which statuses PR Watch should move a ticket to: "it should be either
@@ -3967,7 +3967,7 @@ shipped is in `CHANGELOG.md`.
   comments and Open in Jira. Resume and Start stay on My tickets.
   Then (2026-10-22) My tickets' short card: Subtasks (a story), Flow, Jira comments; "On My PRs ›" heads it (a ticket
   without subtasks) or sits in the Subtasks head line; My PRs' group says the same owner line, "You: …" or "Nothing for
-  you now: …" (My tickets: one click opens one card).
+  you now: …" (My tickets: one click opens one card). Then (2026-10-23) no Open in Jira on My tickets' card.
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one
@@ -4147,7 +4147,7 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-16: "I was thinking about horizontal space, cause in a sidebar it's limited, and we
   have scroll"; 2026-10-20: "it's not about cramming stuff vertically, it's about readability, tight is needed only
   for horizontal space saving".
-- **My tickets: one click opens one card, the story's, with its subtasks inside (2026-10-22, part 1 of 3).** A row is
+- **My tickets: one click opens one card, the story's, with its subtasks inside (2026-10-22).** A row is
   the key link, the title, then two quiet lines: the owner line, "You: …" amber when it is yours, else "Nothing for you
   now: …" ("Its move." and "Yours to answer." are gone), and the muted status line, "<its own status> in Jira ·
   points · priority", the story's own status, never a subtask's. The owner line is written once, `card.SAY` by
@@ -4155,12 +4155,14 @@ shipped is in `CHANGELOG.md`.
   `own.WORDS` keeps only the kind, the hover, the link and the button. A click on any row but its key opens its card,
   one rounded surface whose top is the row (the well's background, 12 px at the corners), the parts under small muted
   headings, no label column: Subtasks · N (one line each, a click opens its detail on one small surface), Flow (Fully
-  automatic and its ?, one line), Jira comments. No subtask rows in the list. The chevrons of the row, the card and a
-  subtask line keep their place when a fold opens. Parts 2 (the Comments spoiler and thread) and 3 (no Jira part and no
-  Open in Jira, the no-path line, contrast, the picture) follow. Part 2 built 2026-10-23: Comments · N, a spoiler:
-  everyone's comments as a thread drawn from Jira's format, newest last; each subtask its own. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
+  automatic and its ?, one line), Comments. No subtask rows in the list. The chevrons of the row, the card and a
+  subtask line keep their place when a fold opens. Part 2 built 2026-10-23: Comments · N, a spoiler: everyone's comments
+  as a thread drawn from Jira's format, newest last; each subtask its own. Part 3 built 2026-10-23: no Open in Jira on
+  the card (the key opens Jira); a move Jira has no path for is the row's owner line, "You: Jira has no way from
+  Pending to Ready to Test.", what Jira offers in its hover; every text of the tab passes 4.5:1 in every theme. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
   subtasks", "this column eats up a lot of horizontal space", "I hate this connection between title and content: the
-  content is rounded, the title is a rectangle", then "yes" (specs/ticket-redesign-accepted.png).
+  content is rounded, the title is a rectangle", "do we need this whole section?", "why does it put it on me to figure
+  out how statuses work", then "yes" (specs/ticket-redesign-accepted.png).
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds still land on main one
   by one, but a release is cut a few times a day, not per item, so the README pictures and the tests job run a few
   times, not 56. Before each cut the suite (no page tests) runs on main; red means no release until the tests runner

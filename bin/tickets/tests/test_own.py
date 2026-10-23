@@ -107,7 +107,7 @@ class Words(unittest.TestCase):
                          ("pr", "", "Nothing for you now: its draft PR #201 is open: the private review runs on My PRs.",
                           "#my-prs/api/201"))
         ready = said(STARTED, "pr", pr=dict(PR, draft=False), plan=dict(PLAN, untested="no database"))
-        self.assertEqual((ready["text"], ready["title"]), ("PR #201 is open, on My PRs.", "Tests not run here: no database"),
+        self.assertEqual((ready["text"], ready["title"]), ("PR #201 is open.", "Tests not run here: no database"),
                          "marked ready")
 
     def test_a_pr_opened_ready_says_it_is_on_my_prs_and_before_the_pr_the_row_says_it_opens_it(self):
@@ -116,7 +116,7 @@ class Words(unittest.TestCase):
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11")})
         work.step(state, "ABC-11", "pr", NOW)
         self.assertEqual(own.lines(state, {"ABC-11": {"pr": dict(PR, draft=False, checks="none")}})["ABC-11"]["text"],
-                         "PR #201 is open, on My PRs.", "nothing waits for it: no Ready")
+                         "PR #201 is open.", "nothing waits for it: no Ready")
         self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "it opens the PR.")
 
     def test_a_running_session_s_row_points_to_my_prs_and_has_no_button(self):
@@ -133,7 +133,7 @@ class Words(unittest.TestCase):
         self.assertEqual(got["ABC-2"]["button"]["label"], "Resume", "an ended session keeps Resume")
         self.assertNotIn("onPrs", got["ABC-2"])
         self.assertEqual((got["ABC-11"]["text"], got["ABC-11"]["onPrs"]),
-                         ("PR #201 is open, on My PRs.", "#my-prs/ticket/ABC-1"), "a subtask's row points to its story's group")
+                         ("PR #201 is open.", "#my-prs/ticket/ABC-1"), "a subtask's row points to its story's group")
 
     def test_the_drawn_row_of_a_running_session_has_the_link_and_no_button(self):
         """The row the tab draws (view.line()) carries "onPrs" at its top, not inside "now", and keeps its card."""
@@ -156,6 +156,7 @@ class Words(unittest.TestCase):
                      {"status": "Ready to Test", "category": "indeterminate", "subtask": False}):
             got = said(STARTED, "done", jira=jira)
             self.assertEqual((got["kind"], lined(got)), ("waits", "Nothing for you now: the delivery is done."))
+            self.assertTrue(got["delivered"], "the tab puts it in the Done fold")
 
     def test_an_ended_session_of_a_finished_delivery_says_done_with_no_resume(self):
         """Bug (2026-10-22): PR Watch ends the session when the PR merges; the row then said "Its session ended"."""

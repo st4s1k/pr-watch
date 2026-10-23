@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: next item
+Next: Stop in a card's ⋯ menu is red.
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -55,20 +55,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
-   The maintainer, 2026-10-23, v1.251.5 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/175.png and 176.png): "why do we have that" (the ⋯ "Start in my session" on API-4664, delivered), "but isn't that ticket done", "it seems like the only session control in my tickets, all the other controls are in My PRs", "show me", "comparison"; then "you're the boss" while away. Picture: dev/mockups/tab-jumps/mytickets-cleanup.png (shots of the live page; 1-3 and a-c marked). DECISIONS: "My tickets starts the work, My PRs runs it".
-   1. A running ticket's opened card on My tickets (dashboard/ui/ticketcard/ticketcard.js:48-57, the one line) loses the Fully automatic switch, Open terminal and Stop: its My PRs card has Auto-fix and Auto-push, and Open terminal and Stop (in its ⋯ for a one-PR card). The card keeps Comments. Start, Resume, Build it and Start in my session stay on My tickets (they start work on a ticket with no My PRs card).
-   2. The row's slot (.tkact, dashboard/ui/mytickets/mytickets.js:134) has fixed columns: My PRs, then Stages (or Steps until "The state map's button is called Stages" ships), then ⋯, each always in the same place; a row without one keeps its column empty, so API-4664's Stages lines up with API-4822's.
-   3. The owner line no longer repeats the button: "PR #162 is open · fully automatic.", not "PR #162 is open, on My PRs · fully automatic." (bin/tickets/card.py writes it).
-   4. A ticket whose delivery is done (the owner line "the delivery is done") goes into its sprint's Done fold, as a Jira-done ticket does, its status still on its line ("Ready to Test in Jira"); no ⋯ on it.
-   5. The Done fold's count says the rows it shows: today "Done · 7" over 3 rows, because API-3937's 4 done subtasks inside its row are counted too (~/.pr-watch/tickets/read.json, 2026-10-23).
-   Not changed: My PRs.
-   Test: unit tests in bin/tickets/tests/ for 3 to 5 (card.py's line; the grouping and count); no page test (page tests parked): the builder checks 1 and 2 in a shot of the live page, in Dark and GitHub Light.
-   Docs: docs/using/README.md where the running ticket's card and the Done fold are named; my-tickets.png re-shot. Tour: a stop naming Open terminal or Stop on My tickets moves to My PRs' card.
-   Confirmed: the dev session, 2026-10-23, under "you're the boss" (the maintainer away; picture sent to them).
-   Queued: 2026-10-23 20:00
-
-2. **Stop in a card's ⋯ menu is red.** *(S · polish)*
+1. **Stop in a card's ⋯ menu is red.** *(S · polish)*
    The maintainer, 2026-10-23, on dev/mockups/tab-jumps/mytickets-cleanup.png panel 3 (API-4934's one-PR card on My PRs, its ⋯ open: Reopen terminal, Export, Waits for someone…, Open terminal, Stop, all blue): "lgtm except I wish stop would be red in the pop-up".
    Where: the ⋯ menu of a My PRs card that holds Stop (a one-PR ticket's card puts Open terminal and Stop there); Stop is drawn by dashboard/ui/groupcard/groupcard.js:27 stop(); in the card's bar it is muted and red only on hover (groupcard.css:48-49, "red only on hover").
    Fix, tokens only: in the ⋯ menu, Stop's words take var(--red) at rest; nothing else in the menu changes, and the bar's Stop stays as it is. Its confirm dialog stays.

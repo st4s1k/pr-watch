@@ -37,9 +37,10 @@ card, one rounded surface. A story's subtasks are in its card, never under its r
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
 (*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its row has
 **My PRs** in the place of **Start**, open or closed. It opens the ticket's card on My PRs and lights it: the question,
-the plan with **Build it** and the steps are there. Its short card here is **Subtasks**, then the **Fully automatic**
-switch, **Open terminal** and **Stop** on one line, then **Comments**. **Start** and **Resume** stay on
-My tickets. The card of a ticket without a session of PR Watch's has its subtasks and **Comments**. The key on the row
+the plan with **Build it** and the steps are there, and so are the **Fully automatic** switch, **Open terminal** and
+**Stop**. Its short card here is **Subtasks**, then **Comments**. **Start** and **Resume** stay on My tickets. A ticket
+whose delivery is done sits in its sprint's **Done** fold, its Jira status still on its line, and the fold counts the
+rows it shows. The card of a ticket without a session of PR Watch's has its subtasks and **Comments**. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
 subtask moves its story); with no active sprint on that board it only starts.

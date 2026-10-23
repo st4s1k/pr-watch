@@ -153,6 +153,22 @@ class View(unittest.TestCase):
         self.assertEqual((lines["A-3"]["button"], lines["A-3"]["card"], lines["A-3"]["now"]), (None, None, None))
         self.assertEqual(lines["A-2"]["button"]["label"], "Start")
 
+    def test_a_delivered_ticket_sits_in_the_done_fold_with_its_status_and_no_menu(self):
+        """2026-10-23: API-4664 was delivered but sat among the open rows, with a menu offering Start in my session."""
+        mine = {"A-2": {"kind": "waits", "text": "the delivery is done.", "delivered": True}}
+        rows = kept(row("A-1", S42), row("A-2", S42, "Ready to Test", category="indeterminate"))
+        found = view.view(rows, True, {}, NOW, mine, {"A-2": [{"label": "Start in my session", "act": "mine"}]})
+        self.assertEqual(self.shown(found), [("Sprint 42", "ends Wed 14 Oct · 1", False, ["A-1"]),
+                                             ("Done", "1", True, ["A-2"])])
+        shown = found["groups"][1]["rows"][0]
+        self.assertEqual((shown["status"], shown["menu"]), ("Ready to Test", []))
+
+    def test_the_done_fold_counts_the_rows_it_shows_not_the_subtasks_inside_them(self):
+        story = {"key": "A-1", "title": "The story"}
+        rows = kept(done("A-1", S42), *[sub(f"A-{n}", story, S42, category="done", status="Done") for n in (2, 3, 4)],
+                    done("B-1", S42))
+        self.assertEqual(self.shown(self.answer(rows))[1], ("Done", "2", True, ["A-1", "B-1"]))
+
     def test_a_sprint_without_an_end_says_only_its_count(self):
         found = self.answer(kept(row("A-1", sprint("Sprint 42", "active"))))
         self.assertEqual(found["groups"][0]["note"], "1")

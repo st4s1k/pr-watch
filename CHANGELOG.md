@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.247.8 · 2026-10-23
 
 ### buildwait.py says what it waits for and gives up in time
 - **Fixed** A session that waits for other builds before its tests now sees what holds it. `buildwait.py` prints

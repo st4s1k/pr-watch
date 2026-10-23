@@ -39,7 +39,9 @@ also has a small line under the owner line: working or idle, what the session wa
 **On My PRs ›**, which opens the ticket's card on My PRs: the question, the plan with **Build it**, the steps and
 **Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**) and **Comments**. **Start** and **Resume** stay on
 My tickets. The card of a ticket without a session of PR Watch's has its subtasks and **Comments**. The key on the row
-opens the ticket in Jira.
+opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
+when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
+subtask moves its story); with no active sprint on that board it only starts.
 ![A story's card on My tickets: its subtasks, one expanded, and its comments](my-tickets.png)
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.

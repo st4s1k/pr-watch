@@ -4044,15 +4044,15 @@ shipped is in `CHANGELOG.md`.
   turn (you move it) are two boxes in one frame, "Waits for a review"; a Comments-only review with nothing open has its
   own box in Quiet. The states and moves are `dev/specs/review-states.md`'s table, drawn by `core/statedraw.py`,
   checked by `core/statecheck.py`; the history comes from the logs and GitHub, nothing new kept. Every map's popup
-  fills the window with the same gap on all four sides (40 px), no fixed width or height; the diagram is drawn at its own
-  size, smaller only to fit. Why: the maintainer, 2026-10-23: "how about leaving left and right same gaps as below and
-  above"; the mockups
+  fills the window with the same gap on all four sides (40 px), no fixed width or height; the diagram fills its pane and
+  zooms (2026-10-24, "Stages: the diagram fills its pane and zooms"). Why: the maintainer, 2026-10-23: "how about
+  leaving left and right same gaps as below and above"; the mockups
   `dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
   not hard set", "Map › on Quiet rows: yes". The table is `bin/reviews/reviewstates.py` (`REVIEWED`), its history
   `reviewfacts.py` and `reviewmap.py` (`GET /api/map/review`, `/api/map/review/diagram`); Now is always the card's band.
 - **"Where it is" lights the PR's own diagram, with no second drawing.** `statedraw.svg(style=False)` gives the
   picture without its own colours; `GET /api/map/diagram?part=pr` returns the PR's own part (`statelayout.VIEWS`, its
-  own size, scaled to the pane, never cropped) with its class rules scoped under `.smap svg`
+  own part, scaled to fill the pane) with its class rules scoped under `.smap svg`
   (`statedraw.scoped_rules`), and `ui/statemap/maplit.js` only adds classes: done boxes and taken arrows green, the
   now box amber while it waits (blue while it runs), to-go grey and dashed, the rest faint; `mapdiagram.css` maps them
   to the theme's tokens. Under 560 px the picture sits in a fold. `dashboard_bytes` raised. Why: the maintainer,
@@ -4281,14 +4281,24 @@ shipped is in `CHANGELOG.md`.
   with no ⋯. The row's buttons keep fixed columns; a count says the rows it shows. Why: the maintainer, "it seems like
   the only session control in my tickets, all the other controls are in My PRs", "but isn't that ticket done"; then
   "you're the boss" while away; the dev session settled it (dev/mockups/tab-jumps/mytickets-cleanup.png).
-- **The side chat stands one column gap from the cards and always fits the window (2026-10-23).** At the page's top
-  it starts where it does and ends 12 px above the window's bottom; scrolled, it sticks 12 px from the top. Its
-  thread scrolls inside; the message field never leaves the window. Why: the maintainer, "we need some space between
-  chat and main view", "chat should always be in the viewport, I don't want to scroll to find the chat text input
-  box", "yes" (dev/mockups/chat-compact/chat-compact.png panels 1 and 4).
-- **The chat is compact (2026-10-23).** Messages 10 px apart, line height 1.4, the text's size kept; Copy · Quote
-  on the name line; the same sender's next message within 5 minutes has no avatar or name; tighter head and cards.
-  Why: the maintainer, "there's too much empty space in chat, can it be more compact style?", "yes" (panel 2).
+- **The side chat stands one column gap from the cards and always fits the window (2026-10-23).** One gap, 28 px
+  (--cols-gap), around it: from the cards, above it when stuck, below it at the window's bottom. At the page's top it
+  starts where it does; scrolled, it sticks one gap from the top. Its thread scrolls inside; the message field never
+  leaves the window. The side column, whatever it shows, has a resize handle in that gap (2026-10-24): hidden until
+  hovered, then a 2 px focus-tone line; a drag sets it from 320 px to half the page, a double-click back to 400 px;
+  the width is kept on this Mac (ui.json). Why: the maintainer, "we need some space between chat and main view",
+  "chat should always be in the viewport, I don't want to scroll to find the chat text input box", "yes"
+  (dev/mockups/chat-compact/chat-compact.png panels 1 and 4), "28 px"; "the ability to resize the sidebar, given that
+  we have chat there now, but a general handle to resize would suffice, no matter what's in the sidebar", "Yes"
+  (panel 6).
+- **The chat is bubbles, Telegram style (2026-10-23, bubbles 2026-10-24).** No avatar column, no name line: yours at
+  the right, the session's at the left, at most 80 % wide, 6 px corners, line height 1.4, the text's size kept. The
+  time sits inside the bubble at its bottom right, on the last line when it fits; nothing under a bubble. 4 px
+  between one sender's messages, 14 px between senders. Copy · Quote show on hover at the bubble's top right and in
+  a right-click menu (Copy message, Quote message, Select message; on selected words, Copy and Quote of the
+  selection); a long press on a phone. Why: the maintainer, "there's too much empty space in chat, can it be more
+  compact style?", "yes" (panel 2); "I'd like left-right alignment", "also time can be inside the message like in
+  telegram, bottom right corner", "B4" (dev/mockups/chat-compact/panel5-spacing.png).
 - **Every close mark is one SVG X: 14 px, 2 px stroke, round caps, in a 28 px button (2026-10-23).** A shared piece
   like the fold caret; no text × closes anything. Why: the maintainer, "those x symbols are always so small, can't
   you use a nice thick big X svg?", "3 close mark B 14px" (panel 3).
@@ -4319,3 +4329,9 @@ shipped is in `CHANGELOG.md`.
   not put the + and send at the bottom row, and above the text input, like in slack?", "make the bottom part of the
   chat designated purely for message input, without unused space, padding can be inside the darker area",
   "agreed on 8a" (dev/mockups/chat-composer/chat-composer.png row 8).
+- **Stages: the diagram fills its pane and zooms (2026-10-24).** Fit to the pane's width and height, centred, larger
+  than its own size when the pane is larger; the legend one line at the pane's bottom; −, the percent, + and Fit at
+  the pane's top right. ⌘ + scroll or a pinch zooms (100 % is the fitted size, up to 400 %), a drag pans, Fit goes
+  back; each opening starts at Fit. The same for a PR's, a ticket's and a reviewed PR's map; the phone's fold stays.
+  Before, it was drawn at its own size, smaller only to fit. Why: the maintainer, "a lot of unused space, no way to
+  zoom, the legent could be at the bottom, or top", "A" (dev/mockups/stages-space/stages-space.png).

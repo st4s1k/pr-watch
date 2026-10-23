@@ -14,6 +14,10 @@
 //
 // An item with no "Queued: <time>" line gets one as it lands: the 3-day jump of the order counts from it.
 //
+// A removal archives its item before WORK.md loses it (runner/ts/queuedir.mjs archive: dev/queue/archive/<lane>/, the
+// `queue` branch), with the time and why: the removal's second line "Why: <why>", else the file's name. Never one that
+// is held (the maintainer, 2026-10-23: "never fully drop items, make sure they're archived or something").
+//
 // Prints one line per file: what was applied, for the runner's commit ("dropped <title start>", or the item's title),
 // then a tab and the file's name; or why not, for queue.log ("not queued: <file>: <why>", "not dropped: <file>:
 // <why>").
@@ -21,12 +25,23 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
-import { blockOf, insert, NotApplied, QUEUED, remove, title, unconfirmedWarning } from '../queuefile.ts'
+import { archiveListed, saveArchive } from '../queuedir.mjs'
+import { blockOf, find, insert, NotApplied, QUEUED, remove, title, unconfirmedWarning } from '../queuefile.ts'
 import { said, scrub, stringsPattern } from '../stringscrub.ts'
 
 const MOMENT = 600_000                              // ms: files written this close came from the same moment
 
 const isRemoval = (file) => basename(file).startsWith('remove-')
+
+// A removal's lines: the title start, and why (its "Why: " line, else its file's name)
+function removalOf(file) {
+  const lines = readFileSync(file, 'utf8').split(/\r\n|\r|\n/)
+  const why = lines.slice(1).find((l) => /^Why:\s*\S/.test(l))?.replace(/^Why:\s*/, '').trim()
+  return { start: (lines[0] ?? '').trim(), why: why || `removed through the inbox (${basename(file)})` }
+}
+
+// The archive's lane of an item dropped through <inbox>: the tests' and the tools' own, else by its tag
+const laneOfInbox = (inbox) => ({ tests: 'tests', tools: 'tools' })[basename(resolve(inbox))] ?? null
 
 // The repo WORK.md is in: its tests/strings.sh is the one the queue commit's hook runs
 function repoOf(path) {
@@ -46,9 +61,8 @@ const readText = (path) => {
 export function inboxApply(path, inbox, lane = null) {
   const pattern = stringsPattern(readText(join(repoOf(path), 'tests', 'strings.sh')))
   const drop = (text, file) => {
-    const first = readFileSync(file, 'utf8').split(/\r\n|\r|\n/)[0] ?? ''
-    if (!first.trim()) throw new NotApplied('its first line is empty: no title to drop')
-    const start = first.trim()
+    const { start } = removalOf(file)
+    if (!start) throw new NotApplied('its first line is empty: no title to drop')
     return [remove(text, [start]), 'dropped ' + start]
   }
   const put = (text, file) => {
@@ -97,6 +111,13 @@ export function inboxApply(path, inbox, lane = null) {
     if (!more.size) break
     for (const [g, why] of more) held.set(g, why)
   }
+  const archived = []                               // each item dropped, archived before WORK.md is written
+  for (const file of [...done.keys()].filter(isRemoval)) {
+    const { start, why } = removalOf(file)
+    archiveListed(find(before, start), why, laneOfInbox(inbox))
+    archived.push(start)
+  }
+  if (archived.length) saveArchive(`archived: ${archived.join('; ')}`)
   if (text !== before) writeFileSync(path, text)
   mkdirSync(join(inbox, 'done'), { recursive: true })
   for (const file of files) {

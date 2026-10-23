@@ -20,8 +20,9 @@
 //   groom drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs and
 //                                          waiting (PR Watch's WORK.md) through the runners' inboxes, a
 //                                          remove-groom-*.txt the runner applies at its next look (a name taken gets a
-//                                          number); tools: its file in dev/queue/tools/ deleted and the deletion
-//                                          committed on the `queue` branch
+//                                          number; its second line "Why: <why>", for the archive); tools: its file
+//                                          in dev/queue/tools/ moved to archive/tools/ with the why, committed on
+//                                          the `queue` branch. Never deleted outright (2026-10-23)
 //   groom ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
 //   groom summary <queues|tools>           what that scope's session did, in one line for queue.log
 //   groom <queues|tools>                   the groom session for what is wanted (runner/ts/groom.ts; nothing wanted:
@@ -52,7 +53,7 @@ export const at = {
   turns: join(f.s, 'queue-turns.json'),
   inbox: { queue: inbox, waiting: inbox, bugs: join(inbox, 'bugs'), testfix: join(inbox, 'tests') },
   repo: f.repo,
-  queue: queuedir,                                  // the tools' queue folder (find, titleIn, remove, save, locked)
+  queue: queuedir,                                  // the tools' queue folder (find, titleIn, drop, save, locked)
   now: () => new Date(),
 }
 
@@ -150,20 +151,21 @@ export function find(lane, start, text = null) {
   return read(text, lane).items.map(readable).find((t) => t && t.startsWith(want)) ?? null
 }
 
-// Writes remove-groom-<the title's first 40 letters>.txt in <folder>, its line the title. A name already taken gets a
-// number (-2, -3 …): a drop never writes over a removal still waiting (2026-10-08: two Bugs titles alike for 40
-// letters, the second drop wrote over the first). The same title already waiting: that file is kept, no other
-export function removal(folder, title) {
+// Writes remove-groom-<the title's first 40 letters>.txt in <folder>, its line the title, then "Why: <why>" (the
+// archive keeps it with the item). A name already taken gets a number (-2, -3 …): a drop never writes over a removal
+// still waiting (2026-10-08: two Bugs titles alike for 40 letters, the second drop wrote over the first). The same
+// title already waiting: that file is kept, no other
+export function removal(folder, title, why = '') {
   const stem = `remove-groom-${slug(title)}`
-  const line = title.replace(/\.+$/, '') + '\n'
+  const line = title.replace(/\.+$/, '')
   let names = []
   try {
     names = readdirSync(folder).filter((n) => n.startsWith(stem) && n.endsWith('.txt')).sort()
   } catch {}                                        // no folder yet: no removal waits
   for (const name of names) {                       // the same title waits, any number: kept
-    if (readFileSync(join(folder, name), 'utf8') === line) return join(folder, name)
+    if (readFileSync(join(folder, name), 'utf8').split('\n')[0] === line) return join(folder, name)
   }
-  return writeNew(folder, stem, '.txt', line)
+  return writeNew(folder, stem, '.txt', line + '\n' + (why ? `Why: ${why}\n` : ''))
 }
 
 const note = (kind, lane, title, why) => append(at.record, EMPTY, kind, { list: lane, title: title.replace(/\.+$/, ''), why })
@@ -175,12 +177,12 @@ export function drop(lane, start, why) {
     console.error(`groom drop: no item of ${lane} starts with ${pyRepr(start)}`)
     return false
   }
-  if (lane === 'tools') {                           // its file deleted, the deletion on the `queue` branch
+  if (lane === 'tools') {                           // its file archived, on the `queue` branch
     at.queue.locked(() => {
-      at.queue.remove('tools', at.queue.find('tools', start))
+      at.queue.drop('tools', at.queue.find('tools', start), why)
       at.queue.save(`dropped: ${title}`)
     })
-  } else removal(at.inbox[lane], title)             // each runner applies it at its next look
+  } else removal(at.inbox[lane], title, why)        // each runner applies it at its next look, archiving it
   note('dropped', lane, title, why)
   console.log(`dropped from ${lane}: ${title}`)
   return true

@@ -72,6 +72,34 @@ test('remove and replace commit on the branch with the words given', (t) => {
   assert.ok(k.read(k.tools, 'queue', 'tools', 'one.item').includes('One thing, new title.'))
 })
 
+test('a dropped item moves to archive/ with its time and why, never deleted; a parked one leaves (its text is under Waiting)', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish, not delivery']))
+  assert.deepEqual(k.folder(), [])
+  assert.match(k.read(k.tools, 'queue', 'archive', 'tools', 'one.item'),
+    /^\*\*One thing\.\*\* \*\(S · bug\)\* Words of One thing\.\.\nDropped: \d{4}-\d\d-\d\d \d\d:\d\d · board polish, not delivery\n$/)
+  assert.equal(last(k), 'dropped: One thing.')
+  assert.deepEqual(k.onOrigin('archive/tools'), ['one.item'])
+  k.add('two', item('Two things.'))
+  ok(k.run('queuedir', ['remove', 'tools', 'Two things.', 'dropped']))   // any word but parked archives too
+  assert.ok(k.read(k.tools, 'queue', 'archive', 'tools', 'two.item').endsWith(' · dropped\n'))
+  k.add('three', item('Three things.'))
+  ok(k.run('queuedir', ['remove', 'tools', 'Three things.', 'parked']))
+  assert.deepEqual(k.folder('archive/tools'), ['one.item', 'two.item'])
+})
+
+test('the same text is archived once; another text of the same name gets a number', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  assert.equal(k.node("console.log([q.archive('app', 'x', '**X.** a\\n', 'one'), q.archive('app', 'x', '**X.** a', 'two'), " +
+    "q.archive('app', 'x', '**X.** b', 'three')].join(' '))"), 'x x x-2')
+  assert.equal(k.node(`console.log(q.archiveListed('3. **A bug.** *(S · bug)* Text.\\n   Its next line.', 'fixed'))`), 'a-bug')
+  assert.match(k.read(k.tools, 'queue', 'archive', 'bugs', 'a-bug.item'),
+    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\nDropped: [\d -:]+ · fixed\n$/)
+})
+
 test('a file written by hand is committed and pushed by the next sync', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
@@ -100,7 +128,7 @@ test('find prefers the whole title, so a fold drops the part and not the merged 
   k.add('docs-sweep', item('Docs sweep: README.md.'))
   k.add('docs-sweep', item('Docs sweep: specs/x.md.'))
   k.add('docs-sweep', item('Docs sweep: README.md, specs/x.md.'))   // docs-sweep-3: sorts before docs-sweep.item
-  ok(k.run('queuedir', ['remove', 'tools', 'Docs sweep: README.md.', 'dropped']))
+  ok(k.run('queuedir', ['drop', 'tools', 'Docs sweep: README.md.', 'folded']))
   assert.deepEqual(k.folder(), ['docs-sweep-2.item', 'docs-sweep-3.item'])
 })
 

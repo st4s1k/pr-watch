@@ -108,7 +108,7 @@ shipped is in `CHANGELOG.md`.
 - **pr-watch writes nothing into your repos.** The PR list for Claude sessions you open is one hook in
   `~/.claude/settings.json` that finds the repo by its git origin; backups of files it edits go to
   `<state_dir>/backups/`; its own copies keep `.claude/` out of git. Its session on a ticket you start works in PR
-  Watch's own clone, never your checkout: its writes are a branch of its own and a draft PR on origin, and Build it's
+  Watch's own clone, never your checkout: its writes are a branch of its own and a ready PR on origin, and Build it's
   one Jira move.
   Why: the maintainer: "I don't want the user to accidentally commit .claude".
 - **Reviews run in the background.** When automatic review is on, the watcher starts the Claude session itself
@@ -883,7 +883,7 @@ shipped is in `CHANGELOG.md`.
   bin/ticketsession.py). Its findings, teammates' comments and failing checks go to a fix session of that PR alone
   (pr-fix, in the PR's own worktree), which Auto-fix starts at once once it has work, with no wait for a claim, named
   "<the PR's key> · Fixing #<PR>" ("ABC-121 · Fixing #199"); none of your sessions is picked for it, the story's
-  implementing session neither. That session builds only: plan, code, tests, draft PR, your answers; it hears one
+  implementing session neither. That session builds only: plan, code, tests, ready PR, your answers; it hears one
   line each time a fix session of its story starts and pushes, and hands each PR's rebase, test run and push to that
   PR's fix session with `change` (pr-implement's "Who you work with"). The fix session's first prompt names the story's
   session it answers to. Once its PR is open, the implementing session steps off the branch so the fix session can take it;
@@ -2723,7 +2723,7 @@ shipped is in `CHANGELOG.md`.
   off. Then (2026-10-19): that move is the first row of Settings › Tickets › Jira moves, and the switch is gone (see
   "Jira moves map each point of a ticket's work to a status"). Build it only tells the session, through the messenger. The row says each state; one that could not start has
   Start, one that ended has Resume, which keeps its repo. A story's subtasks go one at a time. Start on another one,
-  while the story's session runs or its draft PR is open, makes the same checks; then it waits, and its row says
+  while the story's session runs or its PR is open, makes the same checks; then it waits, and its row says
   "Waits for ABC-11's PR". After each check of the watcher, once that PR is open (its step past `pr`; merged or closed
   counts too), or its ticket left you, the next one starts: blockers first (Jira's Blocks or Depends link), then
   Jira's rank. While that session still builds, before its PR, the others wait. A new session takes it in a worktree
@@ -2764,7 +2764,7 @@ shipped is in `CHANGELOG.md`.
   done with the one before (`subtasks.assigned_since()`), inside the working hours and once it is in an active sprint,
   as Plan's starts. A story with subtasks, none of them yours and open, starts nothing. A
   story someone else has is theirs: PR Watch writes nothing to it or any of its subtasks, even yours, and your
-  subtasks of it say "Story is Ana Lopes's"; a subtask whose session already runs goes on to its draft PR, and the next
+  subtasks of it say "Story is Ana Lopes's"; a subtask whose session already runs goes on to its PR, and the next
   one never starts, nor is it moved to In Progress there. A story not read yet starts nothing until the next read.
   While the family search of a ticket fails (a search per 100 tickets), that ticket starts nothing when it has no
   subtask known ("Its subtasks not read from Jira yet"), as it may have some. In testing it
@@ -2789,11 +2789,11 @@ shipped is in `CHANGELOG.md`.
   and branch, so the PR before stays as it is while the next one stacks on it or starts from main
   (`bin/tickets/subtasks.py`'s `after_pr()`, `bin/ticketstart.py`'s `base_said()`).
   Then (2026-10-13) every ticket's session picks its own base, never asking: main, or the branch of an open PR
-  (yours or a teammate's) whose code the change or a criterion's test needs; its draft opens with `--base <that
+  (yours or a teammate's) whose code the change or a criterion's test needs; its PR opens with `--base <that
   branch>`, and the guard still lets it push only its own branch. The plan's `Base:` line says which and why. A
   decision handed down (notes.md, a message of PR Watch's or another session's) carries its reason, which the session
   checks against the code first, "do not ask" or not; a wrong reason is said in notes.md and the PR, and the skill's
-  rule wins, applied to the checked facts. A draft moving to another base changes its base first, then pushes: the
+  rule wins, applied to the checked facts. A PR moving to another base changes its base first, then pushes: the
   push starts the repo's CI, a base change alone does not. Why: API-4900's session asked whether to stack on
   trading #197 for a test only #197 seemed to have; the maintainer: "it's a choice, a simple one, does it depend on
   197? if yes then branch, I shouldn't be telling it that". Its notes.md then said stack on #197, "do not ask again",
@@ -2811,7 +2811,7 @@ shipped is in `CHANGELOG.md`.
   session in `<repo>-<STORY>` at origin's main, its first prompt a Resume that says why it moved and to read
   `$WORK/notes.md` first. The ticket's folder stays; its plan, question and answer go, and so does a Build it said
   for that plan. The start's repo and why change ("you named web"). A repo not watched, the same repo, or a ticket
-  whose draft PR is open is refused, with why. A start of the move that fails keeps the old session running, and
+  whose PR is open is refused, with why. A start of the move that fails keeps the old session running, and
   Start takes it up there again.
   Why: the maintainer, 2026-10-13: a ticket's session found the wrong repo and asked, and the answer "restart it on
   trading" led nowhere. The session cannot leave its worktree, Resume keeps the repo, and Start picks the same one.

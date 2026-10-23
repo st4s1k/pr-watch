@@ -61,7 +61,9 @@ const TOUR = (() => {
     live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads", fix: true,
       busy: true, now: "running tests", nowSince: ago(120)}], ci: {state: "running", running: 1,
     passed: 8, failing: [{name: "lint", required: false}], runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs (ui/cirunning/) and one not required that failed (the optional fold)
-    review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
+    review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], acs_from: "Acceptance criteria", acs_numbered: true,
+      acs: [{ac: "1", says: "Retries three times.", verdict: "met", file: "src/payments/retry.py", line: 48, test: "retriesThreeTimes"},
+        {ac: "2", says: "Never pays twice.", verdict: "met", file: "src/payments/client.py", line: 12}], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."},
       {id: "f3", severity: "minor", file: "src/payments/names.py", line: 3, problem: "A name is unclear.", mark: "fixed"}]},
@@ -72,8 +74,8 @@ const TOUR = (() => {
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
     past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: [],
       startedAt: ago(3960), endedAt: ago(3600), head: "abc1234"}}});
-  function mineSample() {                               // its Auto-fix and its sentence drawn here: the page draws only a PR of the status
-    const pr = minePr(), card = fromHtml(mineCard.html(pr)), fix = card.querySelector(".fixslot");
+  function mineSample(story) {                          // its Auto-fix and its sentence drawn here: the page draws only a PR of the status; story: its ticket's chat
+    const pr = minePr(), card = fromHtml(mineCard.html(pr, undefined, undefined, story)), fix = card.querySelector(".fixslot");
     if (fix) autofixUi.draw(fix, {on: false, pr: "payments#123", onFlip: () => {}});
     mineMove.mount(card, [pr]); readyFold.mount(card, [pr]); mineGroups.bind(card); readyFold.bind(card);
     return card;
@@ -90,6 +92,13 @@ const TOUR = (() => {
       {"PAY-12": {key: "PAY-12", story: "PAY-12", title: "Add a retry to the payment call", url: "#", card: null, running: false}}, () => "", LOCAL_PAGE));
   }, put: el => { const into = document.querySelector(mineBand);
     into.insertBefore(el, into.querySelector(":scope > .minecard, :scope > .tgroup, :scope > .clear, :scope > .mergedlist")); }};
+  const asked = {say: "no PR of yours is opened right now.", in: mineBand, empty: () => !real(openCard), put: afterYours, draw() {   // its Review opened, its ticket's chat button shown
+    const card = mineSample({key: "PAY-12", running: true});
+    card.querySelectorAll(".cbchat").forEach(button => { button.hidden = false; });
+    mineParts.bind(card);
+    card.querySelector(".mrtoggle").click();
+    return card;
+  }};
   const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
   const opened = mine("no PR of yours is opened right now.", noneOpened);
 
@@ -244,6 +253,7 @@ const TOUR = (() => {
       {at: `${openCard} .rfgreen`, title: "All clear.", text: "Everything green, named once.", example: opened},
       {at: `${openCard} .rfsoft > summary`, title: "Optional checks.", text: "Checks not required that failed. They never block a merge.", example: opened},
       {at: `${openCard} .mrtoggle`, title: "Review.", text: "How many criteria are met. Click for each, with its file.", example: opened},
+      {at: `${openCard} .acrow .askrow`, title: "Ask about it.", text: "Ask the ticket's session about this row. Your draft quotes it.", example: asked},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, its session fixes this PR. On by itself when fully automatic.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} .cbchat:not([hidden])`, or: `${openCard} > .cardbar`, title: "A ticket's chat.",

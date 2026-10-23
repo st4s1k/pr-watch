@@ -1,0 +1,11 @@
+/* "Ask ›" on a criterion and on a row of the Not ready fold (ui/askrow/askrow.js; spec card-redesign.md, "The side chat").
+   Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .askrow { padding: 0; border: 0; background: none; font: inherit; font-size: var(--size-small); font-weight: 400; color: var(--muted); white-space: nowrap; }
+  .acrow:is(:hover, :focus-within) .askrow, .askrow:focus-visible { color: var(--blue); }
+  .rfold .askrow { visibility: hidden; margin-right: 8px; }
+  .rfold .morow:hover .askrow, .rfold .morow:focus-within .askrow, .rfold .askrow:focus-visible,
+  .rfold .moitem:has(> .mobody:not([hidden])) .askrow { visibility: visible; color: var(--blue); }   /* a phone has no hover: the opened row shows it */
+  .minecard:not(:has(.cbchat:not([hidden]))) .askrow { display: none; }   /* no chat on the card, nothing to ask */
+  .acrow.asked, .moitem.asked { box-shadow: inset 2px 0 0 var(--blue); }
+}

@@ -4231,3 +4231,11 @@ shipped is in `CHANGELOG.md`.
   first time said the cards feel crowded, and the maintainer saw a wide unused left gutter; the maintainer: "Not
   ready" followed by one thing it waits for wrongly suggests it'll be ready after that one thing; "yes, queue it"
   (specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3" (specs/review-row-accepted-*.png).
+- **Start on a ticket of a future sprint moves it into the active sprint; its card says when Plan would take it
+  (2026-10-23).** Plan takes only To Do tickets of an active sprint (`bin/tickets/autoplan.py:75`); a To Do ticket of
+  a future sprint says so on its card: "Starts by itself when Sprint 22 begins, Oct 28." Your Start on such a ticket
+  first moves it into the active sprint of the same board, by PR Watch's own code as the other Jira moves, then starts
+  as before. A subtask's story is what moves (Jira keeps a subtask in its story's sprint). A failed move is one line
+  in Errors and is tried again at the next check; the start goes on. Why: the maintainer asked why API-4934 (Sprint 22,
+  future) was not started, said "ok" to the card saying why, then: "when I hit Start I want sprint to change in ticket
+  to current".

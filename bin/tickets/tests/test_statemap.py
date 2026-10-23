@@ -9,7 +9,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import files, statemachine  # noqa: E402
+from core import files, statedraw, statemachine  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, prkeep, prstates, read, statelayout, states, statemap  # noqa: E402
@@ -119,6 +119,16 @@ class Map(unittest.TestCase):
         for state, box in statelayout.TICKET.boxes.items():
             self.assertTrue(x <= box.x and box.x + box.w <= x + w and y <= box.y and box.y + box.h <= y + h,
                             f"{state} is outside the ticket's view")
+
+    def test_every_edge_label_sits_inside_its_view(self):
+        for part in ("pr", "step"):
+            x, y, w, h = statelayout.VIEWS[part]
+            for name, table, layout in statelayout.ALONE.get(part) or [one for one in statelayout.PARTS if one[0] == part]:
+                for arrow in statedraw.arrows(name, table, layout):
+                    if arrow.label:
+                        left, top, right, bottom = statedraw.label_box(arrow.label)
+                        self.assertTrue(x <= left and right <= x + w and y <= top and bottom <= y + h,
+                                        f"{part}: the words of {arrow.ends} run outside the view")
 
     def test_mark_sets_map_on_kept_rows_and_their_story(self):
         self.kit()

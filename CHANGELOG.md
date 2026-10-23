@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.253.8 · 2026-10-24
 
 ### A background review's find in a skill folder is refused again
 - **Fixed** Nothing changes for you beyond the fix already shipped in the commit before this one. A review's `find` in `~/.claude/skills/<skill>` is no longer refused, because the folder each skill link points into is a read folder too. The private passes get it from the same list.

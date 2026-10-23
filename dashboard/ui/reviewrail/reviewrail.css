@@ -10,18 +10,18 @@
     letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
   /* a running review's step: a pale blue light sweeps its words (mockups/bigstep-motion, A; a redraw goes on: stepsweep.js).
      .sweep is a window over the words that moves by transform (the GPU draws it, nothing repaints): its mask lets a band of
-     a second copy of the words through, in the light's colour; the copy moves back as far, so the words stay put.
+     a second copy of the words through, in the light's colour; the copy moves back as far, so the words stay put. The window takes the step's padding, so its copy sits on the words.
      Slow, paused or stuck: still, as its bar, with no .sweep. Only with color-mix (Safari 16.2): else the light would be see-through */
   .bigstep { position: relative; overflow: hidden; }
   .bigstep .sweep { display: none; }
   @supports (color: color-mix(in srgb, red, white)) {
     :is(.lockbox:not(.slow):not(.paused):not(.stuck), .minerail:not(.slow):not(.paused)) .bigstep .sweep {
-      display: block; position: absolute; inset: 0; pointer-events: none; will-change: transform;
+      display: block; position: absolute; inset: 0; padding: inherit; pointer-events: none; will-change: transform;
       -webkit-mask-image: linear-gradient(100deg, transparent 25%, var(--title) 50%, transparent 75%);
       mask-image: linear-gradient(100deg, transparent 25%, var(--title) 50%, transparent 75%);
       animation: stepsweep 2.6s linear infinite; }
     :is(.lockbox:not(.slow):not(.paused):not(.stuck), .minerail:not(.slow):not(.paused)) .bigstep .sweep::before {
-      content: attr(data-words); position: absolute; inset: 0; color: var(--sweep); will-change: transform;
+      content: attr(data-words); position: relative; display: block; color: var(--sweep); will-change: transform;
       animation: stepsweep-words 2.6s linear infinite; }
     @keyframes stepsweep { from { transform: translateX(-75%); } to { transform: translateX(300%); } }
     @keyframes stepsweep-words { from { transform: translateX(75%); } to { transform: translateX(-300%); } }

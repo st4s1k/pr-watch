@@ -37,22 +37,14 @@ Next bug: A running review's big step title: its light sweep's copy sits on the 
 
 - Questions for others: a question leaves the list once the session read its answer, or stays until its ticket is Done?
 - New ticket on a phone: a full-height sheet with a × (picture dev/mockups/new-ticket-phone/phone-sheet.png). Yes?
+- **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** Parked by the queue runner on 2026-10-23 17:23: not reproducible in headless Chrome: two builds measured the light copy on the words at 1× and 2×, paused and running, on both surfaces; the drift shows only in the app's own view (Safari's engine, WebKit), which the runners cannot run. Choose: a WebKit check by hand, or drop it; nothing was built. Its text: `dev/parked/a-running-review-s-big-step-title-its-light-swee.item` (into `dev/inbox/` with a position puts it back).
 
 ## Bugs (in order)
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A running review's big step title: its light sweep's copy sits on the words again, not a few pixels up and left.** *(S · bug)*
-   The maintainer, 2026-10-23, v1.247.6: "the animation as I understand it is on top of text, but it is misaligned" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/168.png: "Reading the code" over the stage bars, "Next check" and "Queue" under it; the light copy "Readin t" shows about 4 px above and left of the words).
-   57dd4db6 (v1.247.0, "its light sweep sits on the words, not above them") was meant to fix this; on v1.247.6 it still shows. Cause not confirmed: dashboard/ui/reviewrail/reviewrail.css:15-28 (.sweep window, its ::before copy, the two keyframes) and stepsweep.js are where to look.
-   Fix: find the cause by measuring in the real page with headless Chrome ($CHROME): the copy's text box against the words' text box, at a few moments of the animation, on both surfaces that draw it (.lockbox and .minerail). Make them match, the smallest change. Name the cause in the commit.
-   Test first, seen failing: one measuring check in the component tests' way (no page test): the copy's left and top equal the words' within 0.5 px, paused at a few points of the animation.
-   Docs: none; the look is unchanged.
-   Confirmed: the maintainer, 2026-10-23.
-   Queued: 2026-10-23 15:00
-
-2. **The instructions file says Build it is the word to push and open the PR, a step at the IDE is left out, and a skill's notes go in $WORK.** *(S · bug)*
+1. **The instructions file says Build it is the word to push and open the PR, a step at the IDE is left out, and a skill's notes go in $WORK.** *(S · bug)*
    Seen 2026-10-23 in API-4934 · Implementing (fully automatic, Build by itself on): its instructions.md puts the user's ticket-workflow skill over pr-implement; ticket-workflow says "Only push when told to", waits for the user's IDE import pass, and writes WORK.md in the tickets folder. pr-implement's build ends with a push and its PR, ready, and never writes in the tickets folder (PR Watch reads it to see who is on a ticket). The session stopped to ask which wins.
    Cause: bin/tickets/extraprompt.py:26-36 (TOP): its exception covers a step that waits for the user's word only through "a switch of pr-watch's"; it does not name Build it as the word to push, names only "a terminal" for steps left out, and says nothing of the tickets folder.
    Fix: TOP adds, in plain words, three points, naming no skill: (1) your user's Build it, or Build by itself on, is their word to push your branch and open its PR, ready, as the pr-implement skill's build ends; (2) a step that needs your user at their terminal or their IDE is left out; (3) a skill's notes file in the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md stand for it. Comes after bug "The instructions file names the same Jira limit as pr-implement" (built, 39ea77a), on the same text.
@@ -61,7 +53,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: found by the dev session from the API-4934 session's question, 2026-10-23 (DECISIONS "Your instructions": a switch wins over a skill's wait; the guard's limits stand above).
    Queued: 2026-10-23 15:58
 
-3. **A PR's state map has a row back to In review when a new head comes in while it waits for GitHub.** *(S · bug)*
+2. **A PR's state map has a row back to In review when a new head comes in while it waits for GitHub.** *(S · bug)*
    Seen 2026-10-23 by the flow watch: "Flow: team-repo#118 Waits for GitHub → In review by check: no row from Waits for GitHub to In review · No private review of this head (pr)". The check moved it rightly (a new head with no private review: bin/myprs/ready.py:43), but the PR table has no such row, so the move is logged as refused.
    Cause: bin/tickets/prstates.py:30-60 (PR = Table(...)): In review → Waits for GitHub ("nothing open") has no way back; only Fixing and Pushing go to In review.
    Fix: add Row(("Waits for GitHub",), "In review", words="a new head to read"). Check which other open states the check can move to In review for the same reason (a new head with no private review: Your call, Staged) and add those rows too, with the same words; none that the check never makes.

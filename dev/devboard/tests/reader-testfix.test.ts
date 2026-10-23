@@ -20,7 +20,7 @@ const TREE = new Set(['7001', '7002'])
 const LOG = [
   '2026-10-06 01:00 start: A feature. (while the item before is tested)',
   '2026-10-06 01:00 [testfix] moved 3 test items from Bugs',
-  '2026-10-06 01:01 [testfix] waiting: load 31',
+  '2026-10-06 01:01 [testfix] start: test_x.A.test_a fails on v1.2.2.',
   '2026-10-06 01:05 [testfix] start: test_x.A.test_b fails on v1.2.3.',
   '2026-10-06 01:06 [bugs] start: A bug.',
   '2026-10-06 01:30   build session: READY fedcba9876 A feature. · 5.00 M units since 2026-10-05T22:00:00Z (200 replies)',
@@ -44,7 +44,7 @@ test('the tests runner waits, builds, stops, or is off: its own STOP file and id
   const { items, tests } = split(LOG)
   const state = async (lines: string[], table: Proc[], files = io) => (await laneRunner(files, lines, table, TREE, [], items, TESTS_FILES)).runner.state
   expect(await state(tests, [FEATURE_LOOP, LOOP])).toBe('waiting')                          // "no tests queued"
-  expect(await state(tests.slice(0, 3), [FEATURE_LOOP, LOOP])).toBe('running')              // held by the load: its last line says so
+  expect(await state(tests.slice(0, 3), [FEATURE_LOOP, LOOP])).toBe('running')              // between items: its last line is not the idle one
   expect(await state([...tests, '2026-10-06 01:40 start: x.'], [FEATURE_LOOP, LOOP, BUILD])).toBe('building')
   expect(await state([...tests, '2026-10-06 01:50 stopping: the build session did not finish'], [FEATURE_LOOP])).toBe('stopped')   // no loop
   expect(await state([], [FEATURE_LOOP])).toBe('off')

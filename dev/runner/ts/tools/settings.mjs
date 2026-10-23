@@ -1,4 +1,4 @@
-// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud | testfix --load: a runner's
+// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud: a runner's
 // session settings from state/sessions.json, as runner/ts/settingsline.ts says them. The runner's worlds read them
 // in-process with settingsAt(<tools root>, <args>)
 import { readFileSync } from 'node:fs'

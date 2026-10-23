@@ -513,15 +513,13 @@ Watch on the board ("Tests in flight" over "Tests"), its own watchdog lane and S
 parallel with the feature, bug and tools runners: four builds at once, one full suite (DECISIONS.md).
 
 Its sessions run only the failing test's file, `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`, never the full suite and
-never a whole other module (the full suite is the tests job's). Before it starts an item it waits while this Mac's load
-average is over its limit (`runner/ts/loadwait.ts`; the setting `testfix.load` in `state/sessions.json`, a whole number
-from 1 to 200, default 20, `run-queue.sh settings testfix --load`), a minute at a time, saying "waiting: load 31" once in
-queue.log and on its card. An item it ships leaves `dev/tests-work.md` through `ship-docs --remove` (which looks in
+never a whole other module (the full suite is the tests job's). It starts each item at once, whatever this Mac's load: one
+test file is light (the maintainer, 2026-10-22: "I don't like that load is stopping the tests queue"). An item it ships leaves `dev/tests-work.md` through `ship-docs --remove` (which looks in
 WORK.md first, then in that file); one it parks goes under WORK.md's Waiting for the maintainer (`runner/ts/parkitem.ts` takes it out of
 that file). The tests job's items once in the Bugs moved to the tests queue at its first start (2026-10-21, done; the
 mark was `state/.tests-moved`). Nothing is queued twice: `queueBugs`' dedupe reads WORK.md,
 the tests file and all the inboxes. Its items stay "S · bug" (the groom ranks by kind). Live at the runners' restart;
-`setup.sh` makes its four folders. Tests: `runner/ts/tests/loadwait.test.mjs`, `buildloop.test.mjs`, `control.test.mjs`,
+`setup.sh` makes its four folders. Tests: `runner/ts/tests/buildloop.test.mjs`, `control.test.mjs`,
 `bugitems.test.mjs`, `parkitem.test.mjs`, `queueadd.test.mjs`; `devboard/tests/testslane.test.ts`,
 `reader-testfix.test.ts`.
 

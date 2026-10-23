@@ -68,16 +68,15 @@ export const BUGS_STOPPED: Bugs = {
 }
 export const BUGS_OFF: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, running: false, state: 'off' } }
 
-// The tests runner (reader/building.ts's laneRunner on dev/tests-work.md): waiting for a failing test; one in its queue
-// while the load holds it; building one
+// The tests runner (reader/building.ts's laneRunner on dev/tests-work.md): waiting for a failing test; one in its queue; building one
 export const TESTS_IDLE: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, last: '01:00 no tests queued: waiting for one' } }
 export const TEST_ITEMS = Array.from({ length: 3 }, (_, i) => ({ n: i + 1, title: 'test_x.A.test_' + 'abc'[i] + ' fails on v1.72.' + (i + 3) + '.',
   size: 'S', kind: 'bug', building: i === 0 }))
-export const TESTS_LOAD: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'running', last: '11:00 waiting: load 31' },
+export const TESTS_QUEUED: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'running', last: '11:00 start: x' },
   queue: { next: TEST_ITEMS.map((i) => ({ ...i, building: false })), count: 3 } }
 export const TESTS_BUILDING: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'building', last: '01:20 start: ' + TEST_ITEMS[0]!.title },
   queue: { next: TEST_ITEMS, count: 3 } }
-export const TESTS_STOPPED: Bugs = { ...TESTS_LOAD, runner: { ...TESTS_LOAD.runner, running: false, state: 'stopped', last: '01:40 stopping: x',
+export const TESTS_STOPPED: Bugs = { ...TESTS_QUEUED, runner: { ...TESTS_QUEUED.runner, running: false, state: 'stopped', last: '01:40 stopping: x',
   stopped: { item: 'test_x.A.test_a fails on v1.72.3.', why: 'the build session did not finish', said: '', time: '01:40' } } }
 
 export const RUNNING: BoardData = {

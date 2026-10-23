@@ -11,7 +11,6 @@ import { test } from 'node:test'
 import { buildLoop, buildPrompt, NET_WAIT, planPrompt } from '../buildloop.ts'
 import { cloudPrompt } from '../cloud.ts'
 import { LEFT_BEFORE } from '../keep.ts'
-import { LOAD_LOOK } from '../loadwait.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { planNote } from '../plan.ts'
@@ -28,12 +27,11 @@ const DEV = '/w/pr-watch-work/dev'
 // build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
 // said in w.said, slept in w.slept (seconds in all), each keep in w.kept
 function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], rooms = [], lane = '', inbox = [], queuePushes = [],
-  left = [], locks = [], loads = [10] } = {}) {
+  left = [], locks = [], } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
     queueFile: lane === 'testfix' ? 'tests-work.md' : 'WORK.md', commits: [],   // each queue commit's message
-    load: () => loads[Math.min(w.loads++, loads.length - 1)], loadLimit: () => 20, loads: 0,   // the load average, per look
     size: 'S',                                       // every item's size: an S item has no plan session
     steps: [], said: [], turned: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
     titles: [], kept: [],                            // the title each ship and park was handed; each keep
@@ -648,23 +646,9 @@ test('the tests runner: an empty queue waits for a test, its commits say tests-w
   assert.match(w.tasks[0], / You are the TESTS runner: /)
 })
 
-test('the tests runner starts an item when the load is under its limit: load 25 waits, said once, load 10 starts it', async () => {
-  const w = world({ lane: 'testfix', items: ['A test.'], sessions: [{ ...ready('t1'), stop: true }], loads: [25, 31, 10] })
+test('the tests runner starts its item at once, whatever the load', async () => {
+  const w = world({ lane: 'testfix', items: ['A test.'], sessions: [{ ...ready('t1'), stop: true }] })
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.said.slice(0, 2), ['waiting: load 25', 'start: A test.'])
-  assert.equal(w.slept, 2 * LOAD_LOOK)
-  const calm = world({ lane: 'testfix', items: ['A test.'], sessions: [{ ...ready('t1'), stop: true }], loads: [10] })
-  await buildLoop(calm, '')
-  assert.deepEqual(calm.said.slice(0, 1), ['start: A test.'])
-  assert.equal(calm.slept, 0)
-})
-
-test('the tests runner: a STOP while the load keeps it waiting builds nothing', async () => {
-  const w = world({ lane: 'testfix', items: ['A test.', 'A test.'], loads: [40] })
-  w.sleep = (s) => {
-    w.slept += s
-    w.stopping = true
-  }
-  assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.ok(!w.steps.some((s) => s.startsWith('session')))
+  assert.deepEqual(w.said.slice(0, 1), ['start: A test.'])
+  assert.equal(w.slept, 0)
 })

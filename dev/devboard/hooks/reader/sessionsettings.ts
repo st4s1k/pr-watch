@@ -14,10 +14,6 @@ function stage(got: unknown, name: RunStage): StageSetting {
     effort: typeof one.effort === 'string' && EFFORTS.includes(one.effort) ? one.effort : DEFAULT_STAGE[name].effort }
 }
 
-// The tests runner's load limit as the runner reads it: a whole number from 1 to 200; none else is kept
-const loadOf = (got: Record<string, unknown>) =>
-  typeof got.load === 'number' && Number.isInteger(got.load) && got.load >= 1 && got.load <= 200 ? { load: got.load } : {}
-
 function lane(settings: unknown, name: string): SessionSetting {
   const got = asRecord(asRecord(settings)[name])
   if (!('plan' in got) && !('build' in got) && ('model' in got || 'effort' in got)) {
@@ -26,15 +22,12 @@ function lane(settings: unknown, name: string): SessionSetting {
       workflows: got.workflows === true, cloud: got.cloud === true }
   }
   return { plan: stage(got.plan, 'plan'), build: stage(got.build, 'build'), workflows: got.workflows === true,
-    cloud: got.cloud === true, ...(name === 'testfix' ? loadOf(got) : {}) }
+    cloud: got.cloud === true }
 }
 
 // The four lanes of state/sessions.json as read (undefined: none, or no JSON); the runner's settings tool reads the same
 export const settingsFrom = (settings: unknown): Settings =>
   Object.fromEntries(LANES.map((name) => [name, lane(settings, name)])) as Settings
-
-// The tests runner's load limit: its "load" when a whole number from 1 to 200, else 20
-export const loadLimit = (settings: unknown) => settingsFrom(settings).testfix.load ?? 20
 
 export async function readSettings(io: Io, path: string): Promise<Settings> {
   return settingsFrom(await readJson(io, path))

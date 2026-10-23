@@ -23,7 +23,7 @@ export async function transcriptOf(io: Io, sid: string, cwd: string) {
 export async function withAgents(io: Io, main: string) {
   const folder = main.slice(0, -'.jsonl'.length)
   const subs = (await io.stat(folder)) ? (await out(io, '/usr/bin/find', folder, '-name', '*.jsonl')).split('\n').filter(Boolean) : []
-  return [main, ...subs.sort()]
+  return [main, ...subs.sort((a, b) => Number(a > b) - Number(a < b))]
 }
 
 // The transcript and the subagents' logs of session <sid>

@@ -21,5 +21,5 @@ export function codeStamp(t) {
       return []
     }
   })
-  return files.sort().map((p) => `${p}:${mtime(p)}`).join(' ')
+  return files.sort((a, b) => Number(a > b) - Number(a < b)).map((p) => `${p}:${mtime(p)}`).join(' ')
 }

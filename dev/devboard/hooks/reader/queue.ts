@@ -27,7 +27,7 @@ export const section = (text: string, head: string) =>
 
 // The *.item and remove-*.txt files of an inbox folder, in name order
 async function inboxFiles(io: Io, folder: string, test: (name: string) => boolean) {
-  const names = (await io.list(folder)).map((e) => e.name).filter((n) => !n.startsWith('.') && test(n)).sort()
+  const names = (await io.list(folder)).map((e) => e.name).filter((n) => !n.startsWith('.') && test(n)).sort((a, b) => Number(a > b) - Number(a < b))
   const files: { name: string; text: string }[] = []
   for (const name of names) files.push({ name, text: (await io.read(folder + '/' + name)) ?? '' })
   return files

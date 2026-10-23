@@ -87,7 +87,7 @@ function sayOnce(w: InboxWorld, prefix: string, taken: Taken): Taken {
 export function nowNamed(name: string, names: string[]): string {
   const rest = (n: string) => n.replace(/^\d+-/, '')
   return names.includes(name) ? name
-    : names.filter((n) => n.endsWith('.item') && rest(n) === rest(name)).sort()[0] ?? ''
+    : names.filter((n) => n.endsWith('.item') && rest(n) === rest(name)).sort((a, b) => Number(a > b) - Number(a < b))[0] ?? ''
 }
 
 // The first item of WORK.md's "## <list> (in order)" as it is written, up to a blank line or the next item; '' when

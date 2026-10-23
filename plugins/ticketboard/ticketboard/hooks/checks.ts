@@ -35,7 +35,7 @@ export function registerChecks(on: On) {
       const id = sessionOf()
       if (checks.running || board.away || !data || !data.ok || !id) return   // away: a session that only looks
       const list = data.checks || []
-      const urls = [...new Set(list.flatMap((c) => c.urls))].sort()
+      const urls = [...new Set(list.flatMap((c) => c.urls))].sort((a, b) => Number(a > b) - Number(a < b))
       const now = await $.clock.now()
       if (!urls.length || (urls.join(' ') === asked && now < due)) return
       checks.running = true

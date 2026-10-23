@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review's comment verdict counts replies in resolved threads and open items in its note
+
+- **Fixed** A review no longer ends with "Reviewed: nothing to add." after it replied in a resolved thread. The same
+  goes for an open item in its triage note. The verdict now counts both as comments.
+
 ## v1.252.2 · 2026-10-23
 
 ### A PR with only others left to act says "Ready for review"

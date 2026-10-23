@@ -1120,6 +1120,33 @@ class ReviewLevels(unittest.TestCase):
                          "no change request but the lock")
         self.assertNotIn("ready", json.loads(self.box.state_file("review/api.json"))["215"])
 
+    def comment_verdict_of(self, replied_at=None, note=None):
+        """The body of the verdict a Comments-only pass posts; replied_at: when the pass's reply in a thread the
+        author resolved was written (None: no such thread); note: the triage note's text."""
+        if replied_at:
+            self.box.repo("acme/api", lambda data: data.setdefault("review_threads", {}).update({"215": [
+                {"id": "T1", "isResolved": True, "resolvedBy": {"login": "lena"}, "path": "a.py",
+                 "comments": {"totalCount": 2, "nodes": [{"author": {"login": "octo-reviewer"}}]},
+                 "latest": {"nodes": [{"author": {"login": "octo-reviewer"}, "createdAt": replied_at}]}}]}))
+        self.comments_only_pass()
+        args = ["--note", self.note(note)] if note else []
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment", *args)
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        [verdict] = [m for m in self.posted() if m["method"] == "POST" and m["fields"].get("event") == "COMMENT"]
+        return verdict["fields"]["body"]
+
+    def test_a_reply_in_a_resolved_thread_during_the_pass_is_a_comment_of_the_verdict(self):
+        """Error 799e9006019e: "nothing to add" though the pass replied in a thread the author had resolved."""
+        self.assertEqual(self.comment_verdict_of(replied_at="2999-01-01T00:00:00Z"),
+                         "Reviewed: 1 comment, nothing blocking from me.")
+
+    def test_a_reply_in_a_resolved_thread_before_the_pass_is_not(self):
+        self.assertEqual(self.comment_verdict_of(replied_at="2000-01-01T00:00:00Z"), "Reviewed: nothing to add.")
+
+    def test_an_open_item_in_the_triage_note_is_a_comment_of_the_verdict(self):
+        self.assertEqual(self.comment_verdict_of(note="**Triage — head `2150000`.** Rename the table.\n"),
+                         "Reviewed: 1 comment, nothing blocking from me.")
+
     def test_a_comments_only_pass_puts_back_the_approval_its_lock_dropped_and_the_note_stays_last(self):
         """Errors record 974fdf82e2be: an approval at the head stood before the pass; its lock came after it, so
         dismissing the lock left no approval that counted, and the PR asked for a review again. Only what stood is

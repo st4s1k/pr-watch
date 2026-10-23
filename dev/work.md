@@ -1243,3 +1243,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   README picture that fails is logged and the release goes on (bin/release.sh). A failed release that is tagged on
   origin since starts no doctor and no cut ("since released"). Live at the runners' restart. Not built: the tests job
   still tests each release tag, not main.
+- **A restart starts its wait again on the new files, and the tests runner is never held by the load (the load guard
+  deleted).** *(S · bug)* 17c4a18: A restart that finds an earlier restart still waiting now ends that wait and starts a
+  new one, so it runs the new files (the tests runner had been dropped by a wait on old files). The tests runner starts
+  each item at once, whatever the Mac's load (the maintainer, 2026-10-22). The load guard is deleted: loadwait.ts and
+  its test, the testfix.load setting, and the board's "Waiting: load" line; README, specs and the load-limits note say
+  so. Live at the runners' restart; the board reloads by itself.

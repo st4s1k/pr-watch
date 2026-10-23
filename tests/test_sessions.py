@@ -414,7 +414,8 @@ class PassCommands(unittest.TestCase):
 
         move_clock(now, seconds=21)
         self.assertTrue(self.box.wait_for(lambda: len(pushes()) == 2, timeout=5), "20 s on: the new count is pushed")
-        self.assertIn("working, 3 actions so far", pushes()[1])
+        self.assertTrue(pushes()[1].startswith("**Reviewing** · step 2 of 6 · reading the ticket · "), pushes()[1])
+        self.assertNotIn("actions so far", pushes()[1], "the count stays on the card; the lock's stepper has no table")
         act(1)
         self.assertTrue(self.box.wait_for(lambda: shown() == {"step": 2, "actions": 4}, timeout=3, step=0.05))
         time.sleep(0.5)
@@ -2048,7 +2049,8 @@ class Background(unittest.TestCase):
                       "printed>", prompt)
         self.assertIn(f"{here}/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
         self.assertIn(f"pr-watch's scripts, written exactly so in each call: {here}/watch-prs.py, "
-                      f"{here}/review-status.py, {here}/refs.py (the reference repos: only it) and "
+                      f"{here}/review-status.py, "
+                      f"{here}/review-plan.py (the lock's questions), {here}/refs.py (the reference repos: only it) and "
                       f"{here}/prw libfile <path> [<entry>] (a file of a library the repo pins", prompt)
         self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
                       f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
@@ -2061,9 +2063,12 @@ class Background(unittest.TestCase):
                          "writing only in the review record and the session's own folder")
         self.assertEqual([tool for tool in tools if tool.startswith("Bash(rm ")],
                          [f"Bash(rm {self.box.state}/background/pr-watch-api-215/*)"], "and deleting only there")
+        self.assertEqual([tool for tool in tools if tool.startswith("Bash(mkdir ")],
+                         [f"Bash(mkdir {flag}{self.box.home}/tickets/*)" for flag in ("", "-p ")],
+                         "and making folders only in the review record")
         self.assertFalse([tool for tool in tools if tool.startswith("Bash(") and not tool.startswith(
             ("Bash(gh ", "Bash(git ", f"Bash({here}/", f"Bash({self.box.home}/.claude/skills/",
-             "Bash(~/.claude/skills/", "Bash(rm ")) and tool not in SEARCH], tools)
+             "Bash(~/.claude/skills/", "Bash(rm ", "Bash(mkdir ")) and tool not in SEARCH], tools)
         self.assertIn(f"the status file, {self.box.state}/background/pr-watch-api-215/status,", prompt)
         self.assertIn("each call is one command with its values written in", prompt)
         self.assertIn('Every Bash description is "<what it does> — to <why>", the why being what you want to know, '

@@ -14,7 +14,7 @@ const ticketChat = (() => {
   const off = chat => chat && chat.state !== "started" ? OFF : "";
 
   // name: the ticket's key; info: GET /api/ticketchat's entry of it ({id, on, line, waits, unread}, {} for none); chatProps: the chat's, for a test or the gallery; onClose: the pane's ×
-  function Pane({name, info = {}, chatProps = {}, onClose = null, call = (path, body) => api.post(path, body)}) {
+  function Pane({name, info = {}, chatProps = {}, onClose = null, quote = null, onUnquote = () => {}, call = (path, body) => api.post(path, body)}) {
     const [note, setNote] = useState("");
     const press = async (message, label) => {          // a button of a card of the chat
       const key = message.fields.key || name;
@@ -27,14 +27,14 @@ const ticketChat = (() => {
       if (answer && answer.ok !== false && body[0].endsWith("/open")) location.hash = ticketTab.HASH;
     };
     const given = info.id ? {id: info.id} : {open: {spec: SPEC, args: {key: name}}};
-    return html`<${chatPart.Chat} ...${given} title=${"Chat · " + name} off=${off} onCard=${press} onClose=${onClose} ...${chatProps}/>
+    return html`<${chatPart.Chat} ...${given} title=${"Chat · " + name} off=${off} onCard=${press} onClose=${onClose} quote=${quote} onUnquote=${onUnquote} ...${chatProps}/>
       ${note ? html`<p class="cbchat-note" role="alert">${note}</p>` : ""}`;
   }
 
   // the pane for a ticket (ui/sidechat/): opening it clears the dot at the next read
-  function pane(key, onClose) {
+  function pane(key, onClose, quote, onUnquote) {
     readAt = 0;
-    return html`<${Pane} key=${key} name=${key} info=${known[key] || {}} onClose=${onClose}/>`;
+    return html`<${Pane} key=${key} name=${key} info=${known[key] || {}} onClose=${onClose} quote=${quote} onUnquote=${onUnquote}/>`;
   }
 
   const shown = (key, running) => known[key] || running;
@@ -69,6 +69,7 @@ const ticketChat = (() => {
     const buttons = buttonsOf(root);
     buttons.forEach(fill);
     read([...new Set(buttons.map(button => button.dataset.chatkey))]).then(changed => { if (changed) buttonsOf(page).forEach(fill); }).catch(() => {});
+    if (typeof askRow !== "undefined") askRow.mark(root);   // a redraw keeps the asked row's edge
   }
   const refresh = () => { readAt = 0; if (page) mount(page); };   // the buttons are read again now
 
@@ -79,12 +80,14 @@ const ticketChat = (() => {
     buttons: {plan: ["Build it"], "ticket-needed": ["Open a ticket…", "Chat about it", "Not needed"]}, ...extra});
   const open = (chat, messages) => ({name: "API-7", info: {id: chat.id, on: chat.state === "started", line: "", waits: false},
     chatProps: {data: {chat, messages, live: null, noAnswer: false}, poll: 0, read: async () => ({ok: false})}});
+  const PLAN = [msg(1, "09:10", "you", "say", "How will it treat a cancelled order?"),
+    msg(2, "09:11", "session", "say", "It counts as void: the ticket's second criterion says so."),
+    msg(3, "09:14", "session", "plan", "Repo: api\n- [planned] A voided market closes its payment check\n- [planned] A cancelled one too", {label: "The plan · API-7", key: "API-7"})];
   const draw = (el, props) => render(html`<${Pane} ...${props}/>`, el);
   return Object.assign(part("ticketchat", {draw, frame: "ticketchat-frame", states: {
-    "open, with a plan": open(record("started"), [
-      msg(1, "09:10", "you", "say", "How will it treat a cancelled order?"),
-      msg(2, "09:11", "session", "say", "It counts as void: the ticket's second criterion says so."),
-      msg(3, "09:14", "session", "plan", "Repo: api\n- [planned] A voided market closes its payment check\n- [planned] A cancelled one too", {label: "The plan · API-7", key: "API-7"})]),
+    "open, with a plan": open(record("started"), PLAN),
+    "asked about a row": Object.assign(open(record("started"), PLAN),
+      {quote: {id: "x", head: "AC 2 · retry.py:48", words: "A voided market closes its payment check, and a cancelled one too, in the same way."}}),
     "no session": open(record("held"), [msg(1, "09:20", "app", "status", "No session runs for this ticket.")]),
   }}), {mount, pane, refresh, Pane});
 })();

@@ -54,16 +54,21 @@ const readyFold = (() => {
     return s && !mineReady.ownLine(pr) ? words(s.n) : "";
   }
 
-  function who(pr, row, view, ctx) {                    // the right column: a session's name is its menu, You has its move for a tooltip
+  function ask(pr, item) {                              // Ask › on a row: a finding's title and place over its problem, a comment's author and words, else its title
+    const [head, words] = item.kind === "finding" ? [`${item.title} · ${item.where}`, item.item.problem] : item.kind === "comment" ? [item.who, item.words] : [item.title, ""];
+    return askRow.html(`${keyOf(pr)} ${item.id}`, head || "", words || "", "fold");
+  }
+
+  function who(pr, row, view, ctx) {                    // the right column: a session's name is its menu, You has its move for a tooltip; Ask › before either
     const name = row.g ? row.g.who : row.owner, you = row.g ? row.g.key === "you" : row.owner === "you", t = ctx.t;
     const told = row.g ? row.g.told : !!t && !!t.name && row.owner === mineSay.short(t.name, pr.repo);
     const clock = ((row.item.clock || {}).text);
     if (told && t) {
       const title = [tellingUi.hover(t), ...(ctx.told ? ctx.told.facts : []), clock, ...(pr.live || []).map(one => one.text)].filter(Boolean).join(" · ");
-      return `<span class="mostate rfwho"><b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" title="${esc(title)}">${esc(name)}</b></span>`;
+      return `<span class="mostate rfwho">${ask(pr, row.item)}<b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" title="${esc(title)}">${esc(name)}</b></span>`;
     }
     const why = you ? mineMove.why(pr, mineState(pr), view) : "";
-    return `<span class="mostate rfwho"${why ? ` title="${esc(why)}"` : ""}>${you ? "You" : esc(name)}</span>`;
+    return `<span class="mostate rfwho"${why ? ` title="${esc(why)}"` : ""}>${you ? ask(pr, row.item) + "You" : esc(name)}</span>`;
   }
   function green(pr, list) {                            // the points with nothing open, named once
     const open = new Set([...list.map(x => x.point), ...pr.ready.missing.map(m => m.point)]);

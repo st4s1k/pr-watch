@@ -11,20 +11,23 @@ const criteriaUi = (() => {
     return [!from || AC.test(from) ? `AC ${met}` : `${from}: ${met}`, count("out of scope") && `${count("out of scope")} out of scope`].filter(Boolean).join(" · ");
   }
 
+  const placeOf = row => `${esc(row.file.split("/").pop())}${row.line ? `<span class="acln">:${esc(row.line)}</span>` : ""}`;   // file name:line
+  const headOf = (row, numbered) => `${numbered ? `AC ${row.ac}` : row.ac}${row.file ? ` · ${row.file.split("/").pop()}${row.line ? `:${row.line}` : ""}` : ""}`;   // the quote's head: "AC 9 · RetentionJob.java:117"
+
   function where(row) {                                 // file name:line (the path on hover; at the head read), then its test or "no test"
     const test = row.test ? `<span class="actest" title="${esc(row.test)}">${esc(row.test)}</span>` : `<span class="acnotest">no test</span>`;
     if (!row.file) return row.verdict === "missed" ? `<span class="acnotest">Not in the change</span>`
       : row.verdict === "out of scope" && !row.test ? "" : test;
-    const place = `${esc(row.file.split("/").pop())}${row.line ? `<span class="acln">:${esc(row.line)}</span>` : ""}`;
+    const place = placeOf(row);
     return (row.link ? `<a class="acfile" href="${esc(row.link)}" target="_blank" rel="noopener" title="${esc(row.file)}: where the code meets it, on GitHub">${place}</a>`
       : `<span class="acfile" title="${esc(row.file)}">${place}</span>`) + test;
   }
 
-  function rowHtml(row, numbered) {                     // number or bullet · the ticket's words, where under · verdict
+  function rowHtml(row, numbered, key) {                // number or bullet · the ticket's words, where under · verdict, Ask › under it
     const under = where(row);
     return `<div class="acrow ac-${esc(String(row.verdict).replace(/ /g, "-"))}"><span class="acn">${numbered ? esc(row.ac) : "•"}</span>`
       + `<div><div class="acsays">${esc(row.says || "")}</div>${under ? `<div class="acwhere">${under}</div>` : ""}</div>`
-      + `<span class="acv">${esc(row.verdict)}</span></div>`;
+      + `<span class="acv"><span>${esc(row.verdict)}</span>${askRow.html(`${key} ac-${row.ac}`, headOf(row, numbered), row.says || "")}</span></div>`;
   }
 
   const ticket = r => r.acs_key || r.ticket || "";
@@ -36,7 +39,7 @@ const criteriaUi = (() => {
   function html(pr) {                                   // each criterion, the line of none, or "" (no ticket, a review from before it)
     const r = pr.review || {}, rows = r.acs || [];
     if (!rows.length) return r.noCriteria ? none(r) : "";
-    const list = rs => `<div class="acrows">${rs.map(row => rowHtml(row, numbered(r))).join("")}</div>`;
+    const list = rs => `<div class="acrows">${rs.map(row => rowHtml(row, numbered(r), `${pr.repo}#${pr.number}`)).join("")}</div>`;
     const out = rows.filter(row => row.verdict === "out of scope"), shown = rows.filter(row => !out.includes(row));
     const words = out.map(row => `${numbered(r) ? `${row.ac} ` : ""}${row.says || ""}`).join(" · ");
     const fold = out.length ? `<div class="acout" title="${esc(words)}">Out of scope: ${esc(words)}</div>` : "";

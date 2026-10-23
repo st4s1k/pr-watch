@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ask › on a My PRs card quotes the row in the ticket's chat
+
+- **Added** On an opened card, **Ask ›** sits under each criterion of the Review. It also sits on each row of the Not ready fold that you or the ticket's session must act on. Press it and the ticket's chat opens with that row quoted above the box. **×** removes the quote. The quote goes with your message.
+- **Changed** A criterion's **Ask ›** is always shown, muted. In the fold it shows on hover, on focus, or once the row is opened. The tour has a new stop, "Ask about it.".
+
 ## v1.250.1 · 2026-10-23
 
 ### Your instructions file says Build it is the word to push

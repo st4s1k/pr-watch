@@ -95,9 +95,9 @@ test('the same text is archived once; another text of the same name gets a numbe
   k.run('queuedir', ['ensure'])
   assert.equal(k.node("console.log([q.archive('app', 'x', '**X.** a\\n', 'one'), q.archive('app', 'x', '**X.** a', 'two'), " +
     "q.archive('app', 'x', '**X.** b', 'three')].join(' '))"), 'x x x-2')
-  assert.equal(k.node(`console.log(q.archiveListed('3. **A bug.** *(S · bug)* Text.\\n   Its next line.', 'fixed'))`), 'a-bug')
-  assert.match(k.read(k.tools, 'queue', 'archive', 'bugs', 'a-bug.item'),
-    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\nDropped: [\d -:]+ · fixed\n$/)
+  assert.equal(k.node(`console.log(q.archiveListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'fixed'))`), 'a-bug')
+  assert.match(k.read(k.tools, 'queue', 'archive', 'bugs', 'a-bug.item'),   // the list's indent out, any width
+    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\n  Nested\.\nDropped: [\d -:]+ · fixed\n$/)
 })
 
 test('a file written by hand is committed and pushed by the next sync', (t) => {

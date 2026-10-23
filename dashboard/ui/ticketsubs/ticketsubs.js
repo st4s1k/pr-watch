@@ -34,12 +34,13 @@ const ticketSubs = (() => {
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); toggle(); }
   };
   const asked = s => s.jira && s.jira.ask;              // a Jira move asked of you on this subtask: its line shows it open
+  const stuck = s => s.jira && s.jira.stuck;           // a Jira move with no path: its words are the line's owner, amber in the row
   const moves = (s, busy, onMove) => asked(s) && html`<div class="s2act"><button class="small primary" disabled=${busy}
     onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy} onClick=${() => onMove(s, false)}>Not now</button></div>`;
   const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
   const line = (s, shown, toggle, busy, onMove, got) => {
     const open = shown || !!asked(s);
-    const who = asked(s) ? `You: ${s.jira.text}` : s.now ? owner(s.now) : closed(s) ? "Nothing left" : "";
+    const who = asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.now ? owner(s.now) : closed(s) ? "Nothing left" : "";
     const one = html`<div class=${"s2" + (s.theirs ? " theirs" : "")} key=${s.key} data-key=${s.key} tabIndex="0" aria-expanded=${open ? "true" : "false"}
       onClick=${event => { if (!event.target.closest("a")) toggle(); }} onKeyDown=${keyed(toggle)}>
       <span class="s2c">${caret(open)}</span>

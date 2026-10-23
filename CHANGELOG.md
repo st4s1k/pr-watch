@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The check interval button holds only the value
+
+- **Changed** The header's check interval button now shows just the value, such as `1m` or `manual`.
+  "between checks" sits beside it as plain text that does not change with your pick.
+- **Changed** In Manual the words beside the button hide, so it never reads "manual between checks".
+
 ## v1.248.1 · 2026-10-23
 
 ### The instructions file names the same Jira limit as pr-implement

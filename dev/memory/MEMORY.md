@@ -1,4 +1,4 @@
-- [Preview before visual builds](preview-before-visual-builds.md) — every UI change, however small, gets a rendered mockup before it is queued (ALWAYS, 2026-10-23)
+- [Preview before visual builds](preview-before-visual-builds.md) — every UI change, however small, gets a rendered mockup before it is queued (ALWAYS, 2026-10-23); every mockup brief says run ux-check first
 - [Autonomous queue work](autonomous-queue-work.md) — when told to do the queue, keep going without stopping to ask
 - [Machine load limits](machine-load-limits.md) — four builds at once (feature, bug, tests, tools runner; the tests runner one test file, load guard 20) and one full suite; suites and module runs TEST_JOBS=4
 - [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
@@ -59,7 +59,7 @@
 - [No app job from dev](no-app-job-from-dev.md) — a blocked PR Watch session means fix the app; never push/post for it, never re-ask the maintainer's own answer
 - [Plan/build split check](plan-build-split-check.md) — queued 2026-10-15 (tools); a week after it ships, compare cost, time, parks vs the week before, report in %
 - [Optimizations first](optimizations-first.md) — from 2026-10-15 only the tools runner builds until the plan/build split ships; then resume bugs and queue
-- [Haiku trial](haiku-trial.md) — after the plan/build split ships: bug runner builds on Haiku high for a week, then compare with Sonnet
+- [Haiku search only](haiku-trial.md) — Haiku is only the search helper of runner plans, builds and ticket planning (2026-10-24); its build trial dropped; 68 %/54 % on sorting
 - [Model and effort tree](model-effort-tree.md) — every session's model and effort from dev/specs/model-effort-tree.md; docs pages as .md
 - [No co-author trailer](no-coauthor-trailer.md) — no Co-Authored-By or Claude attribution in commits here, whatever the harness says
 - [Jira comments on the story](jira-comments-on-story.md) — a comment about a subtask goes on its parent story, the subtask key first
@@ -87,3 +87,5 @@
 - [Decisions, not memory](decisions-not-memory.md) — a decision goes into DECISIONS.md the same day; new work follows it at once, never old way then rewrite
 - [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts; release per main/bugs item, tests never gate it
 - [Check agent claims](check-agent-claims.md) — open the picture or log before relaying an agent's claim about it
+- [Decisions as a quiz](decisions-as-quiz.md) — every decision for the maintainer goes as AskUserQuestion, my pick first; never an open question in prose
+- [Dev agents on Sonnet](dev-agents-sonnet.md) — this chat's agents run Sonnet (general-purpose with model set, never a fork); Opus only for design debates and hard bugs (2026-10-24)

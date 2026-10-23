@@ -1,14 +1,15 @@
 ---
 name: haiku-trial
-description: "Agreed 2026-10-15: once the plan/build split ships, the bug runner builds on Haiku high for one week; then compare against Sonnet"
+description: "Haiku's place (2026-10-24): the search helper of runner plans, runner builds and ticket planning; the bug-runner build trial (agreed 2026-10-15) is dropped"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 05594dfd-33c3-4ce3-ac14-0dc36daa50a3
+  modified: 2026-10-23T22:16:04.896Z
 ---
 
-The maintainer, 2026-10-15, after two Reddit comments ("Haiku 5.5 on MEDIUM outperforms Opus 4.6 on MAX", "Haiku is very good if you know what to do and how to review its quality"): "ok" to a one-week trial.
+The maintainer, 2026-10-24: "Plan: Opus + Haiku (Search) / Execution: Sonnet"; "Drop it" to the one-week bug-runner build trial on Haiku (agreed 2026-10-15, never started); "Yes, builds too" to Haiku searching for Sonnet builds.
 
-**Why:** with the split, Opus writes the plan and quality is checked by tests written first, the Opus review of M+ items and the tests job: the condition under which Haiku is said to work. Its risk is skipped rules and false positives, so never reviews or anything posting to real PRs.
+**Why:** measured 2026-10-24 on the week of 2026-10-19: Haiku sorting error records agreed 68 %, telling flakes from real failures 54 %, so no judging jobs. Search and reading is 17 % of the runner's cost (26 % of it led nowhere): a Haiku search helper saves about 1-3 % of a week; reviews 0.2-0.4 % (not done); ticket sessions 0.1-0.25 % (done anyway, one skill line).
 
-**How to apply:** when the split ships ([[plan-build-split-check]], [[optimizations-first]]), set the bug runner's build to Haiku, effort high, in dev/state/sessions.json (plan stays Opus). Note the start date. After a week compare parks, tests-job failures of its items and cost per item (usage/buildcost.py) against the Sonnet builds; report in %, then keep Haiku and widen it, or go back to Sonnet. Tree: dev/specs/model-effort-tree.md.
-
-Anthropic's pages, read 2026-10-15 (dev/specs/model-effort-tree.md has the quotes): at trial start also put its two paragraphs into the bug runner's build prompt for Haiku (keep working until done; run a real check before calling a change done), effort high (it "suits ... longer agent tasks, and strict instruction following"), never xhigh. Expect a quarter to a half of Sonnet's cost in long sessions (prompts past 100K tokens cost 5x), not a twentieth.
+**How to apply:** Haiku only finds a place ("where is X" in one repo; the maintainer, "Find a place only"): never every place (grep or find-usages) and never how services relate across repos (the session's own model). It returns file:line places, the Opus or Sonnet session opens them itself; its "found nothing" proves nothing; a plain name or string is grep, no agent. Never a Haiku build, review or sort. The model tree (dev/specs/model-effort-tree.md) holds the rows. Related: [[model-effort-tree]], [[dev-agents-sonnet]].

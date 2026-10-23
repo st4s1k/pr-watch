@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 21bee1ae-0c72-4649-8d6e-f8f12cadcf70
-  modified: 2026-10-13T22:36:36.896Z
+  modified: 2026-10-23T21:21:48.664Z
 ---
 
 Before building a visual change (theme palette, picture layout, UI look), render one or more quick mockups (CSS overrides on a scratch copy, shot with headless Chrome) and `open` them on the user's screen; build only after they pick.
@@ -22,6 +22,11 @@ docs for finished parts.
 **mock.py loads the dashboard's real CSS:** prefix a mockup's own classes (sp-, mk-…); a plain `.row` took the
 dashboard's raised-box style and the maintainer asked "did it render correctly?" (2026-10-08). Draw on the real
 card's look (their phone screenshots), not a made-up card; check the PNG's bottom is not cut (--height).
+
+**Every mockup brief says "run the ux-check skill first" (2026-10-24):** two Sonnet mockup agents skipped it and
+drew chat bubbles whose time line sat as close to the next bubble as to its own (Proximity; ux-check's 2.0 ratio
+would have caught it). The maintainer answered with https://lawsofux.com/, which ux-check's references/laws.md
+already cites law by law.
 
 **Check the shot before showing it (2026-10-14):** the maintainer asked "have you seen the mockup?" when legend marks
 were misaligned (▕ sits at a cell's right edge, ┆ in its middle). Before `open`, look at every column of marks and

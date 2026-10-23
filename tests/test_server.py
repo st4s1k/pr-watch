@@ -1435,8 +1435,8 @@ class BrokenConfig(unittest.TestCase):
         code, answer = api.call("/api/config/rollback", {"mark": said["mark"]})
         self.assertEqual((code, answer["ok"]), (200, True), answer)
         self.assertEqual(json.loads(box.read("config.json"))["repos"], self.good["repos"])
-        self.assertIn('"repos",', box.read("config.json.broken"), "the hand edit is kept apart")
-        self.assertEqual(json.loads(box.read("config.json.bak"))["repos"], self.good["repos"],
+        self.assertIn('"repos",', open(box.config + ".broken").read(), "the hand edit is kept apart")
+        self.assertEqual(json.load(open(box.config + ".bak"))["repos"], self.good["repos"],
                          "the backup stays the last good version: a second Undo never brings the typo back")
         self.assertTrue(box.wait_for(lambda: api.call("/api/status")[1].get("configProblem", "?") is None),
                         "it reads again (no check ran yet: no cards to wait for)")

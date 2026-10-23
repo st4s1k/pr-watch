@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Closed a failing test of the errors plugin's hook points
+
+- **Fixed** Nothing changes for you, only a test. `test_it_hooks_errors_check_routes_and_settings` failed on v1.235.2 because its list of hook points was out of date. Later commits updated the list, and it passes now.
+
 ### The architecture check can no longer be raised
 
 - **Changed** Nothing changes for you, only the tests. `tests/test_architecture.py` no longer has `--raise`, so no

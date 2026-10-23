@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import {
   closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
-import { loadavg, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
@@ -114,8 +114,6 @@ export function buildWorld(f) {
     },
     groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, added),
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
-    load: () => loadavg()[0],                        // the tests runner's load guard (loadwait.ts)
-    loadLimit: () => Number(tool('settings', 'testfix', '--load').out) || 20,
     // the inbox, in the queue's own folder
     queueTree: (commit) => {                         // the tree is the runner's own: nothing in it is kept
       const steps = [['worktree', 'add', '-q', '--detach', lane.queue, commit], ['checkout', '-q', '-f', '--detach', commit],

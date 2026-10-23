@@ -23,7 +23,8 @@ function testsAgain(w: ControlWorld) {
 
 // run-queue.sh restart: the watchdog at once (it never waits for a lane: one may be stuck); each runner that runs gets
 // its mark and its STOP file; the wait for them runs in its own tmux session, pr-watch-restart (the caller never
-// waits). One you stopped after its item (its STOP file there, no mark of an earlier restart) gets no mark: it ends
+// waits), started again when an earlier restart's wait still runs: that one runs the earlier files (2026-10-22: the
+// wait of 11:49 knew no tests runner, so the restart of 12:33 lost it at 12:56); the new one reads every mark. One you stopped after its item (its STOP file there, no mark of an earlier restart) gets no mark: it ends
 // and stays stopped (2026-10-09: two runners stopped for the night started again at every tools ship; the
 // maintainer: "they should've been, I wanted only build to work"). Nothing while stopped by the dev board's Stop
 export function restart(w: ControlWorld) {
@@ -40,7 +41,8 @@ export function restart(w: ControlWorld) {
   }
   if (again.length) {
     w.touch('.restarting')
-    if (!w.has(RESTART)) w.start(RESTART, `LANE= ${w.t}/run-queue.sh restart-wait`)
+    if (w.has(RESTART)) w.kill(RESTART)
+    w.start(RESTART, `LANE= ${w.t}/run-queue.sh restart-wait`)
   }
   const names = (rs: typeof RUNNERS) => rs.map((r) => r.name).join(' ')
   w.print([again.length ? `restarts after its item: ${names(again)}` : '',

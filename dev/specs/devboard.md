@@ -461,9 +461,8 @@ card, **Tests in flight**, over its queue, **Tests** (`hooks/lanes-tests.ts`; th
 stage keys `test-`). It is the bug runner's card in every way but its words: its state beside the title ("waiting for a
 test", "building", "stops after this test"), "No test queued. It looks at main every 5 min." with nothing to do,
 "No failing tests queued." in its queue, its own [ Pause ], [ Session ] and [ Watch ] (a Watch card, "WATCH · TESTS
-RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). While the Mac is
-busy it says "Waiting: load 31 · starts under 20" (the runner's last line, "waiting: load 31", and the limit from
-`settings.testfix.load`, default 20). Its queue is read from `dev/tests-work.md` (main's, its build folder's, the items
+RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). The Mac's load never
+holds it (the maintainer, 2026-10-22). Its queue is read from `dev/tests-work.md` (main's, its build folder's, the items
 waiting in `inbox/tests/`), its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
 `pr-watch-testfix`, `STOP-testfix`, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.

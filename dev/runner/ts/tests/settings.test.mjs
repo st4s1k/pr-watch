@@ -1,6 +1,6 @@
 // The runners' session settings as the settings tool says them (runner/ts/settingsline.ts): the stage and the size
 // pick the line, "by size" resolved to medium for an S item and high for a larger one, "default" said only to a caller
-// that passes none, a lane from before the split read in the new shape; --cloud and testfix --load alone. The read of
+// that passes none, a lane from before the split read in the new shape; --cloud alone. The read of
 // each part: devboard/tests/reader-settings.test.ts. Made-up file contents only. Run by node's own test runner
 // (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -39,10 +39,3 @@ test("the cloud setting is each runner's own and off unless set on", () => {
   assert.deepEqual(['tools', 'bugs', ''].map((lane) => settingsLine([lane, '--cloud'], on)), ['on', 'off', 'off'])
 })
 
-test("the tests runner's load limit: 20 by default, the saved number when set, 20 for junk", () => {
-  assert.equal(settingsLine(['testfix', '--load'], undefined), '20')
-  for (const [saved, shown] of [[31, '31'], [0, '20'], [500, '20'], ['high', '20'], [true, '20'], [200, '200']]) {
-    assert.equal(settingsLine(['testfix', '--load'], { testfix: { load: saved } }), shown, String(saved))
-  }
-  assert.equal(settingsLine(['testfix', '--stage', 'build', '--size', 'S'], { testfix: { load: 31 } }), 'sonnet medium off')
-})

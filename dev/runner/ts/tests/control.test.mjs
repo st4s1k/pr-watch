@@ -223,6 +223,15 @@ test('a second restart keeps the runners the first one marked: their STOP files 
   assert.deepEqual(w.printed.at(-1), 'restarts after its item: pr-watch-bugs pr-watch-tools-runner')
 })
 
+test('a restart while an earlier restart still waits starts the wait again, on the new files', () => {
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-queue', 'pr-watch-restart', 'pr-watch-testfix'],
+    files: { '.restart-pr-watch-queue': '', STOP: '', '.restarting': '' } })   // 2026-10-22: the wait of 11:49 knew no
+  restart(w)                                        // tests runner, so at 12:56 it dropped its mark and never started it
+  assert.deepEqual(w.killed, ['pr-watch-restart'])
+  assert.deepEqual(w.started, ['pr-watch-restart LANE= /t/run-queue.sh restart-wait'])
+  assert.deepEqual(marks(w), ['.restart-pr-watch-queue', '.restart-pr-watch-testfix', '.restarting', 'STOP', 'STOP-testfix'])
+})
+
 test('stop-bugs while a restart waits: the bug runner loses its mark and stays stopped', () => {
   const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-bugs', 'pr-watch-tools-runner'] })
   restart(w)

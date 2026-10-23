@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, parts, plan, prstand, situation,  # noqa: E402
+from tickets import (automode, buildwait, card, delivery, dialog as dialogs, drafts, parts, plan, prstand, situation,  # noqa: E402
                      questions, starts, storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
@@ -155,7 +155,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
           dialog: Callable[[dict], dict | None] = lambda record: None,
           builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None,
           live: Callable[[str, dict], dict | None] = lambda state_dir, record: None,
-          wait: Callable[[dict], str | None] = lambda pr: None) -> dict:
+          wait: Callable[[dict], str | None] = lambda pr: None, full: bool = False) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); a session that runs hands over to My PRs (handed()); found:
     who.facts() (your PR of the key); prompted(record): True while a prompt in its session's window waits for you
@@ -164,11 +164,12 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
     plan (buildwait.taken()), so a ready one says it waits, as of `now`; live(state_dir, record): the {text, title}
     line of a session that runs, under the row (start.Acts' live; bin/sessionlive.py); wait(pr): what an open PR of a
     story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too
-    (storywork.said())."""
+    (storywork.said()). full: the Fully automatic switch, the choice of each record with none of its own."""
     shown = {}
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
             continue
+        record = automode.resolved(record, full)
         if record.get("state") == "started":
             record = with_waits(state_dir, record, prompted, dialog)
         said = storywork.said(state_dir, story, record)

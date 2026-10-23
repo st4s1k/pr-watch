@@ -6,7 +6,7 @@ question it asks, with your answer box, while its session runs; or the one you a
 next step; for a story built as itself, each under its ticket's key, the story's and its subtasks' (storywork.py).
 In its window: Claude Code's own question dialog open there, its question and each choice a button (dialog.py). Steps:
 Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Flow:
-the Fully automatic switch Start's dialog set, with what off means (automode.py, autoswitch.py). Repo:
+the Fully automatic switch (its own, else the one on My tickets), with what it means (automode.py, autoswitch.py). Repo:
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
 what its buttons may do: Open terminal and Stop while its session runs. Word: the card's one right-hand word on My PRs
 ("Waits for you" while a message is yours, "PR Watch works" only while its session works now; none when nobody's
@@ -29,7 +29,7 @@ WORKS = ("starting", "answered", "planning", "building", "finishing")   # situat
 NOW_WORD = {YOURS: "yours", ITS: "working"}              # under the current step
 KEPT = " Its branch, worktree and plan stay."
 NO_PLAN, NO_CRITERIA = "No plan yet.", "Its plan lists no criterion yet."
-PRS_LINE = "From the dialog at Start. Off: its PRs wait for you in My PRs."   # under the Fully automatic switch
+PRS_LINE = "Follows the switch at the top of My tickets until you set it here."   # under the Fully automatic switch
 
 
 def why(record: dict, none: str) -> str:

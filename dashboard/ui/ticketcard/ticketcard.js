@@ -98,7 +98,7 @@ const ticketCard = (() => {
   const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name,
     state: n < at ? "done" : n === at ? tone : ""}));
   const card = more => Object.assign({questions: [], dialog: null, untested: "", prs: {full: false,
-    line: "From the dialog at Start. Off: its PRs wait for you in My PRs."}, repo: {name: "payments", why: "from the parent's PRs",
+    line: "Follows the switch at the top of My tickets until you set it here."}, repo: {name: "payments", why: "from the parent's PRs",
     needs: ""}, criteria: [], empty: "", term: true, stop: true}, more);
   const criteria = (...statuses) => ["A voided market settles its bets at stake", "A cancelled event voids its markets",
     "Settled bets are never settled twice", "A void shows in the bet's history"].slice(0, statuses.length)
@@ -114,7 +114,7 @@ const ticketCard = (() => {
     held: card({tone: "you", steps: steps(1, "you"), questions: [{key: "API-191", text: "Which market states count as void?",
         answer: "Your answer: Both, Voided and Cancelled · approve it in its session"}], criteria: criteria("", "", "")}),
     building: card({tone: "run", steps: steps(3, "run"),
-      prs: {full: true, line: "From the dialog at Start. Off: its PRs wait for you in My PRs."},
+      prs: {full: true, line: "Follows the switch at the top of My tickets until you set it here."},
       repo: {name: "payments", why: "from the parent's PRs", needs: ""},
       parts: [{repo: "platform", state: "started", why: ""}],
       criteria: criteria("done", "done", "done", "test written")}),

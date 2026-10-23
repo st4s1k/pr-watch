@@ -196,7 +196,7 @@ class TheAppsHost(unittest.TestCase):
             "errors": {"still_failing_minutes": 30}, "auto_merge": {"on": False, "method": "squash"},
             "usage": {"read": False, "week": None, "window": None, "stop_week": None, "stop_window": None,
                       "resume": False, "gap": None},
-            "tickets": {"auto_plan": False, "auto_build": False, "at_once": 1,
+            "tickets": {"auto_plan": False, "auto_build": False, "auto_full": False, "at_once": 1,
                         "testing_statuses": "", "ask_reviewers": True, "finish_in_jira": True,
                         "jira_moves": {"start": {"status": "In Progress", "how": "auto"},
                                        "pr": {"status": "Pending", "how": "auto"},

@@ -55,18 +55,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **My tickets: a sprint heading has room under it.** *(S · polish)*
-   The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it). Was "…, and Map › sits right after On My PRs ›": its Map part moved into "My PRs and My tickets jump to each other with a button" (DECISIONS, 2026-10-23), which places the buttons anew.
-   Where: My tickets, a sprint heading over an opened row.
-   Cause: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.
-   Fix, tokens only: mytickets.css `.band.tickets > .tgroup:not(.fold) { padding-bottom: var(--space-s) }` (8 px, the surface's own side inset; scoped: My PRs' groups share .tgroup).
-   Check it on the running app in Dark and GitHub Light; no page test (page tests parked).
-   Docs: none; my-tickets.png needs no new shot (its sample has no heading over an opened row).
-   Confirmed: the maintainer, 2026-10-23, "ok" to the before/after picture.
-   Queued: 2026-10-23 16:49
-
-
-2. **The state map's button is called "Stages" everywhere, a small button on My tickets and on My PRs cards.** *(S · polish)*
+1. **The state map's button is called "Stages" everywhere, a small button on My tickets and on My PRs cards.** *(S · polish)*
    The maintainer, 2026-10-23: the map is "not only steps its a whole state diagram"; "how about simply Stage, instead of Map, like "what stage is this PR"", then "or stages"; "ok" to Stages. DECISIONS: "The state map's button is called Stages".
    Where:
    - My tickets: the "Steps" button the item "My PRs and My tickets jump to each other with a button" put in the row's slot (build ecbd30ad; build after it ships) says "Stages", in the ⋯ menu at phone width too.
@@ -80,7 +69,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 20:00
 
-3. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
+2. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
    The maintainer, 2026-10-23, v1.251.5 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/175.png and 176.png): "why do we have that" (the ⋯ "Start in my session" on API-4664, delivered), "but isn't that ticket done", "it seems like the only session control in my tickets, all the other controls are in My PRs", "show me", "comparison"; then "you're the boss" while away. Picture: dev/mockups/tab-jumps/mytickets-cleanup.png (shots of the live page; 1-3 and a-c marked). DECISIONS: "My tickets starts the work, My PRs runs it".
    1. A running ticket's opened card on My tickets (dashboard/ui/ticketcard/ticketcard.js:48-57, the one line) loses the Fully automatic switch, Open terminal and Stop: its My PRs card has Auto-fix and Auto-push, and Open terminal and Stop (in its ⋯ for a one-PR card). The card keeps Comments. Start, Resume, Build it and Start in my session stay on My tickets (they start work on a ticket with no My PRs card).
    2. The row's slot (.tkact, dashboard/ui/mytickets/mytickets.js:134) has fixed columns: My PRs, then Stages (or Steps until "The state map's button is called Stages" ships), then ⋯, each always in the same place; a row without one keeps its column empty, so API-4664's Stages lines up with API-4822's.
@@ -93,7 +82,7 @@ the same rule (runner/groom.py).
    Confirmed: the dev session, 2026-10-23, under "you're the boss" (the maintainer away; picture sent to them).
    Queued: 2026-10-23 20:00
 
-4. **Stop in a card's ⋯ menu is red.** *(S · polish)*
+3. **Stop in a card's ⋯ menu is red.** *(S · polish)*
    The maintainer, 2026-10-23, on dev/mockups/tab-jumps/mytickets-cleanup.png panel 3 (API-4934's one-PR card on My PRs, its ⋯ open: Reopen terminal, Export, Waits for someone…, Open terminal, Stop, all blue): "lgtm except I wish stop would be red in the pop-up".
    Where: the ⋯ menu of a My PRs card that holds Stop (a one-PR ticket's card puts Open terminal and Stop there); Stop is drawn by dashboard/ui/groupcard/groupcard.js:27 stop(); in the card's bar it is muted and red only on hover (groupcard.css:48-49, "red only on hover").
    Fix, tokens only: in the ⋯ menu, Stop's words take var(--red) at rest; nothing else in the menu changes, and the bar's Stop stays as it is. Its confirm dialog stays.

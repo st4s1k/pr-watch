@@ -64,6 +64,7 @@
   .tkrow .mk { margin-top: 0; }
   .tkrow .tkown.pstate.dim .why { color: var(--muted); font-weight: 400; }
   .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: var(--size-body); }
+  .band.tickets > .tgroup:not(.fold) { padding-bottom: var(--space-s); }   /* room above an opened row's surface */
   .tgroup span { color: var(--muted); font-weight: 500; }
   .tgroup.fold { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; border: 0;
     border-top: 1px solid var(--line); border-radius: 0; margin-top: 6px; padding-top: 12px; padding-bottom: 10px; background: none; text-align: left;

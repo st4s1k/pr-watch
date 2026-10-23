@@ -14,7 +14,7 @@ const mineCard = (() => {
       ? [`<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`,
         anyOpen(r) && threadUi.sendAllButton(pr, LOCAL_PAGE)] : [];
     const session = sessionLine.buttons(pr);            // the last line: Auto-fix and Auto-push left; Review now right, the rest in ⋯
-    const ticket = c ? [t.local && c.term && groupCard.terminal(t.key, "linkbtn"), c.stop && groupCard.stop(t.key, "linkbtn")] : [];   // ui/groupcard/
+    const ticket = c ? [t.local && c.term && groupCard.terminal(t.key, "linkbtn"), c.stop && groupCard.stop(t.key, "linkbtn danger")] : [];   // ui/groupcard/
     const {key: chatKey, running: chatRuns} = t || story || {};
     const chat = chatKey ? groupCard.chat(chatKey, chatRuns) : "";   // ui/groupcard/
     const bar = open ? cardBar.html(key, {left: fix, main: chat + mineButton(pr, s, true) + session.main,

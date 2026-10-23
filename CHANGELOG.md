@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Stop in a card's ⋯ menu is red
+
+- **Changed** Stop in a card's ⋯ menu is now red. Before, it was blue like the other entries. The Stop in the card's bar stays as it was.
+
 ## v1.253.3 · 2026-10-23
 
 ### My tickets starts the work, My PRs runs it

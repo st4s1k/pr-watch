@@ -7,6 +7,7 @@
   .tgcard { margin: 6px var(--pad) 0; padding: 0 0 18px; font-size: var(--size-heading); font-weight: 400; color: var(--text); border-radius: 12px;
     background: color-mix(in srgb, var(--text) 4%, transparent); container-type: inline-size; }
   .tgcard::before { content: none !important; }
+  .band.mine > .tgcard:last-child { margin-bottom: var(--pad); }
   .tgcard .tghead { padding: 20px 22px 0; }
   .tgcard .tgtitle { font-size: var(--size-sheet); font-family: var(--font-title, inherit); }
   .tgcard .tglink { font-size: var(--size-heading); font-weight: 400; }

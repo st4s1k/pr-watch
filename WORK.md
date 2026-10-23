@@ -44,6 +44,18 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A review's comment verdict counts its replies in resolved threads and its triage note's open items**
+   A pass that left a reply in a resolved thread and an open item in its triage note still ends with "Reviewed: nothing to add.", because the verdict counts only the pass's open threads.
+   *(S · bug)*
+   Error record 799e9006019e (warning, reported by pr-watch-auth-252, v1.251.6): "auth PR 252: end-pass --verdict comment posted 'Reviewed: nothing to add.' though the pass posted a reply in a resolved thread (discussion_r15317) and its triage note lists one thing open; a thread reply is not counted as a comment".
+   Detail: "verdict posted at 306cd01: Reviewed: nothing to add. / triage note posted (4656)".
+   Link: https://github.….com/team-repo-team-repo/team-repo-auth/pull/252
+   Where to look:
+   - bin/watch-prs.py comment_verdict(): it passes `thread_marks(my_threads(...))["open"]` to reviewbody.verdict, so a reply in a resolved thread and the triage note's open items count as nothing.
+   - bin/core/reviewbody.py verdict(): "nothing to add" whenever that count is 0.
+   - Expected: the verdict counts what the pass left open, its replies in resolved threads and the triage note's open items included; "nothing to add" only when the pass posted nothing that asks for an answer.
+   Queued: 2026-10-23 20:07
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

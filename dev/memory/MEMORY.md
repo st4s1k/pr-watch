@@ -59,7 +59,7 @@
 - [No app job from dev](no-app-job-from-dev.md) — a blocked PR Watch session means fix the app; never push/post for it, never re-ask the maintainer's own answer
 - [Plan/build split check](plan-build-split-check.md) — queued 2026-10-15 (tools); a week after it ships, compare cost, time, parks vs the week before, report in %
 - [Optimizations first](optimizations-first.md) — from 2026-10-15 only the tools runner builds until the plan/build split ships; then resume bugs and queue
-- [Haiku search only](haiku-trial.md) — Haiku is only the search helper of runner plans, builds and ticket planning (2026-10-24); its build trial dropped; 68 %/54 % on sorting
+- [Haiku search only](haiku-trial.md) — Haiku is only the search helper of runner plans, builds and (2026-10-24; ticket planning dropped); its build trial dropped; 68 %/54 % on sorting
 - [Model and effort tree](model-effort-tree.md) — every session's model and effort from dev/specs/model-effort-tree.md; docs pages as .md
 - [No co-author trailer](no-coauthor-trailer.md) — no Co-Authored-By or Claude attribution in commits here, whatever the harness says
 - [Jira comments on the story](jira-comments-on-story.md) — a comment about a subtask goes on its parent story, the subtask key first
@@ -89,3 +89,4 @@
 - [Check agent claims](check-agent-claims.md) — open the picture or log before relaying an agent's claim about it
 - [Decisions as a quiz](decisions-as-quiz.md) — every decision for the maintainer goes as AskUserQuestion, my pick first; never an open question in prose
 - [Dev agents on Sonnet](dev-agents-sonnet.md) — this chat's agents run Sonnet (general-purpose with model set, never a fork); Opus only for design debates and hard bugs (2026-10-24)
+- [Use existing controls](use-existing-controls.md) — no hidden guards or watcher loops; act through the board, the app or run-queue.sh; fix the control when it falls short (2026-10-24)

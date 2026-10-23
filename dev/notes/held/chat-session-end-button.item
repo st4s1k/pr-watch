@@ -1,0 +1,12 @@
+**"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*
+The maintainer, 2026-10-24: "end chat should say End chat session to be more precise, and should be more than just a hyperlink I think". HELD: he has not seen dev/mockups/chat-session-end/chat-session-end.png yet; queue only after his yes.
+Where: dashboard/ui/chat/chat.js:88 (the head's `<button class="cht-link muted" ...>End chat</button>`), dashboard/ui/chat/chat.css (head rules, next to .cht-head).
+Fix:
+1. The words are "End chat session" (aria-label the same). Nothing else changes in what it does.
+2. It is the app's small button, the same as Stages: `<button class="small">`, base `button` rule (1 px --line border, --panel fill, --radius-m 10 px, weight 550) plus `padding: 2px 12px; font-size: var(--size-small)` (as `.tkact button.small`, `.s2act button.small`). No chevron, no colour: it opens nothing and is not dangerous enough for red. Hover is the base `button:hover` (--grey-bg).
+3. In the head, in this order at the right: the button, then the close mark in its 28 px button (item "Every close mark is one SVG X", built first; the × sits 6 px closer to the edge so its X lines up with the head's 20 px padding). Gap between them 12 px (the head's own).
+4. The New ticket chat shows the button too (no ×: the New ticket button hides it; on a phone its own × stays top right). A borrowed chat (the ticket's own session) still has none.
+Test: none (page tests parked); the maintainer checks it in the app, Ocean Breeze and Dark too.
+Docs: docs pages whose pictures show a chat head (re-shoot); grep docs for "End chat" (docs/using/my-prs/README.md:77 says "no End chat" for the ticket's chat: unchanged, the words follow).
+Overlap checked: WORK.md item 6 (every close mark one SVG X) edits the same head line; build this after it. Items 18, 22 are built. dev/inbox/bugs/71-new-ticket-chat-stays.item uses the same button ("End chat" in its text: read "End chat session" after this). The held item chat-x-hides-continues.item changes what the button does; this one only its look and words.
+Confirmed: waits for the maintainer's yes on the picture.

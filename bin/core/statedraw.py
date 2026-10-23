@@ -38,13 +38,15 @@ class Box:
 
 @dataclass(frozen=True)
 class Group:
-    """States drawn together in a dashed frame (x, y, w, h) with a name over it."""
+    """States drawn together in a dashed frame (x, y, w, h) with a name over it. `out` False: each member keeps its
+    own moves out of the group (only the moves into it, a start dot's included, are one arrow of the group)."""
     name: str
     x: float
     y: float
     w: float
     h: float
     members: tuple
+    out: bool = True
 
 
 @dataclass
@@ -155,16 +157,19 @@ def _label(points: list, words: str, sign: Optional[int], routed: bool) -> Optio
 
 def _arrows_between(table: Table, layout: Layout) -> list:
     """[(from, to, covers, words)]: the table's moves; those that all the states of a group make to one state, or take
-    from one, are one arrow from or to the group."""
+    from one (a group with `out`), are one arrow from or to the group; a move from no state into every member is the
+    group's one start."""
     moves = {(frm, to): words for frm, to, words in statemachine.moves(table)}
     done: set = set()
     found = []
     for group in layout.groups.values():
-        for other in statemachine.states(table):
+        for other in [None, *statemachine.states(table)]:
             if other in group.members:
                 continue
-            for pairs, ends in (([(m, other) for m in group.members], (group.name, other)),
-                                ([(other, m) for m in group.members], (other, group.name))):
+            ways = [([(other, m) for m in group.members], (other, group.name))]
+            if other is not None and group.out:
+                ways.append(([(m, other) for m in group.members], (group.name, other)))
+            for pairs, ends in ways:
                 if all(pair in moves and pair not in done for pair in pairs):
                     found.append((*ends, pairs, moves[pairs[0]]))
                     done.update(pairs)

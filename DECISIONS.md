@@ -4048,7 +4048,8 @@ shipped is in `CHANGELOG.md`.
   size, smaller only to fit. Why: the maintainer, 2026-10-23: "how about leaving left and right same gaps as below and
   above"; the mockups
   `dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
-  not hard set", "Map › on Quiet rows: yes".
+  not hard set", "Map › on Quiet rows: yes". The table is `bin/reviews/reviewstates.py` (`REVIEWED`), its history
+  `reviewfacts.py` and `reviewmap.py` (`GET /api/map/review`, `/api/map/review/diagram`); Now is always the card's band.
 - **"Where it is" lights the PR's own diagram, with no second drawing.** `statedraw.svg(style=False)` gives the
   picture without its own colours; `GET /api/map/diagram?part=pr` returns the PR's own part (`statelayout.VIEWS`, its
   own size, scaled to the pane, never cropped) with its class rules scoped under `.smap svg`

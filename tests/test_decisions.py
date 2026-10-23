@@ -36,6 +36,7 @@ import resolvedby  # noqa: E402
 from refs.refs import ago  # noqa: E402
 import repocards  # noqa: E402
 import server  # noqa: E402
+from reviews import reviewmap  # noqa: E402
 import setup  # noqa: E402
 from core import sidebyside  # noqa: E402
 from zone import local_zone  # noqa: E402
@@ -308,6 +309,14 @@ class ApproveAgain(unittest.TestCase):
                 self.assertEqual(cardread.review_facts(ME, 215, self.approved(*states))["myApproval"], counted)
         other = [dict(review(1, "APPROVED", "", login="lena"), commit_id=self.HEAD)]
         self.assertIsNone(cardread.review_facts(ME, 215, other)["myApproval"], "only yours")
+
+    def test_the_card_lists_when_others_approved_it(self):
+        """The review map's history: each teammate's approval, with its time; yours is the card's myApproval."""
+        reviews = [review(1, "APPROVED", "", login="lena", minutes_ago=30), review(2, "COMMENTED", "", login="lena"),
+                   review(3, "APPROVED", "", login=ME["me"], minutes_ago=20),
+                   review(4, "APPROVED", "", login="victor", minutes_ago=5)]
+        self.assertEqual(cardread.review_facts(ME, 215, reviews)["approvedTimes"], [stamp(30), stamp(5)])
+        self.assertEqual(cardread.review_facts(ME, 215, [])["approvedTimes"], [])
 
     def card(self, mark, level="full", **pr):
         with mock.patch.object(server.prwatch, "pr_settings", return_value=dict(self.SETTINGS, pass_level=level)):
@@ -835,6 +844,19 @@ class Turns(unittest.TestCase):
         self.assertEqual(server.reason_of(self.pr(queued=queued, changesRequested=True, changesBy=["lena"]), "queued"),
                          "Author must fix: changes requested by lena")
 
+    def test_the_review_maps_now_is_the_cards_band(self):
+        """The map's Now and the card's band come from the same facts: one card per open state."""
+        queued = {"why": "auto", "place": 1}
+        for state, card in (("Draft", self.pr(draft=True)), ("Queued", self.pr(queued=queued)),
+                            ("Your turn", self.pr(waitingForReview="new PR by x: t")),
+                            ("Reviewing now", self.pr(liveLock=True)),
+                            ("Ready for your approval", self.pr(readyAt=stamp(5), level="full")),
+                            ("Author's turn", self.pr()), ("Approved", self.pr(reviewDecision="APPROVED")),
+                            ("Reviewed, nothing open", self.pr(commentsClean=stamp(5))),
+                            ("Not reviewed", self.pr(level="none"))):
+            with self.subTest(state):
+                self.assertEqual(reviewmap.state_of(dict(card, turn=server.turn_of(card))), state)
+
     def test_a_comments_only_pass_with_nothing_open_is_quiet(self):
         clean = self.pr(commentsClean=stamp(5))
         self.assertEqual(server.turn_of(clean), "done")
@@ -1127,18 +1149,13 @@ class CardsFile(unittest.TestCase):
 
     def test_the_status_reads_only_events_log(self):
         folder = temp_folder(self)
-        saved = server.WATCH_DIR
         with open(os.path.join(folder, "events.log"), "w") as out:
             out.write("2026-09-25T13:05:31Z api PR 209 (291 lines): new replies or reviews from james · review: auto\n"
                       "2026-09-25T13:00:00Z web PR 81 (12 lines): new · review: notify only (first look)\n"
                       "2026-09-25T12:00:00Z web PR 77: an old line, no decision\n")
         with open(os.path.join(folder, "actions.log"), "w") as out:
             out.write(f"2026-09-25T14:10:49Z api PR 209: request changes: {HOLD}\n")
-        try:
-            server.WATCH_DIR = folder
-            lines = server.event_lines()
-        finally:
-            server.WATCH_DIR = saved
+        lines = server.reviews_api.event_lines(folder)
         self.assertEqual(lines, {("api", 209): [("2026-09-25T13:05:31Z", "new replies or reviews from james", "auto")],
                                  ("web", 81): [("2026-09-25T13:00:00Z", "new", "notify only (first look)")],
                                  ("web", 77): [("2026-09-25T12:00:00Z", "", "")]},

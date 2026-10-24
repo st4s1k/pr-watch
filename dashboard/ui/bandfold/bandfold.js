@@ -101,6 +101,9 @@ const bandFold = (() => {
     root.querySelectorAll("[data-oneline]").forEach(row => row.onclick = e => {
       if (!e.defaultPrevented && !e.target.closest("a, [data-map], .cbmore")) show(row.dataset.oneline, row.id, true, e, redraw);   // its number opens GitHub, its ⋯ its menu
     });
+    // the redraw keeps a node across card and line, and with it the handlers set on it: a line's head must not keep
+    // the folding one of its card, which would eat the click that opens it again
+    root.querySelectorAll(".band.lines > .onerow .grow").forEach(head => { head.onclick = null; });
     root.querySelectorAll(".band.lines > :not(.onerow) .grow > .caret").forEach(button => {
       const head = button.parentElement, card = head.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];
       if (repo) head.onclick = e => {

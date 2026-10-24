@@ -1730,7 +1730,8 @@ shipped is in `CHANGELOG.md`.
   beside the card, never in it. A Chat button in the bar, beside Review now, with a dot for messages you have not
   seen (the icon alone on a phone, "Chat" on hover). "Ask ›" on a row you read (a criterion, a finding, a comment, a
   row of yours or a session's) opens it with that row quoted in your draft, the quote removable; in the opened Review
-  it always shows, muted, blue on hover or focus. From 820 px up the chat takes the side column's place (Review
+  it always shows, muted, blue on hover or focus. (2026-10-24: its own hover or keyboard focus, never the row's: the maintainer, "why does ask
+  get highlighted on hover from so far away, not when right above it", picked "Only on Ask itself".) From 820 px up the chat takes the side column's place (Review
   queue, Repos and Recent hide while it is open) and the card keeps its width; narrower, a bottom sheet with the row
   you asked about above it. The "Chat, plan and settled" fold is gone: Settled is the opened Review's last fold,
   "Settled · N"; the plan leaves the PR card ("What it did ›" and the ticket card show it). Why: the maintainer

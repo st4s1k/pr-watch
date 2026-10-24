@@ -121,7 +121,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, family, sprints, points, triedAt}`,
   `reading` while a read runs (a later check takes it over after 2 min: its process died), and while the last try
   failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
-  it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,
+  it had; the tab greys them, "Jira did not answer 14:46" in amber by its title. A row: `{key, title, url, status, category, type,
   subtask, priority, parent, points, sprint, blockedBy, components}`, in Jira's rank: your tickets, and those you had
   that are in a testing status now (`testing.jql()`). `family`: the stories of your open subtasks and the subtasks of
   those and of your open tickets, not yours, with `assignee`, whose each one is: a search per 100 tickets, `key in (…)

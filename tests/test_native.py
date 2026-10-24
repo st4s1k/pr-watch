@@ -273,7 +273,7 @@ class App(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertRegex(self.swift, re.escape(f'item("{title}", ') + r"[^\n]*" + re.escape(key))
         self.assertIn('submenu("PR", ', self.swift)
-        self.assertIn('preset.seconds == 0 ? "Manual" : "Every \\(preset.text)"', self.swift)
+        self.assertIn('preset.seconds == 0 ? "Manual" : "\\(preset.text) between checks"', self.swift)
         self.assertNotIn("web.reload()", self.swift, "no Reload: the page reconnects by itself")
 
     def test_the_window_comes_up_painted_in_the_theme(self):

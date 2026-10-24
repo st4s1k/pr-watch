@@ -74,9 +74,9 @@ const scrollHold = (() => {
 
   function reloadWhenStill(ok, hold) {                  // ok(): nothing is open that a reload would lose; hold: what to keep
     if (checking) return;
-    checking = setInterval(() => {
+    checking = whileShown(() => {
       if (Date.now() - lastMove < settings.stillMs || !ok()) return;
-      clearInterval(checking);
+      checking();
       try {
         sessionStorage.setItem(VIEW, JSON.stringify({at: Date.now(), y: scrollY, anchor: seen()[0] || null, open: openFolds(), keep: hold}));
       } catch (e) { /* storage off: the reload lands at the top */ }

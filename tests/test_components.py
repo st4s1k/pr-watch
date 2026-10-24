@@ -142,6 +142,21 @@ class Components(ReadOnly):
         self.assertTrue(any(problem.startswith("rules · the mockup's rules: cut: rr-src") for problem in page.js(PROBLEMS)),
                         "the check sees a cut, its moves off: a note that never wraps, in 40 px")
 
+    def test_update_shows_only_when_it_can_help(self):
+        page = self.page("/gallery?only=updatejobs", "document.querySelectorAll('.gstate').length > 0")
+        shows = lambda update: page.js(f"updateJobs.buttonShows({json.dumps(update)})")
+        behind = {"behind": 1}
+        self.assertTrue(shows(behind), "auto-update off: as today")
+        self.assertFalse(shows({"behind": 0}), "nothing new")
+        self.assertFalse(shows({**behind, "installing": {"version": "v1.2.0"}}), "an update installs now")
+        self.assertFalse(shows({**behind, "autoUpdate": True}), "it installs by itself")
+        self.assertTrue(shows({**behind, "autoUpdate": True, "autoWait": {"jobs": ["api #1"]}}), "waits on a job")
+        self.assertTrue(shows({**behind, "autoUpdate": True, "dirty": ["bin/x.py"]}), "local changes block it")
+        self.assertTrue(shows({**behind, "autoUpdate": True, "ahead": 2}), "a diverged copy blocks it")
+        self.assertTrue(shows({**behind, "autoUpdate": True, "autoResult": {"ok": False}}), "its last try failed")
+        self.assertFalse(shows({**behind, "autoUpdate": True, "autoResult": {"ok": True}}), "its last try worked")
+        self.assertFalse(shows({**behind, "autoUpdate": True, "installing": {"version": "v1.2.0"}, "ahead": 2}), "installing wins")
+
     def test_the_gallery_shows_one_component_and_only_on_the_mac(self):
         page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate').length > 0")
         self.assertEqual(page.js("[...document.querySelectorAll('#gallery section')].map(s => s.dataset.part)"), ["repos"])

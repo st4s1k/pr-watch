@@ -50,10 +50,15 @@ const updateJobs = (() => {
       : `Not installed by itself: ${w.why} · next try ${when(w.next)}`;
   }
 
+  // Whether the header shows Update: not while an update installs; with auto-update on, only when it cannot install
+  // by itself (it waits on a job, local changes or a diverged copy block it, or its last try failed)
+  const buttonShows = u => u.behind > 0 && !u.installing && (!u.autoUpdate || !!u.autoWait
+    || !!(u.dirty && u.dirty.length) || u.ahead > 0 || !!(u.autoResult && !u.autoResult.ok));
+
   const asked = (running, changes = ["review machinery (bin/, skills/)", "app"]) => ({release: "v1.57.0", from: "v1.56.1", changes, running});
   return Object.assign(part("updatejobs", {draw, frame: "panel ujobs-frame", states: {
     "one review": asked(["api #212 · step 4/6 Find"]),
     "two jobs": asked(["api #212 · step 4/6 Find", "web #77 · private review"], ["review machinery (bin/, skills/)"]),
     "by hand": asked(["by hand · review run by hand"]),
-  }}), {choose, waitLine, nothingRuns});
+  }}), {choose, waitLine, nothingRuns, buttonShows});
 })();

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Update button hides while an update installs
+
+- **Fixed** The header no longer shows **Update** while an update installs. The version's tooltip says
+  "installing <version> now" instead, so a click can no longer meet "an update is already running".
+- **Fixed** With auto-update on, **Update** shows only when the update cannot install by itself. That is when a
+  running review holds it, local changes or a diverged copy block it, or its last try failed.
+
 ## v1.256.6 · 2026-10-24
 
 ### Opened subtasks on My tickets stand apart

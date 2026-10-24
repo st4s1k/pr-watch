@@ -8,7 +8,7 @@ gives up after a limit: it cannot hang.
 It also waits while the 1-minute load is above twice the cores ("the Mac is busy: load 151").
 Prints "no build running" and exits 0 when none runs and the load is low; after the limit (default 540 s) prints which build still runs
 and exits 1. While it waits it leaves a mark (bin/guard/macwait.py: pr-watch-ctl.sh mac-waits), so PR Watch's own test runs hold.
-While it waits it says, one line each time what holds the Mac changes ("waits for: 4242 java …"), so a call moved to
+While it waits it says, one line each time what holds the Mac changes ("waits for: 4242 <its command> …"), so a call moved to
 the background still shows it. Run it with a timeout of 600000 ms (a Bash call's most): it gives up before, run it again
 while it still names a build.
 """

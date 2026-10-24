@@ -270,7 +270,7 @@ class Hands:
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                *command, *who, *flags,
                                *(["--append-system-prompt-file", system] if system else []),
-                               *launchsettings.args(config["state_dir"], settings, rules),
+                               *launchsettings.args(config["state_dir"], settings, rules, where),
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
             firstprompt.drop(config, session)

@@ -128,7 +128,8 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
         "--permission-mode", "dontAsk", *flags,
         *launchsettings.args(config["state_dir"], calls.hook_settings(here),
-                             hookrewrites.twinned(["--allowedTools", *allowed, *never], pane_path(top, claude))),
+                             hookrewrites.twinned(["--allowedTools", *allowed, *never], pane_path(top, claude)),
+                             where),
         ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for the turn (turn.last_screen())
     if done.returncode != 0:

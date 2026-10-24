@@ -4238,14 +4238,15 @@ shipped is in `CHANGELOG.md`.
   and the status line leaves the row: both are in the side column (The tab row is split…), Comments · N open at its
   end, the opened ticket's own, newest last.
   Then (2026-10-25) nothing opens that has nothing in it: subtasks never open; a click on a subtask picks it for the
-  side column (its 2 px blue line), its row two lines (key ↗, title, status; then its session's sentence, else its
-  owner words), a Jira move asked of you as Move · Not now right after the ask on that line, a gap between; "My PRs"
+  side column (a blue tint on its row, 8 %, no side line), its row two lines (key ↗, title, status; then its session's sentence, else its
+  owner words), a Jira move asked of you as Move · Not now right after the ask on that line, a gap between (14 px); "My PRs"
   and "Stages" sit beside the key at the side column's top. A ticket row opens its card only when the card holds
   something (subtasks, or PR Watch's session working it before handover); otherwise it has no chevron (its column
   kept, so keys line up) and a click picks it. One hover look, the 5 % wash, one 8 px gap. Why: the maintainer, "API-4815
   is hovered, this is strange", "hard to distinguish expanded and hovered", "do we need expandable subtasks? what could
   be their content?", "and if a ticket has no subtasks, does it need to be expandable?", picked "No expand" on
-  dev/mockups/subtask-rows/noexpand-springnight.png, then "buttons should be next to the ask with a space between".
+  dev/mockups/subtask-rows/noexpand-springnight.png, then "buttons should be next to the ask with a space between",
+  "I dont like the selected line on the side, how about a tint", "stronger tint" (noexpand2-springnight.png at 6 %).
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds land on main one
   by one, and each Queue or Bugs item is released right after its push. Tests never decide a release: no suite runs
   before a cut; the tests job tests each release beside the builds and queues what fails as test bugs. A tests-runner
@@ -4449,7 +4450,7 @@ shipped is in `CHANGELOG.md`.
   points, parent), the description, then its comments, newest last (labels and attachments stay out). Opening a row (the
   fold's one toggle: chevron or title bar) shows it, a subtask too; (2026-10-25: a subtask, or a ticket with nothing to
   open, is chosen by a click instead, My tickets: one click opens one card…, Then 2026-10-25) closing leaves the column; the chosen row has a
-  2 px blue line. Nothing opened: the hint "Choose a ticket to see it here." The New ticket chat takes the column; its
+  2 px blue line (2026-10-25: a blue tint instead, 8 %, no line; My tickets: one click opens one card…, Then 2026-10-25). Nothing opened: the hint "Choose a ticket to see it here." The New ticket chat takes the column; its
   × or End chat session returns the ticket. The card loses its Comments fold and the row its status · points · priority
   line; the column sticks and fits the window like the side chat. Picture: dev/mockups/mytickets-side/mytickets-side.png.
   Why: the maintainer, "this layout looks

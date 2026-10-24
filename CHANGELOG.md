@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "Ask ›" turns blue only under the pointer
+
+- **Fixed** "Ask ›" on a criterion or a not-ready row turns blue only when the pointer is on it or it has keyboard
+  focus. Before, it turned blue when the pointer was anywhere on its row, and after a click on a file link in the row.
+
 ## v1.257.5 · 2026-10-25
 
 ### My PRs' rows put their state under the title again in a narrow window

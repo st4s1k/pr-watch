@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: Others' PRs are rows like GitHub's: the title, then one grey line under it; the bands where you wait show a line per PR at any length.
-Next bug: "Ask ›" turns blue only under the pointer or on its own keyboard focus
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -46,19 +46,7 @@ Next bug: "Ask ›" turns blue only under the pointer or on its own keyboard foc
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
-   The maintainer, 2026-10-24, with a screenshot of an opened Review's criteria (the pointer on row 2's test name, far left of Ask; rows 2 and 3's Ask blue): "why does ask get highlighted on hover from so far away, not when right above it". Picked "Only on Ask itself". DECISIONS ("…in the opened Review it always shows, muted, blue on hover or focus"): Then 2026-10-24, the hover and focus are Ask's own.
-   Cause: ui/askrow/askrow.css `.acrow:is(:hover, :focus-within) .askrow { color: var(--blue) }`: any point of the criterion row lights it, and a clicked file link in the row (focus-within) keeps it blue; the same for Not ready's rows (`.rfold .morow:hover … .askrow { visibility: visible; color: var(--blue) }`).
-   Fix:
-   - Criteria rows: `.askrow:hover, .askrow:focus-visible { color: var(--blue) }`; the .acrow :hover / :focus-within rule goes. Muted otherwise, as today.
-   - Not ready rows: Ask still appears on the row's hover, focus-within and when the row is opened (visibility, as today), muted; blue only on itself.
-   - An asked row's blue edge (.asked) stays.
-   Tests first, seen failing: in the component tests' way: hovering a criterion's test name leaves its Ask muted; hovering Ask turns it blue; after a click on the row's file link, Ask stays muted.
-   Docs: none.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 23:22
-
-2. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
+1. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
    The maintainer, 2026-10-24: "I often get asked to allow node to access data from other apps and I allow, but what if I'm not at the machine, will something be stuck?"; picked "Queue a tools item"; the app half split off here (a tools build changes dev/ only; the tools item "Runner builds start without the SonarQube server" keeps the runners).
    Cause (tccd's log, 21:20 to 23:00: 20 prompts): every Claude Code session starts the user-wide servers in ~/.claude.json and enabled plugins; here the SonarQube one (`sonar run mcp` → `docker run --pull=always …`), whose pull calls Docker Desktop's credential helper, so macOS asks for node each time ("Allow" is not kept for it). Nobody there: the server never starts, the session goes on without it, dialogs and waiting docker processes pile up.
    Where: bin/ where PR Watch starts its sessions (bin/core/: the ticket, fix and review sessions' `claude` command); bin/core/messenger.py already passes --strict-mcp-config.

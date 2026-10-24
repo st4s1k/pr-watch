@@ -1,6 +1,7 @@
 // What the two runners that wait for an item say on their In flight card (the bug runner's and the tests runner's): its
 // state in words beside the title, why it stopped and how to start it again, the usage gate's pause, what it waits for.
 // Pure, no $.
+import { finished } from './finished.ts'
 import type { BoardData, Bugs, Tone } from './model.ts'
 import type { LaneState, Said } from './lanes.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
@@ -29,12 +30,13 @@ export function readWaiter(d: BoardData, b: Bugs | null | undefined, lane: Pause
   const r = b.runner
   const s = r.stopped || {}
   const stopped = r.state === 'stopped'
+  const done = stopped && finished(r.stopped)                      // its queue ran out: no fault
   const held = heldByYou(d, lane) && !stopped && r.state !== 'off'
   const gate = r.state === 'paused' && r.paused && !held ? r.paused : null          // said as on the other cards
-  const { word, tone } = held ? { word: 'paused', tone: 'warning' as Tone } : gate ? { word: '', tone: undefined } : bugState(r.state, noun)
+  const { word, tone } = held ? { word: 'paused', tone: 'warning' as Tone } : done ? { word: 'done', tone: undefined } : gate ? { word: '', tone: undefined } : bugState(r.state, noun)
   const say = (key: string, name: string, segs: Seg[]): Said => ({ key, segs: [{ t: pad(name, 6), c: 'inactive' }, ...segs] })
   const notes = [
-    ...(stopped && s.why ? [say('why', 'why', [{ t: s.why, c: 'error' }])] : []),
+    ...(stopped && s.why ? [say('why', 'why', [{ t: s.why, c: done ? 'inactive' : 'error' }])] : []),
     ...(stopped && s.item ? [say('on', 'on', [{ t: s.item }])] : []),
     ...(stopped && s.said ? [say('said', 'said', [{ t: s.said, d: true }])] : []),
     ...(stopped || r.state === 'off' ? [{ key: 'start', segs: startWith(stopped ? 'Start it again' : 'Start it') }] : []),

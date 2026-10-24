@@ -3068,6 +3068,11 @@ shipped is in `CHANGELOG.md`.
   shared style, today's 226 raw values on an allow-list that only shrinks. Why: the maintainer, after a night of hover,
   corner and button mismatches between lists: "how can we achieve consistency robustly with a shared source of truth?",
   picked "Queue it".
+  Then (2026-10-25) every button is one shared component, ui/button/: its variants (plain, primary, danger, link) and
+  sizes (small, normal) are set there from tokens; a part only picks a variant and a size, a new look is a new variant
+  there, and the same test refuses button styling anywhere else. Primary is its fill only: no outline, no glow, the
+  fill stopping 1 px inside so it reads the same size as an outlined button. Why: the maintainer, after Move's outline
+  went through five drawings: "make sure that button is a common shared component with different styles configurable".
 - **Every row of a list is shown, never "and N more".** A fold or a scroll holds the length, in mockups, specs, the
   dashboard and the GitHub lock comment. A cut only where a hard limit forces it (GitHub's comment size), and the list
   says so.

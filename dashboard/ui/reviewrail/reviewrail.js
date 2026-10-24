@@ -21,7 +21,7 @@ const reviewRail = (() => {
     const now = (stages || []).find(s => s.state === "now");
     const big = (lock.detail || "").split(" · ").pop() || (now ? now.words : "");
     const words = esc(upper(big));                      // the sweep (reviewrail.css) holds a second copy in an attribute
-    return (big ? `<div class="bigstep">${words}<span class="sweep" data-words="${words}" aria-hidden="true"></span></div>` : "")
+    return (big ? `<div class="bigstep"><span class="words">${words}</span><span class="sweep" data-words="${words}" aria-hidden="true"></span></div>` : "")
       + (stages ? `<ol class="rail" aria-label="Review stages">${stages.map(s => stage(s, lock)).join("")}</ol>` : "")
       + (lock.waiting ? `<div class="waiting">${CLOCK}Waiting for: ${esc(lock.waiting)}</div>` : "");
   }

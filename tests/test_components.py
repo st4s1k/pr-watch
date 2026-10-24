@@ -522,6 +522,35 @@ class Components(ReadOnly):
                          "the window comes in at the left edge and goes out past the right, at one speed; the words move back")
         self.assertEqual(page.errors(), [])
 
+    def test_the_light_sweep_copy_shares_the_words_grid_cell(self):
+        """Bug: in the app's own view (WebKit) the light's copy sat about 4 px above and left of the words, because it was
+        placed by its own rules (absolute, inherited padding). Now the words and the light window share .bigstep's one
+        grid cell, the window not absolutely placed, so every engine lays the copy out as the words. The copy's box is
+        compared with the words' with the animation cancelled, on both surfaces."""
+        page = self.page("/gallery?only=repos", "typeof reviewRail === 'object'")
+        page.js("document.documentElement.dataset.motion = 'full'; 0")
+        seen = page.js("""(() => {
+          const line = reviewRail.html(null, {detail: 'review \u00b7 checking the description'});
+          return ['lockbox ok', 'minerail'].map(cls => {
+            const box = document.body.appendChild(document.createElement('div'));
+            box.className = cls; box.style.width = '300px'; box.innerHTML = line;
+            const big = box.querySelector('.bigstep'), sweep = box.querySelector('.sweep'), words = big.firstElementChild;
+            const grid = getComputedStyle(big), win = getComputedStyle(sweep);
+            sweep.getAnimations().forEach(a => a.cancel());
+            const w = words.getBoundingClientRect(), s = sweep.getBoundingClientRect();
+            return [cls, grid.display, win.position, win.gridRowStart + '/' + win.gridColumnStart,
+                    getComputedStyle(words).gridRowStart + '/' + getComputedStyle(words).gridColumnStart,
+                    win.paddingTop, Math.abs(s.left - w.left) < .5, Math.abs(s.top - w.top) < .5, words.tagName];
+          });
+        })()""")
+        for cls, display, position, window_cell, words_cell, padding, same_left, same_top, tag in seen:
+            with self.subTest(cls):
+                self.assertEqual(display, "grid")
+                self.assertNotEqual(position, "absolute", "the window is laid out in the grid, not placed on its own")
+                self.assertEqual((window_cell, words_cell, padding), ("1/1", "1/1", "0px"), "one cell, no inherited padding")
+                self.assertEqual((same_left, same_top, tag), (True, True, "SPAN"), "the copy's box is the words' box")
+        self.assertEqual(page.errors(), [])
+
     def test_a_redrawn_step_line_carries_on_its_sweep(self):
         """Review: a running review's card is drawn again at each step and tool call, and its new step line started the
         sweep from the left edge, mid-pass. Each sweep is set on the page's clock as it starts (ui/reviewrail/

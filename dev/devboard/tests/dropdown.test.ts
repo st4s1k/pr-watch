@@ -125,16 +125,16 @@ test('near the window\'s bottom the list opens upward; never past the board\'s r
   const laid = board(TWENTY, WIDTH)
   const f = place(laid, WIDTH, 'rows-queue')!
   const size = { rows: 5, width: 7 }
-  expect(listAt(laid, WIDTH, 'rows-queue', size, { offset: 0, rows: 55, pad: 1 })).toEqual({ top: f.top + 1, left: f.left, up: false })
+  expect(listAt(laid, WIDTH, 'rows-queue', size, { offset: 0, rows: f.top + 30, pad: 1 })).toEqual({ top: f.top + 1, left: f.left, up: false })
   expect(listAt(laid, WIDTH, 'rows-queue', size, { offset: 0, rows: f.top + 4, pad: 1 })).toEqual({ top: f.top - 5, left: f.left, up: true })
   expect(listAt(laid, WIDTH, 'rows-queue', size, { offset: f.top + 1, rows: 4, pad: 1 })?.up).toBe(false)   // its face the window's top
-  expect(listAt(laid, WIDTH, 'rows-queue', { rows: 5, width: 100 }, { offset: 0, rows: 55, pad: 1 })?.left).toBe(WIDTH - 100)
-  expect(listAt(laid, WIDTH, 'nothing', size, { offset: 0, rows: 55, pad: 1 })).toBe(null)
+  expect(listAt(laid, WIDTH, 'rows-queue', { rows: 5, width: 100 }, { offset: 0, rows: f.top + 30, pad: 1 })?.left).toBe(WIDTH - 100)
+  expect(listAt(laid, WIDTH, 'nothing', size, { offset: 0, rows: f.top + 30, pad: 1 })).toBe(null)
   for (const cols of [60, 80, 140]) {                                                  // every dropdown's list fits the board
     for (const id of ['rows-queue', 'rows-bugs', 'set-runner-build-model', 'set-tools-build-effort']) {
       const { tree: t, list } = drawBoard({ ...TWENTY, default_model: { '': 'Opus 5.5 with a long name', bugs: '', tools: '' } }, cols,
         { open: id })
-      const p = listAt(t, cols, id, { rows: list!.options.length, width: list!.width }, { offset: 0, rows: 55, pad: 1 })!
+      const p = listAt(t, cols, id, { rows: list!.options.length, width: list!.width }, { offset: 0, rows: f.top + 30, pad: 1 })!
       expect([id, cols, p.left >= 0 && p.left + list!.width <= cols]).toEqual([id, cols, true])
     }
   }

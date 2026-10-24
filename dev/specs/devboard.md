@@ -369,7 +369,7 @@ or is the last READY before its check whose commit has the same subject (the run
 the check; a fix keeps the subject). With none (shipped by hand, its session cut off) it says "✓ ready", no times:
 never an older build's (2026-10-15: "Build 216 min · 03:19 – 06:55" on a hand ship, a build from the night before).
 
-The runners' session settings (specs/session-settings.md), a line each in the RUNNERS card's SETTINGS card: the runner's sessions,
+The runners' session settings (specs/session-settings.md), a thin box each (its name on the top border, a plan and a build line, a dotted rule, workflows and cloud rows) in the RUNNERS card's SETTINGS card: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (drawn shut as "effort: default (xhigh)
 ▾"; the model from /model's five rows with their version and line (`hooks/models.ts`); the effort default, low, medium,
 high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)", `hooks/reader/defaultmodel.ts`),

@@ -23,28 +23,34 @@ const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === 
 const lane = (plan: [string, string], build: [string, string], workflows = false, cloud = false) =>
   ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, cloud })
 
-test('one table: the heads once, a plan line and a build line a runner, each value under its head', () => {
+test('each runner has its own box: its name on the top border, plan and build lines, a dotted rule, workflows and cloud rows', () => {
   const b = board(RUNNING, 140)
   const sizes = 'by size: S medium, else high ▾'
   for (const l of ['runner', 'bugs', 'tools']) {
     expect(faces(b, 'set-' + l + '-plan-line')).toEqual(['Opus 5.5 ▾', sizes])
-    expect(faces(b, 'set-' + l + '-build-line')).toEqual(['Sonnet 5.5 ▾', sizes, '○ off', '○ off'])    // workflows, cloud: for all three
+    expect(faces(b, 'set-' + l + '-build-line')).toEqual(['Sonnet 5.5 ▾', sizes])
+    expect(faces(b, 'set-' + l + '-workflows-line')).toEqual(['○ off'])
+    expect(faces(b, 'set-' + l + '-cloud-line')).toEqual(['○ off'])
+    expect(said(must(b, 'set-' + l + '-rule'))).toMatch(/^│ ┄+ │$/)
   }
-  expect(said(must(b, 'set-runner-words'))).toMatch(/^Queue runner +builds · fixes · rebases · doctors · triage$/)
-  expect(said(must(b, 'set-tools-words'))).toMatch(/^Tools runner +builds · fixes$/)
-  expect(said(must(b, 'set-runner-plan-name')).trim()).toBe('plan')
-  expect(said(must(b, 'set-runner-build-name')).trim()).toBe('build')
-  const heads = said(must(b, 'set-heads'))
-  for (const h of ['MODEL', 'EFFORT', 'WORKFLOWS', 'CLOUD']) expect(heads.split(h)).toHaveLength(2)         // each once
-  expect(heads.indexOf('MODEL')).toBe(9)
-  expect(heads.length).toBeLessThanOrEqual(80)
+  expect(said(must(b, 'set-runner-top'))).toMatch(/^╭─ Queue runner · builds · fixes · rebases · doctors · triage ─+╮$/)
+  expect(said(must(b, 'set-tools-top'))).toMatch(/^╭─ Tools runner · builds · fixes ─+╮$/)
+  for (const part of ['plan', 'build']) {
+    const line = said(must(b, 'set-runner-' + part + '-line'))
+    expect(line).toMatch(new RegExp('^│ ' + part + ' +model'))
+    expect(line).toContain('effort')
+  }
+  const effort = (part: string) => said(must(b, 'set-runner-' + part + '-line')).indexOf('effort')
+  expect(effort('plan')).toBe(effort('build'))                                  // the effort in one column
+  for (const row of ['workflows', 'cloud']) expect(said(must(b, 'set-runner-' + row + '-line'))).toMatch(new RegExp('^│ ' + row + ' '))   // yellow label, switch after
+  expect(() => must(b, 'set-heads')).toThrow()                                  // no column heads
   const tools = { ...RUNNING, settings: { tools: lane(['sonnet', 'max'], ['haiku', 'low'], true) } }
   expect(faces(board(tools, 140), 'set-tools-plan-line')).toEqual(['Sonnet 5.5 ▾', 'max ▾'])
-  expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['Haiku 5.5 ▾', 'low ▾', '● on', '○ off'])
+  expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['Haiku 5.5 ▾', 'low ▾'])
+  expect(faces(board(tools, 140), 'set-tools-workflows-line')).toEqual(['● on'])
+  expect(faces(board(tools, 140), 'set-tools-cloud-line')).toEqual(['○ off'])
   const cloud = { ...RUNNING, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, true) } }
-  expect(faces(board(cloud, 140), 'set-tools-build-line').at(-1)).toBe('● on')
-  const on = findAll(must(board(cloud, 140), 'set-tools-build-line'), 'Button').map((x) => said(x.children?.[0] as Node))
-  expect(on.slice(-2)).toEqual(['○ off', '● on'])
+  expect(faces(board(cloud, 140), 'set-tools-cloud-line')).toEqual(['● on'])
   for (const cols of [60, 80, 95, 110, 140]) fits(board(cloud, cols), cols)
   const known = { ...RUNNING, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5 1M' }, default_effort: { '': 'xhigh', bugs: 'high' },
     settings: { bugs: lane(['default', 'default'], ['default', 'default']) } }
@@ -52,9 +58,9 @@ test('one table: the heads once, a plan line and a build line a runner, each val
   for (const cols of [60, 80, 95, 110, 140]) fits(board(known, cols), cols)
 })
 
-test('no line of the card is wider than 80 columns', () => {
+test('the widest line of a box fits 80 columns, its sides included', () => {
   const b = board(RUNNING, 140)
-  for (const key of ['set-heads', 'set-runner-words', 'set-runner-plan-line', 'set-runner-build-line']) {
+  for (const key of ['set-runner-top', 'set-runner-rule', 'set-runner-plan-line', 'set-runner-build-line', 'set-runner-workflows-line']) {
     const n = must(b, key)
     const text = n.type === 'Box' ? findAll(n, 'Button').map(face).join('') + said(n) : said(n)
     expect(text.length).toBeLessThanOrEqual(80)

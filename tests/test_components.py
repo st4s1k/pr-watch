@@ -1068,7 +1068,22 @@ class Components(ReadOnly):
                          "nothing runs off; the repo is the card's")
         self.assertEqual(page.errors(), [])
 
-    REVIEW = """(() => { window.setReview = (patch = {}) => {          // the long band, its 202 reviewed and approved at eae8a23
+    def test_an_opened_row_in_a_narrow_card_puts_its_state_under_the_title(self):
+        """Bug: an opened PR row in a narrow card (two panes, about 390 px) put its state under the title, as on a
+        phone: the title keeps the card's width and never breaks letter by letter. The window stays wide: the card's
+        width decides, not the window's."""
+        page = self.dashboard()
+        page.js(self.LONG)
+        page.js("setLong(), document.getElementById('pr-web-202').click(); 0")
+        look = ("(w => { const band = document.querySelector('#prs > .band.author'); band.style.width = w + 'px';"
+                " const row = document.querySelector('#pr-web-202 .prow'), title = row.querySelector('.title');"
+                " title.textContent = 'A title of sixty characters or so, long enough to break in a narrow card';"
+                " const t = title.getBoundingClientRect(), s = row.querySelector('.pstate').getBoundingClientRect();"
+                " return [Math.round(t.width) >= 180, s.top >= t.bottom, getComputedStyle(row).gridTemplateColumns.split(' ').length]; })")
+        self.assertEqual(page.js(f"{look}(390)"), [True, True, 2], "a card 390 px wide: the state under the title")
+        self.assertEqual(page.js(f"{look}(900)"), [True, False, 3], "a card 900 px wide: the three columns as before")
+
+    REVIEW = """(() => { window.setReview =(patch = {}) => {          // the long band, its 202 reviewed and approved at eae8a23
           setLong();
           const pr = state.repos.find(r => r.name === 'web').prs.find(p => p.number === 202), at = m => new Date(Date.now() - m * 60e3).toISOString();
           const steps = [['Orient', 10], ['Code', 8], ['Tests', 5], ['Result', 3]].map(([name, actions]) => ({name, state: 'done', actions}))

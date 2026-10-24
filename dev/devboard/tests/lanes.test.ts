@@ -43,12 +43,12 @@ test('the three lanes draw through one component: the board\'s cards are its dra
 
 test('each lane\'s words are its own: its title, its state, its Pause and its Watch', () => {
   const b = board(ALL, 140, { tools: true })
-  expect(LANES.map((l) => said(must(b, l.keys.card + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ BUGS IN FLIGHT', '▾ IN FLIGHT'])
+  expect(LANES.map((l) => said(must(b, l.keys.card + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ IN FLIGHT', '▾ IN FLIGHT'])
   expect(LANES.map((l) => find(b, l.keys.short + '-word') && said(must(b, l.keys.short + '-word')))).toEqual([undefined, 'building',   // open: the state is a line of the body
     'work.md, built by the tools runner'])
   expect(LANES.map((l) => labels(b, l.keys.card + '-h'))).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
   const unread = must(board({ ...RUNNING, bugs: null }, 95), 'bug-flight')                    // not read yet: no buttons
-  expect(texts(unread).join('|')).toBe('▾ |BUGS IN FLIGHT|Not read yet.')
+  expect(texts(unread).join('|')).toBe('▾ |IN FLIGHT|Not read yet.')
 })
 
 // A lane no runner has: three stages, its reader giving two of them

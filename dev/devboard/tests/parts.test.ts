@@ -8,7 +8,7 @@ import { toasts } from '../hooks/toasts.ts'
 import { board, findAll, must, said } from './kit.tsx'
 
 test("In flight names the part being built of how many and what it does, cut at the card's width", () => {
-  for (const cols of [60, 140]) {
+  for (const cols of [60, 80]) {
     expect(said(must(board(IN_PARTS, cols), 'f-title')).trim()).toMatch(/^One look across the app, part 2 of 5: the main.*…$/)
   }
   expect(said(must(board(IN_PARTS, 1000), 'f-title')).trim())
@@ -20,14 +20,14 @@ const waiting = (parts?: QueueItem['parts']) =>
   ({ ...IN_PARTS, queue: { ...IN_PARTS.queue!, next: IN_PARTS.queue!.next.map((i, k) => (k ? i : { ...i, building: false, parts })) } })
 
 test('the Queue: an item built in parts ends "5 parts · 1 shipped", grey, then its size and kind; no parts, no note', () => {
-  for (const cols of [60, 140]) {
+  for (const cols of [60, 80]) {
     expect(said(must(board(IN_PARTS, cols), 'queue0'))).toMatch(/ 5 parts · 1 shipped  building +$/)    // being built
     const line = must(board(waiting({ total: 5, shipped: 1 }), cols), 'queue0')
     expect(said(line)).toMatch(/^ 1  One look across.*… +5 parts · 1 shipped  L · polish +$/)
     expect(findAll(line, 'Text').find((t) => /parts/.test(said(t)))?.props?.dimColor).toBe(true)
   }
-  expect(said(must(board(IN_PARTS, 140), 'queue1'))).not.toMatch(/parts/)
-  expect(said(must(board(waiting({ total: 5, shipped: 0 }), 140), 'queue0'))).toMatch(/… +5 parts  L · polish +$/)   // none shipped yet
+  expect(said(must(board(IN_PARTS, 80), 'queue1'))).not.toMatch(/parts/)
+  expect(said(must(board(waiting({ total: 5, shipped: 0 }), 80), 'queue0'))).toMatch(/… +5 parts  L · polish +$/)   // none shipped yet
   expect(said(must(board(waiting(), 140), 'queue0'))).not.toMatch(/parts/)
   expect(said(must(board(RUNNING, 140), 'queue0'))).not.toMatch(/parts/)
 })

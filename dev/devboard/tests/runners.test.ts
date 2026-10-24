@@ -92,7 +92,7 @@ test('NOW: each runner line ends with its Pause, Resume when paused by you, and 
 
 test("NOW's Pause and Session do what their In flight card's do", async ($, on) => {
   const { calls } = stubs(on, [SESSIONS])
-  const ui = await opened($)                                        // the Dev tools fold shut: the tools runner's are NOW's only
+  const ui = await opened($)                                        // the Tools lane shut: the tools runner's are NOW's only
   await ui.press({ key: 'now-pause-tools' })
   await ui.press({ key: 'now-session-tools' })
   expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause', 'tools']])

@@ -4338,6 +4338,13 @@ shipped is in `CHANGELOG.md`.
   story itself, it works, do you have a common component for collapsible element?", "One fold component".
   Built in ui/foldpiece/ (the bar and body; <details> and open bands by CSS). A body that is a surface of its own
   (a check step's open block, a question's card) keeps it and has no line.
+  Then (2026-10-24) the line sits under the chevron's centre by layout, never by numbers: an opened fold is a
+  2-column grid, a column exactly the chevron's width holding the line, then the content (as scenario-rs's
+  expandable); a fold inside a fold gets a half-width column. Every fold kind alike (the fold piece, <details>, an
+  open band); no title bar carries its own left padding. Why: the maintainer, "it is not centered under the chevron"
+  (measured 17.5 px off on four of five folds: the bars' own 16 px padding against a line painted at the edge + 9 px),
+  "look how this resolves the issue of line under chevron" (scenario-rs), "Queue as a bug" to
+  dev/mockups/fold-grid-column/ (0.5 px off on every fold, 18 px more width at the deepest).
 - **Corners come in three sizes, 8 / 6 / 4 px, or round (2026-10-24).** --radius-l 8 px for surfaces (cards, the
   side chat, dialogs, popups, a menu's box), --radius-m 6 px for controls and boxes inside a surface, --radius-s 4 px
   for small marks in text; no other value. Round stays for avatars, dots, switches and every progress or step bar

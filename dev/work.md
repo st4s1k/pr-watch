@@ -1290,3 +1290,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   test file; never an M), planned as one and fixed one commit per item. At the ship, each item's tests run at the
   batch's head: a commit whose tests still fail is dropped from the push and its item parks alone, the rest push
   together. A batch of one is the old flow. Live at the runners' restart.
+- **The board's SETTINGS card draws each runner in its own thin box, each value with its name, workflows and cloud as
+  rows under a dotted line.** *(S · polish)* 9b286de: Each runner on the SETTINGS card is now a thin box with its name
+  bold on the top border and what it runs in grey; inside, plan and build lines with a grey "model" and "effort" before
+  each dropdown, a dotted rule, then workflows and cloud as their own yellow rows with their switch. The capital heads
+  are gone; narrow boards keep the stacked layout. The board reloads by itself (v1.59.4).

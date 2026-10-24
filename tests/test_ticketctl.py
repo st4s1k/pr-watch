@@ -40,9 +40,12 @@ class Commands(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.mkdtemp(dir=HOME)
         self.addCleanup(shutil.rmtree, self.state, True)
-        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
-            json.dump({"me": "octo", "state_dir": self.state, "repos": [{"repo": "acme/api"}]}, out)
-        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+        config = os.path.join(self.state, "config.json")   # the config's folder is the state (core/home.py)
+        patch = mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": config})
+        patch.start()
+        self.addCleanup(patch.stop)
+        with open(config, "w") as out:
+            json.dump({"me": "octo", "repos": [{"repo": "acme/api"}]}, out)
 
     def ctl(self, *words):
         return subprocess.run([CTL, *words], capture_output=True, text=True,
@@ -107,8 +110,7 @@ class Commands(unittest.TestCase):
 
     def test_repo_moves_its_session_to_a_watched_repo_and_refuses_one_not_watched(self):
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
-            json.dump({"me": "octo", "state_dir": self.state, "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]},
-                      out)
+            json.dump({"me": "octo", "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]}, out)
         tickets.step(self.state, "ABC-7", "plan", T0)
         with open(starts.path(self.state), "w") as out:
             json.dump({"ABC-7": {"key": "ABC-7", "repo": "api", "state": "started", "tmux": "pr-watch+dev-api-ABC-7",

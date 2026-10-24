@@ -80,7 +80,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     (flow.switches()). Each row's "menu": Start in my session or Open terminal (mysession.menus()), a story's or a
     ticket's of its own, never a subtask's; a story's Start or Resume (storystart.buttons()). "versions": {key: the
     version of its states} (door.versions()), sent back by the next Start, Build it, Send or Stop on that key.
-    "questions": the sessions' questions for others (questions.listed()), newest first."""
+    "questions": the sessions' questions for others (questions.listed()), newest first. Each row's and subtask's
+    "side" has "decisions", its story's, newest first (decisions.mark()); a tab with no login has none."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.opened(host, config, state_dir) if fresh else read.kept(state_dir)
@@ -100,7 +101,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
     said = move.said(state_dir, host.clock())
-    return dict(statemap.mark(view.view(kept, login, found, host.clock(), mine, menus, heads, said), state_dir),
+    marked = statemap.mark(view.view(kept, login, found, host.clock(), mine, menus, heads, said), state_dir)
+    return dict(decisions.mark(marked, state_dir),
                 flow=flow.switches(config), startFull=mode, versions=versions, questions=asked)
 
 

@@ -166,7 +166,7 @@ const myTickets = (() => {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), ref = useRef();
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
-    useEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain}));   // the side column, on every draw
+    useEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain, onDecide: (key, text, link) => onAct(key, "decision", {text, link})}));   // the side column, on every draw
     const needs = ticketNeeded.placed(needed, a.groups);
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
       onShow=${() => ticketSide.ask({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) ticketSide.ask({id: got.chat.id, about: ask.key}); }}/>`;
@@ -181,8 +181,7 @@ const myTickets = (() => {
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>`}
       ${(needs[""] || []).map(need)}
       ${a.login && html`<${questionsUi.List} questions=${a.questions || []}
-        onSend=${(q, text, link) => onAct(q.key, "question", {id: q.id, text, link})}
-        onDecide=${(key, text, link) => onAct(key, "decision", {text, link})}/>`}
+        onSend=${(q, text, link) => onAct(q.key, "question", {id: q.id, text, link})}/>`}
       ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}
       ${a.groups.flatMap(g => group(g, t))}
     </section>`;

@@ -8,6 +8,7 @@ decision ("settles"), which the review then reads no more.
 
 Kept: <story folder>/decisions.json, {"decisions": [{id "d1"…, text, link, at, question ("<KEY>/<question id>"),
 settles (the decision it replaces)}]}, and each one's whole text in decision-<id>.md beside it, for the review.
+My tickets' side column lists them (mark()), newest first.
 Why: the maintainer, 2026-10-19: "merge Decisions into item 10", and the rule settled then for the ticket, Jira, the
 architecture and the decisions: "the newest wins"."""
 from __future__ import annotations
@@ -44,8 +45,13 @@ def path(state_dir: str, key: str) -> str:
 
 def listed(state_dir: str, key: str) -> list:
     """The decisions of ticket `key`'s story, oldest first; [] for none or a key that is none."""
+    return _read(state_dir, story(state_dir, key))
+
+
+def _read(state_dir: str, story_key: str) -> list:
+    """The decisions kept on story `story_key`, oldest first; [] for none or a key that is none."""
     try:
-        found = files.read_json(path(state_dir, key)).get("decisions") or []
+        found = files.read_json(os.path.join(work.folder(state_dir, story_key), FILE)).get("decisions") or []
     except ValueError:
         return []
     return [one for one in found if isinstance(one, dict)]
@@ -86,7 +92,10 @@ def press(host, state_dir: str, key: str, text: str, link: str) -> tuple:
 
 def standing(state_dir: str, key: str) -> list:
     """The decisions the review reads: those no later one settles."""
-    found = listed(state_dir, key)
+    return _standing(listed(state_dir, key))
+
+
+def _standing(found: list) -> list:
     settled = {one.get("settles") for one in found}
     return [one for one in found if one["id"] not in settled]
 
@@ -112,3 +121,22 @@ def print_of(state_dir: str, key: str) -> str:
     """A short hash of the story's decisions as they are, "" with none: the review keeps it with the ticket's print."""
     found = [[one.get("id"), one.get("link"), one.get("text")] for one in standing(state_dir, key)]
     return hashlib.sha1(json.dumps(found).encode()).hexdigest()[:12] if found else ""
+
+
+def shown(state_dir: str, story_key: str) -> list:
+    """The standing decisions of story `story_key`, newest first, as the side column draws them: {id, at, says (the
+    first sentence), link}."""
+    return [{"id": one["id"], "at": one.get("at"), "says": first(one["text"]) + ".", "link": one["link"]}
+            for one in reversed(_standing(_read(state_dir, story_key)))]
+
+
+def mark(answer: dict, state_dir: str) -> dict:
+    """My tickets' `answer` with "decisions" set in the "side" of each row and subtask that has one: its story's
+    decisions, newest first, for the side column."""
+    stories = jiraread.stories(state_dir)
+    for group in answer.get("groups") or []:
+        for row in group.get("rows") or []:
+            for line in [row, *(row.get("subtasks") or [])]:
+                if "side" in line:
+                    line["side"]["decisions"] = shown(state_dir, stories.get(line["key"], line["key"]))
+    return answer

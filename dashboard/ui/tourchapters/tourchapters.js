@@ -170,7 +170,7 @@ const TOUR = (() => {
         }}},
       {at: "#prs .tkrow", title: "A ticket.", text: "Click it to open its card. The key opens Jira.",
         example: {say: "a ticket on My tickets.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
-      {at: "#ticketSide", title: "The ticket.", text: "Open a row to see its ticket here, as in Jira."},
+      {at: "#ticketSide", title: "The ticket.", text: "Open a row to see its ticket and its decisions here, as in Jira."},
       {at: "#prs .tkown", title: "Who acts.", text: "You, in amber, when it waits for you. Else nothing for you now.",
         example: {say: "a ticket's owner line.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
       {at: "#prs .tkmap", title: "Ticket stages.", text: "Stages shows each step this ticket passed, where it waits, and what comes next.",

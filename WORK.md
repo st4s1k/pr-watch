@@ -71,16 +71,6 @@ the same rule (runner/groom.py).
 
 
 
-1. **The comments and the details move to the side column: the card has no Comments fold, the row has no status · points · priority line.** *(M · behaviour)*
-   The maintainer, 2026-10-24: "showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira"; "Yes" (an opened subtask shows in the column too). Picture: dev/mockups/mytickets-side/mytickets-side.png (panel 5; the column's comments in panel 1). My defaults, not objected to: the row's muted line goes, the Comments fold leaves.
-   Needs first: item 31 (the column).
-   Where: dashboard/ui/ticketcard/ticketcard.js (`spoilpart` with jiraComments.Spoiler, line 80), ui/ticketsubs/ (each subtask's Comments spoiler), ui/jiracomments/, ui/mytickets/mytickets.js and bin/tickets/own.py (the row's status line, "<status> in Jira · points · priority"; the owner line stays).
-   Fix: the column ends with Comments · N, open, the chosen ticket's own, newest last, as the card draws them today (ui/jiracomment/); the thread scrolls with the column. The story card and each opened subtask lose their Comments fold; a subtask's comments show when it is the chosen one. The row keeps "· N comments" on the subtask line. The card keeps Subtasks, Repo, Acceptance, Question, Steps, Start, Resume, Build it and the jump buttons. The decision "Comments · N, a spoiler" (My tickets: one click opens one card) is replaced.
-   Test first, seen failing: a ticket with three comments: its card has no Comments fold, its column lists the three in order; the row has no status line.
-   Docs: docs/using/README.md (the My tickets picture and its words), the TOUR stop from item 31 names the comments.
-   Confirmed: the maintainer's words above, 2026-10-24.
-   Queued: 2026-10-24 02:54
-
 2. **One fold component for every fold: its content after the chevron with a thin line under it, and the chevron and the whole title bar open and close it.** *(L · behaviour)*
    The maintainer, 2026-10-24, v1.253.4: "content should be after chevron, indentation, can be achieved by having a general component" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/188.png: a card's "Ready for review" fold, its rows under the chevron), pointing at st4s1k/scenario-rs gui/src/app/warp-core/expandable (header grid [icon | title], content grid [an icon-wide column with a line at its middle | content]); then "I like fold indent B with the line, makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png, B; copy its values from that folder's extra.css).
    Where: a shared fold piece beside ui/caret/ (the caret's 18 px column, 6-8 px gap: make one gap), used by every fold: ui/readyfold/ (the card's state fold), ui/bandfold/ (the band heading: its cards are the h2's siblings, so they need a wrapper), ui/mineopen/ (Settled and its sections), and the other users of caretUi, .fcaret and <details>/<summary> under dashboard/ui (about 24 files).
@@ -171,6 +161,16 @@ the same rule (runner/groom.py).
    Test first, seen failing: opening a row (and a subtask) shows its ticket in the column; closing the row does not change it; with nothing opened the column shows the hint; after New ticket's × the previous ticket shows again.
    Docs: docs/using/README.md (the My tickets part, with a new picture of the column), a TOUR stop for the column (tooltip: title four words or fewer, line fifteen or fewer, writing-std; page order).
    Confirmed: the maintainer's words above, 2026-10-24. My defaults, not objected to: the column sticks and fits the window like the side chat; labels and attachments stay out.
+   Queued: 2026-10-24 02:54
+
+1. **The comments and the details move to the side column: the card has no Comments fold, the row has no status · points · priority line.** *(M · behaviour)*
+   The maintainer, 2026-10-24: "showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira"; "Yes" (an opened subtask shows in the column too). Picture: dev/mockups/mytickets-side/mytickets-side.png (panel 5; the column's comments in panel 1). My defaults, not objected to: the row's muted line goes, the Comments fold leaves.
+   Needs first: item 31 (the column).
+   Where: dashboard/ui/ticketcard/ticketcard.js (`spoilpart` with jiraComments.Spoiler, line 80), ui/ticketsubs/ (each subtask's Comments spoiler), ui/jiracomments/, ui/mytickets/mytickets.js and bin/tickets/own.py (the row's status line, "<status> in Jira · points · priority"; the owner line stays).
+   Fix: the column ends with Comments · N, open, the chosen ticket's own, newest last, as the card draws them today (ui/jiracomment/); the thread scrolls with the column. The story card and each opened subtask lose their Comments fold; a subtask's comments show when it is the chosen one. The row keeps "· N comments" on the subtask line. The card keeps Subtasks, Repo, Acceptance, Question, Steps, Start, Resume, Build it and the jump buttons. The decision "Comments · N, a spoiler" (My tickets: one click opens one card) is replaced.
+   Test first, seen failing: a ticket with three comments: its card has no Comments fold, its column lists the three in order; the row has no status line.
+   Docs: docs/using/README.md (the My tickets picture and its words), the TOUR stop from item 31 names the comments.
+   Confirmed: the maintainer's words above, 2026-10-24.
    Queued: 2026-10-24 02:54
 
 9. **"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*

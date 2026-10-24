@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets shows when the list was read next to its title
+- **Changed** The time of the last Jira read now sits next to the title, muted: "My tickets 7 · read from
+  Jira 02:26". The bare line under the title is gone.
+- **Changed** A failed read shows "Jira did not answer 02:31" in the same place, in amber.
+- **Changed** "Connect Jira to see your tickets." and "No open ticket of yours" keep their own line.
+
 ### Fixed two failing tests of a finished review's skipped steps
 
 - **Fixed** Nothing changes for you, only two tests. Since v1.224.1 a finished review skips Comments only when the

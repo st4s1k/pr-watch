@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### test_app passes again: three tests expect the one ~/.pr-watch folder
+- **Fixed** Nothing changes for you, only tests. Three tests of the app expected the setup from before the one
+  `~/.pr-watch` folder (v1.244.0). They checked the config path in the watcher's job and the session. One also
+  expected a checkout's own state folder. They now expect what the app does.
+
 ## v1.255.10 · 2026-10-24
 
 ### Fixed the first comment of an opened Comments fold being faded

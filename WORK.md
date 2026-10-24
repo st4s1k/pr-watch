@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: Others' PRs are rows like GitHub's: the title, then one grey line under it; the bands where you wait show a line per PR at any length.
-Next bug: a one-line PR row's hover box leaves the same room before its chevron as after its age.
+Next bug: "Ask ›" turns blue only under the pointer or on its own keyboard focus.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -46,19 +46,7 @@ Next bug: a one-line PR row's hover box leaves the same room before its chevron 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A one-line PR row's hover box leaves the same room before its chevron as after its age, and its full title shows in the app's own tooltip, never the browser's.** *(S · bug)*
-   The maintainer, 2026-10-24, with a screenshot of Author's turn's folded rows hovered: "hover looks bad" (the grey box's left edge about 2 px from the chevron, 12 px free after "1 d"; the browser's grey tooltip "api-4864 cover compliance audit event outcomes · 187 lines" over the next row; earlier "Fold this card" drawn at the screen's top-left corner). Picked both: "Even hover box", "Our own tooltip".
-   Cause: ui/rowhover/rowhover.css `.onerow::after { inset: 1px var(--wash-in) }` was set for rows with --pad at their left; the fold grid (ui/foldpiece/foldindent.css, an open band's rows `padding-left: 0`) put the chevron at the row's edge, so the box's 6 px inset leaves it 2 px. The tooltips: ui/prrow/prrow.js `title="${tip(pr)}"` on the one-line row and the opened row's title, and button() `title="Fold/Open this card"`: the WebKit tooltip, unstyled, placed by the system.
-   Fix:
-   - The box: as much room before the chevron as after the age (measure both in the gallery; 12 px today on the right), so the box reaches a little left of the row's own edge, never to the fold's line. Opened, lit and My PRs rows keep their look.
-   - The tooltip: no title attribute on the row, its title or its button (the aria-labels stay). After 500 ms on the row's title the app's tooltip (.swtip, ui/tipplace/ placement, under it, above when no room) shows "<full title> · N lines"; it hides 100 ms after the pointer leaves, at once on a click or Esc, as the Stages boxes (ui/statemap/mapdiagram.js useBoxTip). A row whose title is not cut shows it too (the lines count). One helper in ui/tipplace/ for the delay if it fits both; no second copy of the timings.
-   - Phones (no hover): nothing new.
-   Tests first, seen failing: in the component tests' way: a one-line row's hover box's left gap to the chevron equals its right gap to the age (±1 px); no element of a row has a title attribute; hovering a row's title 500 ms shows a .swtip with the title and lines, placed under it.
-   Docs: the tour stop on a band's row if it says "hover" for the title.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 23:22
-
-2. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
+1. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of an opened Review's criteria (the pointer on row 2's test name, far left of Ask; rows 2 and 3's Ask blue): "why does ask get highlighted on hover from so far away, not when right above it". Picked "Only on Ask itself". DECISIONS ("…in the opened Review it always shows, muted, blue on hover or focus"): Then 2026-10-24, the hover and focus are Ask's own.
    Cause: ui/askrow/askrow.css `.acrow:is(:hover, :focus-within) .askrow { color: var(--blue) }`: any point of the criterion row lights it, and a clicked file link in the row (focus-within) keeps it blue; the same for Not ready's rows (`.rfold .morow:hover … .askrow { visibility: visible; color: var(--blue) }`).
    Fix:
@@ -70,7 +58,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
-3. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
+2. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
    The maintainer, 2026-10-24: "I often get asked to allow node to access data from other apps and I allow, but what if I'm not at the machine, will something be stuck?"; picked "Queue a tools item"; the app half split off here (a tools build changes dev/ only; the tools item "Runner builds start without the SonarQube server" keeps the runners).
    Cause (tccd's log, 21:20 to 23:00: 20 prompts): every Claude Code session starts the user-wide servers in ~/.claude.json and enabled plugins; here the SonarQube one (`sonar run mcp` → `docker run --pull=always …`), whose pull calls Docker Desktop's credential helper, so macOS asks for node each time ("Allow" is not kept for it). Nobody there: the server never starts, the session goes on without it, dialogs and waiting docker processes pile up.
    Where: bin/ where PR Watch starts its sessions (bin/core/: the ticket, fix and review sessions' `claude` command); bin/core/messenger.py already passes --strict-mcp-config.

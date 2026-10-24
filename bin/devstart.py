@@ -163,8 +163,9 @@ def due(config, now, found, look=None, start=None):
     session list (None: no list on this Mac, nothing starts). Returns what to log; a failure is one warning, never the
     turn's."""
     import devend                                         # here: it imports this module
+    from devsession import stale                          # here: it imports devend
     try:
-        return devend.due(config, now, found) + starts(config, now, found, look, start)
+        return devend.due(config, now, found) + stale.due(config, now, found) + starts(config, now, found, look, start)
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"Auto-fix could not start the dev sessions it owes: "
                        f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),

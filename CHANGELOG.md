@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A closed ticket shows no session line, and a stale session on it ends
+
+- **Fixed** A Done ticket or subtask no longer shows "Your session is on it" on My tickets.
+- **Fixed** A PR Watch session with no record can sit on a closed ticket whose PR is merged or closed.
+  Idle over an hour, it is now ended by the app, with one line in `actions.log`.
+
 ### test_architecture passes again: two comments no longer name one language alone
 - **Fixed** Nothing changes for you, only comments. `test_shipped_files_name_no_repo_language_build_tool_or_team_key`
   failed because `bin/buildwait.py` and `dashboard/ui/criteria/criteria.js` each gave an example that names Java.

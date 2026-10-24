@@ -81,6 +81,18 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
+4. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
+   The maintainer, 2026-10-24: "I often get asked to allow node to access data from other apps and I allow, but what if I'm not at the machine, will something be stuck?"; picked "Queue a tools item"; the app half split off here (a tools build changes dev/ only; the tools item "Runner builds start without the SonarQube server" keeps the runners).
+   Cause (tccd's log, 21:20 to 23:00: 20 prompts): every Claude Code session starts the user-wide servers in ~/.claude.json and enabled plugins; here the SonarQube one (`sonar run mcp` → `docker run --pull=always …`), whose pull calls Docker Desktop's credential helper, so macOS asks for node each time ("Allow" is not kept for it). Nobody there: the server never starts, the session goes on without it, dialogs and waiting docker processes pile up.
+   Where: bin/ where PR Watch starts its sessions (bin/core/: the ticket, fix and review sessions' `claude` command); bin/core/messenger.py already passes --strict-mcp-config.
+   Fix:
+   - PR Watch's sessions start with --strict-mcp-config and an --mcp-config of only the servers PR Watch itself gives them (its own, if any). Tech-agnostic: no named server is hard-coded away; a repo's own project .mcp.json, when its sessions need it, is passed through. First list what each session kind uses today.
+   - The user's own sessions (their terminal) are untouched.
+   Tests first, seen failing: bin/core/tests/: a ticket session's command has --strict-mcp-config; a repo with a project .mcp.json gets it passed.
+   Docs: docs/how-it-works/ where a session's start is described: which servers it gets.
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-25 00:07
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

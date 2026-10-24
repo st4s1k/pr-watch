@@ -347,6 +347,12 @@ class View(unittest.TestCase):
     def test_no_points_field_says_so(self):
         self.assertFalse(self.answer(kept(row("A-1"), points=False))["points"])
 
+    def test_the_side_column_names_your_own_row_by_your_jira_name_never_you(self):
+        self.assertEqual(view.side(dict(row("A-1"), me="Sam Ortiz"))["assignee"], "Sam Ortiz")
+        self.assertEqual(view.side(row("A-1"))["assignee"], "", "a name Jira did not give: empty, never You")
+        self.assertEqual(view.side(dict(row("A-2"), assignee="Ana Lopes"))["assignee"], "Ana Lopes")
+        self.assertEqual(view.side(dict(row("A-3"), assignee=""))["assignee"], "Nobody")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -114,13 +114,13 @@ def priority(name: str) -> dict:
 
 
 def side(row: dict) -> dict:
-    """What the side column shows of the ticket besides its row's words: type, sprint, points, the assignee ("You" for
-    your own row, which has none; "Nobody" for ""; none for a story not read), the parent with its link, the
+    """What the side column shows of the ticket besides its row's words: type, sprint, points, the assignee (your Jira
+    name for your own row, which has none, "" when Jira did not give it; "Nobody" for ""; none for a story not read), the parent with its link, the
     description in Jira's format."""
     parent = row.get("parent")
     return {"type": row.get("type") or "", "sprint": (row.get("sprint") or {}).get("name") or "",
             "points": f"{row['points']:g}" if row.get("points") is not None else "",
-            "assignee": "You" if "assignee" not in row else "" if row.get("stub") else (row["assignee"] or NOBODY),
+            "assignee": row.get("me", "") if "assignee" not in row else "" if row.get("stub") else (row["assignee"] or NOBODY),
             "parent": {**parent, "url": row["url"].rsplit("/", 1)[0] + "/" + parent["key"]} if parent else None,
             "doc": row.get("descriptionDoc")}
 

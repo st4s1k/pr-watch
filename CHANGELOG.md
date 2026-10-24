@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets' side column names you as Jira does
+
+- **Fixed** The side column of My tickets now shows your own name as Assignee, as Jira does, instead of "You". If Jira
+  does not give your name, the field stays empty.
+
 ## v1.256.9 · 2026-10-25
 
 ### My tickets' side column shows the whole description

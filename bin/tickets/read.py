@@ -154,7 +154,8 @@ def read(host: Host, config: dict, state_dir: str, at: str, before: dict) -> dic
     try:
         ids = fields.ids(host, site, state_dir)
         jql = testing.jql(testing.names(host, site, state_dir, config))
-        rows = [search.row(issue, site, ids) for issue in search.issues(host, site, ids, jql)]
+        me = search.myself(host, site)
+        rows = [dict(search.row(issue, site, ids), me=me) for issue in search.issues(host, site, ids, jql)]
         family, unread = family_of(host, site, ids, rows, state_dir, before)
         after = {"at": at, "site": site, "triedAt": at, "sprints": bool(ids.get("sprint")),
                  "points": bool(ids.get("points")), "rows": rows, **({"family": family} if family else {}),

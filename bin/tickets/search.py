@@ -21,6 +21,7 @@ STORIES = "key in ({keys}) OR "                       # FAMILY's stories of your
 CHUNK = 100                                            # tickets per FAMILY search: a JQL of bounded length
 SUBTASKS = "parent = {key} ORDER BY Rank ASC"          # one story's subtasks
 SEARCH = "/rest/api/3/search/jql"
+ME = "/rest/api/3/myself"
 PAGE = 100                                             # issues per page: Jira's most
 DESCRIPTION = 20000                                    # letters of a description kept
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
@@ -46,6 +47,14 @@ def issues(host: Host, site: str, ids: dict, jql: str, more: tuple = ()) -> list
         if page.get("isLast") or not token:
             break
     return found
+
+
+def myself(host: Host, site: str) -> str:
+    """Your Jira display name, "" when Jira does not say."""
+    try:
+        return host.jira.call(site, ME).get("displayName") or ""
+    except jira.Failed:
+        return ""
 
 
 def points(fields: dict, ids: list) -> float | None:

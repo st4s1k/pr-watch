@@ -8,8 +8,9 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 
 ## The parts
 
-- **Update**, green, in the header: shows only when a new release is out (its tooltip names it), with one
-  notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
+- **Update**, green, in the header: shows when a new release is out and nothing installs it: not while an update
+  installs (the version's tooltip says so), and with auto-update on only when it cannot install by itself. Its
+  tooltip names the release, with one notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
   auto-update on, a release that waits to install by itself says why: "Changes the review machinery; installs by
   itself when the review of api #212 ends, or press Update to install now". It names the jobs that run at that
   moment, never the ones that ran when it began to wait, and installs the moment the last one ends (a pass ends, a

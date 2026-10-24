@@ -1013,11 +1013,12 @@ function renderVersion() {                             // short, so the header k
     const day = versionDate(u.localDate);
     vb.innerHTML = `<span class="sha">${esc(u.version)}</span>${u.autoUpdate ? '<span class="auto"></span>' : ""}`;
     vb.title = `What's new in version ${u.version}` + (u.release && u.version !== u.release ? ` (commit ${u.localShort})` : "")
-      + (day ? ` from ${day}` : "") + (u.autoUpdate ? " · auto-update on" : "");
+      + (day ? ` from ${day}` : "") + (u.autoUpdate ? " · auto-update on" : "")
+      + (u.installing ? ` · installing ${u.installing.version || u.newVersion} now` : "");
     vb.style.display = "";
   } else vb.style.display = "none";
   const up = $("updBtn");
-  if (u.behind > 0) {                                   // "Update" alone, whatever the versions' length: the release in the tooltip
+  if (updateJobs.buttonShows(u)) {                      // "Update" alone, whatever the versions' length: the release in the tooltip
     up.innerHTML = `${ICON.update}<span>Update</span>`;   // its words go while the header lacks room: ui/headerfit/
     up.setAttribute("aria-label", "Update");
     up.title = `A new version is available: ${whatsNew.named(u.newVersion, u.betas)}` + (updateJobs.waitLine(u, when) ? `\n${updateJobs.waitLine(u, when)}` : "");

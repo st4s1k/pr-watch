@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: While an update installs, the header shows no Update button
-Next bug: none
+Next bug: My tickets' side column shows a ticket's description and each comment whole, with no Show all
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -42,19 +42,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **While an update installs, the header shows no Update button: the version's tooltip says it installs; with auto-update on, Update shows only when it can help.** *(S · bug)*
-   The maintainer, 2026-10-24: "for some reason I still see the update button even with auto-update on, and when I click it it says that an update has already started, why do I need this button visible?" Picked "Only when it helps". DECISIONS "With auto-update on, Check for updates installs what it finds at once", Then 2026-10-24.
-   Cause: dashboard/index.html renderVersion() shows #updBtn whenever u.behind > 0, also while an update runs (state.update.installing, set only while apply holds .update.lock: bin/updates/look.py, state.installing_now); a click then gets "an update is already running" (bin/updates/hold.py, apply.py).
-   Fix:
-   - #updBtn hidden while u.installing; the version button's title gets "· installing <newVersion> now".
-   - With auto-update on, #updBtn shows only when the automatic update cannot install now: it waits on a running job (u.autoWait / updateJobs.waitLine), or local changes or a diverged copy block it (u.dirty, u.ahead > 0), or its last try failed (u.autoResult not ok). Auto-update off: as today.
-   - The tour stop on #updBtn ("A new release shows this button…") says it shows when an update needs you; the Updates page of docs/using/ if it says the button shows for every release.
-   Tests first, seen failing: in the component tests' way: behind 1 with installing set: no Update button, the version's title names the install; auto-update on, behind 1, nothing waiting or blocking: no Update button; auto-update on with a job wait: the button shows.
-   Docs: docs/using/ (Updates), tour stop on #updBtn.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 22:50
-
-2. **My tickets' side column shows a ticket's description and each comment whole, with no Show all: the column scrolls inside when it is longer than the window.** *(S · bug)*
+1. **My tickets' side column shows a ticket's description and each comment whole, with no Show all: the column scrolls inside when it is longer than the window.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of the column's Description cut after three lines, fading, and Show all under it: "don't need hiding ticket content under Show more, add an inner scroll for the sidebar if needed, same for comments in that sidebar".
    Cause: dashboard/ui/ticketside/ticketside.js Description() clamps the text (.cmx.long, ticketside.css `.tsdesc .cmx.long { max-height: calc(6 * 1.5em) }`) and adds Show all; the column already scrolls inside (`.grid > .ticketside { position: sticky; height: …; overflow: auto }`).
    Fix:
@@ -66,7 +54,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer's words above, 2026-10-24.
    Queued: 2026-10-24 23:03
 
-3. **My tickets' side column names the assignee as Jira does: your own name, never "You".** *(S · bug)*
+2. **My tickets' side column names the assignee as Jira does: your own name, never "You".** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of the column's "Assignee · You": "just write the name not You as in jira".
    Cause: bin/tickets/view.py side(): your own rows carry no assignee (bin/tickets/search.py adds it only to others' rows), so it writes "You".
    Fix: your own rows show your Jira display name: read once from /rest/api/3/myself (bin/tickets/left.py and bin/myprs/ticketchange.py already call it; reuse their read, no new call per check), kept with the tickets' read. Nobody and a story not read stay as today. If the name cannot be read, the field is empty, never "You".

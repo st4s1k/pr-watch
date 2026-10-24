@@ -30,7 +30,8 @@
   .tsdecs .abfoot { flex-wrap: wrap; }
   .tsdecs .qadd { padding: 2px 0 0; border-top: 0; font-size: var(--size-small); }
   .tsdesc > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 650; color: var(--title); }
-  .tsdesc .cmx.long { max-height: calc(6 * 1.5em); }   /* jiracomment.css's fade, six lines */
+  .ticketside .cmx.long { max-height: none; overflow: visible; -webkit-mask: none; mask: none; }   /* text whole: the column scrolls, never jiracomment.css's cut */
+  .ticketside .cmall { display: none; }
   .tsattrs .plink { color: var(--blue); text-decoration: none; }
   .tshint { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius-l); }

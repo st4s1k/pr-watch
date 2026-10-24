@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets' side column shows the whole description
+- **Fixed** The side column showed a ticket's description cut after six lines, with **Show all** under it. It now shows
+  the whole text, and the column scrolls when the text is longer than the window.
+- **Fixed** A comment shown in the side column is never cut either, and has no **Show all**.
+
 ## v1.256.8 · 2026-10-24
 
 ### Add a decision moves to the side column

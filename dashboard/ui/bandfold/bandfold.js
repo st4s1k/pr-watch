@@ -74,11 +74,12 @@ const bandFold = (() => {
     const card = rowOf[row], shape = pr => !lines ? card(pr) : opened.has(keyOf(pr)) ? prRow.opened(pr, card(pr)) : prRow.line(pr, card(pr));
     const rows = folded ? "" : !list.length ? `<div class="clear">${empty}</div>` : list.map(shape).join("");
     const look = lines ? (drawnNarrow ? " lines narrow" : " lines") : "";
-    return `<div class="band ${cls}${folded ? " shut" : ""}${look}" data-band="${name}">${heading(name, list.length, folded)}${rows}</div>`;
+    const rowsStyle = folded ? "" : ` style="--fold-rows:${list.length || 1}"`;   // the open band's line runs along its rows (ui/foldpiece/foldindent.css)
+    return `<div class="band ${cls}${folded ? " shut" : ""}${look}" data-band="${name}"${rowsStyle}>${heading(name, list.length, folded)}${rows}</div>`;
   }
   // the tour's example of a band with no PR now (ui/tourchapters/): open, with the one row given; put: into its place
   // among the bands drawn in box, before the ones after it and what follows the bands
-  const sample = (name, row) => `<div class="band ${BANDS[name].cls}" data-band="${name}">${heading(name, 1, false)}${row}</div>`;
+  const sample = (name, row) => `<div class="band ${BANDS[name].cls}" data-band="${name}" style="--fold-rows:1">${heading(name, 1, false)}${row}</div>`;
   function put(box, el, name) {
     const order = Object.keys(BANDS), at = order.indexOf(name);
     box.insertBefore(el, [...box.children].find(child => !child.dataset.band || order.indexOf(child.dataset.band) > at) || null);

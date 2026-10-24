@@ -6,8 +6,9 @@
    lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .card.revcard { --rv-in: 0px; }
-  /* the surface; its top margin and padding put the caret at the line's height (the line's 8 px, 9 px to its centre) */
-  #prs > .band > .card.revcard.opened { --rv-in: 26px; margin: -4px 8px 4px; padding: 12px 10px 14px; border-radius: 10px;
+  /* the surface; its top margin and padding put the caret at the line's height (the line's 8 px, 9 px to its centre); its left margin
+     steps back over the open band's one --pad: the surface starts where the line's row did (ui/foldpiece/foldindent.css) */
+  #prs > .band > .card.revcard.opened { --rv-in: 26px; margin: -4px 8px 4px calc(8px - var(--pad)); padding: 12px 10px 14px; border-radius: 10px;
     background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }
   #prs > .band > .card.revcard.opened:not(.minecard)::before, #prs > .band > .card.revcard.opened + *::before { content: none; }
   #prs > .band > .card.revcard.opened + .card.revcard.opened { margin-top: 4px; }   /* two opened ones: a gap between the surfaces */

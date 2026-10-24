@@ -4,7 +4,8 @@
 // another element under a click. The chevron and the whole bar toggle; a link, button, field or menu on the bar does
 // its own thing. Enter or Space on the bar toggles. Its look: ui/foldpiece/foldpiece.css.
 // Fold({open, onToggle, bar, barProps, cls, bodyCls, children}): bar: what the title bar shows after the chevron;
-// barProps: its class and data-*; cls: the wrapper's class while it is open; bodyCls: the body's; children: the body. inside(event): a press of its own, never the bar's. keyed(flip): the
+// barProps: its class and data-*; cls: the wrapper's class while it is open; bodyCls: the body's (the one box .fpin
+// inside it holds the children, so the line runs to their end); children: the body. inside(event): a press of its own, never the bar's. keyed(flip): the
 // key handler of a row that toggles by hand.
 const foldPiece = (() => {
   const {html} = htmPreact;
@@ -16,6 +17,6 @@ const foldPiece = (() => {
     <div ...${barProps} class=${"fpbar " + (barProps.class || "")} role="button" tabIndex="0" aria-expanded=${open ? "true" : "false"}
       onClick=${event => { if (!inside(event)) onToggle(); }} onKeyDown=${keyed(onToggle)}>
       <span class=${caretUi.cls(open)} aria-hidden="true"></span>${bar}</div>
-    ${open && html`<div class=${"fpbody " + bodyCls}>${children}</div>`}</div>`;
+    ${open && html`<div class=${"fpbody " + bodyCls}><div class="fpin">${children}</div></div>`}</div>`;
   return {Fold, inside, keyed};
 })();

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every fold's line sits under its chevron
+
+- **Fixed** The thin line inside an opened fold now sits under the middle of its chevron. It was up to 17 px to the left on My tickets' Done fold, tickets, subtasks and comments.
+- **Changed** An opened fold is a two-column grid. A column as wide as the chevron holds the line, and the content sits after it. A fold inside a fold gets a column half as wide.
+- **Changed** This holds for My tickets, the Comments folds, Merged and the open PR bands. A window whose engine lacks `::details-content` (before Chrome 131 or Safari 18.4) shows no line on a `<details>` fold.
+
 ## v1.255.6 · 2026-10-24
 
 ### Docs match the app: My tickets buttons and Stages

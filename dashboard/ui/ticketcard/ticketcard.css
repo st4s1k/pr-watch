@@ -8,6 +8,7 @@
    colours fell below 4.5:1 in the light themes (4.24 in GitHub light). Flat selectors: the app's lowest macOS (13.0)
    has no CSS nesting before Safari 16.5 */
 @layer components {
+  .tgbody .tkcard { padding-left: calc(8px + 26px); }   /* in My tickets' fold: the surface reaches 8 px left of the content */
   .tkcard { margin: 0 8px 8px; padding: 6px calc(var(--pad) - 8px) 14px calc(var(--pad) - 8px + 26px);
     border-radius: 0 0 12px 12px; background: var(--well); font-size: var(--size-body);
     --tk-amber: color-mix(in srgb, var(--amber) 80%, var(--text));
@@ -34,7 +35,7 @@
   .tbtns .rowact { display: none; }                     /* the row's Build it: here only where the row hides it */
   @container (max-width: 760px) {
     .tbtns .rowact { display: inline-block; }
-    .tkcard { padding-left: calc(var(--pad) - 8px); }
+    .tkcard, .tgbody .tkcard { padding-left: 8px; }
   }
   .ticketcard-frame { padding: var(--space-s) 0; }     /* the gallery's frame */
 }

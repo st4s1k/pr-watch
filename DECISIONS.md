@@ -4237,6 +4237,15 @@ shipped is in `CHANGELOG.md`.
   out how statuses work", then "yes" (specs/ticket-redesign-accepted.png). Then (2026-10-24) Comments leave the card
   and the status line leaves the row: both are in the side column (The tab row is split…), Comments · N open at its
   end, the opened ticket's own, newest last.
+  Then (2026-10-25) nothing opens that has nothing in it: subtasks never open; a click on a subtask picks it for the
+  side column (its 2 px blue line), its row two lines (key ↗, title, status; then its session's sentence, else its
+  owner words), a Jira move asked of you as Move · Not now right after the ask on that line, a gap between; "My PRs"
+  and "Stages" sit beside the key at the side column's top. A ticket row opens its card only when the card holds
+  something (subtasks, or PR Watch's session working it before handover); otherwise it has no chevron (its column
+  kept, so keys line up) and a click picks it. One hover look, the 5 % wash, one 8 px gap. Why: the maintainer, "API-4815
+  is hovered, this is strange", "hard to distinguish expanded and hovered", "do we need expandable subtasks? what could
+  be their content?", "and if a ticket has no subtasks, does it need to be expandable?", picked "No expand" on
+  dev/mockups/subtask-rows/noexpand-springnight.png, then "buttons should be next to the ask with a space between".
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds land on main one
   by one, and each Queue or Bugs item is released right after its push. Tests never decide a release: no suite runs
   before a cut; the tests job tests each release beside the builds and queues what fails as test bugs. A tests-runner
@@ -4355,7 +4364,7 @@ shipped is in `CHANGELOG.md`.
   piece: the caret's column, then the title; the content in the same columns, a 1 px line down the caret column's
   middle to the content's end; a fold inside a fold steps in one column with its own line. The same piece opens and
   closes every fold: the chevron and the whole title bar toggle it, links and buttons on the bar do not; My tickets'
-  story and subtask rows use it too (2026-10-24). Why: the maintainer, "content should be after chevron, indentation,
+  story and subtask rows use it too (2026-10-24; subtask rows leave it 2026-10-25: they never open). Why: the maintainer, "content should be after chevron, indentation,
   can be achieved by having a general component" (their scenario-rs expandable), "I like fold indent B with the line,
   makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png). On My tickets'
   subtasks: "subtask chevrons don't work, but also chevrons usually have titlebars as well that close it, like the
@@ -4429,14 +4438,17 @@ shipped is in `CHANGELOG.md`.
   should say End chat session to be more precise, and should be more than just a hyperlink I think", "Queue both"
   (dev/mockups/chat-session-end/chat-session-end.png).
 - **My tickets: an opened subtask stands 8 px apart from the next row (2026-10-24).** Each opened subtask's surface
-  has --space-s under it, so two opened subtasks never touch; closed rows keep their spacing. Why: the maintainer,
+  has --space-s under it, so two opened subtasks never touch; closed rows keep their spacing.
+  Then (2026-10-25) subtasks never open (My tickets: one click opens one card…, Then 2026-10-25): every subtask row
+  has the 8 px under it. Why: the maintainer,
   "there's no spacing between expanded tickets", "Queue it" (dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png).
 - **The tab row is split over the side column on every tab, and My tickets gets a side column too (2026-10-24).**
   My PRs · My tickets over the cards; Logs, Check for updates, Activity, Sessions and Errors together at the side
   column's left edge, their normal gap, never spread over its width. My tickets has its own side column, as wide as My
   PRs'. It shows the opened ticket like Jira: key ↗, title, the attributes (status, priority, assignee, type, sprint,
   points, parent), the description, then its comments, newest last (labels and attachments stay out). Opening a row (the
-  fold's one toggle: chevron or title bar) shows it, a subtask too; closing leaves the column; the chosen row has a
+  fold's one toggle: chevron or title bar) shows it, a subtask too; (2026-10-25: a subtask, or a ticket with nothing to
+  open, is chosen by a click instead, My tickets: one click opens one card…, Then 2026-10-25) closing leaves the column; the chosen row has a
   2 px blue line. Nothing opened: the hint "Choose a ticket to see it here." The New ticket chat takes the column; its
   × or End chat session returns the ticket. The card loses its Comments fold and the row its status · points · priority
   line; the column sticks and fits the window like the side chat. Picture: dev/mockups/mytickets-side/mytickets-side.png.

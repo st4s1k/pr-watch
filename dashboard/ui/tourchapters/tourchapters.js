@@ -134,7 +134,7 @@ const TOUR = (() => {
       {at: "#chip", title: "Check steps.", text: "Click to see each repo's read and what the check did."},
       {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away and draws fresh cards."},
       {at: "#everyBtn", title: "Time between checks.", text: "Pick 1 min to 1 h between checks, or manual. Its menu sets working hours."},
-      {at: "#updBtn", title: "Update.", text: "A new release shows this button. It asks first, then installs and restarts."},
+      {at: "#updBtn", title: "Update.", text: "It shows when an update needs you. It asks first, then installs and restarts."},
       {at: "#versionBtn", title: "What's new.", text: "The version you run. Click it to see what changed."},
       {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch."},
       {at: "#themeBtn", title: "Themes.", text: "A sun, moon or half moon shows the mode. Pick a family, then a mode."},

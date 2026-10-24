@@ -98,7 +98,7 @@ Layout:
   padded, the states at one x, its own use of the week right-aligned, then Pause (Resume while you paused it) and Session
   (while it runs one) as on its In flight card since v1.177.3, the others' use, then the
   watchdog's line (`hooks/runnerrows.ts`, `hooks/components/Now.tsx`); under it the SETTINGS card, the runners'
-  session settings, a block each (the runner's sessions, the bug runner's, the tools runner's), with a plan line and a
+  session settings, each runner in its own thin box (`SettingsBox.tsx`), with a plan line and a
   build line: model and effort, the build line's workflows too, each
   a button that moves it on: the model from /model's five rows (Default, Opus, Fable, Sonnet, Haiku, each with its version and line), "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own

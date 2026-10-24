@@ -42,6 +42,19 @@ Next bug: the next bug
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **The Stages diagram keeps its size on hover: its legend is the keys only on one fixed line, and a box's words show in a tooltip under the box after half a second.** *(S · bug)*
+   The maintainer, 2026-10-24: "remove this text in the legend, add a tooltip with a delay for showing", "because it alternates the scale" (screenshots: the legend's last slot wraps to two lines on hover, the diagram's pane shrinks and the picture rescales), "sometimes I hit an inbetween space and it keeps cycling between new line and same line, and the canvas shrinks and expands rapidly" (the box leaves the pointer as the picture shrinks, the hover ends, it grows back: a loop). Picked "Queue it" to dev/mockups/statemap-tooltip/ (springnight.png, githublight.png; body.html and extra.css beside them).
+   Where: dashboard/ui/statemap/mapdiagram.js (Legend's .sm-tip span and its tip state; onMouseOver/onMouseLeave), mapdiagram.css (.sm-tip), the diagram's svg <title> (served by /api/map/diagram), dashboard/ui/tipplace/tipplace.js (placement, as ui/switchhelp/ and ui/rulegrid/ use it).
+   Fix:
+   - The legend holds only its keys (done, now waits, now running, to go, faint), one line that never changes height; the hint "hover a box or tap a row: when, and why it moved" and the slot go.
+   - Hovering a box 500 ms shows mapLit.say()'s words in the app's tooltip, centred under the box (above when no room), position fixed, so nothing in the layout moves; it hides 100 ms after the pointer leaves the box, at once on Esc or a click; moving to another box within 300 ms shows its words with no new wait.
+   - The svg's own <title> goes (an aria-label keeps its name), so no native tooltip shows over ours.
+   - On a phone (no hover) a tap on a row picks its box as today; no tooltip.
+   Tests first, seen failing: in the component tests' way: the diagram's box (getBoundingClientRect of the svg) is the same before and while a box is hovered with long words; the legend has no .sm-tip; the tooltip shows only after 500 ms and holds the box's words; the svg has no <title>.
+   Docs: the Stages paragraph of docs/using/ if it names the hint line; the tour stop on Stages if it says "hover a box".
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-24 21:03
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

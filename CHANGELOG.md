@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed two failing tests of a finished review's skipped steps
+
+- **Fixed** Nothing changes for you, only two tests. Since v1.224.1 a finished review skips Comments only when the
+  pass posted none. The two tests in `test_decisions.WhatTheReviewDid` never said so, so Comments counted as done.
+  They now give the pass's record no open comments, as the pass's end does.
+
 ## v1.255.4 · 2026-10-24
 
 ### Fixed a session started before the move to ~/.pr-watch losing its folders

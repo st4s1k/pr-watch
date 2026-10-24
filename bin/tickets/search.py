@@ -140,11 +140,27 @@ def flat_text(node) -> str:
     return " ".join(own + [flat_text(node.get(name)) for name in ("attrs", "marks", "content")])
 
 
+def kept_doc(node):
+    """The description in Jira's own format for the page: a document cut after the last whole top node that fits the
+    DESCRIPTION cap (never half a node), plain text cut to it, else None."""
+    if isinstance(node, str):
+        return node[:DESCRIPTION] or None
+    if not isinstance(node, dict) or not isinstance(node.get("content"), list):
+        return None
+    kept, used = [], 0
+    for one in node["content"]:
+        used += len(flat_text(one)) + 1
+        if used > DESCRIPTION:
+            break
+        kept.append(one)
+    return dict(node, content=kept)
+
+
 def row(issue: dict, site: str, ids: dict) -> dict:
     """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate, done), type,
     subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
-    past (past()), blockedBy, dependsOn, linked (every linked key, done or not), components (their names), description (flat_text(); both for Start's pick of
-    a repo, pick.py)}."""
+    past (past()), blockedBy, dependsOn, linked (every linked key, done or not), components (their names), description (flat_text(), for Start's pick of
+    a repo, pick.py), descriptionDoc (the description in Jira's own format, kept_doc(), for the page)}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
     return {"key": key, "title": fields.get("summary") or "", "url": f"{site}/browse/{key}",
@@ -163,7 +179,8 @@ def row(issue: dict, site: str, ids: dict) -> dict:
                        for side in ("inwardIssue", "outwardIssue") if link.get(side)],
             "components": [one["name"] for one in fields.get("components") or [] if isinstance(one, dict)
                            and one.get("name")],
-            "description": flat_text(fields.get("description")).strip()[:DESCRIPTION]}
+            "description": flat_text(fields.get("description")).strip()[:DESCRIPTION],
+            "descriptionDoc": kept_doc(fields.get("description"))}
 
 
 def stories(rows: list) -> list:

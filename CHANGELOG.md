@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets keeps a ticket's description in Jira's own format
+
+- **Added** Nothing changes for you. Each ticket's row also keeps the description as Jira sends it, in `descriptionDoc`.
+  Start still reads the plain text to pick a repo.
+- **Changed** A description over 20000 letters is cut after the last whole block that fits, never inside one.
+
 ## v1.254.5 · 2026-10-24
 
 ### A release goes on when main moved by notes only

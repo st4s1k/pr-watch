@@ -1,5 +1,5 @@
 // /progress's "Needs your answer" (specs/progress-format.txt): the groom's questions, then what is parked in PR
-// Watch's WORK.md and in the tools' work.md; each its question, then its proof.
+// Watch's WORK.md and in the tools' work.md and queue folder; each its question, then its proof.
 import type { BoardData, Parked } from '../model.ts'
 import { plain, short } from './text.ts'
 
@@ -17,6 +17,9 @@ function sentence(s: string) {
 // A list's parked items with their questions; their titles alone from a read that has no questions
 const parked = (titles: string[], questions: Parked[] | undefined) => questions ?? titles.map((title) => ({ title, question: '' }))
 
+// The tools' parks kept as files (reader/lanepark.ts), each with its why as its question
+const folderParks = (d: BoardData): Parked[] => (d.parked?.tools ?? []).filter((r) => r.file).map((r) => ({ title: r.title, question: r.why }))
+
 // The groom's asks first; a parked item it asks about is said once, as its ask
 export function needs(d: BoardData): Need[] {
   const asks = d.queue?.groom?.asks || []
@@ -25,5 +28,6 @@ export function needs(d: BoardData): Need[] {
   const said = (what: string, file: string) => (p: Parked) => ({ ask: what + ' "' + short(p.title) + '":',
     proof: sentence(p.question) || 'See ' + file + '.' })
   return [...groom, ...parked(d.queue?.parked || [], d.queue?.questions).filter(asked('waiting')).map(said('Parked', 'WORK.md')),
-    ...parked(d.tools?.waiting || [], d.tools?.questions).filter(asked('tools')).map(said('Parked tools item', 'work.md'))]
+    ...parked(d.tools?.waiting || [], d.tools?.questions).filter(asked('tools')).map(said('Parked tools item', 'work.md')),
+    ...folderParks(d).filter(asked('tools')).map(said('Parked tools item', 'dev/queue/parked/tools/'))]
 }

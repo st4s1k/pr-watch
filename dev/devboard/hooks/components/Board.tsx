@@ -3,7 +3,7 @@
 // the top group, with no heading (the maintainer, 2026-10-21: "there will be no shared heading and no log heading, cause
 // it's on top, the first one"): Usage (a card; narrow and calm, two lines), Waiting ("Waiting on the side"), Sessions,
 // the log when opened, Released. Then the four lanes (lanegroups.ts), each under its heading: Features, Bugs, Tests,
-// Tools, its In flight card over its queue and its Done, its Watch card under the In flight card when open (the maintainer,
+// Tools, its In flight card over its queue, its Done and its Parked, its Watch card under the In flight card when open (the maintainer,
 // 2026-10-09: "a main column with inflight, then queue below, then bugs in flight, then bugs queue"). A click on a
 // heading or a card's title line folds it to that line (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
@@ -23,6 +23,7 @@ import { Done } from './Done.tsx'
 import { Errors } from './Errors.tsx'
 import { Header, Problem } from './Header.tsx'
 import { lane } from './Lane.tsx'
+import { Parked } from './Parked.tsx'
 import { LaneGroup, testsButtons } from './LaneGroup.tsx'
 import { Log } from './Log.tsx'
 import { Notifications } from './Notifications.tsx'
@@ -83,13 +84,14 @@ function placed(l: LaneDef, p: Parts, width: number) {
     onPause: p.on.pause, onSession: p.on.session, list: { ...list(l.queue.list, p), preview: p.view.previews?.[l.queue.list], hover: p.view.hovers?.[l.queue.list] }, watchHere: true })
 }
 
-// A lane under its heading, its Done last (none while empty); the Tests' heading has the tests job's Start, Pause and Log
+// A lane under its heading, its Done then its Parked last (none while empty); the Tests' heading has the tests job's Start, Pause and Log
 function lanes(p: Parts) {
   const { data: d, width: cols, on } = p
   return GROUPS.map((g) => {
     const buttons = g.lane === TESTS_LANE ? testsButtons(d, on.pause, on.startTests, suiteLog(p)) : []
     const done = () => Done({ lane: g.lane, data: d, width: cols, ...list(g.lane.done.list, p), onSeen: () => on.doneSeen(g.lane.done.lane) })
-    const body = () => [...placed(g.lane, p, cols), done()].filter((x) => x != null)
+    const parked = () => Parked({ lane: g.lane, data: d, width: cols, ...list(g.lane.parked.list, p), hover: p.view.hovers?.[g.lane.parked.list] })
+    const body = () => [...placed(g.lane, p, cols), done(), parked()].filter((x) => x != null)
     return <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />
   })
 }

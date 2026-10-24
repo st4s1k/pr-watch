@@ -66,7 +66,8 @@ export const look = {
 export const view = {
   toggles: { log: false, watch: false, watchBugs: false, watchTests: false } as Record<Toggle, boolean>,
   folds: {} as Folded,                // by card key, as a click on its title line left it (folds.ts)
-  tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, queueDone: 0, bugsDone: 0, testfixDone: 0 } as Record<ListKey, number>,
+  tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, queueDone: 0, bugsDone: 0, testfixDone: 0,
+    queueParked: 0, bugsParked: 0, testfixParked: 0, toolsParked: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then

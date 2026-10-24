@@ -26,10 +26,13 @@ export type Parked = { name: string; slug: string; item: string; work: string; t
 
 const WAITING = '## Waiting for the maintainer\n'
 
-// The list <lane> of <whole> and the item <subject> names in it, or null
+const bare = (title: string) => title.replace(/\.+$/, '')
+
+// The list <lane> of <whole> and the item <subject> names in it, or null: the item whose whole title it is (its full stop
+// or not: the board's Park gives the title as shown), else the first that starts so
 function named(whole: string, lane: Lane, subject: string) {
   const list = read(whole, lane)
-  const block = list.items.find((b) => {
+  const block = list.items.find((b) => readable(b) !== '' && bare(readable(b)) === bare(subject)) ?? list.items.find((b) => {
     const t = readable(b)
     return t !== '' && (subject.startsWith(t) || t.startsWith(subject))
   })

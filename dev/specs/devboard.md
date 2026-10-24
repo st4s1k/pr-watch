@@ -210,7 +210,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    (amber is waiting or blocked). The
    lines are rows of the list and scroll with it; a narrow card drops a line's last parts. Each item's ≈ % of the
    window is in the read (`window_pct`) for a surface with hovers; the board has none. Waiting on the side, under the two top
-   columns: the inbox, parked items (WORK.md's Waiting for the maintainer), flaky tests (flaky.log: the distinct tests
+   columns: the inbox, flaky tests (flaky.log: the distinct tests
    of the last 7 days, by each line's own date, and the last of them; no row with none; 2026-10-13), and the groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
@@ -451,14 +451,15 @@ The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes t
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Stuck, Usage, Waiting, Sessions, Released.
 Then four headings, **Features**, **Bugs**, **Tests**, **Tools** (`hooks/lanegroups.ts`,
-`hooks/components/LaneGroup.tsx`), each over its In flight card, its Queue and its Done (the cards are titled In
-flight, Queue and Done). A heading is a line, "▾ FEATURES  ● building · 3 waiting · 4 done", and a dim rule under it.
+`hooks/components/LaneGroup.tsx`), each over its In flight card, its Queue, its Done and its Parked (the cards are
+titled In flight, Queue, Done and Parked). A heading is a line, "▾ FEATURES  ● building · 3 waiting · 4 done · 3 parked",
+and a dim rule under it.
 The state is "● building" (green) or "idle"; "paused" (by you) and "not running" (amber) or "stopped" (red) say so in
-their place; then what waits; last how many are done, 0 too (green, else grey). A click on the heading's words folds the lane to that line,
+their place; then what waits; last how many are done and parked, 0 too (done green, parked amber, else grey). A click on the heading's words folds the lane to that line,
 as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.
 
 - The Tools heading says what was built, as the Dev tools fold did: "devboard updated to <v>" first, the stage and
-  since when, "nothing builds" or "paused · 22 min built", then waiting, done and parked.
+  since when, "nothing builds" or "paused · 22 min built", then waiting, done and parked (from the Parked part, as every lane's).
 - The Tests heading says the last run of the tests job where its card was (the maintainer, 2026-10-24: "Last run vX ·
   N failing · M queued"): "last run v1.72.3 · 2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 ·
   10 of ~38 min", amber "not running" or "job paused", then its done. Its Start, Pause and Log are on the heading's line, outside
@@ -466,8 +467,8 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   them.
 - Built in 3 parts (2026-10-24: "every section with a queue should have in flight, queue, done (forever until mark all
   as seen), parked (with un park on hover, and park on hover from queue somehow)"). Part 1: the headings, the top
-  group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3: Parked in
-  every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
+  group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3 (built): Parked
+  in every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
 - Done, in every lane (part 2; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ DONE  4 since you last
   marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's; never pressed: "4
   today"); a row each, "10-24 15:30  <title>  <commit>", newest first, kept until Mark all seen is pressed, never by
@@ -478,6 +479,22 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   name, each live at the next release commit on main (tagged v…), so a tests fix that a features release cut counts
   under Tests; one git log for the three, from an hour before the earliest press or midnight
   (`hooks/reader/lanedone.ts`). A hand commit is in no lane.
+- Parked, in every lane (part 3; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
+  "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
+  says "0 parked"). The features, bugs and tests parks are the entries under WORK.md's Waiting for the maintainer
+  (`runner/ts/parkitem.ts`; the tests' by the inbox its entry names, a bug by its file's tag), the why as the runner
+  wrote it, "parked by you" for a Park; an entry written by hand is a Features row with its question, no day. The tools'
+  parks are files in `dev/queue/parked/tools/` ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`), then
+  work.md's old Waiting entries (`hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The row
+  under the pointer ends with [ Unpark ] when its text is kept (not an entry by hand, not an old tools entry; the
+  maintainer, 2026-10-24: "un park on hover"); a click on its last columns puts it back: a tools item through
+  `run-queue.sh unpark tools <title>` (the file back in `dev/queue/tools/`), the others through `run-queue.sh unpark
+  <app|bugs|tests> <title> <file>` (its text queued at the queue rule's place, a removal in the inbox taking its Waiting
+  entry out first). A queue row under the pointer ends with [ Park ] where its size · kind stood (not the item being
+  built; "park on hover from queue"); a click on its last columns parks it: tools through `run-queue.sh queuedir park
+  tools <title> "parked by you"`, the others through `run-queue.sh park - "parked by you" <title>` (nothing built).
+  Either way the row moves at once (`hooks/parkio.ts`); an entry whose title is queued again (an Unpark half applied) is
+  left out of Parked. A tools park by the runner now goes to the queue folder, never to work.md or main.
 
 ## The Tests lane (2026-10-22)
 

@@ -130,7 +130,7 @@ export function toolsWorld(f) {
     dropPart: (item) => rmSync(partPath(item), { force: true }),
     queueDone: (item, sha) => inQueue(item, (name) => runner('queuedir', 'done', 'tools', name, sha)),   // to done/tools/
     queuePart: (item, file) => inQueue(item, (name) => runner('queuedir', 'replace', 'tools', name, file)),   // new text
-    queueParked: (item) => inQueue(item, (name) => runner('queuedir', 'remove', 'tools', name, 'parked')),
+    queueParked: (item, why) => inQueue(item, (name) => runner('queuedir', 'park', 'tools', name, why)),   // to parked/tools/
     // work.md in the worktree
     workEdited,
     workTree: () => treeAt(MAIN),

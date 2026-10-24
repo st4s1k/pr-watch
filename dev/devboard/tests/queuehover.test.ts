@@ -5,7 +5,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { RUNNING } from './fixtures.ts'
-import { drawn, opened, stubs } from './kit.tsx'
+import { drawn, opened, stubs, TOOLS } from './kit.tsx'
 
 const LONG = 'A story\'s session shows its PRs\' state in a status line at the bottom of its window, written by code, ' +
   'one line per PR of the story, from the same state the cards show'
@@ -44,4 +44,31 @@ test('the hit layer is told each line the open item takes, so the rows under it 
   const taken = rows.filter((r) => r.item?.title === LONG).length
   expect(taken).toBeGreaterThan(1)
   expect(rows[1 + taken]?.item?.title).toBe(RUNNING.queue!.next![2]!.title)
+})
+
+// Park from the queue (the maintainer, 2026-10-24: "park on hover from queue somehow"): the row under the pointer ends with
+// [ Park ]; a click on its last columns parks it (run-queue.sh park - "parked by you" <title>) and it leaves the queue at
+// once; the item being built has none
+test('the hovered row ends with [ Park ]; a click on its last columns parks it, nothing but there does', async ($, on) => {
+  const { calls } = stubs(on, [DATA])
+  const ui = await opened($, 140)
+  const second = DATA.queue.next[1]!.title
+  expect(await drawn(ui, 'queue')).not.toContain('[ Park ]')
+  await ui.pointer({ type: 'move', x: 20, y: 1, ...IN })
+  expect(await drawn(ui, 'queue')).toContain('[ Park ]')
+  await ui.pointer({ type: 'down', x: 20, y: 1, button: 'left', ...IN })
+  expect(calls.runs.filter((argv) => argv.includes('park'))).toEqual([])
+  await ui.pointer({ type: 'down', x: 138, y: 1, button: 'left', ...IN })
+  expect(calls.runs.filter((argv) => argv.includes('park'))).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'park', '-', 'parked by you', second]])
+  expect(await drawn(ui, 'queue')).not.toContain(second.slice(0, 20))
+})
+
+test('the item being built has no [ Park ]: a click on its row parks nothing', async ($, on) => {
+  const building = { ...DATA, queue: { ...DATA.queue, next: DATA.queue.next.map((i, k) => (k === 0 ? { ...i, building: true } : i)) } }
+  const { calls } = stubs(on, [building])
+  const ui = await opened($, 140)
+  await ui.pointer({ type: 'move', x: 20, y: 0, ...IN })
+  await ui.pointer({ type: 'down', x: 138, y: 0, button: 'left', ...IN })
+  expect(await drawn(ui, 'queue')).not.toContain('[ Park ]')
+  expect(calls.runs.filter((argv) => argv.includes('park'))).toEqual([])
 })

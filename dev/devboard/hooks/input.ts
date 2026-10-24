@@ -16,7 +16,8 @@ import { boxFor, isBox, snap } from './gatefields.ts'
 import { MIN } from './gatelimits.ts'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
-import { isQueue, listOf, type QueueKey } from './lists.ts'
+import { isParked, isQueue, listOf, type ListKey, type QueueKey } from './lists.ts'
+import { parkHere, unparkHere } from './parkio.ts'
 import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
@@ -121,18 +122,23 @@ function previewHere($: EngineInterface, list: QueueKey, title: string) {
   $.ui.invalidate('ui.render')
 }
 
-// A queue's item whose title is under the pointer (queuehit.tsx), or none (''): its row drawn with the whole title
-function hoverHere($: EngineInterface, list: QueueKey, title: string) {
+// A queue's or a Parked part's row whose title is under the pointer (queuehit.tsx, parkedhit.tsx), or none (''): a queue's
+// row drawn with the whole title, a Parked row with its [ Unpark ]
+function hoverHere($: EngineInterface, list: ListKey, title: string) {
   if ((view.hovers[list] ?? '') === title) return
   view.hovers = { ...view.hovers, [list]: title || undefined }
   $.ui.invalidate('ui.render')
 }
 
-type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown; hoverAt?: unknown }
+type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown; hoverAt?: unknown; parkAt?: unknown
+  unparkAt?: unknown }
 
 async function hit($: EngineInterface, key: string, d: Posted) {
   const list = listOf(key)
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
+  if (typeof d.parkAt === 'string' && list && isQueue(list)) return parkHere($, list, d.parkAt)
+  if (typeof d.unparkAt === 'string' && list && isParked(list)) return unparkHere($, list, d.unparkAt)
+  if (typeof d.hoverAt === 'string' && list && isParked(list)) return hoverHere($, list, d.hoverAt)
   if (typeof d.hoverAt === 'string' && list && isQueue(list)) {
     hoverHere($, list, d.hoverAt)
     if (typeof d.previewAt !== 'string') return

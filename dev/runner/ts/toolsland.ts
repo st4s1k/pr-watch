@@ -73,7 +73,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   queueDone(item: string, sha: string): boolean     // the item's file moved to done/ on the `queue` branch; false when
                                                     // it could not (said in queue.log)
   queuePart(item: string, file: string): boolean    // the item's file replaced by <file>'s text: a part built
-  queueParked(item: string): boolean                // the item's file deleted: its text is under Waiting now
+  queueParked(item: string, why: string): boolean   // the item's file kept in parked/tools/ with <why> on the `queue` branch
   changedSince(sha: string): string[] | null        // the tools' files the worktree's HEAD changes from <sha>, a file
                                                     // moved: both its names; null when git fails
   firstAfter(from: string, to: string): string      // the first commit of <from>..<to>, '' when none
@@ -267,9 +267,9 @@ export function settleLive(w: LandWorld) {
   if (!w.restarting()) w.flight(['done', '--if', 'live', '--note', 'the runners restarted on it'])
 }
 
-// The item under work.md's "Waiting for the maintainer" with <why>, pushed to main, its file out of the queue folder
-// once it is there; its branch kept for a look (what the session left uncommitted committed on it first), the
-// worktree gone
+// The item parked with <why>: a file in the queue folder moves to parked/tools/ on the `queue` branch (main never moves);
+// an old item with no file goes under work.md's "Waiting for the maintainer", pushed to main. Its branch kept for a
+// look (what the session left uncommitted committed on it first), the worktree gone
 export function parkItem(w: LandWorld, item: string, branch: string, why: string) {
   w.keepLeft()
   w.dropTree('')
@@ -281,16 +281,20 @@ export function parkItem(w: LandWorld, item: string, branch: string, why: string
   w.say(`  parked "${item}": ${why}${kept === 'none' ? '' : ` (its branch: ${kept})`}`)
   w.flight(['clear'])
   const file = w.itemPath(item)                     // its text, for Waiting
+  if (file) {
+    const where = kept === 'none' ? '' : `; its branch: ${kept}`
+    if (!w.queueParked(item, why + where)) w.say(`  the queue folder did not park "${item}" (see queue.log): it stays queued`)
+    w.dropPart(item)
+    w.dropTree('')
+    return
+  }
   for (let tries = 0; tries < 3; tries++) {         // main moved under the park: made again on it
     if (!w.workTree()) break
-    if (!editWork(w, `work.md: parked ${item}`, ['park', item, why, kept, ...(file ? [file] : [])])) {
+    if (!editWork(w, `work.md: parked ${item}`, ['park', item, why, kept])) {
       w.say(`  park: no item "${item}" in the queue folder or work.md`)
       break
     }
-    if (pushTools(w)) {
-      if (file && !w.queueParked(item)) w.say(`  the queue folder did not take "${item}" out (see queue.log)`)
-      break
-    }
+    if (pushTools(w)) break
   }
   w.dropPart(item)
   w.dropTree('')

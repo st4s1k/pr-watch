@@ -1,8 +1,8 @@
 // The lane headings (the maintainer, 2026-10-21: "group sections in cards by build, bug, test"): Features, Bugs, Tests
-// and Tools, each over its In flight, its Queue and its Done. What a heading says: its runner's state, what waits and
-// what went live since its Mark all seen ("● building · 3 waiting · 4 done"); the Tests one also the last run of the
-// tests job, where the Tests job card was ("last run v1.72.3 · 2 failing · 1 queued"), before its done; the Tools one
-// what was built, then waiting, done and parked. Pure, no $.
+// and Tools, each over its In flight, its Queue, its Done and its Parked. What a heading says: its runner's state, what
+// waits, what went live since its Mark all seen and what is parked ("● building · 3 waiting · 4 done · 3 parked", the
+// last two 0 too); the Tests one also the last run of the tests job, where the Tests job card was ("last run v1.72.3 ·
+// 2 failing · 1 queued"), before its done; the Tools one what was built first. Pure, no $.
 import type { BoardData, TestsJob, Tone } from './model.ts'
 import { BUILD_LANE, BUGS_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
 import { TESTS_LANE } from './lanes-tests.ts'
@@ -52,26 +52,27 @@ function testsRun(d: BoardData): TextSeg[][] {
 
 // The Tools': what was built, as the old Dev tools fold said it; "devboard updated to 1.6.0" first, after the board loaded
 // a newer version, until the read after the next
-function toolsWords(d: BoardData, g: Group, waiting: TextSeg[], done: TextSeg[], updated?: string): TextSeg[][] {
+function toolsWords(d: BoardData, g: Group, waiting: TextSeg[], done: TextSeg[], parked: TextSeg[], updated?: string): TextSeg[][] {
   const f = d.tools?.flight
   const stopped = halted(d, g)
-  const parked = d.tools?.waiting?.length || 0
   return [updated ? word('devboard updated to ' + updated, 'success') : [],
     stopped.length && f?.built == null ? stopped         // a paused build says its minutes
       : !f ? word('nothing builds', 'inactive')
       : f.built != null ? word('paused · ' + f.built + ' min built', 'warning')           // the clock stops while paused
       : [{ t: (STAGE_WORDS[f.stage] || f.stage) + (f.since ? ' since ' + f.since : '') }],
-    waiting, done, parked ? word(parked + ' parked', 'warning') : []]
+    waiting, done, parked]
 }
 
-// A heading's words: its runner's state, what waits, what the lane adds, then how many are done, 0 too
+// A heading's words: its runner's state, what waits, what the lane adds, then how many are done and parked, 0 too
 export function headWords(g: Group, d: BoardData, updated?: string): TextSeg[] {
   const n = LISTS[g.lane.queue.list].items(d).filter((i) => !i.building).length
   const waiting = n ? word(n + ' waiting', 'inactive') : []
   const live = LISTS[g.lane.done.list].items(d).length
   const done = word(live + ' done', live ? 'success' : 'inactive')
-  if (g.lane === TOOLS_LANE) return joined(toolsWords(d, g, waiting, done, updated))
+  const held = LISTS[g.lane.parked.list].items(d).length
+  const parked = word(held + ' parked', held ? 'warning' : 'inactive')
+  if (g.lane === TOOLS_LANE) return joined(toolsWords(d, g, waiting, done, parked, updated))
   const stopped = halted(d, g)
   const state = stopped.length ? stopped : g.lane.read(d)?.flight ? word('● building', 'success') : word('idle', 'inactive')
-  return joined([state, waiting, ...(g.lane === TESTS_LANE ? testsRun(d) : []), done])
+  return joined([state, waiting, ...(g.lane === TESTS_LANE ? testsRun(d) : []), done, parked])
 }

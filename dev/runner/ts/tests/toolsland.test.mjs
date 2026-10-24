@@ -370,15 +370,26 @@ test('a queue folder that does not take the change is said, the landing goes on'
   assert.ok(w.steps.includes('take main'))
 })
 
-test('a parked item: its file goes to Waiting with it, and leaves the queue folder once the park is on main', async () => {
+test('a park of a folder item parks it in the queue folder with its why; work.md not edited, nothing pushed', async () => {
   const w = toolsKit()
   w.itemFile = '/t/queue/tools/first-item.item'
   w.checks = [false]
   w.sessions = [{ result: 'PARKED not now' }]
   await land(w, ITEM, BRANCH)
-  const park = w.steps.findIndex((s) => s.startsWith('tools-work park'))
-  assert.ok(w.steps[park].endsWith(` · ${BRANCH} · /t/queue/tools/first-item.item`), w.steps[park])
-  assert.equal(w.steps[w.steps.indexOf('push', park) + 2], `queue parked ${ITEM}`)   // after the push and the lock let go
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('queue parked')),
+    [`queue parked ${ITEM} · the fix session says: not now; its branch: ${BRANCH}`])
+  assert.ok(!w.steps.some((s) => s.startsWith('tools-work park') || s === 'push' || s.startsWith('commit work.md: parked')))
+  assert.equal(w.steps.at(-1), 'drop tree')
+})
+
+test('a queue folder that does not take the park is said', async () => {
+  const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
+  w.queueSaves = false
+  w.checks = [false]
+  w.sessions = [{ result: 'PARKED not now' }]
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.said.includes(`  the queue folder did not park "${ITEM}" (see queue.log): it stays queued`))
 })
 
 test('a park with no file in the queue folder (an old item): the text comes from work.md, nothing to remove', async () => {

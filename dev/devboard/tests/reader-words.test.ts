@@ -117,13 +117,22 @@ test('a parked item asks its question; a proof too long for the line goes on a l
   ])
 })
 
+test("a tools item parked as a file in the queue folder is asked about too, its why as its question", () => {
+  const parked = { tools: [{ title: 'A parked file', day: '10-24 09:12', why: 'the check failed twice', file: '/t/queue/parked/tools/a.item' },
+    { title: 'An old entry', day: '10-20 09:12', why: 'a clash' }] }          // no file: work.md's own entry, said above
+  const lines = text({ ...SPEC, parked }, TODAY)
+  expect(lines.filter((l) => l.includes('A parked file'))).toEqual(['  3. Parked tools item "A parked file": The check failed twice.'])   // after the other two asks
+  expect(lines.join('\n')).not.toContain('An old entry')
+})
+
 test("what a parked item asks: its text's last question, else its first sentence", () => {
   const body = '\nWhat waits.\n\n- **Up to 8 workers.** Shipped without it. The app cannot read\n  the window. Read it that way, or leave it'
     + ' out? Say which.\n- **The suite.** *(S · bug)* Builders run no tests. Keep it so.\n1. **Numbered.**\n\nA paragraph.\n  Not its text.\n'
   expect(itemsIn(body)).toEqual([
-    { title: 'Up to 8 workers.', question: 'Read it that way, or leave it out?' },
-    { title: 'The suite.', question: 'Builders run no tests.' },
-    { title: 'Numbered.', question: '' },
+    { title: 'Up to 8 workers.', question: 'Read it that way, or leave it out?',
+      text: 'Shipped without it. The app cannot read the window. Read it that way, or leave it out? Say which.' },
+    { title: 'The suite.', question: 'Builders run no tests.', text: '*(S · bug)* Builders run no tests. Keep it so.' },
+    { title: 'Numbered.', question: '', text: '' },
   ])
 })
 

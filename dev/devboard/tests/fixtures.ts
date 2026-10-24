@@ -1,6 +1,7 @@
 // progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
 // waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
 // triaged. Nothing real runs.
+import type { ParkedRow } from '../hooks/reader/lanepark.ts'
 import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, ToolsDone, Usage, WeekSeries } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
@@ -196,6 +197,18 @@ export const TOOLS_HELD: Tools = {
 export const TOOLS_RUNNER: Tools = { ...TOOLS_BUILDING, runner: { running: true, state: 'building', last: '00:14 start: Tools card', item: TOOLS_BUILDING.flight!.item } }
 export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null, waiting: ['A parked tools item', 'Another parked one'],
   runner: { running: false, state: 'stopped', last: '02:10 stopping: no worktree', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } } }
+
+// What a lane has parked (reader/lanepark.ts), newest first: the runner's own parks with their why, one by you, one by
+// hand with no file (it cannot be put back), more than a card shows
+export const PARKED_ROWS: ParkedRow[] = [
+  { title: 'Review cards fold their finished steps', day: '10-24 09:12', why: 'check failed twice', file: '/t/parked/review-cards.item' },
+  { title: 'A late read never puts back older cards', day: '10-23 22:40', why: 'tests red after fix', file: '/t/parked/a-late-read.item' },
+  { title: "The gate's box shows its number as typed", day: '10-22 16:05', why: 'parked by you', file: '/t/parked/the-gates-box.item' },
+  { title: 'A question left by hand', day: '', why: 'Which way?' },
+  { title: 'Older one', day: '10-21 08:00', why: 'a clash with main', file: '/t/parked/older-one.item' },
+  { title: 'Oldest one', day: '10-20 08:00', why: 'the check failed', file: '/t/parked/oldest-one.item' },
+]
+export const PARKED = { queue: PARKED_ROWS, bugs: PARKED_ROWS, testfix: PARKED_ROWS, tools: PARKED_ROWS }
 
 // What the tools runner delivered today (reader/toolsdone.ts), newest first: one title long enough to be cut
 export const TOOLS_DONE: ToolsDone[] = [

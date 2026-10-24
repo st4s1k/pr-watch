@@ -7,9 +7,9 @@
 import { LANES } from './lanes.ts'
 import { GROUPS } from './lanegroups.ts'
 
-// The cards that fold, by their key on the board: each lane's heading, its In flight, its queue and its Done, each Watch
+// The cards that fold, by their key on the board: each lane's heading, its In flight, its queue, its Done and its Parked, each Watch
 // card, then the rest. Every card with a title line is here (tests/folds.test.ts finds any left out)
-export const FOLDS = [...GROUPS.map((g) => g.key), ...LANES.flatMap((l) => [l.keys.card, l.queue.list, l.done.list]), 'watch-card', 'watch-card-bugs', 'watch-card-testfix',
+export const FOLDS = [...GROUPS.map((g) => g.key), ...LANES.flatMap((l) => [l.keys.card, l.queue.list, l.done.list, l.parked.list]), 'watch-card', 'watch-card-bugs', 'watch-card-testfix',
   'runners', 'now', 'settings', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log']
 // A fold inside a card, opened by a line of its own: Sessions' other Claude sessions on this Mac (its blue ›)
 export const AWAY = 'sessions-away'

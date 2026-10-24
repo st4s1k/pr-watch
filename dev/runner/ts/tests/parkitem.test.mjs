@@ -64,3 +64,9 @@ test('an item in neither fails; with anyway it waits with nothing leaving', (it)
   assert.equal(p.tests(), TESTS)
   assert.ok(p.work().includes('**Gone.**'))
 })
+
+test("a title given whole (the board's Park, no full stop) parks that item, not an earlier one it starts", (it) => {
+  const p = parkFolder(it, WORK.replace('1. **A feature.**', "1. **Fix the board's scroll.** *(S · bug)* Longer.\n2. **Fix the board.**"))
+  assert.equal(p.park('Fix the board').name, 'Fix the board.')
+  assert.ok(p.work().includes("Fix the board's scroll.") && p.work().includes('- **Fix the board.** Parked by the queue runner'))
+})

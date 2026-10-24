@@ -7,17 +7,18 @@ import type { BoardData, QueueItem } from '../hooks/model.ts'
 import { drawnRows } from '../hooks/fit.ts'
 import { place, type Node } from '../hooks/layout.ts'
 import { CHOICES, FILL, FIRST_PICKS, type ListKey } from '../hooks/lists.ts'
-import { BUGS_BUILDING, FILLED, LONG, releases, TOOLS_BUILDING } from './fixtures.ts'
+import { BUGS_BUILDING, FILLED, LONG, PARKED, releases, TOOLS_BUILDING } from './fixtures.ts'
 import { board, clickTitle, drawBoard, drawn, face, find, has, must, opened, pick, said, start, stubs, titleLine } from './kit.tsx'
 
 const ALL_LISTS: [ListKey, string][] = [['queue', 'QUEUE'], ['bugs', 'QUEUE'], ['tools', 'QUEUE'], ['released', 'RELEASED'], ['done', 'DONE'],
-  ['queueDone', 'DONE'], ['bugsDone', 'DONE'], ['testfixDone', 'DONE']]
+  ['queueDone', 'DONE'], ['bugsDone', 'DONE'], ['testfixDone', 'DONE'], ['queueParked', 'PARKED'], ['bugsParked', 'PARKED'],
+  ['testfixParked', 'PARKED'], ['toolsParked', 'PARKED']]
 const isDone = (list: ListKey) => /^done$|Done$/.test(list)
 const bugs = Array.from({ length: 9 }, (_, i): QueueItem => ({ n: i + 1, title: 'Bug ' + (i + 1), size: 'S', kind: 'bug', building: false }))
 const done = Array.from({ length: 6 }, (_, i) => ({ title: 'Done item ' + (i + 1), time: '1' + i + ':00', sha: 'abc000' + i }))
 // Each list holds more than it shows at first
 const MORE: BoardData = { ...LONG, bugs: { ...BUGS_BUILDING, queue: { ...BUGS_BUILDING.queue!, next: bugs, count: 9 } }, releases: releases(40),
-  tools: { ...TOOLS_BUILDING, done }, done: { queue: done, bugs: done, testfix: done } }
+  tools: { ...TOOLS_BUILDING, done }, done: { queue: done, bugs: done, testfix: done }, parked: PARKED }
 const blue = '#93a5ff'
 
 test('each list has the same title line: its words, the rows dropdown, ▲ ▼ only when it holds more than it shows', () => {

@@ -72,6 +72,23 @@ test('remove and replace commit on the branch with the words given', (t) => {
   assert.ok(k.read(k.tools, 'queue', 'tools', 'one.item').includes('One thing, new title.'))
 })
 
+test('park moves a tools item to parked/tools with its Parked line; unpark puts it back without it', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'parked by you']))
+  assert.deepEqual(k.folder(), [])
+  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.match(k.read(k.tools, 'queue', 'parked', 'tools', 'one.item'), /\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · parked by you\n$/)
+  assert.equal(last(k), 'parked: One thing.')
+  ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
+  assert.deepEqual(k.folder('parked/tools'), [])
+  assert.equal(k.read(k.tools, 'queue', 'tools', 'one.item'), item('One thing.').trim() + '\n')
+  assert.equal(last(k), 'unparked: One thing.')
+  const gone = k.run('queuedir', ['unpark', 'tools', 'Not there'])
+  assert.notEqual(gone.status, 0)
+})
+
 test('a dropped item moves to archive/ with its time and why, never deleted; a parked one leaves (its text is under Waiting)', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])

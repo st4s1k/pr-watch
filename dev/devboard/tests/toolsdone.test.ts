@@ -34,7 +34,7 @@ test('their Done, under their Queue: the new items newest first, each its time, 
   expect(said(must(card, 'dn0'))).toMatch(/^15:30  The queues' pause line says when builds go on +fabd493$/)
   expect([1, 2].map((k) => said(must(card, 'dn' + k)).slice(0, 7))).toEqual(['14:48  ', '13:57  '])
   expect(said(must(board(BUILDING, 95, { tools: true }), 'dn1'))).toMatch(/…  +5f87349$/)      // a long title cut, the commit kept
-  expect(said(must(board(BUILDING, 140), 'group-tools-h'))).toMatch(/6 waiting · 3 done$/)       // folded: the heading counts them
+  expect(said(must(board(BUILDING, 140), 'group-tools-h'))).toMatch(/6 waiting · 3 done · 0 parked$/)       // folded: the heading counts them
 })
 
 test('its title line has Mark all seen, open and folded; folded it says how many are new', () => {

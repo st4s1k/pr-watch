@@ -1,13 +1,16 @@
-// The lists that scroll (each lane's Queue and Done, Released), each drawn by the one list card (ui/List.tsx):
+// The lists that scroll (each lane's Queue, Done and Parked, Released), each drawn by the one list card (ui/List.tsx):
 // their items, how many show at once, their ▲ ▼ buttons, their dropdown's picks. Pure, no $.
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
+import type { ParkedRow } from './reader/lanepark.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
 export type DoneKey = 'queueDone' | 'bugsDone' | 'testfixDone' | 'done'   // each lane's Done; 'done' the tools'
-export type ListKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'released' | DoneKey
-export type QueueKey = Exclude<ListKey, 'released' | DoneKey>
+export type ParkKey = 'queueParked' | 'bugsParked' | 'testfixParked' | 'toolsParked'   // each lane's Parked
+export type ListKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'released' | DoneKey | ParkKey
+export type QueueKey = Exclude<ListKey, 'released' | DoneKey | ParkKey>
 export const isQueue = (key: ListKey): key is QueueKey => (QUEUES as string[]).includes(key)
+export const isParked = (key: ListKey): key is ParkKey => (PARKS as string[]).includes(key)
 // `lines`: an item's lines on the card, when more than one (Released: its tag, then its titles)
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string; lines?: number }
 
@@ -24,7 +27,8 @@ export function page<T>(all: T[], top: number, rows: number) {
 }
 
 export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; testfix: List<QueueItem>; tools: List<QueueItem>;
-  released: List<Release>; done: List<ToolsDone>; queueDone: List<ToolsDone>; bugsDone: List<ToolsDone>; testfixDone: List<ToolsDone> } = {
+  released: List<Release>; done: List<ToolsDone>; queueDone: List<ToolsDone>; bugsDone: List<ToolsDone>; testfixDone: List<ToolsDone>
+  queueParked: List<ParkedRow>; bugsParked: List<ParkedRow>; testfixParked: List<ParkedRow>; toolsParked: List<ParkedRow> } = {
   queue: { items: (d) => d?.queue?.next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   testfix: { items: (d) => d?.testfix?.queue?.next || [], rows: QUEUE_ROWS, up: 'ts-up', down: 'ts-down' },   // the tests runner's
@@ -34,6 +38,10 @@ export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; testfix: Li
   queueDone: { items: (d) => d?.done?.queue || [], rows: QUEUE_ROWS, up: 'qd-up', down: 'qd-down' },   // each app lane's (reader/lanedone.ts)
   bugsDone: { items: (d) => d?.done?.bugs || [], rows: QUEUE_ROWS, up: 'bd-up', down: 'bd-down' },
   testfixDone: { items: (d) => d?.done?.testfix || [], rows: QUEUE_ROWS, up: 'tsd-up', down: 'tsd-down' },
+  queueParked: { items: (d) => d?.parked?.queue || [], rows: QUEUE_ROWS, up: 'qp-up', down: 'qp-down' },   // each lane's (reader/lanepark.ts)
+  bugsParked: { items: (d) => d?.parked?.bugs || [], rows: QUEUE_ROWS, up: 'bp-up', down: 'bp-down' },
+  testfixParked: { items: (d) => d?.parked?.testfix || [], rows: QUEUE_ROWS, up: 'tsp-up', down: 'tsp-down' },
+  toolsParked: { items: (d) => d?.parked?.tools || [], rows: QUEUE_ROWS, up: 'tp-up', down: 'tp-down' },
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
@@ -55,8 +63,9 @@ export type Picks = Record<ListKey, string>
 export const ALL = 'all'
 export const FILL = ''
 export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4', queueDone: '4',
-  bugsDone: '4', testfixDone: '4' }
+  bugsDone: '4', testfixDone: '4', queueParked: '4', bugsParked: '4', testfixParked: '4', toolsParked: '4' }
 export const QUEUES: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']
+const PARKS: ParkKey[] = ['queueParked', 'bugsParked', 'testfixParked', 'toolsParked']
 export const CHOICES = ['4', '6', '8', '10', ALL]
 
 // The rows a pick shows of `n` items; a pick that is none of the choices (Released's FILL) shows `fill`
@@ -113,8 +122,9 @@ function withHeld(all: Cuts, d: BoardData | null): Cuts {
   return all
 }
 
-// Each queue's "pause here" under the pointer (queuehit.tsx): the title of the item it would stand before
-export type Previews = Partial<Record<QueueKey, string>>
+// Each queue's "pause here" under the pointer (queuehit.tsx): the title of the item it would stand before; a hover: the
+// title of the row under the pointer, on a queue or a Parked part
+export type Previews = Partial<Record<ListKey, string>>
 
 // Each queue's "pause here" (the board's ‖, d.pause_at) as one more line, right before the item it names, the items
 // under it faded: its runner builds none of them until Resume. The one under the pointer (<previews>) too, as a row of

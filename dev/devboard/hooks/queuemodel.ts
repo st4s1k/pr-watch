@@ -16,8 +16,8 @@ export type Flaky = { time: string; commit: string; test: string }
 // The groom (run-queue.sh groom): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
-// An item waiting for the maintainer, as written (its bold words), and what it asks (reader/parked.ts)
-export type Parked = { title: string; question: string }
+// An item waiting for the maintainer, as written (its bold words), what it asks and the rest of its entry (reader/parked.ts)
+export type Parked = { title: string; question: string; text?: string }
 
 // The daily docs sweep (run-queue.sh docsweep): when it looked, how many pages it queued a fix for
 export type DocsSweep = { when: string; queued: number }

@@ -66,21 +66,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **Add a decision moves to the story: a "Decisions · N" part in the side column; Questions for others shows only when it holds a question.** *(M · behaviour)*
-   The maintainer, 2026-10-24, on the two bare lines under "My tickets 7": "this is confusing"; picked option C. Picture: dev/mockups/mytickets-head/mytickets-head.png (Light), mytickets-head-cosmic.png (Cosmic); panel C.
-   Needs first: item 31 (the side column). The read time on the heading line is its own item, 34a-mytickets-read-time.
-   Not in this change: "New ticket" stays where it is today (the big button at the heading's right). The mockup drew it small by the count; that is not part of this.
-   Where: dashboard/ui/questions/questions.js (`AddDecision`, lines 76-103; `List` with no question draws only it), dashboard/ui/mytickets/mytickets.js (the `questionsUi.List` call), the new ui/ticketside/ part from item 31, bin/tickets/decisions.py (the decisions to list).
-   Fix:
-   1. Questions for others draws nothing when it holds no question: no heading, no lone "Add a decision".
-   2. The side column gets "Decisions · N" under the attributes (date, the agreement, its link; newest first, as the review reads them) and, under the list, "Add a decision" (blue link). The story is the open ticket, so no Story field. Its box is `AddDecision`'s, opening in the column. A ticket with none shows only "Add a decision".
-   3. Not added: no row ⋯ menu entry, no always-shown "Questions for others · none".
-   Test first, seen failing: a list with no question has no "Add a decision" in the band; a ticket with two decisions lists both in the column, and Add a decision there keeps one on that ticket.
-   Docs: docs/using/README.md (the My tickets picture and the words on adding a decision), the TOUR stop from item 31 names Decisions.
-   Confirmed: the maintainer's "C", 2026-10-24, on dev/mockups/mytickets-head/mytickets-head.png.
-   Queued: 2026-10-24 02:54
-
-2. **My tickets has a side column that shows the opened ticket like Jira: key, title, attributes, description; "Choose a ticket to see it here." until one is opened; the New ticket chat takes it and gives it back.** *(L · feature)*
+1. **My tickets has a side column that shows the opened ticket like Jira: key, title, attributes, description; "Choose a ticket to see it here." until one is opened; the New ticket chat takes it and gives it back.** *(L · feature)*
    The maintainer, 2026-10-24: "C but I have other plans for the side column on tickets, like showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira"; on how it is chosen: "(a) Opening it"; nothing chosen: "A short hint"; an opened subtask shows too: "Yes". Picture: dev/mockups/mytickets-side/mytickets-side.png (panels 1-4).
    Needs first: item 30 (the description in Jira's format) and item 7 (the fold component: opening is its toggle).
    Where: dashboard/ui/shell/shell.css (`.grid.wide > .side { display: none }` hides the column on My tickets; it shows it, as wide as My PRs', with the resize handle that shipped in 43dffff6 and the sticky fit of ui/sidechat/), a new ui/ticketside/ part (ticketside.js, ticketside.css), ui/tickettab/tickettab.js and ui/mytickets/mytickets.js (the choosing), the New ticket chat's place (ui/sidechat/).
@@ -95,7 +81,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's words above, 2026-10-24. My defaults, not objected to: the column sticks and fits the window like the side chat; labels and attachments stay out.
    Queued: 2026-10-24 02:54
 
-3. **Header: "between checks" readable on a coloured header, the interval picker fits its value, and the header's icon buttons hover well on Ocean.** *(S · polish)*
+2. **Header: "between checks" readable on a coloured header, the interval picker fits its value, and the header's icon buttons hover well on Ocean.** *(S · polish)*
    The maintainer, 2026-10-24, with a screenshot of the Ocean header: "between checks text contrast", and that the picker should adjust its width to its content; on dev/mockups/header-interval/header-interval.png: "Fit the value exactly" (the white "between checks" on Ocean stays as drawn). Then, with a screenshot of the bell hovered on Ocean: "ocean breeze header button hover problem".
    Where: dashboard/index.html (#everyBtn width 96 px, #everyWords colour, renderPresets line 952 the button's words), the ocean header rules in dashboard/common.css (next to `header .version`) or dashboard/ui/shell/shell.css (ocean block, next to `header .gear { color: var(--on-primary) }`).
    Fix:
@@ -106,7 +92,7 @@ the same rule (runner/groom.py).
    Docs: docs/using/header/README.md and docs/using/themes/ if their pictures show the header with the picker (the picker gets narrower, "between checks" turns white on Ocean); re-shoot those that do.
    Confirmed: points 1 and 2: the maintainer's "Queue it", 2026-10-24, on the redrawn dev/mockups/header-interval/header-interval.png. Point 3: the maintainer's "Yes, fold it in", 2026-10-24, on dev/mockups/header-hover/header-hover.png.
    Queued: 2026-10-24 02:18
-4. **"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*
+3. **"End chat session" is a small button, not a muted link, at the left of the chat's ×.** *(S · polish)*
    The maintainer, 2026-10-24: "end chat should say End chat session to be more precise, and should be more than just a hyperlink I think".
    Where: dashboard/ui/chat/chat.js:88 (the head's `<button class="cht-link muted" ...>End chat</button>`), dashboard/ui/chat/chat.css (head rules, next to .cht-head).
    Fix:
@@ -120,7 +106,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "Queue both", 2026-10-24, on dev/mockups/chat-session-end/chat-session-end.png.
    Queued: 2026-10-24 02:18
 
-5. **Opened subtasks on My tickets stand apart: 8 px under each opened subtask's surface.** *(S · polish)*
+4. **Opened subtasks on My tickets stand apart: 8 px under each opened subtask's surface.** *(S · polish)*
    The maintainer, 2026-10-24: "there's no spacing between expanded tickets" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/05594dfd-33c3-4ce3-ac14-0dc36daa50a3/images/203.png: API-2192's surface ends where API-2194's starts). Picture: dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png (today and after, Dark and Light).
    Where: dashboard/ui/ticketsubs/ticketsubs.css, `.s2one { margin: -2px 0 2px; ... }`.
    Fix: the bottom margin of `.s2one` becomes `var(--space-s)` (8 px, the app's gap between rows); the top stays -2px, so the caret keeps its place. Closed lines unchanged. Independent of WORK.md item 6 (fold indent): that one changes folds, this one the space between two opened lines; if item 6 rebuilds `.s2d`, build this after it.
@@ -128,6 +114,20 @@ the same rule (runner/groom.py).
    Docs: re-shoot a docs picture that shows two opened subtasks, if any.
    Confirmed: waits for the maintainer's yes.
    Queued: 2026-10-24 02:18
+5. **Add a decision moves to the story: a "Decisions · N" part in the side column; Questions for others shows only when it holds a question.** *(M · behaviour)*
+   The maintainer, 2026-10-24, on the two bare lines under "My tickets 7": "this is confusing"; picked option C. Picture: dev/mockups/mytickets-head/mytickets-head.png (Light), mytickets-head-cosmic.png (Cosmic); panel C.
+   Needs first: item 31 (the side column). The read time on the heading line is its own item, 34a-mytickets-read-time.
+   Not in this change: "New ticket" stays where it is today (the big button at the heading's right). The mockup drew it small by the count; that is not part of this.
+   Where: dashboard/ui/questions/questions.js (`AddDecision`, lines 76-103; `List` with no question draws only it), dashboard/ui/mytickets/mytickets.js (the `questionsUi.List` call), the new ui/ticketside/ part from item 31, bin/tickets/decisions.py (the decisions to list).
+   Fix:
+   1. Questions for others draws nothing when it holds no question: no heading, no lone "Add a decision".
+   2. The side column gets "Decisions · N" under the attributes (date, the agreement, its link; newest first, as the review reads them) and, under the list, "Add a decision" (blue link). The story is the open ticket, so no Story field. Its box is `AddDecision`'s, opening in the column. A ticket with none shows only "Add a decision".
+   3. Not added: no row ⋯ menu entry, no always-shown "Questions for others · none".
+   Test first, seen failing: a list with no question has no "Add a decision" in the band; a ticket with two decisions lists both in the column, and Add a decision there keeps one on that ticket.
+   Docs: docs/using/README.md (the My tickets picture and the words on adding a decision), the TOUR stop from item 31 names Decisions.
+   Confirmed: the maintainer's "C", 2026-10-24, on dev/mockups/mytickets-head/mytickets-head.png.
+   Queued: 2026-10-24 02:54
+
 6. **The comments and the details move to the side column: the card has no Comments fold, the row has no status · points · priority line.** *(M · behaviour)*
    The maintainer, 2026-10-24: "showing the ticket and the comments could move there, below the ticket with it's attributes, title, description, like in jira"; "Yes" (an opened subtask shows in the column too). Picture: dev/mockups/mytickets-side/mytickets-side.png (panel 5; the column's comments in panel 1). My defaults, not objected to: the row's muted line goes, the Comments fold leaves.
    Needs first: item 31 (the column).
@@ -138,7 +138,28 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's words above, 2026-10-24.
    Queued: 2026-10-24 02:54
 
-7. **Others' PRs are rows like GitHub's: the title, then one grey line under it; the bands where you wait show a line per PR at any length.** *(M · behaviour)*
+7. **The side column's five links sit together at its left edge, not spread over its width.** *(S · polish)*
+   The maintainer, 2026-10-24, with a screenshot of a wide window (side column dragged to half the page): "this layout looks weird". Logs, Check for updates, Activity, Sessions and Errors were spread over the whole column with big gaps. Not a build's break: `justify-content: space-between` on `.grid > .links` dates from 2026-10-08 (124b30914) and looked fine at 400 px; the resize handle (43dffff6, 2026-10-24) only made the column wide enough to show it. "Check for updates" is not a different control: all five are the same `.linkbtn`. It reads darker only because the pointer rested on it after the click (hover colour is --text, the rest --muted).
+   Where: dashboard/ui/shell/shell.css line 64 (`.grid > .links`).
+   Fix: `justify-content: flex-start` in place of `space-between`; the gap stays `var(--space-xs) var(--space-m)`. The five links sit left, under the column's left edge, as the tabs sit at the left of theirs. The two underlines already line up (same row, same padding); unchanged. At 320 px "Errors" wraps to a second line, as today.
+   Test: none (page tests parked); the maintainer checks it in the app, side column wide and narrow.
+   Docs: the docs pictures that show the links row, if any; re-shoot those.
+   Confirmed: the maintainer's "C" (the split row stays on both tabs, links grouped at the column's left edge), 2026-10-24, on dev/mockups/tab-row/tab-row-options.png. My tickets' own side column is a separate design (ticket details and comments, the New ticket chat), not this item.
+   Queued: 2026-10-24 02:54
+
+8. **The column gap is 16 px at every width, and the resize handle's line shows only on hover.** *(S · polish)*
+   The maintainer, 2026-10-24, with a screenshot (Cosmic): "gap is a kinda big". Shown the options on dev/mockups/column-gap/column-gap.png: "16 px, line on hover". In the screenshot the line stayed lit at rest.
+   Where: dashboard/ui/shell/shell.css:61 (`--cols-gap: 28px`) and :69 (the 1100 px rule's `--cols-gap: 20px`), dashboard/ui/sidechat/sidechat.js:36 (the `|| 28` fallback), dashboard/ui/sidegrip/sidegrip.css and sidegrip.js.
+   Fix:
+   1. `--cols-gap` is 16 px (--space-l) at every width: one value in shell.css, the 20 px in the 1100 px rule goes; the fallback in sidechat.js is 16.
+   2. The handle stays 12 px wide, centred in the gap. Its line is hidden at rest, 2 px --focus on hover, focus-visible and drag (as now; nothing else changes). The col-resize cursor area is the 12 px.
+   3. The stuck line: the line stayed lit at rest, most likely the `.drag` class never cleared when the release happened outside the window. Clear it on pointerup, pointercancel, lostpointercapture and window blur (sidegrip.js `end`).
+   Test: one, where a break hurts: a drag whose pointerup lands outside the handle leaves no `.drag`. The rest: the maintainer checks the gap in the app, Cosmic and Light.
+   Docs: pictures that show the gap between the cards and the side column, if any (grep docs for the side chat and side column pictures; re-shoot).
+   Overlap checked: WORK.md and dev/inbox/: no item on the gap. Items 12 and 23 shipped. Item 31 (My tickets side column) uses the same handle and gap: build this first.
+   Confirmed: the maintainer's pick, 2026-10-24, on dev/mockups/column-gap/column-gap.png.
+   Queued: 2026-10-24 02:54
+9. **Others' PRs are rows like GitHub's: the title, then one grey line under it; the bands where you wait show a line per PR at any length.** *(M · behaviour)*
    The maintainer, 2026-10-24, on Author's turn (3 PRs): "it's unclear what the separator separates ... are the findings row with buttons a separate PR ... or does it belong to the row above?", "also there's no way to hide the content, it doesn't collapse", "why should the content be visible by default, do I need to think about all of them at once?", then "everything is so far right, for example github, simple, structured, easy to comprehend" (GitHub's PR list); picked "Lines, except needs-you" and A of dev/mockups/review-rows-github/ (springnight.png, light.png; body.html and extra.css beside them). A running review never waits for you (every review session runs in dontAsk, bin/background.py), so the needs-you exception is empty: lines always.
    Look (A, two lines everywhere): line 1: the state mark (today's dot or diamond in its colour), the title, the checks mark right after it (× red, ✓ green, only when there are checks). Line 2, muted: repo #number · by author · age · the state words in the state colour, without the band's own name ("your 2 comments are open", not "Author's turn: your 2 comments are open"). At the right only the … menu. Nothing in columns at the far right.
    Where: dashboard/ui/prrow/ (the card's row and prRow.line), dashboard/ui/bandfold/bandfold.js (lines = oneLine && (list.length > MANY || drawnNarrow) becomes lines = oneLine; MANY goes; the narrow rule stays only if the two-line row needs it), dashboard/ui/reviewline/ (the body: under the title's left edge).
@@ -152,27 +173,6 @@ the same rule (runner/groom.py).
    Docs: docs/using/cards/README.md (line 19, "one line per PR when they ..."; line 62, the opened card) and its pictures (docs/development/make-screenshots.sh); the tour: dashboard/ui/tourchapters/tourchapters.js:209 ("A long band shows one line each; click to open." becomes every PR one line, click to open).
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 19:36
-8. **The side column's five links sit together at its left edge, not spread over its width.** *(S · polish)*
-   The maintainer, 2026-10-24, with a screenshot of a wide window (side column dragged to half the page): "this layout looks weird". Logs, Check for updates, Activity, Sessions and Errors were spread over the whole column with big gaps. Not a build's break: `justify-content: space-between` on `.grid > .links` dates from 2026-10-08 (124b30914) and looked fine at 400 px; the resize handle (43dffff6, 2026-10-24) only made the column wide enough to show it. "Check for updates" is not a different control: all five are the same `.linkbtn`. It reads darker only because the pointer rested on it after the click (hover colour is --text, the rest --muted).
-   Where: dashboard/ui/shell/shell.css line 64 (`.grid > .links`).
-   Fix: `justify-content: flex-start` in place of `space-between`; the gap stays `var(--space-xs) var(--space-m)`. The five links sit left, under the column's left edge, as the tabs sit at the left of theirs. The two underlines already line up (same row, same padding); unchanged. At 320 px "Errors" wraps to a second line, as today.
-   Test: none (page tests parked); the maintainer checks it in the app, side column wide and narrow.
-   Docs: the docs pictures that show the links row, if any; re-shoot those.
-   Confirmed: the maintainer's "C" (the split row stays on both tabs, links grouped at the column's left edge), 2026-10-24, on dev/mockups/tab-row/tab-row-options.png. My tickets' own side column is a separate design (ticket details and comments, the New ticket chat), not this item.
-   Queued: 2026-10-24 02:54
-
-9. **The column gap is 16 px at every width, and the resize handle's line shows only on hover.** *(S · polish)*
-   The maintainer, 2026-10-24, with a screenshot (Cosmic): "gap is a kinda big". Shown the options on dev/mockups/column-gap/column-gap.png: "16 px, line on hover". In the screenshot the line stayed lit at rest.
-   Where: dashboard/ui/shell/shell.css:61 (`--cols-gap: 28px`) and :69 (the 1100 px rule's `--cols-gap: 20px`), dashboard/ui/sidechat/sidechat.js:36 (the `|| 28` fallback), dashboard/ui/sidegrip/sidegrip.css and sidegrip.js.
-   Fix:
-   1. `--cols-gap` is 16 px (--space-l) at every width: one value in shell.css, the 20 px in the 1100 px rule goes; the fallback in sidechat.js is 16.
-   2. The handle stays 12 px wide, centred in the gap. Its line is hidden at rest, 2 px --focus on hover, focus-visible and drag (as now; nothing else changes). The col-resize cursor area is the 12 px.
-   3. The stuck line: the line stayed lit at rest, most likely the `.drag` class never cleared when the release happened outside the window. Clear it on pointerup, pointercancel, lostpointercapture and window blur (sidegrip.js `end`).
-   Test: one, where a break hurts: a drag whose pointerup lands outside the handle leaves no `.drag`. The rest: the maintainer checks the gap in the app, Cosmic and Light.
-   Docs: pictures that show the gap between the cards and the side column, if any (grep docs for the side chat and side column pictures; re-shoot).
-   Overlap checked: WORK.md and dev/inbox/: no item on the gap. Items 12 and 23 shipped. Item 31 (My tickets side column) uses the same handle and gap: build this first.
-   Confirmed: the maintainer's pick, 2026-10-24, on dev/mockups/column-gap/column-gap.png.
-   Queued: 2026-10-24 02:54
 10. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
     The maintainer, 2026-10-23, v1.253.4: "a lot of unused space, no way to zoom, the legent could be at the bottom, or top" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/189.png: the diagram takes the pane's top third, its words tiny, the lower half empty); 2026-10-24: "A" on dev/mockups/stages-space/stages-space.png (A, and "A zoomed"). Copy its values from that folder's extra.css (.mk-a, .mk-zoom, .mk-pct).
     Where: dashboard/ui/statemap/mapdiagram.js (Diagram, Legend) and mapdiagram.css (.sm-dframe, .smap svg, .sm-legend). One Diagram draws the PR's, the ticket's and the reviewed PR's maps: all three change.

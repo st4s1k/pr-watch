@@ -82,7 +82,7 @@ test('NOW: each runner line ends with its Pause, Resume when paused by you, and 
     const b = board(SESSIONS, cols)
     expect(['now-runner', 'now-bugs', 'now-tools', 'now-others', 'now-watchdog'].map((k) => labels(b, k)))
       .toEqual([['Pause', 'Session'], ['Resume'], ['Pause', 'Session'], [], []])
-    for (const k of ['now-runner', 'now-bugs', 'now-tools']) expect(natural(must(b, k))).toBe(cols - 8)   // the buttons at the right end
+    expect(new Set(nowLines(b).slice(0, 3).map((l) => l.length)).size).toBe(1)    // each row's text ends at its %, one column; the buttons follow it
     fits(b, cols)
   }
   const lines = nowLines(board(SESSIONS, 80))

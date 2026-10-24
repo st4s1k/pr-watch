@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: none
-Next bug: A closed subtask or a done ticket shows no session line
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -42,16 +42,7 @@ Next bug: A closed subtask or a done ticket shows no session line
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A closed subtask or a done ticket shows no session line; a session on a closed ticket with a merged or closed PR, idle over an hour, is ended by the app itself.** *(S · bug)*
-   The maintainer, 2026-10-24: "something is not right here" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3e246f6f-43a0-4156-b36d-b6c69b9c43b6/images/7.png: Done › API-4664 › subtask API-4814, "7 closed", still shows "API-4814 · Fixing #107"); then picked "End the stale session". That session (claude pid 46862, window pr-watch+dev-team-repo-107, idle 4 days, its checkout folder gone, PR #107 merged) had no record in devstarts.json, so neither the Sessions sheet nor the app's turn knew it; it was ended by hand.
-   Where: (1) the line: bin/tickets/view.py line() (about line 148): a Done row drops PR Watch's own words (`own_words = None if search.done(row)`) but still draws `now_line(on, now)`, which says "Your session is on it" with the session's name; for a Done row `said` must be None. Its drawing: dashboard/ui/mytickets/mytickets.js (`now` kind "session") and ui/ticketsubs/. (2) the session: bin/devend.py finished()/close() end a session Auto-fix started once its PR is merged or closed and it is idle, but only one with a record in devstarts.json; the window of this one had none (dashboard/sessionsheet.py from_starts() lists records only; bin/reviews/rogue.py looks for review windows only). The rule "end an idle blocking session" (memory, 2026-10-20) is by hand today.
-   Fix: (1) a Done ticket or subtask has no session line: the row's `now` is None. (2) A PR Watch tmux window "pr-watch+dev-…" with no record whose ticket is closed in Jira and whose PR is merged or closed, idle for over an hour (Claude Code's list), is ended by the turn through the same close as devend.close (window, grants, record), with one line in actions.log ("<PR>: the session on <KEY> ended: ticket closed, PR merged, idle <n> h"). Reuse devend; no new timer, it reads Jira's kept read and GitHub's state at the check.
-   Test first, seen failing: (1) a Done subtask with a session of yours on it: its row's `now` is None (tests/test_mytickets.py); (2) a window with no record, ticket Closed, PR merged, idle 2 h: the turn ends it and logs one line; idle 30 min or PR open: it stays.
-   Docs: docs/using/ my tickets page only if it names the session line on Done rows; else none.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 20:13
-
-2. **The first comment of an opened Comments fold shows whole: its avatar and name are not cut under the fold's title line.** *(S · bug)*
+1. **The first comment of an opened Comments fold shows whole: its avatar and name are not cut under the fold's title line.** *(S · bug)*
    The maintainer, 2026-10-24: "something is not right here" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3e246f6f-43a0-4156-b36d-b6c69b9c43b6/images/7.png: API-4814's "Comments · 2" open; the first comment's avatar and name are faded out at the top); then picked "Cut comment: quick fix".
    Cause: dashboard/ui/jiracomments/jiracomments.css, `.thread`: `mask: linear-gradient(to bottom, transparent 0, black 36px)` fades the top 36 px of the thread always, also at scroll position 0, where nothing has scrolled under it. The first comment's avatar and name sit in exactly those 36 px (the thread has no top padding). Not a negative margin, not a sticky header.
    Fix, smallest: the fade only once the thread has scrolled: `.thread` has no mask; `.thread.scrolled` has it; jiracomments.js sets the class from the thread's scroll event (scrollTop > 0) and clears it at 0. Nothing else changes.

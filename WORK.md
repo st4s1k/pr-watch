@@ -42,15 +42,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A session launched before the move to ~/.pr-watch keeps its folders and its grants.** *(S · bug)*
-   Session "API-4953 · Implementing", 2026-10-24: its Edit of ~/.pr-watch/tickets/API-4953/notes.md was refused. Its launch limits (bin/guard/api.py settings()) still name the old state dir (~/Workspace/tickets/.pr-watch): its folders tickets/API-4953 and checkouts/.dev/team-repo-API-4953 are gone there (moved by 940a710ef), and its "more" file (old devgrants/<session>.json) is gone too, so grown() reads nothing: no new folders, no Jira keys, no words. Every session started before the move has this (also the Auto-fix session on team-repo 107).
-   Workaround in place, 2026-10-24: the old devgrants/<session>.json is a symlink to the new one, which has two "moved-*" entries with the new folders. Remove both when this ships.
-   Fix: grown() reads the grants file at the current state dir when the launched "more" path is gone, and maps a launched folder under the old state dir to its path under the new one (the old and the new dir come from bin/core/home.py and core/movehome.py).
-   Test first, seen failing: limits with old-dir folders and an old "more" path (gone): an Edit under the new dir passes, a path outside is still refused; and the grants file at the new dir is read (its Jira keys and words count).
-   Where: bin/guard/api.py grown(), bin/core/home.py.
-   Docs: none.
-   Queued: 2026-10-24 19:48
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

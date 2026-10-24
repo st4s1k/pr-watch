@@ -63,6 +63,41 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer's words above, 2026-10-24.
    Queued: 2026-10-24 23:03
 
+3. **An opened PR row in a narrow card puts its state under the title, as on a phone: the title keeps the card's width and never breaks letter by letter.** *(S · bug)*
+   The maintainer, 2026-10-24, two screenshots of Author's turn at a window of about 960 px (two panes, the card about 390 px wide): "this doesn't look good": the opened rows' titles break mid-word ("complian / ce"), then one letter a line ("s / b / k / - / 4 …") while "Author's turn: your 2 comments are open" keeps its column. Picked "Queue it" (the phone layout, switched by the card's width).
+   Cause: ui/prrow/prrow.css `.prow { grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px }`, and inside the title cell `.pwhat` keeps 62 px for the number; at a card under about 560 px the title gets 0 to 50 px. The phone layout (`@media (max-width: 620px)`: the title and the time on one line, the state under them) looks at the window, never the card.
+   Fix:
+   - The same two rules (`.prow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px }`, `.prow .pstate { grid-column: 1 / -1; grid-row: 2 }`) also apply when the row's card is under 560 px wide: a container (container-type: inline-size) on the band's card, as ui/jiracomment/ and ui/ticketsubs/ already use, and `@container (max-width: 560px)`. The @media rule stays or becomes the same container rule.
+   - Every row that uses .prow alike (teammates' bands, the quiet list); My PRs' rows if they share it.
+   Tests first, seen failing: in the component tests' way: a band 390 px wide with an opened row whose title is 60 characters: the title's box is at least 250 px wide and the state's top is below the title's bottom; at 900 px the three columns stay as today.
+   Docs: none (the pictures in docs/using/ are at full width).
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-24 23:22
+
+4. **A one-line PR row's hover box leaves the same room before its chevron as after its age, and its full title shows in the app's own tooltip, never the browser's.** *(S · bug)*
+   The maintainer, 2026-10-24, with a screenshot of Author's turn's folded rows hovered: "hover looks bad" (the grey box's left edge about 2 px from the chevron, 12 px free after "1 d"; the browser's grey tooltip "api-4864 cover compliance audit event outcomes · 187 lines" over the next row; earlier "Fold this card" drawn at the screen's top-left corner). Picked both: "Even hover box", "Our own tooltip".
+   Cause: ui/rowhover/rowhover.css `.onerow::after { inset: 1px var(--wash-in) }` was set for rows with --pad at their left; the fold grid (ui/foldpiece/foldindent.css, an open band's rows `padding-left: 0`) put the chevron at the row's edge, so the box's 6 px inset leaves it 2 px. The tooltips: ui/prrow/prrow.js `title="${tip(pr)}"` on the one-line row and the opened row's title, and button() `title="Fold/Open this card"`: the WebKit tooltip, unstyled, placed by the system.
+   Fix:
+   - The box: as much room before the chevron as after the age (measure both in the gallery; 12 px today on the right), so the box reaches a little left of the row's own edge, never to the fold's line. Opened, lit and My PRs rows keep their look.
+   - The tooltip: no title attribute on the row, its title or its button (the aria-labels stay). After 500 ms on the row's title the app's tooltip (.swtip, ui/tipplace/ placement, under it, above when no room) shows "<full title> · N lines"; it hides 100 ms after the pointer leaves, at once on a click or Esc, as the Stages boxes (ui/statemap/mapdiagram.js useBoxTip). A row whose title is not cut shows it too (the lines count). One helper in ui/tipplace/ for the delay if it fits both; no second copy of the timings.
+   - Phones (no hover): nothing new.
+   Tests first, seen failing: in the component tests' way: a one-line row's hover box's left gap to the chevron equals its right gap to the age (±1 px); no element of a row has a title attribute; hovering a row's title 500 ms shows a .swtip with the title and lines, placed under it.
+   Docs: the tour stop on a band's row if it says "hover" for the title.
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-24 23:22
+
+5. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
+   The maintainer, 2026-10-24, with a screenshot of an opened Review's criteria (the pointer on row 2's test name, far left of Ask; rows 2 and 3's Ask blue): "why does ask get highlighted on hover from so far away, not when right above it". Picked "Only on Ask itself". DECISIONS ("…in the opened Review it always shows, muted, blue on hover or focus"): Then 2026-10-24, the hover and focus are Ask's own.
+   Cause: ui/askrow/askrow.css `.acrow:is(:hover, :focus-within) .askrow { color: var(--blue) }`: any point of the criterion row lights it, and a clicked file link in the row (focus-within) keeps it blue; the same for Not ready's rows (`.rfold .morow:hover … .askrow { visibility: visible; color: var(--blue) }`).
+   Fix:
+   - Criteria rows: `.askrow:hover, .askrow:focus-visible { color: var(--blue) }`; the .acrow :hover / :focus-within rule goes. Muted otherwise, as today.
+   - Not ready rows: Ask still appears on the row's hover, focus-within and when the row is opened (visibility, as today), muted; blue only on itself.
+   - An asked row's blue edge (.asked) stays.
+   Tests first, seen failing: in the component tests' way: hovering a criterion's test name leaves its Ask muted; hovering Ask turns it blue; after a click on the row's file link, Ask stays muted.
+   Docs: none.
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-24 23:22
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

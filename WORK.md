@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: The comments and the details move to the side column
-Next bug: none
+Next bug: none queued
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,22 +43,6 @@ Next bug: none
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **Fix every open SonarQube issue once, so main starts at zero.** *(M · bug)*
-   The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues, could we fix them all before releasing on each pre-release?"; picked "Clean as you code" (this is its step 1).
-   Why: 21 issues are open (scan of 2026-10-23 11:12 UTC), none new. The per-build check (tools item 09) only works if the baseline is zero.
-   Where: the 21 issues, from `sonar api get "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN,CONFIRMED&ps=500"`:
-   - javascript:S7773 (4): dashboard/index.html:1800, dev/pictures/contrast.js:84, dev/runner/ts/cloudworld.mjs:43, dev/runner/ts/records.mjs:38. typescript:S7773 (8): dev/devboard/hooks/gate.ts:57 and :59, hooks/input.ts:175, hooks/reader/originlock.ts:20, dev/usage/py.ts:58, plugins/ticketboard/ticketboard/hooks/reader/jira.ts:128, .../reader/tickets.ts:62 (two issues).
-   - javascript:S8786 (4): dev/runner/ts/queuedir.mjs:190 and :197, dev/runner/ts/tools/groom.mjs:160, dashboard/index.html:713. python:S8786 (5): bin/core/github.py:61, bin/tickets/pick.py:26, skills/jira-ticket/jira-render.py:65 and :79, skills/writing-std/references/readers.py:56.
-   Fix:
-   - Read each rule's text on the server (`/api/rules/show?key=<rule>`), then the smallest fix at each line. No refactor beside it.
-   - A real false positive: mark it won't-fix with one line of reason (`/api/issues/do_transition`, transition `wontfix`, then a comment). Never bend the code to please the rule.
-   - Two builds at most: build 1 is dashboard/, bin/, skills/ (PR Watch itself: the feature runner); build 2 is dev/ and plugins/ (the tools runner; the item is split by area, the second half is queued as tools item "Fix open SonarQube issues in dev/ and plugins/" when this one is built). If it fits one build, one build.
-   - Last step: run `dev/sonar-rescan.sh`; it must print 0 open for Reliability, Security and Maintainability. A different count is listed in the commit message, not hidden.
-   Test: none new (rule fixes, no behaviour change); the touched files' own tests pass; the rescan is the check.
-   Docs: none visible. CHANGELOG: "Nothing changes for you".
-   Confirmed: "Clean as you code", 2026-10-24.
-   Queued: 2026-10-24 02:54
 
 ## Queue (in order)
 

@@ -19,3 +19,6 @@ maintainer's own sessions.
 
 **How to apply:** leave the switch on until the fallback line appears; do not count credit builds against the weekly
 usage numbers. Not the same as the spent cloud credits ([[cloud-credits-unusable]]).
+
+2026-10-25 00:30: the Console showed $132.51 of $200.00 left: $67.49 in about 5.5 hours of four runners (~$12 an hour).
+At that pace it runs out around Sunday 11:00, long before Nov 25; then the runners fall back to a subscription week near 99 %.

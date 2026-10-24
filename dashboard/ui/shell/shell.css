@@ -62,7 +62,7 @@
   .grid { --cols-gap: 28px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, var(--side-w, 400px), 50%); grid-template-areas: "tabs links" "prs side";
     gap: 18px var(--cols-gap); position: relative; }
   .grid > .tabrow { grid-area: tabs; min-width: 0; }
-  .grid > .links { grid-area: links; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  .grid > .links { grid-area: links; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start;
     gap: var(--space-xs) var(--space-m); min-height: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .grid > .prsbox { grid-area: prs; } .grid > .side { grid-area: side; }
   .grid > .cover { grid-row: 2; grid-column: 1 / -1; }

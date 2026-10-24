@@ -42,6 +42,15 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A Stages box's tooltip appears only under its box: it no longer shows for a moment in the window's top-left corner first.** *(S · bug)*
+   The maintainer, 2026-10-24: "the diagram hover tooltip appears for a split second in the top left corner and then normally" (since v1.255.11, the Stages tooltip item).
+   Where: dashboard/ui/statemap/mapdiagram.js, useBoxTip: `useEffect(() => { if (tip) tipPlace(...) }, [tip])` places the tooltip after the browser has painted it at left 0, top 0. ui/switchhelp/ and ui/rulegrid/ place theirs in the same step that shows them, so they do not flash.
+   Fix: place it before the paint: useLayoutEffect, as ui/chat/ and ui/answerbox/ already use, so the first frame shown is the placed one.
+   Tests first, seen failing: in the component tests' way: in the same step the tooltip appears, its left and top already put it under the hovered box (not 0, 0).
+   Docs: none.
+   Confirmed: the maintainer's report, 2026-10-24; a defect in the shipped item, no new behaviour.
+   Queued: 2026-10-24 22:16
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

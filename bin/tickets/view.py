@@ -113,17 +113,29 @@ def priority(name: str) -> dict:
     return {"priority": f"{arrow} {name}" if arrow else name, "ptone": ptone}
 
 
+def side(row: dict) -> dict:
+    """What the side column shows of the ticket besides its row's words: type, sprint, points, the assignee ("You" for
+    your own row, which has none; "Nobody" for ""; none for a story not read), the parent with its link, the
+    description in Jira's format."""
+    parent = row.get("parent")
+    return {"type": row.get("type") or "", "sprint": (row.get("sprint") or {}).get("name") or "",
+            "points": f"{row['points']:g}" if row.get("points") is not None else "",
+            "assignee": "You" if "assignee" not in row else "" if row.get("stub") else (row["assignee"] or NOBODY),
+            "parent": {**parent, "url": row["url"].rsplit("/", 1)[0] + "/" + parent["key"]} if parent else None,
+            "doc": row.get("descriptionDoc")}
+
+
 def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, menu: list | None,
           jira: dict | None = None, on_prs: str | None = None) -> dict:
     """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu, what
     its Jira moves say ("jira": move.said()'s {"text", "ask"}, None for none), and, while PR Watch's session runs,
-    "onPrs", the link to its card on My PRs (own.handed())."""
+    "onPrs", the link to its card on My PRs (own.handed()), and "side" (side()), what the side column shows."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type"))
                        if part)
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": tone(row), "points": points(row.get("points")), **priority(row.get("priority") or ""),
-            "now": said, "button": act, "card": shown, "menu": menu or [], "jira": jira,
+            "now": said, "button": act, "card": shown, "menu": menu or [], "jira": jira, "side": side(row),
             **({"onPrs": on_prs} if on_prs else {})}
 
 

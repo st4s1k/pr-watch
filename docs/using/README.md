@@ -47,6 +47,9 @@ opens the ticket in Jira. The card of a To Do ticket in a future sprint starts w
 when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
 subtask moves its story); with no active sprint on that board it only starts.
 ![A story's card on My tickets: its subtasks, one expanded, and its comments](my-tickets.png)
+The side column of My tickets shows the ticket you opened, as Jira does: its key, title, status, priority, assignee,
+type, sprint, points, parent and description. Opening a row or a subtask shows it, and a 2 px blue line marks its row.
+Closing a row leaves the column as it is. Until you open one, it says *"Choose a ticket to see it here."*
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
 A row whose ticket has a step kept has **Stages** beside **My PRs** (on a phone, in the row's ⋯ menu), and a subtask's
@@ -84,8 +87,8 @@ tickets."* The check after each read looks for branches with the tickets' keys. 
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
 step; `unclaim-ticket <KEY>` lets it go.
 
-**New ticket**, the button at the right of My tickets' title (with a Jira login), opens a chat under it, a full-height
-sheet on a phone. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. Its own session reads
+**New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height
+sheet on a phone. **×** or **End chat session** gives back the ticket shown before. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. Its own session reads
 it, your board, the open PRs and the code they touch, then names a ticket that may be the same, asks what it is unsure
 of, and drafts. It fills the ticket from the newest ticket of the epic, a Task with no assignee and no sprint. Tell it
 what to change in the chat, such as *"make it a story, in the current sprint, assigned to me"*; each answer shows one

@@ -60,12 +60,12 @@ UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/foldpiece/fo
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/itemwords/itemwords.css", "ui/minestrip/minestrip.css", "ui/statemap/statemap.css", "ui/statemap/mapdiagram.css", "ui/mineopen/mineopen.css", "ui/readyfold/readyfold.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css", "ui/ticketsubs/ticketsubs.css", "ui/tabjump/tabjump.css",   # a plugin's parts: styles
                        "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomment/jiracomment.css", "ui/jiracomments/jiracomments.css",
-                       "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css", "ui/sidechat/sidechat.css",
+                       "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css", "ui/sidechat/sidechat.css", "ui/ticketside/ticketside.css",
                        "ui/questions/questions.css",
                        "ui/foldpiece/foldpiece.js", "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/commentbody/commentbody.js", "ui/jiracomment/jiracomment.js", "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's comments (a thread of comments, each body drawn from Jira's format)
                        "ui/chat/chattext.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
-                       "ui/sidechat/sidechat.js",   # the pane a card's Chat opens beside it (before the chat it holds)
+                       "ui/sidechat/sidechat.js", "ui/ticketside/ticketside.js",   # the side column of My tickets: the opened ticket, the New ticket chat (and the pane a card's Chat opens beside it, sidechat.js) (before the chat it holds)
                        "ui/ticketchat/ticketchat.js",   # a ticket's chat on My PRs (bin/ticketchat/)
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)
                        "ui/ticketneeded/ticketneeded.js",   # a ticket's session's ask for a ticket, under its story's row

@@ -1,6 +1,7 @@
 // ---------- newticket: New ticket, a chat on My tickets that drafts a Jira ticket (bin/newticket/) ----------
-// The button "New ticket" at the right of My tickets' title opens the chat part (ui/chat/) with New ticket's spec under
-// it; on a phone (≤430 px) as a full-height sheet with a × to close it. The button again hides it. Its session drafts with
+// The button "New ticket" at the right of My tickets' title opens the chat part (ui/chat/) with New ticket's spec in the
+// side column (ui/ticketside/); on a phone (≤430 px) as a full-height sheet. Its × (the chat's head) or End chat session
+// closes it; the button again hides it. Its session drafts with
 // the app's tools; the draft card in the thread has one button, "Create in Jira…", which shows the draft's preview
 // (ui/draftpreview/) in the chat's slot above the box. Nothing is written to Jira before the press in the preview. The look:
 // mockups/new-ticket. Not in the page: it loads with My tickets (dashboard/pages.py).
@@ -10,8 +11,8 @@ const newTicket = (() => {
 
   const Button = ({on, onClick}) => html`<button class="small primary tknew" aria-pressed=${on ? "true" : "false"} onClick=${onClick}>New ticket</button>`;
 
-  // The panel under My tickets' title: the chat, and the preview in its slot once "Create in Jira…" is pressed.
-  // onClose: the sheet's ×; id: a chat open already; about: the key of the ticket whose session asked for it (the title says so); chatProps (the chat's) and preview (the preview's) for a test or the gallery
+  // The panel in My tickets' side column: the chat, and the preview in its slot once "Create in Jira…" is pressed.
+  // onClose: the chat's ×; id: a chat open already; about: the key of the ticket whose session asked for it (the title says so); chatProps (the chat's) and preview (the preview's) for a test or the gallery
   function Panel({id: given, about = "", onClose = () => {}, chatProps = {}, preview = {}}) {
     const [id, setId] = useState(given || (chatProps.data && chatProps.data.chat.id)), [asked, setAsked] = useState(!!preview.first);
     useEffect(() => {
@@ -19,8 +20,8 @@ const newTicket = (() => {
       api.post(CHAT + "/open", {spec: SPEC, args: {}}).then(found => { if (found.ok) setId(found.chat.id); }).catch(() => {});
     }, []);
     const slot = id && asked ? html`<${draftPreview.Preview} chat=${id} ...${preview}/>` : null;
-    return html`<div class="tkpanel"><button class="tkx" aria-label="Close New ticket" onClick=${onClose}>×</button>
-      ${id ? html`<${chatPart.Chat} id=${id} title=${about ? `New ticket · about ${about}` : "New ticket"} name="PR Watch" letter="P" slot=${slot} onEnded=${onClose}
+    return html`<div class="tkpanel">
+      ${id ? html`<${chatPart.Chat} id=${id} title=${about ? `New ticket · about ${about}` : "New ticket"} name="PR Watch" letter="P" slot=${slot} onClose=${onClose} onEnded=${onClose}
         onCard=${(m, label) => label === CREATE && setAsked(true)} ...${chatProps}/>` : html`<p class="tkwait">Opening the chat…</p>`}</div>`;
   }
 

@@ -1,5 +1,5 @@
 /* The faint line between two rows on one surface, the surface's inner edge on both sides (look A, mockups/redesign-rows,
-   extra.css: .row + .row::before): a band's PRs (ui/prrow/), a long band's lines (ui/bandfold/), the queue's groups
+   extra.css: .row + .row::before): a band's PRs (ui/prrow/), a band's closed rows (ui/bandfold/), the queue's groups
    (ui/workers/), the repos (ui/repos/), Recent's lines (ui/recent/), My PRs' rows, the first one under the flow (ui/minerow/),
    the merged lines (ui/mergedlist/). Each row is its own positioned box. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {

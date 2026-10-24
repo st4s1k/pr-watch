@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Others' PRs are two-line rows, like GitHub's
+
+- **Changed** Each teammate's PR is now two lines. The first has the title and a green tick or a red cross for its checks.
+  The second is grey: repo, number, author, age and what happens next. The ⋯ menu is at the right of the title.
+- **Changed** Author's turn, Reviewing now, Queued, Quiet and Not reviewed always show each PR closed, however many there
+  are. Click a row to open its card; click it again to close it. Your turn and Ready stay open.
+- **Changed** Notes and facts (Stale main, Conflicts, failing checks) moved from the row into the opened card. The state
+  words no longer start with the band's name: *"your 2 comments are open"*, not *"Author's turn: your 2 comments are open"*.
+
 ### Fixed a failing test of what reviews may import
 
 - **Fixed** Nothing changes for you, only a test. `reviews.test_api.Contract.test_it_imports_no_part_of_the_top`

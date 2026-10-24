@@ -2566,7 +2566,20 @@ shipped is in `CHANGELOG.md`.
   right only the … menu. An always-open card (Your turn, Ready) has no line between its head and its review line.
   Why: the maintainer, on Author's turn with 3 PRs: "it's unclear what the separator separates", "there's no way to
   hide the content", "do I need to think about all of them at once?", "everything is so far right, for example
-  github, simple, structured"; picked A of dev/mockups/review-rows-github/.
+  github, simple, structured"; picked A of dev/mockups/review-rows-github/. Built as the rule "Others' PRs are
+  two-line rows like GitHub's" (below): the MANY and NARROW limits are gone.
+- **Others' PRs are two-line rows like GitHub's; the waiting bands show a line per PR at any length (2026-10-24).**
+  Line 1: the state mark, the title, the checks mark (× red, ✓ green, only when the checks ended), the … menu at the
+  right. Line 2, muted: repo, #number (the link), by author, age, the state words in the state's colour, without the
+  band's name ("your 2 comments are open"). Nothing sits in columns at the right. Author's turn, Reviewing now,
+  Queued, Quiet and Not reviewed are always closed rows with the caret; a click opens the card. Your turn and Ready
+  stay open. The notes, facts (Stale main, Conflicts, failing checks, → base, level) and queue notes are the card's
+  body, under the row. Code: `prRow.row`, `prRow.line`, `prRow.opened` (`ui/prrow/`), `ui/bandfold/`. My PRs'
+  cards (`ui/minerow/`) are not part of this.
+  Why: the maintainer, 2026-10-24: "it's unclear what the separator separates", "also there's no way to hide the
+  content, it doesn't collapse", "why should the content be visible by default, do I need to think about all of them
+  at once?", "everything is so far right, for example github, simple, structured, easy to comprehend"; picked "Lines,
+  except needs-you" and A of dev/mockups/review-rows-github/.
 - **A tooltip sits at the end of the page, so no pane cuts it.** The "?" after a switch and the rule grid's cells show
   one tooltip each, placed by `ui/tipplace/`: centred under its element, above where the window has no room, kept
   inside the window. Leaving, a scroll or Escape hides it. Keyboard focus shows the grid's a frame later, after the
@@ -3756,6 +3769,8 @@ shipped is in `CHANGELOG.md`.
   the number first), then 2026-10-17: "the column should be after the title", "I want a separate column after the
   title here too", "and in this view", "the same style for arrow links as for github, blue, in tickets". The page
   grew 243 bytes, then 454 more: `dashboard_bytes` raised by that much.
+  Then (2026-10-24): others' PRs have no number column: "#97" sits in the grey line under the title (see "Others' PRs
+  are two-line rows like GitHub's"). My PRs' cards keep the column.
 
 - **A session PR Watch starts in tmux gets its own Docker config, `<state_dir>/docker`, never Docker Desktop's helper**:
   yours without `credsStore` and `currentContext`, `DOCKER_HOST` from your current context (unless you set it), your

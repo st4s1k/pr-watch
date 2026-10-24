@@ -45,7 +45,8 @@ const TOUR = (() => {
     reviewed: {title: "4 steps done, 2 skipped", did: [], startedAt: ago(3780), endedAt: ago(3600), head: "abc1234",
       steps: STEPS.map(([name, what], i) => i < 4 ? {name, what, state: "done", actions: i + 3} : {name, what, state: "skipped", why: "nothing to post"})}}}, more);
   const band = (name, cls, title, text, say, row) => ({at: [`#prs .band${cls} > h2`, `#prs .band${cls} > :nth-child(2)`], title, text,
-    example: {say, in: "#prs > .band.me", draw: () => bandFold.sample(name, row(Object.assign(tourPr(), {turn: name}))),
+    example: {say, in: "#prs > .band.me", draw: () => { const pr = Object.assign(tourPr(), {turn: name}), card = row(pr);
+      return bandFold.sample(name, bandFold.closed(name) ? prRow.line(pr, card) : card); },   // a waiting band's PR is a closed row
       put: el => bandFold.put($("prs"), el, name)}});
   const STEPS = [["Lock", "Holds the merge while the review runs"], ["Ticket", "Reads the story and its acceptance criteria"],
     ["Code", "Reads every changed file at the PR head"], ["Find", "Looks for problems and tries to disprove each one"],
@@ -192,7 +193,7 @@ const TOUR = (() => {
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,
         text: "PRs waiting for you, newest first. Click a heading to fold its band."},
-      {at: "#prs .band.me > .card", title: "A PR.", text: "Its number after the title opens GitHub. The right side says why it is here.",
+      {at: "#prs .band.me > .card", title: "A PR.", text: "Its number opens GitHub. The grey line under the title says why it is here.",
         example: {say: "a PR waiting for you.", in: yourTurn.in, empty: yourTurn.empty, draw: yourTurn.draw}},   // folded with PRs: skipped
       Object.assign({at: roundBar("me")}, buttons, {example: {say: "nothing waits for you right now.", in: yourTurn.in,
         empty: () => yourTurn.empty() && !real("#prs .cardbar.inround"), draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}}),
@@ -204,7 +205,7 @@ const TOUR = (() => {
       band("queued", ".queued", "Queued.", "Reviews the app starts next, in queue order. Go first sends one to the front.",
         "nothing is queued for review.", pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Alex Kim pushed new commits",
           queued: {why: "auto", place: 2, at: ago(300)}}))),
-      band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line each; click to open.",
+      band("author", ".author", "Author's turn.", "PRs waiting for their author. Each PR is one line; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
       // an opened card of others' PRs ends with its review's one line (ui/reviewline/): the result, its head, when, how long
       {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
@@ -218,7 +219,7 @@ const TOUR = (() => {
         text: "A review with open findings dropped your approval. Approve again posts it back.",
         example: {say: "no review dropped your approval.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => bandFold.sample("author", cardOf(Object.assign(tourPr(), {turn: "author", ci: {state: "green"},
-            reason: "Author's turn: your comment is open", approvalDropped: "abc1234"})))}},
+            reason: "your comment is open", approvalDropped: "abc1234"})))}},
       band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs, drafts, and comments-only reviews with nothing open.",
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
       band("skipped", ".skipped", "Not reviewed.", "A rule leaves these out. Review now still runs Comments only.",

@@ -11,7 +11,7 @@ Turn it on in ⚙ Settings → [Phone](../../configuration/phone/README.md), **O
   **Copy** and a QR code to scan. Off stops it.
 - The page fits the phone: one column, the cards, then the queue, Repos and Recent. The queue's **Move up** / **Move
   down** always show. On a card's step bar the muted line of what a session does (*"running tests · 2 min"*) shows
-  under its step too. An opened card of someone else's PR puts its owner line under the title text. A card's **Map** opens over the page: the list, with **› The diagram** under it; tap a row for its when and why. Tap a finding's mark to see its severity in words.
+  under its step too. A card's **Map** opens over the page: the list, with **› The diagram** under it; tap a row for its when and why. Tap a finding's mark to see its severity in words.
 - A ticket's **Chat** opens as a sheet over the lower half of the screen, the card just above it. **×** or **Chat** again closes it.
 - Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.
 - It remembers the network it was turned on in. On another network it stops by itself; back home it starts again.

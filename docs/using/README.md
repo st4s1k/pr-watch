@@ -25,9 +25,8 @@ A notification link like `#api/209` opens that card; `#my-prs/api/199` opens you
 when the list was read (*"read from Jira 14:41"*), or *"Jira did not answer 14:46"* in amber. The first line has the key,
 the title and, at the right, the row's button. The second is the **owner line**: a dot, then *"You:"* in amber when
 the ticket waits for you, else *"Nothing for you now:"*, and what is going on (*"You: answer its question before it
-plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The muted status line beside it
-is the ticket's own status in Jira, its points and priority: *"To Do in Jira · 3 pts · ↑ High"*. A story's status is
-the story's own, never a subtask's. The priority has Jira's arrow, red for Highest and amber for High. Who is on a
+plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The status, points and priority
+are in the side column. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
 a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*. Each active sprint
 has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its Done tickets in a fold under it. Then *"Started,
@@ -40,15 +39,15 @@ also has a small line under the owner line: working or idle, what the session wa
 (*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its row has
 **My PRs** in the place of **Start**, open or closed. It opens the ticket's card on My PRs and lights it: the question,
 the plan with **Build it** and the steps are there, and so are the **Fully automatic** switch, **Open terminal** and
-**Stop**. Its short card here is **Subtasks**, then **Comments**. **Start** and **Resume** stay on My tickets. A ticket
-whose delivery is done sits in its sprint's **Done** fold, its Jira status still on its line, and the fold counts the
-rows it shows. The card of a ticket without a session of PR Watch's has its subtasks and **Comments**. The key on the row
+**Stop**. Its short card here is **Subtasks**. **Start** and **Resume** stay on My tickets. A ticket
+whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
+rows it shows. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
 subtask moves its story); with no active sprint on that board it only starts.
-![A story's card on My tickets: its subtasks, one expanded, and its comments](my-tickets.png)
+![A story's card on My tickets: its subtasks, one expanded](my-tickets.png)
 The side column of My tickets shows the ticket you opened, as Jira does: its key, title, status, priority, assignee,
-type, sprint, points, parent and description. Opening a row or a subtask shows it, and a 2 px blue line marks its row.
+type, sprint, points, parent, description, then its comments, newest last. Opening a row or a subtask shows it, and a 2 px blue line marks its row.
 Closing a row leaves the column as it is. Until you open one, it says *"Choose a ticket to see it here."*
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
@@ -73,12 +72,11 @@ card shows each question under its key with its own box, and the row says *"You:
 the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
-The part **› Comments · N** is a spoiler, closed at first. Open, it shows everyone's comments on the story as a thread,
-newest last: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
+The side column ends with **Comments · N**, open: everyone's comments on the ticket you opened (a subtask's when you
+open a subtask) as a thread, newest last, scrolling with the column: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
 edit's day), and the text as Jira shows it, with lists, tables, code and links. A comment past 8 lines has **Show all**.
-Each subtask says *"· 2 comments"* on its line, and its detail has its own spoiler. With none, it says *"No comments
-yet."*; when Jira cannot be read, *"Can't read Jira comments: …"* and why. It reads Jira when the card opens and writes
-nothing there.
+Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
+*"Can't read Jira comments: …"* and why. It reads Jira when you open a ticket and writes nothing there.
 A running ticket's card here has no session buttons: **Stop** and **Open terminal** (on the Mac) are on its My PRs card.
 Stop keeps the branch, the worktree and the plan for **Resume**. The card here keeps **Resume** or **Build it**, and
 **Start** when no session runs. PR Watch reads Jira at each check, without making the check wait, and when you open the

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The comments and the details move to the side column
+
+- **Added** On My tickets, the side column now ends with **Comments · N**. It is open and lists the comments of the
+  ticket you opened, newest last. Open a subtask and its own comments show there.
+- **Changed** The story's card and each subtask line no longer have a Comments fold. A subtask line still says
+  "· 2 comments".
+- **Changed** A row no longer has the muted line with status, points and priority. They are in the side column.
+
 ## v1.256.10 · 2026-10-25
 
 ### My tickets' side column names you as Jira does

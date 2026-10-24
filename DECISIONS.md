@@ -4219,7 +4219,9 @@ shipped is in `CHANGELOG.md`.
   Pending to Ready to Test.", what Jira offers in its hover; every text of the tab passes 4.5:1 in every theme. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
   subtasks", "this column eats up a lot of horizontal space", "I hate this connection between title and content: the
   content is rounded, the title is a rectangle", "do we need this whole section?", "why does it put it on me to figure
-  out how statuses work", then "yes" (specs/ticket-redesign-accepted.png).
+  out how statuses work", then "yes" (specs/ticket-redesign-accepted.png). Then (2026-10-24) Comments leave the card
+  and the status line leaves the row: both are in the side column (The tab row is split…), Comments · N open at its
+  end, the opened ticket's own, newest last.
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds land on main one
   by one, and each Queue or Bugs item is released right after its push. Tests never decide a release: no suite runs
   before a cut; the tests job tests each release beside the builds and queues what fails as test bugs. A tests-runner

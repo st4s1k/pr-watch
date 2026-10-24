@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.
+Next: The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.
 Next bug: next bug
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -74,21 +74,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
-   The maintainer, 2026-10-23, v1.253.4: "a lot of unused space, no way to zoom, the legent could be at the bottom, or top" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/189.png: the diagram takes the pane's top third, its words tiny, the lower half empty); 2026-10-24: "A" on dev/mockups/stages-space/stages-space.png (A, and "A zoomed"). Copy its values from that folder's extra.css (.mk-a, .mk-zoom, .mk-pct).
-   Where: dashboard/ui/statemap/mapdiagram.js (Diagram, Legend) and mapdiagram.css (.sm-dframe, .smap svg, .sm-legend). One Diagram draws the PR's, the ticket's and the reviewed PR's maps: all three change.
-   Fix:
-   1. The diagram fills its pane, fit to the width and the height, centred (the svg 100 % wide and high, its own ratio kept): larger than its own size when the pane is larger. .sm-dframe grows to the pane (flex 1 1 auto, overflow hidden, padding 12 px 16 px).
-   2. The legend is one line at the pane's bottom, as today but never wrapping: nowrap, gap 0 16 px, padding 10 px 16 px, --size-small; the hover tip at its end cut with an ellipsis when it does not fit.
-   3. Zoom controls at the pane's top right (top 8 px, right 12 px), over the diagram: −, the percent, +, Fit, in one small box (--panel, 1 px --line, --radius-m, padding 4 px, gap 6 px); the buttons small (30 px wide, 26 px high), the percent 44 px wide, centred, --muted, --size-small, tabular figures. 100 % is the fitted size.
-   4. A pinch or ⌘ + scroll zooms around the pointer, smoothly as macOS does: the zoom follows the fingers at every event, any percent from 100 % to 400 %, no steps, no animation lag. − and + step by 25 %. Zoomed in, a two-finger scroll or the mouse wheel pans, with the Mac's own momentum (apply each wheel event's delta at once, nothing throttled or eased); Shift + the wheel pans sideways (macOS sends it as a sideways scroll); a drag pans too (the grab cursor while zoomed). A mouse wheel's ⌘ + notch zooms one small step around the pointer. At Fit a scroll does nothing. Fit goes back to 100 %, centred. A drag is never a click on a box; hover and click on a box work as today at any zoom.
-   5. Opening Stages, picking another PR or going ‹ back starts at Fit.
-   6. Under 560 px (the phone's "› The diagram" fold) stays as it is.
-   Test: tests/test_components.py:4097 pins the old size ("the diagram is drawn at its own size, smaller only to fit"): it becomes "the diagram fills its pane" (the svg's box is the frame's, less its padding, on one side); + shows 125 %, Fit 100 %.
-   Docs: docs/using/my-prs/README.md "Stages": the legend at the bottom and the zoom (⌘ + scroll, pinch, drag, Fit); re-shoot my-prs-map.png, docs/using/my-tickets-map.png and docs/using/cards/cards-map.png.
-   Confirmed: the maintainer's "A", 2026-10-24. Two rows: dropped (the maintainer, 2026-10-24, "Drop it"). Scroll pans when zoomed: "Yes"; "touchpad smoothly, like mac does".
-   Queued: 2026-10-24 01:18
-2. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+1. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -105,7 +91,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+2. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -114,7 +100,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+3. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:

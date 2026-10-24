@@ -77,6 +77,7 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
                        "ui/ticketmenu/ticketmenu.js", "ui/groupcard/groupcard.js", "ui/ticketgroups/ticketgroups.js",   # and its ⋯ menu, My PRs' groups by ticket and a running one's card
                        "ui/mytickets/mytickets.js"),   # the tab
          "reviewmap": ("ui/statemap/mapreview.js",),   # a teammate's PR's map, in the same popup (ui/statemap/)
+         "mapzoom": ("ui/statemap/mapzoom.css", "ui/statemap/mapzoom.js"),   # the diagram's zoom, loaded when Stages opens (ui/statemap/)
          "mapstates": ("ui/statemap/mapstates.js",)}   # the map's gallery states: only the gallery loads them
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",   # components: its lists and time field

@@ -4346,6 +4346,11 @@ shipped is in `CHANGELOG.md`.
   (measured 17.5 px off on four of five folds: the bars' own 16 px padding against a line painted at the edge + 9 px),
   "look how this resolves the issue of line under chevron" (scenario-rs), "Queue as a bug" to
   dev/mockups/fold-grid-column/ (0.5 px off on every fold, 18 px more width at the deepest).
+  Then (2026-10-24) the half-width column is only for a fold whose content is only folds; every other fold, wherever
+  it sits, gets the chevron-wide column, so its content starts after its chevron. Why: the maintainer, "why does the
+  content cross into the chevron + line column?" (an optional checks fold inside Not ready), "only nested chevron
+  spoilers get half, but if the content is not a spoiler it gets full" (scenario-rs sets nested only on On-Fail
+  Steps and the sub-steps stepper, both lists of folds), "Queue it".
 - **Corners come in three sizes, 8 / 6 / 4 px, or round (2026-10-24).** --radius-l 8 px for surfaces (cards, the
   side chat, dialogs, popups, a menu's box), --radius-m 6 px for controls and boxes inside a surface, --radius-s 4 px
   for small marks in text; no other value. Round stays for avatars, dots, switches and every progress or step bar

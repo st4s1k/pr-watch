@@ -34,7 +34,7 @@ const jiraComments = (() => {
     const toggle = () => { open ? opened.delete(k) : opened.add(k); redraw(x => x + 1); };
     return html`<div class=${"jcspoil" + (small ? " small" : "")}><button class="spoil" aria-expanded=${open ? "true" : "false"}
       onClick=${toggle}><span class=${caretUi.cls(open)} aria-hidden="true"></span>Comments${got && html`<span class="n">· ${n}</span>`}</button>
-      ${open && (got ? html`<div class="thread fpbody" ref=${thread}>${got.rows.filter(c => c.key === k).map(c => html`<${jiraComment.Comment} key=${c.id} c=${c}/>`)}</div>`
+      ${open && (got ? html`<div class="fpbody"><div class="thread" ref=${thread}>${got.rows.filter(c => c.key === k).map(c => html`<${jiraComment.Comment} key=${c.id} c=${c}/>`)}</div></div>`
         : html`<p class="jcwait">Reading Jira…</p>`)}</div>`;
   }
 

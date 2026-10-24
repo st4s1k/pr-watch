@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of a private review's stop
+
+- **Fixed** Nothing changes for you, only a test. `test_a_stop_or_its_time_limit_drops_its_steps` failed since v1.236.1 because its review record had no `session`. It now has one, as a real record does.
+
 ### Fixed a failing test of the short passes' list of functions
 - **Fixed** Nothing changes for you, only a test. `test_it_gives_these_functions_each_typed` failed since v1.235.2
   because its list lacked `folder_flags`. The list now has it, as the README already did.

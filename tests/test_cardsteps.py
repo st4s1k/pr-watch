@@ -48,7 +48,8 @@ class PrivatePass(unittest.TestCase):
         none = subprocess.CompletedProcess([], 0, "", "")         # ps: no loop of that file runs
         with mock.patch.object(commands, "outside", return_value=none) as ps:
             self.assertEqual(background.end_pass(self.config, {"private": True, "name": "pr-watch-api-199",
-                                                               "repo": "api", "pr": 199}, "stopped"), "")
+                                                               "session": "s1", "repo": "api", "pr": 199},
+                                                       "stopped"), "")
         self.assertEqual(ps.call_args_list[0][0][0], ["ps", "-axo", "pid=,command="], "its loop looked for and stopped")
         self.assertFalse(os.path.exists(status), "Stop or its time limit: no step left on its card")
 

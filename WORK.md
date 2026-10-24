@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: the next item of the queue
-Next bug: My tickets' side column names the assignee as Jira does: your own name, never "You".
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -46,16 +46,7 @@ Next bug: My tickets' side column names the assignee as Jira does: your own name
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **My tickets' side column names the assignee as Jira does: your own name, never "You".** *(S · bug)*
-   The maintainer, 2026-10-24, with a screenshot of the column's "Assignee · You": "just write the name not You as in jira".
-   Cause: bin/tickets/view.py side(): your own rows carry no assignee (bin/tickets/search.py adds it only to others' rows), so it writes "You".
-   Fix: your own rows show your Jira display name: read once from /rest/api/3/myself (bin/tickets/left.py and bin/myprs/ticketchange.py already call it; reuse their read, no new call per check), kept with the tickets' read. Nobody and a story not read stay as today. If the name cannot be read, the field is empty, never "You".
-   Tests first, seen failing: bin/tickets/tests/: side() of your own row gives the display name /myself returned; the dashboard's sample data in ticketside.js (assignee "You") takes a name.
-   Docs: docs/using/ if a My tickets picture or line shows "Assignee You".
-   Confirmed: the maintainer's words above, 2026-10-24.
-   Queued: 2026-10-24 23:03
-
-2. **An opened PR row in a narrow card puts its state under the title, as on a phone: the title keeps the card's width and never breaks letter by letter.** *(S · bug)*
+1. **An opened PR row in a narrow card puts its state under the title, as on a phone: the title keeps the card's width and never breaks letter by letter.** *(S · bug)*
    The maintainer, 2026-10-24, two screenshots of Author's turn at a window of about 960 px (two panes, the card about 390 px wide): "this doesn't look good": the opened rows' titles break mid-word ("complian / ce"), then one letter a line ("s / b / k / - / 4 …") while "Author's turn: your 2 comments are open" keeps its column. Picked "Queue it" (the phone layout, switched by the card's width).
    Cause: ui/prrow/prrow.css `.prow { grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px }`, and inside the title cell `.pwhat` keeps 62 px for the number; at a card under about 560 px the title gets 0 to 50 px. The phone layout (`@media (max-width: 620px)`: the title and the time on one line, the state under them) looks at the window, never the card.
    Fix:
@@ -66,7 +57,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
-3. **A one-line PR row's hover box leaves the same room before its chevron as after its age, and its full title shows in the app's own tooltip, never the browser's.** *(S · bug)*
+2. **A one-line PR row's hover box leaves the same room before its chevron as after its age, and its full title shows in the app's own tooltip, never the browser's.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of Author's turn's folded rows hovered: "hover looks bad" (the grey box's left edge about 2 px from the chevron, 12 px free after "1 d"; the browser's grey tooltip "api-4864 cover compliance audit event outcomes · 187 lines" over the next row; earlier "Fold this card" drawn at the screen's top-left corner). Picked both: "Even hover box", "Our own tooltip".
    Cause: ui/rowhover/rowhover.css `.onerow::after { inset: 1px var(--wash-in) }` was set for rows with --pad at their left; the fold grid (ui/foldpiece/foldindent.css, an open band's rows `padding-left: 0`) put the chevron at the row's edge, so the box's 6 px inset leaves it 2 px. The tooltips: ui/prrow/prrow.js `title="${tip(pr)}"` on the one-line row and the opened row's title, and button() `title="Fold/Open this card"`: the WebKit tooltip, unstyled, placed by the system.
    Fix:
@@ -78,7 +69,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
-4. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
+3. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of an opened Review's criteria (the pointer on row 2's test name, far left of Ask; rows 2 and 3's Ask blue): "why does ask get highlighted on hover from so far away, not when right above it". Picked "Only on Ask itself". DECISIONS ("…in the opened Review it always shows, muted, blue on hover or focus"): Then 2026-10-24, the hover and focus are Ask's own.
    Cause: ui/askrow/askrow.css `.acrow:is(:hover, :focus-within) .askrow { color: var(--blue) }`: any point of the criterion row lights it, and a clicked file link in the row (focus-within) keeps it blue; the same for Not ready's rows (`.rfold .morow:hover … .askrow { visibility: visible; color: var(--blue) }`).
    Fix:

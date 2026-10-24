@@ -99,7 +99,7 @@ class Read(Reading, unittest.TestCase):
         kit = self.kit([issue("API-3"), issue("API-1")], [issue("API-2")])
         kept = self.check(kit)
         self.assertEqual([row["key"] for row in kept["rows"]], ["API-3", "API-1", "API-2"], "Jira's rank, every page")
-        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH])
+        self.assertEqual(self.paths(), [fields.FIELDS, search.ME, search.SEARCH, search.SEARCH])
         bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH and mine(body)]
         self.assertEqual([body.get("nextPageToken") for body in bodies], [None, "p1"])
         self.assertEqual(bodies[0]["jql"], "assignee = currentUser() ORDER BY Rank ASC", "Done tickets too")
@@ -109,6 +109,18 @@ class Read(Reading, unittest.TestCase):
         self.assertEqual(kept["rows"][0]["url"], SITE + "/browse/API-3")
         self.assertEqual(sorted(kit.files()), ["tickets/fields.json", "tickets/read.json", "tickets/read.json.lock",
                                                "tickets/statuses.json"])
+
+    def test_your_rows_carry_your_jira_name_read_once_a_read(self):
+        kit = self.kit([issue("API-1")], [issue("API-2")])
+        self.jira.answers[search.ME] = {"accountId": "a1", "displayName": "Sam Ortiz"}
+        kept = self.check(kit)
+        self.assertEqual([row["me"] for row in kept["rows"]], ["Sam Ortiz", "Sam Ortiz"])
+        self.assertEqual([path for _, path, _ in self.jira.calls].count(search.ME), 1)
+
+    def test_a_name_jira_does_not_give_leaves_your_rows_without_one(self):
+        kept = self.check(self.kit([issue("API-1")]))        # the fake Jira has no /myself: it fails
+        self.assertEqual(kept["rows"][0].get("me", ""), "")
+        self.assertEqual(kept["rows"][0]["key"], "API-1", "the read still works")
 
     def test_the_stories_of_your_open_subtasks_and_their_other_subtasks_are_one_more_search(self):
         def sub(story):
@@ -182,7 +194,7 @@ class Read(Reading, unittest.TestCase):
         files.write_json(os.path.join(kit.state_dir, "tickets", "fields.json"),
                          {"site": SITE, "at": "never", "sprint": SPRINT, "points": []})
         kept = self.check(kit)
-        self.assertEqual(([row["key"] for row in kept["rows"]], self.paths()), (["API-1"], [fields.FIELDS, search.SEARCH]))
+        self.assertEqual(([row["key"] for row in kept["rows"]], self.paths()), (["API-1"], [fields.FIELDS, search.ME, search.SEARCH]))
 
     def test_a_read_another_reader_claimed_is_not_asked_twice(self):
         kit = self.kit([issue("API-1")])

@@ -205,7 +205,7 @@ test("Bar: the one-row bar, the chart's news in words under it, the times in the
   expect(said(must(bar, 'u-bar-words'))).toBe(words)
   expect(runs(must(bar, 'u-bar-words')).filter(([, c]) => c !== 'inactive')).toEqual([['Fri 23:50', 'error'], ['Fri 16:00', undefined]])
   expect(said(must(board({ ...SHIPPING, usage: FIRST }, 100), 'u-bar-words'))).toBe(words)      // no pictures: the same words
-  expect(said(must(board({ ...SHIPPING, usage: FIRST }, 140, { pictures: true, chart: 'bar' }), 'u-bar-words')))
+  expect(said(must(board({ ...SHIPPING, usage: FIRST }, 47, { pictures: true, chart: 'bar' }), 'u-bar-words')))
     .toBe('runs out Fri 23:50 · catches up Fri 16:00')                                    // a narrower card: the turn gives
   expect(find(board({ ...SHIPPING, usage: { ...U, series: undefined } }, 100), 'u-bar-words')).toBeUndefined()   // no hours read
 })

@@ -61,7 +61,7 @@ Layout:
   below); `ts.sh` (node for the runner: `find_node`, `run_node`) and `ts/`: the runner in TypeScript, by node
   (below).
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
-  board's Dev tools fold.
+  board's Tools lane.
 - `run-queue.sh progress` (`runner/ts/tools/progress.mjs`), for the progress skill (it lives in pr-watch's
   `.claude/skills/progress` and calls it): it hands its arguments to `devboard/progress.mjs`, the board's own read run
   by node. The readers that were in `board/` (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
@@ -105,7 +105,10 @@ Layout:
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort default, by size (S medium, else high) to
   max; workflows on and off; each runner's cloud on and off (`specs/cloud-builds.md`); written to
   `state/sessions.json`); then the runner's
-  banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
+  banner (the board is one column, every line fitting its width: the top group first, with no heading, then four lane
+  headings, Features, Bugs, Tests and Tools, each over its In flight card and its Queue, the Tools one folded at first:
+  `hooks/lanegroups.ts`, `hooks/components/LaneGroup.tsx`; a heading says its runner's state and count, "▾ FEATURES  ● building
+  · 3 waiting", and folds its lane when clicked; the top group is Usage, Waiting, Sessions, the log when opened and Released), Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
   doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
   the stages Build, Check, Push, Release, its build's own cost against the usual one, in % of the week as the Usage
@@ -119,12 +122,11 @@ Layout:
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
-  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/` once a lane has them, the lists until then: `hooks/reader/queuefolder.ts`), Bugs in flight under Queue (the bug
-  runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (each
-  release's changed files' tests, the full suite once a night; its title line says which kind ran, "changed: 212
-  tests" or "nightly: full suite": running with its minutes (a full suite's of the last full suite's, with a bar),
-  passed, or failed with the tests it queued as bug items; idle with its last result; amber when not running; Pause beside its title (Resume while you
-  paused it: "Paused by you since 03:18 · tests the newest release at Resume"); Log on a failed run opens a pane of its own,
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/` once a lane has them, the lists until then: `hooks/reader/queuefolder.ts`), Bugs under it (the bug
+  runner's item, its stages as In flight's, its state; red stopped, amber not running), the Tests heading, where the Tests job card was (each
+  release's changed files' tests, the full suite once a night; the heading says the last run after the lane's count: "last run v1.72.3 ·
+  2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 · 10 of ~38 min" while it runs, amber "not running"
+  or "job paused"; Start (while it does not run), Pause (Resume while you paused it) and Log on its line; Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
   the 5-hour window, then the week, each its % and a thin bar (the week's, the calendar's and the gap with one decimal, "18.9 % · 2.3 % ahead", "calendar 16.6 %", so they add up; 2026-10-20), the week's with the calendar ┃ and the pause ┇ marks;
@@ -155,11 +157,10 @@ Layout:
   lifts the pause point over it; "no pause from Sun 20:00" when that comes first, the pace line from `hooks/reader/weekstart.ts`, the time from `hooks/gate.ts`); each item expected to
   cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
   stopped, off or paused by you takes none, and none from its pause here on; Resume gives it its turns again):
-  `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
-  left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
-  the flaky tests of the last 7 days, parked items, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and at the very bottom, below Sessions and the log, the dev tools in one fold
-  ("▸ DEV TOOLS  building since 14:02 · 3 waiting · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
-  after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: dev/queue/tools/'s item files, else work.md's item
+  `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; 3 until more are picked from its dropdown), Waiting (the inbox,
+  the flaky tests of the last 7 days, parked items, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and the Tools lane at the very bottom, below the other lanes
+  (its heading "▸ TOOLS  building since 14:02 · 3 waiting · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
+  after the board loaded a newer version, with one toast; open, as the lanes above: their In flight over their Queue: dev/queue/tools/'s item files, else work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
   after their restart; the board reloads by itself), the last two held while they wait (an item done is in flight no more;
@@ -168,7 +169,7 @@ Layout:
   and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
   gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
-  fold's title line: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  heading: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
@@ -176,15 +177,14 @@ Layout:
   board as last laid out and only cuts a new window from it: hooks/laid.ts); a click on a card's title
   line or the border over it folds the card to that line, another opens it (every card: a dim ▾ or ▸ before its
   title; folded, the title line says the card's status (a queue "1 building · next: …", Errors "2 handled today", a lane its running stage), open it says none and the body does; ▲ ▼, Clear done and Mark all as seen go while folded; every card is one `Card` that owns this: `hooks/ui/Card.tsx`; no Show or Hide; kept in the board's store for every session, `hooks/folds.ts`,
-  `hooks/headclick.ts`, `hooks/foldsio.ts`; at first Errors, Notifications, Sessions and the Dev tools folded); a click in Queue, Bugs,
-  the dev tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
+  `hooks/headclick.ts`, `hooks/foldsio.ts`; at first Errors, Notifications, Sessions and the Tools lane folded); a click in Queue, Bugs,
+  the tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the
   gate lie over the hit layers,
-  Pause on each In flight card, the Dev tools fold's too (that runner only: Resume while you paused it, the card saying
+  Pause on each In flight card, the Tools lane's too (that runner only: Resume while you paused it, the card saying
   "Paused by you since 21:04"),
   Watch on each In flight card (a card of its own: its runner's Claude session, what it runs on, the last 12 steps, read
-  only; live keeps each session's steps in <answer>.live; wide, under the two top columns across the full width,
-  both open side by side; narrow, under its In flight card; Watch again closes it), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
+  only; live keeps each session's steps in <answer>.live; under its In flight card; Watch again closes it), Errors under Notifications (PR Watch's error records the errors loop triaged, see The queue runner: folded to one
   line, "3 handled today · 1 in progress", first "1 came back this week" when an error came back after its fix shipped
   in the last 7 days; open, newest first, each "HH:MM  severity  message" and under it what the
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
@@ -745,10 +745,10 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   Pause. The watchdog sends no doctor to a runner paused by you, nor do the tests job, the errors loop and the
   watchdog's doctors wait for a runner's own Pause.
 - The tests job pauses on its own too (2026-10-15, the maintainer: "I want to be able to pause the test job, full suite
-  on each release, I assume it may load the mac"): the Tests job card's Pause (`run-queue.sh pause tests`, `resume
+  on each release, I assume it may load the mac"): the Tests heading's Pause (`run-queue.sh pause tests`, `resume
   tests`) writes `state/PAUSED-tests`; the suite running now ends (its tmux session started again), no suite starts
-  until Resume, and at Resume it tests the newest release (the ones in between are covered by it). The card says
-  "Paused by you since 03:18 · tests the newest release at Resume". The watchdog leaves it alone while it is paused.
+  until Resume, and at Resume it tests the newest release (the ones in between are covered by it). The heading says
+  "job paused". The watchdog leaves it alone while it is paused.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `run-queue.sh changelog-merge`, tests/architecture.json by `ratchet-merge`:
   `runner/ts/mergedrivers.ts`), and again each time main moves while the push waits. Only a

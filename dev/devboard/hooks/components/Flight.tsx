@@ -110,7 +110,7 @@ export function sessionButton(d: BoardData, lane: PauseLane, onSession: (s: Runn
   return s ? [{ key: 'session-' + lane, label: 'Session', onPress: () => onSession(s) }] : []
 }
 
-// "‖ Paused by you since 21:04": a runner or the tests job paused by you on its own (TestsJob.tsx too)
+// "‖ Paused by you since 21:04": a runner or the tests job paused by you on its own
 export const pausedSince = (since: string): TextSeg[] => [chip('‖', 'warning'), { t: ' Paused by you since ' + since, c: 'warning', b: true }]
 
 // That runner paused by you on its own: "‖ Paused by you since 21:04 · goes on where it stopped at Resume"

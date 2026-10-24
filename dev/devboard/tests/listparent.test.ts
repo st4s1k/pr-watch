@@ -1,7 +1,6 @@
 // Every list on the board is drawn by one list card (ui/List.tsx): Queue, Bugs, the tools' Queue, Released and the
 // tools' Done have the same title line (the title and its words, the rows dropdown, ▲ ▼ only when the list holds more
-// than it shows) and the same blue border once selected; Released and Done keep their pick as the queues do; Released
-// fills the side column until one is picked.
+// than it shows) and the same blue border once selected; Released and Done keep their pick as the queues do.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
@@ -11,7 +10,7 @@ import { CHOICES, FILL, FIRST_PICKS, type ListKey } from '../hooks/lists.ts'
 import { BUGS_BUILDING, FILLED, LONG, releases, TOOLS_BUILDING } from './fixtures.ts'
 import { board, clickTitle, drawBoard, drawn, face, find, has, must, opened, pick, said, start, stubs, titleLine } from './kit.tsx'
 
-const ALL_LISTS: [ListKey, string][] = [['queue', 'QUEUE'], ['bugs', 'BUGS'], ['tools', 'QUEUE'], ['released', 'RELEASED'], ['done', 'DONE']]
+const ALL_LISTS: [ListKey, string][] = [['queue', 'QUEUE'], ['bugs', 'QUEUE'], ['tools', 'QUEUE'], ['released', 'RELEASED'], ['done', 'DONE']]
 const bugs = Array.from({ length: 9 }, (_, i): QueueItem => ({ n: i + 1, title: 'Bug ' + (i + 1), size: 'S', kind: 'bug', building: false }))
 const done = Array.from({ length: 6 }, (_, i) => ({ title: 'Done item ' + (i + 1), time: '1' + i + ':00', sha: 'abc000' + i }))
 // Each of the five lists holds more than it shows at first
@@ -45,14 +44,13 @@ test('each of the five lists, once selected, has the same blue border, and only 
   }
 })
 
-test('Released fills the side column until a pick: its dropdown says the rows it fills, no option ticked', () => {
+test('Released shows 3 until a pick: its dropdown says 3, no option ticked', () => {
   const b = board(FILLED, 140)
-  const rows = drawnRows(b).released!
-  expect(rows).toBeGreaterThan(4)
-  expect(face(must(b, 'rows-released'))).toBe(rows + ' ▾')
+  expect(drawnRows(b).released).toBe(3)
+  expect(face(must(b, 'rows-released'))).toBe('3 ▾')
   const open = drawBoard(FILLED, 140, { open: 'rows-released' }).list
   expect([open?.value, open?.options.map((o) => o.value)]).toEqual([FILL, CHOICES])
-  expect(face(must(board(FILLED, 95), 'rows-released'))).toBe('3 ▾')                    // narrow: three
+  expect(face(must(board(FILLED, 95), 'rows-released'))).toBe('3 ▾')                    // narrow too
   const ring: string[] = []                                                        // where a click on its face puts the ring
   const opens = (picks = {}) => (must(board(FILLED, 140, { picks, onOpen: (id, value) => ring.push(id + ':' + value) }), 'rows-released') as
     unknown as { onPress: () => void }).onPress()
@@ -75,7 +73,7 @@ test('a pick on Released and on Done is kept, shows that many, and comes back af
   expect(await drawn(ui, 'released-about')).toMatch(/1–6 of 40/)
   await ui.press({ key: 'r-down' })                                                // a page: the 6 it shows
   expect(await drawn(ui, 'released-about')).toMatch(/7–12 of 40/)
-  await clickTitle(ui, 'devtools-title')
+  await clickTitle(ui, 'group-tools-title')
   expect(await ui.find({ type: 'Text', text: 'Done item 5' })).toBeUndefined()
   await pick(ui, 'rows-done', '6')
   await has(ui, 'Done item 6')

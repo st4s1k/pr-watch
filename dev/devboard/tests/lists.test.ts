@@ -49,7 +49,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
 test('a click anywhere but the selected list lets it go: the background, a plain card, a line, another list', async ($, on) => {
   stubs(on, [{ ...LONG, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  for (const elsewhere of ['bg-root', 'bg-main', 'flight', 'usage', 'tests', 'waiting', 'now', 'settings-edge', 'head', 'bg-board']) {
+  for (const elsewhere of ['bg-root', 'flight', 'usage', 'group-tests-title', 'waiting', 'now', 'settings-edge', 'head', 'bg-board']) {
     await click(ui, 'queue')
     expect(await edge(ui, 'queue')).toBe('#93a5ff')
     await click(ui, elsewhere)
@@ -72,7 +72,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   const ui = await opened($, 140)
   type Kid = { type: string; props: Record<string, unknown>; children: Kid[] }
   const kids = async (key: string) => (await ui.find({ key }))?.children as unknown as Kid[]
-  for (const key of ['flight', 'bug-flight', 'tests', 'usage', 'waiting', 'sessions', 'head', 'now']) {
+  for (const key of ['flight', 'bug-flight', 'usage', 'waiting', 'sessions', 'head', 'now']) {
     const over = (await kids('w-' + key))[1]
     expect([key, over?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
     expect(over?.props.position).toBe('absolute')
@@ -82,6 +82,10 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
       (await kids(key + '-words')).at(-1)?.children[0]?.props.key]).toEqual(['hit-' + key + '-edge', 'hit-' + key, 'hit-' + key + '-title'])
     const head = await kids(key + '-head')
     expect([head.slice(0, 2).map((k) => k.type), head.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Button'], []])   // no layer over it
+  }
+  for (const g of ['group-features', 'group-tests']) {   // a lane's heading: one over its words only, its buttons outside it
+    const head = await kids(g + '-head')
+    expect([(await kids(g + '-words')).at(-1)?.children[0]?.props.key, head.filter((k) => k.props.position === 'absolute')]).toEqual(['hit-' + g + '-title', []])
   }
   for (const key of ['runners', 'settings']) {   // a card holding cards or dropdowns: one under it, one over its title's words
     expect([(await kids('w-' + key))[0]?.children[0]?.props.key, (await kids(key + '-words')).at(-1)?.children[0]?.props.key])
@@ -137,7 +141,7 @@ test('the wheel over a list moves it a row a step, slowly; at its ends it stays 
 test('Bugs: its counts, its first row the bug being built (a spinner, its title in the running blue with a light along it, "building"), the rest numbered from 1', async ($, on) => {
   const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
   const list = must(tree, 'bugs')
-  expect(texts(list).slice(0, 3).join('|')).toBe('▾ |BUGS|1 building · 5 waiting')
+  expect(texts(list).slice(0, 3).join('|')).toBe('▾ |QUEUE|1 building · 5 waiting')
   expect(isList('bugs') && !!find(tree, 'hit-bugs')).toBe(true)                    // a list: a click selects it
   const row = must(list, 'bugs0')
   expect(findAll(row, 'Raster').map((r) => r.props?.key)).toEqual(['spin-bugs', 'shine-bugs'])

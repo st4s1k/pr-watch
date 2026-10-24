@@ -4,43 +4,37 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { WIDE } from '../hooks/components/Board.tsx'
 import type { BoardData } from '../hooks/model.ts'
-import { place, type Node } from '../hooks/layout.ts'
+import { GROUPS } from '../hooks/lanegroups.ts'
 import { statusLine } from '../hooks/status.ts'
-import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, GATED, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
+import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, FAILING, GATED, JOB, JOB_OFF, JOB_RUNNING, NO_NET, OWN_PAUSES, RUNNING, SHIPPING, STOPPED, STOPPED_BY_YOU, STOPPING, STOPPING_AFTER,
   STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
-import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, nowSaid, opened, runs, said, stubs } from './kit.tsx'
+import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, nowSaid, opened, runs, said, stubs, texts } from './kit.tsx'
 
-// A row's or a column's blocks: their keys, widths, and whether they grow
-const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
-
-test('wide: In flight, Queue, Bugs in flight, Bugs, Tests in flight, Tests, beside the Tests job over Usage over Released; Waiting across', () => {
-  const b = board(SHIPPING, 140)
-  expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
-  expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['queue', 92, false], ['bug-flight', 92, false], ['bugs', 92, false],
-    ['test-flight', 92, false], ['testfix', 92, false]])
-  expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false], ['released', 47, false]])   // each its own height
-  const order = blocks(b).map((c) => [keyOf(c), c.props?.width])
-  const top = order.findIndex(([k]) => k === 'row-top')
-  expect(order.slice(top + 1, top + 2)).toEqual([['waiting', 140]])                           // alone, the full width
-  expect([find(b, 'row-queues'), find(b, 'row-lists')]).toEqual([undefined, undefined])
-  expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])
+test('one column at 95 and 140 columns: the top group first with no heading, then four lane headings, each its card over its queue', () => {
+  for (const cols of [95, 140]) {
+    const b = board(SHIPPING, cols, { tools: true })
+    const keys = blocks(b).map(keyOf)
+    const top = keys.filter((k) => ['runners', 'usage', 'waiting', 'sessions', 'released', ...GROUPS.map((g) => g.key)].includes(k))
+    expect(top).toEqual(['runners', 'usage', 'waiting', 'sessions', 'released', 'group-features', 'group-bugs', 'group-tests', 'group-tools'])
+    expect(keys.indexOf('released')).toBeLessThan(keys.indexOf('group-features'))
+    const inside = (g: string) => blocks(must(b, g)).map(keyOf)
+    expect(inside('group-features')).toEqual(['group-features-head', 'group-features-rule', 'flight', 'queue'])
+    expect(inside('group-bugs')).toEqual(['group-bugs-head', 'group-bugs-rule', 'bug-flight', 'bugs'])
+    expect(inside('group-tests')).toEqual(['group-tests-head', 'group-tests-rule', 'test-flight', 'testfix'])
+    expect(inside('group-tools')).toEqual(['group-tools-head', 'group-tools-rule', 'tools-flight', 'tools', 'done'])
+    for (const g of GROUPS) expect(must(b, g.key).props?.width).toBe(cols)
+    if (cols >= WIDE) expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])   // cards where wide
+    else expect(find(b, 'f-stages')).toBeUndefined()                                                                              // lines where narrow
+    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting$/], ['group-tests-h', /^▾ TESTS  idle/]] as const) {
+      expect(said(must(b, heading))).toMatch(words)
+    }
+    expect(texts(b).join('')).not.toMatch(/SHARED|LOG\b/)
+  }
   expect(WIDE).toBe(110)
 })
 
-test('wide: each queue right under its own In flight card, as wide as the left column', () => {
-  const b = board({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
-  const at = (key: string) => place(b, 140, key)!
-  const under = (card: string) => [at(card).top + at(card).height, at('main').left, 92]   // its bottom, the left column
-  expect([at('queue').top, at('queue').left, at('queue').width]).toEqual(under('flight'))
-  expect([at('bugs').top, at('bugs').left, at('bugs').width]).toEqual(under('bug-flight'))
-})
-
-test('narrow: one column, the same order, a stage per line and the calm week in one line', () => {
+test('narrow: a stage per line and the calm week in one line', () => {
   const b = board(SHIPPING, 95)
-  expect(find(b, 'row-top')).toBeUndefined()
-  expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['runners', 95], ['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['test-flight', 95], ['testfix', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
-      ['devtools', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')
@@ -49,6 +43,33 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   expect(isCard(week)).toBe(false)
   expect(must(week, 'week').props?.columns).toBe(30)                     // the words are 51 wide: the bar at its most
   expect(said(week)).toBe('USAGE     20.0 %  20.0 % behind · calendar 40.0 % · pause at 45 %')
+  expect(isCard(must(board(SHIPPING, 140), 'usage'))).toBe(true)         // wide: always the card
+})
+
+test('the Tests heading says the last run of the tests job, where its card was', () => {
+  expect(said(must(board(FAILING, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · last run v1\.72\.3 · 1 failing · 1 queued$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB }, 95), 'group-tests-h'))).toMatch(/last run v1\.72\.2 · passed$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/testing v1\.72\.3 · 10 of ~38 min$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB_OFF }, 95), 'group-tests-h'))).toMatch(/not running$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: null }, 95), 'group-tests-h'))).toBe('▾ TESTS  idle')
+  expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/job paused$/)
+})
+
+test('a heading says when its runner is stopped, not running or paused by you, not that it builds', () => {
+  const says = (d: BoardData, heading: string) => said(must(board(d, 95), heading))
+  expect(says(BY_YOU, 'group-features-h')).toMatch(/^▾ FEATURES  paused/)
+  expect(says({ ...RUNNING, bugs: BUGS_STOPPED }, 'group-bugs-h')).toMatch(/^▾ BUGS  stopped · /)
+  expect(says({ ...RUNNING, runner: { ...RUNNING.runner, running: false } }, 'group-features-h')).toMatch(/^▾ FEATURES  not running/)
+  expect(says(STOPPED, 'group-features-h')).toMatch(/^▾ FEATURES  stopped/)
+  expect(says(OWN_PAUSES, 'group-bugs-h')).toMatch(/^▾ BUGS  paused/)
+  expect(says(TOOLS_PAUSED_IDLE, 'group-tools-h')).toMatch(/^▸ TOOLS  paused/)
+})
+
+test('a folded lane keeps its heading and makes none of its cards; the Tools lane is folded at first', () => {
+  const b = board(SHIPPING, 95, { folded: ['group-bugs'] })
+  expect(said(must(b, 'group-bugs-h'))).toMatch(/^▸ BUGS/)
+  expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head', 'group-bugs-rule'])
+  expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS/)
 })
 
 test('narrow: the week in full when it runs ahead of the calendar or near the gate', () => {
@@ -97,7 +118,7 @@ test('Stuck: one green line when calm; else a card, red first, each with its age
   const b = board({ ...SHIPPING, stuck: STUCK }, 95)
   expect(edgeOf(must(b, 'stuck'))).toBe('error')
   const order = blocks(b).map(keyOf)
-  expect(order.indexOf('stuck')).toBeLessThan(order.indexOf('flight'))
+  expect(order.indexOf('stuck')).toBeLessThan(order.indexOf('group-features'))
   stubs(on, [{ ...SHIPPING, stuck: STUCK }])
   const ui = await opened($, 95)
   await has(ui, 'STUCK')
@@ -217,19 +238,13 @@ test('NOW says "paused by you" with an amber dot for each runner you paused; sto
   for (const cols of [60, 80, 140]) fits(board(every, cols), cols)
 })
 
-test('wide: Watch under the two top columns across the full width; both open, side by side', () => {
-  const one = blocks(board(WATCHED, 140, { watch: true })).map((c) => [keyOf(c), c.props?.width])
-  expect(one.slice(one.findIndex(([k]) => k === 'row-top'), one.findIndex(([k]) => k === 'row-top') + 3))
-    .toEqual([['row-top', undefined], ['watch-card', 140], ['waiting', 140]])
-  const both = board(WATCHED, 140, { watch: true, watchBugs: true })
-  expect(shape(must(both, 'row-watch')).map(([k, w]) => [k, w])).toEqual([['watch-card', 69], ['watch-card-bugs', 70]])
-  expect(find(board(WATCHED, 140, { watchBugs: true }), 'row-watch')).toBeUndefined()
-})
-
-test('narrow: each Watch under its own In flight card, then that card\'s queue', () => {
-  const order = blocks(board(WATCHED, 95, { watch: true, watchBugs: true })).map(keyOf)
-  const from = order.indexOf('flight')
-  expect(order.slice(from, from + 6)).toEqual(['flight', 'watch-card', 'queue', 'bug-flight', 'watch-card-bugs', 'bugs'])
+test('each Watch under its own In flight card, then that card\'s queue, at every width', () => {
+  for (const cols of [95, 140]) {
+    const order = blocks(must(board(WATCHED, cols, { watch: true, watchBugs: true }), 'group-features')).map(keyOf)
+    expect(order).toEqual(['group-features-head', 'group-features-rule', 'flight', 'watch-card', 'queue'])
+    const bugs = blocks(must(board(WATCHED, cols, { watch: true, watchBugs: true }), 'group-bugs')).map(keyOf)
+    expect(bugs).toEqual(['group-bugs-head', 'group-bugs-rule', 'bug-flight', 'watch-card-bugs', 'bugs'])
+  }
 })
 
 test('Waiting on the side: what the daily groom asks you about, else what it dropped and when', () => {

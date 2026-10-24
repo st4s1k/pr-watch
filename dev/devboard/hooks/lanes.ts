@@ -56,9 +56,9 @@ export const BUILD_LANE: LaneDef = {
 }
 
 export const BUGS_LANE: LaneDef = {
-  title: 'Bugs in flight', keys: { card: 'bug-flight', short: 'bf', stage: 'bug-', journey: 'journey-bugs' }, stages: BUILD_STAGES,
+  title: 'In flight', keys: { card: 'bug-flight', short: 'bf', stage: 'bug-', journey: 'journey-bugs' }, stages: BUILD_STAGES,
   noun: 'bug', read: (d) => readWaiter(d, d.bugs, 'bugs', 'bug'), edge: bugEdge, pause: 'bugs', watch: { toggle: 'watchBugs', lane: 'bugs' },
-  queue: { list: 'bugs', title: 'Bugs', empty: 'No bugs queued.' },
+  queue: { list: 'bugs', title: 'Queue', empty: 'No bugs queued.' },
 }
 
 // What the tools item in flight is doing, in a word
@@ -106,5 +106,5 @@ export const TOOLS_LANE: LaneDef = {
 
 export { bugState } from './lanes-waiter.ts'
 
-// The main column's lanes, top to bottom; the tools' is in the Dev tools fold (components/ToolsFold.tsx)
-export const MAIN_LANES = [BUILD_LANE, BUGS_LANE, TESTS_LANE]
+// The board's lanes, top to bottom, each under its heading (lanegroups.ts)
+export const LANES = [BUILD_LANE, BUGS_LANE, TESTS_LANE, TOOLS_LANE]

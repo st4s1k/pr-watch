@@ -2,9 +2,9 @@
 // a Client that draws nothing), and each column and row of the board one under it, for its margins: a click on a
 // list selects it, anywhere else lets it go (input.ts). Buttons and the gate's box are drawn where they belong, in
 // their line; a block on the board lifts them over its hit layer, to the room the line keeps for them, so they take
-// their own clicks. A list's card, the Dev tools' and the RUNNERS card are the exceptions: a list's title line, with
+// their own clicks. A list's card and the RUNNERS card are the exceptions: a list's title line, with
 // its dropdown's face and its ▲ ▼, lies over no hit layer, as do the RUNNERS card's Pause and Stop and its SETTINGS
-// card's dropdowns; the Dev tools and the RUNNERS card hold cards with layers of their own (EdgeCard). An open
+// card's dropdowns; the RUNNERS card holds cards with layers of their own (EdgeCard). An open
 // dropdown's list is drawn by the pane, over all of it (components/Pane.tsx). A card that folds draws its title line
 // alone while folded (folds.ts).
 import type { RenderChildren, RenderElement } from 'claude-code'
@@ -61,7 +61,7 @@ export function BoardCard({ children, ...card }: CardProps) {
   return block(card.key, card.width, !!card.grow, <Card {...card} grow>{children}</Card>)
 }
 
-// A card whose title line lies over no hit layer of its own (a list's, the Dev tools', the RUNNERS card): its title
+// A card whose title line lies over no hit layer of its own (a list's, the RUNNERS card): its title
 // words get one ("<card>-title": a click folds the card), and one keyed "<card>-edge" lies under all of it, for its
 // border and blank room. The buttons and the dropdown in its title line take their own clicks where they are
 export function EdgeCard({ children, ...card }: CardProps) {

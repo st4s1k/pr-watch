@@ -1,4 +1,4 @@
-// The tools' Done, under their Queue in the Dev tools fold (the maintainer, 2026-10-12: "I don't see what was delivered
+// The tools' Done, under their Queue in the Tools lane (the maintainer, 2026-10-12: "I don't see what was delivered
 // by the dev tool runner"): every item gone live since Mark all as seen was last pressed (2026-10-21: "can we have this
 // not time erased, but a button"; never pressed: today's), newest first, each its time ("yesterday 23:50" for an earlier
 // day), its title and its commit, on the one list card (ui/List.tsx). Mark all as seen, as on Notifications, while it is

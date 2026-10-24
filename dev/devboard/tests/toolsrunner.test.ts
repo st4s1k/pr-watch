@@ -1,5 +1,5 @@
 // The tools runner on the board: its state on the states line, its own session settings line (settings.test.ts), its
-// item "built by the tools runner" (or by hand), what it parked in the Dev tools fold's line, its sessions named; and
+// item "built by the tools runner" (or by hand), what it parked in the Tools heading, its sessions named; and
 // the board's own version: a toast once it loads onto a newer one, said in the fold's line until the read after next.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
@@ -41,11 +41,11 @@ test('its item says who builds it: the tools runner, or by hand', () => {
 })
 
 test('the fold\'s line: what it parked, amber, before the count; a new version first, in green', () => {
-  const line = must(board({ ...SHIPPING, tools: TOOLS_STOPPED }, 140), 'devtools-h')
-  expect(said(line)).toMatch(/^▸ DEV TOOLS  nothing builds · 6 waiting · 2 parked$/)
+  const line = must(board({ ...SHIPPING, tools: TOOLS_STOPPED }, 140), 'group-tools-h')
+  expect(said(line)).toMatch(/^▸ TOOLS  stopped · 6 waiting · 2 parked$/)
   expect(runs(line).find(([t]) => t === '2 parked')?.[1]).toBe('warning')
-  const updated = must(board({ ...SHIPPING, tools: TOOLS_HELD }, 140, { updated: '1.6.0' }), 'devtools-h')
-  expect(said(updated)).toMatch(/^▸ DEV TOOLS  devboard updated to 1\.6\.0 · waits to merge since /)
+  const updated = must(board({ ...SHIPPING, tools: TOOLS_HELD }, 140, { updated: '1.6.0' }), 'group-tools-h')
+  expect(said(updated)).toMatch(/^▸ TOOLS  devboard updated to 1\.6\.0 · waits to merge since /)
   expect(runs(updated).find(([t]) => t === 'devboard updated to 1.6.0')?.[1]).toBe('success')
   for (const cols of [60, 80, 140]) fits(board({ ...SHIPPING, tools: TOOLS_STOPPED }, cols, { updated: '1.6.0' }), cols)
 })
@@ -80,15 +80,15 @@ test('a version is newer by its numbers; the note lives until the read after the
   expect(afterVersionRead(null)).toBe(null)
 })
 
-test('loaded onto a newer version: one toast, the store keeps it, the fold says it until the read after the next', async ($, on) => {
+test('loaded onto a newer version: one toast, the store keeps it, the heading says it until the read after the next', async ($, on) => {
   const kept = store(on, { lastVersion: '1.5.0' })
   const { calls, clock } = stubs(on, [{ ...SHIPPING, tools: TOOLS_HELD }], { version: '1.6.0' })
   const ui = await opened($, 140)
   expect(calls.toasts).toEqual(['devboard updated to 1.6.0'])
   expect(kept.lastVersion).toBe('1.6.0')
-  expect(said(await ui.find({ key: 'devtools-h' }) as never)).toMatch(/devboard updated to 1\.6\.0/)   // /devboard's own read
+  expect(said(await ui.find({ key: 'group-tools-h' }) as never)).toMatch(/devboard updated to 1\.6\.0/)   // /devboard's own read
   await clock.advance(1000)                                                    // the read after it
-  expect(said(await ui.find({ key: 'devtools-h' }) as never)).not.toMatch(/updated/)
+  expect(said(await ui.find({ key: 'group-tools-h' }) as never)).not.toMatch(/updated/)
   await start($)                                                               // a reload onto the same version
   expect(calls.toasts).toEqual(['devboard updated to 1.6.0'])
 })

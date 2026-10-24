@@ -39,7 +39,7 @@ test('on the board: a card scrolled partly away, its layers from its first row i
   expect(topOf(at(queue.top + 1), 'queue')).toBe(0)                          // its rows, under its border and title line
   expect(topOf(at(rows.top + 2), 'queue')).toBe(2)
   expect(topOf(at(queue.top + 1), 'flight')).toBe(flight.height)            // all above the window: no layer left
-  expect(topOf(at(queue.top + 1), 'bg-main')).toBe(queue.top + 1 - place(tree, 140, 'main')!.top)   // the column under them
+  expect(topOf(at(queue.top + 1), 'bg-board')).toBe(queue.top + 1)                          // the board's own, under them
 })
 
 test('the pane draws them for its own scroll, the room above the board counted', async ($, on) => {

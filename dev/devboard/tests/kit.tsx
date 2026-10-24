@@ -216,7 +216,7 @@ const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'L
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, startTests: () => {}, toggle: () => {}, dismiss: () => {}, doneSeen: () => {}, clearError: () => {},
   end: () => {}, session: () => {}, sessions: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, gateMode: () => {}, suiteLog: () => {}, setting: () => {} }
 
-// What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
+// What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Tools lane (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds
 type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs' | 'watchTests'
 export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
@@ -232,7 +232,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     chart: ui.chart || 'week', updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }
-  const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, devtools: !ui.tools,
+  const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, 'group-tools': !ui.tools,
     ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
   const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }
   const tree = asNode(drawWith(context, () => <Board data={d} width={cols} view={view} on={NONE} problem={problem} />))

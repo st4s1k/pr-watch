@@ -37,7 +37,8 @@ test('a click on a queue card\'s "4 ▾" opens its list over the card, nothing m
   expect(where(open)).toEqual(before)                                                  // the card as tall, nothing moved
   const list = must(open, 'dropdown')
   const faceAt = at(open, 'rows-queue')!
-  expect(list.props).toMatchObject({ position: 'absolute', top: faceAt.top + 1, left: faceAt.left })   // right under its face
+  expect(list.props).toMatchObject({ position: 'absolute', left: faceAt.left })
+  expect([faceAt.top + 1, faceAt.top - 5]).toContain(list.props?.top)               // right under its face; over it where the pane ends below
   expect(findAll(list, 'Button').map((b) => [b.props?.label, b.props?.plain])).toEqual([[' ✓ 4   ', true], ['   6   ', true],
     ['   8   ', true], ['   10  ', true], ['   all ', true]])                            // each as wide as the list: nothing shows through
   expect(must(open, 'pad').children?.map((c) => (typeof c === 'string' ? c : c.props?.key)).at(-1)).toBe('dropdown')   // over everything

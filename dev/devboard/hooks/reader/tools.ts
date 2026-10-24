@@ -190,7 +190,7 @@ async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
   return { ...flight, note: 'waits for the runner', stages: stages(io.now, { ...record!, note: NEXT_LOOK }, held) }
 }
 
-// The dev board's Dev tools fold and its NOW card
+// The dev board's Tools lane and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
   const live = await workText(io, f)

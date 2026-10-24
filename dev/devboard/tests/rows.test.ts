@@ -73,10 +73,10 @@ test('a click on a queue card\'s edge under its title line selects it, as a clic
   expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual(['#93a5ff', undefined])
 })
 
-test('Queue and Bugs in the left column each end at their own height: no blank rows in either', () => {
+test('Queue and Bugs each end at their own height: no blank rows in either', () => {
   const b = board({ ...TWENTY, bugs: { ...BUGS_BUILDING, queue: { ...BUGS_BUILDING.queue!, next: items(9, 'Bug'), count: 9 } } }, 140,
     { picks: { queue: 'all' } })
-  const queues = blocks(must(b, 'main')).filter((c) => ['w-queue', 'w-bugs'].includes(String(c.props?.key)))
+  const queues = [...blocks(must(b, 'group-features')), ...blocks(must(b, 'group-bugs'))].filter((c) => ['w-queue', 'w-bugs'].includes(String(c.props?.key)))
   expect(queues.map((c) => c.props?.flexDirection)).toEqual(['column', 'column'])          // a column each:
   expect(queues.map((c) => blocks(c)[0]?.props?.flexGrow)).toEqual([undefined, undefined])   // the card in it does not stretch
   expect([place(b, 140, 'queue')!.height, place(b, 140, 'bugs')!.height]).toEqual([4 + 20, 4 + 4])

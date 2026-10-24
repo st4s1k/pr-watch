@@ -17,9 +17,10 @@ const ALL: BoardData = { ...WITH_BACK, queue: LONG.queue, stuck: STUCK, tools: {
   sessions: { ...WATCHED.sessions!, runner: [...WATCHED.sessions!.runner, BUG_SESSION] } }
 const notes = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }]
 const OPEN: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, watchTests: true, notes }
-const PARENTS = ['runners', 'devtools']                                          // they hold other cards: kept open, so those are drawn
-const SHUT: View = { notes, folded: FOLDS.filter((c) => !PARENTS.includes(c)), tools: true, log: true, watch: true, watchBugs: true,
-  watchTests: true }
+const PARENTS = ['runners']                                                      // it holds other cards: kept open, so those are drawn
+// the lanes' headings stay open too
+const SHUT: View = { notes, folded: FOLDS.filter((c) => !PARENTS.includes(c) && !c.startsWith('group-')), tools: true, log: true, watch: true,
+  watchBugs: true, watchTests: true }
 
 // Every card the board draws, by its key, but the banners and the stage boxes inside an In flight card
 const cards = (tree: Node) => Object.fromEntries(findAll(tree, 'Box').filter((n) => isCard(n) && !/^(st-|banner$)/.test(String(n.props?.key)))
@@ -28,14 +29,14 @@ const title = (card: Node) => said(inFlow(card)[0])
 
 // What each card says folded: its title, then a word of its status (Now, Runners and Settings have none)
 const SAYS: Record<string, [string, RegExp | null]> = {
-  flight: ['IN FLIGHT', /\S/], queue: ['QUEUE', /building|waiting/], 'bug-flight': ['BUGS IN FLIGHT', /\S/], bugs: ['BUGS', /\S/],
-  'test-flight': ['TESTS IN FLIGHT', /\S/], testfix: ['TESTS', /\S/],
+  flight: ['IN FLIGHT', /\S/], queue: ['QUEUE', /building|waiting/], 'bug-flight': ['IN FLIGHT', /\S/], bugs: ['QUEUE', /\S/],
+  'test-flight': ['IN FLIGHT', /\S/], testfix: ['QUEUE', /\S/],
   'tools-flight': ['IN FLIGHT', /\S/], tools: ['QUEUE', /\S/], 'watch-card': ['WATCH · RUNNER', /session|no Claude/], 'watch-card-bugs': ['WATCH · BUG RUNNER', /session|no Claude/],
   'watch-card-testfix': ['WATCH · TESTS RUNNER', /session|no Claude/],
-  done: ['DONE', /new/], runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null], tests: ['TESTS JOB', /\S/],
+  done: ['DONE', /new/], runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null],
   usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],
-  log: ['RUNNER LOG', /\S/], devtools: ['DEV TOOLS', /done|waiting|parked/],
+  log: ['RUNNER LOG', /\S/],
 }
 
 test('folded, every card\'s title line says its status, and nothing is drawn under it', () => {
@@ -66,19 +67,19 @@ test('open, the title line is the mark and the title; its status is in the card\
 test('the status keeps its tone: pace, a tests job that is off, an error that came back', () => {
   const tone = (card: Node, words: string) => runs(inFlow(card)[0]).find(([t]) => String(t).includes(words))?.[1]
   const d = { ...ALL, tests_job: JOB_OFF, usage: { ...ALL.usage!, pace: '7 % ahead', calendar: 20, week: 27, gate_points: 5 } }
-  const drawn = cards(board(d, 140, SHUT))
+  const tree = board(d, 140, SHUT)
+  const drawn = cards(tree)
   expect(tone(drawn.usage!, paceWords(d.usage))).toBe(weekTone(d.usage))
-  expect(tone(drawn.tests!, 'not running')).toBe('warning')
+  expect(runs(must(tree, 'group-tests-h')).find(([t]) => String(t).includes('not running'))?.[1]).toBe('warning')   // the Tests heading's
   expect(tone(drawn.errors!, 'came back')).toBe('error')
 })
 
 test('a paused tools build says "paused · N min built" folded, in amber', () => {
-  const tone = (card: Node, words: string) => runs(inFlow(card)[0]).find(([t]) => String(t).includes(words))?.[1]
   const d = { ...ALL, tools: { ...ALL.tools!, flight: { ...ALL.tools!.flight!, built: 22 } } }
-  const parent = title(cards(board(d, 140, { ...SHUT, folded: [...SHUT.folded!, 'devtools'] })).devtools!)
-  expect(parent).toContain('paused · 22 min built')
-  expect(parent).not.toContain('since')
-  expect(tone(cards(board(d, 140, { ...SHUT, folded: [...SHUT.folded!, 'devtools'] })).devtools!, 'paused')).toBe('warning')
+  const head = must(board(d, 140, { ...SHUT, folded: [...SHUT.folded!, 'group-tools'] }), 'group-tools-h')     // the Tools heading
+  expect(said(head)).toContain('paused · 22 min built')
+  expect(said(head)).not.toContain('since')
+  expect(runs(head).find(([t]) => String(t).includes('paused'))?.[1]).toBe('warning')
   expect(title(cards(board(d, 140, SHUT))['tools-flight']!)).toContain('paused · 22 min built')
 })
 

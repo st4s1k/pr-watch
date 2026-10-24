@@ -8,6 +8,7 @@ import { test } from './test.ts'
 import type { On } from 'claude-code'
 import { FIRST_FOLDED, flip, folded, FOLDS, foldsOf, keptWith } from '../hooks/folds.ts'
 import { headAt } from '../hooks/headclick.ts'
+import { GROUPS } from '../hooks/lanegroups.ts'
 import { inFlow, place, type Node } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { EVERY, LONG, releases, STOPPED, STUCK, TOOLS_BUILDING, TOOLS_DONE, WATCHED, WITH_ERRORS } from './fixtures.ts'
@@ -29,8 +30,8 @@ function store(on: On, kept: Record<string, unknown>) {
   return kept
 }
 
-// The layer a click on a card's title line lands on: a list's and the Dev tools' title words have their own
-const titleLayer = (card: string) => (['queue', 'bugs', 'testfix', 'tools', 'released', 'done', 'devtools', 'runners', 'settings'].includes(card) ? card + '-title' : card)
+// The layer a click on a card's title line lands on: a list's title words have their own
+const titleLayer = (card: string) => (['queue', 'bugs', 'testfix', 'tools', 'released', 'done', 'runners', 'settings'].includes(card) ? card + '-title' : card)
 type Ui = Awaited<ReturnType<typeof opened>>
 // A card as drawn, the first thing in its block (Sessions' Log button and its room are keyed "log" too): its rows under
 // its title line, none while folded; what it says
@@ -39,13 +40,13 @@ const rowsUnder = async (ui: Ui, card: string) => inFlow(await cardOf(ui, card))
 const shown = async (ui: Ui, card: string) => said(await cardOf(ui, card))
 
 // The board open with every card on it: Notifications (the toasts' timer, of Stuck's rows), the log, the three Watch cards,
-// the Dev tools
+// the Tools lane
 async function everyCard($: Engine, on: On) {
   const { clock } = stubs(on, [ALL], { still: true })                            // no motion: the 30 s go fast
   const ui = await opened($, 140)
   await clock.advance(30000)
   for (const key of ['log', 'watch', 'watch-bugs', 'watch-testfix']) await ui.press({ key })
-  await clickTitle(ui, 'devtools-title')
+  await clickTitle(ui, 'group-tools-title')
   return ui
 }
 
@@ -62,7 +63,7 @@ async function foldEach(ui: Ui, cards: string[]) {
   }
 }
 
-const CARDS = FOLDS.filter((c) => c !== 'devtools')
+const CARDS = FOLDS.filter((c) => !c.startsWith('group-'))      // the lanes' headings have a test of their own
 
 test('a click on the title line of each lane\'s card folds it to that line, its words kept; another opens it', async ($, on) => {
   const ui = await everyCard($, on)
@@ -70,8 +71,20 @@ test('a click on the title line of each lane\'s card folds it to that line, its 
   expect(await shown(ui, 'queue')).toMatch(/^▾ QUEUE10 waiting/)           // open: the counts are a line under the title
   await clickTitle(ui, 'queue-title')
   expect(await shown(ui, 'queue')).toMatch(/^▸ QUEUE  10 waiting · next: Item 1/)   // folded, its title line says what it holds
-  await clickTitle(ui, 'devtools-title')
-  expect(await rowsUnder(ui, 'devtools')).toBe(0)
+})
+
+test("a click on a lane's heading folds the lane to its heading and its rule, its words kept; another opens it", async ($, on) => {
+  const ui = await everyCard($, on)                                              // the Tools lane opened
+  const parts = async (g: string) => inFlow((await ui.find({ key: g })) as unknown as Node).length - 2   // under its heading and its rule
+  for (const { key } of GROUPS) {
+    expect([key, (await parts(key)) > 0]).toEqual([key, true])
+    await clickTitle(ui, key + '-title')
+    expect([key, await parts(key)]).toEqual([key, 0])
+    expect(said((await ui.find({ key: key + '-h' })) as never)).toMatch(/^▸ [A-Z]/)       // ▸ folded, the words kept
+    await clickTitle(ui, key + '-title')
+    expect([key, (await parts(key)) > 0]).toEqual([key, true])
+    expect(said((await ui.find({ key: key + '-h' })) as never)).toMatch(/^▾ [A-Z]/)
+  }
 })
 
 test('a click on the title line of every other card folds it, or opens it when it was folded at first', async ($, on) => {
@@ -134,10 +147,10 @@ test('the pane scrolled: a click on the first row of a card whose border is abov
 })
 
 test('the folds: which cards fold, folded at first, a flip, what is kept', () => {
-  expect(FOLDS).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'test-flight', 'testfix', 'tools-flight', 'tools', 'watch-card',
+  expect(FOLDS).toEqual(['group-features', 'group-bugs', 'group-tests', 'group-tools', 'flight', 'queue', 'bug-flight', 'bugs', 'test-flight', 'testfix', 'tools-flight', 'tools', 'watch-card',
     'watch-card-bugs', 'watch-card-testfix', 'done', 'runners',
-    'now', 'settings', 'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools'])
-  expect(FOLDS.filter((c) => folded({}, c))).toEqual(['errors', 'notify', 'sessions', 'devtools'])
+    'now', 'settings', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log'])
+  expect(FOLDS.filter((c) => folded({}, c))).toEqual(['group-tools', 'errors', 'notify', 'sessions'])
   expect([folded({ errors: false }, 'errors'), folded({ flight: true }, 'flight'), folded({ banner: true }, 'banner')]).toEqual([false, true, false])
   expect([flip({}, 'errors'), flip({}, 'flight'), flip({ flight: true }, 'flight')]).toEqual([{ errors: false }, { flight: true }, { flight: false }])
   expect([foldsOf(null), foldsOf([true]), foldsOf('x'), foldsOf({ flight: true, usage: 1, banner: false, queue: false })])
@@ -154,7 +167,7 @@ test('which card a click folds: its top border and title line, wherever the pane
   expect(headAt(b, 'flight', 0, top + 2)).toBeNull()                             // its title scrolled away too
   expect([headAt(b, 'queue', 0, 0), headAt(b, 'queue', 1, 0)]).toEqual([null, null])   // a queue's rows
   expect([headAt(b, 'queue-title', 0, 0), headAt(b, 'queue-edge', 1, 0), headAt(b, 'queue-edge', 2, 0)]).toEqual(['queue', 'queue', null])
-  expect([headAt(b, 'devtools-title', 0, 0), headAt(b, 'devtools-edge', 0, 0)]).toEqual(['devtools', 'devtools'])
+  expect([headAt(b, 'group-tools-title', 0, 0), headAt(b, 'group-tools-edge', 0, 0)]).toEqual(['group-tools', null])   // a heading has no edge layer
   expect([headAt(b, 'released-title', 0, 0), headAt(b, 'done-title', 0, 0), headAt(b, 'watch-card', 1, 0)]).toEqual(['released', 'done', 'watch-card'])
   for (const layer of ['head', 'states', 'banner', 'released', 'bg-main', 'bg-root', 'nothing']) expect([layer, headAt(b, layer, 1, 0)]).toEqual([layer, null])
   const calm = board({ ...ALL, stuck: [] }, 95)                                 // narrow and calm: Usage and Stuck are lines
@@ -164,7 +177,7 @@ test('which card a click folds: its top border and title line, wherever the pane
 test('folded: the title line alone, its dropdown kept, no ▲ ▼; nothing in it moves; every line fits', () => {
   const many = { ...ALL, releases: releases(30) }
   const scrolls = (tree: Node) => findAll(tree, 'Button').map((b) => String(b.props?.key)).filter((k) => ['q-up', 'q-down', 'r-up', 'r-down'].includes(k))
-  expect(scrolls(board(many, 140))).toEqual(['q-up', 'q-down', 'r-up', 'r-down'])
+  expect(scrolls(board(many, 140))).toEqual(['r-up', 'r-down', 'q-up', 'q-down'])
   expect(drawBoard(many, 140).moving.map((m) => m.key)).toContain('journey')
   const { tree, moving } = drawBoard(many, 140, { folded: ['queue', 'flight', 'released'] })
   expect(inFlow(must(tree, 'queue')).length).toBe(1)
@@ -198,12 +211,14 @@ test('every card with a title line folds and shows ▾ open or ▸ folded right 
   const seen = new Set<string>()
   for (const d of [...EVERY, ALL, WATCHED]) for (const cols of [80, 140]) {
     for (const [ui, mark] of passes) {
-      for (const card of cardsIn(board(d, cols, ui))) {
+      const tree = board(d, cols, ui)
+      for (const card of cardsIn(tree)) {
         const key = String(card.props?.key)
         seen.add(key)
         expect([key, FOLDS.includes(key), said(inFlow(card)[0]).slice(0, 2)]).toEqual([key, true, mark])
       }
+      for (const { key } of GROUPS) expect([key, said(must(tree, key + '-h')).slice(0, 2)]).toEqual([key, mark])   // each lane's heading too
     }
   }
-  expect([...seen].sort()).toEqual([...FOLDS].sort())                            // each card that folds was drawn
+  expect([...seen].sort()).toEqual(CARDS.sort())                                 // each card that folds was drawn
 })

@@ -1,6 +1,6 @@
 // The tests runner's lane (hooks/lanes-tests.ts; the maintainer, 2026-10-21: "I basically want to take the tests from the
-// bug runner queue and put them in a separate runner to run in parallel", the mockup agreed): "Tests in flight" over its
-// queue "Tests", both drawn from d.testfix as the bug runner's are from d.bugs; its state in words, its own Pause, Session and Watch, a row of its own in NOW, and every line fitting from 60 to
+// bug runner queue and put them in a separate runner to run in parallel", the mockup agreed): In flight over its
+// Queue under the Tests heading, both drawn from d.testfix as the bug runner's are from d.bugs; its state in words, its own Pause, Session and Watch, a row of its own in NOW, and every line fitting from 60 to
 // 140 columns.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
@@ -11,11 +11,11 @@ import { blocks, board, edgeOf, find, fits, keyOf, labels, must, said, texts } f
 
 const WITH = (testfix: BoardData['testfix']): BoardData => ({ ...SHIPPING, testfix })
 
-test('Tests in flight over Tests: its own two cards, after the Bugs', () => {
+test('the Tests lane: its own two cards under its heading, after the Bugs lane', () => {
   const b = board(WITH(TESTS_IDLE), 140)
-  expect(blocks(must(b, 'main')).map(keyOf)).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'test-flight', 'testfix'])
-  expect(said(must(b, 'test-flight-h')).trim()).toBe('▾ TESTS IN FLIGHT')
-  expect(said(must(b, 'testfix-h')).trim()).toMatch(/^▾ TESTS/)
+  expect(blocks(must(b, 'group-tests')).map(keyOf)).toEqual(['group-tests-head', 'group-tests-rule', 'test-flight', 'testfix'])
+  expect(said(must(b, 'test-flight-h')).trim()).toBe('▾ IN FLIGHT')
+  expect(said(must(b, 'testfix-h')).trim()).toMatch(/^▾ QUEUE/)
 })
 
 test('nothing queued: its words, and the queue says no failing tests wait', () => {
@@ -42,7 +42,7 @@ test('stopped: red edge, why and how to start it again; not running with tests q
 })
 
 test('not read yet: no buttons, as the other lanes', () => {
-  expect(texts(must(board(WITH(null), 95), 'test-flight')).join('|')).toBe('▾ |TESTS IN FLIGHT|Not read yet.')
+  expect(texts(must(board(WITH(null), 95), 'test-flight')).join('|')).toBe('▾ |IN FLIGHT|Not read yet.')
 })
 
 test('every state draws and fits from 60 to 140 columns', () => {

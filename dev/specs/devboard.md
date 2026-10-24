@@ -85,7 +85,7 @@ room the line leaves.
 Under it the RUNNERS card across the board, its title line ending with [ Pause ] [ Stop ]; stopped by you, [ Start ]
 (specs/stop-start.md; the maintainer, 2026-10-13: "put pause/stop in the top right corner vis-a-vis RUNNERS label").
 It holds two cards, one under the other, each as wide as it allows ("so one card contains two cards"): NOW, each
-runner's state (below), and SETTINGS, their session settings (below). Each In flight card (the runner's, the bug runner's, the tests runner's, the Dev tools fold's) has its
+runner's state (below), and SETTINGS, their session settings (below). Each In flight card (the runner's, the bug runner's, the tests runner's, the tools') has its
 own [ Pause ] beside [ Watch ]: that runner only (`run-queue.sh pause <runner>`), [ Resume ] while you paused it, the
 card saying "‖ Paused by you since 21:04 · goes on where it stopped at Resume" (the maintainer, 2026-10-09: "I wish I
 could choose which runners to leave going overnight"). The tools card of a paused build stops its clock and says "paused · 22 min built"
@@ -128,7 +128,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`). Pause beside the card's title
    (2026-10-15; the maintainer: "build the pause button and pause it for tonight"; `run-queue.sh pause tests`): the
    suite running now ends and none starts until Resume, which tests the newest release; the card says "‖ Paused by
-   you since 03:18 · tests the newest release at Resume" (on two lines in the side column).
+   you since 03:18 · tests the newest release at Resume" (since 2026-10-24 the Tests heading says "job paused", see Lane headings).
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
    in pr-watch's folders (`the pr-watch clone`, its dev/ too, and the work folders, `pr-watch-work/<name>`) from
@@ -218,7 +218,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    sweep (runner/docsweep.py, state/docsweep.json; reader/docsweep.ts): "Docs  2  queued · last 07:10", the count
    the pages it queued a fix for, grey (the runner builds them; nothing waits for you); "no daily sweep yet" before
    the first.
-7. **Releases**: newest first, with time, title and cost; wide, under Usage, as many as fill the side column.
+7. **Releases**: newest first, with time, title and cost; 3 until more are picked.
 8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the
    gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",
    and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07). The card (2026-10-09, the maintainer:
@@ -289,25 +289,24 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
 
 Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
-steps; wide, under the two top columns across the full width, both open side by side; narrow, under its In flight
-card. The two top columns end at their own height: no card stretches to match the other column.
+steps; under its In flight card (2026-10-24; before, wide, across the full width under two columns).
 
 Every card folds (2026-10-09; the maintainer: "I don't want show/hide I want to be able to click the header of any
 card and collapse it"): a click on a card's title line, or the border over it, folds the card to that line; another
-opens it. In flight, Queue, Bugs in flight, Bugs, Tests in flight, Tests, the three Watch cards, the Dev tools' In flight, Queue and Done, Tests
-job, Usage, Released, Waiting, Stuck, Errors, Notifications, Sessions, the log and the Dev tools fold: every card with
+opens it. The four lane headings, each lane's In flight and Queue, the three Watch cards, the tools' Done, Usage, Released,
+Waiting, Stuck, Errors, Notifications, Sessions and the log: every card with
 a title line (the banners have none). A dim ▾ (open) or ▸ (folded) before the title says it folds (the maintainer,
 2026-10-13: "add an arrow before the cards title indicating that it's hidable"); the title line keeps its words, "▸
 QUEUE  3 waiting". No Show or Hide button is left. A button on a title line keeps its own click and never folds:
 Pause, Watch, Log, a list's dropdown; ▲ ▼, Clear done and Mark all as seen (Notifications, the
 tools' Done) show only while their card is open, and a folded list is not selected. Watch and Log open their own card and close it again,
 their label kept; each opens its card unfolded. Which cards are folded is kept in the board's own store
-(`hooks/foldsio.ts`), for every session and past a reload, each click writing its own card only; at first Errors, Notifications, Sessions and the Dev tools
+(`hooks/foldsio.ts`), for every session and past a reload, each click writing its own card only; at first Errors, Notifications, Sessions and the Tools lane
 are folded, the rest open. The click's row: a card's hit layer says the row it was clicked on; with the pane
 scrolled, the layer starts at the card's first row in view, so the card's row is that plus the rows above the window
 (`hooks/headclick.ts`): a title whose border is scrolled away still folds.
 
-Released and Waiting (2026-10-09; the maintainer: "there's also some extra space here ... below usage, above bugs
+Released and Waiting (2026-10-09, replaced 2026-10-24 by Lane headings below: Released shows 3 at any width, Waiting is one line of the top group; the maintainer: "there's also some extra space here ... below usage, above bugs
 queue", then "yes, queue it, let's try" to the sketch): wide, the side column is Tests job, Usage, then Released, and
 Released shows as many releases as reach the bottom of the left column (In flight, Queue, Bugs in flight and Bugs as
 they show now), never fewer than 3, no blank rows (`hooks/fit.ts`), until one is picked from its dropdown (4, 6, 8,
@@ -317,7 +316,7 @@ says "1 new since you last looked · 1–6 of 20" where it fits, else "1 new · 
 ("Waiting on the side") runs alone across the full width under the two top columns. Narrow: one column, Released
 after Usage, 3 at a time until a pick, as before.
 
-Each queue under its own In flight card (2026-10-09; the maintainer: "can you put build queue under the build in
+Each queue under its own In flight card (2026-10-09, still true; the side column went 2026-10-24; the maintainer: "can you put build queue under the build in
 flight and bug queue under bug in flight", then "yes" to the mockup): wide, the left column is In flight, Queue, Bugs
 in flight, Bugs, each as wide as the column and as tall as what it shows; the side column stays Tests job, Usage,
 Released, and Released reaches further down now that the left column is taller. Watch stays under the two top
@@ -327,7 +326,7 @@ Released and Waiting.
 One In flight view and one queue view for every lane (2026-10-09; the maintainer: "reuse the views for the inflight
 and queue for build, bugs and tools", "the stages can be configurable for that common in flight component, template
 design pattern or something like that"): a lane is its In flight card over its queue, as wide as each other; the
-main column is the runner's lane, then the bug runner's, then the tests runner's; the Dev tools fold is the tools'. Each lane is one
+board's lanes are the runner's, the bug runner's, the tests runner's and the tools', each under its heading. Each lane is one
 definition (`hooks/lanes.ts`): its title, its stages (`hooks/stages.ts`: each its key, name, what it waits for, what
 it says once done, how its time reads, its share of the bar), its reader of what the card says now (its runner's
 state beside the title, why it stopped, what it says with nothing in flight), its edge, its Pause, its Watch and its
@@ -452,12 +451,37 @@ maintainer ⌘Clicks one in Ghostty and in IntelliJ's terminal once it is live.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.
 
+## Lane headings (2026-10-21, 2026-10-24)
+
+The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes to the mockup
+(`dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
+first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
+heading and no log heading, cause it's on top, the first one"): Runners, Stuck, Usage, Waiting, Sessions, Released.
+Then four headings, **Features**, **Bugs**, **Tests**, **Tools** (`hooks/lanegroups.ts`,
+`hooks/components/LaneGroup.tsx`), each over its In flight card and its Queue (the cards are titled In flight and
+Queue). A heading is a line, "▾ FEATURES  ● building · 3 waiting", and a dim rule under it. The state is "● building"
+(green) or "idle"; "paused" (by you) and "not running" (amber) or "stopped" (red) say so in their place; then what waits. A click on the heading's words folds the lane to that line,
+as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.
+
+- The Tools heading says what was built, as the Dev tools fold did: "devboard updated to <v>" first, the stage and
+  since when, "nothing builds" or "paused · 22 min built", then waiting, parked and done; the lane holds their Done
+  under the Queue.
+- The Tests heading says the last run of the tests job where its card was (the maintainer, 2026-10-24: "Last run vX ·
+  N failing · M queued"): "last run v1.72.3 · 2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 ·
+  10 of ~38 min", amber "not running" or "job paused". Its Start, Pause and Log are on the heading's line, outside
+  the hit layer of its words. The running bar and the list of failed test names went with the card; the suite log has
+  them.
+- Built in 3 parts (2026-10-24: "every section with a queue should have in flight, queue, done (forever until mark all
+  as seen), parked (with un park on hover, and park on hover from queue somehow)"). Part 1: the headings, the top
+  group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3: Parked in
+  every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
+
 ## The Tests lane (2026-10-22)
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
 runner to run in parallel, and not pile up", yes to the mockup. The tests runner (tmux `pr-watch-testfix`, README "The
-tests runner") has a lane of its own in the main column, under the Bugs lane and above the Dev tools fold: its In flight
-card, **Tests in flight**, over its queue, **Tests** (`hooks/lanes-tests.ts`; the stages are the build lane's, its
+tests runner") has a lane of its own, under the Bugs lane and above the Tools lane: its In flight
+card over its queue (since 2026-10-24 titled In flight and Queue, under the Tests heading) (`hooks/lanes-tests.ts`; the stages are the build lane's, its
 stage keys `test-`). It is the bug runner's card in every way but its words: its state beside the title ("waiting for a
 test", "building", "stops after this test"), "No test queued. It looks at main every 5 min." with nothing to do,
 "No failing tests queued." in its queue, its own [ Pause ], [ Session ] and [ Watch ] (a Watch card, "WATCH · TESTS

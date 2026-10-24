@@ -1,6 +1,6 @@
 // The board's own version (the maintainer, 2026-10-07: the board is loaded from its folder, and Claude Code reloads it
 // by itself when its files change): once it loads onto a version newer than the last one it ran, one toast, "devboard
-// updated to 1.6.0", and the Dev tools fold's line says it until the read after the next. The last version run is
+// updated to 1.6.0", and the Tools heading says it until the read after the next. The last version run is
 // kept in $.store ("lastVersion"), so a second session, or a reload onto the same version, says nothing; the very
 // first run only notes it.
 import type { EngineInterface, On } from 'claude-code'

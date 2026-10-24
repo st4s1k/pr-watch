@@ -2,18 +2,19 @@
 // want show/hide I want to be able to click the header of any card and collapse it"). A dim ▾ (open) or ▸ (folded)
 // before the title says it folds (ui/Card.tsx); a folded card keeps its title line's words. Which cards are folded is
 // kept in the board's own store, for every session and past a reload (foldsio.ts); a card never clicked is as at
-// first: Errors, Notifications, Sessions, Sessions' other sessions on this Mac and Dev tools folded, the rest open.
+// first: Errors, Notifications, Sessions, Sessions' other sessions on this Mac and the Tools lane folded, the rest open.
 // Pure, no $.
-import { MAIN_LANES, TOOLS_LANE } from './lanes.ts'
+import { LANES } from './lanes.ts'
+import { GROUPS } from './lanegroups.ts'
 
-// The cards that fold, by their key on the board: each lane's In flight and its queue, each Watch card, the tools'
-// Done, then the rest. Every card with a title line is here (tests/folds.test.ts finds any left out)
-export const FOLDS = [...[...MAIN_LANES, TOOLS_LANE].flatMap((l) => [l.keys.card, l.queue.list]), 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'done',
-  'runners', 'now', 'settings', 'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools']
+// The cards that fold, by their key on the board: each lane's heading, its In flight and its queue, each Watch card, the
+// tools' Done, then the rest. Every card with a title line is here (tests/folds.test.ts finds any left out)
+export const FOLDS = [...GROUPS.map((g) => g.key), ...LANES.flatMap((l) => [l.keys.card, l.queue.list]), 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'done',
+  'runners', 'now', 'settings', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log']
 // A fold inside a card, opened by a line of its own: Sessions' other Claude sessions on this Mac (its blue ›)
 export const AWAY = 'sessions-away'
 const FOLDABLE = [...FOLDS, AWAY]
-export const FIRST_FOLDED = ['errors', 'notify', 'sessions', 'devtools', AWAY]
+export const FIRST_FOLDED = ['errors', 'notify', 'sessions', 'group-tools', AWAY]
 
 // The cards the person folded (true) or opened (false); a card not in it is as at first
 export type Folded = Record<string, boolean>

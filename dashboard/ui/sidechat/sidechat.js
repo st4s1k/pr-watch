@@ -33,7 +33,7 @@ const sideChat = (() => {
   function fit() {                                      // the pane ends one column gap above the window's bottom at any scroll
     const el = pane(), cell = document.querySelector(".grid > .prsbox");   // the cell's top, not the pane's: sticky moves the pane
     if (!el || el.hidden || !cell || sheet()) return el && el.style.removeProperty("--chat-h");
-    const gap = parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 28;
+    const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 28;
     el.style.setProperty("--chat-h", Math.max(200, window.innerHeight - gap - Math.max(cell.getBoundingClientRect().top, gap)) + "px");
   }
 

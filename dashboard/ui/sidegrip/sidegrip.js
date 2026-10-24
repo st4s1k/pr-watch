@@ -12,8 +12,8 @@ const sideGrip = (() => {
   if (kept) show(kept);
 
   function start(grid, handle) {                         // grid: the .grid; handle: its .sidegrip
-    const gap = () => parseFloat(getComputedStyle(grid).columnGap) || 0;
-    const tracks = () => getComputedStyle(grid).gridTemplateColumns.split(" ").map(parseFloat);   // the column widths now, what shows in the side's place
+    const gap = () => Number.parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const tracks = () => getComputedStyle(grid).gridTemplateColumns.split(" ").map(Number.parseFloat);   // the column widths now, what shows in the side's place
     const width = () => { const t = tracks(); return t.length > 1 ? t[t.length - 1] : 0; };
     const max = () => Math.max(MIN, Math.floor(grid.clientWidth / 2));
     const clamp = px => Math.min(max(), Math.max(MIN, Math.round(px)));

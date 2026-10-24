@@ -108,6 +108,12 @@ export function toolsKit() {
     },
     unreadLine: () => w.unread.shift() ?? '',
     newItems: () => w.news.shift() ?? [],
+    old: [],                                         // the old inbox's files ({ name, title, why }); why: queue-add refuses it
+    oldInbox: () => w.old.map(({ name, title }) => ({ name, title })),
+    takeOld: (name) => {                             // taken: the file is gone from the old inbox
+      step(`take old ${name}`)
+      return w.old.splice(w.old.findIndex((x) => x.name === name), 1)[0].why ?? ''
+    },
     migrate: () => (step('migrate'), w.moves > 0),
     turn: (item) => w.turned.push(item),
     itemPath: () => w.itemFile,

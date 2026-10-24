@@ -7,8 +7,9 @@
 // folders: world.mjs's folders(). Every git path it hands the pure parts is the tools' own, from the tools root (git's
 // --relative): files outside dev/ are pr-watch's, never the tools'.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { clashWorld } from './clashworld.mjs'
 import { cloudWorld } from './cloudworld.mjs'
@@ -112,6 +113,20 @@ export function toolsWorld(f) {
     },
     unreadLine: () => unreadable(files()),
     groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
+    oldInbox: () => {                               // the old tools inbox: files sessions still write there
+      const dir = join(t, 'inbox', 'tools')
+      return (isDir(dir) ? readdirSync(dir) : []).filter((n) => n.endsWith('.item')).sort()
+        .map((name) => ({ name, title: titleOf(readText(join(dir, name))) }))
+    },
+    takeOld: (name) => {                            // through queue-add; its why is its last line on stderr
+      const dir = join(t, 'inbox', 'tools')
+      const ran = spawnSync(process.execPath, ['--no-warnings', join(dirname(fileURLToPath(import.meta.url)), 'cli.mjs'),
+        'queue-add', name.replace(/\.item$/, ''), join(dir, name), '--lane', 'tools'], { encoding: 'utf8' })
+      const why = ran.status === 0 ? '' : firstLine((ran.stderr ?? '').trim().split('\n').pop() ?? '') || 'queue-add failed'
+      mkdirSync(join(dir, 'done'), { recursive: true })
+      renameSync(join(dir, name), join(dir, 'done', why ? name + '.failed' : name))
+      return why
+    },
     migrate: () => /^moved /m.test(runner('queue-migrate', 'tools').out),   // the tools' queue out of work.md and the inbox
     newItems: () => {                               // the titles of the files added since the last look
       const all = files(true)

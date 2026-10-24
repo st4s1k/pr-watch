@@ -274,7 +274,9 @@ Layout:
 - `run-queue.sh queue-add <name> <item file> [--lane app|bugs|tools|tests]` (`runner/ts/tools/queue-add.mjs`): puts a new item in its queue at the place the
   queue rule gives it (`--dry-run` prints the place only). `--lane tools`: a file in `dev/queue/tools/`, committed and pushed
   on the `queue` branch at once (the size tag needed, `Queued:` written, an item with the same title refused as "already
-  queued"); another lane than the four is refused (exit 2). The app's lanes still use the inbox until part 3: there the
+  queued"); another lane than the four is refused (exit 2). A file left in `inbox/tools/` (sessions still write there) is taken
+  through it by the tools runner at each pass, before the groom, and moved to `inbox/tools/done/` (`<name>.failed` when refused,
+  its why in queue.log). The app's lanes still use the inbox until part 3: there the
   place is counted on the queue the runner sees at its next look. An item file the runner's apply cannot
   read (a number before its bold title, no bold title first) is refused with why; a "- " before its bold title, as a
   queue line begins, is dropped. A bold title ends at a `**` that follows no space, as in Markdown, so a title may hold

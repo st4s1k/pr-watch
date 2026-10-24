@@ -7,7 +7,7 @@
 // A click on a line opens its detail in place, the line and the detail one small surface: one sentence of where it
 // is, then "My PRs" (ui/tabjump/) when it has a PR or its session runs and "Stages" when it has a step kept (its own map, ui/statemap/mapticket.js). The lines you opened stay open while the page stays loaded. A
 // subtask with a Jira move asked of you opens once, with Move and Not now (onMove(subtask, yes)); you can close it. A line is a ui/foldpiece/ fold. A line says
-// "· 2 comments" after its owner, and its detail ends with the subtask's own Comments spoiler (ui/jiracomments/);
+// "· 2 comments" after its owner; opening a subtask shows its comments in the side column (ui/jiracomments/);
 // comments: the one read of the story's card (jiraComments.useComments).
 // r: the story's row (bin/tickets/view.py's line: "subtasks", "onPrs", "card" with "merged"). A part of My tickets'
 // plugin: ui/tickettab/ fetches it with ui/ticketcard/ (dashboard/pages.py's LATER).
@@ -44,7 +44,7 @@ const ticketSubs = (() => {
       <span class="s2nx" title=${who}>${who}${comments(got, s.key)}</span>`;
     return html`<${foldPiece.Fold} key=${s.key} open=${shown} onToggle=${toggle} bar=${bar} cls="s2one" bodyCls="s2d"
       barProps=${{class: "s2" + (s.theirs ? " theirs" : "") + (ticketSide.chosenKey() === s.key ? " chosen" : ""), "data-key": s.key}}><p>${asked(s) ? s.jira.text : sentence(s)}</p>${
-      s.jira && s.jira.failed && html`<p>${s.jira.text}</p>`}${moves(s, busy, onMove)}${jumps(s)}<div class="subspoil"><${jiraComments.Spoiler} got=${got} k=${s.key} small/></div><//>`;
+      s.jira && s.jira.failed && html`<p>${s.jira.text}</p>`}${moves(s, busy, onMove)}${jumps(s)}<//>`;
   };
 
   function Part({r, busy = false, onMove = () => {}, comments: got = null}) {

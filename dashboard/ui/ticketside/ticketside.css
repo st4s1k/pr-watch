@@ -32,6 +32,7 @@
   .tsdesc > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 650; color: var(--title); }
   .ticketside .cmx.long { max-height: none; overflow: visible; -webkit-mask: none; mask: none; }   /* text whole: the column scrolls, never jiracomment.css's cut */
   .ticketside .cmall { display: none; }
+  .tssurface > .jcthread { margin-top: 14px; }   /* the comments, under the description (ui/jiracomments/) */
   .tsattrs .plink { color: var(--blue); text-decoration: none; }
   .tshint { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius-l); }

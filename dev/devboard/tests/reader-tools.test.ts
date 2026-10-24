@@ -138,7 +138,7 @@ test('parked items, and what each asks', async () => {
   const io = fakeIo({ files: { [TOOLS + '/work.md']: text } })
   const read = await tools(io, filesOf(io), [], NONE)
   expect(read.waiting).toEqual(['Parked one'])                                                     // the file at the tools root
-  expect(read.questions).toEqual([{ title: 'Parked one.', question: 'Parked by the tools runner.' }])
+  expect(read.questions).toEqual([{ title: 'Parked one.', question: 'Parked by the tools runner.', text: '*(S · bug)* Parked by the tools runner.' }])
 })
 
 test('a paused build stops its clock at the pause; Resume adds only the time since (held)', () => {

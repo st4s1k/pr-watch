@@ -12,4 +12,5 @@ export const TESTS_LANE: LaneDef = {
   noun: 'test', read: (d) => readWaiter(d, d.testfix, 'testfix', 'test'), edge: testEdge, pause: 'testfix',
   watch: { toggle: 'watchTests', lane: 'testfix' },
   queue: { list: 'testfix', title: 'Queue', empty: 'No failing tests queued.' }, done: { list: 'testfixDone', lane: 'testfix' },
+  parked: { list: 'testfixParked', lane: 'testfix' },
 }

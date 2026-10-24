@@ -141,7 +141,7 @@ Layout:
   under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
-  commits that name a part; every list (each lane's Queue and Done, Released) is drawn by one list
+  commits that name a part; every list (each lane's Queue, Done and Parked, Released) is drawn by one list
   card, `hooks/ui/List.tsx`, with the same title line and border; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
   8, 10 or all, 4 at first (the board's own dropdown, as every dropdown on it: a click opens its list over the card,
   nothing moves, a click on an option picks it, a click elsewhere or Escape shuts it, ↑ ↓ and Enter work, near the
@@ -158,8 +158,8 @@ Layout:
   cost what the last 10 builds of its size and kind cost on their own, the runners taking their items in turn (one
   stopped, off or paused by you takes none, and none from its pause here on; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; 3 until more are picked from its dropdown), Waiting (the inbox,
-  the flaky tests of the last 7 days, parked items, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and the Tools lane at the very bottom, below the other lanes
-  (its heading "▸ TOOLS  building since 14:02 · 3 waiting · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
+  the flaky tests of the last 7 days, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and the Tools lane at the very bottom, below the other lanes
+  (its heading "▸ TOOLS  building since 14:02 · 3 waiting · 0 done · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, as the lanes above: their In flight over their Queue: dev/queue/tools/'s item files, else work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
@@ -174,7 +174,12 @@ Layout:
   since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30  <title>  <commit>",
   with the same dropdown, 4 at first; [ Mark all seen ] on its title line, folded too, the press kept in
   `state/.done-seen-<lane>` (the tools': `state/.tools-done-seen`); an empty Done is not drawn; every heading says "N
-  done", 0 too (`hooks/components/Done.tsx`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  done", 0 too (`hooks/components/Done.tsx`). Every lane's last part is its Parked ("10-24 09:12  <title>  <why>", newest
+  first, the same dropdown): the lane's parks, the features, bugs and tests ones from WORK.md's Waiting for the
+  maintainer, the tools' from `dev/queue/parked/tools/` (`hooks/reader/lanepark.ts`); the row under the pointer ends
+  with [ Unpark ] (`run-queue.sh unpark`), a queue row with [ Park ] (`run-queue.sh park - "parked by you" <title>`;
+  tools: `queuedir park`), each moving the row at once (`hooks/parkio.ts`); an empty Parked is not drawn; every
+  heading says "N parked", 0 too. Waiting has no Parked row. The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
@@ -593,8 +598,10 @@ the land lock the item under work.md's Done with its commit and the commit's par
 pushed to main under the ship lock every runner pushes with (a main that moved meanwhile: the Done line taken back,
 rebased, checked again unless only words; GitHub not reachable: the push waits, as the others'), then its file moves to
 `dev/queue/done/tools/` with "Done: <sha>" (one `queue` commit, "done: <title> (<sha>)"); an item built in parts keeps its
-file with the new words the build wrote to `state/items/tools-<slug>.item` ("part: <title>"). Parked: the item's text goes
-under work.md's Waiting (pushed), then its file is deleted ("parked: <title>"). A queue save that fails is said in
+file with the new words the build wrote to `state/items/tools-<slug>.item` ("part: <title>"). Parked: its file moves to
+`dev/queue/parked/tools/` with "Parked: <time> · <why>; its branch: <branch>" ("parked: <title>"), main and work.md
+untouched; `run-queue.sh unpark tools <title>` (the board's Unpark) puts it back ("unparked: <title>"). An old item with
+no file still goes under work.md's Waiting (pushed). A queue save that fails is said in
 queue.log, never a stop; the item is picked again. The build session reads its item's text from the file
 (`<tools>/queue/tools/<name>.item`, named in its RUNNER NOTE) and never edits `dev/queue/`. The worktree and branch
 gone. A change only under `dev/` makes no release: the tools runner never cuts one, and the feature and bug runners
@@ -765,7 +772,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   (CHANGELOG.md merged by `run-queue.sh changelog-merge`, tests/architecture.json by `ratchet-merge`:
   `runner/ts/mergedrivers.ts`), and again each time main moves while the push waits. Only a
   replay that cannot stops the runner: "stopping: the push could not land".
-- Helpers: `run-queue.sh queue-insert`, `run-queue.sh queue-remove` (only while the runner is stopped);
+- Helpers: `run-queue.sh queue-insert`, `run-queue.sh queue-remove` (only while the runner is stopped), `run-queue.sh unpark
+  <app|bugs|tests|tools> <title> [item file]` (a parked item back in its queue: `runner/ts/tools/unpark.mjs`);
   they share `runner/ts/queuefile.ts`'s insert and remove with the runner's apply, and `ship-docs --remove` its
   remove (the item from the Bugs, the Queue or Waiting for the maintainer).
 - `usage/usage.ts` (`run-queue.sh usage`): live numbers from Anthropic (cached 5 min), else estimated forward from the last reading

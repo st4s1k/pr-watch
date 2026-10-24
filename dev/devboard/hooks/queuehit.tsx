@@ -10,9 +10,11 @@
 // line reads "✕ Remove pause" ("just change the shape of the pause icon inside the button to X and text Remove
 // pause"): a click there posts { pauseAt: '' }. With the pointer on an item's title it posts { hoverAt: <title> } (the
 // maintainer, 2026-10-19: "I want to see the full text on hover for an item in the queue"): the queue draws that row
-// with its whole title, one row here per line it takes, and the pointer anywhere on them keeps it. Draws nothing: the
-// rows show through.
+// with its whole title, one row here per line it takes, and the pointer anywhere on them keeps it. That row ends with
+// [ Park ] (the maintainer, 2026-10-24: "park on hover from queue"): a click on its last columns posts { parkAt: <title> }.
+// Draws nothing: the rows show through.
 import type { ClientPointerEvent, ClientSurface } from 'claude-code'
+import { CLICK } from './parkwords.ts'
 
 // Each row shown, top down: an item (its number and title), the pause line, the pause here under the pointer (the
 // title it stands before), or another line (none of them); `more`: a line after an item's first, its title drawn whole
@@ -46,6 +48,8 @@ export default function QueueHit(props: Partial<Props> | null, surface: ClientSu
   surface.onPointer((e: ClientPointerEvent) => {
     if (e.type === 'down') {
       if (e.button && e.button !== 'left') return
+      const row = rows[e.y]
+      if (row?.item && !row.more && row.item.title === props?.hover && e.x >= (surface.columns || 0) - CLICK) return surface.post({ parkAt: row.item.title })
       const title = wanted(e.x, e.y)
       if (title) return surface.post({ pauseAt: title === props?.paused ? '' : title })
       return surface.post({ down: true, y: e.y })

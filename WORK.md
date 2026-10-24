@@ -42,6 +42,27 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **The header's Update button keeps the same space from the version as the version keeps from the coffee.** *(S · bug)*
+   The maintainer, 2026-10-24: "update button is too close to the version button". Picked "Queue it" (no mockup: the space the header already uses).
+   Cause: ui/shell/shell.css: header .hright has gap 2px; .version and .coffee add margin-right 20px, .updbtn (index.html .updbtn) nothing, so Update sits 2 px from the version.
+   Fix: header .updbtn gets margin-right 20px, as .version and .coffee; the phone layout (max-width 620px, the version absolute in the title's corner) keeps its own: no margin there.
+   Tests first, seen failing: in the component tests' way: with an update shown, the gap between Update's right edge and the version's left edge equals the gap between the version's right edge and the next button's left edge.
+   Docs: none.
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-24 22:50
+
+2. **While an update installs, the header shows no Update button: the version's tooltip says it installs; with auto-update on, Update shows only when it can help.** *(S · bug)*
+   The maintainer, 2026-10-24: "for some reason I still see the update button even with auto-update on, and when I click it it says that an update has already started, why do I need this button visible?" Picked "Only when it helps". DECISIONS "With auto-update on, Check for updates installs what it finds at once", Then 2026-10-24.
+   Cause: dashboard/index.html renderVersion() shows #updBtn whenever u.behind > 0, also while an update runs (state.update.installing, set only while apply holds .update.lock: bin/updates/look.py, state.installing_now); a click then gets "an update is already running" (bin/updates/hold.py, apply.py).
+   Fix:
+   - #updBtn hidden while u.installing; the version button's title gets "· installing <newVersion> now".
+   - With auto-update on, #updBtn shows only when the automatic update cannot install now: it waits on a running job (u.autoWait / updateJobs.waitLine), or local changes or a diverged copy block it (u.dirty, u.ahead > 0), or its last try failed (u.autoResult not ok). Auto-update off: as today.
+   - The tour stop on #updBtn ("A new release shows this button…") says it shows when an update needs you; the Updates page of docs/using/ if it says the button shows for every release.
+   Tests first, seen failing: in the component tests' way: behind 1 with installing set: no Update button, the version's title names the install; auto-update on, behind 1, nothing waiting or blocking: no Update button; auto-update on with a job wait: the button shows.
+   Docs: docs/using/ (Updates), tour stop on #updBtn.
+   Confirmed: the maintainer, 2026-10-24.
+   Queued: 2026-10-24 22:50
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

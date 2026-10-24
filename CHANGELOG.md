@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Header: readable "between checks", a picker that fits, hover on Ocean
+- **Changed** On Ocean, "between checks" is now white like the rest of the header, so you can read it on the blue.
+- **Changed** The interval picker is as wide as its value: "1m" is narrow, "manual" wider.
+- **Fixed** On Ocean, the sun, bell and Settings buttons no longer lose their icon when you hover them. They get a soft white glow instead.
+
 ## v1.256.2 · 2026-10-24
 
 ### A fold's content starts after its chevron

@@ -23,6 +23,8 @@
 :root[data-theme="ocean"] header h1, :root[data-theme="ocean"] header .owner, :root[data-theme="ocean"] header .version,
 :root[data-theme="ocean"] header .version .auto { color: var(--on-band); }
 :root[data-theme="ocean"] header .version:hover { text-decoration: underline; }   /* stays white: underlined */
+:root[data-theme="ocean"] header #everyWords { color: var(--on-band); }
+:root[data-theme="ocean"] header .gear:hover { background: color-mix(in srgb, var(--on-band) 22%, transparent); color: var(--on-band); }
 /* every focus ring on the band is white: the buttons in the row, the control bar's two, the bell, Needs you and the
    owner line's link */
 :root[data-theme="ocean"] header > button:focus-visible, :root[data-theme="ocean"] header .hright > button:focus-visible,

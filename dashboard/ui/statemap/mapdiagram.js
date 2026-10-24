@@ -5,7 +5,7 @@
 // its pane, never cropped or scrolled. Hover a box (half a second): a tooltip under it says its when, by and why; a click picks its row in the
 // list. Under 560 px the picture sits in "› The diagram", a fold whose frame scrolls sideways, never the page.
 const mapDiagram = (() => {
-  const {html, useState, useEffect, useRef} = htmPreact;
+  const {html, useState, useEffect, useLayoutEffect, useRef} = htmPreact;
   const asked = {};                                     // each part's picture, read once
   const picture = part => asked[part] || (asked[part] = api.get(part === "review" ? "/api/map/review/diagram" : "/api/map/diagram", {part}).then(a => a.ok ? `<style>@layer components { ${a.css} }</style>${a.svg}` : "").catch(() => { delete asked[part]; return ""; }));
 
@@ -24,7 +24,7 @@ const mapDiagram = (() => {
       if (a.shown) a.last = Date.now();
       a.shown = false; a.box = null; setTip(null);
     };
-    useEffect(() => { if (tip) tipPlace(tipEl.current, tip.box, GAP, GAP); }, [tip]);
+    useLayoutEffect(() => { if (tip) tipPlace(tipEl.current, tip.box, GAP, GAP); }, [tip]);
     useEffect(() => {
       const esc = e => { if (e.key === "Escape") hide(); };
       document.addEventListener("keydown", esc);

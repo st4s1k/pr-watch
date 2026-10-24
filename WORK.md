@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: none
-Next bug: none
+Next bug: a one-line PR row's hover box leaves the same room before its chevron as after its age.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -46,18 +46,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **An opened PR row in a narrow card puts its state under the title, as on a phone: the title keeps the card's width and never breaks letter by letter.** *(S · bug)*
-   The maintainer, 2026-10-24, two screenshots of Author's turn at a window of about 960 px (two panes, the card about 390 px wide): "this doesn't look good": the opened rows' titles break mid-word ("complian / ce"), then one letter a line ("s / b / k / - / 4 …") while "Author's turn: your 2 comments are open" keeps its column. Picked "Queue it" (the phone layout, switched by the card's width).
-   Cause: ui/prrow/prrow.css `.prow { grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px }`, and inside the title cell `.pwhat` keeps 62 px for the number; at a card under about 560 px the title gets 0 to 50 px. The phone layout (`@media (max-width: 620px)`: the title and the time on one line, the state under them) looks at the window, never the card.
-   Fix:
-   - The same two rules (`.prow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px }`, `.prow .pstate { grid-column: 1 / -1; grid-row: 2 }`) also apply when the row's card is under 560 px wide: a container (container-type: inline-size) on the band's card, as ui/jiracomment/ and ui/ticketsubs/ already use, and `@container (max-width: 560px)`. The @media rule stays or becomes the same container rule.
-   - Every row that uses .prow alike (teammates' bands, the quiet list); My PRs' rows if they share it.
-   Tests first, seen failing: in the component tests' way: a band 390 px wide with an opened row whose title is 60 characters: the title's box is at least 250 px wide and the state's top is below the title's bottom; at 900 px the three columns stay as today.
-   Docs: none (the pictures in docs/using/ are at full width).
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 23:22
-
-2. **A one-line PR row's hover box leaves the same room before its chevron as after its age, and its full title shows in the app's own tooltip, never the browser's.** *(S · bug)*
+1. **A one-line PR row's hover box leaves the same room before its chevron as after its age, and its full title shows in the app's own tooltip, never the browser's.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of Author's turn's folded rows hovered: "hover looks bad" (the grey box's left edge about 2 px from the chevron, 12 px free after "1 d"; the browser's grey tooltip "api-4864 cover compliance audit event outcomes · 187 lines" over the next row; earlier "Fold this card" drawn at the screen's top-left corner). Picked both: "Even hover box", "Our own tooltip".
    Cause: ui/rowhover/rowhover.css `.onerow::after { inset: 1px var(--wash-in) }` was set for rows with --pad at their left; the fold grid (ui/foldpiece/foldindent.css, an open band's rows `padding-left: 0`) put the chevron at the row's edge, so the box's 6 px inset leaves it 2 px. The tooltips: ui/prrow/prrow.js `title="${tip(pr)}"` on the one-line row and the opened row's title, and button() `title="Fold/Open this card"`: the WebKit tooltip, unstyled, placed by the system.
    Fix:
@@ -69,7 +58,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
-3. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
+2. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of an opened Review's criteria (the pointer on row 2's test name, far left of Ask; rows 2 and 3's Ask blue): "why does ask get highlighted on hover from so far away, not when right above it". Picked "Only on Ask itself". DECISIONS ("…in the opened Review it always shows, muted, blue on hover or focus"): Then 2026-10-24, the hover and focus are Ask's own.
    Cause: ui/askrow/askrow.css `.acrow:is(:hover, :focus-within) .askrow { color: var(--blue) }`: any point of the criterion row lights it, and a clicked file link in the row (focus-within) keeps it blue; the same for Not ready's rows (`.rfold .morow:hover … .askrow { visibility: visible; color: var(--blue) }`).
    Fix:
@@ -81,7 +70,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
-4. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
+3. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
    The maintainer, 2026-10-24: "I often get asked to allow node to access data from other apps and I allow, but what if I'm not at the machine, will something be stuck?"; picked "Queue a tools item"; the app half split off here (a tools build changes dev/ only; the tools item "Runner builds start without the SonarQube server" keeps the runners).
    Cause (tccd's log, 21:20 to 23:00: 20 prompts): every Claude Code session starts the user-wide servers in ~/.claude.json and enabled plugins; here the SonarQube one (`sonar run mcp` → `docker run --pull=always …`), whose pull calls Docker Desktop's credential helper, so macOS asks for node each time ("Allow" is not kept for it). Nobody there: the server never starts, the session goes on without it, dialogs and waiting docker processes pile up.
    Where: bin/ where PR Watch starts its sessions (bin/core/: the ticket, fix and review sessions' `claude` command); bin/core/messenger.py already passes --strict-mcp-config.

@@ -10,12 +10,12 @@ import { inFlow, type Node } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { weekTone } from '../hooks/usagebar.ts'
 import { paceWords } from '../hooks/components/Usage.tsx'
-import { JOB_OFF, LONG, RUNNING, STUCK, TOOLS_BUILDING, TOOLS_DONE, TOOLS_HELD, WATCHED, WITH_BACK, WITH_ERRORS } from './fixtures.ts'
+import { JOB_OFF, LONG, PARKED, RUNNING, STUCK, TOOLS_BUILDING, TOOLS_DONE, TOOLS_HELD, WATCHED, WITH_BACK, WITH_ERRORS } from './fixtures.ts'
 import { board, findAll, isCard, must, runs, said, type View } from './kit.tsx'
 
 const BUG_SESSION = { label: 'build', pid: '9002', minutes: 2, cost: 0.3, lane: 'bugs', steps: ['20:55 read   hooks/lanes.ts'] }
 const ALL: BoardData = { ...WITH_BACK, queue: LONG.queue, stuck: STUCK, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE },
-  done: { queue: TOOLS_DONE, bugs: TOOLS_DONE, testfix: TOOLS_DONE }, done_seen: { queue: '11:42' },
+  done: { queue: TOOLS_DONE, bugs: TOOLS_DONE, testfix: TOOLS_DONE }, done_seen: { queue: '11:42' }, parked: PARKED,
   sessions: { ...WATCHED.sessions!, runner: [...WATCHED.sessions!.runner, BUG_SESSION] } }
 const notes = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }]
 const OPEN: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, watchTests: true, notes }
@@ -36,6 +36,7 @@ const SAYS: Record<string, [string, RegExp | null]> = {
   'tools-flight': ['IN FLIGHT', /\S/], tools: ['QUEUE', /\S/], 'watch-card': ['WATCH · RUNNER', /session|no Claude/], 'watch-card-bugs': ['WATCH · BUG RUNNER', /session|no Claude/],
   'watch-card-testfix': ['WATCH · TESTS RUNNER', /session|no Claude/],
   done: ['DONE', /today/], queueDone: ['DONE', /3 since you last marked/], bugsDone: ['DONE', /3 today/], testfixDone: ['DONE', /\S/],
+  queueParked: ['PARKED', /6/], bugsParked: ['PARKED', /6/], testfixParked: ['PARKED', /6/], toolsParked: ['PARKED', /6/],
   runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null],
   usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],

@@ -1,6 +1,7 @@
 // A lane's queue as a folder of item files (dev/queue/<lane>/, queuedir.mjs): which file goes first, which one
 // the runner cannot read, which are new. The order is the board's (reader/order.ts), the same code for the runner's pick
 // and the board's list. Pure: the world reads the files.
+import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { inboxItem } from '../../devboard/hooks/reader/items.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
 import { BOLD } from '../../devboard/hooks/reader/text.ts'
@@ -30,3 +31,12 @@ export const unreadable = (files: ItemFile[]) => files.find((f) => !inboxItem(f.
 
 // The files not in <seen>: the items added since the last look
 export const added = (files: ItemFile[], seen: string[]) => files.filter((f) => !seen.includes(f.name))
+
+const PARKED = /\n*Parked: [^\n]*\s*$/             // the line parkedText adds
+
+// An item's text kept as parked: "Parked: <time> · <why>" at its end
+export const parkedText = (text: string, why: string, now: Date) =>
+  `${text.replace(/\s+$/, '')}\nParked: ${ymdhm(now)} · ${why}`
+
+// A parked item's text as it was queued: the Parked line off
+export const unparkedText = (text: string) => text.replace(PARKED, '')

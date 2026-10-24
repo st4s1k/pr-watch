@@ -23,6 +23,7 @@ import { ownCosts } from './owncost.ts'
 import { exists, logLines, out, type Io } from './io.ts'
 import { failing, holds, lanes, notApplied, paused, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { laneDone } from './lanedone.ts'
+import { lanePark } from './lanepark.ts'
 import { lockWait } from './lockwait.ts'
 import { readCredit } from './apicredit.ts'
 import { after } from './text.ts'
@@ -150,6 +151,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   }
   ;[data.errors, data.errors_counts] = await errors(io, f.errors, log, f.bugsInbox)   // /progress too: one that came back
   data.tools = await tools(io, f, log, table)               // the tools' own queue (work.md), its item in flight, its runner
+  const queued = [data.queue?.next, data.bugs?.queue?.next, data.testfix?.queue?.next].flatMap((q) => (q ?? []).map((i) => i.title))
+  data.parked = await lanePark(io, f, data.queue?.questions ?? [], data.tools?.questions ?? [], queued)   // each lane's Parked part
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm
   data.origin_lock = await originLock(io, f.at('origin-lock.json'))   // another Mac runs the builds

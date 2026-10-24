@@ -12,14 +12,14 @@ import { headAt } from '../hooks/headclick.ts'
 import { GROUPS } from '../hooks/lanegroups.ts'
 import { inFlow, place, type Node } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
-import { EVERY, LONG, releases, STOPPED, STUCK, TOOLS_BUILDING, TOOLS_DONE, WATCHED, WITH_ERRORS } from './fixtures.ts'
+import { EVERY, LONG, PARKED, releases, STOPPED, STUCK, TOOLS_BUILDING, TOOLS_DONE, WATCHED, WITH_ERRORS } from './fixtures.ts'
 import { board, click, clickTitle, drawBoard, edge, find, findAll, fits, isCard, must, opened, pane, pick, said, start, stubs, type View } from './kit.tsx'
 
 // Every card on the board at once: both lanes, the tools' with their Done, Stuck, Errors, a session for each Watch card
 // (Notifications come from the toasts)
 const BUG_SESSION = { label: 'build', pid: '9002', minutes: 2, cost: 0.3, lane: 'bugs', steps: ['20:55 read   hooks/lanes.ts'] }
 const ALL: BoardData = { ...WITH_ERRORS, queue: LONG.queue, stuck: STUCK, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE },
-  done: { queue: TOOLS_DONE, bugs: TOOLS_DONE, testfix: TOOLS_DONE },
+  done: { queue: TOOLS_DONE, bugs: TOOLS_DONE, testfix: TOOLS_DONE }, parked: PARKED,
   sessions: { ...WATCHED.sessions!, runner: [...WATCHED.sessions!.runner, BUG_SESSION] } }
 
 // $.store, kept in a plain object the test reads
@@ -149,8 +149,8 @@ test('the pane scrolled: a click on the first row of a card whose border is abov
 })
 
 test('the folds: which cards fold, folded at first, a flip, what is kept', () => {
-  expect(FOLDS).toEqual(['group-features', 'group-bugs', 'group-tests', 'group-tools', 'flight', 'queue', 'queueDone', 'bug-flight', 'bugs', 'bugsDone',
-    'test-flight', 'testfix', 'testfixDone', 'tools-flight', 'tools', 'done', 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'runners',
+  expect(FOLDS).toEqual(['group-features', 'group-bugs', 'group-tests', 'group-tools', 'flight', 'queue', 'queueDone', 'queueParked', 'bug-flight', 'bugs',
+    'bugsDone', 'bugsParked', 'test-flight', 'testfix', 'testfixDone', 'testfixParked', 'tools-flight', 'tools', 'done', 'toolsParked', 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'runners',
     'now', 'settings', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log'])
   expect(FOLDS.filter((c) => folded({}, c))).toEqual(['group-tools', 'errors', 'notify', 'sessions'])
   expect([folded({ errors: false }, 'errors'), folded({ flight: true }, 'flight'), folded({ banner: true }, 'banner')]).toEqual([false, true, false])

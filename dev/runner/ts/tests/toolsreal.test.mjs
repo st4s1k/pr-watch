@@ -141,18 +141,17 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     assert.deepEqual(h.mainLog(3).slice(1), ['Fix the check', 'The item'])
   })
 
-  test('still failing after its fix session: under Waiting for the maintainer, pushed, its branch kept', async (it) => {
+  test('still failing after its fix session: parked in the queue folder with its why, its branch kept; main not moved', async (it) => {
     const h = toolsHome(it)
     h.plan('broken devboard/y.ts', 'noop')
     await h.loop()
-    const waiting = h.mainWork().split('## Waiting for the maintainer')[1].split(/\s+/).join(' ')
     assert.deepEqual(h.queued(), ['second-item.item'])   // its file left the queue folder
     assert.equal(h.git(h.origin, 'log', '-1', '--format=%s', 'queue'), 'parked: First item.')
-    assert.ok(waiting.includes('- **First item.** *(S · feature)* Parked by the tools runner on '), waiting)
-    assert.ok(waiting.includes('devboard/check.sh failed (tests) after a fix session'))
-    assert.ok(waiting.includes('Its branch: tools/first-item'))
+    const parked = h.git(h.origin, 'show', 'queue:parked/tools/first-item.item')
+    assert.match(parked, /\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · devboard\/check\.sh failed \(tests\) after a fix session .*; its branch: tools\/first-item$/)
+    assert.ok(!h.mainWork().includes('Parked by the tools runner'))   // work.md untouched
+    assert.notDeepEqual(h.mainLog(1), ['work.md: parked First item.'])   // no commit on main
     assert.equal(h.git(h.repo, 'log', '--format=%s', '-1', 'tools/first-item'), 'The item')   // kept for a look
-    assert.deepEqual(h.mainLog(1), ['work.md: parked First item.'])
     assert.ok(!existsSync(h.wt))
     assert.equal(h.flight(), null)                     // nothing in flight
   })

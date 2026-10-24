@@ -15,7 +15,8 @@
 // pointer on its ‖ it reads "✕ Remove pause" and a click takes it away. Not on the item being built: it has started.
 // With the pointer on an item's title (the maintainer, 2026-10-19: "I want to see the full text on hover for an item in
 // the queue, I see only ... at the end of the line"), its row unfolds to the whole title, wrapped under it, the rows
-// below a line or more down; away, it folds back to one line cut with …
+// below a line or more down; away, it folds back to one line cut with …. That row ends with [ Park ] where its size · kind
+// stood (the maintainer, 2026-10-24: "park on hover from queue"); a click on it parks the item (queuehit.tsx, parkio.ts)
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
@@ -29,6 +30,7 @@ import { LAYER } from '../ui/layers.tsx'
 import { Line } from '../ui/Line.tsx'
 import type { QueueRow } from '../queuehit.tsx'
 import { List, type ListProps, type PickProps } from '../ui/List.tsx'
+import { PARK } from '../parkwords.ts'
 import { chip, kindSeg, spinner } from '../ui/segs.ts'
 
 type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; items: QueueItem[]; empty: string; lines?: Cut[]
@@ -81,6 +83,7 @@ const titleLines = (i: QueueItem, iw: number, kindW: number, hover?: string) =>
 function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string) {
   const fade = faint ? FADE[faint] : null
   const kindSegment: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' }
+    : i.title === hover ? { t: padStart(PARK, Math.max(kindW, PARK.length)), c: 'permission' }   // under the pointer: [ Park ] (queuehit.tsx)
     : fade ? { t: pad(tagWords(i), kindW), ...fade } : { ...kindSeg(i.size, i.kind), t: pad(tagWords(i), kindW) }
   const note = partsNote(i)
   const right: TextSeg[] = note ? [{ t: note + '  ', d: true }, kindSegment] : [kindSegment]

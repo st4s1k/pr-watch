@@ -14,6 +14,8 @@
 //   remove <lane> <name> <word>     <word> starts the commit's line; parked: the file deleted (its text is under
 //                                   work.md's Waiting); any other word archives it as drop does
 //   replace <lane> <name> <file>    the file's whole text replaced by <file>'s (a part built)
+//   park <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · <why>" (the board lists it)
+//   unpark <lane> <name>            a parked file back into <lane>/ without that line
 //
 // <name> is the file's name, with .item or not, or the item's title (its start). Every change is one commit on `queue`
 // pushed at once: 3 tries, each failure a line in queue.log.
@@ -22,7 +24,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
   unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { titleOf } from './queuedir.ts'
+import { parkedText, titleOf, unparkedText } from './queuedir.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
@@ -214,6 +216,24 @@ export function archiveListed(block, why, lane = null) {
   return archive(lane ?? (laneOf(text) === 'bugs' ? 'bugs' : 'app'), slug(titleOf(text)), text, why)
 }
 
+// The lane's item kept in parked/<lane>/ with <why> (a name taken there gets a number), its file out of the lane
+export function park(lane, name, why, at = new Date()) {
+  const where = join(ROOT, 'parked', lane)
+  const text = readFileSync(pathOf(lane, name), 'utf8')
+  remove(lane, name)
+  let stem = name
+  for (let n = 2; existsSync(join(where, stem + '.item')); n++) stem = `${name}-${n}`
+  writeWhole(join(where, stem + '.item'), parkedText(text, why, at))
+}
+
+// The parked file back in <lane>/ with no Parked line (its name there)
+export function unpark(lane, name) {
+  const from = join(ROOT, 'parked', lane, name + '.item')
+  const text = unparkedText(readFileSync(from, 'utf8'))
+  if (git(['rm', '-q', '-f', '--', join('parked', lane, name + '.item')]).status) unlinkSync(from)
+  return add(lane, name, text)
+}
+
 // The lane's item archived with <why>, then its file out of the lane
 export function drop(lane, name, why) {
   archive(lane, name, readFileSync(pathOf(lane, name), 'utf8'), why)
@@ -271,6 +291,8 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir remove <lane> <name> <word>   parked: the file deleted (its text is under Waiting); another
                                                       word archives it as drop does; <word> starts the commit's line
   run-queue.sh queuedir replace <lane> <name> <file>  the file's whole text replaced by <file>'s (a part built)
+  run-queue.sh queuedir park <lane> <name> <why>      the file to parked/<lane>/ with its time and why
+  run-queue.sh queuedir unpark <lane> <name>          a parked file back in the lane, the Parked line off
 <lane>: ${LANES.join(', ')}`
 
 // One call, as run-queue.sh queuedir has it: true when it went; a wrong call or no such item says so and exits 1 (once
@@ -283,15 +305,28 @@ export function run(args) {
     console.error(said)
     process.exit(1)
   }
-  if (args.length !== 4 || !LANES.includes(args[1]) || !['done', 'drop', 'remove', 'replace'].includes(args[0])) wrong(USAGE)
+  const unparking = args[0] === 'unpark'
+  if (args.length !== (unparking ? 3 : 4) || !LANES.includes(args[1]) ||
+    !['done', 'drop', 'remove', 'replace', 'park', 'unpark'].includes(args[0])) wrong(USAGE)
   const [how, lane, start, last] = args
   const went = locked(() => {
+    if (unparking) {
+      const parked = itemsIn(join(ROOT, 'parked', lane)).find((i) => i.name === start.replace(/\.item$/, '') ||
+        stripDots(titleOf(i.text)) === stripDots(start))
+      if (!parked) return `queuedir unpark: no parked ${lane} item '${start}'`
+      unpark(lane, parked.name)
+      return save(`unparked: ${titleOf(parked.text) || parked.name}`)
+    }
     const name = find(lane, start)
     if (!name) return `queuedir ${how}: no ${lane} item '${start}'`
     const title = titleIn(lane, name)
     if (how === 'done') {
       done(lane, name, `${DONE_WORD[lane] ?? 'Shipped'}: ${last}`)
       return save(`done: ${title} (${last})`)
+    }
+    if (how === 'park') {
+      park(lane, name, last)
+      return save(`parked: ${title}`)
     }
     if (how === 'drop') {
       drop(lane, name, last)

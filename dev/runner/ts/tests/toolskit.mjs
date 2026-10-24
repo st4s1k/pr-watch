@@ -117,7 +117,7 @@ export function toolsKit() {
     },
     queueDone: (item, sha) => (step(`queue done ${item} ${sha}`), w.queueSaves),
     queuePart: (item, file) => (step(`queue part ${item} ${file}`), w.queueSaves),
-    queueParked: (item) => (step(`queue parked ${item}`), w.queueSaves),
+    queueParked: (item, why) => (step(`queue parked ${item} · ${why}`), w.queueSaves),
     // work.md in the worktree
     workEdited: () => (w.editLooks > 0 ? (w.editLooks--, true) : w.written),
     workTree: () => (step('work tree'), w.trees),

@@ -71,13 +71,13 @@ test('a title holding "- **" after a space is read whole: listed, from the inbox
   expect(listed(`1. **${name}.** *(S · bug)* x\n`).map((i) => i.title)).toEqual([name])
   expect(inboxItem(`**${name}.** *(S · bug)* x\n`)?.title).toBe(name)
   expect(inboxTitle(`**${name}.** *(S · bug)* x\n`)).toBe(name)
-  expect(itemsIn(`- **${name}.** Which way?\n`)).toEqual([{ title: `${name}.`, question: 'Which way?' }])
+  expect(itemsIn(`- **${name}.** Which way?\n`)).toEqual([{ title: `${name}.`, question: 'Which way?', text: 'Which way?' }])
   expect(doneOn(`# Tools queue\n\n## Done\n\n- **${name}.** *(S · bug)* abc: built.\n`)).toEqual([name])
 })
 
 test('a parked item whose title wraps keeps its whole title and its question', () => {
   expect(itemsIn(WORK.split('## Waiting for the maintainer')[1]!.split('\n## ')[0]!))
-    .toEqual([{ title: 'A parked one whose title runs onto its next line.', question: 'Which way?' }])
+    .toEqual([{ title: 'A parked one whose title runs onto its next line.', question: 'Which way?', text: '*(S · bug)* Which way?' }])
 })
 
 test("the item being built finds its tag as its list reads it: where its title wraps, or after its story", () => {

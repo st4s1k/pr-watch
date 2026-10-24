@@ -310,7 +310,7 @@ def svg(parts: list, size: tuple, title: str, key: Optional[tuple] = None, style
     origin = f' x="{_num(left)}" y="{_num(top)}"' if view else ""
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{_num(left)} {_num(top)} {_num(width)} {_num(height)}" '
            f'width="{_num(width)}" height="{_num(height)}" '
-           f'role="img" aria-label="{_attr(title)}">', f"<title>{html.escape(title)}</title>", *([f"<style>{STYLE}</style>"] if style else []),
+           f'role="img" aria-label="{_attr(title)}">', *([f"<style>{STYLE}</style>"] if style else []),
            '<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
            'orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>',
            f'<rect class="bg"{origin} width="{_num(width)}" height="{_num(height)}"/>']

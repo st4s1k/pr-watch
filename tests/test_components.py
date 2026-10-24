@@ -4053,10 +4053,17 @@ class Components(ReadOnly):
         self.assertIn("mb-off", box("pr:Check failing", "e.getAttribute('class')"), "off its way: faint")
         self.assertEqual(box("pr:Check failing", "getComputedStyle(e).opacity"), "0.22")
         self.assertEqual(page.js("document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] path.me-d').length > 0"), True)
-        page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] g.b[data-state=\"pr:Merging\"]')"
+        pane = ".gstate[data-state=\"waits for GitHub\"]"
+        size = lambda: page.js(f"JSON.stringify(document.querySelector('{pane} .sm-dframe svg').getBoundingClientRect())")
+        before = size()
+        self.assertEqual(page.js(f"document.querySelectorAll('{pane} .sm-tip').length"), 0, "the legend holds only its keys")
+        self.assertEqual(page.js(f"document.querySelectorAll('{pane} svg title').length"), 0, "no native tooltip over ours")
+        page.js(f"document.querySelector('{pane} g.b[data-state=\"pr:Merging\"]')"
                 ".dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); 0")
-        self.assertEqual(page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] .sm-tip').textContent"),
-                         "next, after Waits for GitHub")
+        self.assertEqual(page.js(f"document.querySelectorAll('{pane} .sm-hover').length"), 0, "no tooltip before the half second")
+        page.wait(f"document.querySelectorAll('{pane} .sm-hover').length === 1")
+        self.assertEqual(page.js(f"document.querySelector('{pane} .sm-hover').textContent"), "next, after Waits for GitHub")
+        self.assertEqual(size(), before, "the diagram keeps its size while a box is hovered")
         page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] g.b[data-state=\"pr:Pushing\"]').dispatchEvent(new MouseEvent('click', {bubbles: true})); 0")
         self.assertEqual(page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] .sm-done .sm-why') !== null"), True,
                          "a click on a box picks its row")

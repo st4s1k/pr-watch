@@ -37,6 +37,8 @@ Next bug: My tickets' side column shows a ticket's description and each comment 
 
 - Questions for others: a question leaves the list once the session read its answer, or stays until its ticket is Done?
 - New ticket on a phone: a full-height sheet with a × (picture dev/mockups/new-ticket-phone/phone-sheet.png). Yes?
+- **test_harness fails on v1.236.1: 3 tests.** Parked by the queue runner on 2026-10-24 23:37: test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-harness-fails-on-v1-236-1-3-tests` (4b5132d). Its text: `dev/parked/test-harness-fails-on-v1-236-1-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
+
 ## Bugs (in order)
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug

@@ -1083,6 +1083,23 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"{look}(390)"), [True, True, 2], "a card 390 px wide: the state under the title")
         self.assertEqual(page.js(f"{look}(900)"), [True, False, 3], "a card 900 px wide: the three columns as before")
 
+    def test_my_prs_rows_in_a_narrow_card_put_their_state_under_the_title(self):
+        """Bug: v1.257.2 made only the other bands a container, so My PRs' rows (the same .prow) never got the narrow
+        layout: at about 415 px no title showed, only the number over the state. The card's width decides there too."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js(self.QUIET + """(() => { const one = state.myPrs[0];
+            state.myPrs = [1, 2, 3, 4].map(number => Object.assign({}, one, {number, ci: null, behindMain: null, current: true, queued: null,
+              background: null, startsByItself: false, conflict: null, rebase: null, follows: null,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}));
+            tab = MINE_TAB; renderPrs(); })()""")
+        look = ("(w => { document.querySelector('.band.mine').style.width = w + 'px';"
+                " return [...document.querySelectorAll('.band.mine .prow')].map(row => { const t = row.querySelector('.title').getBoundingClientRect(),"
+                " s = row.querySelector('.pstate').getBoundingClientRect(); return [Math.round(t.width) >= 250, s.top >= t.bottom - 0.5]; }); })")
+        self.assertEqual(page.js(f"{look}(415)"), [[True, True]] * 4, "a card 415 px wide: each title keeps its room, the state under it")
+        self.assertEqual(page.js(f"{look}(900)")[0][1], False, "a card 900 px wide: the state beside the title as before")
+        self.assertEqual(page.errors(), [])
+
     REVIEW = """(() => { window.setReview =(patch = {}) => {          // the long band, its 202 reviewed and approved at eae8a23
           setLong();
           const pr = state.repos.find(r => r.name === 'web').prs.find(p => p.number === 202), at = m => new Date(Date.now() - m * 60e3).toISOString();

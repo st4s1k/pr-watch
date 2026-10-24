@@ -140,15 +140,17 @@ def later(row: dict, now: datetime) -> dict:
 def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None,
          heads: dict | None = None, jira: dict | None = None) -> dict:
     """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
-    (card.py) the one a click on the row opens, else None (a Done ticket's work is over: its row leaves it out); menu:
+    (card.py) the one a click on the row opens, else None (a Done ticket's work is over: its row leaves it out, and
+    says nothing happens now); menu:
     its ⋯ menu's items (mysession.menus()); heads: act_of()'s; jira: the row's Jira moves (drawn())."""
-    own_words = None if search.done(row) else dict(mine or {}) or None
+    finished = search.done(row)
+    own_words = None if finished else dict(mine or {}) or None
     if own_words and own_words.get("delivered"):         # its delivery is done: no ⋯ menu, it sits in the Done fold
         menu = None
     shown = own_words.pop("card", None) if own_words else None
     on_prs = own_words.pop("onPrs", None) if own_words else None
     act = act_of(row, own_words, bool(on), heads or {})
-    return dict(drawn(row, own_words or now_line(on, now), act, shown, menu, jira, on_prs), **later(row, now))
+    return dict(drawn(row, None if finished else own_words or now_line(on, now), act, shown, menu, jira, on_prs), **later(row, now))
 
 
 def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None,

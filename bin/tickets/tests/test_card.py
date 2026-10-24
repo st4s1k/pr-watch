@@ -272,6 +272,13 @@ class TheRowsCard(unittest.TestCase):
                          "the row's card, out of what it says now")
         self.assertIsNone(view.line(row, None, NOW)["card"], "no session of PR Watch's on it: a click opens Jira")
 
+    def test_a_done_row_has_no_session_line_whoever_is_on_it(self):
+        row = {"key": "ABC-11", "title": "t", "url": "u", "status": "Done", "category": "done", "type": "Sub-task",
+               "subtask": True, "priority": "", "parent": None, "points": None, "sprint": None}
+        on = ("session", {"name": "ABC-11 · Fixing #107"}, None)
+        self.assertIsNone(view.line(row, on, NOW)["now"])
+        self.assertIsNotNone(view.line(dict(row, status="To Do", category="new"), on, NOW)["now"])
+
 
 if __name__ == "__main__":
     unittest.main()

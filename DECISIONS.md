@@ -3878,6 +3878,7 @@ shipped is in `CHANGELOG.md`.
     candidate for the next check: it is only a name on a card, and the plan kept it.
   - `bin/chat/session.py` IDLE, NO_ANSWER: a chat's session ends after 30 idle minutes; "no answer" shows after 10.
   - `bin/devsession/claimwait.py` WAIT, GAP: the wait for a session of yours before PR Watch's own starts.
+  - `bin/devsession/stale.py` IDLE: a session no record knows ends only after an hour idle (Claude Code's list).
   - `bin/devend.py` QUICK, WAIT: how a session PR Watch started ends.
   - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
   - `bin/errors/announcing.py` SAME_CAUSE, STAYS_FIXED and `bin/errors/model.py` REOPEN_AFTER: Errors' notices.

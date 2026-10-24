@@ -1,6 +1,7 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
 import type { Versions } from './models.ts'
+import type { AppLane } from './reader/lanedone.ts'
 import type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
 
@@ -223,10 +224,11 @@ export type ToolsFlight = Flight & { built?: number; failed?: { what: string; ti
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null
   holds?: string }                                  // as the runner's
-// An item that went live: its title, when ("15:30", "yesterday 15:30") and its commit
-export type ToolsDone = { title: string; time: string; sha: string }
+// An item that went live: its title, when ("15:30", "yesterday 15:30"), its day and time ("10-24 15:30", a Done row's)
+// and its commit
+export type ToolsDone = { title: string; time: string; sha: string; day?: string }
 // `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks; `done`:
-// the items gone live since Mark all as seen was last pressed (never: today's), newest first; `last`: the newest today,
+// the items gone live since Mark all seen was last pressed (never: today's), newest first; `last`: the newest today,
 // seen or not; `seen`: when it was pressed ("11:42"), '' never
 export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null
   questions?: Parked[]; done?: ToolsDone[]; last?: ToolsDone; seen?: string }
@@ -275,6 +277,9 @@ export type BoardData = {
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
+  done?: Partial<Record<AppLane, ToolsDone[]>>   // each app lane's items gone live since its Mark all seen (reader/lanedone.ts)
+  done_seen?: Partial<Record<AppLane, string>>   // when each was pressed ("11:42"), '' never
+  done_release?: string                          // the newest release read: a press keeps it
   settings?: Partial<Settings> | null
   default_model?: Defaults | null    // which model "default" is, in words ("Opus 5.5"); "" not known yet
   default_effort?: Defaults | null   // which effort "default" is ("xhigh"), for the lane's model; "" not known yet

@@ -11,5 +11,5 @@ export const TESTS_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'test-flight', short: 'tsf', stage: 'test-', journey: 'journey-tests' }, stages: BUILD_STAGES,
   noun: 'test', read: (d) => readWaiter(d, d.testfix, 'testfix', 'test'), edge: testEdge, pause: 'testfix',
   watch: { toggle: 'watchTests', lane: 'testfix' },
-  queue: { list: 'testfix', title: 'Queue', empty: 'No failing tests queued.' },
+  queue: { list: 'testfix', title: 'Queue', empty: 'No failing tests queued.' }, done: { list: 'testfixDone', lane: 'testfix' },
 }

@@ -1,11 +1,12 @@
-// The lists that scroll (Queue, Bugs, Tests, Tools, Released, the tools' Done), each drawn by the one list card (ui/List.tsx):
+// The lists that scroll (each lane's Queue and Done, Released), each drawn by the one list card (ui/List.tsx):
 // their items, how many show at once, their ▲ ▼ buttons, their dropdown's picks. Pure, no $.
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
-export type ListKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'released' | 'done'
-export type QueueKey = Exclude<ListKey, 'released' | 'done'>
+export type DoneKey = 'queueDone' | 'bugsDone' | 'testfixDone' | 'done'   // each lane's Done; 'done' the tools'
+export type ListKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'released' | DoneKey
+export type QueueKey = Exclude<ListKey, 'released' | DoneKey>
 export const isQueue = (key: ListKey): key is QueueKey => (QUEUES as string[]).includes(key)
 // `lines`: an item's lines on the card, when more than one (Released: its tag, then its titles)
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string; lines?: number }
@@ -23,13 +24,16 @@ export function page<T>(all: T[], top: number, rows: number) {
 }
 
 export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; testfix: List<QueueItem>; tools: List<QueueItem>;
-  released: List<Release>; done: List<ToolsDone> } = {
+  released: List<Release>; done: List<ToolsDone>; queueDone: List<ToolsDone>; bugsDone: List<ToolsDone>; testfixDone: List<ToolsDone> } = {
   queue: { items: (d) => d?.queue?.next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   testfix: { items: (d) => d?.testfix?.queue?.next || [], rows: QUEUE_ROWS, up: 'ts-up', down: 'ts-down' },   // the tests runner's
   tools: { items: (d) => d?.tools?.queue?.next || [], rows: QUEUE_ROWS, up: 't-up', down: 't-down' },
   released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down', lines: 2 },   // three, until more are picked
-  done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live since Mark all as seen
+  done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live since Mark all seen
+  queueDone: { items: (d) => d?.done?.queue || [], rows: QUEUE_ROWS, up: 'qd-up', down: 'qd-down' },   // each app lane's (reader/lanedone.ts)
+  bugsDone: { items: (d) => d?.done?.bugs || [], rows: QUEUE_ROWS, up: 'bd-up', down: 'bd-down' },
+  testfixDone: { items: (d) => d?.done?.testfix || [], rows: QUEUE_ROWS, up: 'tsd-up', down: 'tsd-down' },
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
@@ -50,7 +54,8 @@ export function listOf(layer: string): ListKey | null {
 export type Picks = Record<ListKey, string>
 export const ALL = 'all'
 export const FILL = ''
-export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4' }
+export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4', queueDone: '4',
+  bugsDone: '4', testfixDone: '4' }
 export const QUEUES: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']
 export const CHOICES = ['4', '6', '8', '10', ALL]
 

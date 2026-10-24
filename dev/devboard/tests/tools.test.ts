@@ -13,12 +13,12 @@ const WITH = { ...SHIPPING, tools: TOOLS_BUILDING }
 test('folded at first: the heading at the very bottom, below Sessions and the log, what is built and how many wait', () => {
   for (const ui of [{}, { sessions: true, log: true }]) expect(blocks(board(WITH, 140, ui)).map(keyOf).at(-1)).toBe('group-tools')
   const b = board(WITH, 140)
-  expect(said(must(b, 'group-tools-h'))).toMatch(/^▸ TOOLS  building since 00:14 · 12 min · 6 waiting$/)
+  expect(said(must(b, 'group-tools-h'))).toMatch(/^▸ TOOLS  building since 00:14 · 12 min · 6 waiting · 0 done$/)
   expect(labels(b, 'group-tools-h')).toEqual([])
   expect([find(b, 'tools-flight'), find(b, 'tools')]).toEqual([undefined, undefined])
   expect(blocks(must(b, 'group-tools')).map(keyOf)).toEqual(['group-tools-head', 'group-tools-rule'])
   expect(said(must(board({ ...SHIPPING, tools: TOOLS_HELD }, 80), 'group-tools-h'))).toMatch(/^▸ TOOLS  waits to merge since .*6 waiting/)
-  expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS  nothing builds$/)
+  expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS  nothing builds · 0 done$/)
 })
 
 test('open: their In flight over their Queue, each as wide as the board, wide or narrow', () => {
@@ -26,7 +26,7 @@ test('open: their In flight over their Queue, each as wide as the board, wide or
     const b = board(WITH, cols, { tools: true })
     expect(said(must(b, 'group-tools-h'))).toMatch(/^▾ TOOLS  building since/)
     expect(blocks(must(b, 'group-tools')).map((c) => [keyOf(c), c.props?.width]))
-      .toEqual([['group-tools-head', cols], ['group-tools-rule', undefined], ['tools-flight', cols], ['tools', cols], ['done', cols]])
+      .toEqual([['group-tools-head', cols], ['group-tools-rule', undefined], ['tools-flight', cols], ['tools', cols]])   // no Done: none gone live
     expect(find(b, 'row-tools')).toBeUndefined()
   }
 })
@@ -89,7 +89,7 @@ test('nothing in flight: their In flight card says so, their Queue under it', ()
   const b = board(SHIPPING, 140, { tools: true })
   expect(isCard(must(b, 'tools-flight'))).toBe(true)
   expect(texts(must(b, 'tools-flight')).join('|')).toBe('▾ |IN FLIGHT|work.md|Nothing builds now.')
-  expect(blocks(must(b, 'group-tools')).map(keyOf)).toEqual(['group-tools-head', 'group-tools-rule', 'tools-flight', 'tools', 'done'])
+  expect(blocks(must(b, 'group-tools')).map(keyOf)).toEqual(['group-tools-head', 'group-tools-rule', 'tools-flight', 'tools'])
 })
 
 test('a click on its line opens it, another folds it; its list scrolls with its ▲ ▼ like the others, once it holds more than it shows', async ($, on) => {

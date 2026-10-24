@@ -1,5 +1,5 @@
 // Every list on the board is drawn by one list card (ui/List.tsx): Queue, Bugs, the tools' Queue, Released and the
-// tools' Done have the same title line (the title and its words, the rows dropdown, ▲ ▼ only when the list holds more
+// every lane's Done have the same title line (the title and its words, the rows dropdown, ▲ ▼ only when the list holds more
 // than it shows) and the same blue border once selected; Released and Done keep their pick as the queues do.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
@@ -10,34 +10,36 @@ import { CHOICES, FILL, FIRST_PICKS, type ListKey } from '../hooks/lists.ts'
 import { BUGS_BUILDING, FILLED, LONG, releases, TOOLS_BUILDING } from './fixtures.ts'
 import { board, clickTitle, drawBoard, drawn, face, find, has, must, opened, pick, said, start, stubs, titleLine } from './kit.tsx'
 
-const ALL_LISTS: [ListKey, string][] = [['queue', 'QUEUE'], ['bugs', 'QUEUE'], ['tools', 'QUEUE'], ['released', 'RELEASED'], ['done', 'DONE']]
+const ALL_LISTS: [ListKey, string][] = [['queue', 'QUEUE'], ['bugs', 'QUEUE'], ['tools', 'QUEUE'], ['released', 'RELEASED'], ['done', 'DONE'],
+  ['queueDone', 'DONE'], ['bugsDone', 'DONE'], ['testfixDone', 'DONE']]
+const isDone = (list: ListKey) => /^done$|Done$/.test(list)
 const bugs = Array.from({ length: 9 }, (_, i): QueueItem => ({ n: i + 1, title: 'Bug ' + (i + 1), size: 'S', kind: 'bug', building: false }))
 const done = Array.from({ length: 6 }, (_, i) => ({ title: 'Done item ' + (i + 1), time: '1' + i + ':00', sha: 'abc000' + i }))
-// Each of the five lists holds more than it shows at first
+// Each list holds more than it shows at first
 const MORE: BoardData = { ...LONG, bugs: { ...BUGS_BUILDING, queue: { ...BUGS_BUILDING.queue!, next: bugs, count: 9 } }, releases: releases(40),
-  tools: { ...TOOLS_BUILDING, done } }
+  tools: { ...TOOLS_BUILDING, done }, done: { queue: done, bugs: done, testfix: done } }
 const blue = '#93a5ff'
 
-test('each of the five lists has the same title line: its words, the rows dropdown, ▲ ▼ only when it holds more than it shows', () => {
+test('each list has the same title line: its words, the rows dropdown, ▲ ▼ only when it holds more than it shows', () => {
   for (const cols of [140, 95]) {
     const b = board(MORE, cols, { tools: true })
     for (const [list, title] of ALL_LISTS) {
       const line = titleLine(must(b, list + '-head'))
-      expect(list + ': ' + line).toMatch(new RegExp('^' + list + ': ▾ ' + title + ' +\\d+ ▾  ' + (list === 'done' ? '\\[ Mark all as seen \\] ' : '') + '\\[ ▲ \\] \\[ ▼ \\]$'))
+      expect(list + ': ' + line).toMatch(new RegExp('^' + list + ': ▾ ' + title + ' +\\d+ ▾  ' + (isDone(list) ? '\\[ Mark all seen \\] ' : '') + '\\[ ▲ \\] \\[ ▼ \\]$'))
       expect([list, line.length]).toEqual([list, Number(must(b, list).props?.width) - 4])
     }
-    const whole = board(MORE, cols, { tools: true, picks: { queue: 'all', bugs: 'all', tools: 'all', released: 'all', done: 'all' } })
-    for (const [list] of ALL_LISTS) expect(list + ': ' + titleLine(must(whole, list + '-head'))).toMatch(/: \S.* all ▾(  \[ Mark all as seen \])?$/)
+    const whole = board(MORE, cols, { tools: true, picks: Object.fromEntries(ALL_LISTS.map(([l]) => [l, 'all'])) })
+    for (const [list] of ALL_LISTS) expect(list + ': ' + titleLine(must(whole, list + '-head'))).toMatch(/: \S.* all ▾(  \[ Mark all seen \])?$/)
   }
   const few = board({ ...MORE, tools: { ...TOOLS_BUILDING, done: done.slice(0, 2) }, releases: releases(2) }, 95, { tools: true })
   expect(titleLine(must(few, 'released-head'))).toMatch(/^▾ RELEASED +3 ▾$/)   // all shown: no ▲ ▼
   expect(said(must(few, 'released-about'))).toBe('1 new since you last looked')
-  expect(titleLine(must(few, 'done-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all as seen \]$/)   // its own button stays
-  expect(said(must(few, 'done-about'))).toBe('2 new')
+  expect(titleLine(must(few, 'done-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all seen \]$/)   // its own button stays
+  expect(said(must(few, 'done-about'))).toBe('2 today')
   expect([find(few, 'r-up'), find(few, 'dn-down')]).toEqual([undefined, undefined])
 })
 
-test('each of the five lists, once selected, has the same blue border, and only it', () => {
+test('each list, once selected, has the same blue border, and only it', () => {
   for (const [list] of ALL_LISTS) {
     const b = board(MORE, 140, { tools: true, selected: list })
     expect(ALL_LISTS.map(([l]) => must(b, l).props?.borderColor)).toEqual(ALL_LISTS.map(([l]) => (l === list ? blue : undefined)))
@@ -77,7 +79,7 @@ test('a pick on Released and on Done is kept, shows that many, and comes back af
   expect(await ui.find({ type: 'Text', text: 'Done item 5' })).toBeUndefined()
   await pick(ui, 'rows-done', '6')
   await has(ui, 'Done item 6')
-  expect(await drawn(ui, 'done-about')).toBe('6 new')                          // all shown: no where-it-is words
+  expect(await drawn(ui, 'done-about')).toBe('6 today')                          // all shown: no where-it-is words
   expect(kept.at(-1)).toEqual({ ...FIRST_PICKS, released: '6', done: '6' })
   await start($)                                                                   // a reload reads back what was kept
   expect(await drawn(ui, 'released-about')).toMatch(/of 40/)

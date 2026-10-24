@@ -42,7 +42,7 @@ test('its item says who builds it: the tools runner, or by hand', () => {
 
 test('the fold\'s line: what it parked, amber, before the count; a new version first, in green', () => {
   const line = must(board({ ...SHIPPING, tools: TOOLS_STOPPED }, 140), 'group-tools-h')
-  expect(said(line)).toMatch(/^▸ TOOLS  stopped · 6 waiting · 2 parked$/)
+  expect(said(line)).toMatch(/^▸ TOOLS  stopped · 6 waiting · 0 done · 2 parked$/)
   expect(runs(line).find(([t]) => t === '2 parked')?.[1]).toBe('warning')
   const updated = must(board({ ...SHIPPING, tools: TOOLS_HELD }, 140, { updated: '1.6.0' }), 'group-tools-h')
   expect(said(updated)).toMatch(/^▸ TOOLS  devboard updated to 1\.6\.0 · waits to merge since /)

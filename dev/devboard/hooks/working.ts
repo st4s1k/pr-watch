@@ -2,6 +2,7 @@
 // a Claude session of its own or a stage running (the maintainer, 2026-10-07: "I want a greeen pulsating border on
 // the in flights that are actually working"); grey while it restarts; red only when it really stopped; amber while
 // the bug or tests runner is off or a stage is stuck (the watchdog is on it); calm (dim) while it waits. Pure, no $.
+import { finished } from './finished.ts'
 import type { BoardData, Flight, Tone } from './model.ts'
 import type { PauseLane } from './reader/watchlanes.ts'
 
@@ -22,7 +23,7 @@ const held = (d: BoardData, lane: PauseLane) => !!d.pause || !!d.lane_pauses?.[l
 
 export function runnerEdge(d: BoardData): FlightEdge {
   const r = d.runner
-  if (!r.running && !r.restarting) return 'error'
+  if (!r.running && !r.restarting) return finished(r.stopped) ? 'dim' : 'error'
   if (stuck(d.flight)) return 'warning'
   if (hasSession(d, '') || runs(d.flight, held(d, 'queue'))) return 'pulse'
   return r.restarting ? 'inactive' : 'dim'
@@ -32,7 +33,7 @@ export function runnerEdge(d: BoardData): FlightEdge {
 const waiterEdge = (lane: 'bugs' | 'testfix') => (d: BoardData): FlightEdge => {
   const b = d[lane]
   if (!b) return 'dim'
-  if (b.runner.state === 'stopped') return 'error'
+  if (b.runner.state === 'stopped') return finished(b.runner.stopped) ? 'dim' : 'error'
   if (b.runner.state === 'off' || stuck(b.flight)) return 'warning'
   if (hasSession(d, lane) || runs(b.flight, held(d, lane))) return 'pulse'
   return b.runner.state === 'restarting' ? 'inactive' : 'dim'

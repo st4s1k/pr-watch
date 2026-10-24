@@ -1,4 +1,5 @@
 // What deserves a toast, each with the key it is told once by, and the tone its notification is shown in. Pure, no $.
+import { finished } from './finished.ts'
 import type { BoardData, Tone } from './model.ts'
 import { partKey } from './reader/parts.ts'
 import { cut, plural, shortTest } from './text.ts'
@@ -16,11 +17,11 @@ export type Note = { key: string; text: string; at: number }
 export function toasts(d: BoardData): Toast[] {
   const out: Toast[] = []
   const r = d.runner
-  if (!r.running && r.stopped) {
+  if (!r.running && r.stopped && !finished(r.stopped)) {
     out.push({ key: 'stopped:' + r.stopped.time + ':' + (r.stopped.item || ''), text: 'Runner stopped: ' + (r.stopped.why || 'see /devboard') })
   }
   const b = d.bugs && d.bugs.runner
-  if (b && b.stopped) {
+  if (b && b.stopped && !finished(b.stopped)) {
     out.push({ key: 'bugs-stopped:' + b.stopped.time + ':' + (b.stopped.item || ''), text: 'Bug runner stopped: ' + (b.stopped.why || 'see /devboard') })
   }
   for (const f of [...((d.testing && d.testing.failed) || []), ...(d.failing || [])]) {

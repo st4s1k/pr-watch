@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The side column's five links sit at its left edge
+
+- **Changed** The five links above the side column (Logs, Check for updates, Activity, Sessions, Errors) now sit together
+  at its left edge. Before, a wide side column spread them over its width with big gaps.
+
 ## v1.257.0 · 2026-10-25
 
 ### The comments and the details move to the side column

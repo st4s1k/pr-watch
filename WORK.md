@@ -42,17 +42,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A fold's content starts after its chevron wherever the fold sits: only a fold whose content is only folds gets the half-width column.** *(S · bug)*
-   The maintainer, 2026-10-24: "why does the content cross into the chevron + line column?" (screenshot: "1 optional check failed · 11 passed" opened inside Not ready, its × row starting under the chevron's right half), then "only nested chevron spoilers get half, but if the content is not a spoiler it gets full" (scenario-rs's expandable: nested is set only on On-Fail Steps and the sub-steps stepper, both lists of folds). Picked "Queue it". DECISIONS "A fold's content starts after its chevron…", Then 2026-10-24 (second).
-   Cause: ui/foldpiece/foldindent.css halves the column by position: `:is(.fpbody, details[open], …) :is(.fpbody, details[open]) { grid-template-columns: calc(var(--fold-col) / 2) … }`, so a nested fold with rows in it (the checks fold, .mofold in .rfold) puts its content 9 px inside its chevron's width.
-   Fix:
-   - The half-width column by content, not position: only a fold whose content is folds and nothing else (its children past the summary or bar are all <details> or fold pieces); every other fold gets the chevron-wide column, nested or not.
-   - Nothing else in the grid changes: the line stays under the chevron's centre in both.
-   Tests first, seen failing: in the component tests' way: the opened optional checks fold inside Not ready has its first row's left at or past its chevron's right edge; a fold whose content is only folds keeps the half column (its inner chevrons start 9 px + the gap after the outer fold's left).
-   Docs: none.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 22:31
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

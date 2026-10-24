@@ -28,6 +28,7 @@
   header #everyBtn.night:hover { background: color-mix(in srgb, var(--blue) 24%, var(--panel)); }
   header #everyBtn .pchev { width: 13px; height: 13px; }
   header .hright { gap: 2px; }
+  header .updbtn { margin-right: 20px; }   /* the same space from the version as the version keeps from the coffee */
   header .version { padding: 0 4px; margin-right: 20px; font-weight: 400; }
   header .version .sha { padding: 0; font-family: inherit; font-size: var(--size-small); background: none; color: var(--muted); }
   header .coffee { padding: 0 4px; margin-right: 20px; background: none; font-size: var(--size-body); font-weight: 550;
@@ -101,7 +102,7 @@
     header .hright #versionBtn { position: absolute; top: 18px; right: 0; }
     header .chip { order: 3; padding-left: 0; border-left: 0; }
     header .controls { order: 4; }
-    header .version { margin-right: 0; }
+    header .version, header .updbtn { margin-right: 0; }
   }
 
   body.panel .grid { display: none; }

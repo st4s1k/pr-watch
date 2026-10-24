@@ -1303,3 +1303,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the Tools lane is folded at first. The Tests job card is gone: the Tests heading says the last run ("last run v1.72.3
   · 2 failing · 1 queued") and holds its Start, Pause and Log; the Dev tools fold is the Tools lane. The board reloads
   by itself (version 1.60.0). Done and Parked in every lane wait for parts 2 and 3.
+- **The dev board groups its cards under one heading per lane: Features, Bugs, Tests, Tools, each in four parts, In
+  flight, Queue, Done, Parked; the top group, with Sessions and Released in it, has no heading.** *(L · behaviour)*
+  fd52ecb: Features, Bugs and Tests now each have a Done card under their Queue, as Tools had: the items that lane put
+  live since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30 title commit", kept
+  past midnight until pressed. Mark all seen sits on the card's title line and shows folded too; pressed, the card goes
+  at once. An empty Done is not drawn, and every lane heading ends with "N done", 0 too (Tools: waiting · done ·
+  parked). A lane's items are the commits its own "pushed <sha> to main" lines name, each live at the next release; a
+  press keeps the newest release shown, so a release cut during the press still counts. The board reloads by itself.
+  Part 3 (Parked, Park, Unpark) waits.

@@ -26,7 +26,7 @@ const draftPreview = (() => {
     useEffect(() => {
       if (!first) void load();
       if (!poll || created) return undefined;           // a created ticket has no draft to read
-      const timer = setInterval(load, poll); return () => clearInterval(timer);
+      return whileShown(load, poll);
     }, [chat, created]);
     const version = useRef(shown && shown.version);
     useEffect(() => {                                   // a new draft: an old refusal is stale, "it changed" says why

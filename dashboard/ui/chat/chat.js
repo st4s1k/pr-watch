@@ -49,7 +49,7 @@ const chatPart = (() => {
     useEffect(() => {
       load();
       if (!poll || !chatId) return;
-      const timer = setInterval(load, poll); return () => clearInterval(timer);
+      return whileShown(load, poll);
     }, [chatId]);
     useLayoutEffect(() => {                             // new messages: follow them at the bottom, else offer ↓ new
       const el = list.current; if (!el) return;

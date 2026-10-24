@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the failing test_native tests: a hidden window runs no more timers
+
+- **Fixed** The chat, the New ticket preview and the scroll hold no longer run while the window is hidden. They
+  used `setInterval` directly. They now use `whileShown`, as the other timers do.
+- **Fixed** A failing test of the menu bar, nothing else changes for you. `test_the_menu_bar_has_the_menus_and_keys_of_a_mac_app`
+  still looked for "Every 1m" after the menu began to read "1m between checks". It now looks for the new words.
+
 ## v1.257.1 · 2026-10-25
 
 ### The side column's five links sit at its left edge

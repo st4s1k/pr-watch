@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a session started before the move to ~/.pr-watch losing its folders
+
+- **Fixed** A ticket's session or an Auto-fix session started before PR Watch moved to `~/.pr-watch` could no longer write in its own folders. Its Edit of `tickets/API-4953/notes.md` was refused. It now writes in the same folders under `~/.pr-watch`.
+- **Fixed** Such a session got none of the new folders, Jira keys or words PR Watch gives it later. Its guard now reads the grants file in `~/.pr-watch/devgrants`.
+
 ### Fixed a failing test of a diff sent with a check's word
 
 - **Fixed** Nothing changes for you, only a test. `test_a_diff_with_a_checks_word_is_not_the_fix_the_review_reads` failed since v1.236.1

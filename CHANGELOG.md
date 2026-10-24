@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's sessions start without your other servers
+
+- **Fixed** PR Watch's own sessions no longer start the servers from your `~/.claude.json` and plugins, so no session runs `docker run --pull=always` or makes macOS ask "node would like to access data from other apps". Your own terminal sessions are unchanged.
+- **Changed** Each session starts with `--strict-mcp-config`. Only the `.mcp.json` of its own folder is passed on.
+
 ## v1.257.6 · 2026-10-25
 
 ### "Ask ›" turns blue only under the pointer

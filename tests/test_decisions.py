@@ -365,6 +365,11 @@ class WhatTheReviewDid(unittest.TestCase):
             json.dump({"log": session + ".jsonl", "starts": {str(k): v + len(before) for k, v in starts.items()}}, out)
         return session, status
 
+    def posted_nothing(self, status):
+        """The pass's end kept its open comments, none, as passloop.finish() does: Comments is skipped only then."""
+        with open(status + ".pass.json", "w") as out:
+            json.dump({"comments": 0}, out)
+
     def calls(self):
         inside = lambda path: os.path.join(self.checkout, path)
         return [
@@ -523,8 +528,9 @@ class WhatTheReviewDid(unittest.TestCase):
         self.assertIn("**Reviewing** · step 3 of 6", status_body(status, session))
         with open(status, "w") as out:
             out.write("6 posting the verdict\n")
+        self.posted_nothing(status)
         final = status_body(status, session, final=True)
-        self.assertTrue(final.startswith("**Reviewed** · 2 steps skipped · finished "), final)
+        self.assertTrue(final.startswith("**Reviewed** · nothing to fix · 2 steps skipped · finished "), final)
         self.assertIn("\\color{#8c959f}{\\textsf{Ticket}}", final)
         self.assertIn("\\color{#8c959f}{\\textsf{Comments}}", final)
         self.assertEqual(final.count("\\color{#2da44e}{\\rule{72px}{6px}}"), 4)
@@ -571,6 +577,7 @@ class WhatTheReviewDid(unittest.TestCase):
         reviews.begin_status(status, ticketkey.skips(None))
         with open(status, "w") as out:
             out.write("6 posting the verdict\n")
+        self.posted_nothing(status)
         status_body(status, session, final=True)
         self.assertIsNone(reviews.pass_reviewed(status), "a dry run keeps nothing")
         ended = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "--final",

@@ -36,5 +36,22 @@ class TicketSide(unittest.TestCase):
         self.assertEqual(view.theirs(row(assignee="", stub=True))["side"]["assignee"], "")
 
 
+class WholeText(unittest.TestCase):
+    """The column shows a description and each comment whole; it scrolls inside. Read from the source: no page test."""
+    def source(self, name):
+        with open(os.path.join(REPO, "dashboard", "ui", "ticketside", name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_description_has_no_clamp_and_no_show_all(self):
+        js, css = self.source("ticketside.js"), self.source("ticketside.css")
+        self.assertNotIn("Show all", js.split("const Description")[1].split("const link")[0])
+        self.assertNotIn(".tsdesc .cmx.long", css)
+
+    def test_a_comment_in_the_column_is_never_clamped_or_given_show_all(self):
+        css = self.source("ticketside.css")
+        self.assertRegex(css, r"\.ticketside \.cmx\.long \{[^}]*max-height: none")
+        self.assertRegex(css, r"\.ticketside \.cmall \{[^}]*display: none")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Add a decision moves to the side column
+- **Changed** The side column of My tickets lists the open ticket's decisions under **Decisions**, newest first, each
+  with its date and link. **Add a decision** sits under that list and keeps the decision on that ticket's story.
+- **Changed** Questions for others shows only when it holds a question. It no longer shows **Add a decision** alone.
+
 ## v1.256.7 · 2026-10-24
 
 ### The Update button hides while an update installs

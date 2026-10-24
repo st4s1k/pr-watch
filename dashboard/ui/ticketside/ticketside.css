@@ -21,6 +21,14 @@
   .tsattrs .sdot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted); }
   .tsattrs .sdot.prog { background: var(--blue); } .tsattrs .sdot.rev { background: var(--merged); } .tsattrs .sdot.block { background: var(--red); }
   .tsattrs .sdot.done { background: var(--green); }
+  .tsdecs { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--hair); }
+  .tsdecs > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 650; color: var(--title); }
+  .tsdec { display: flex; gap: 8px; font-size: var(--size-small); color: var(--text); }
+  .tsdec time { color: var(--muted); flex: none; }
+  .tsdec a { color: var(--blue); text-decoration: none; white-space: nowrap; margin-left: auto; padding-left: 8px; }
+  .tsdecs .qadding { padding: 6px 0 0; background: none; grid-template-columns: minmax(0, 1fr); }   /* the box fits the column */
+  .tsdecs .abfoot { flex-wrap: wrap; }
+  .tsdecs .qadd { padding: 2px 0 0; border-top: 0; font-size: var(--size-small); }
   .tsdesc > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 650; color: var(--title); }
   .tsdesc .cmx.long { max-height: calc(6 * 1.5em); }   /* jiracomment.css's fade, six lines */
   .tsattrs .plink { color: var(--blue); text-decoration: none; }

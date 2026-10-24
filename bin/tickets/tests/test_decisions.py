@@ -7,7 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -97,6 +97,26 @@ class Verdicts(unittest.TestCase):
                          (400, {"ok": False, "message": questions.NO_LINK}))
         self.assertEqual(decisions.press(Host(), self.state, "ABC-8", "We keep the fee.", THREAD), (200, {"ok": True}))
         self.assertEqual([one["text"] for one in decisions.listed(self.state, "ABC-8")], ["We keep the fee."])
+
+    def test_the_side_column_lists_a_story_s_decisions_newest_first(self):
+        decisions.add(self.state, "ABC-8", "Refund the price and the fee.\nAgreed by both.", THREAD, AT)
+        decisions.add(self.state, "ABC-8", "Keep the fee after check-in.", THREAD + "9", AT + timedelta(hours=1))
+        answer = {"groups": [{"rows": [{"key": "ABC-8", "side": {}, "subtasks": []}, {"key": "ABC-9", "side": {}}]}]}
+        rows = decisions.mark(answer, self.state)["groups"][0]["rows"]
+        self.assertEqual([(one["id"], one["says"], one["link"]) for one in rows[0]["side"]["decisions"]],
+                         [("d2", "Keep the fee after check-in.", THREAD + "9"),
+                          ("d1", "Refund the price and the fee.", THREAD)])
+        self.assertEqual(rows[0]["side"]["decisions"][0]["at"], "2026-10-20T11:00:00Z")
+        self.assertEqual(rows[1]["side"]["decisions"], [])
+
+    def test_add_a_decision_in_the_column_keeps_it_on_that_ticket(self):
+        class Host:
+            clock = staticmethod(lambda: AT)
+            log = staticmethod(lambda state_dir, line: None)
+        self.assertEqual(decisions.press(Host(), self.state, "ABC-8", "We keep the fee.", THREAD), (200, {"ok": True}))
+        answer = {"groups": [{"rows": [{"key": "ABC-8", "side": {}}]}]}
+        [row] = decisions.mark(answer, self.state)["groups"][0]["rows"]
+        self.assertEqual([one["says"] for one in row["side"]["decisions"]], ["We keep the fee."])
 
 
 if __name__ == "__main__":

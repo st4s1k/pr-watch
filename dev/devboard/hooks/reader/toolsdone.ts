@@ -2,16 +2,16 @@
 // runner"): the tools' main's own "work.md: <title> done (<sha>)" commits, made as an item goes under work.md's Done
 // after its merge, so one merged by hand counts too. Each at its commit's time: when it merged, and so went live (the
 // board reloads by itself); newest first, as git gives them. One that still waits for the runners' restart to go live
-// is left out till then. Done holds every one since Mark all as seen was last pressed (the maintainer, 2026-10-21: "can
+// is left out till then. Done holds every one since Mark all seen was last pressed (the maintainer, 2026-10-21: "can
 // we have this not time erased, but a button"), its time kept in state/.tools-done-seen; never pressed, since midnight.
 import type { ToolsDone } from '../model.ts'
-import { iso, isoSeconds, midnight, when } from './clock.ts'
+import { iso, isoSeconds, mdhm, midnight, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { plain } from './text.ts'
 
 const DONE = /^work\.md: (.+) done \(([0-9a-f]{7,40})\)$/
-export const SEEN = '.tools-done-seen'           // in state/: when Mark all as seen was last pressed, an ISO time
+export const SEEN = '.tools-done-seen'           // in state/: when Mark all seen was last pressed, an ISO time
 
 // `done`: the new ones; `last`: the newest today, seen or not (Last done); `seen`: when it was pressed ("11:42",
 // "yesterday 11:42"), '' never
@@ -25,7 +25,7 @@ function dated(log: string, since: Date, now: Date): Dated[] {
     const [time = '', subject = ''] = line.split('\t')
     const at = iso(time)
     const m = DONE.exec(subject)
-    return at && m && at >= since ? [{ title: plain(m[1]!), time: when(at, now), sha: m[2]!, at }] : []
+    return at && m && at >= since ? [{ title: plain(m[1]!), time: when(at, now), day: mdhm(at), sha: m[2]!, at }] : []
   })
 }
 
@@ -41,7 +41,7 @@ export async function toolsDone(io: Io, f: Files, waits = ''): Promise<DoneRead>
   const log = await out(io, 'git', '-C', io.tools, 'log', '--branches=main', '--remotes=origin/main',
     '--since=' + isoSeconds(from), '--format=%cI%x09%s')
   const all = dated(log, from, io.now).filter((x) => !waits || !x.title.startsWith(waits))
-  const bare = ({ title, time, sha }: Dated): ToolsDone => ({ title, time, sha })
+  const bare = ({ title, time, day, sha }: Dated): ToolsDone => ({ title, time, day, sha })
   const today = all.find((x) => x.at >= day)
   return { done: all.filter((x) => x.at >= (pressed || day)).map(bare), ...(today ? { last: bare(today) } : {}),
     seen: pressed ? when(pressed, io.now) : '' }

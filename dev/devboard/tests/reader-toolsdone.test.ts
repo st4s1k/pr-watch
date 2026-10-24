@@ -1,4 +1,4 @@
-// What the tools runner delivered since you last pressed Mark all as seen: the tools' main's own "work.md: <title> done
+// What the tools runner delivered since you last pressed Mark all seen: the tools' main's own "work.md: <title> done
 // (<sha>)" commits, each at its commit's time, newest first; other commits and older ones left out. Never pressed: since
 // midnight. Nothing real is read: made-up git log lines.
 import { expect } from 'claude-code/testing'

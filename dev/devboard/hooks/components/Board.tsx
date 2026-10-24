@@ -3,7 +3,7 @@
 // the top group, with no heading (the maintainer, 2026-10-21: "there will be no shared heading and no log heading, cause
 // it's on top, the first one"): Usage (a card; narrow and calm, two lines), Waiting ("Waiting on the side"), Sessions,
 // the log when opened, Released. Then the four lanes (lanegroups.ts), each under its heading: Features, Bugs, Tests,
-// Tools, its In flight card over its queue, its Watch card under the In flight card when open (the maintainer,
+// Tools, its In flight card over its queue and its Done, its Watch card under the In flight card when open (the maintainer,
 // 2026-10-09: "a main column with inflight, then queue below, then bugs in flight, then bugs queue"). A click on a
 // heading or a card's title line folds it to that line (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
@@ -15,9 +15,11 @@ import type { Note } from '../toasts.ts'
 import { roomOf } from '../dayroom.ts'
 import { Stack } from '../ui/layers.tsx'
 import { GROUPS, headWords } from '../lanegroups.ts'
-import { TOOLS_LANE, type LaneDef } from '../lanes.ts'
+import type { LaneDef } from '../lanes.ts'
 import { TESTS_LANE } from '../lanes-tests.ts'
+import type { DoneLane } from '../reader/lanedone.ts'
 import { Banner } from './Banner.tsx'
+import { Done } from './Done.tsx'
 import { Errors } from './Errors.tsx'
 import { Header, Problem } from './Header.tsx'
 import { lane } from './Lane.tsx'
@@ -28,7 +30,6 @@ import { Released } from './Released.tsx'
 import { Runners } from './Runners.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
-import { ToolsDone } from './ToolsDone.tsx'
 import { calm, GateLine, Usage, UsageLine } from './Usage.tsx'
 import { Waiting } from './Waiting.tsx'
 
@@ -49,7 +50,7 @@ export type BoardActions = {
   startTests: () => void                  // the Tests job card's Start, when it does not run (switches.ts: start-tests)
   toggle: (what: Toggle) => void          // Sessions' Log, each In flight card's Watch
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
-  doneSeen: () => void                    // the tools' Done: Mark all as seen
+  doneSeen: (lane: DoneLane) => void      // a lane's Done: Mark all seen
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   session: (s: Followed) => void          // a session followed in a window of its own (register.tsx openSession)
@@ -81,13 +82,13 @@ function placed(l: LaneDef, p: Parts, width: number) {
     onPause: p.on.pause, onSession: p.on.session, list: { ...list(l.queue.list, p), preview: p.view.previews?.[l.queue.list], hover: p.view.hovers?.[l.queue.list] }, watchHere: true })
 }
 
-// A lane under its heading: the Tools' also hold their Done; the Tests' heading has the tests job's Start, Pause and Log
+// A lane under its heading, its Done last (none while empty); the Tests' heading has the tests job's Start, Pause and Log
 function lanes(p: Parts) {
   const { data: d, width: cols, on } = p
   return GROUPS.map((g) => {
-    const tools = g.lane === TOOLS_LANE
     const buttons = g.lane === TESTS_LANE ? testsButtons(d, on.pause, on.startTests, suiteLog(p)) : []
-    const body = () => [...placed(g.lane, p, cols), ...(tools ? [<ToolsDone data={d} width={cols} {...list('done', p)} onSeen={on.doneSeen} />] : [])]
+    const done = () => Done({ lane: g.lane, data: d, width: cols, ...list(g.lane.done.list, p), onSeen: () => on.doneSeen(g.lane.done.lane) })
+    const body = () => [...placed(g.lane, p, cols), done()].filter((x) => x != null)
     return <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />
   })
 }

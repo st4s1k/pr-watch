@@ -166,7 +166,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    the board's own, as the settings lines' are (below). The pick is kept across reloads ($.state, `hooks/listsio.ts`).
    Every list is drawn by one list card, `hooks/ui/List.tsx` (2026-10-12; the maintainer, on the tools' Queue over
    their Done: "why different style lists", "should inherit same parent", then "yes" to one parent for all five
-   lists): Queue, Bugs, the tools' Queue, Released and the tools' Done have the same title line (the title and its
+   lists): each lane's Queue and Done and Released have the same title line (the title and its
    words, the dropdown, the ▲ ▼ only when the list holds more than it shows: "the parent component should display
    arrows conditionally when there are more items in the list than shown"), the same blue border once selected and
    the same empty line; a list gives only its items, its rows and its words. Each queue (Queue, Bugs, the tools'
@@ -273,16 +273,9 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     What went live (2026-10-12; the maintainer: "I don't see what was delivered by the dev tool runner", then
     "yes" to a "Last done" line and a Done view of today's items): their In flight card ends with "Last done <title> ·
     15:30", the newest today, like the build lane's "Last release", with an item in flight or not (a long title is cut,
-    never the time); under their Queue, their **Done**, "DONE  5 new" with [Mark all as seen] (2026-10-21; the
-    maintainer: "can we have this not time erased, but a button [Mark all as seen]"): every item gone live since the
-    button was last pressed, not just today's, newest first, a line each, its time (an earlier day's with its day,
-    "yesterday 23:50", as Released says it), its title and its commit, with Queue's dropdown, 4 at first ("1–4 of 6"
-    while it holds more, ▲ ▼, the keys once a click selects it); folded, "5 new · newest: <title> · 15:30"; the fold's
-    head counts them, green, after the waiting and parked ones ("6 waiting · 3 done"). The button, as on
-    Notifications, shows while Done is open and holds any; pressed, the list empties at once and says "Nothing new
-    since 11:42." (folded: "nothing new since 11:42"), the time kept in `state/.tools-done-seen` for every session;
-    Last done stays. Never pressed: from midnight today, so nothing floods in, and an empty Done says "Nothing done
-    today." Read from the tools' main's own "work.md: <title> done (<sha>)" commits since the earlier of the press and
+    never the time); under their Queue, their **Done** (2026-10-21; the maintainer: "can we have this not time
+    erased, but a button [Mark all as seen]"), as every lane's (below, the lane headings); pressed, its time kept in
+    `state/.tools-done-seen` for every session; Last done stays. Read from the tools' main's own "work.md: <title> done (<sha>)" commits since the earlier of the press and
     midnight, at each commit's time (when it merged, and so went live: the board reloads by itself), so an item merged
     by hand counts too (`hooks/reader/toolsdone.ts`); an item in flight that waits for the runners' restart to go live
     is left out till then.
@@ -293,13 +286,13 @@ steps; under its In flight card (2026-10-24; before, wide, across the full width
 
 Every card folds (2026-10-09; the maintainer: "I don't want show/hide I want to be able to click the header of any
 card and collapse it"): a click on a card's title line, or the border over it, folds the card to that line; another
-opens it. The four lane headings, each lane's In flight and Queue, the three Watch cards, the tools' Done, Usage, Released,
+opens it. The four lane headings, each lane's In flight, Queue and Done, the three Watch cards, Usage, Released,
 Waiting, Stuck, Errors, Notifications, Sessions and the log: every card with
 a title line (the banners have none). A dim ▾ (open) or ▸ (folded) before the title says it folds (the maintainer,
 2026-10-13: "add an arrow before the cards title indicating that it's hidable"); the title line keeps its words, "▸
 QUEUE  3 waiting". No Show or Hide button is left. A button on a title line keeps its own click and never folds:
-Pause, Watch, Log, a list's dropdown; ▲ ▼, Clear done and Mark all as seen (Notifications, the
-tools' Done) show only while their card is open, and a folded list is not selected. Watch and Log open their own card and close it again,
+Pause, Watch, Log, a list's dropdown, a Done's Mark all seen; ▲ ▼, Clear done and Mark all as seen (Notifications)
+show only while their card is open, and a folded list is not selected. Watch and Log open their own card and close it again,
 their label kept; each opens its card unfolded. Which cards are folded is kept in the board's own store
 (`hooks/foldsio.ts`), for every session and past a reload, each click writing its own card only; at first Errors, Notifications, Sessions and the Tools lane
 are folded, the rest open. The click's row: a card's hit layer says the row it was clicked on; with the pane
@@ -458,23 +451,33 @@ The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes t
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Stuck, Usage, Waiting, Sessions, Released.
 Then four headings, **Features**, **Bugs**, **Tests**, **Tools** (`hooks/lanegroups.ts`,
-`hooks/components/LaneGroup.tsx`), each over its In flight card and its Queue (the cards are titled In flight and
-Queue). A heading is a line, "▾ FEATURES  ● building · 3 waiting", and a dim rule under it. The state is "● building"
-(green) or "idle"; "paused" (by you) and "not running" (amber) or "stopped" (red) say so in their place; then what waits. A click on the heading's words folds the lane to that line,
+`hooks/components/LaneGroup.tsx`), each over its In flight card, its Queue and its Done (the cards are titled In
+flight, Queue and Done). A heading is a line, "▾ FEATURES  ● building · 3 waiting · 4 done", and a dim rule under it.
+The state is "● building" (green) or "idle"; "paused" (by you) and "not running" (amber) or "stopped" (red) say so in
+their place; then what waits; last how many are done, 0 too (green, else grey). A click on the heading's words folds the lane to that line,
 as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.
 
 - The Tools heading says what was built, as the Dev tools fold did: "devboard updated to <v>" first, the stage and
-  since when, "nothing builds" or "paused · 22 min built", then waiting, parked and done; the lane holds their Done
-  under the Queue.
+  since when, "nothing builds" or "paused · 22 min built", then waiting, done and parked.
 - The Tests heading says the last run of the tests job where its card was (the maintainer, 2026-10-24: "Last run vX ·
   N failing · M queued"): "last run v1.72.3 · 2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 ·
-  10 of ~38 min", amber "not running" or "job paused". Its Start, Pause and Log are on the heading's line, outside
+  10 of ~38 min", amber "not running" or "job paused", then its done. Its Start, Pause and Log are on the heading's line, outside
   the hit layer of its words. The running bar and the list of failed test names went with the card; the suite log has
   them.
 - Built in 3 parts (2026-10-24: "every section with a queue should have in flight, queue, done (forever until mark all
   as seen), parked (with un park on hover, and park on hover from queue somehow)"). Part 1: the headings, the top
   group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3: Parked in
   every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
+- Done, in every lane (part 2; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ DONE  4 since you last
+  marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's; never pressed: "4
+  today"); a row each, "10-24 15:30  <title>  <commit>", newest first, kept until Mark all seen is pressed, never by
+  the day; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the time is
+  kept in `state/.done-seen-queue`, `.done-seen-bugs` or `.done-seen-testfix`, with the newest release the board
+  showed: a release made before the press and pushed after it still counts as new (`hooks/components/Done.tsx`). An empty
+  Done is not drawn. Features, Bugs and Tests read the commits their lane's "pushed <sha> to main" lines in queue.log
+  name, each live at the next release commit on main (tagged v…), so a tests fix that a features release cut counts
+  under Tests; one git log for the three, from an hour before the earliest press or midnight
+  (`hooks/reader/lanedone.ts`). A hand commit is in no lane.
 
 ## The Tests lane (2026-10-22)
 

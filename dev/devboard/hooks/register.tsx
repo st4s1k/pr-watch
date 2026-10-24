@@ -30,6 +30,7 @@ import { registerTerminal } from './terminal.ts'
 import { boardRead, progressText } from './boardread.ts'
 import { hm, isoSeconds } from './reader/clock.ts'
 import { memo, type Io } from './reader/io.ts'
+import type { DoneLane } from './reader/lanedone.ts'
 import { suiteLog } from './reader/suitelog.ts'
 import { registerSuitePane } from './suitepane.tsx'
 import { forgetLaid, laidFor } from './laid.ts'
@@ -219,18 +220,22 @@ async function dismiss($: EngineInterface, key: string) {
   $.ui.invalidate('ui.render')
 }
 
-// Mark all as seen on the tools' Done: the time it was pressed kept for the reader (reader/toolsdone.ts), and the list
-// empty at once, "Nothing new since 11:42." (a read under way is older: changedByPress drops it)
-async function doneSeen($: EngineInterface) {
+// Mark all seen on a lane's Done: the time it was pressed kept for the reader (reader/toolsdone.ts for the tools';
+// reader/lanedone.ts for the app lanes', with the newest release shown), and the list empty at once, so the card goes (a read under way is older:
+// changedByPress drops it)
+async function doneSeen($: EngineInterface, lane: DoneLane) {
   const now = new Date(await $.clock.now())
-  const t = board.data?.tools
-  if (board.data && t) board.data = { ...board.data, tools: { ...t, last: t.last ?? t.done?.[0], done: [], seen: hm(now) } }
+  const d = board.data
+  const t = d?.tools
+  if (d && lane === 'tools' && t) board.data = { ...d, tools: { ...t, last: t.last ?? t.done?.[0], done: [], seen: hm(now) } }
+  if (d && lane !== 'tools') board.data = { ...d, done: { ...d.done, [lane]: [] }, done_seen: { ...d.done_seen, [lane]: hm(now) } }
   changedByPress()
   $.ui.invalidate('ui.render')
   try {
-    await $.fs.write(board.tools + paths.doneSeen, isoSeconds(now) + '\n')
+    const kept = lane === 'tools' ? isoSeconds(now) : isoSeconds(now) + ' ' + (d?.done_release ?? '')
+    await $.fs.write(board.tools + (lane === 'tools' ? paths.doneSeen : paths.laneSeen(lane)), kept.trim() + '\n')
   } catch (err) {
-    $.ui.toast('Could not keep the time for Mark all as seen: ' + message(err))
+    $.ui.toast('Could not keep the time for Mark all seen: ' + message(err))
   }
 }
 
@@ -254,9 +259,9 @@ function actions($: EngineInterface): BoardActions {
       $.ui.invalidate('ui.render')
     },
     dismiss: (key) => dismiss($, key),
-    doneSeen: () => {
+    doneSeen: (lane) => {
       letGo()
-      return doneSeen($)
+      return doneSeen($, lane)
     },
     clearError: (id) => {
       letGo()

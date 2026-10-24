@@ -1,12 +1,13 @@
 // The board's lanes: the runner's (build), the bug runner's (bugs), the tests runner's (lanes-tests.ts) and the tools
-// runner's (tools), each its In flight card over its queue (the maintainer, 2026-10-09: "reuse the views for the inflight and queue for build, bugs and
+// runner's (tools), each its In flight card over its queue and its Done (the maintainer, 2026-10-09: "reuse the views for the inflight and queue for build, bugs and
 // tools"). A lane is one definition: its title, its stages (stages.ts), its reader of what its card says now, its edge,
 // its Pause, its Watch and its queue. components/Lane.tsx draws any definition the same way ("the stages can be
 // configurable for that common in flight component, template design pattern or something like that"): a new lane is a
 // new entry here, no new component. Pure, no $.
 import type { BoardData, Flight, Tone, ToolsFlight } from './model.ts'
 import { pageLink, releaseLink } from './links.ts'
-import type { QueueKey } from './lists.ts'
+import type { DoneKey, QueueKey } from './lists.ts'
+import type { DoneLane } from './reader/lanedone.ts'
 import type { PauseLane } from './reader/watchlanes.ts'
 import { buildWait, toolsWait } from './runnerwait.ts'
 import type { Toggle } from './state.ts'
@@ -41,6 +42,7 @@ export type LaneDef = {
   pause: PauseLane                                // its own Pause (switches.ts)
   watch?: { toggle: Toggle; lane: '' | 'bugs' | 'testfix' }   // what opens its Watch card, and whose sessions it shows; none: no Watch
   queue: { list: QueueKey; title: string; empty: string }
+  done: { list: DoneKey; lane: DoneLane }         // its Done under its queue, and whose Mark all seen it presses
 }
 
 export const BUILD_LANE: LaneDef = {
@@ -52,13 +54,13 @@ export const BUILD_LANE: LaneDef = {
     return { flight: d.flight || null, idle, unstuck: d.runner.unstuck, web: d.web }
   },
   edge: runnerEdge, pause: 'queue', watch: { toggle: 'watch', lane: '' },
-  queue: { list: 'queue', title: 'Queue', empty: 'The queue is empty.' },
+  queue: { list: 'queue', title: 'Queue', empty: 'The queue is empty.' }, done: { list: 'queueDone', lane: 'queue' },
 }
 
 export const BUGS_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'bug-flight', short: 'bf', stage: 'bug-', journey: 'journey-bugs' }, stages: BUILD_STAGES,
   noun: 'bug', read: (d) => readWaiter(d, d.bugs, 'bugs', 'bug'), edge: bugEdge, pause: 'bugs', watch: { toggle: 'watchBugs', lane: 'bugs' },
-  queue: { list: 'bugs', title: 'Queue', empty: 'No bugs queued.' },
+  queue: { list: 'bugs', title: 'Queue', empty: 'No bugs queued.' }, done: { list: 'bugsDone', lane: 'bugs' },
 }
 
 // What the tools item in flight is doing, in a word
@@ -66,7 +68,7 @@ export const STAGE_WORDS: Record<string, string> = { build: 'building', check: '
 
 // The tools' last item gone live today, like the build lane's last release, under its item or its idle line (the
 // maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner"): "Last done <title> · 15:30"; it
-// stays after Mark all as seen (`last`; an older read has only `done`)
+// stays after Mark all seen (`last`; an older read has only `done`)
 function lastDone(d: BoardData): Said[] {
   const last = d.tools?.last ?? d.tools?.done?.[0]
   return last ? [{ key: 'last', segs: [{ t: 'Last done ', d: true }, { t: last.title, b: true }], end: [{ t: ' · ' + last.time, d: true }] }] : []
@@ -102,6 +104,7 @@ function readTools(d: BoardData): LaneState {
 export const TOOLS_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'tools-flight', short: 'tf', stage: 'tools-', journey: 'journey-tools' }, stages: TOOLS_STAGES,
   noun: 'tools item', read: readTools, edge: toolsEdge, pause: 'tools', queue: { list: 'tools', title: 'Queue', empty: "work.md's queue is empty." },
+  done: { list: 'done', lane: 'tools' },
 }
 
 export { bugState } from './lanes-waiter.ts'

@@ -228,7 +228,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const moving: Moving[] = []
   const view: BoardView = {
     toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs, watchTests: !!ui.watchTests },
-    tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
+    tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, queueDone: 0, bugsDone: 0, testfixDone: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     chart: ui.chart || 'week', updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }

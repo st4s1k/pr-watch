@@ -141,7 +141,7 @@ Layout:
   under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released
-  commits that name a part; every list (Queue, Bugs, the tools' Queue, Released, their Done) is drawn by one list
+  commits that name a part; every list (each lane's Queue and Done, Released) is drawn by one list
   card, `hooks/ui/List.tsx`, with the same title line and border; in its title line, before its ▲ ▼, a dropdown for how many items it shows, "4 ▾": 4, 6,
   8, 10 or all, 4 at first (the board's own dropdown, as every dropdown on it: a click opens its list over the card,
   nothing moves, a click on an option picks it, a click elsewhere or Escape shuts it, ↑ ↓ and Enter work, near the
@@ -167,16 +167,21 @@ Layout:
   while a fix session works on a failed check the status line says "Check failed 23:05 (tests) · a fix session fixes it · 1 h 12 m", counted from the failure),
   with nothing in flight why the tools runner builds nothing ("Tools runner paused by the usage gate · room about 06:59"),
   and "Last done <title> · 15:30"; then
-  work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
-  gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
-  heading: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done:
+  main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`).
+  Every lane ends with its Done, under its Queue (Features, Bugs and Tests: the commits the lane's own "pushed <sha>
+  to main" lines name, each live at the next release commit on main, `hooks/reader/lanedone.ts`): the items gone live
+  since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30  <title>  <commit>",
+  with the same dropdown, 4 at first; [ Mark all seen ] on its title line, folded too, the press kept in
+  `state/.done-seen-<lane>` (the tools': `state/.tools-done-seen`); an empty Done is not drawn; every heading says "N
+  done", 0 too (`hooks/components/Done.tsx`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it
   ends at the card's bottom and what lies below takes its own clicks: hooks/ui/scrolled.ts; a scroll alone keeps the
   board as last laid out and only cuts a new window from it: hooks/laid.ts); a click on a card's title
   line or the border over it folds the card to that line, another opens it (every card: a dim ▾ or ▸ before its
-  title; folded, the title line says the card's status (a queue "1 building · next: …", Errors "2 handled today", a lane its running stage), open it says none and the body does; ▲ ▼, Clear done and Mark all as seen go while folded; every card is one `Card` that owns this: `hooks/ui/Card.tsx`; no Show or Hide; kept in the board's store for every session, `hooks/folds.ts`,
+  title; folded, the title line says the card's status (a queue "1 building · next: …", Errors "2 handled today", a lane its running stage), open it says none and the body does; ▲ ▼, Clear done and Notifications' Mark all as seen go while folded; every card is one `Card` that owns this: `hooks/ui/Card.tsx`; no Show or Hide; kept in the board's store for every session, `hooks/folds.ts`,
   `hooks/headclick.ts`, `hooks/foldsio.ts`; at first Errors, Notifications, Sessions and the Tools lane folded); a click in Queue, Bugs,
   the tools' Queue or Released selects it (its edge blue; one at a time): then the wheel over it moves it a row a step and the arrow
   and page keys move it, never spilling into the pane; a click anywhere else or Escape lets it go; buttons and the

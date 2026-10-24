@@ -16,7 +16,7 @@ import { boxFor, isBox, snap } from './gatefields.ts'
 import { MIN } from './gatelimits.ts'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
-import { isParked, isQueue, listOf, type ListKey, type QueueKey } from './lists.ts'
+import { isDone, isParked, isQueue, listOf, type ListKey, type QueueKey } from './lists.ts'
 import { parkHere, unparkHere } from './parkio.ts'
 import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
 
@@ -122,8 +122,8 @@ function previewHere($: EngineInterface, list: QueueKey, title: string) {
   $.ui.invalidate('ui.render')
 }
 
-// A queue's or a Parked part's row whose title is under the pointer (queuehit.tsx, parkedhit.tsx), or none (''): a queue's
-// row drawn with the whole title, a Parked row with its [ Unpark ]
+// A queue's, a Done's or a Parked part's row whose title is under the pointer (queuehit.tsx, parkedhit.tsx), or none (''): the
+// row drawn with the whole title, a Parked row with its [ Unpark ] too
 function hoverHere($: EngineInterface, list: ListKey, title: string) {
   if ((view.hovers[list] ?? '') === title) return
   view.hovers = { ...view.hovers, [list]: title || undefined }
@@ -138,7 +138,7 @@ async function hit($: EngineInterface, key: string, d: Posted) {
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
   if (typeof d.parkAt === 'string' && list && isQueue(list)) return parkHere($, list, d.parkAt)
   if (typeof d.unparkAt === 'string' && list && isParked(list)) return unparkHere($, list, d.unparkAt)
-  if (typeof d.hoverAt === 'string' && list && isParked(list)) return hoverHere($, list, d.hoverAt)
+  if (typeof d.hoverAt === 'string' && list && (isParked(list) || isDone(list))) return hoverHere($, list, d.hoverAt)
   if (typeof d.hoverAt === 'string' && list && isQueue(list)) {
     hoverHere($, list, d.hoverAt)
     if (typeof d.previewAt !== 'string') return

@@ -89,7 +89,7 @@ function lanes(p: Parts) {
   const { data: d, width: cols, on } = p
   return GROUPS.map((g) => {
     const buttons = g.lane === TESTS_LANE ? testsButtons(d, on.pause, on.startTests, suiteLog(p)) : []
-    const done = () => Done({ lane: g.lane, data: d, width: cols, ...list(g.lane.done.list, p), onSeen: () => on.doneSeen(g.lane.done.lane) })
+    const done = () => Done({ lane: g.lane, data: d, width: cols, ...list(g.lane.done.list, p), hover: p.view.hovers?.[g.lane.done.list], onSeen: () => on.doneSeen(g.lane.done.lane) })
     const parked = () => Parked({ lane: g.lane, data: d, width: cols, ...list(g.lane.parked.list, p), hover: p.view.hovers?.[g.lane.parked.list] })
     const body = () => [...placed(g.lane, p, cols), done(), parked()].filter((x) => x != null)
     return <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />

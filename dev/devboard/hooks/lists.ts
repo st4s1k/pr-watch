@@ -11,6 +11,7 @@ export type ListKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'released' | Done
 export type QueueKey = Exclude<ListKey, 'released' | DoneKey | ParkKey>
 export const isQueue = (key: ListKey): key is QueueKey => (QUEUES as string[]).includes(key)
 export const isParked = (key: ListKey): key is ParkKey => (PARKS as string[]).includes(key)
+export const isDone = (key: ListKey): key is DoneKey => (DONES as string[]).includes(key)
 // `lines`: an item's lines on the card, when more than one (Released: its tag, then its titles)
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string; lines?: number }
 
@@ -65,6 +66,7 @@ export const FILL = ''
 export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4', queueDone: '4',
   bugsDone: '4', testfixDone: '4', queueParked: '4', bugsParked: '4', testfixParked: '4', toolsParked: '4' }
 export const QUEUES: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']
+const DONES: DoneKey[] = ['queueDone', 'bugsDone', 'testfixDone', 'done']
 const PARKS: ParkKey[] = ['queueParked', 'bugsParked', 'testfixParked', 'toolsParked']
 export const CHOICES = ['4', '6', '8', '10', ALL]
 

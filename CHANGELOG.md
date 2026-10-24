@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a teammate's PR row not opening again after it was folded
+- **Fixed** A row in Author's turn, Queued or Quiet now opens every time you click it. Before, once you had opened
+  and folded it, it stayed shut. Its folded row kept the old fold click, which swallowed the next one.
+
 ### Fixed five failing tests of the ticket commands
 
 - **Fixed** Nothing changes for you, only tests. They still named the state folder in the config, which PR Watch no

@@ -1295,3 +1295,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   bold on the top border and what it runs in grey; inside, plan and build lines with a grey "model" and "effort" before
   each dropdown, a dotted rule, then workflows and cloud as their own yellow rows with their switch. The capital heads
   are gone; narrow boards keep the stacked layout. The board reloads by itself (v1.59.4).
+- **The dev board groups its cards under one heading per lane: Features, Bugs, Tests, Tools, each in four parts, In
+  flight, Queue, Done, Parked; the top group, with Sessions and Released in it, has no heading.** *(L · behaviour)*
+  981dc13: The board is one column now: the top group first with no heading (Usage, Waiting, Sessions, Released), then
+  four headings, Features, Bugs, Tests and Tools, each over its In flight and its Queue. A heading says its runner's
+  state and what waits ("● building · 3 waiting"; stopped, not running or paused when it is); a click folds the lane,
+  the Tools lane is folded at first. The Tests job card is gone: the Tests heading says the last run ("last run v1.72.3
+  · 2 failing · 1 queued") and holds its Start, Pause and Log; the Dev tools fold is the Tools lane. The board reloads
+  by itself (version 1.60.0). Done and Parked in every lane wait for parts 2 and 3.

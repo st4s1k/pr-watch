@@ -48,7 +48,7 @@ const stateMap = (() => {
     </div>`;
   }
 
-  let deps = null, frame = null, sheet = null, link = null, prOf = () => null, asked = 0, shownKey = "", trail = [];   // the page's {syncLayers, top}, the popup and its sheet, the link, the card's PR of a key, the newest read, the map shown and the ones it came from
+  let deps = null, frame = null, sheet = null, link = null, prOf = null, asked = 0, shownKey = "", trail = [];   // the page's {syncLayers, top}, the popup and its sheet, the link, the card's PR of a key, the newest read, the map shown and the ones it came from
   const isOpen = () => !!frame && frame.classList.contains("open");
   const layer = () => isOpen() ? frame : null;
   const TICKET = "ticket:", REVIEW = "review:";         // a key of a ticket's map, or of a teammate's PR's; any other is a PR's, "<repo>#<n>"
@@ -63,7 +63,7 @@ const stateMap = (() => {
       answer = await api.get(own === "review" ? "/api/map/review" : "/api/map", own === "ticket" ? {ticket: key.slice(TICKET.length)} : {repo, number});
     } catch (e) { answer = {failed: true}; }
     if (mine !== asked || !isOpen()) return;            // closed, or another read since
-    draw(answer.ok ? answer : null, own === "pr" ? prOf(key) : null, !!answer.failed);
+    draw(answer.ok ? answer : null, own === "pr" && prOf ? prOf(key) : null, !!answer.failed);
     if (first) sheet.querySelector(".sm-close").focus({preventScroll: true});   // a keyboard reaches the popup; Esc and Close give the focus back
   }
   const go = key => { trail.push(shownKey); void show(key); };   // a PR or a subtask opened from a map: ‹ comes back to this one

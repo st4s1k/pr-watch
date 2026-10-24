@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fix every open SonarQube issue once
+
+- **Fixed** Nothing changes for you. SonarQube's open issues in the page and the ticket picker are gone.
+  `parseFloat` is now `Number.parseFloat`, and the state map's PR lookup starts as `null`.
+- **Fixed** The CamelCase pattern in `bin/tickets/pick.py` can no longer backtrack. It matches the same names as before.
+
 ## v1.255.0 · 2026-10-24
 
 ### My tickets keeps a ticket's description in Jira's own format

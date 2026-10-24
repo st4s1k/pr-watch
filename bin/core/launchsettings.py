@@ -15,9 +15,10 @@ FOLDER, KEEP = "launch-settings", 30 * 86400
 LISTS = {"--allowedTools": "allow", "--disallowedTools": "deny"}
 
 
-def args(state_dir: str, settings: str, flags: Sequence[str]) -> List[str]:
+def args(state_dir: str, settings: str, flags: Sequence[str], where: str = "") -> List[str]:
     """`--settings <file>` for the JSON `settings` with the rules of `flags`' --allowedTools and --disallowedTools in
-    it, then `flags`' other flags. A list runs to the next flag (one starting with "--")."""
+    it, then `flags`' other flags. A list runs to the next flag (one starting with "--"). where: the session's folder,
+    whose .mcp.json is its only servers' file."""
     data, rest, into = json.loads(settings), [], None
     rules = data.setdefault("permissions", {})
     for flag in flags:
@@ -30,7 +31,9 @@ def args(state_dir: str, settings: str, flags: Sequence[str]) -> List[str]:
             rules[into].append(flag)
         else:
             rest.append(flag)
-    return ["--settings", write(state_dir, json.dumps(data, sort_keys=True)), *rest]
+    own = os.path.join(where, ".mcp.json") if where else ""
+    return ["--settings", write(state_dir, json.dumps(data, sort_keys=True)), "--strict-mcp-config",
+            *(["--mcp-config", own] if os.path.isfile(own) else []), *rest]
 
 
 def write(state_dir: str, text: str) -> str:

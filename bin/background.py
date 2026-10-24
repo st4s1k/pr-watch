@@ -426,7 +426,8 @@ def reopen(config, repo_name, number, now=None, first=None):
             *session_env(name, claude, repo["host"], config["state_dir"]),
             *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
             "--permission-mode", "dontAsk", *flags, *launchsettings.args(config["state_dir"], reviews.hook_settings(
-                here), reviews.twinned(["--allowedTools", *listed], pane_path(claude))))
+                here), reviews.twinned(["--allowedTools", *listed], pane_path(claude)),
+                record["where"]))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:

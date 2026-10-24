@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The header's Update button keeps the same space from the version
+
+- **Fixed** The Update button in the header sat 2 px from the version. It now keeps 20 px, the same space the
+  version keeps from the coffee. On a phone nothing changes.
+
 ## v1.256.3 · 2026-10-24
 
 ### Header: readable "between checks", a picker that fits, hover on Ocean

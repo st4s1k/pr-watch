@@ -1319,3 +1319,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   added to state/api-credit.json (the limit and end date are editable there); when the fallback takes the switch off,
   the line says "used up at HH:MM: back on the subscription". The board reloads by itself (1.62.0); the count starts at
   the runners' restart.
+- **The dev board groups its cards under one heading per lane: Features, Bugs, Tests, Tools, each in four parts, In
+  flight, Queue, Done, Parked; the top group, with Sessions and Released in it, has no heading.** *(L · behaviour)*
+  3d5a83d: Part 3, Parked in every lane: each lane ends with a Parked part ("10-24 09:12 title why", newest first; the
+  runner's parks with their why, "parked by you" for a Park), an empty one not drawn, "N parked" on every heading, 0
+  too. A hovered Parked row ends with [ Unpark ] (run-queue.sh unpark), a hovered queue row with [ Park ] (run-queue.sh
+  park, tools: queuedir park); the row moves at once. Waiting on the side has no Parked row. A tools park now moves the
+  item's file to dev/queue/parked/tools/ on the queue branch (main and work.md untouched); /progress still asks about
+  it. A Park by title parks the item with that whole title, not an earlier one that starts the same. The board reloads
+  by itself (v1.63.0); the runner parts are live at the runners' restart.

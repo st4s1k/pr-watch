@@ -12,7 +12,7 @@ const criteriaUi = (() => {
   }
 
   const placeOf = row => `${esc(row.file.split("/").pop())}${row.line ? `<span class="acln">:${esc(row.line)}</span>` : ""}`;   // file name:line
-  const headOf = (row, numbered) => `${numbered ? `AC ${row.ac}` : row.ac}${row.file ? ` · ${row.file.split("/").pop()}${row.line ? `:${row.line}` : ""}` : ""}`;   // the quote's head: "AC 9 · RetentionJob.java:117"
+  const headOf = (row, numbered) => `${numbered ? `AC ${row.ac}` : row.ac}${row.file ? ` · ${row.file.split("/").pop()}${row.line ? `:${row.line}` : ""}` : ""}`;   // the quote's head: "AC 9 · retention.py:117"
 
   function where(row) {                                 // file name:line (the path on hover; at the head read), then its test or "no test"
     const test = row.test ? `<span class="actest" title="${esc(row.test)}">${esc(row.test)}</span>` : `<span class="acnotest">no test</span>`;

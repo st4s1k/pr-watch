@@ -689,8 +689,7 @@ def reason_of(pr, turn):
         if pr.get("myOpenThreads"):
             count = pr["myOpenThreads"]
             open_text = "your comment is open" if count == 1 else f"your {count} comments are open"
-            return (f"Approved by others · {open_text}" if pr.get("reviewDecision") == "APPROVED"
-                    else f"Author's turn: {open_text}")
+            return f"Approved by others · {open_text}" if pr.get("reviewDecision") == "APPROVED" else open_text
         return "Nothing new since your last look"
     return "Draft" if pr.get("draft") else \
         "Reviewed · comments only · nothing open" if pr.get("commentsClean") and pr.get("reviewDecision") != "APPROVED" \

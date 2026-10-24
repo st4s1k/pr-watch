@@ -5,7 +5,6 @@
    (mineStrip.tone), green once merged. Flat selectors: no CSS nesting before Safari 16.5. */
 @layer components {
   button.small.stages { padding: 2px 12px; font-size: var(--size-small); white-space: nowrap; flex: none; }   /* the one Stages button: My tickets, My PRs, review cards, Quiet rows */
-  .pstate .why button.stages { margin-left: auto; }   /* a Quiet row: its own column at the right, the words never squeeze it */
   .modal > .sheet.didsheet.mapsheet { padding: 0; max-width: none; }   /* the panel has its own rows' padding; the sheet fills the window */
   @media (min-width: 561px) { #stateMap.modal { padding-inline: var(--sheet-gap); } }   /* the same gap on all four sides; a phone keeps 16 px */
   .statemap-frame { display: flex; flex-direction: column; width: 864px; max-width: 100%; height: 720px; border-radius: var(--r-surface);

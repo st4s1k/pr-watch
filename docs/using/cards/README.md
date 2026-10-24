@@ -16,14 +16,13 @@ says how many PRs it has, *"· nothing needs you"* where that is true, and **Sho
 as you left it, also after a reload. A link or a notification to a card in a folded band opens it, until the next
 reload.
 
-Your turn and Ready for your approval always show two lines per PR. The other bands show one line per PR when they
-have more than 4 PRs. They do so too when the PR column is narrow. That happens on a phone and in a window under
-about 650 px. It also happens under about 1050 px when the side column sits beside the PRs. A line holds the title,
-the repo and number, the state and the time. A line lights up a little under the mouse. A click on it opens its card
-in place; a click on that card's row makes it a line again. There is no switch for this.
+Your turn and Ready for your approval show each PR open. The other bands show each PR as two lines: the title with
+the checks mark (a green tick or a red cross) and the ⋯ menu, then, in grey, the repo, the number, the author, the age
+and the state. A row lights up a little under the mouse. A click on it opens its card in place; a click on that card's
+row makes it a row again. There is no switch for this.
 
-- **Your turn**: the PRs that wait for you. An amber dot before why it is here; at the right, how long ago the PR
-  last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
+- **Your turn**: the PRs that wait for you. An amber dot before the title; the grey line under it says why it is here and how long ago
+  the PR last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
   not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.
@@ -59,16 +58,14 @@ row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card))
 one blue; the Review part is cut in the review's six steps.
 
 An opened card in **Reviewing now**, **Queued**, **Author's turn** and **Not reviewed** is calm: one rounded
-surface, the title in full, then one faint line and the body under the title text. From a long band's line it opens
-on the same spot, its chevron and title where the line's were. The body has one review line and one row of links:
+surface, the title in full, then one faint line and the body under the title text. It opens
+on the same spot, its chevron and title where the row's were. The body has one review line and one row of links:
 
 - The review line says how the last review ended, in its tone: *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4
   steps, 26 actions"*. Findings are amber (*"2 findings"*), *"Nothing found"* and *"Approved"* green, and a review
   that stopped before its end is red, *"Stopped early"*. A Comments only PR says *"comments only"* here, once; its
   why is on hover. With no review yet it reads *"Not reviewed yet · comments only"*, or there is no line.
 - The row of links has **Review now**, **What it did ›** and ⋯ at the right, in normal weight.
-
-On a phone the owner line moves under the title text as well.
 
 | Stage | Current | Done |
 |---|---|---|
@@ -80,19 +77,20 @@ On a phone the owner line moves under the title text as well.
 
 ## A card
 
-- The title: a click opens the PR on GitHub. Under it the repo, its number, its author, then the review's state
-  ("review: auto", "review: next in the background").
-- A mark and the sentence that says why it is here ("James Okafor replied"), or "as of 14:01" when GitHub could not be
-  read. An amber dot needs you, a blue one is being reviewed, a red diamond waits for the author to fix, a hollow
-  ring waits.
-- Under that sentence, its facts in plain words (below). At the right, how long ago it last moved ("48 min").
+- Line 1: a mark, the title, and a green tick or a red cross when its checks passed or failed. An amber dot needs you,
+  a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits. The ⋯ menu is at the
+  right.
+- Line 2, grey: the repo, the number (a click opens the PR on GitHub), the author, how long ago it last moved ("48
+  min"), then the sentence that says why it is here ("James Okafor replied"), or "as of 14:01" when GitHub could not
+  be read.
+- Under them, in the card's body: the review's state ("review: auto", "review: next in the background") and its facts
+  in plain words (below).
 
 ## Stages
 
 ![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
 
-- **Stages** is in an opened card's row of links, after **What it did ›**, and on each one-line row in Quiet, at the right
-  after the state. It is the same small button everywhere and never wraps. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
+- **Stages** is in an opened card's row of links, after **What it did ›**, and in an opened row in Quiet. It is the same small button everywhere and never wraps. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
   `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.

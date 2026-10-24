@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Others' PRs are rows like GitHub's: the title, then one grey line under it; the bands where you wait show a line per PR at any length.
+Next: Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.
 Next bug: next bug
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -57,21 +57,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **Others' PRs are rows like GitHub's: the title, then one grey line under it; the bands where you wait show a line per PR at any length.** *(M · behaviour)*
-   The maintainer, 2026-10-24, on Author's turn (3 PRs): "it's unclear what the separator separates ... are the findings row with buttons a separate PR ... or does it belong to the row above?", "also there's no way to hide the content, it doesn't collapse", "why should the content be visible by default, do I need to think about all of them at once?", then "everything is so far right, for example github, simple, structured, easy to comprehend" (GitHub's PR list); picked "Lines, except needs-you" and A of dev/mockups/review-rows-github/ (springnight.png, light.png; body.html and extra.css beside them). A running review never waits for you (every review session runs in dontAsk, bin/background.py), so the needs-you exception is empty: lines always.
-   Look (A, two lines everywhere): line 1: the state mark (today's dot or diamond in its colour), the title, the checks mark right after it (× red, ✓ green, only when there are checks). Line 2, muted: repo #number · by author · age · the state words in the state colour, without the band's own name ("your 2 comments are open", not "Author's turn: your 2 comments are open"). At the right only the … menu. Nothing in columns at the far right.
-   Where: dashboard/ui/prrow/ (the card's row and prRow.line), dashboard/ui/bandfold/bandfold.js (lines = oneLine && (list.length > MANY || drawnNarrow) becomes lines = oneLine; MANY goes; the narrow rule stays only if the two-line row needs it), dashboard/ui/reviewline/ (the body: under the title's left edge).
-   Fix:
-   - Author's turn, Reviewing now, Queued, Quiet and Not reviewed show each PR as its two-line row with the caret, at any length; a click opens it as today (prRow.opened: its own surface, the divider inside, the body under the title). Your turn and Ready keep their cards open.
-   - In an always-open card (Your turn, Ready) no line between the head and the review line: about 8 px; a line and a bigger gap only between PRs.
-   - The opened card's head is the same two lines.
-   - My PRs' cards are not in this item.
-   After: "One fold component for every fold" (queue 1), whose fold piece the caret and the opened card use.
-   Tests first, seen failing: a band of 2 PRs in Author's turn draws 2 lines, none opened; Your turn's card has no divider between head and body; a row's second line holds repo #number, author, age and the state words without the band's name; nothing but the menu is right of the title's column (measured in the component tests' way).
-   Docs: docs/using/cards/README.md (line 19, "one line per PR when they ..."; line 62, the opened card) and its pictures (docs/development/make-screenshots.sh); the tour: dashboard/ui/tourchapters/tourchapters.js:209 ("A long band shows one line each; click to open." becomes every PR one line, click to open).
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 19:36
-2. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
+1. **Stages: the diagram fills its pane, the legend is one line at the bottom, and it zooms.** *(M · feature)*
    The maintainer, 2026-10-23, v1.253.4: "a lot of unused space, no way to zoom, the legent could be at the bottom, or top" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/189.png: the diagram takes the pane's top third, its words tiny, the lower half empty); 2026-10-24: "A" on dev/mockups/stages-space/stages-space.png (A, and "A zoomed"). Copy its values from that folder's extra.css (.mk-a, .mk-zoom, .mk-pct).
    Where: dashboard/ui/statemap/mapdiagram.js (Diagram, Legend) and mapdiagram.css (.sm-dframe, .smap svg, .sm-legend). One Diagram draws the PR's, the ticket's and the reviewed PR's maps: all three change.
    Fix:
@@ -85,7 +71,7 @@ the same rule (runner/groom.py).
    Docs: docs/using/my-prs/README.md "Stages": the legend at the bottom and the zoom (⌘ + scroll, pinch, drag, Fit); re-shoot my-prs-map.png, docs/using/my-tickets-map.png and docs/using/cards/cards-map.png.
    Confirmed: the maintainer's "A", 2026-10-24. Two rows: dropped (the maintainer, 2026-10-24, "Drop it"). Scroll pans when zoomed: "Yes"; "touchpad smoothly, like mac does".
    Queued: 2026-10-24 01:18
-3. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+2. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -102,7 +88,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-4. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -111,7 +97,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-5. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:

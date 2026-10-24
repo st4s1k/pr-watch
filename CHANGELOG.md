@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### test_architecture passes again: two comments no longer name one language alone
+- **Fixed** Nothing changes for you, only comments. `test_shipped_files_name_no_repo_language_build_tool_or_team_key`
+  failed because `bin/buildwait.py` and `dashboard/ui/criteria/criteria.js` each gave an example that names Java.
+  Both now use a neutral example.
+
 ## v1.255.7 · 2026-10-24
 
 ### Every fold's line sits under its chevron

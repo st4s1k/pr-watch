@@ -1312,3 +1312,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   parked). A lane's items are the commits its own "pushed <sha> to main" lines name, each live at the next release; a
   press keeps the newest release shown, so a release cut during the press still counts. The board reloads by itself.
   Part 3 (Parked, Park, Unpark) waits.
+- **The dev board's Settings has an API credit switch: one line at its foot, on or off for every runner, with the
+  dollars spent on the key.** *(S · feature)* 0e3bcf9: The SETTINGS card ends with one line: API credit, a slim on/off
+  switch and "$X spent of $200 · ends Nov 25 · then the subscription". A press runs the new `run-queue.sh api-credit
+  on|off`, which puts or removes state/api-key.on, so touching the file by hand is over. Each keyed session's cost is
+  added to state/api-credit.json (the limit and end date are editable there); when the fallback takes the switch off,
+  the line says "used up at HH:MM: back on the subscription". The board reloads by itself (1.62.0); the count starts at
+  the runners' restart.

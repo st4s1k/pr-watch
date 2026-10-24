@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A Stages box's tooltip no longer flashes in the top-left corner
+
+- **Fixed** A Stages box's tooltip now appears only under its box. Before, it showed for a moment in the window's
+  top-left corner first. It is now placed before it is drawn.
+
 ## v1.255.11 · 2026-10-24
 
 ### The Stages diagram keeps its size on hover

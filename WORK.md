@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: The comments and the details move to the side column
-Next bug: none queued
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,15 +43,6 @@ Next bug: none queued
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **The review step's light sweep: its copy is laid out in the words' own grid cell, so it sits on them in every browser.** *(S · bug)*
-   The maintainer, 2026-10-23, v1.247.6: "the animation as I understand it is on top of text, but it is misaligned" (the light copy "Readin t" about 4 px above and left of the words, in the app's own view, WebKit). Parked 2026-10-23: headless Chrome draws it aligned, so two builds measured nothing to fix. The maintainer, 2026-10-24: "should be a solid solution for any browser"; picked "Copy in the same cell" (DECISIONS, "A running review's large step has a light sweeping across its words").
-   Cause: the copy is placed by its own rules, which engines resolve differently: dashboard/ui/reviewrail/reviewrail.css:15-28 (.sweep absolute, inset 0, padding: inherit; its ::before copy from data-words, display block); dashboard/ui/reviewrail/reviewrail.js:24 (the words a bare text node beside .sweep).
-   Fix: .bigstep becomes a one-cell grid; the words in a span of their own and the .sweep window both in that cell (grid-area 1 / 1); the window no longer absolute, no padding: inherit; the copy takes every text property from .bigstep (font, size, weight, letter-spacing, line-height, wrapping). Keep the motion as it is: the window and the copy move by transform (no repaint, DECISIONS of 2026-10-22, Reduce animations), 2.6 s, stepsweep.js keeps both in step. Both surfaces (.lockbox, .minerail). Slow, paused, stuck, reduce motion, no color-mix: unchanged. The smallest change.
-   Test first, seen failing: in the component tests' way (no page test): the words and the window share .bigstep's one grid cell and the window is not absolutely placed; the copy's left and top equal the words' within 0.5 px, paused at a few points of the animation, on both surfaces.
-   Docs: none; the look is unchanged (mockups/bigstep-motion, A).
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 11:28
 
 ## Queue (in order)
 

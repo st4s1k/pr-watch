@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Docs match the app: My tickets buttons and Stages
+
+- **Changed** Nothing changes in the app, only two docs pages. The Using page now says a running ticket's card on
+  My tickets has no **Stop** or **Open terminal**: they are on its My PRs card.
+- **Fixed** The ticket states page, and its picture, called the button **Map**. It is **Stages**.
+
 ## v1.255.5 · 2026-10-24
 
 ### My tickets shows when the list was read next to its title

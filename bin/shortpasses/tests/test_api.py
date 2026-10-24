@@ -11,8 +11,8 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from shortpasses import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["Top", "command_of", "data", "decide", "kind", "kinds", "launch_flags", "listed", "module", "noun", "nouns",
-         "queued", "register_kind", "run_command", "run_looks", "slot", "taken", "wanted"]
+GIVES = ["Top", "command_of", "data", "decide", "folder_flags", "kind", "kinds", "launch_flags", "listed", "module", "noun",
+         "nouns", "queued", "register_kind", "run_command", "run_looks", "slot", "taken", "wanted"]
 
 
 class Contract(unittest.TestCase):

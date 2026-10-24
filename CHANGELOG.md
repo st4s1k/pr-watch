@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the short passes' list of functions
+- **Fixed** Nothing changes for you, only a test. `test_it_gives_these_functions_each_typed` failed since v1.235.2
+  because its list lacked `folder_flags`. The list now has it, as the README already did.
+
 ## v1.255.3 · 2026-10-24
 
 ### A subtask on My tickets closes by its chevron or its title, and every fold's content starts after its chevron

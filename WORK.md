@@ -58,7 +58,37 @@ the same rule (runner/groom.py).
 
 
 
-1. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+1. **On My tickets nothing opens that has nothing in it: a subtask is picked for the side column with a click, never opened; a ticket opens its card only when the card holds something.** *(M · behaviour)*
+   The maintainer, 2026-10-25: "inconsistency in UI", "API-4815 is hovered, this is strange", "hard to distinguish expanded and hovered", "do we need expandable subtasks? what could be their content?", "and if a ticket has no subtasks, does it need to be expandable?"; picked "No expand" on dev/mockups/subtask-rows/noexpand-springnight.png (and -spring.png; source and CSS in dev/mockups/subtask-rows/noexpand/), then "buttons should be next to the ask with a space between the ask and the buttons, makes more sense", "I dont like the selected line on the side, how about a tint", then "stronger tint" on dev/mockups/subtask-rows/noexpand2-springnight.png (drawn at 6 %; redrawn 2026-10-25 at 8 %, Move and Not now one small button with 6 px corners). DECISIONS "My tickets: one click opens one card…", Then 2026-10-25 (and its notes on the fold piece, the 8 px gap and the side column).
+   Where: dashboard/ui/ticketsubs/ (ticketsubs.js: the foldPiece.Fold per subtask, sentence(), jumps(), moves(); ticketsubs.css .s2, .s2one, .s2d, .s2act), dashboard/ui/ticketside/ (ticketside.js/.css: the head .tshead, `.s2.chosen::after` the blue line, ticketSide.chosenKey()), dashboard/ui/mytickets/ (the ticket row and its chevron .tkc), dashboard/ui/ticketcard/ticketcard.js (what a card holds), ui/tabjump/ (My PRs), ui/statemap/ (Stages link).
+   Fix:
+   1. Subtask rows: no chevron, no opened state, no detail. Each row one box (radius-l, the mockup's insets), two lines: key ↗ (the one link, to Jira), title (ellipsis), status dot and word; then the session's sentence when a session holds it (sentence(s)), else its owner words, "· N comments" after. One 8 px gap (--space-s) under every row.
+   2. A click anywhere on a subtask row but its key picks it for the side column: the picked row's box gets a blue tint, 8 % (`color-mix(in srgb, var(--blue) 8%, var(--panel))`, a token in ui/tokens.css, e.g. --picked; the maintainer: "stronger tint" over the lit card's 6 %), no edge, no side line (`.s2.chosen::after` goes); hovering the picked row keeps its tint; the keyboard picks it with Enter/Space; the picked one stays while the page stays loaded, as today.
+   3. A Jira move asked of you: Move (primary) · Not now (small) right after the ask's words on the row's second line, one spacing token between the words and the buttons (not pushed to the row's end); on a narrow row they wrap under the words. Both buttons the same height, padding and corners (the app's small button; the maintainer saw Move as "a different size from not now" in the picture: Move had rounded-square corners, Not now a pill); only the fill differs. onMove(subtask, yes) as today.
+   4. Side column top for the picked subtask or ticket: key ↗ at the left, "My PRs ›" (ui/tabjump/) and "Stages" (stateMap.link) at the right of that same line, each only when it applies; then the title, the attributes, the description, the comments as today.
+   5. Ticket rows: a chevron and an opening card only when the card holds something: Subtasks · N, or PR Watch's session working it before handover (Question, In its window, Steps, Repo, Acceptance, the Flow switch, Stop / Resume / Build it / Open terminal). Otherwise no chevron (its column kept: `visibility: hidden`, so keys and titles line up) and a click picks it for the side column, the same blue tint. A row whose card fills or empties later gains or loses its chevron on the next draw.
+   6. One hover look for every row on the tab: the 5 % wash (ui/rowhover/'s), no edge; nothing else changes colour on hover.
+   7. Subtask rows leave ui/foldpiece/; the story row keeps it.
+   Tests first, seen failing: in the component tests' way: a story with three subtasks opened: no subtask has a chevron or a detail; a click on subtask 2 puts its key in the side column's head and tints its row blue (no side line); a subtask with a move asked shows Move and Not now right after its words; a ticket with no subtasks and no session has no visible chevron, its key's left equals a chevroned row's key's left, and a click picks it.
+   Docs: docs/using/ (My tickets: the pictures and the words on opening a subtask), the TOUR stops on My tickets that say a subtask opens.
+   Confirmed: the maintainer, 2026-10-25.
+   Queued: 2026-10-25 02:22
+
+2. **Every look comes from one source: corners and tints are tokens by role, one shared style gives every list row its hover, picked, lit and opened look, buttons have one small size, and a test refuses anything else.** *(M · behaviour)*
+   The maintainer, 2026-10-25, after a night of mismatches (the lit row square in one list, round in another; a subtask's hover box unlike its opened box; Move and Not now with different corners; each list's own hover insets): "how can we achieve consistency robustly with a shared source of truth?"; picked "Queue it". DECISIONS "Sizes, colours and spacing come only from shared tokens", Then 2026-10-25.
+   Needs first: the queued "Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else." (it sets --radius-l/m/s).
+   Where: dashboard/ui/tokens.css; a new ui/rowstate/ (css, and js only if a state needs it); today's per-list rules: ui/rowhover/, ui/cardfocus/, ui/prrow/prrow.css, ui/minerow/, ui/ticketsubs/, ui/mytickets/, ui/queuerow/, ui/ticketside/ (.chosen); the button rules in dashboard/common.css and each part's `button.small` padding (mytickets.css, statemap.css, ticketsubs.css…); tests/test_architecture.py (it already refuses raw font sizes and text colours).
+   Fix:
+   1. Tokens by role in tokens.css: --tint-hover (the text at 5 %), --tint-picked (blue 8 % into the panel), --tint-lit (the lit wash and its edge), and the row's inset and corner; no component writes a color-mix tint or a px corner again.
+   2. ui/rowstate/: one class set for a list row's states (hover, picked, lit, opened) and their box (inset, corner, gap); PR rows, My PRs, ticket rows, subtasks and the Review queue's rows take it; their own :hover / .lit / chosen rules go. Visible result: the same looks as today's best (the PR rows' hover, the 8 % picked tint, the lit wash), nothing new.
+   3. One small button (padding, font size, corners, a visible 1 px outline) in common.css; the parts drop their own copies. Primary (Move, Build it…) has no outline and no glow, only its fill: a transparent 1 px border, so its box matches the others (today `border-color: var(--primary-ink)` shows as a dark edge); picture noexpand2-*.png; checked in every theme. The maintainer, 2026-10-25, on the drawn variants: dark outline, then lighter green outline, then "get rid of the outline but keep and fix the glow", then "remove glow".
+   4. tests/test_architecture.py: fails on a raw border-radius, a raw color-mix tint or a raw button padding outside tokens.css and the shared styles, and on a row :hover / .lit / picked rule outside ui/rowstate/; the files with today's raw values (about 104 corners, 122 tints) sit on an allow-list in the test that may only shrink: an entry can be removed, never added. Not dashboard/vendor/.
+   5. The component gallery gets one panel: every row kind in every state side by side, in spring and springnight.
+   Tests first, seen failing: the new architecture checks fail on a planted raw tint and a planted row :hover in a part file, and pass on main with the allow-list; the gallery panel renders.
+   Docs: none for users; the dashboard's README or dev/README.md's "How the page is built": the tokens, ui/rowstate/, the allow-list rule.
+   Confirmed: the maintainer, 2026-10-25.
+   Queued: 2026-10-25 02:22
+3. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -75,7 +105,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-2. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+4. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -84,7 +114,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-3. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+5. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:
@@ -95,6 +125,7 @@ the same rule (runner/groom.py).
    Docs: re-shoot docs pictures only if a page's look changed in them.
    Confirmed: the maintainer's pick, 2026-10-24.
    Queued: 2026-10-24 01:18
+
 
 
 

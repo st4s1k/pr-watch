@@ -42,17 +42,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Every lit row has the same rounded corners: the one-PR ticket that My tickets' "My PRs ›" lights is no longer a square box.** *(S · bug)*
-   The maintainer, 2026-10-24: "when I press on a queue item in Review queue I think the blue highlight had rounded corners, but when I do it from my tickets My PRs > it's a rectangle, is it true and if so, why are we not reusing the same element?" Picked "Queue it" (no mockup: it matches the Review queue's lit row).
-   Cause: the blue edge and wash are one rule (ui/cardfocus/cardfocus.css), but each list sets its own corners: prrow.css `.card.lit:not(.minecard)… { border-radius: 8px }`, minerow.css `.card.minecard.lit { border-radius: 8px }`, groupcard.css `.tgcard` 12px. A ticket with one PR lights its wrapper (`.tgone.lit > .card`, cardfocus.js `$("ticket-" + key)`), which no corner rule names, so the card keeps minerow's 0.
-   Fix:
-   - The corners in cardfocus.css only, 8px, no new token (the queued item "Every corner takes one of three sizes" maps it to --radius-l), on every selector its wash rule names (.card.lit, .row.lit, .mrow.lit, .card.onround, .tgone.lit > .card); .tgcard keeps its own 12px, an opened card its 10px.
-   - The per-list 8px corner rules in prrow.css and minerow.css go.
-   Tests first, seen failing: in the component tests' way: a one-PR ticket's card lit through #my-prs/ticket/<KEY> has the same computed border-radius as a Review queue's lit row (8px).
-   Docs: none.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 22:19
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

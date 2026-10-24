@@ -11,6 +11,7 @@
   .cht .g { flex: 1; }
   .cht button.cht-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--blue); white-space: nowrap; overflow-wrap: normal; }
   .cht button.cht-link.muted { color: var(--muted); }
+  .cht button.cht-end { padding: 2px 12px; font-size: var(--size-small); white-space: nowrap; flex: none; }   /* the small button, as Stages */
   .cht button.cht-link.stop { color: var(--red); margin-left: 8px; }
   .cht button.cht-link:hover { text-decoration: underline; }
   .cht-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: var(--size-tiny); font-weight: 700; }

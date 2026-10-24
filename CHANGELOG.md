@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' rows put their state under the title again in a narrow window
+
+- **Fixed** In a narrow window or card, My PRs' rows show their title again, with the state under it. Since v1.257.2
+  only the other bands got the narrow layout. A My PRs row about 415 px wide showed only its number over its state.
+  The My PRs band now decides by its own width, as the other bands do.
+
 ## v1.257.4 · 2026-10-25
 
 ### Folded rows light up evenly and show the app's own tooltip

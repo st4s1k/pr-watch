@@ -1,13 +1,13 @@
 // ---------- ticketside: My tickets' side column, the opened ticket like Jira (bin/tickets/view.py's "side") ----------
 // Opening a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗, title, the attributes
 // (status, priority, assignee, type, sprint, points, parent), its Decisions (the story's, newest first, each with its date,
-// first sentence and link; "Add a decision" under them opens its box here) and its description, clamped to about six lines with "Show
-// all". Nothing opened: "Choose a ticket to see it here." The New ticket chat (ui/newticket/) takes the column, and its ×
+// first sentence and link; "Add a decision" under them opens its box here) and its description, whole (the column scrolls
+// inside). Nothing opened: "Choose a ticket to see it here." The New ticket chat (ui/newticket/) takes the column, and its ×
 // or End chat session gives the ticket back. Closing a row leaves the column as it is; leaving the tab empties it. The
 // column is the grid's last child in the side column's place (ui/shell/), sticky and fitted to the window like the side
 // chat (ui/sidechat/); under 820 px it shows only the chat. Loads with My tickets' part (dashboard/pages.py).
 const ticketSide = (() => {
-  const {html, render, useState, useRef, useLayoutEffect} = htmPreact;
+  const {html, render} = htmPreact;
   let chosen = "", asking = false, login = false, again = () => {}, decide = async () => ({ok: true});   // asking: false, true (a new chat) or {id, about}
   const rows = new Map();                               // key => row, the subtasks included
 
@@ -25,19 +25,7 @@ const ticketSide = (() => {
 
   const Hint = () => html`<div class="tshint"><p>Choose a ticket to see it here.</p><p class="muted">Open a row or a subtask.</p></div>`;
 
-  function Description({doc}) {                         // clamped; "Show all" only when the clamp cuts something
-    const box = useRef(), [all, setAll] = useState(false), [long, setLong] = useState(false);
-    useLayoutEffect(() => {                             // measured again when the box changes size: a wider column, a late font
-      const el = box.current, measure = () => setLong(el.scrollHeight > el.clientHeight);
-      if (all) return;
-      measure();
-      const watch = new ResizeObserver(measure);
-      watch.observe(el);
-      return () => watch.disconnect();
-    }, [all, doc]);
-    return html`<div class="tsdesc"><b>Description</b><div class=${"cmx" + (all ? "" : " long")} ref=${box}>${commentBody.of(doc)}</div>${
-      long && !all && html`<button class="linkbtn cmall" onClick=${() => setAll(true)}>Show all</button>`}</div>`;
-  }
+  const Description = ({doc}) => html`<div class="tsdesc"><b>Description</b><div class="cmx">${commentBody.of(doc)}</div></div>`;
 
   const day = at => new Date(at).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
 

@@ -88,6 +88,18 @@ class JiraComments(unittest.TestCase):
         self.assertEqual(page.js(f"[{PART}.querySelector('.jcfail').textContent, {PART}.querySelector('summary').textContent]"),
                          ["Can't read Jira comments: HTTP 500", "Jira comments"])
 
+    def test_the_first_comment_of_an_opened_fold_is_not_faded_at_scroll_top(self):
+        page = browser.Browser(self.box, width=1240)
+        self.addCleanup(page.close)
+        page.open(self.url)
+        page.wait("typeof jiraComments !== 'undefined' && typeof jiraComment !== 'undefined'")
+        page.js("const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'fold', className: 'band tickets'}),"
+                " document.body.firstChild);"
+                f" jiraComments.draw(frame, {{k: 'ABC-1', got: {{ok: true, rows: {json.dumps(ROWS)}.map(r => ({{...r, c: 0}}))}}}}); 0")
+        page.wait("!!document.querySelector('#fold .thread')")
+        mask = page.js("(t => getComputedStyle(t).maskImage || getComputedStyle(t).webkitMaskImage || 'none')(document.querySelector('#fold .thread'))")
+        self.assertIn(mask, ("none", ""), "no fade while nothing has scrolled under it")
+
     def test_past_12_rows_it_scrolls_and_shows_every_row(self):
         page = self.card({"ok": True, "rows": [one("ABC-1", str(n), f"16 Oct 10:{n:02d}", f"comment {n}") for n in range(15)]})
         page.wait(f"{PART}.querySelectorAll('.jcrow').length === 15")

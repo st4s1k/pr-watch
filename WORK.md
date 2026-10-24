@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: A closed subtask or a done ticket shows no session line
-Next bug: none
+Next bug: the next bug
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -41,17 +41,6 @@ Next bug: none
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **The first comment of an opened Comments fold shows whole: its avatar and name are not cut under the fold's title line.** *(S · bug)*
-   The maintainer, 2026-10-24: "something is not right here" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3e246f6f-43a0-4156-b36d-b6c69b9c43b6/images/7.png: API-4814's "Comments · 2" open; the first comment's avatar and name are faded out at the top); then picked "Cut comment: quick fix".
-   Cause: dashboard/ui/jiracomments/jiracomments.css, `.thread`: `mask: linear-gradient(to bottom, transparent 0, black 36px)` fades the top 36 px of the thread always, also at scroll position 0, where nothing has scrolled under it. The first comment's avatar and name sit in exactly those 36 px (the thread has no top padding). Not a negative margin, not a sticky header.
-   Fix, smallest: the fade only once the thread has scrolled: `.thread` has no mask; `.thread.scrolled` has it; jiracomments.js sets the class from the thread's scroll event (scrollTop > 0) and clears it at 0. Nothing else changes.
-   Note: queue item "The comments and the details move to the side column…" (WORK.md Queue, item 5) removes this fold later; this is the quick fix until then, and goes with it.
-   Test first, seen failing: in the component tests' way (tests/test_jiracomments.py, headless Chrome as its card() does): an opened fold with two comments, 1240 px: the first comment's avatar is fully opaque at scroll top (computed mask or the elementFromPoint/opacity check on its top 36 px); fails today.
-   Docs: none; the look is unchanged except the cut.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 20:13
-
 
 ## Queue (in order)
 

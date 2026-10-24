@@ -18,8 +18,8 @@ const sideGrip = (() => {
     const max = () => Math.max(MIN, Math.floor(grid.clientWidth / 2));
     const clamp = px => Math.min(max(), Math.max(MIN, Math.round(px)));
 
-    function place() {                                   // in the middle of the gap; none while there is no side column (My tickets, one column)
-      handle.hidden = !width() || grid.classList.contains("wide");
+    function place() {                                   // in the middle of the gap; none while there is no side column
+      handle.hidden = !width();
       if (handle.hidden) return;
       handle.style.left = (grid.clientWidth - width() - gap() / 2 - handle.offsetWidth / 2) + "px";
       handle.setAttribute("aria-valuenow", String(Math.round(width())));

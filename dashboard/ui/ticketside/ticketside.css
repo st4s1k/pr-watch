@@ -1,0 +1,44 @@
+/* My tickets' side column (ui/ticketside/ticketside.js): the opened ticket like Jira, in the side column's place, sticky
+   and fitted to the window (--chat-h, sidechat.js fitTo); the hint when nothing is chosen; the New ticket chat when it
+   takes the column. Values from mockups/mytickets-side (.tside, .attrs, .tsh). Under 820 px only the chat shows. Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .ticketside[hidden] { display: none; }
+  .grid:not(.wide) > .ticketside { display: none; }
+  .ticketside { min-width: 0; }
+  .tssurface { min-height: 100%; box-sizing: border-box; padding: var(--pad); border-radius: var(--radius-l); background: var(--panel);
+    display: flex; flex-direction: column; gap: 12px; font-size: var(--size-body); }
+  .tshead { font-size: var(--size-small); }
+  .tstitle { margin: 0; font: 650 var(--size-title)/1.35 var(--font-title); color: var(--title); }
+  .tsattrs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px var(--space-m); margin: 0; padding: 10px 0;
+    border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); font-size: var(--size-small); }
+  .tsattrs > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .tsattrs > .wide { grid-column: 1 / -1; }
+  .tsattrs dt { color: var(--muted); font-size: var(--size-tiny); }
+  .tsattrs dd { margin: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tsattrs .tkprio { color: var(--muted); }
+  .tsattrs .tkprio.highest { color: var(--red); } .tsattrs .tkprio.high { color: var(--amber); } .tsattrs .tkprio.medium { color: var(--text); }
+  .tsattrs .sdot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted); }
+  .tsattrs .sdot.prog { background: var(--blue); } .tsattrs .sdot.rev { background: var(--merged); } .tsattrs .sdot.block { background: var(--red); }
+  .tsattrs .sdot.done { background: var(--green); }
+  .tsdesc > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 650; color: var(--title); }
+  .tsdesc .cmx.long { max-height: calc(6 * 1.5em); }   /* jiracomment.css's fade, six lines */
+  .tsattrs .plink { color: var(--blue); text-decoration: none; }
+  .tshint { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius-l); }
+  .tshint p { margin: 0 0 4px; }
+  .ticketside .tkpanel { margin: 0; height: 100%; display: flex; flex-direction: column; }
+  .ticketside .tkpanel .cht { flex: 1; min-height: 0; max-height: none; }
+  .tkrow.chosen::after, .s2.chosen::after { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px;
+    background: var(--blue); border-radius: 1px; }
+  .s2.chosen { position: relative; }
+  @media (min-width: 821px) {
+    .grid > .ticketside { grid-area: side; position: sticky; top: var(--cols-gap); align-self: start;
+      height: var(--chat-h, calc(100vh - 2 * var(--cols-gap))); overflow: auto; }
+  }
+  @media (max-width: 820px) {                           /* only the chat shows, as a sheet over the page */
+    .ticketside:not(.asking) { display: none; }
+    .ticketside.asking { position: fixed; inset: 0; z-index: 20; padding: 8px; box-sizing: border-box; background: var(--bg); }
+  }
+  .ticketside-frame { padding: var(--space-s); }   /* the gallery's frame */
+}

@@ -1,6 +1,5 @@
 // ---------- My tickets' tab: its key and address, and its part, fetched the first time the tab opens ----------
-// The tab after My PRs (never in the menu-bar panel) shows your Jira tickets by sprint (bin/tickets/), across
-// both columns of the page: a ticket's line needs the room. Its part (ui/mytickets/) is not in the page, so the page
+// The tab after My PRs (never in the menu-bar panel) shows your Jira tickets by sprint (bin/tickets/), with the list and its side column (ui/ticketside/): a ticket's line needs the room. Its part (ui/mytickets/) is not in the page, so the page
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
 // and adds them, as a terminal adds xterm.js. Each open asks for the tickets and reads Jira when its read is a check
 // old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
@@ -119,7 +118,7 @@ const ticketTab = (() => {
   function place(el, chosen) {                          // true when the tab is chosen: it drew into el (#prs)
     const on = chosen === KEY;
     el.closest(".grid").classList.toggle("wide", on);
-    if (!on) return false;
+    if (!on) { if (typeof ticketSide !== "undefined") ticketSide.hide(); return false; }
     const opened = !box || box.parentNode !== el;
     if (opened) { box = Object.assign(document.createElement("div"), {className: "ticketsbox"}); el.replaceChildren(box); }
     draw();

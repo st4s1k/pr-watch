@@ -14,7 +14,7 @@
 // Jira's arrow; red, amber, plain or grey). A Done ticket's title is muted. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is; a row with no session of PR Watch's says "No session on
 // it". Start and Resume are on a story's row, never a subtask's. Any click on a row but its key (Enter or Space too)
-// opens its card under it (ui/ticketcard/): one rounded surface with the row as its top; a story's subtasks are a part
+// opens its card under it (ui/ticketcard/) and shows the ticket in the side column (ui/ticketside/): one rounded surface with the row as its top; a story's subtasks are a part
 // of it (ui/ticketsubs/), never rows under the story. A move in Jira (Settings › Tickets › Jira moves): a move asked
 // first is the owner line, "You: its last subtask merged. Move it to Ready to Test?", with Move and Not now; one Jira
 // has no path for is the owner line too, amber: "You: Jira has no way from Pending to Ready to Test." (its hover: what
@@ -35,14 +35,14 @@
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
 // ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: caret, key, title,
 // the owner line, Start (Build it in the card).
-// With a Jira login, "New ticket" at the right of the title opens the New ticket chat under it (ui/newticket/). A ticket's
+// With a Jira login, "New ticket" at the right of the title opens the New ticket chat in the side column (ui/ticketside/, ui/newticket/). A ticket's
 // session that says a ticket is needed shows "A ticket is needed" under its story's row (ui/ticketneeded/), whether the card
 // is open or not; its two buttons open that chat, "New ticket · about <KEY>". Questions for others, what a ticket's
 // session needs someone else to decide, list under the band's line (ui/questions/), before the flow.
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const myTickets = (() => {
-  const {html, render, useState} = htmPreact;
+  const {html, render, useState, useRef, useEffect} = htmPreact;
   const caret = open => html`<span class=${caretUi.cls(open)} aria-hidden="true"></span>`;   // every fold's (ui/caret/)
   const unfolded = new Set();                           // the ids of the folds you opened: closed at first
 
@@ -133,7 +133,7 @@ const myTickets = (() => {
       ...(t.needs[r.key] || []).map(t.need)];
   };
   const cls = (r, open, lit) => "tkrow" + (open ? " open" : "") + (r.theirs ? " theirs" : "")
-    + (r.tone === "done" ? " done" : "") + (lit === r.key ? " lit" : "");   // a Done ticket's title muted; lit: a jump landed here
+    + (r.tone === "done" ? " done" : "") + (lit === r.key ? " lit" : "") + (ticketSide.chosenKey() === r.key ? " chosen" : "");   // a Done ticket's title muted; lit: a jump landed here
   const rowLine = (r, t, open, click, keys) => html`<div class=${cls(r, open, t.lit)} key=${r.key} data-key=${r.key}
     onClick=${click} tabIndex="0" aria-expanded=${open ? "true" : "false"} onKeyDown=${keys}>
     <span class="tkc">${caret(open)}</span>
@@ -163,21 +163,20 @@ const myTickets = (() => {
   // local: the page runs on the Mac; opened: the keys whose card shows at first; lit: the key to light, or ""
   // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
   function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded, readComments, lit}) {
-    const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), [asking, setAsking] = useState(false);
+    const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), ref = useRef();
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
-    const needs = ticketNeeded.placed(needed, a.groups);                         // asking: false, true (a new chat) or {id, about}
+    useEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain}));   // the side column, on every draw
+    const needs = ticketNeeded.placed(needed, a.groups);
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
-      onShow=${() => setAsking({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) setAsking({id: got.chat.id, about: ask.key}); }}/>`;
-    const t = {needs, need, lit, points: a.points, stamp: a.lastRead + a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
-      const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
+      onShow=${() => ticketSide.ask({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) ticketSide.ask({id: got.chat.id, about: ask.key}); }}/>`;
+    const t = {needs, need, lit, points: a.points, stamp: a.lastRead + a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => { if (!opened.has(key)) ticketSide.choose(key); setOpened(was => {
+      const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; }); }};
     const cls = "band tickets" + (a.stale ? " stale" : "");
-    return html`<section class=${cls} aria-label="My tickets">
+    return html`<section class=${cls} aria-label="My tickets" ref=${ref}>
       <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}${
         a.lastRead && html` <span class="mtread">· ${a.lastRead}</span>`}</span>${
-        a.login && html`<${newTicket.Button} on=${asking} onClick=${() => setAsking(!asking)}/>`}</h2>
-      ${a.login && asking && html`<${newTicket.Panel} key=${asking.id || "new"} id=${asking.id} about=${asking.about}
-        onClose=${() => setAsking(false)}/>`}
+        a.login && html`<${newTicket.Button} on=${ticketSide.asked()} onClick=${() => ticketSide.ask(!ticketSide.asked())}/>`}</h2>
       ${a.note && html`<p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>`}
       ${(needs[""] || []).map(need)}

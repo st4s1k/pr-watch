@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Folded rows light up evenly and show the app's own tooltip
+
+- **Changed** A folded row's hover box now leaves the same room before its chevron as after its age. Before, it
+  sat about 2 px from the chevron.
+- **Changed** Hovering a PR's title for half a second shows its full title and line count in the app's own
+  tooltip. The browser's grey tooltip on rows and on "Fold this card" is gone.
+
 ## v1.257.3 · 2026-10-25
 
 ### The column gap is 16 px, and the resize handle's line no longer sticks

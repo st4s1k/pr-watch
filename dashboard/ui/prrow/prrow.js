@@ -16,8 +16,7 @@ const prRow = (() => {
   const mark = (turn, fix) => (MARKS[turn] || MARKS.done)(fix);
 
   // a row's button, behind its words: it opens or folds the row's card (ui/minerow/, ui/bandfold/)
-  const button = (pr, open) => `<button class="caret" aria-expanded="${open}" aria-label="${open ? "Fold" : "Open"} ${esc(pr.repo)} #${pr.number}"`
-    + ` title="${open ? "Fold" : "Open"} this card"></button>`;
+  const button = (pr, open) => `<button class="caret" aria-expanded="${open}" aria-label="${open ? "Fold" : "Open"} ${esc(pr.repo)} #${pr.number}"></button>`;
 
   // the PR's link: its number, then ↗; it opens GitHub
   const link = pr => `<span class="onum"><a class="pnum" href="${esc(pr.url)}" target="_blank" rel="noopener">#${pr.number} <span class="pout">↗</span></a></span>`;
@@ -35,7 +34,7 @@ const prRow = (() => {
   // (HTML); state: why()'s, then the facts' HTML under it; time: the time column's HTML; lead: HTML before the title
   // (My PRs' caret, ui/minerow/)
   function html(pr, {kind, state, notes = "", time = "", lead = ""}) {
-    return `<div class="prow"><div class="pwhat">${lead}<span class="title" title="${esc(tip(pr))}">${esc(pr.title)}</span>${link(pr)}${byline(pr, notes)}</div>`
+    return `<div class="prow"><div class="pwhat">${lead}<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${link(pr)}${byline(pr, notes)}</div>`
       + `<div class="pstate m-${kind}">${state}</div><div class="ptime">${time}</div></div>`;
   }
 
@@ -48,8 +47,8 @@ const prRow = (() => {
     why.querySelectorAll("a").forEach(a => a.replaceWith(...a.childNodes));
     const lock = top.querySelector(".lockbox"), tone = (lock ? [...lock.classList].filter(c => c !== "lockbox") : [])
       .concat(top.classList.contains("stale") ? ["stale"] : []).map(c => " " + c).join("");
-    return `<div class="onerow${tone}" id="${esc(top.id)}" data-oneline="${esc(pr.repo)}#${pr.number}"`
-      + ` title="${esc(tip(pr))}">${button(pr, false)}${caretUi.html(false)}<span class="otitle">${esc(pr.title)}</span>${link(pr)}<span class="orepo">${esc(pr.repo)}</span>`
+    return `<div class="onerow${tone}" id="${esc(top.id)}" data-oneline="${esc(pr.repo)}#${pr.number}">`
+      + `${button(pr, false)}${caretUi.html(false)}<span class="otitle" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${link(pr)}<span class="orepo">${esc(pr.repo)}</span>`
       + `<div class="${state.className}">${why.outerHTML}</div><div class="ptime">${top.querySelector(".ptime").innerHTML}</div></div>`;
   }
 

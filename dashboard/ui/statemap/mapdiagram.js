@@ -14,7 +14,7 @@ const mapDiagram = (() => {
 
   // a box's words in a tooltip (ui/tipplace/), never in the layout: 500 ms after the pointer rests on a box, at once when
   // another box follows within 300 ms of the last; hidden 100 ms after the pointer leaves, at once by Esc or a click
-  const WAIT = 500, LEAVE = 100, WARM = 300, GAP = 6;
+  const {WAIT, LEAVE, WARM, GAP} = tipTimes;
   const useBoxTip = () => {
     const [tip, setTip] = useState(null), tipEl = useRef(null);
     const at = useRef({box: null, wait: 0, gone: 0, shown: false, last: 0});

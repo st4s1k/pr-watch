@@ -62,7 +62,7 @@ const DOCS: LaneDef = {
   read: () => ({ flight: { item: 'The board\'s guide', stages: [
     { name: 'Write', state: 'done', value: '20', unit: 'min', detail: 'written', weight: 3 },
     { name: 'Review', state: 'running', value: '4', unit: 'min', detail: 'being read', weight: 2, fraction: 0.5 }] }, word: 'writing' }),
-  edge: () => 'pulse', pause: 'queue', queue: { list: 'queue', title: 'Docs', empty: 'No docs queued.' },
+  edge: () => 'pulse', pause: 'queue', queue: { list: 'queue', title: 'Docs', empty: 'No docs queued.' }, done: { list: 'queueDone', lane: 'queue' },
 }
 
 const docs = (width: number, wide: boolean) => drawPart(() => Stack({ key: 'docs', width,

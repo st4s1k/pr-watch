@@ -7,6 +7,7 @@ import { expect, type Engine } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { On } from 'claude-code'
 import { FIRST_FOLDED, flip, folded, FOLDS, foldsOf, keptWith } from '../hooks/folds.ts'
+import { isList } from '../hooks/lists.ts'
 import { headAt } from '../hooks/headclick.ts'
 import { GROUPS } from '../hooks/lanegroups.ts'
 import { inFlow, place, type Node } from '../hooks/layout.ts'
@@ -18,6 +19,7 @@ import { board, click, clickTitle, drawBoard, edge, find, findAll, fits, isCard,
 // (Notifications come from the toasts)
 const BUG_SESSION = { label: 'build', pid: '9002', minutes: 2, cost: 0.3, lane: 'bugs', steps: ['20:55 read   hooks/lanes.ts'] }
 const ALL: BoardData = { ...WITH_ERRORS, queue: LONG.queue, stuck: STUCK, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE },
+  done: { queue: TOOLS_DONE, bugs: TOOLS_DONE, testfix: TOOLS_DONE },
   sessions: { ...WATCHED.sessions!, runner: [...WATCHED.sessions!.runner, BUG_SESSION] } }
 
 // $.store, kept in a plain object the test reads
@@ -31,7 +33,7 @@ function store(on: On, kept: Record<string, unknown>) {
 }
 
 // The layer a click on a card's title line lands on: a list's title words have their own
-const titleLayer = (card: string) => (['queue', 'bugs', 'testfix', 'tools', 'released', 'done', 'runners', 'settings'].includes(card) ? card + '-title' : card)
+const titleLayer = (card: string) => (isList(card) || ['runners', 'settings'].includes(card) ? card + '-title' : card)
 type Ui = Awaited<ReturnType<typeof opened>>
 // A card as drawn, the first thing in its block (Sessions' Log button and its room are keyed "log" too): its rows under
 // its title line, none while folded; what it says
@@ -67,7 +69,7 @@ const CARDS = FOLDS.filter((c) => !c.startsWith('group-'))      // the lanes' he
 
 test('a click on the title line of each lane\'s card folds it to that line, its words kept; another opens it', async ($, on) => {
   const ui = await everyCard($, on)
-  await foldEach(ui, CARDS.slice(0, 6))                                          // the lanes' In flight and queues
+  await foldEach(ui, CARDS.slice(0, 6))                                          // Features' and Bugs' In flight, queue and Done
   expect(await shown(ui, 'queue')).toMatch(/^▾ QUEUE10 waiting/)           // open: the counts are a line under the title
   await clickTitle(ui, 'queue-title')
   expect(await shown(ui, 'queue')).toMatch(/^▸ QUEUE  10 waiting · next: Item 1/)   // folded, its title line says what it holds
@@ -147,8 +149,8 @@ test('the pane scrolled: a click on the first row of a card whose border is abov
 })
 
 test('the folds: which cards fold, folded at first, a flip, what is kept', () => {
-  expect(FOLDS).toEqual(['group-features', 'group-bugs', 'group-tests', 'group-tools', 'flight', 'queue', 'bug-flight', 'bugs', 'test-flight', 'testfix', 'tools-flight', 'tools', 'watch-card',
-    'watch-card-bugs', 'watch-card-testfix', 'done', 'runners',
+  expect(FOLDS).toEqual(['group-features', 'group-bugs', 'group-tests', 'group-tools', 'flight', 'queue', 'queueDone', 'bug-flight', 'bugs', 'bugsDone',
+    'test-flight', 'testfix', 'testfixDone', 'tools-flight', 'tools', 'done', 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'runners',
     'now', 'settings', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log'])
   expect(FOLDS.filter((c) => folded({}, c))).toEqual(['group-tools', 'errors', 'notify', 'sessions'])
   expect([folded({ errors: false }, 'errors'), folded({ flight: true }, 'flight'), folded({ banner: true }, 'banner')]).toEqual([false, true, false])

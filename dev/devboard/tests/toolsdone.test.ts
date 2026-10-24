@@ -1,11 +1,11 @@
 // What the tools runner delivered, under the Tools heading: "Last done <title> · 15:30" on their In flight card, their
-// Done under their Queue (every item gone live since you last pressed its Mark all as seen, newest first, each its time
-// and commit), "3 done" in the heading. Nothing new: no count, and a Done that says since when.
+// Done under their Queue (every item gone live since you last pressed its Mark all seen, newest first, each its time
+// and commit), "3 done" in the heading. Nothing new: "0 done", and no Done card.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Tools } from '../hooks/model.ts'
 import { SHIPPING, TOOLS_BUILDING, TOOLS_DONE as DONE } from './fixtures.ts'
-import { blocks, board, click, clickTitle, edge, find, has, keyOf, must, opened, said, stubs, texts, titleLine, TOOLS } from './kit.tsx'
+import { blocks, board, click, clickTitle, edge, find, has, keyOf, must, opened, said, stubs, titleLine, TOOLS } from './kit.tsx'
 
 const withTools = (t: Tools): BoardData => ({ ...SHIPPING, tools: t })
 const IDLE = withTools({ ...TOOLS_BUILDING, flight: null, done: DONE })
@@ -30,43 +30,44 @@ test('their Done, under their Queue: the new items newest first, each its time, 
       .toEqual([['group-tools-head', cols], ['group-tools-rule', undefined], ['tools-flight', cols], ['tools', cols], ['done', cols]])
   }
   const card = must(board(BUILDING, 140, { tools: true }), 'done')
-  expect([said(must(card, 'done-h')), said(must(card, 'done-about'))]).toEqual(['▾ DONE', '3 new'])
+  expect([said(must(card, 'done-h')), said(must(card, 'done-about'))]).toEqual(['▾ DONE', '3 today'])
   expect(said(must(card, 'dn0'))).toMatch(/^15:30  The queues' pause line says when builds go on +fabd493$/)
   expect([1, 2].map((k) => said(must(card, 'dn' + k)).slice(0, 7))).toEqual(['14:48  ', '13:57  '])
   expect(said(must(board(BUILDING, 95, { tools: true }), 'dn1'))).toMatch(/…  +5f87349$/)      // a long title cut, the commit kept
   expect(said(must(board(BUILDING, 140), 'group-tools-h'))).toMatch(/6 waiting · 3 done$/)       // folded: the heading counts them
 })
 
-test('its title line says how many are new, with Mark all as seen while it is open and holds any', () => {
-  expect(titleLine(must(board(BUILDING, 140, { tools: true }), 'done-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all as seen \]$/)
+test('its title line has Mark all seen, open and folded; folded it says how many are new', () => {
+  expect(titleLine(must(board(BUILDING, 140, { tools: true }), 'done-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all seen \]$/)
   const folded = titleLine(must(board(BUILDING, 140, { tools: true, folded: ['done'] }), 'done-head'))
-  expect(folded).toMatch(/^▸ DONE  3 new · newest: The queues' pause line says when builds go on · 15:30 +4 ▾$/)   // open only
-  expect(titleLine(must(board(SEEN, 140, { tools: true }), 'done-head'))).toMatch(/^▾ DONE +4 ▾$/)                 // none new: none
+  expect(folded).toMatch(/^▸ DONE  3 today +4 ▾  \[ Mark all seen \]$/)
+  const since = withTools({ ...TOOLS_BUILDING, done: DONE, seen: '11:42' })
+  expect(said(must(board(since, 140, { tools: true }), 'done-about'))).toBe('3 since you last marked')
 })
 
-test('one from an earlier day says its day with its time', () => {
-  const old = withTools({ ...TOOLS_BUILDING, done: [{ ...DONE[0]!, time: 'yesterday 23:50' }] })
-  expect(said(must(board(old, 140, { tools: true }), 'dn0'))).toMatch(/^yesterday 23:50  The queues' pause line/)
+test('a row says its day and time when the read gives it, else its time', () => {
+  const old = withTools({ ...TOOLS_BUILDING, done: [{ ...DONE[0]!, time: 'yesterday 23:50', day: '10-23 23:50' }, DONE[1]!] })
+  const b = board(old, 140, { tools: true })
+  expect([said(must(b, 'dn0')), said(must(b, 'dn1'))]).toEqual([expect.stringMatching(/^10-23 23:50  The queues' pause line/),
+    expect.stringMatching(/^14:48  A runner that waits/)])
 })
 
-test('nothing new since the last press: Done says since when, folded too, and Last done stays', () => {
+test('nothing new since the last press: no Done card, "0 done" on the heading, and Last done stays', () => {
   const b = board(SEEN, 95, { tools: true })
-  expect(texts(must(b, 'done')).join('|')).toBe('▾ |DONE|Nothing new since 11:42.')
+  expect(find(b, 'done')).toBeUndefined()
   expect(said(must(b, 'tf-last'))).toMatch(/^Last done The queues' pause line/)
-  expect(said(must(board(SEEN, 95, { tools: true, folded: ['done'] }), 'done-h'))).toMatch(/^▸ DONE  nothing new since 11:42/)
-  expect(said(must(board(SEEN, 95), 'group-tools-h'))).not.toMatch(/done/)
+  expect(said(must(board(SEEN, 95), 'group-tools-h'))).toMatch(/ · 0 done/)
 })
 
-test('never pressed and nothing done today: no Last done line, no count, and a Done that says so', () => {
+test('never pressed and nothing done today: no Last done line, "0 done", and no Done card', () => {
   const b = board(NONE, 95, { tools: true })
-  expect(find(b, 'tf-last')).toBeUndefined()
-  expect(texts(must(b, 'done')).join('|')).toBe('▾ |DONE|Nothing done today.')
-  expect(said(must(board(NONE, 95), 'group-tools-h'))).not.toMatch(/done/)
+  expect([find(b, 'tf-last'), find(b, 'done')]).toEqual([undefined, undefined])
+  expect(said(must(board(NONE, 95), 'group-tools-h'))).toMatch(/ · 0 done/)
   const unread = withTools({ ...TOOLS_BUILDING, flight: null })                            // an older read, no `done`
-  expect(texts(must(board(unread, 95, { tools: true }), 'done')).join('|')).toBe('▾ |DONE|Nothing done today.')
+  expect(find(board(unread, 95, { tools: true }), 'done')).toBeUndefined()
 })
 
-test('Mark all as seen: kept as the time pressed, the list empties at once and says since when', async ($, on) => {
+test('Mark all seen: kept as the time pressed, the Done card goes at once, Last done stays', async ($, on) => {
   const { calls } = stubs(on, [BUILDING])
   const ui = await opened($, 140)
   await clickTitle(ui, 'group-tools-title')
@@ -74,14 +75,13 @@ test('Mark all as seen: kept as the time pressed, the list empties at once and s
   await ui.press({ key: 'dn-seen' })
   const [path, when] = calls.writes.find(([p]) => p.endsWith('/state/.tools-done-seen')) || []
   expect([path, when]).toEqual([TOOLS + '/state/.tools-done-seen', expect.stringMatching(/^\d{4}-\d\d-\d\dT(\d\d:\d\d):\d\d\n$/)])
-  await has(ui, 'Nothing new since ' + when!.slice(11, 16) + '.')
   await has(ui, /^Last done /)
   expect(await ui.find({ type: 'Text', text: 'The In flight bar is one unbroken bar' })).toBeUndefined()
 })
 
 test('more than 4: they scroll with their ▲ ▼, and with the keys once a click selects them', async ($, on) => {
   const head = must(board(MANY, 140, { tools: true }), 'done-about')
-  expect(said(head)).toMatch(/^6 new · 1–4 of 6/)
+  expect(said(head)).toMatch(/^6 today · 1–4 of 6/)
   stubs(on, [MANY])
   const ui = await opened($, 140)
   await clickTitle(ui, 'group-tools-title')

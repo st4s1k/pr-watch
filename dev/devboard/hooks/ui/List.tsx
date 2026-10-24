@@ -26,7 +26,7 @@ export type ListOf<T> = ListProps & PickProps & {
   list: ListKey; title: string; items: T[]; empty: string; row: (item: T, at: number, k: number) => RenderElement | RenderElement[]
   words?: (range: string) => string[]; fill?: number
   status?: Seg[]                        // its title line's words while it is folded: what it holds, the next item
-  buttons?: CardButton[]                // its own, before its ▲ ▼ (the tools' Done: Mark all as seen)
+  buttons?: CardButton[]                // its own, before its ▲ ▼ (a lane's Done: Mark all seen)
   hit?: (shown: T[]) => RenderElement   // a hit layer of its own over the rows shown (a queue's: QueueList.tsx), else the card's
 }
 

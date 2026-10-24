@@ -31,6 +31,7 @@ export const hm = (at: Date) => pad(at.getHours()) + ':' + pad(at.getMinutes())
 export const dayHm = (at: Date) => DAYS[at.getDay()] + ' ' + hm(at)   // "Tue 09:00", as usage.ts says the gate's times
 export const ymd = (at: Date) => at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate())
 export const ymdhm = (at: Date) => ymd(at) + ' ' + hm(at)
+export const mdhm = (at: Date) => pad(at.getMonth() + 1) + '-' + pad(at.getDate()) + ' ' + hm(at)   // "10-24 15:30", a Done row's
 export const isoMinutes = (at: Date) => ymd(at) + 'T' + hm(at)
 export const isoSeconds = (at: Date) => isoMinutes(at) + ':' + pad(at.getSeconds())   // as the runner writes a time
 export const fileStamp = (at: Date) => isoSeconds(at).replace(/[-:]/g, '').replace('T', '-')   // an answer file's: 20261007-120000

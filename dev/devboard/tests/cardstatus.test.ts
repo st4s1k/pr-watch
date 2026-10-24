@@ -1,7 +1,8 @@
 // Every card on the board is one Card that owns its title line and its fold: folded, the title line says the card's
 // status (a lane: its runner's state; a list: its counts and the next item; Errors: what was handled ...); open, it
 // says none, the card's body does (the maintainer, 2026-10-16: the title line of a folded card tells what is inside).
-// Open-only buttons (▲ ▼, Clear done, Mark all as seen) are gone while folded; Pause, Watch, Log and a dropdown stay
+// Open-only buttons (▲ ▼, Clear done, Notifications' Mark all as seen) are gone while folded; Pause, Watch, Log, a
+// dropdown and a Done's Mark all seen stay
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { FOLDS } from '../hooks/folds.ts'
@@ -14,6 +15,7 @@ import { board, findAll, isCard, must, runs, said, type View } from './kit.tsx'
 
 const BUG_SESSION = { label: 'build', pid: '9002', minutes: 2, cost: 0.3, lane: 'bugs', steps: ['20:55 read   hooks/lanes.ts'] }
 const ALL: BoardData = { ...WITH_BACK, queue: LONG.queue, stuck: STUCK, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE },
+  done: { queue: TOOLS_DONE, bugs: TOOLS_DONE, testfix: TOOLS_DONE }, done_seen: { queue: '11:42' },
   sessions: { ...WATCHED.sessions!, runner: [...WATCHED.sessions!.runner, BUG_SESSION] } }
 const notes = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }]
 const OPEN: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, watchTests: true, notes }
@@ -33,7 +35,8 @@ const SAYS: Record<string, [string, RegExp | null]> = {
   'test-flight': ['IN FLIGHT', /\S/], testfix: ['QUEUE', /\S/],
   'tools-flight': ['IN FLIGHT', /\S/], tools: ['QUEUE', /\S/], 'watch-card': ['WATCH · RUNNER', /session|no Claude/], 'watch-card-bugs': ['WATCH · BUG RUNNER', /session|no Claude/],
   'watch-card-testfix': ['WATCH · TESTS RUNNER', /session|no Claude/],
-  done: ['DONE', /new/], runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null],
+  done: ['DONE', /today/], queueDone: ['DONE', /3 since you last marked/], bugsDone: ['DONE', /3 today/], testfixDone: ['DONE', /\S/],
+  runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null],
   usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],
   log: ['RUNNER LOG', /\S/],
@@ -83,7 +86,7 @@ test('a paused tools build says "paused · N min built" folded, in amber', () =>
   expect(title(cards(board(d, 140, SHUT))['tools-flight']!)).toContain('paused · 22 min built')
 })
 
-test('open-only buttons are gone while folded; Pause, Watch, Log and a dropdown stay', () => {
+test('open-only buttons are gone while folded; Pause, Watch, Log, a dropdown and Mark all seen stay', () => {
   const buttons = (view: View) => {
     const tree = board(ALL, 140, view)
     return (key: string) => findAll(must(tree, 'w-' + key), 'Button').map((b) => String(b.props?.label))   // a block lifts them out of the card
@@ -97,6 +100,7 @@ test('open-only buttons are gone while folded; Pause, Watch, Log and a dropdown 
   expect(shut('flight')).toEqual(expect.arrayContaining(['Pause', 'Watch']))
   expect(shut('sessions')).toContain('Log')
   expect(shut('queue').length).toBeGreaterThan(0)                                // the rows dropdown stays
+  expect([shut('queueDone'), shut('done')]).toEqual([expect.arrayContaining(['Mark all seen']), expect.arrayContaining(['Mark all seen'])])
 })
 
 test('a folded lane says its state: idle, an item held, an item running; never a blank or a stray dot', () => {

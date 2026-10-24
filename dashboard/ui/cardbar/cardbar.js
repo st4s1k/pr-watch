@@ -9,12 +9,17 @@
 const cardBar = (() => {
   let openKey = "";                                     // the card whose ⋯ menu is open, kept across the cards' redraws
 
-  function html(key, {left = "", main = "", more = [], round = ""}) {   // "" for a card with no control; round: Next's (ui/nextround/)
+  // the ⋯ and its menu of the rare buttons; "" with none. It sits in the bar, or at the right of a PR row's title (ui/prrow/)
+  function menu(key, more) {
     const rare = more.filter(Boolean);
-    if (!left && !main && !rare.length && !round) return "";
-    const menu = rare.length ? `<span class="cbmore"><button class="cbmorebtn" data-cardmenu="${esc(key)}" aria-haspopup="menu"`
+    return rare.length ? `<span class="cbmore tkmenu"><button class="cbmorebtn" data-cardmenu="${esc(key)}" aria-haspopup="menu"`
       + ` aria-expanded="false" aria-label="More for ${esc(key)}">⋯</button><div class="cbmenu" role="menu" hidden>${rare.join("")}</div></span>` : "";
-    return `<div class="cardbar${round ? " inround" : ""}">${left ? `<span class="cbleft">${left}</span>` : ""}<span class="acts">${main}${menu}</span>`
+  }
+
+  function html(key, {left = "", main = "", more = [], round = ""}) {   // "" for a card with no control; round: Next's (ui/nextround/)
+    const rare = menu(key, more);
+    if (!left && !main && !rare && !round) return "";
+    return `<div class="cardbar${round ? " inround" : ""}">${left ? `<span class="cbleft">${left}</span>` : ""}<span class="acts">${main}${rare}</span>`
       + `${round ? `<span class="cbround">${round}</span>` : ""}</div>`;
   }
 
@@ -23,7 +28,7 @@ const cardBar = (() => {
   const shown = () => openKey && document.querySelector(`[data-cardmenu="${CSS.escape(openKey)}"]`);
   function show(button) {                               // its card over the others (and not faded while grey)
     const menu = menuOf(button);
-    menu.hidden = false; button.setAttribute("aria-expanded", "true"); button.closest(".card").classList.add("cbopen");
+    menu.hidden = false; button.setAttribute("aria-expanded", "true"); button.closest(".card, .onerow").classList.add("cbopen");
     menu.classList.remove("up");
     menu.classList.toggle("up", floatMenu.upward(menu, button));
   }
@@ -37,7 +42,7 @@ const cardBar = (() => {
     const button = shown();
     openKey = "";
     if (!button) return;
-    menuOf(button).hidden = true; button.setAttribute("aria-expanded", "false"); button.closest(".card").classList.remove("cbopen");
+    menuOf(button).hidden = true; button.setAttribute("aria-expanded", "false"); button.closest(".card, .onerow").classList.remove("cbopen");
     if (focusButton) button.focus({preventScroll: true});
   }
   const visible = el => el && el.closest(".cbmenu[hidden]") ? el.closest(".cbmore").querySelector("[data-cardmenu]") : el;   // giveBack()'s
@@ -69,5 +74,5 @@ const cardBar = (() => {
     else if (!button.parentElement.contains(e.target)) close(false);
   });
 
-  return {html, bind, visible};
+  return {html, menu, bind, visible};
 })();

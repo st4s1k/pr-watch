@@ -1,12 +1,12 @@
 /* A PR card's controls on one line (ui/cardbar/cardbar.js): switches, then its buttons as plain blue links on the
    card's own surface, ⋯ at the right, its menu over what is below. No darker box around them (look A, the
    card-structure picture's last line, extra.css .mk-act; the maintainer, 2026-10-08: "hope this stupid dark card/line
-   will go away"). A My tickets row's ⋯ (ui/ticketmenu/, .tkmenu) takes the same menu. Flat selectors: the app's
+   will go away"). A My tickets row's ⋯ (ui/ticketmenu/) and a PR row's (cardBar.menu()) take the same menu (.tkmenu). Flat selectors: the app's
    lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 10px 0 0; font-size: var(--size-body); }
   .cardbar.busy { opacity: .5; pointer-events: none; }
-  .card.cbopen { position: relative; z-index: 1; opacity: 1; filter: none; }   /* its ⋯ open: over the next cards, clear while grey */
+  :is(.card, .onerow).cbopen { position: relative; z-index: 1; opacity: 1; filter: none; }   /* its ⋯ open: over the next cards, clear while grey */
   .cardbar .cbleft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }
   .cardbar .acts { flex: 1 1 auto; min-width: 0; margin-left: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
   .cardbar .acts .linkbtn { padding: 0; font-size: var(--size-body); font-weight: 400; color: var(--blue); white-space: nowrap; }

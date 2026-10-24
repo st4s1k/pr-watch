@@ -1,6 +1,7 @@
 /* PRs as rows, each band one surface (ui/prrow/prrow.js), its heading a fold (ui/bandfold/). Look A's values
-   (mockups/redesign-rows, extra.css: .sec, .sh, .row, .t, .m, .when, .why, .sw, .s2, .mk). My PRs keeps its cards
-   until its own part, the merged list its own look. Flat: no shadow, no coloured edge. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+   (mockups/redesign-rows, extra.css: .sec, .sh, .row, .t, .m, .when, .why, .sw, .s2, .mk); others' PRs are two lines
+   (mockups/review-rows-github, panel A, extra.css: .gr, .gl1, .gl2, .gst, .chk). My PRs keeps its cards until its own
+   part, the merged list its own look. Flat: no shadow, no coloured edge. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   /* a band: one surface, its heading inside, sentence case, the count muted */
   #prs > .band:not(.mine, .mergedlist) { background: var(--panel); border-radius: var(--r-surface); padding: 14px 0 6px;
@@ -14,6 +15,33 @@
     border: 0; border-radius: 0; font-size: var(--size-body); }
   #prs > .band > .card:not(.minecard, .lit, .onround), #prs > .band.quiet > .row:not(.lit) { background: none; box-shadow: none; }
   #prs > .band > .card.lit:not(.minecard), #prs > .band > .card.onround, #prs > .band.quiet > .row.lit { border-radius: 8px; }
+  /* an others' PR: the mark, then two lines; the ⋯ is the only thing at the right */
+  .grow { --c: var(--text); display: flex; align-items: flex-start; gap: 9px; }
+  .grow.m-you { --c: var(--amber); } .grow.m-run { --c: var(--blue); } .grow.m-fix { --c: var(--red); }
+  .lockbox:is(.slow, .paused) .grow, .onerow:is(.slow, .paused) .grow { --c: var(--amber); }
+  .lockbox.stuck .grow, .onerow.stuck .grow { --c: var(--red); }
+  .grow > .fcaret { margin: 1px -1px 0 0; color: var(--muted); transition: color .12s; }
+  .grow > .mk { margin-top: 6px; }
+  .grow > .fcaret + .mk { margin-left: -1px; }
+  .gmain { flex: 1; min-width: 0; }
+  .gl1 { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+  .grow .title { flex: 0 1 auto; min-width: 0; font-size: var(--size-title); font-weight: 600; color: var(--title);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chk { width: 15px; height: 15px; flex: none; } .chk.ok { color: var(--green); } .chk.bad { color: var(--red); }
+  .grow .byline { margin-top: 2px; font-size: var(--size-small); color: var(--muted); overflow-wrap: anywhere; }
+  .grow .byline .repo { margin: 0; color: inherit; font-weight: 400; }
+  .gst { color: var(--c); font-weight: 550; }
+  .gst .state { color: color-mix(in srgb, var(--green) 62%, var(--text)); }   /* Quiet: approved green, a draft muted */
+  .gst .state.draft { color: var(--muted); }
+  .gst a { color: inherit; text-decoration: none; } .gst a:hover { text-decoration: underline; }
+  .gst .age { font-weight: 400; }
+  /* the card's body under the row (always open: Your turn, Ready): at the title's left edge, 8 px under the row */
+  #prs > .band > :is(.card:not(.revcard), .row) > .grow ~ * { margin-left: 17px; }
+  #prs > .band > .row.opened > .grow ~ * { margin-left: 42px; }   /* opened: after the caret too */
+  #prs > .band > :is(.card:not(.revcard), .row) > .grow + * { margin-top: 8px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; font-size: var(--size-small); color: var(--muted); }
+  .lockfacts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 6px; font-size: var(--size-small); color: var(--muted); }
+  .lockfacts > .pills, .lockfacts > .bgline { flex-basis: 100%; margin: 0; }
   .prow { display: grid; grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px; align-items: start; }
   /* the title, its number after it (62 px, as a line's), the repo under them */
   .pwhat { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 62px; column-gap: 8px; align-items: baseline; }
@@ -32,12 +60,12 @@
   a.pnum:hover { text-decoration: underline; }
   a.pnum .pout { font-size: var(--size-tiny); color: var(--blue); }
 
-  /* a row that opens or folds a card (a long band's line and its opened card, My PRs' row): the caret grey before its
+  /* a row that opens or folds a card (a band's closed row and its opened card, My PRs' row): the caret grey before its
      title (extra.css: .ok-card, .minecard .pwhat), its button behind its words, the whole row, seen only with the keys */
   .pwhat:has(> .fcaret) { grid-template-columns: 18px minmax(0, 1fr) 62px; }
   .pwhat:has(> .fcaret) > :not(.fcaret, .title, .onum) { grid-column: 2 / -1; }
   .pwhat > .fcaret { grid-row: 1; grid-column: 1; align-self: center; color: var(--muted); }
-  .prow:has(> button.caret) { position: relative; z-index: 0; }
+  :is(.prow, .grow):has(> button.caret) { position: relative; z-index: 0; }
   button.caret { position: absolute; inset: 0; z-index: -1; margin: 0; padding: 0; border: 0; border-radius: 8px;
     background: none; box-shadow: none; }
   button.caret:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -48,13 +76,9 @@
   /* the state: a small mark (its shape and colour) and its words in that colour; the facts under them, plain */
   .pstate { --c: var(--muted); min-width: 0; }
   .pstate.m-you { --c: var(--amber); } .pstate.m-run { --c: var(--blue); } .pstate.m-fix { --c: var(--red); }
-  .lockbox.slow .pstate, .lockbox.paused .pstate, .onerow.slow .pstate, .onerow.paused .pstate { --c: var(--amber); }
-  .lockbox.stuck .pstate, .onerow.stuck .pstate { --c: var(--red); }
   .pstate .why { display: flex; align-items: flex-start; gap: 9px; font-size: var(--size-body); font-weight: 600;
     color: color-mix(in srgb, var(--c) 62%, var(--text)); overflow-wrap: anywhere; }
   .pstate.m-idle .why { color: var(--text); font-weight: 550; }
-  .pstate .why .state { color: color-mix(in srgb, var(--green) 62%, var(--text)); }   /* Quiet: approved green, a draft muted */
-  .pstate .why .state.draft { color: var(--muted); }
   .pstate .why a { color: inherit; text-decoration: none; } .pstate .why a:hover { text-decoration: underline; }
   .pstate .why .age { font-weight: 400; }
   .mk { width: 8px; height: 8px; flex: none; margin-top: 5px; border-radius: 50%; background: var(--c); }
@@ -64,33 +88,19 @@
   .m-run .mk { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 calc(10px * var(--blur)) var(--c); }
   .pstate > :not(.why) { margin: 3px 0 0 17px; font-size: var(--size-small); color: var(--muted); }
   .pstate .pills { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-  .pstate .pill { padding: 0; border-radius: 0; background: none; font-size: var(--size-small); font-weight: 400; color: var(--muted); gap: 6px; }
-  .pstate .pill.red { color: color-mix(in srgb, var(--red) 45%, var(--muted)); }
-  .pstate .pill.amber { color: color-mix(in srgb, var(--amber) 45%, var(--muted)); }
-  .pstate :is(a, button).pill:hover { filter: none; text-decoration: underline; }
-  .pstate .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
+  :is(.pstate, .pills) .pill { padding: 0; border-radius: 0; background: none; font-size: var(--size-small); font-weight: 400; color: var(--muted); gap: 6px; }
+  :is(.pstate, .pills) .pill.red { color: color-mix(in srgb, var(--red) 45%, var(--muted)); }
+  :is(.pstate, .pills) .pill.amber { color: color-mix(in srgb, var(--amber) 45%, var(--muted)); }
+  :is(.pstate, .pills) :is(a, button).pill:hover { filter: none; text-decoration: underline; }
+  :is(.pstate, .pills) .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
   .pstate .bgline { gap: 0 6px; font-size: var(--size-small); }
 
-  /* one line per PR, in a long band (ui/bandfold/): the caret, the title, the number "#97 ↗" (one column in every
-     band, so the numbers line up), the repo, the state's words, the time. The picked mockup's values
-     (mockups/layouts-picked, panel 3, extra.css: .lp-one, .lp-rn); its columns and the caret's, mockups/carets,
-     column A (extra.css: .onerow:has(.ok-car)); the number after the title, the maintainer 2026-10-17 */
-  .onerow { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 62px 84px 200px 44px; column-gap: 8px;
-    align-items: center; padding: 8px var(--pad); line-height: 1.35; }
-  .onerow > .fcaret { color: var(--muted); }
-  .onerow .otitle { font-size: var(--size-body); font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .onerow .orepo { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--size-small); color: var(--text);
-    font-weight: 600; white-space: nowrap; }
-  .onerow .pstate .why { align-items: center; font-size: var(--size-small); white-space: nowrap; }   /* not cut: a running mark's
-     glow stays round; its words cut themselves */
-  .onerow .why > :not(.mk) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .onerow .mk { margin-top: 0; }
-  .onerow .ptime { padding-top: 0; }
+  /* a closed row in a band of others' PRs (ui/bandfold/): its two lines, the caret before the mark, the title in the
+     body's size; the whole row is the button behind it (mockups/carets, column A: the caret) */
+  .onerow { position: relative; padding: 9px var(--pad); }
+  .onerow .title { font-size: var(--size-body); }
+  .onerow:hover > .grow > .fcaret { color: var(--text); }
   .onerow.stale, body.stale .onerow { filter: grayscale(1); opacity: .6; }
-  /* a narrow column of bands (ui/bandfold/'s NARROW: a phone, a two-column window that is not wide): the title, the
-     number, the state, the time; the repo is the card's */
-  .band.narrow > .onerow { grid-template-columns: 18px minmax(0, 1fr) 62px minmax(0, 38%) 50px; gap: 10px 8px; }
-  .band.narrow > .onerow .orepo { display: none; }
 
   /* a phone or a narrow card (two panes): the title and the time on one line, the state under them. The card's
      width decides, not the window's: the band is the container */

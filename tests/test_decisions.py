@@ -881,7 +881,7 @@ class Turns(unittest.TestCase):
         card = self.pr(reviewDecision="APPROVED", myOpenThreads=1)
         self.assertEqual(server.turn_of(card), "author")
         self.assertEqual(server.reason_of(card, "author"), "Approved by others · your comment is open")
-        self.assertEqual(server.reason_of(self.pr(myOpenThreads=2), "author"), "Author's turn: your 2 comments are open")
+        self.assertEqual(server.reason_of(self.pr(myOpenThreads=2), "author"), "your 2 comments are open")
         self.assertEqual(server.turn_of(self.pr(reviewDecision="APPROVED", myOpenThreads=0)), "done")
 
     def test_the_open_comments_come_from_the_last_pass_mark(self):

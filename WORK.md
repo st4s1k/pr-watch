@@ -47,6 +47,22 @@ Next bug: next bug
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **In a PR row's narrow layout the state block starts where the title starts, after the chevron: its mark under the title's first letter, never under the chevron.** *(S · bug)*
+   The maintainer, 2026-10-25, a screenshot of My PRs in the narrow layout (the ○ and "Nothing open / Ready for review · waits for a teammate's approval" starting left of the chevron, under it): "seems like this part needs to be indented, not sure how to achieve that in a title". Picked "After the chevron" over "Mark under chevron":
+   ```
+   ›  [API-4953] [team-repo | Ret…  #118 ↗   2 d
+   team-repo · API-4953 ↗ · 286 lines
+   ○ Nothing open
+   Ready for review · waits for a
+   teammate's approval
+   ```
+   Cause: ui/prrow/prrow.css, the narrow rule (`@container (max-width: 560px)`, and the @media fallback if kept): `.prow .pstate { grid-column: 1 / -1; grid-row: 2 }` spans the whole row, while the title sits in .pwhat's second column (`.pwhat:has(> .fcaret) { grid-template-columns: 18px minmax(0, 1fr) 62px }`, column-gap 8px).
+   Fix: in the narrow rule, a row with a chevron (.prow:has(.fcaret)) starts its .pstate at the title's left edge: an inset equal to .pwhat's chevron column plus its gap, taken from the same values (one variable for the 18 px and the 8 px, used by both rules, no copied numbers). The mark and its words keep their own spacing. Rows with no chevron: as today. The wide layout: unchanged.
+   Tests first, seen failing: in the component tests' way: a My PRs row and a teammate's row at a 415 px band: the state mark's left equals the title's left (±1 px).
+   Docs: none.
+   Confirmed: the maintainer, 2026-10-25.
+   Queued: 2026-10-25 01:47
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

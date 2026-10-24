@@ -1328,3 +1328,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   item's file to dev/queue/parked/tools/ on the queue branch (main and work.md untouched); /progress still asks about
   it. A Park by title parks the item with that whole title, not an earlier one that starts the same. The board reloads
   by itself (v1.63.0); the runner parts are live at the runners' restart.
+- **The dev board shows a runner that stopped because its queue is empty as done, not red and not STUCK.** *(S · bug)*
+  bef8aa1: A runner whose queue ran out now shows as done: no red banner, no STUCK row, no red edge or toast; its card
+  says "Done at 21:36: the queue is empty." in a muted tone. Any other stop stays red. Live at once: the board reloads
+  by itself.

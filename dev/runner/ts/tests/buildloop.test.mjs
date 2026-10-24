@@ -72,7 +72,13 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     commitQueue: (message) => (w.commits.push(message), `q-${w.tree}`),
     subject: (sha) => (sha === 'cloud1' ? w.cloudSubject : `WORK.md: queued (${sha})`),
     queueBase: (sha) => step(`base ${sha}`),
+    rechecks: [],                                    // the tests runner's recheck of each item: the tests still failing
+    commitSubjects: [],                              // the subjects of a batch's commits
+    recheck: (sha, tests) => (step(`recheck ${sha} ${tests.join(' ')}`), w.rechecks.shift() ?? tests),
+    dropItem: (title, why) => step(`drop ${title}: ${why}`),
+    subjects: () => w.commitSubjects,
     workAt: () => {
+      if (w.rawWork) return w.rawWork                // a fixed list: the session's stop ends the run
       const item = items.shift()
       if (item === undefined) w.stopping = true
       const [title, body, next] = Array.isArray(item) ? item : [item, 'x', '']
@@ -668,4 +674,40 @@ test('a build that cannot check here parks the item with its words; no retry, th
   assert.ok(w.steps.includes('park -: needs WebKit'))
   assert.deepEqual(w.titles[0], 'First.')
   assert.ok(w.steps.includes('ship sha2'))
+})
+
+const TESTED = (n) => `${n}. **Item ${n}.** *(S · bug)* Alone: \`tests/run.sh t.A.test_${n}\`.\n`
+
+test('the tests runner: every item passes on main: no session, the next pass pushes the removal', async () => {
+  const w = world({ lane: 'testfix', items: [['A test.', 'Alone: `tests/run.sh t.A.test_b`.'], ''] })
+  w.rechecks = [[]]
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.tasks, [])
+  assert.ok(w.steps.includes('recheck main0 t.A.test_b'))
+  assert.ok(w.steps.includes('drop A test.: passes on main main0: done, no session'))
+  assert.ok(w.said.includes('  passes on main main0: done, no session (A test.)'))
+})
+
+test('the tests runner: three S items go to one plan and one build session, an item with no commit parks alone', async () => {
+  const w = world({ lane: 'testfix', sessions: [{ result: 'READY /t/plan.md' }, { ...ready('sha1'), stop: true }] })
+  w.rawWork = `## Queue (in order)\n\n${TESTED(1)}${TESTED(2)}${TESTED(3)}`
+  w.commitSubjects = ['WORK.md: queued x', 'Item 1.', 'Item 3.']
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.match(w.tasks[0], /Plan these 3 items as one; name each item's cause with file:line/)
+  assert.match(w.tasks[1], /Your items, in this order: 1\. Item 1\. \(still failing on main main0: t\.A\.test_1\) 2\. Item 2\./)
+  assert.deepEqual(w.opts[0], { size: 'M' })
+  assert.deepEqual(w.steps.filter((s) => /^(park|ship)/.test(s)),
+    ['park -: its batch build made no commit for it', 'ship sha1'])
+  assert.deepEqual(w.titles, ['Item 2.', 'Item 1.'])
+})
+
+test('the tests runner: passes that drop items are no build tries: three in a row, then the item builds', async () => {
+  const body = 'Alone: `tests/run.sh t.A.test_b`.'
+  const w = world({ lane: 'testfix', items: [['A.', body], ['A.', body], ['A.', body], ['A.', body]],
+    sessions: [{ ...ready('t1'), stop: true }] })
+  w.rechecks = [[], [], []]
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.equal(w.steps.filter((s) => s.startsWith('drop ')).length, 3)
+  assert.ok(w.steps.includes('session build'))
+  assert.ok(!w.said.some((l) => l.startsWith('no progress')))
 })

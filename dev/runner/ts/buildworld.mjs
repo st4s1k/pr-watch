@@ -6,6 +6,7 @@
 // Its folders and its STOP file: world.mjs's folders(); what else the lane has of its own (its inbox, list and queue
 // folder) from LANE.
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
@@ -19,6 +20,7 @@ import { docsWorld } from './docsweepworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { nowNamed } from './inbox.ts'
+import { slugOf } from './names.ts'
 import { keepWork } from './keepwork.mjs'
 import { park } from './park.ts'
 import { planWorld } from './planworld.mjs'
@@ -26,8 +28,10 @@ import { pushQueueChange } from './push.ts'
 import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
+import { failingOf } from './testbatch.ts'
 import { passWorld } from './waitsworld.mjs'
-import { exited, firstLine, git, gitOk, gitOut, isDir, quietGit, readText, sayer, tool, toolLogged } from './world.mjs'
+import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readText, runTests, sayer, tool, toolLogged }
+  from './world.mjs'
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const AGAIN = 120                                    // seconds before a ship whose node failed is started again
@@ -146,6 +150,20 @@ export function buildWorld(f) {
       }
     },
     subject: (sha) => gitOut(f.repo, 'log', '-1', '--format=%s', sha),
+    subjects: (from, to) => splitLines(gitOut(f.repo, 'log', '--reverse', '--format=%s', `${from}..${to}`)),
+    // the tests runner's recheck: the item's tests alone in the build folder at <sha>; the ones still failing, null when no
+    // test ran (a folder with leftovers is not touched)
+    recheck: (sha, tests) => {
+      if (gitOut(f.dev, 'status', '--porcelain') || !gitOk(f.dev, 'checkout', '-q', '--detach', sha)) return null
+      const log = join(f.t, 'sessions', `recheck-${sha.slice(0, 7)}.log`)
+      const ran = runTests(log, f.dev, tests, { TEST_JOBS: '4' })
+      return existsSync(log) ? failingOf(tests, logLines(log), ran.status) : null
+    },
+    dropItem: (title, why) => {                      // inbox-apply takes it out of the queue on the next pass
+      mkdirSync(lane.inbox, { recursive: true })
+      const same = createHash('sha1').update(title).digest('hex').slice(0, 6)   // slugs of long titles can clash
+      writeFileSync(join(lane.inbox, `remove-${slugOf(title)}-${same}.txt`), `${title}\nWhy: ${why}\n`)
+    },
     queueBase: (sha) => writeFileSync(join(f.s, `.queue-base${f.lane ? `-${f.lane}` : ''}`), sha + '\n'),
     workAt: (sha) => git(f.repo, 'show', `${sha}:${lane.file}`).stdout ?? '',
     pull: () => {

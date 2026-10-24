@@ -3,7 +3,7 @@
 // park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, parkitem.mjs,
 // bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
@@ -16,8 +16,9 @@ import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { releaseClock } from './releasetime.mjs'
+import { failingOf } from './testbatch.ts'
 import { sleep } from './waitsworld.mjs'
-import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, quietGit, runInto, runTests,
+import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
   sayer } from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
@@ -92,6 +93,12 @@ export function shipWorld(f, end = '') {
     },
     // the docs check: test_docs in the fix folder (fixTree put the commit there)
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
+    // the tests runner's batch: an item's tests in the fix folder; the ones still failing, null when no test ran
+    itemTests: (tests, log) => {
+      const ran = runTests(log, f.fix, tests, { TEST_JOBS: '4' })
+      return existsSync(log) ? failingOf(tests, logLines(log), ran.status) : null
+    },
+    itemsLog: (sha) => join(f.t, 'sessions', `items-${sha.slice(0, 7)}.log`),
     docsLog: (sha) => join(f.t, 'sessions', `docs-${sha.slice(0, 7)}.log`),
     // the push and the release
     shipTree: () => {

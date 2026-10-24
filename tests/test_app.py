@@ -1137,7 +1137,7 @@ class Unbuilt(unittest.TestCase, App):
             job = plistlib.load(source)
         self.assertEqual(job["ProgramArguments"][0:2] + job["ProgramArguments"][3:],   # a guard: its scripts gone, it says so once
                          ["/bin/sh", "-c", self.support, os.path.join(self.app, PART, "bin", "pr-watchd.py")])
-        self.assertEqual(job["EnvironmentVariables"]["PR_WATCH_CONFIG"], self.config)
+        self.assertNotIn("PR_WATCH_CONFIG", job.get("EnvironmentVariables", {}), "~/.pr-watch: found by itself")
         self.assertEqual(job["StandardOutPath"], os.path.join(self.support, "pr-watchd.out"))
         # the session hook of an app install: its paths have spaces, and the command still runs
         hooked = self.py("setup.py", "hook")
@@ -1177,7 +1177,7 @@ class Unbuilt(unittest.TestCase, App):
         session = run["args"][run["args"].index("--session-id") + 1]   # its scripts through its own link (jobfiles)
         watch = os.path.join(state, "jobs", session, os.path.basename(self.app), PART, "bin", "watch-prs.py")
         self.assertEqual(os.path.realpath(watch), os.path.realpath(os.path.join(self.app, PART, "bin", "watch-prs.py")))
-        self.assertEqual((run["cwd"], run["env"]["PR_WATCH_CONFIG"]), (os.path.join(state, "checkouts", "api"), self.config))
+        self.assertEqual((run["cwd"], run["env"]["PR_WATCH_CONFIG"]), (os.path.join(state, "checkouts", "api"), ""))
         self.assertIn(f"Start the pass in one call: {shlex.quote(watch)} start-pass api 215 ", run["args"][0])
         self.assertIn(f"Bash({shlex.quote(watch)} *)", permrules.launched(run["args"])["allow"])
 
@@ -1289,13 +1289,13 @@ class Unbuilt(unittest.TestCase, App):
         self.assertTrue(os.path.isdir(desktop))
 
     def test_a_running_checkout_is_imported_and_its_watcher_moves_to_the_app(self):
-        """The app's first setup next to a checkout that runs: Import takes its config.json and keeps its state
-        folder (review marks, logs, your own team presets); the app's dashboard stays its own in that shared folder,
+        """The app's first setup next to a checkout that runs: Import takes its config.json; the state folder is ~/.pr-watch
+        for both (review marks, logs, your own team presets); the app's dashboard stays its own in that shared folder,
         and draws the cards the checkout's check read there, as the checkout's dashboard does; the setup's Install
         moves the watcher to the app, and the checkout's dashboard then says where it runs."""
         os.remove(self.config)
-        self.box.edit_config(lambda c: c.pop("state_dir", None))   # the checkout's default: ~/.pr-watch
-        shared = os.path.join(self.box.home, ".pr-watch")
+        shared = os.path.join(self.box.home, ".pr-watch")    # a checkout not yet moved: its state_dir names ~/.pr-watch
+        self.box.edit_config(lambda c: c.update(state_dir=shared))
         quiet = {"FAKE_LAUNCHCTL_NO_RUN": "1"}
         installed = self.box.install()
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
@@ -1312,7 +1312,7 @@ class Unbuilt(unittest.TestCase, App):
         def mine():
             answer = app.call("/api/presets")[1]
             return [preset["title"] for preset in answer["presets"] if not preset["builtIn"]], answer["local"]["path"]
-        self.assertEqual(mine()[0], [])
+        self.assertEqual(mine(), (["My team"], os.path.join(shared, "presets.json")), "one folder: the app's own already")
         code, answer = app.call("/api/setup/import", {})
         self.assertEqual((code, answer["message"]), (200, f"imported the settings of {REPO}"), answer)
         self.assertEqual(mine(), (["My team"], os.path.join(shared, "presets.json")))
@@ -1320,7 +1320,7 @@ class Unbuilt(unittest.TestCase, App):
                          [f"Settings imported from {REPO}"], "in the Activity panel")
         with open(self.config) as source:
             imported = source.read()
-        self.assertEqual(json.loads(imported)["state_dir"], shared)
+        self.assertNotIn("state_dir", json.loads(imported))
         code, answer = app.call("/api/setup/import", {})    # set up now: a second import replaces nothing
         self.assertEqual((code, answer["message"]),
                          (400, "nothing to import: this copy has its settings, or no other copy runs"))
@@ -1353,8 +1353,8 @@ class Unbuilt(unittest.TestCase, App):
         self.assertIn(f"the watcher runs {REPO} now: this install moves it here", moved.stdout)
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             job = plistlib.load(source)
-        self.assertEqual((job["ProgramArguments"][-1], job["EnvironmentVariables"]["PR_WATCH_CONFIG"]),
-                         (os.path.join(self.app, PART, "bin", "pr-watchd.py"), self.config))
+        self.assertEqual((job["ProgramArguments"][-1], job.get("EnvironmentVariables", {}).get("PR_WATCH_CONFIG")),
+                         (os.path.join(self.app, PART, "bin", "pr-watchd.py"), None))
         self.assertIsNone(app.call("/api/setup/state")[1]["watcherElsewhere"])
         self.assertEqual(Client(base, other).call("/api/status")[1]["watcher"]["elsewhere"]["where"], self.app)
         self.assertEqual(health(Client(base, other)), ("amber", f"runs {self.app}, with its settings, not this copy"))

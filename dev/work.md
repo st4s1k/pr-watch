@@ -1332,3 +1332,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   bef8aa1: A runner whose queue ran out now shows as done: no red banner, no STUCK row, no red edge or toast; its card
   says "Done at 21:36: the queue is empty." in a muted tone. Any other stop stays red. Live at once: the board reloads
   by itself.
+- **An item file left in the old tools inbox goes into the tools queue by itself, not unseen.** *(S · bug)* 0944108: At
+  each pass, before the groom, the tools runner takes every item file in inbox/tools/ through queue-add --lane tools and
+  moves it to inbox/tools/done/. A file queue-add refuses goes there as <name>.failed, its why in queue.log. Each file
+  gets one queue.log line. Live at the tools runner's restart. README's queue-add paragraph says it.

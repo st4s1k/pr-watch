@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Stages diagram keeps its size on hover
+
+- **Fixed** The Stages diagram no longer shrinks and grows when you hover a box. The legend under it is now only its keys, on a line that never changes.
+- **Changed** Rest on a box for half a second to see its words in a tooltip under it. Moving to the next box within 0.3 seconds shows its words at once.
+
 ### test_app passes again: three tests expect the one ~/.pr-watch folder
 - **Fixed** Nothing changes for you, only tests. Three tests of the app expected the setup from before the one
   `~/.pr-watch` folder (v1.244.0). They checked the config path in the watcher's job and the session. One also

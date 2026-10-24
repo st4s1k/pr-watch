@@ -245,7 +245,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - Beside the list is the PR's own part of the picture in [A ticket's states](../../how-it-works/ticket-states/README.md),
   scaled to fit, lit for this PR: the boxes it went through and the arrows it took are green with a ✓, the box it is in is amber with
   *"now"* while it waits (blue while a session or PR Watch works on it), the boxes still to go and their arrows are
-  grey and dashed, and every other box and arrow is faint. Hover a box to read its when, who moved it and why (*"3
+  grey and dashed, and every other box and arrow is faint. Rest on a box for half a second to read its when, who moved it and why (*"3
   times"* when it came round again), or for a faint box its owner; click a box to open its row in the list.
   It shows the PR's states only: the ticket has its own map. Under 560 px
   the diagram sits in **› The diagram** under the list and scrolls sideways inside its own frame.

@@ -41,7 +41,6 @@
   .sm-ldot.waits { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent); }
   .sm-ldot.run { background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
   .sm-lring { border: 1.5px solid var(--muted); }
-  .sm-tip { color: var(--text); }
 
   @media (max-width: 560px) {                           /* a phone: the list, then "› The diagram", a fold with its own sideways scroll */
     .sm-body { display: block; overflow-y: auto; }
@@ -51,6 +50,5 @@
     .sm-diagram.open .sm-dframe { display: block; flex: none; overflow-x: auto; }
     .sm-diagram.open .smap svg { position: static; width: 640px; height: auto; }
     .sm-diagram.open .sm-legend { display: flex; }
-    .sm-legend .sm-tip { display: none; }
   }
 }

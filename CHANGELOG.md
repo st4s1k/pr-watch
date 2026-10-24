@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.257.2 · 2026-10-25
 
 ### An opened row in a narrow card keeps its title readable
 - **Fixed** An opened PR row in a narrow card, such as one of two panes, no longer breaks its title letter by letter.

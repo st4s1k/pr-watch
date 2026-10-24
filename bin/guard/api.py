@@ -17,7 +17,7 @@ import tempfile
 from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import claudesettings  # noqa: E402
+from core import claudesettings, home  # noqa: E402
 from guard import bashcall, github, gitreads, jira, lent, memory, paths, searchreads  # noqa: E402
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
@@ -52,11 +52,19 @@ def grown(limits: Dict) -> Dict:
     the session holds under the running PR Watch, bin/sessiongrants.py), so a session started before an update gets
     the update's. New words only for a session given words at its launch (none: it runs every word). The commits a branch
     PR Watch rebased sits on (BASES, bin/fixmove.py) are read by pushes.py. As they are when there is none or it does
-    not read."""
+    not read. A session launched before the move to ~/.pr-watch (core/home.py) has a `more` path that is gone: its
+    folders under the old state folder are read under the new one, and the file at the new one."""
     try:
         with open(str(limits.get("more") or "")) as source:
             given = json.load(source)
-    except (OSError, ValueError):
+    except OSError:
+        limits, more = _moved(limits)
+        try:
+            with open(more) as source:
+                given = json.load(source)
+        except (OSError, ValueError):
+            return limits
+    except ValueError:
         return limits
     given = given if isinstance(given, dict) else {}
     entries = [one for key, one in given.items() if key not in (NOW, BASES, ALLOW) and isinstance(one, dict)]
@@ -81,6 +89,21 @@ def allowed(call: Mapping, limits: Dict) -> bool:
     given = call.get("tool_input")
     command = str(given.get("command") or "") if isinstance(given, dict) else ""
     return call.get("tool_name") == "Bash" and lent.allows(command, str(call.get("cwd") or ""), limits)
+
+
+def _moved(limits: Dict) -> tuple:
+    """(`limits` with its folders under the old state folder mapped to the new one, the `more` file at the new one):
+    the old folder is the one above the launched `more` file's own (<state>/devgrants/<id>.json). Unchanged when
+    `more` names none or the state did not move."""
+    more = str(limits.get("more") or "")
+    old, new = os.path.dirname(os.path.dirname(more)), home.state_dir()
+    if not more or old == new:
+        return limits, more
+
+    def now(folder: str) -> str:
+        return os.path.join(new, os.path.relpath(folder, old)) if folder.startswith(old + os.sep) else folder
+    return (dict(limits, folders=[now(folder) for folder in limits.get("folders", [])]),
+            os.path.join(new, "devgrants", os.path.basename(more)))
 
 
 def _joined(launched: Optional[Sequence[str]], given: Sequence[object]) -> list:

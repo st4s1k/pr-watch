@@ -5,6 +5,7 @@
 // column, the shares right-aligned in the last ("< 1 %" lines up on its "%"); no share read yet, no last column. Where
 // a line is too narrow, the state is cut with …, never the name, the share or the room kept for its buttons (Now.tsx).
 // Pure, no $.
+import { finished } from './finished.ts'
 import type { BoardData, CloneWait, Shares, Tone } from './model.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { cut, pad, padStart, width, type TextSeg } from './text.ts'
@@ -35,7 +36,8 @@ const byYou = (d: BoardData, lane: PauseLane, s: RowState, down: boolean, holds?
 // The runner (main): stopped, restarts, paused by the gate, stopping or running
 function runner(d: BoardData): RowState {
   const r = d.runner
-  const s: RowState = !r.running ? (d.stop ? { word: 'stopped by you', tone: 'warning' } : { word: 'stopped', tone: 'error' })
+  const s: RowState = !r.running ? (d.stop ? { word: 'stopped by you', tone: 'warning' }
+      : finished(r.stopped) ? { word: 'done', tone: 'inactive' } : { word: 'stopped', tone: 'error' })
     : r.restarting ? { word: 'restarts after this item', tone: 'inactive' }
     : r.paused ? { word: 'paused', tone: 'warning' }
     : r.stopping ? { word: 'stopping', tone: 'warning' } : { word: 'running' }

@@ -5275,7 +5275,7 @@ class Components(ReadOnly):
         page.js("""api.get = async () => ({ok: true, chat: {id: 'ab12cd34', spec: 'New ticket', state: 'started', hold: '', view: '', buttons: {}},
           messages: [], live: null, noAnswer: false}); api.post = async () => ({ok: true}); 0""")
         page.wait("!!document.querySelector('#needbox .tkpanel .cht-head button.cht-link')")
-        page.js("[...document.querySelectorAll('#needbox .tkpanel button')].find(b => b.textContent === 'End chat').click(); 0")
+        page.js("[...document.querySelectorAll('#needbox .tkpanel button')].find(b => b.textContent === 'End chat session').click(); 0")
         page.wait("!document.querySelector('#needbox .tkpanel')")
         self.assertEqual(page.js("document.querySelectorAll('#needbox .cht').length"), 0, "End chat closes the New ticket box")
 

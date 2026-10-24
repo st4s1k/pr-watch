@@ -74,7 +74,7 @@ while it is open). The card stays where you were. One chat is open at a time; pr
 it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept for next time.
 
 - Ask the session anything about the ticket. It answers in the chat. Nothing you type reaches Jira or GitHub.
-- The chat is the ticket's own session: it never starts one, and nothing in it ends it. There is no **End chat** and no
+- The chat is the ticket's own session: it never starts one, and nothing in it ends it. There is no **End chat session** and no
   **Stop** here; **Stop** stays on the ticket's card.
 - When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
   it, so an answer is sent once, wherever you typed it.

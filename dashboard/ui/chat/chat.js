@@ -87,7 +87,7 @@ const chatPart = (() => {
     const settledAt = m => messages.some(one => one.n > m.n && (one.who === "you" || ((chat || {}).settles || []).includes(one.kind)));   // the card's wait is over
     return html`<section class="cht" aria-label=${title}>
       <div class="cht-head"><div class="cht-av ses" aria-hidden="true">${letter}</div><b>${title}</b><span class="g"></span>
-        ${chat && !ended && !chat.borrowed ? html`<button class="cht-link muted" onClick=${act("/close")}>End chat</button>` : ""}
+        ${chat && !ended && !chat.borrowed ? html`<button class="small cht-end" aria-label="End chat session" onClick=${act("/close")}>End chat session</button>` : ""}
         ${onClose ? html`<button class="cht-link muted" aria-label="Close the chat" onClick=${onClose}>×</button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
         ${messages.map(m => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}

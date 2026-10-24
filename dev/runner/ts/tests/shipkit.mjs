@@ -91,6 +91,12 @@ export function shipKit() {
       step(`test_docs at ${w.at[FIX]}`)
       return !Object.values(w.files[w.at[FIX]] ?? {}).some((text) => text?.includes('TOO LONG'))
     },
+    failingTests: [],                                // the tests an item's run finds failing (shipeach.ts)
+    itemTests: (tests, log) => {
+      step(`item tests ${tests.join(' ')} · ${log}`)
+      return tests.filter((t) => w.failingTests.includes(t))
+    },
+    itemsLog: (sha) => `/t/sessions/items-${sha.slice(0, 7)}.log`,
     docsLog: (sha) => `/t/sessions/docs-${sha.slice(0, 7)}.log`,
     write: (path, text) => {
       w.written[path] = text

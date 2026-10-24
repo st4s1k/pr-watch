@@ -525,6 +525,20 @@ the tests file and all the inboxes. Its items stay "S · bug" (the groom ranks b
 `bugitems.test.mjs`, `parkitem.test.mjs`, `queueadd.test.mjs`; `devboard/tests/testslane.test.ts`,
 `reader-testfix.test.ts`.
 
+### Recheck and batch (2026-10-24)
+
+The maintainer, 2026-10-24: "I wonder why do we get tests one by one, why can't we do multiple before release"; picked
+"Both". Before any session the tests runner runs the first items' tests on main (`runner/ts/testbatch.ts`, only those
+tests): all pass, and queue.log says "passes on main <sha7>: done, no session", the item leaves through
+`inbox/tests/remove-<name>.txt` and the next pass pushes the removal. A flaky item is never rechecked, and a run that ran
+no test counts as failing. Then one session takes the first item and the S items after it, at most 5 unless the next ones
+share the first one's test file; an M or bigger item is never batched. A batch is planned as one (the plan names each
+item's cause) and fixed in one commit per item, in queue order, each commit's subject its item's title. Its ship
+(`runner/ts/shipeach.ts`) runs each item's tests at the batch's head: a commit whose tests still fail is dropped from the
+push and its item parks alone; the rest push together, their tests run again once it is gone. An item with no commit parks
+alone too; a commit no item names parks the whole batch. A batch of one is the old flow. The recheck runs on main's head,
+after the pause check, and a pass that only drops items is no build try.
+
 ## Stop and Start (2026-10-07)
 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,

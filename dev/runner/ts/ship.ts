@@ -15,11 +15,12 @@ import { park, type ParkWorld } from './park.ts'
 import { CUT_WAIT } from './toolsland.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
+import { shipEach, type EachWorld } from './shipeach.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
-export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & {
+export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & EachWorld & {
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
 }
@@ -100,5 +101,8 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     const why = `the fix session did not finish (${end.result || 'no result line'}); log ${wrong.log}`
     return park(w, sha, why, title) ? 'parked' : 'stopping'
   }
-  return (await pushAndRelease(w, sha)) ? 'shipped' : 'unpushed'
+  const each = shipEach(w, sha)                     // the tests runner's batch: a commit failing its tests is left out
+  if (each.sha && !(await pushAndRelease(w, each.sha))) return 'unpushed'
+  for (const p of each.parks) if (!park(w, p.sha, p.why, p.title)) return 'stopping'
+  return each.sha ? 'shipped' : 'parked'
 }

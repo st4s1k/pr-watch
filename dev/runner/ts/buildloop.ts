@@ -15,7 +15,7 @@
 // the plan, a failed build gets one more on Opus (plan.ts). With the lane's cloud setting on, a cloud session builds the
 // item instead and its branch is shipped the same way (appcloud.ts). Pure: the runner's world comes in as a BuildWorld,
 // the real one in buildworld.mjs.
-import { tagOf } from '../../devboard/hooks/reader/items.ts'
+import { sameTitle, tagOf } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
 import type { CloudWorld } from './cloud.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
@@ -23,6 +23,8 @@ import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
+import { batchNote, pickBatch, planBatchNote, recheck, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
+  type BatchItem, type RecheckWorld } from './testbatch.ts'
 import { nap, ready } from './waits.ts'
 
 export const NET_WAIT = 300                         // before the same item again after the network dropped, doubled
@@ -31,7 +33,7 @@ export const MOST_PARKS = 2                         // items parked in a row bef
 
 export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld &
   Pick<PlanWorld, 'read' | 'planFile' | 'session'> &
-  CloudWorld & {
+  CloudWorld & RecheckWorld & {
   lane: string                                      // '' the feature runner, bugs the bug runner, testfix the tests runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (/bugs, /testfix)
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
@@ -42,6 +44,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   turn(item: string): void                          // groom turn: the list's turn moves on past the item started
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
+  subjects(from: string, to: string): string[]      // the commit subjects after <from> up to <to>, oldest first
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
   workAt(sha: string): string                       // WORK.md as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
@@ -67,13 +70,6 @@ const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work
   'WORK.md\'s "## Bugs (in order)" list, not the Queue: remove it from that list when you commit, as the steps say ' +
   'for the Queue.'
 
-const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the ' +
-  'steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is ' +
-  'the first of dev/tests-work.md\'s "## Queue (in order)", not WORK.md\'s: take it out with `run-queue.sh ship-docs ' +
-  '../pr-watch-work/testfix --changelog <file> --remove "<item title>"` as the steps say (it finds the item in ' +
-  'dev/tests-work.md); no `--in-progress` (that file has no In progress). A test of the app is yours to fix; dev/ is ' +
-  'otherwise not.'
-
 // The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
 const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
 
@@ -89,16 +85,6 @@ const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (th
   'the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15); the item "The full suite runs in under 15 min" runs ' +
   'tests, as its spec says.'
 
-// What the tests runner does instead of TEST_LATER: its item is one failing test (or one test file), so it runs that file
-// and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a fix, never the full
-// suite"; the full suite is the tests job's)
-const TESTS_NOTE = '\n\nRUN ONE FILE, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-21, on the tests ' +
-  'runner: "it runs only the failing test\'s file to confirm a fix, never the full suite"): find why the test fails ' +
-  '(`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone), fix the code or the test so it passes for the ' +
-  'right reason, then run that test\'s module once: `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`. Never the whole ' +
-  'suite and never a whole other module; the tests job tests the release. ' +
-  'Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.'
-
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,
   item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
@@ -110,9 +96,7 @@ export const buildPrompt = (prompt: string, base: string, dev: string, lane: str
 const PLAN_NOTE: Record<string, string> = {
   bugs: 'You are the BUG runner: your folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev, ' +
     'and your item is the first of WORK.md\'s "## Bugs (in order)" list. ',
-  testfix: 'You are the TESTS runner: your folder is ../pr-watch-work/testfix wherever the steps say ' +
-    '../pr-watch-work/dev, and your item is the first of dev/tests-work.md\'s "## Queue (in order)": a failing test, ' +
-    'to be run alone (`tests/run.sh <module>.<Class>.<test>`), never the full suite. ',
+  testfix: TESTS_PLAN_NOTE,
 }
 
 // The plan session's task: runner/prompt-plan.md, then the runner's note (the base to read the code at, the plan's file,
@@ -158,6 +142,13 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     }
     if (!parked()) return false
     base = ''
+    return true
+  }
+  const parkUnbuilt = async (batch: BatchItem[], from: string, to: string) => {   // a batch item its build made no
+    const made = w.subjects(from, to)               // commit for parks alone, no count toward MOST_PARKS
+    const none = batch.filter((i) => !made.some((m) => sameTitle(m, i.title)))
+    if (none.length && !(await finish())) return false
+    for (const i of none) w.park('-', 'its batch build made no commit for it', i.title)
     return true
   }
   const shipReady = async (built: string, item: string) => {   // a built commit, shipped beside the next build
@@ -242,6 +233,13 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         start = used
         continue
       }
+      const picked = w.lane === 'testfix' ? pickBatch(work, w.list) : []
+      const batch = recheck(w, picked, w.mainHead())   // the tests runner: items passing on main leave with no session
+      if (batch.length < picked.length) {           // (their removals are applied and pushed by the next pass)
+        built.again()                               // a pass that drops an item is no build try of the first one
+        if (!(await finish())) return 'stopping'
+        continue
+      }
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
       w.turn(item)
@@ -255,9 +253,10 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       }
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
-        slug: slugOf(item), size: tagOf(work, item)?.size ?? '',
-        planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, w.lane, file, wrong, item),
+        slug: slugOf(item), size: batch.length > 1 ? 'M' : tagOf(work, item)?.size ?? '',
+        planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, w.lane, file, wrong, item) + planBatchNote(batch),
         buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, w.lane, w.testLater(), item) +
+          batchNote(batch, w.mainHead()) +
           (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),
         fresh: (first) => {                           // what an earlier session left uncommitted goes on a branch
           if (!first) keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
@@ -266,6 +265,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         stage: () => {},                              // the plan and build sessions say it in queue.log themselves
       }))!
       if (end.result.startsWith('READY')) {
+        if (batch.length > 1 && !(await parkUnbuilt(batch, used, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
         if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item))) return 'stopping'
       } else if (end.result.startsWith('WAITING')) {
         if (!(await finish())) return 'stopping'

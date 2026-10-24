@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fold's content starts after its chevron
+
+- **Fixed** A fold's content now starts after its chevron wherever the fold sits, for example the optional checks opened inside Not ready. Only a fold whose content is only folds keeps the half-width column.
+
 ## v1.256.1 · 2026-10-24
 
 ### Every lit row has the same rounded corners

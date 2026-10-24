@@ -90,7 +90,7 @@ const ticketSide = (() => {
   // the gallery: a ticket (with two decisions), a subtask, nothing chosen
   const para = text => ({type: "paragraph", content: [{type: "text", text}]});
   const item = text => ({type: "listItem", content: [para(text)]});
-  const side = more => Object.assign({type: "Story", sprint: "Sprint 42", points: "5", assignee: "You", parent: {key: "API-100",
+  const side = more => Object.assign({type: "Story", sprint: "Sprint 42", points: "5", assignee: "Sam Ortiz", parent: {key: "API-100",
     title: "Payments", url: "#"}, doc: {type: "doc", version: 1, content: [
     para("As a wallet operator I can top up, withdraw and refund a platform wallet so that its balances stay correct."),
     {type: "bulletList", content: [item("Top-up and withdrawal are idempotent per request id"), item("A refund never exceeds the amount captured"),

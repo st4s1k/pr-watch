@@ -46,7 +46,18 @@ Next bug: "Ask ›" turns blue only under the pointer or on its own keyboard foc
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
+1. **My PRs' rows get the narrow layout again: in a narrow window or card the state goes under the title, as in every other band; v1.257.2 lost it for My PRs.** *(S · bug)*
+   The maintainer, 2026-10-25, a screenshot of My PRs about 415 px wide: no titles at all, "#162 ↗" over "Nothing found", "orders" over "Ready for review", on all four rows.
+   Cause: v1.257.2 ("An opened PR row in a narrow card puts its state under the title", aeabc0c55) replaced ui/prrow/prrow.css's `@media (max-width: 620px)` with `@container (max-width: 560px)` and made only `#prs > .band:not(.mine, .mergedlist)` a container. My PRs' rows are prRow.html's .prow too (ui/minerow/minerow.js), inside .band.mine, which has no container, so the rule never matches there, at any window width.
+   Fix:
+   - Every element whose rows use .prow is a container (container-type: inline-size): .band.mine (and its ticket groups' bodies if a .prow sits deeper than the band), the merged list if it uses .prow, any other place prRow.html draws; check each one, so no .prow is left without a container.
+   - If a .prow can still render with no container ancestor (the menu-bar panel, the gallery), keep the old `@media (max-width: 620px)` beside the @container rule, so a phone-width window always gets the narrow layout.
+   Tests first, seen failing: in the component tests' way: My PRs' band 415 px wide with four rows: each title's box is at least 250 px wide and no row's number or repo overlaps its state; the same at a 400 px window.
+   Docs: none.
+   Confirmed: the maintainer's screenshot, 2026-10-25; a defect of the shipped item, no new behaviour.
+   Pinned: first (a regression of v1.257.2)
+   Queued: 2026-10-25 00:50
+2. **"Ask ›" turns blue only under the pointer or on its own keyboard focus, never because the pointer or a click is elsewhere on its row.** *(S · bug)*
    The maintainer, 2026-10-24, with a screenshot of an opened Review's criteria (the pointer on row 2's test name, far left of Ask; rows 2 and 3's Ask blue): "why does ask get highlighted on hover from so far away, not when right above it". Picked "Only on Ask itself". DECISIONS ("…in the opened Review it always shows, muted, blue on hover or focus"): Then 2026-10-24, the hover and focus are Ask's own.
    Cause: ui/askrow/askrow.css `.acrow:is(:hover, :focus-within) .askrow { color: var(--blue) }`: any point of the criterion row lights it, and a clicked file link in the row (focus-within) keeps it blue; the same for Not ready's rows (`.rfold .morow:hover … .askrow { visibility: visible; color: var(--blue) }`).
    Fix:
@@ -58,7 +69,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 23:22
 
-2. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
+3. **PR Watch's own sessions start without the user's machine-wide servers they never use, so no session runs a docker pull or brings up a macOS "node would like to access data from other apps" prompt.** *(S · bug)*
    The maintainer, 2026-10-24: "I often get asked to allow node to access data from other apps and I allow, but what if I'm not at the machine, will something be stuck?"; picked "Queue a tools item"; the app half split off here (a tools build changes dev/ only; the tools item "Runner builds start without the SonarQube server" keeps the runners).
    Cause (tccd's log, 21:20 to 23:00: 20 prompts): every Claude Code session starts the user-wide servers in ~/.claude.json and enabled plugins; here the SonarQube one (`sonar run mcp` → `docker run --pull=always …`), whose pull calls Docker Desktop's credential helper, so macOS asks for node each time ("Allow" is not kept for it). Nobody there: the server never starts, the session goes on without it, dialogs and waiting docker processes pile up.
    Where: bin/ where PR Watch starts its sessions (bin/core/: the ticket, fix and review sessions' `claude` command); bin/core/messenger.py already passes --strict-mcp-config.

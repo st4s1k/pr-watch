@@ -2553,6 +2553,14 @@ shipped is in `CHANGELOG.md`.
   that caret before its title; a click anywhere on it opens its card, but on its one link, the PR's number, "#97 ↗".
   A click anywhere on an opened card's row, its title too, makes it a line again, and Escape folds the card opened
   last (`ui/foldlast/`).
+  Then (2026-10-24) the bands where you wait (Reviewing now, Author's turn, Queued, Quiet, Not reviewed) show a line
+  per PR at any length, not only past 4: nothing there needs you (every review session runs in dontAsk, so a
+  running review never waits for an answer). Each PR's row is GitHub's: the state mark, the title, the checks mark;
+  under it one muted line, repo #number · by author · age · the state words without the band's own name; at the
+  right only the … menu. An always-open card (Your turn, Ready) has no line between its head and its review line.
+  Why: the maintainer, on Author's turn with 3 PRs: "it's unclear what the separator separates", "there's no way to
+  hide the content", "do I need to think about all of them at once?", "everything is so far right, for example
+  github, simple, structured"; picked A of dev/mockups/review-rows-github/.
 - **A tooltip sits at the end of the page, so no pane cuts it.** The "?" after a switch and the rule grid's cells show
   one tooltip each, placed by `ui/tipplace/`: centred under its element, above where the window has no room, kept
   inside the window. Leaving, a scroll or Escape hides it. Keyboard focus shows the grid's a frame later, after the

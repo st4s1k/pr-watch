@@ -29,6 +29,9 @@ export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & C
                                                     // when none
   newItems(): string[]                              // the titles of the files added since the last look (hand-written
                                                     // ones committed first); the groom looks at them
+  oldInbox(): { name: string; title: string }[]     // the *.item files left in inbox/tools/ (the old tools inbox), by name
+  takeOld(name: string): string                     // one of them through queue-add --lane tools, then to inbox/tools/done/:
+                                                    // '' when queued, else the why it was refused (done/<name>.failed)
   migrate(): boolean                                // queue-migrate tools: the items moved out of work.md and the
                                                     // inbox (true: work.md's Queue is still there to take out), false
                                                     // when it was all moved already
@@ -83,6 +86,15 @@ export function migrateTools(w: ToolsWorld) {
     if (pushTools(w)) break
   }
   w.dropTree('')
+}
+
+// A file left in the old tools inbox (inbox/tools/: sessions still write there) goes into the queue folder, not unseen
+// (the maintainer, 2026-10-24: "Runner takes them"); one queue-add refuses goes to done/ as <name>.failed
+export function takeOldInbox(w: Pick<ToolsWorld, 'oldInbox' | 'takeOld' | 'say'>) {
+  for (const { name, title } of w.oldInbox()) {
+    const why = w.takeOld(name)
+    w.say(why ? `  not taken from the old inbox: ${title || name}: ${why}` : `  taken from the old inbox: ${title || name}`)
+  }
 }
 
 // A file of the queue the runner cannot read as an item, said once while it stays (never "empty" while one is there;
@@ -190,6 +202,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       moved = true
       migrateTools(w)
     }
+    takeOldInbox(w)                                 // before the groom, which then looks at what came
     await w.groom(w.newItems())                     // an item added: the groom looks at the queue
     const { name, title: item, text } = w.firstItem()
     heard = unreadSaid(w, heard)

@@ -300,3 +300,22 @@ test('no ticket session waits: the tools runner goes on, nothing said about it',
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said.filter((l) => /holds|goes on/.test(l)), [])
 })
+
+test('a file in the old tools inbox goes through queue-add before the groom; a refused one is said with its why', async () => {
+  const w = toolsKit()
+  w.items = [ITEM]
+  w.old = [{ name: 'a.item', title: 'Tagged.' }, { name: 'b.item', title: 'Untagged.', why: 'no *(size · kind)* tag' }]
+  w.sessions = [{ result: 'PARKED x' }]
+  await toolsLoop(w)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('take old')), ['take old a.item', 'take old b.item'])
+  assert.ok(w.said.includes('  taken from the old inbox: Tagged.'))
+  assert.ok(w.said.includes('  not taken from the old inbox: Untagged.: no *(size · kind)* tag'))
+})
+
+test('an empty old inbox does nothing', async () => {
+  const w = toolsKit()
+  w.items = [ITEM]
+  w.sessions = [{ result: 'PARKED x' }]
+  await toolsLoop(w)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('take old')), [])
+})

@@ -37,7 +37,8 @@ const ticketTab = (() => {
     myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
       onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
     const link = wanted && box.querySelector(`[data-map="${stateMap.ticketKey(wanted)}"]`);
-    if (link) { wanted = null; link.click(); }
+    wanted = null;                                      // one draw for it, found or not: a closed subtask with no map is not opened again
+    if (link) link.click();
     if (landing) land(holder);
   }
   function land(holder) {                               // a jump from My PRs: the card in the middle, lit a moment; a key not here lights nothing

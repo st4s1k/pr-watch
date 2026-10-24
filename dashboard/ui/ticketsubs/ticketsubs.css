@@ -7,11 +7,11 @@
 @layer components {
   .s2head { color: var(--muted); font-size: var(--size-small); margin-bottom: 4px; }
   .s2head a { font-size: var(--size-small); }
-  .s2 { display: grid; grid-template-columns: 18px 82px minmax(0, 1fr) 96px 200px; column-gap: 8px; align-items: center;
+  .s2 { display: grid; grid-template-columns: 18px 82px minmax(0, 1fr) 96px 200px; column-gap: var(--fold-gap); align-items: center;
     padding: 4px 0; font-size: var(--size-small); }
   .s2:hover { background: color-mix(in srgb, var(--text) 4%, transparent); border-radius: 6px; }
   .s2one .s2:hover { background: none; }
-  .s2c { color: var(--muted); display: flex; }
+  .s2 > .fcaret { color: var(--muted); }
   .s2 .tkey { font-size: var(--size-small); }
   .s2t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); }
   .s2st { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -24,7 +24,7 @@
     background: var(--tint); box-shadow: -8px 0 0 var(--tint), 8px 0 0 var(--tint); }   /* the surface bleeds 8 px each side by shadow: a box pushed out would be a cut text */
   .s2one .tgo, .s2one .s2st.prog { color: color-mix(in srgb, var(--blue) 88%, var(--text)); }   /* blue on the tint: 4.5:1 in every theme */
   .s2one .s2 { padding-top: 6px; }                      /* with the -2 px above: its caret keeps its place */
-  .s2d { margin: 0 0 0 26px; padding: 2px 0 0; font-size: var(--size-small); }
+  .s2d { margin: 0; padding-top: 2px; font-size: var(--size-small); }
   .s2d p { margin: 0 0 4px; }
   .s2act { display: flex; gap: 8px; margin: 6px 0 2px; }
   .s2act button.small, .s2jump button.small { padding: 2px 12px; font-size: var(--size-small); }
@@ -33,7 +33,6 @@
     .s2 { grid-template-columns: 18px 70px minmax(0, 1fr); row-gap: 1px; }
     .s2st { grid-column: 3; grid-row: 2; }
     .s2nx { grid-column: 3; grid-row: 3; }
-    .s2d { margin-left: 24px; }
   }
   .ticketsubs-frame { padding: var(--space-s) 8px; max-width: 760px; container-type: inline-size; }   /* the gallery's frame, a container as the band is */
 }

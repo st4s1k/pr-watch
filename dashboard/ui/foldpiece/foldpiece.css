@@ -1,0 +1,6 @@
+/* The fold piece's title bar and body (ui/foldpiece/foldpiece.js): the chevron, a gap, the title; the body one column in,
+   its line from ui/foldpiece/foldindent.css. Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .fpbar { display: flex; align-items: center; gap: var(--fold-gap); }
+  .fpbody { padding-left: var(--fold-step); }
+}

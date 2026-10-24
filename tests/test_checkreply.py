@@ -110,7 +110,7 @@ class CheckWord(protocol_tests.Setup):
 
     def test_a_diff_with_a_checks_word_is_not_the_fix_the_review_reads(self):
         self.assertEqual(self.reply("check:labeler", "fixed locally, staged", diff="diff --git a/x b/x\n+y")[0], 0)
-        self.assertIsNone(localreview.sent(self.config, "api", 199, self.review))
+        self.assertEqual(localreview.sent(self.config, "api", 199, self.review), [])
 
     def test_a_checks_word_that_says_fixed_needs_no_folder_of_the_fix(self):
         """No review reads a check's word (bin/fixplace.py checks only a reply about findings)."""

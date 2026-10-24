@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets shows the opened ticket in a side column
+- **Added** My tickets has a side column that shows the ticket you opened, as Jira does. It has the key, title,
+  status, priority, assignee, type, sprint, points, parent and description. Opening a row or a subtask shows it, and a
+  2 px blue line marks the row. A long description stops after six lines; **Show all** opens the rest. With nothing opened
+  it says "Choose a ticket to see it here."
+- **Changed** The New ticket chat now opens in that column, not under the title. Its **×** or **End chat session**
+  brings back the ticket shown before. Closing a row leaves the column as it is.
+
 ## v1.255.12 · 2026-10-24
 
 ### A Stages box's tooltip no longer flashes in the top-left corner

@@ -43,13 +43,13 @@ const ticketSubs = (() => {
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
       <span class="s2nx" title=${who}>${who}${comments(got, s.key)}</span>`;
     return html`<${foldPiece.Fold} key=${s.key} open=${shown} onToggle=${toggle} bar=${bar} cls="s2one" bodyCls="s2d"
-      barProps=${{class: "s2" + (s.theirs ? " theirs" : ""), "data-key": s.key}}><p>${asked(s) ? s.jira.text : sentence(s)}</p>${
+      barProps=${{class: "s2" + (s.theirs ? " theirs" : "") + (ticketSide.chosenKey() === s.key ? " chosen" : ""), "data-key": s.key}}><p>${asked(s) ? s.jira.text : sentence(s)}</p>${
       s.jira && s.jira.failed && html`<p>${s.jira.text}</p>`}${moves(s, busy, onMove)}${jumps(s)}<div class="subspoil"><${jiraComments.Spoiler} got=${got} k=${s.key} small/></div><//>`;
   };
 
   function Part({r, busy = false, onMove = () => {}, comments: got = null}) {
     const [, redraw] = useState(0);
-    const toggle = key => () => { expanded.has(key) ? expanded.delete(key) : expanded.add(key); redraw(n => n + 1); };
+    const toggle = key => () => { if (!expanded.has(key)) ticketSide.choose(key); expanded.has(key) ? expanded.delete(key) : expanded.add(key); redraw(n => n + 1); };
     const subs = r.subtasks, merged = (r.card || {}).merged || 0;
     subs.filter(asked).forEach(s => { const ask = s.key + ":" + s.jira.ask.point; if (!autoOpened.has(ask)) { autoOpened.add(ask); expanded.add(s.key); } });
     return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}</b>

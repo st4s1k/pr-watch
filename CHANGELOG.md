@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of a diff sent with a check's word
+
+- **Fixed** Nothing changes for you, only a test. `test_a_diff_with_a_checks_word_is_not_the_fix_the_review_reads` failed since v1.236.1
+  because it expected `None` where `localreview.sent` returns an empty list when no fix was sent. It now expects the empty list.
+
 ### Fixed a failing test of a private review's stop
 
 - **Fixed** Nothing changes for you, only a test. `test_a_stop_or_its_time_limit_drops_its_steps` failed since v1.236.1 because its review record had no `session`. It now has one, as a real record does.

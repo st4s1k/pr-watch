@@ -47,6 +47,7 @@ export type BoardActions = {
   pause: () => void                       // the RUNNERS card's Pause, each In flight card's, the Tests job's (switches.ts runs it)
   stop: () => void                        // asks how first (switches.ts)
   start: () => void
+  credit: () => void                      // the SETTINGS card's API credit switch (switches.ts: api-credit on|off)
   startTests: () => void                  // the Tests job card's Start, when it does not run (switches.ts: start-tests)
   toggle: (what: Toggle) => void          // Sessions' Log, each In flight card's Watch
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them

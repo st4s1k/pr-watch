@@ -78,6 +78,14 @@ async function startTests($: EngineInterface) {
   if (failed) $.ui.toast('Could not start the tests job: ' + failed)
 }
 
+// The SETTINGS card's API credit switch: run-queue.sh api-credit on|off; shown at once, the next read shows the file
+async function apiCredit($: EngineInterface) {
+  const on = !board.data?.api_credit
+  const failed = await runQueue($, ['api-credit', on ? 'on' : 'off'])
+  if (failed) return $.ui.toast('Could not switch the API credit: ' + failed)
+  show($, board.data && { ...board.data, api_credit: on })
+}
+
 async function start($: EngineInterface) {
   const failed = await runQueue($, ['start'])
   if (failed) return $.ui.toast('Could not start: ' + failed)
@@ -103,6 +111,11 @@ export function registerSwitches(on: On) {
   on('ui.press', { plugin: 'devboard', element: 'start-tests' }, async ($, e, next) => {
     const done = await next(e)
     if (e.requestId === PANE) await startTests($)
+    return done
+  })
+  on('ui.press', { plugin: 'devboard', element: 'api-credit' }, async ($, e, next) => {
+    const done = await next(e)
+    if (e.requestId === PANE) await apiCredit($)
     return done
   })
   on('ui.press', { plugin: 'devboard', element: 'start' }, async ($, e, next) => {

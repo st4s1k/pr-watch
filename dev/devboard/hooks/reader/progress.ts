@@ -24,6 +24,7 @@ import { exists, logLines, out, type Io } from './io.ts'
 import { failing, holds, lanes, notApplied, paused, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { laneDone } from './lanedone.ts'
 import { lockWait } from './lockwait.ts'
+import { readCredit } from './apicredit.ts'
 import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
@@ -122,7 +123,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       restarting, stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items) },
     failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
-    api_credit: await exists(io, f.at('api-key.on')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
+    api_credit: await exists(io, f.at('api-key.on')), credit: await readCredit(io, f.at('api-credit.json')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
     usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }

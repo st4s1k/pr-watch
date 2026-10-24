@@ -13,11 +13,12 @@ import { inside } from '../ui/Card.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { EdgeCard } from '../ui/layers.tsx'
 import { LANES, type Lane, type Part } from '../settings.ts'
+import { ApiCreditLine } from './ApiCreditLine.tsx'
 import { BOX, SettingsBox } from './SettingsBox.tsx'
 import { linesOf, Toggle, type OnPick, type Stageline } from './settingsLines.tsx'
 
 type OnSet = (lane: Lane, part: Part, value?: string) => void
-type SessionSettingsProps = { data: BoardData; width: number; onSet: OnSet }
+type SessionSettingsProps = { data: BoardData; width: number; onSet: OnSet; onCredit: () => void }
 
 const NAME: Record<Lane, [string, string]> = { '': ['Queue runner', 'builds · fixes · rebases · doctors · triage'],
   bugs: ['Bug runner', 'builds · fixes · rebases'], testfix: ['Tests runner', 'builds · fixes · rebases'],
@@ -59,9 +60,11 @@ function Wide({ lane, d, width, onSet, first }: { lane: Lane; d: BoardData; widt
 
 // The card, `width` wide: its title line, then a box (narrow, a block) each. An EdgeCard, as the list cards: its
 // dropdowns and buttons lie over no hit layer and take their own clicks where they are
-export function SessionSettings({ data: d, width, onSet }: SessionSettingsProps) {
+export function SessionSettings({ data: d, width, onSet, onCredit }: SessionSettingsProps) {
   const iw = inside(width)
   return <EdgeCard key="settings" width={width} title="settings">
     {LANES.map((lane, i) => (iw >= BOX ? <Wide lane={lane} d={d} width={iw} onSet={onSet} first={i === 0} /> : <Narrow lane={lane} d={d} width={iw} onSet={onSet} />))}
+    <Gap key="api-credit-gap" />
+    <ApiCreditLine data={d} width={iw} onPress={onCredit} />
   </EdgeCard>
 }

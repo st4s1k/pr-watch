@@ -2207,6 +2207,11 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "if I press check updates with autoupdate on, I want it to autoupdate, not show the update
   button"; the exception: "check for updates should not auto update in that case, if it stops running jobs, it
   should inform the user why".
+  Then (2026-10-24) while an update installs, the Update button is hidden, whatever started it; the version's
+  tooltip says it installs. With auto-update on it shows only when the update waits on a running job or local
+  changes or a diverged copy block it. Why: the maintainer, "I still see the update button even with auto-update
+  on, and when I click it it says that an update has already started, why do I need this button visible?", picked
+  "Only when it helps".
 - **An update waits only when it changes what a running job uses.** Job files are `bin/`, `skills/`, `launchd/`
   (`bin/updates/releasefiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
   it installs at once, also while reviews run. Job files while a job runs (a pass, a private review, a conflict pass,

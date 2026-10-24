@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.255.2 · 2026-10-24
 
 ### Fixed the running review light sweep sitting off its words
 - **Fixed** The light that sweeps a running review step could sit about 4 px above and left of the words in the app view. The words and the light copy now share one grid cell, so every browser lays them out the same.

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The chat's message box sits at the bottom with the text on top
+
+- **Changed** The chat's message box is now the chat's bottom section, with no gap around it. Your text runs across the full width, with a plus and a paper plane below it. Longer messages fit better.
+- **Changed** Attach is a plus button and Send is a paper plane: grey while there is nothing to send, blue when there is. The "⌘Return sends" hint is now the plane's tooltip.
+
 ## v1.255.8 · 2026-10-24
 
 ### A closed ticket shows no session line, and a stale session on it ends

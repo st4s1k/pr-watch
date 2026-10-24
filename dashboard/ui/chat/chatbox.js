@@ -1,5 +1,5 @@
 // ---------- chatbox: the reply box of a chat: your words, what you attach, Send ----------
-// Return adds a line; ⌘Return or Send sends. "+ Attach" opens a menu: Picture or file… (any number, up to 8 MB each) or
+// Return adds a line; ⌘Return or the paper plane sends. The plus opens a menu: Picture or file… (any number, up to 8 MB each) or
 // Text… (its own field and an optional name, so a long text stays out of the message). A paste over 500 characters
 // becomes a text row at once; its "Keep it in the message" puts it back as you typed. Each attachment is a row above
 // the words: show (a text), ×. The draft stays per chat (localStorage). The session reads each text and file whole, by
@@ -81,6 +81,7 @@ const chatBox = (() => {
       input.value = "";
     };
     const keepIn = (row, i) => { put(`${area.current.value}${area.current.value ? "\n" : ""}${row.text}`); setRows(rows.filter((_, j) => j !== i)); };
+    const ready = !off && !busy && (has || rows.length > 0);
     return html`<div class="cht-in">
       ${adding ? html`<${AddText} onCancel=${() => setAdding(false)} onAttach=${row => { add({kind: "text", ...row}); setAdding(false); }}/>` : ""}
       ${rows.length ? html`<div class="cht-rows">${rows.map((row, i) => html`<${Row} row=${row} onKeep=${() => keepIn(row, i)}
@@ -91,14 +92,15 @@ const chatBox = (() => {
         onInput=${event => { grow(event.currentTarget); keep(chatId, event.currentTarget.value); setHas(!!event.currentTarget.value.trim()); }}
         onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send().catch(() => {}); } }}></textarea>
       ${why ? html`<p class="cht-why" role="alert">${why}</p>` : ""}
-      <div class="cht-bar"><span class="cht-attachw"><button class=${"cht-attach" + (menu ? " on" : "")} aria-haspopup="menu" aria-expanded=${menu} disabled=${!!off}
-          onClick=${() => setMenu(!menu)}>+ Attach</button>
+      <div class="cht-bar"><span class="cht-attachw"><button class=${"cht-ico cht-attach" + (menu ? " on" : "")} aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded=${menu} disabled=${!!off}
+          onClick=${() => setMenu(!menu)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         ${menu ? html`<div class="cht-menu" role="menu">
           <button role="menuitem" onClick=${() => { setMenu(false); file.current.click(); }}><span class="cht-fi">▣</span><span><b>Picture or file…</b>a screenshot, a log file</span></button>
           <button role="menuitem" onClick=${() => { setMenu(false); setAdding(true); }}><span class="cht-fi">≡</span><span><b>Text…</b>pasted text: a thread, notes, a log</span></button></div>` : ""}
         <input ref=${file} type="file" multiple hidden onChange=${chosen}/></span>
-        <span class="cht-hint">⌘Return sends</span><span class="g"></span>
-        <button class="small primary" disabled=${!!off || busy || (!has && !rows.length)} onClick=${send}>Send</button></div></div>`;
+        <span class="g"></span>
+        <button class=${"cht-ico cht-send" + (ready ? " ready" : "")} aria-label="Send" title="Send (⌘Return)" disabled=${!ready} onClick=${send}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 2.5 10.5 13.5"/><path d="M21.5 2.5l-7 19-4-8-8-4z"/></svg></button></div></div>`;
   };
   return {Box};
 })();

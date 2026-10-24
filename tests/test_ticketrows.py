@@ -98,7 +98,7 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(page.js(f"[{one}.querySelector('.s2').dataset.key, !!{one}.querySelector('.s2d'),"
                                  f" getComputedStyle({one}).borderRadius, {one}.querySelector('.s2d a').textContent,"
                                  f" {one}.querySelector('.s2d a').getAttribute('href')]"),
-                         ["API-14", True, "8px", "PR #194 on My PRs ›", "#my-prs/api/194"],
+                         ["API-14", True, "8px", "My PRs", "#my-prs/api/194"],
                          "the line and its detail are one small surface")
         page.js("document.querySelector('#rows .s2[data-key=\"API-14\"] .tkey').click(); 0")
         self.assertEqual(page.js(f"[{one} !== null, opened]"), [True, [JIRA + "API-14"]], "the key opens Jira and folds nothing")
@@ -132,7 +132,7 @@ class TicketRows(unittest.TestCase):
         page = self.rows()
         page.js(f"{ROW.format('API-20')}.querySelector('.otitle').click(); 0")
         page.wait("!!document.querySelector('#rows .tkcard')")
-        got = page.js("[...document.querySelectorAll('#rows .tkcard .tpart:not(.jcpart)')].map(p => (b => (c => [b.textContent,"
+        got = page.js("[...document.querySelectorAll('#rows .tkcard .tpart:not(.jcpart):not(.spoilpart)')].map(p => (b => (c => [b.textContent,"
                       " Math.round(b.getBoundingClientRect().left) === Math.round(c.getBoundingClientRect().left),"
                       " b.getBoundingClientRect().bottom <= c.getBoundingClientRect().top + 0.5])(b.nextElementSibling))"
                       "(p.querySelector(':scope > b')))")
@@ -179,7 +179,7 @@ class TicketRows(unittest.TestCase):
                 " groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-30', {subtasks: ["
                 " line('API-31', {jira: {text: 'its PR opened. Move it to Pending?', ask: {point: 'pr'}, failed: false}})]})]}]}}); })(); 0")
         page.wait("!!document.querySelector('#asked .s2one')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#asked .s2d button')].map(b => b.textContent)"), ["Move", "Not now"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#asked .s2d button')].map(b => b.textContent)"), ["Move", "Not now", "Comments"])
         self.assertEqual(page.js("document.querySelector('#asked .s2one .s2nx').textContent"),
                          "You: its PR opened. Move it to Pending?")
         page.js("document.querySelector('#asked .s2d button.primary').click(); 0")

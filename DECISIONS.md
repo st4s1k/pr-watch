@@ -3062,6 +3062,12 @@ shipped is in `CHANGELOG.md`.
   (not `dashboard/vendor/`).
   Why: the maintainer, 2026-10-22, after the ticket card's font sizes differed from the rest of the app and its grey
   text was low contrast: "I like shared tokens and variables in design, easy to manage consistent changes".
+  Then (2026-10-25) corners, tints and row states too: tokens by role (--radius-l/m/s, --tint-hover, --tint-picked,
+  --tint-lit), one shared row-state style for hover, picked, lit and open that every list uses, one small-button size;
+  the same test refuses a raw border-radius or tint outside tokens.css and a row :hover / .lit / picked rule outside the
+  shared style, today's 226 raw values on an allow-list that only shrinks. Why: the maintainer, after a night of hover,
+  corner and button mismatches between lists: "how can we achieve consistency robustly with a shared source of truth?",
+  picked "Queue it".
 - **Every row of a list is shown, never "and N more".** A fold or a scroll holds the length, in mockups, specs, the
   dashboard and the GitHub lock comment. A cut only where a hard limit forces it (GitHub's comment size), and the list
   says so.

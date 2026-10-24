@@ -1279,3 +1279,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   with no Opus retry.** *(S · bug)* 4255b28: A bug build that ends "FAILED <title> · cannot check here: <why>" gets no
   second session on Opus. The bug lane parks the item at once with the why, under Waiting for the maintainer, and goes
   on with the next item. The build prompt names this ending. Live at the runners' restart.
+- **NOW's Pause and Session sit right after each runner's %, last on the row, not at the card's right edge.** *(S ·
+  polish)* d70a1a7: Each runner line on the Runners card's NOW now has its Pause (Resume) and Session two columns after
+  its %, in the same column on every row, not at the card's right edge. The others and the watchdog line keep no
+  buttons. The board reloads by itself (version 1.59.3).

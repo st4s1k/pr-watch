@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the ticket rows
+- **Fixed** Nothing changes for you, only a test. `test_ticketrows` failed since v1.245.0 on three lines.
+  The My tickets changes moved them on purpose. The jump button reads "My PRs". A subtask's detail ends
+  with a Comments button. One card part has no heading. The test now expects this.
+
 ## v1.255.2 · 2026-10-24
 
 ### Fixed the running review light sweep sitting off its words

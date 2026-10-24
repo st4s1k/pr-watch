@@ -108,9 +108,10 @@ class MyTickets(unittest.TestCase):
 
     def test_rows_under_their_sprint_your_pr_first_the_others_folded(self):
         page = self.page(self.url + "#my-tickets")
-        self.assertEqual(page.js("document.querySelector('.band.tickets > h2 .mtitle').textContent"), "My tickets 4")
+        self.assertRegex(page.js("document.querySelector('.band.tickets > h2 .mtitle').textContent"),
+                         r"^My tickets 4 · read from Jira \d\d:\d\d$")
         self.assertEqual(page.js("document.querySelector('.band.tickets > h2 button').textContent"), "New ticket")
-        self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"), r"^from Jira at \d\d:\d\d$")
+        self.assertIsNone(page.js("document.querySelector('.band.tickets > .bandnote')"), "no bare line under the heading")
         self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => [g.tagName, g.textContent])"),
                          [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["DIV", "Started, outside this sprint · 1"],
                           ["DIV", "Sprint 43 · 1"], ["DIV", "Sprint 41 · 1"]])
@@ -452,8 +453,8 @@ class MyTickets(unittest.TestCase):
         files.write_json(path, dict(kept, triedAt="2000-01-01T00:00:00Z"))   # older than one check
         StandIn.answers["/rest/api/3/search/jql"] = 503
         page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets.stale')")
-        self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"),
-                         r"^Jira did not answer at \d\d:\d\d$")
+        self.assertRegex(page.js("document.querySelector('.band.tickets > h2 .mtread').textContent"),
+                         r"^· Jira did not answer \d\d:\d\d$")
         self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10"], "the last read stays")
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.tkrow')).opacity"), "0.55")
 

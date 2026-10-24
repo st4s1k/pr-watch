@@ -129,9 +129,9 @@ class View(unittest.TestCase):
         self.assertEqual(self.shown(found), [("Backlog", "1", True, ["A-3"]),
                                              ("Sprint 19", "ended Mon 28 Sept · 1", True, ["A-2"]),
                                              ("Sprint 18", "ended Mon 14 Sept · 1", True, ["A-1"])])
-        self.assertEqual(found["note"], "from Jira at 12:41")
+        self.assertEqual((found["lastRead"], found["note"]), ("read from Jira 12:41", ""))
         only = self.answer(kept(done("A-1", past=S18)))
-        self.assertEqual((only["count"], only["note"]), (0, "No open ticket of yours, from Jira at 12:41"))
+        self.assertEqual((only["count"], only["lastRead"], only["note"]), (0, "", "No open ticket of yours, from Jira at 12:41"))
         future = self.answer(kept(done("A-4", S43)))
         self.assertEqual(self.shown(future), [("Done, no sprint", "1", True, ["A-4"])], "in no closed sprint")
 
@@ -232,20 +232,22 @@ class View(unittest.TestCase):
                           {"priority": "", "ptone": ""}])
         self.assertEqual(view.priority("high"), {"priority": "↑ high", "ptone": "high"}, "Jira's name kept as it is")
 
-    def test_the_line_under_the_title(self):
-        self.assertEqual(self.answer(kept(row("A-1")))["note"], "from Jira at 12:41")
-        self.assertEqual(self.answer(kept())["note"], "No open ticket of yours, from Jira at 12:41")
-        self.assertEqual(self.answer({})["note"], "Reading Jira…")
-        self.assertEqual([self.answer(kept(row("A-1"), at=at))["note"] for at in ("2026-10-08T09:05:00Z", "2026-10-05T09:05:00Z",
-                                                                                   "2026-09-26T09:05:00Z")],
-                         ["from Jira yesterday 09:05", "from Jira on Mon 09:05", "from Jira on 26 Sept 09:05"])
+    def test_the_read_time_on_the_title_line_and_the_line_under_it_only_with_a_button_or_the_answer(self):
+        said = lambda answer: (answer["lastRead"], answer["note"])
+        self.assertEqual(said(self.answer(kept(row("A-1")))), ("read from Jira 12:41", ""))
+        self.assertEqual(said(self.answer(kept())), ("", "No open ticket of yours, from Jira at 12:41"))
+        self.assertEqual(said(self.answer({})), ("Reading Jira…", ""))
+        self.assertEqual([self.answer(kept(row("A-1"), at=at))["lastRead"] for at in ("2026-10-08T09:05:00Z", "2026-10-05T09:05:00Z",
+                                                                                       "2026-09-26T09:05:00Z")],
+                         ["read from Jira yesterday 09:05", "read from Jira Mon 09:05", "read from Jira 26 Sept 09:05"])
         down = self.answer(kept(row("A-1"), failedAt="2026-10-09T12:46:00Z"))
-        self.assertEqual((down["note"], down["stale"], down["count"]), ("Jira did not answer at 12:46", True, 1))
+        self.assertEqual((*said(down), down["stale"], down["count"]), ("Jira did not answer 12:46", "", True, 1))
         refused = self.answer(kept(failedAt="2026-10-09T12:46:00Z", refused=True))
-        self.assertEqual((refused["note"], refused["refused"], refused["stale"]), ("Jira refused your login at 12:46", True, False))
+        self.assertEqual((*said(refused), refused["refused"], refused["stale"]),
+                         ("", "Jira refused your login at 12:46", True, False))
         none = self.answer(kept(row("A-1")), login=False)
-        self.assertEqual((none["login"], none["note"], none["count"], none["groups"]),
-                         (False, "Connect Jira to see your tickets.", 0, []))
+        self.assertEqual((none["login"], *said(none), none["count"], none["groups"]),
+                         (False, "", "Connect Jira to see your tickets.", 0, []))
 
     def test_three_subtasks_of_one_story_draw_one_story_row_with_three_under_it(self):
         story = {"key": "A-1", "title": "The story"}

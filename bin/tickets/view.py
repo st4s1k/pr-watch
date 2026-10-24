@@ -318,17 +318,26 @@ def told(stamp: str, now: datetime) -> str:
     return said if said.startswith(("yesterday", "tomorrow")) else "on " + said
 
 
+def last_read(read: dict, login: bool, now: datetime) -> str:
+    """The read time on the title's line, "" when the line under it says it (note())."""
+    if not login or read.get("refused"):
+        return ""
+    if read.get("failedAt"):
+        return "Jira did not answer " + clock.when(read["failedAt"], now)
+    if read.get("at"):
+        return "read from Jira " + clock.when(read["at"], now) if search.not_done(read.get("rows") or []) else ""
+    return "Reading Jira…"
+
+
 def note(read: dict, login: bool, now: datetime) -> str:
-    """The line under the title: where the rows come from, or why there are none."""
+    """The line under the title, only with a button or as the answer: no login, a refused login, no open ticket."""
     if not login:
         return "Connect Jira to see your tickets."
-    if read.get("failedAt"):
-        verb = "refused your login" if read.get("refused") else "did not answer"
-        return f"Jira {verb} {told(read['failedAt'], now)}"
-    if read.get("at"):
-        said = "from Jira" if search.not_done(read.get("rows") or []) else "No open ticket of yours, from Jira"
-        return f"{said} {told(read['at'], now)}"
-    return "Reading Jira…"
+    if read.get("refused"):
+        return "Jira refused your login " + told(read["failedAt"], now)
+    if read.get("at") and not read.get("failedAt") and not search.not_done(read.get("rows") or []):
+        return "No open ticket of yours, from Jira " + told(read["at"], now)
+    return ""
 
 
 def said_held(read: dict, units: list, lines: dict) -> None:
@@ -344,7 +353,7 @@ def said_held(read: dict, units: list, lines: dict) -> None:
 
 def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None,
          heads: dict | None = None, jira: dict | None = None) -> dict:
-    """The tab's answer: {"login", "note", "stale" (the rows are an older read's), "refused", "count" (the tickets not
+    """The tab's answer: {"login", "lastRead" (last_read()), "note", "stale" (the rows are an older read's), "refused", "count" (the tickets not
     done), "points" (the column shows), "groups" (groups())}. read: the kept read of the config's site ({} for none);
     on: who is on each ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's
     sessions are on; menus: {key: its row's menu} (mysession.menus()); heads: {story: its Start or Resume or None}
@@ -359,6 +368,6 @@ def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = N
         lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads, jira.get(one["key"]))
                       for one in [head, *others] if one["key"] not in lines})
     said_held(read, units, lines)
-    return {"login": login, "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
+    return {"login": login, "lastRead": last_read(read, login, now), "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
             "refused": bool(read.get("refused")), "count": len(search.not_done(rows)),
             "points": bool(read.get("points")), "groups": groups(units, read, lines, now)}

@@ -21,7 +21,8 @@ From the top:
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 
-**My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, in two lines each. The first line has the key,
+**My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, in two lines each. The title says, muted,
+when the list was read (*"read from Jira 14:41"*), or *"Jira did not answer 14:46"* in amber. The first line has the key,
 the title and, at the right, the row's button. The second is the **owner line**: a dot, then *"You:"* in amber when
 the ticket waits for you, else *"Nothing for you now:"*, and what is going on (*"You: answer its question before it
 plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The muted status line beside it

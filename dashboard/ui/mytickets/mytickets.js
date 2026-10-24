@@ -1,7 +1,8 @@
 // ---------- My tickets: your Jira tickets, one line each, grouped by where the work is ----------
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
-// tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
-// last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira), with a Jira
+// tab opens. The band: "My tickets 12 · read from Jira 14:41" ("· Jira did not answer 14:46" amber, the last read
+// greyed), a line under it only with a button or as the answer ("Connect Jira to see your tickets." with a button to
+// Settings › Jira; "No open ticket of yours, from Jira at 14:41"), with a Jira
 // login the flow (ui/mineflow/'s stepper: Plan, Build, "then My PRs: Review, Fix, Push, Merge"), then the
 // groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, outside this sprint"), or a fold,
 // closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
@@ -119,7 +120,7 @@ const myTickets = (() => {
   // a Jira call that failed, muted under the row ("Moved to …" and the like are the status line's; no path is the owner line)
   const failed = r => r.jira && r.jira.failed && html`<div class="tkjira">${r.jira.text}</div>`;
   // [the row, its card under it when opened], each keyed; t: the tab's {points, onAct, startFull: the dialog's choice at
-  // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's note, so a card's Comments read again, readComments: the
+  // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's words, so a card's Comments read again, readComments: the
   // gallery's, the server's by default}
   const row = (r, t) => {
     const open = t.opened.has(r.key), flip = () => t.flip(r.key);
@@ -168,16 +169,17 @@ const myTickets = (() => {
     const needs = ticketNeeded.placed(needed, a.groups);                         // asking: false, true (a new chat) or {id, about}
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
       onShow=${() => setAsking({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) setAsking({id: got.chat.id, about: ask.key}); }}/>`;
-    const t = {needs, need, lit, points: a.points, stamp: a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
+    const t = {needs, need, lit, points: a.points, stamp: a.lastRead + a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "");
     return html`<section class=${cls} aria-label="My tickets">
-      <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}</span>${
+      <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}${
+        a.lastRead && html` <span class="mtread">· ${a.lastRead}</span>`}</span>${
         a.login && html`<${newTicket.Button} on=${asking} onClick=${() => setAsking(!asking)}/>`}</h2>
       ${a.login && asking && html`<${newTicket.Panel} key=${asking.id || "new"} id=${asking.id} about=${asking.about}
         onClose=${() => setAsking(false)}/>`}
-      <p class="bandnote"><span>${a.note}</span>${
-        (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
+      ${a.note && html`<p class="bandnote"><span>${a.note}</span>${
+        (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>`}
       ${(needs[""] || []).map(need)}
       ${a.login && html`<${questionsUi.List} questions=${a.questions || []}
         onSend=${(q, text, link) => onAct(q.key, "question", {id: q.id, text, link})}
@@ -287,7 +289,7 @@ const myTickets = (() => {
     {id: "done", title: "Done, no sprint", note: "2", rows: done("API-150", "API-151"), fold: true}];
   const quiet = () => Promise.resolve({ok: true, rows: []});   // the gallery reads no Jira: none posted
   const thread = (...keys) => () => Promise.resolve({ok: true, rows: keys.flatMap(key => jiraComment.samples.map(c => ({...c, key})))});
-  const read = (more, opened = [], readComments = quiet) => ({opened, local: true, readComments, answer: Object.assign({login: true, note: "from Jira at 14:41",
+  const read = (more, opened = [], readComments = quiet) => ({opened, local: true, readComments, answer: Object.assign({login: true, lastRead: "read from Jira 14:41", note: "",
     stale: false, refused: false, count: sprint.length + started.length + future.length + backlog.length, points: true,
     flow: {plan: true}, groups}, more)});
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
@@ -304,12 +306,12 @@ const myTickets = (() => {
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "every status and priority colour": read({count: 5, groups: [{id: "open", title: "", note: "", rows: colours,
       fold: false}]}),
-    "Jira did not answer": read({note: "Jira did not answer at 14:46", stale: true}),
-    "no Jira login": read({login: false, note: "Connect Jira to see your tickets.", count: 0, groups: []}),
+    "Jira did not answer": read({lastRead: "Jira did not answer 14:46", stale: true}),
+    "no Jira login": read({login: false, lastRead: "", note: "Connect Jira to see your tickets.", count: 0, groups: []}),
     "no sprint or points field": read({points: false, count: sprint.length,
       groups: [{id: "open", title: "", note: "", rows: sprint, fold: false},
         {id: "done", title: "Done", note: "2", rows: done("API-150", "API-151"), fold: true}]}),
     "no active sprint": read({groups: groups.slice(3), count: 2}),
-    "none open": read({note: "No open ticket of yours, from Jira at 14:41", count: 0, groups: groups.slice(5)}),
+    "none open": read({lastRead: "", note: "No open ticket of yours, from Jira at 14:41", count: 0, groups: groups.slice(5)}),
   }}), {draw});
 })();

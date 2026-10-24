@@ -51,7 +51,6 @@ const myTickets = (() => {
   let pressing = "";                                    // the key whose press waits for its answer
   let drawAgain = () => {};                             // draws the tab shown now: a press may outlive the one it began in
 
-  const inside = event => event.target.closest("a, button, .tkmenu");   // a press of its own: never the row's
   const tone = n => n.tone ? "pstate m-" + n.tone : "pstate m-idle" + (n.href ? "" : " dim");
   // the owner line: a dot in the tone, its label ("You:", "Nothing for you now:") in the tone's colour, then the words
   const now = n => {
@@ -119,15 +118,12 @@ const myTickets = (() => {
     <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
   // a Jira call that failed, muted under the row ("Moved to …" and the like are the status line's; no path is the owner line)
   const failed = r => r.jira && r.jira.failed && html`<div class="tkjira">${r.jira.text}</div>`;
-  const keyed = flip => event => {                     // Enter or Space on a row: as a click
-    if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
-  };
   // [the row, its card under it when opened], each keyed; t: the tab's {points, onAct, startFull: the dialog's choice at
   // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's note, so a card's Comments read again, readComments: the
   // gallery's, the server's by default}
   const row = (r, t) => {
     const open = t.opened.has(r.key), flip = () => t.flip(r.key);
-    return [rowLine(r, t, open, event => { if (!inside(event)) flip(); }, keyed(flip)), open && html`<${ticketCard.TicketCard}
+    return [rowLine(r, t, open, event => { if (!foldPiece.inside(event)) flip(); }, foldPiece.keyed(flip)), open && html`<${ticketCard.TicketCard}
       key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       readComments=${t.readComments}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
@@ -150,14 +146,14 @@ const myTickets = (() => {
     ${failed(r)}
   </div>`;
   const titled = g => html`${g.title} <span>· ${g.note}</span>`;
-  const groupFold = (g, open, flip) => html`<button class="tgroup fold" key=${g.id} aria-expanded=${open ? "true" : "false"}
-    onClick=${flip}>${caret(open)}${titled(g)}</button>`;
-  // [a heading (none for the list of a read with no sprint field) or a fold, then its rows while open], each keyed, so
+  const groupFold = (g, open, flip, rows) => html`<${foldPiece.Fold} key=${g.id} open=${open} onToggle=${flip} bar=${titled(g)}
+    bodyCls="tgbody" barProps=${{class: "tgroup fold"}}>${rows}<//>`;
+  // [a heading (none for the list of a read with no sprint field), then its rows] or one fold holding them, each keyed, so
   // a group that comes or goes above keeps the rows and cards below as they are
   const group = (g, t) => {
-    const open = !g.fold || unfolded.has(g.id);
-    const top = g.fold ? groupFold(g, open, () => t.unfold(g.id)) : g.title && html`<div class="tgroup" key=${g.id}>${titled(g)}</div>`;
-    return [top, ...(open ? g.rows.flatMap(r => row(r, t)) : [])];
+    const open = unfolded.has(g.id);
+    if (g.fold) return [groupFold(g, open, () => t.unfold(g.id), open && g.rows.flatMap(r => row(r, t)))];
+    return [g.title && html`<div class="tgroup" key=${g.id}>${titled(g)}</div>`, ...g.rows.flatMap(r => row(r, t))];
   };
 
   // answer: GET /api/tickets; onSettings: Settings › Jira; onAct(key, act, more): the press ("start",

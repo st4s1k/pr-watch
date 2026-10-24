@@ -42,7 +42,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/settingsgithub/settingsgithub.js",
          "ui/instructions/instructions.js", "ui/jiramoves/jiramoves.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js", "ui/usagechart/usagechart.js", "ui/usagetab/usagetab.js", "ui/heldpass/heldpass.js", "ui/settingssections/settingssections.js",
          "ui/minesettings/minesettings.js", "ui/automation/automation.js")
-UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
+UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
@@ -58,11 +58,11 @@ UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/shell/shell.
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/itemwords/itemwords.css", "ui/minestrip/minestrip.css", "ui/statemap/statemap.css", "ui/statemap/mapdiagram.css", "ui/mineopen/mineopen.css", "ui/readyfold/readyfold.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
-LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css", "ui/ticketsubs/ticketsubs.css", "ui/tabjump/tabjump.css",   # a plugin's parts: styles
+LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css", "ui/ticketsubs/ticketsubs.css", "ui/tabjump/tabjump.css",   # a plugin's parts: styles
                        "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomment/jiracomment.css", "ui/jiracomments/jiracomments.css",
                        "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css", "ui/sidechat/sidechat.css",
                        "ui/questions/questions.css",
-                       "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
+                       "ui/foldpiece/foldpiece.js", "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/commentbody/commentbody.js", "ui/jiracomment/jiracomment.js", "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's comments (a thread of comments, each body drawn from Jira's format)
                        "ui/chat/chattext.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
                        "ui/sidechat/sidechat.js",   # the pane a card's Chat opens beside it (before the chat it holds)

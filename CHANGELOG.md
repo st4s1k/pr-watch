@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A subtask on My tickets closes by its chevron or its title, and every fold's content starts after its chevron
+
+- **Fixed** A subtask on My tickets closes again by its chevron or by its title bar. It stayed open when you
+  clicked it once opened. The Jira key still opens Jira and does not fold it.
+- **Fixed** An address `#my-tickets/<KEY>/map` no longer opens a closed subtask again on every redraw.
+- **Changed** The content of a fold now starts after its chevron, with a thin line down its length. This holds
+  for the bands on My PRs, a card's Settled part, a subtask's detail and a sprint's tickets. A fold inside a fold
+  steps in once more. A subtask with a Jira move asked of you opens once, and you can close it.
+
 ### Fixed a failing test of the ticket rows
 - **Fixed** Nothing changes for you, only a test. `test_ticketrows` failed since v1.245.0 on three lines.
   The My tickets changes moved them on purpose. The jump button reads "My PRs". A subtask's detail ends

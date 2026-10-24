@@ -1,0 +1,14 @@
+/* A fold's content after its chevron, a thin line down its length (ui/foldpiece/foldpiece.js, <details>, an open band;
+   mockups/fold-indent, B). --fold-top: where the line starts below the fold's top. The one gap and column of every fold.
+   Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  :root { --fold-gap: 6px; --fold-step: calc(18px + var(--fold-gap)); --fold-x: 9px; }
+  .fpbody, details[open] { background: linear-gradient(var(--line), var(--line)) var(--fold-x) var(--fold-top, 0) / 1px calc(100% - var(--fold-top, 0px)) no-repeat; }
+  details { padding-left: var(--fold-step); --fold-top: 1.6em; }
+  details > summary { margin-left: calc(-1 * var(--fold-step)); }
+  /* an open band: its cards step in, its heading steps back; the line is a pseudo-element (the band's background is the panel) */
+  #prs > .band:has(> h2 > .bandfold):not(.shut) { position: relative; padding-left: var(--fold-step); --fold-top: 48px; }
+  #prs > .band:has(> h2 > .bandfold):not(.shut) > h2 { margin-left: calc(-1 * var(--fold-step)); }
+  #prs > .band:has(> h2 > .bandfold):not(.shut)::before { content: ""; position: absolute; left: calc(var(--pad) + var(--fold-x));
+    top: var(--fold-top); bottom: 12px; width: 1px; background: var(--line); }
+}

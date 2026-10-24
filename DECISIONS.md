@@ -4336,6 +4336,8 @@ shipped is in `CHANGELOG.md`.
   makes it easy to find with my eyes what belongs to what" (dev/mockups/fold-indent/fold-indent.png). On My tickets'
   subtasks: "subtask chevrons don't work, but also chevrons usually have titlebars as well that close it, like the
   story itself, it works, do you have a common component for collapsible element?", "One fold component".
+  Built in ui/foldpiece/ (the bar and body; <details> and open bands by CSS). A body that is a surface of its own
+  (a check step's open block, a question's card) keeps it and has no line.
 - **Corners come in three sizes, 8 / 6 / 4 px, or round (2026-10-24).** --radius-l 8 px for surfaces (cards, the
   side chat, dialogs, popups, a menu's box), --radius-m 6 px for controls and boxes inside a surface, --radius-s 4 px
   for small marks in text; no other value. Round stays for avatars, dots, switches and every progress or step bar

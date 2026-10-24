@@ -33,9 +33,8 @@
   .finding .fsettle.fs-fixed { color: var(--green); }
   .finding .fpos { padding-left: 10px; }
   .finding .ffallback { font-size: var(--size-small); color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
-  .finding.fsettled { margin: 4px 0 6px 26px; padding: 10px 12px; border-left: 2px solid var(--line); border-radius: 0 8px 8px 0;
+  .finding.fsettled { margin: 4px 0 6px; padding: 10px 12px; border-radius: 8px;
     background: color-mix(in srgb, var(--muted) 6%, transparent); }   /* a settled finding opened (mockups/full-card: .fc-find) */
-  .finding.fsettled.fixed { border-left-color: color-mix(in srgb, var(--green) 55%, transparent); }
   .fsettled .flab { margin-top: 6px; color: var(--muted); font-size: var(--size-small); }
   .fsettled .flab:first-child { margin-top: 0; }
   .fsettled .fproblem, .fsettled .fhow, .fsettled .fwhere { display: block; line-height: 1.45; overflow-wrap: anywhere; }
@@ -46,6 +45,6 @@
   .ffile { margin: 16px 0 6px; overflow-wrap: anywhere; line-height: 1.3; }   /* a file of the fixed ones, its folder before it smaller */
   .ffile a { color: var(--text); text-decoration: none; } .ffile a:hover, .ffile a:hover .fdir { color: var(--blue); }
   .ffile .fdir { font-size: var(--size-tiny); color: var(--muted); } .ffile .fname { font-size: var(--size-body); font-weight: 650; }
-  .ffix { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); margin: 0 0 4px 2px; overflow-wrap: anywhere; }   /* a fixed finding */
+  .ffix { padding: 3px 0; margin: 0 0 4px; overflow-wrap: anywhere; }   /* a fixed finding */
   .ffix > svg { width: 11px; height: 11px; vertical-align: -1px; margin-right: 6px; color: var(--green); }
 }

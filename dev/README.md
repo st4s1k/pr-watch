@@ -506,6 +506,13 @@ While `state/api-key.on` exists, the runners' sessions run on the Console API cr
 up: back on the subscription", pr-watch-dev is told the same line, and that session goes on at once on the
 subscription: nothing is parked or stopped. The NOW card's title line says which one the runners are on.
 
+The switch is one line at the foot of the dev board's SETTINGS card (the maintainer, 2026-10-24: "Add an API credit
+switch"): `API credit ● on  $3.40 spent of $200 · ends Nov 25 · then the subscription`. A press runs
+`run-queue.sh api-credit on|off`: on puts the file, off takes it away; touching the file by hand is no longer needed.
+`state/api-credit.json` keeps the count: the sum of each keyed session's `total_cost_usd` since the switch went on, and
+the limit ($200) and the end date, editable there. When the fallback takes the file off, the line says "used up at
+14:02: back on the subscription".
+
 ## The tests runner (2026-10-22)
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate

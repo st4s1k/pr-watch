@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { markUsedUp } from './apicredit.mjs'
 
 const fromKeychain = () => {
   const ran = spawnSync('security', ['find-generic-password', '-s', 'pr-watch-api-key', '-a', process.env.USER ?? '', '-w'],
@@ -28,5 +29,6 @@ export function creditUsedUp(stateDir) {
   const flag = join(stateDir, 'api-key.on')
   if (!existsSync(flag)) return false
   rmSync(flag, { force: true })
+  markUsedUp(stateDir)                               // the board's line says when
   return true
 }

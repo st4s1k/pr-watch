@@ -54,6 +54,27 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 22:50
 
+2. **My tickets' side column shows a ticket's description and each comment whole, with no Show all: the column scrolls inside when it is longer than the window.** *(S · bug)*
+   The maintainer, 2026-10-24, with a screenshot of the column's Description cut after three lines, fading, and Show all under it: "don't need hiding ticket content under Show more, add an inner scroll for the sidebar if needed, same for comments in that sidebar".
+   Cause: dashboard/ui/ticketside/ticketside.js Description() clamps the text (.cmx.long, ticketside.css `.tsdesc .cmx.long { max-height: calc(6 * 1.5em) }`) and adds Show all; the column already scrolls inside (`.grid > .ticketside { position: sticky; height: …; overflow: auto }`).
+   Fix:
+   - Description: no clamp, no fade, no Show all; the whole text, the column's own scroll as today.
+   - Comments in the column (the queued item "The comments and the details move to the side column…" puts them there): each shown whole, never jiracomment's clamp or Show all inside .ticketside; one rule in ticketside.css, so it holds whatever builds first.
+   - Outside the column (the cards, the PR side) the clamps stay as they are.
+   Tests first, seen failing: in the component tests' way: a ticket whose description is 30 lines: the column shows every line, no Show all, and the column scrolls (scrollHeight > clientHeight) at a short window; a long comment in the column has no Show all.
+   Docs: none (docs/using/ names no Show all for the column; check).
+   Confirmed: the maintainer's words above, 2026-10-24.
+   Queued: 2026-10-24 23:03
+
+3. **My tickets' side column names the assignee as Jira does: your own name, never "You".** *(S · bug)*
+   The maintainer, 2026-10-24, with a screenshot of the column's "Assignee · You": "just write the name not You as in jira".
+   Cause: bin/tickets/view.py side(): your own rows carry no assignee (bin/tickets/search.py adds it only to others' rows), so it writes "You".
+   Fix: your own rows show your Jira display name: read once from /rest/api/3/myself (bin/tickets/left.py and bin/myprs/ticketchange.py already call it; reuse their read, no new call per check), kept with the tickets' read. Nobody and a story not read stay as today. If the name cannot be read, the field is empty, never "You".
+   Tests first, seen failing: bin/tickets/tests/: side() of your own row gives the display name /myself returned; the dashboard's sample data in ticketside.js (assignee "You") takes a name.
+   Docs: docs/using/ if a My tickets picture or line shows "Assignee You".
+   Confirmed: the maintainer's words above, 2026-10-24.
+   Queued: 2026-10-24 23:03
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

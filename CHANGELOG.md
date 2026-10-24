@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the first comment of an opened Comments fold being faded
+
+- **Fixed** The first comment of an opened Comments fold now shows whole. Its avatar and name were faded out under the
+  fold's top edge. The fade now shows only once the comments have scrolled.
+
 ## v1.255.9 · 2026-10-24
 
 ### The chat's message box sits at the bottom with the text on top

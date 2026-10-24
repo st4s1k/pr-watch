@@ -19,8 +19,8 @@
   .subspoil { margin-top: 6px; }
   .subspoil .spoil { font-size: var(--size-small); }
   .subspoil .thread { max-height: 340px; }
-  .thread { margin-top: 8px; max-height: 470px; overflow-y: auto; padding-right: 10px; position: relative;
-    -webkit-mask: linear-gradient(to bottom, transparent 0, black 36px); mask: linear-gradient(to bottom, transparent 0, black 36px); }
+  .thread { margin-top: 8px; max-height: 470px; overflow-y: auto; padding-right: 10px; position: relative; }
+  .thread.scrolled { -webkit-mask: linear-gradient(to bottom, transparent 0, black 36px); mask: linear-gradient(to bottom, transparent 0, black 36px); }
   @container (max-width: 760px) {
     .thread { max-height: 560px; }
   }

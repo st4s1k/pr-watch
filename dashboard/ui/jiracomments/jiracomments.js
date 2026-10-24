@@ -28,13 +28,14 @@ const jiraComments = (() => {
   function Spoiler({got, k, small = false}) {
     const [, redraw] = useState(0);
     const thread = useRef(null), open = opened.has(k), n = count(got, k);
-    useEffect(() => { if (open && thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [open, n]);
+    const fade = () => thread.current.classList.toggle("scrolled", thread.current.scrollTop > 0);   // the top fade only over what scrolled under it
+    useEffect(() => { if (open && thread.current) { thread.current.scrollTop = thread.current.scrollHeight; fade(); } }, [open, n]);
     if (got && !got.ok) return html`<p class="jcfail">${got.message}</p>`;
     if (got && n === 0) return html`<p class="jcnone">No comments yet.</p>`;
     const toggle = () => { open ? opened.delete(k) : opened.add(k); redraw(x => x + 1); };
     return html`<div class=${"jcspoil" + (small ? " small" : "")}><button class="spoil" aria-expanded=${open ? "true" : "false"}
       onClick=${toggle}><span class=${caretUi.cls(open)} aria-hidden="true"></span>Comments${got && html`<span class="n">· ${n}</span>`}</button>
-      ${open && (got ? html`<div class="fpbody"><div class="thread" ref=${thread}>${got.rows.filter(c => c.key === k).map(c => html`<${jiraComment.Comment} key=${c.id} c=${c}/>`)}</div></div>`
+      ${open && (got ? html`<div class="fpbody"><div class="thread" ref=${thread} onScroll=${fade}>${got.rows.filter(c => c.key === k).map(c => html`<${jiraComment.Comment} key=${c.id} c=${c}/>`)}</div></div>`
         : html`<p class="jcwait">Reading Jira…</p>`)}</div>`;
   }
 

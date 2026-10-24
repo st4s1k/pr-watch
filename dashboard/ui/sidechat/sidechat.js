@@ -33,7 +33,7 @@ const sideChat = (() => {
   function fitTo(el) {                                  // a side column (this pane, ui/ticketside/'s) ends one column gap above the window's bottom at any scroll
     const cell = document.querySelector(".grid > .prsbox");   // the cell's top, not the column's: sticky moves it
     if (!el || el.hidden || !cell || sheet()) return el && el.style.removeProperty("--chat-h");
-    const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 28;
+    const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 16;
     el.style.setProperty("--chat-h", Math.max(200, window.innerHeight - gap - Math.max(cell.getBoundingClientRect().top, gap)) + "px");
   }
 

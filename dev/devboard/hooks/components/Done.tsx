@@ -6,16 +6,18 @@
 import type { LaneDef } from '../lanes.ts'
 import { LISTS } from '../lists.ts'
 import type { BoardData, ToolsDone as Item } from '../model.ts'
+import { width as textWidth } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
-import { Line } from '../ui/Line.tsx'
 import { List, type ListProps, type PickProps } from '../ui/List.tsx'
+import type { ParkedHitRow } from '../parkedhit.tsx'
+import { hitLayer, openRow, titleLines } from './rowhover.tsx'
 
-type DoneProps = ListProps & PickProps & { lane: LaneDef; data: BoardData; onSeen: () => void }
+type DoneProps = ListProps & PickProps & { lane: LaneDef; data: BoardData; onSeen: () => void; hover?: string }
 
 // How many are new, said since when: "4 since you last marked", never pressed "4 today"
 export const doneWords = (n: number, seen: string) => n + (seen ? ' since you last marked' : ' today')
 
-export function Done({ lane, data: d, onSeen, ...card }: DoneProps) {
+export function Done({ lane, data: d, onSeen, hover, ...card }: DoneProps) {
   const { list, lane: of } = lane.done
   const all = LISTS[list].items(d)
   if (!all.length) return null
@@ -23,9 +25,12 @@ export function Done({ lane, data: d, onSeen, ...card }: DoneProps) {
   const seen = (of === 'tools' ? d.tools?.seen : d.done_seen?.[of]) || ''
   const said = doneWords(all.length, seen)
   const short = LISTS[list].up.replace(/-up$/, '')        // its rows' keys: "dn0" for the tools', "qd0" for Features'
+  const lead = (x: Item) => (x.day ?? x.time) + '  '
+  const lines = (x: Item) => titleLines(x.title, iw - textWidth(lead(x)) - textWidth(x.sha) - 1, hover)
   const row = (x: Item, _: number, k: number) =>
-    <Line key={short + k} width={iw} segs={[{ t: (x.day ?? x.time) + '  ', d: true }, { t: x.title }]} right={[{ t: x.sha, c: 'inactive' }]} />
+    openRow(short + k, iw, [{ t: lead(x), d: true }], textWidth(lead(x)), lines(x), [{ t: x.sha, c: 'inactive' }])
   const seenKey = of === 'tools' ? 'dn-seen' : list + '-seen'
   return <List list={list} title="Done" items={all} empty="" words={(range) => [[said, range].filter(Boolean).join(' · ')]}
-    status={[{ t: said, c: 'success' }]} buttons={[{ key: seenKey, label: 'Mark all seen', onPress: onSeen }]} row={row} {...card} />
+    status={[{ t: said, c: 'success' }]} buttons={[{ key: seenKey, label: 'Mark all seen', onPress: onSeen }]} row={row} {...card}
+    hit={(shown) => hitLayer(list, shown.flatMap((x): ParkedHitRow[] => lines(x).map((_, m) => ({ title: x.title, ...(m ? { more: true as const } : {}) }))), hover)} />
 }

@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: none
-Next bug: none
+Next bug: A closed subtask or a done ticket shows no session line
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -42,18 +42,7 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Every fold's line sits under its chevron's centre: an opened fold is a 2-column grid, the line in a chevron-wide column, a nested fold's column half as wide.** *(M · bug)*
-   The maintainer, 2026-10-24, on the fold piece shipped at 19:34 (e96ef7ab): "it is not centered under the chevron", "look how this resolves the issue of line under chevron" (github.com/st4s1k/scenario-rs, gui/src/app/warp-core/expandable/: expandable.component.scss and .html), then "Queue as a bug" to dev/mockups/fold-grid-column/ (fold-grid-column-springnight.png, -spring.png; body.html and extra.css beside them: the right panels are the look). DECISIONS: "A fold's content starts after its chevron…", its "Then (2026-10-24)".
-   Cause (measured in the mockup's page): the line is a background painted at --fold-x 9px from the body's edge (dashboard/ui/foldpiece/foldindent.css), but the Done, ticket and subtask title bars carry their own 16 px left padding, so the line sits 17.5 px left of the chevron's centre on four of five folds; <details> and open bands place it a third and fourth way (--fold-top 1.6em, 48px, a ::before).
-   Fix:
-   - One structure for every opened fold (ui/foldpiece/ bar and body, <details>, an open band): a 2-column grid; column 1 exactly the chevron's width (18 px), holding the line (a 1 px border on a ::after at its centre, from the content's top to its end); column 2 the content. A fold inside a fold: column 1 half the chevron's width, its line at its centre, as scenario-rs's .nested.
-   - No title bar or row carries its own left padding; the outermost fold takes the band's or card's padding once.
-   - --fold-x and --fold-top go; the band's ::before goes.
-   Tests first, seen failing: in the component tests' way, for a fold piece, a <details> and an open band, each opened two deep: the line's x is within 1 px of its chevron's centre x (getBoundingClientRect) and the line runs to the content's end.
-   Docs: the fold paragraph of dev/README.md's look notes if any; no tour change.
-   Confirmed: the maintainer, 2026-10-24.
-   Queued: 2026-10-24 20:13
-2. **A closed subtask or a done ticket shows no session line; a session on a closed ticket with a merged or closed PR, idle over an hour, is ended by the app itself.** *(S · bug)*
+1. **A closed subtask or a done ticket shows no session line; a session on a closed ticket with a merged or closed PR, idle over an hour, is ended by the app itself.** *(S · bug)*
    The maintainer, 2026-10-24: "something is not right here" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3e246f6f-43a0-4156-b36d-b6c69b9c43b6/images/7.png: Done › API-4664 › subtask API-4814, "7 closed", still shows "API-4814 · Fixing #107"); then picked "End the stale session". That session (claude pid 46862, window pr-watch+dev-team-repo-107, idle 4 days, its checkout folder gone, PR #107 merged) had no record in devstarts.json, so neither the Sessions sheet nor the app's turn knew it; it was ended by hand.
    Where: (1) the line: bin/tickets/view.py line() (about line 148): a Done row drops PR Watch's own words (`own_words = None if search.done(row)`) but still draws `now_line(on, now)`, which says "Your session is on it" with the session's name; for a Done row `said` must be None. Its drawing: dashboard/ui/mytickets/mytickets.js (`now` kind "session") and ui/ticketsubs/. (2) the session: bin/devend.py finished()/close() end a session Auto-fix started once its PR is merged or closed and it is idle, but only one with a record in devstarts.json; the window of this one had none (dashboard/sessionsheet.py from_starts() lists records only; bin/reviews/rogue.py looks for review windows only). The rule "end an idle blocking session" (memory, 2026-10-20) is by hand today.
    Fix: (1) a Done ticket or subtask has no session line: the row's `now` is None. (2) A PR Watch tmux window "pr-watch+dev-…" with no record whose ticket is closed in Jira and whose PR is merged or closed, idle for over an hour (Claude Code's list), is ended by the turn through the same close as devend.close (window, grants, record), with one line in actions.log ("<PR>: the session on <KEY> ended: ticket closed, PR merged, idle <n> h"). Reuse devend; no new timer, it reads Jira's kept read and GitHub's state at the check.
@@ -62,7 +51,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Confirmed: the maintainer, 2026-10-24.
    Queued: 2026-10-24 20:13
 
-3. **The first comment of an opened Comments fold shows whole: its avatar and name are not cut under the fold's title line.** *(S · bug)*
+2. **The first comment of an opened Comments fold shows whole: its avatar and name are not cut under the fold's title line.** *(S · bug)*
    The maintainer, 2026-10-24: "something is not right here" (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3e246f6f-43a0-4156-b36d-b6c69b9c43b6/images/7.png: API-4814's "Comments · 2" open; the first comment's avatar and name are faded out at the top); then picked "Cut comment: quick fix".
    Cause: dashboard/ui/jiracomments/jiracomments.css, `.thread`: `mask: linear-gradient(to bottom, transparent 0, black 36px)` fades the top 36 px of the thread always, also at scroll position 0, where nothing has scrolled under it. The first comment's avatar and name sit in exactly those 36 px (the thread has no top padding). Not a negative margin, not a sticky header.
    Fix, smallest: the fade only once the thread has scrolled: `.thread` has no mask; `.thread.scrolled` has it; jiracomments.js sets the class from the thread's scroll event (scrollTop > 0) and clears it at 0. Nothing else changes.

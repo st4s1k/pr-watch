@@ -29,7 +29,9 @@
   .mrow:hover .mbranch, .mrow:focus-within .mbranch, .mrow:hover .mused, .mrow:focus-within .mused,
   .mrow:hover .mgone, .mrow:focus-within .mgone { display: inline-block; }
   .mrow.merged > .mline.bad { flex: 1 0 100%; }         /* a refusal: under the line, the whole width */
-  .mergedlist details.molder { --fold-x: calc(var(--pad) + 9px); }   /* its summary is one --pad in */
-  .mergedlist details.molder > summary { color: var(--muted); font-size: var(--size-body); padding: 7px var(--pad); }   /* the caret before: ui/caret/ */
+  .mergedlist details.molder { padding-left: var(--pad); }   /* its summary is one --pad in */
+  .mergedlist details.molder .mrow.merged { padding-left: 0; }
+  .mergedlist details.molder .mrow.merged + .mrow.merged::before { left: 0; }
+  .mergedlist details.molder > summary { color: var(--muted); font-size: var(--size-body); padding: 7px var(--pad) 7px 0; }   /* the caret before: ui/caret/ */
   .merged-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 }

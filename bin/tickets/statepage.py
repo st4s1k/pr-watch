@@ -58,8 +58,8 @@ def page() -> str:
         "[How it works](../README.md) and the [README](../../../README.md).", "",
         "The picture and this page are drawn by `docs/development/draw-ticket-states.py` from the tables in "
         "`bin/tickets/states.py` and the places in `bin/tickets/statelayout.py`. A test fails when they are out of "
-        "date. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's Map lights "
-        "one PR's way through this picture.",
+        "date. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's **Stages** button, "
+        "on its row, lights one PR's way through this picture.",
         "", "## The picture", "", f"![{ALT}](states.svg)", "",
         "## Rules on every state", "",
         "Some of these are built today. The 4-hour reminder, chat and rework, and one job at a time on the branch "

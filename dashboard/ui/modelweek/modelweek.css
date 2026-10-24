@@ -1,6 +1,6 @@
 /* Activity's numbers of the week (ui/modelweek/modelweek.js): a fold over the list, a line per kind and model */
 @layer components {
-  .mweek { padding: 4px 4px 8px; border-bottom: 1px solid var(--line); }
+  .mweek { padding: 4px 4px 8px calc(var(--fold-step) + 4px); border-bottom: 1px solid var(--line); }
   .mweek summary { font-weight: 600; padding: 4px 0; }
   .mweek .mwline { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 3px 0; font-size: var(--size-small); font-variant-numeric: tabular-nums; }
   .mweek .mwkind { font-weight: 600; }

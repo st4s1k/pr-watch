@@ -1283,3 +1283,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   polish)* d70a1a7: Each runner line on the Runners card's NOW now has its Pause (Resume) and Session two columns after
   its %, in the same column on every row, not at the card's right edge. The others and the watchdog line keep no
   buttons. The board reloads by itself (version 1.59.3).
+- **The tests runner reruns an item's tests on main before any session, and one session fixes up to 5 items, each its
+  own commit.** *(M · behaviour)* d4df08b: Before a session starts, the tests runner runs the first items' tests on
+  main: when they all pass, queue.log says "passes on main <sha7>: done, no session" and the item leaves the queue with
+  no build. Then one session takes the first item and the S items after it (up to 5, or every item of the first one's
+  test file; never an M), planned as one and fixed one commit per item. At the ship, each item's tests run at the
+  batch's head: a commit whose tests still fail is dropped from the push and its item parks alone, the rest push
+  together. A batch of one is the old flow. Live at the runners' restart.

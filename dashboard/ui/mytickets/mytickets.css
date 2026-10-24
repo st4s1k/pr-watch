@@ -1,8 +1,7 @@
 /* My tickets (ui/mytickets/mytickets.js): one surface, the title and its count, the line under it, then each group: a
    heading and one row per ticket, or a fold under a thin line (bin/tickets/view.py makes them). A row, two lines on a
    grid of three columns, caret 18 | key 82 | the rest: the caret, the key, the title and at the right its button, ⋯ menu
-   and a move's Move and Not now; then the owner line (.tkown: a dot, its label, the words) and the muted status line
-   (.tkstat) right after it, below it under 560 px. The line between two rows as My PRs' (extra.css .tkrow + .tkrow::before).
+   and a move's Move and Not now; then the owner line (.tkown: a dot, its label, the words). The line between two rows as My PRs' (extra.css .tkrow + .tkrow::before).
    The key, "API-7 ↗", is the row's one link to Jira. Any click elsewhere on a row opens its card under it
    (ui/ticketcard/): the opened row (.tkrow.open) and the card are one rounded surface, the well's background, 12 px at
    the corners, the row's caret and title where they were closed. A container query on the band: a phone or a narrow
@@ -53,11 +52,8 @@
   }
   .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }
   .tkl2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
-  .tkstat { color: var(--muted); font-size: var(--size-small); white-space: nowrap; }   /* "To Do in Jira · 3 pts · ↑ High" */
-  .tkprio.highest { color: var(--red); } .tkprio.high { color: var(--amber); } .tkprio.medium { color: var(--text); }
   .tkrow.done .otitle { color: var(--muted); font-weight: 500; }
   .tkrow.theirs .otitle, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
-  .tkrow.theirs .tkprio { color: var(--muted); }       /* someone else's: grey whatever its status and priority */
   .tklive { color: var(--muted); font-size: var(--size-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* what its session does and waits for (bin/sessionlive.py) */
   .tkjira { color: var(--muted); font-size: var(--size-small); }    /* a move that could not be done (bin/tickets/move.py) */
   .tkown { min-width: 0; flex: 0 1 auto; }
@@ -82,9 +78,6 @@
   .tgroup > .fcaret { color: inherit; }               /* Later's caret in its words' colour (mockups/carets, column A) */
   .band.tickets.stale .tkrow, .band.tickets.stale .tgroup { opacity: .55; }   /* a read that failed: the last one, greyed */
   .tkrow[tabindex] { outline-offset: -2px; }
-  @container (max-width: 560px) {                       /* the status line wraps under the owner line */
-    .band.tickets .tkstat { flex-basis: 100%; }
-  }
   @container (max-width: 760px) {                       /* a phone: caret, key, title, the owner line */
     .band.tickets .tkrow { grid-template-columns: 16px 70px minmax(0, 1fr); column-gap: 6px; }
     .band.tickets .tkbtn.primary { display: none; }     /* its card has Build it */

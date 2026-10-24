@@ -11,12 +11,11 @@
 // green with ✓, the current one amber or blue; Repo: the repo and why, what else it needs, and its session in each other
 // repo (c.parts); Acceptance: each criterion of its plan with its status. Then, while a session holds the ticket, Flow:
 // the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto") and a "?" whose hover says what off
-// means; Comments: the story's own (ui/jiracomments/), a spoiler; then the
+// means; then the
 // buttons (a To Do ticket of a future sprint opens with one muted line, r.later: when Plan would take it), none when there is none to show: Stop while it runs, and in its place (first, the same width) the row's
 // Resume once it ended; the row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac,
 // while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
-// and Comments. A ticket whose session runs (r.onPrs, the jump to its card on My PRs) has only a short card: Subtasks, then
-// Comments; the rest of it (the switch, Open terminal, Stop) is the My PRs card's (ui/groupcard/).
+// only. The comments are the side column's (ui/jiracomments/). A ticket whose session runs (r.onPrs, the jump to its card on My PRs) has only a short card: Subtasks; the rest of it (the switch, Open terminal, Stop) is the My PRs card's (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
@@ -77,7 +76,6 @@ const ticketCard = (() => {
       ${full && named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       ${c && c.prs && !r.onPrs && flow(c.prs, busy, onAct)}
-      <div class="tpart spoilpart"><${jiraComments.Spoiler} got=${got} k=${r.key}/></div>
       ${(stop || primary || term) && html`<div class="tbtns">
         <span class="tslot">${stop}</span>
         ${primary && html`<button class="small primary rowact" disabled=${busy}

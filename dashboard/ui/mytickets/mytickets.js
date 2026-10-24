@@ -10,8 +10,7 @@
 // (its hover: the parent and the type) and at the right its one button, the ⋯ menu and a move's Move and Not now; then
 // the owner line, a dot in its tone (amber yours, blue while PR Watch's session works, hollow otherwise), "You:" amber
 // when it waits for you or "Nothing for you now:" and the words (bin/tickets/card.py's table, one for the row and the
-// card), and the muted status line: the row's own status in Jira, points, priority ("To Do in Jira · 3 pts · ↑ High";
-// Jira's arrow; red, amber, plain or grey). A Done ticket's title is muted. A row someone else's (a story of your
+// card); the status, points and priority are in the side column (ui/ticketside/). A Done ticket's title is muted. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is; a row with no session of PR Watch's says "No session on
 // it". Start and Resume are on a story's row, never a subtask's. Any click on a row but its key (Enter or Space too)
 // opens its card under it (ui/ticketcard/) and shows the ticket in the side column (ui/ticketside/): one rounded surface with the row as its top; a story's subtasks are a part
@@ -102,9 +101,6 @@ const myTickets = (() => {
     : r.jira && (r.jira.ask || r.jira.stuck)      // a move asked of you, or one Jira has no path for (its hover: what Jira offers)
       ? now({tone: "you", label: "You:", text: r.jira.text, title: r.jira.hover || undefined})
     : now(r.onPrs ? {...r.now, href: ""} : r.now || NO_SESSION);   // a ticket in progress: "My PRs" in the row's slot is its one link
-  // "To Do in Jira · 3 pts · ↑ High": the row's own status, never a subtask's
-  const status = (r, t) => r.status && html`<span class="tkstat">${r.status} in Jira${t.points && r.points && ` \u00b7 ${r.points}`}${
-    r.priority && html` \u00b7 <span class=${r.ptone ? "tkprio " + r.ptone : "tkprio"}>${r.priority}</span>`}</span>`;
   // Start (not Resume) first asks how far PR Watch goes (ui/startdialog/); the others press at once
   const asksFirst = b => b.act === "start" && b.label === "Start";
   const pressed = (r, t) => !asksFirst(r.button) ? press(r.key, r.button.act, t.onAct) : async () => {
@@ -117,10 +113,10 @@ const myTickets = (() => {
   const asked = (r, onAct) => r.jira && r.jira.ask && html`<button class="small primary" disabled=${!!pressing}
     onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
     <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`;
-  // a Jira call that failed, muted under the row ("Moved to …" and the like are the status line's; no path is the owner line)
+  // a Jira call that failed, muted under the row (no path is the owner line)
   const failed = r => r.jira && r.jira.failed && html`<div class="tkjira">${r.jira.text}</div>`;
-  // [the row, its card under it when opened], each keyed; t: the tab's {points, onAct, startFull: the dialog's choice at
-  // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's words, so a card's Comments read again, readComments: the
+  // [the row, its card under it when opened], each keyed; t: the tab's {onAct, startFull: the dialog's choice at
+  // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's words, so a card's comment counts read again, readComments: the
   // gallery's, the server's by default}
   const row = (r, t) => {
     const open = t.opened.has(r.key), flip = () => t.flip(r.key);
@@ -142,7 +138,7 @@ const myTickets = (() => {
       <div class="tkact">
         <span class="tkcol tkwork">${button(r, t)}${r.onPrs && prsLink(r)}${asked(r, t.onAct)}</span>
         <span class="tkcol tkstages">${r.map && stateMap.link(r.key)}</span><span class="tkcol tkmore">${menu(r, t)}</span></div></div>
-    <div class="tkl2">${said(r)}${status(r, t)}</div>
+    <div class="tkl2">${said(r)}</div>
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${failed(r)}
   </div>`;
@@ -166,11 +162,11 @@ const myTickets = (() => {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), ref = useRef();
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
-    useEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain, onDecide: (key, text, link) => onAct(key, "decision", {text, link})}));   // the side column, on every draw
+    useEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain, onDecide: (key, text, link) => onAct(key, "decision", {text, link}), stamp: a.lastRead + a.note, readComments}));   // the side column, on every draw
     const needs = ticketNeeded.placed(needed, a.groups);
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
       onShow=${() => ticketSide.ask({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) ticketSide.ask({id: got.chat.id, about: ask.key}); }}/>`;
-    const t = {needs, need, lit, points: a.points, stamp: a.lastRead + a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => { if (!opened.has(key)) ticketSide.choose(key); setOpened(was => {
+    const t = {needs, need, lit, stamp: a.lastRead + a.note, readComments, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flip: key => { if (!opened.has(key)) ticketSide.choose(key); setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; }); }};
     const cls = "band tickets" + (a.stale ? " stale" : "");
     return html`<section class=${cls} aria-label="My tickets" ref=${ref}>

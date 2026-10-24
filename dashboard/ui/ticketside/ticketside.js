@@ -1,14 +1,15 @@
 // ---------- ticketside: My tickets' side column, the opened ticket like Jira (bin/tickets/view.py's "side") ----------
 // Opening a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗, title, the attributes
 // (status, priority, assignee, type, sprint, points, parent), its Decisions (the story's, newest first, each with its date,
-// first sentence and link; "Add a decision" under them opens its box here) and its description, whole (the column scrolls
-// inside). Nothing opened: "Choose a ticket to see it here." The New ticket chat (ui/newticket/) takes the column, and its ×
+// first sentence and link; "Add a decision" under them opens its box here), its description, whole (the column scrolls
+// inside), then its comments, newest last (ui/jiracomments/). Nothing opened: "Choose a ticket to see it here." The New ticket chat (ui/newticket/) takes the column, and its ×
 // or End chat session gives the ticket back. Closing a row leaves the column as it is; leaving the tab empties it. The
 // column is the grid's last child in the side column's place (ui/shell/), sticky and fitted to the window like the side
 // chat (ui/sidechat/); under 820 px it shows only the chat. Loads with My tickets' part (dashboard/pages.py).
 const ticketSide = (() => {
   const {html, render} = htmPreact;
   let chosen = "", asking = false, login = false, again = () => {}, decide = async () => ({ok: true});   // asking: false, true (a new chat) or {id, about}
+  let stamp = "", read;                                 // the tab's read words (the comments read again when they change), and the gallery's comments read (the server's when undefined)
   const rows = new Map();                               // key => row, the subtasks included
 
   const pane = () => document.getElementById("ticketSide");
@@ -38,8 +39,8 @@ const ticketSide = (() => {
 
   const link = (url, text, cls = "tkey") => html`<a class=${cls} href=${url} target="_blank" rel="noopener">${text}<span class="tgo"> ↗</span></a>`;
 
-  function Ticket({r, adding = false}) {
-    const s = r.side || {}, parent = s.parent;   // the gallery's rows have none
+  function Ticket({r, adding = false, readComments = read}) {
+    const s = r.side || {}, parent = s.parent, got = jiraComments.useComments(r.key, stamp, readComments);   // the gallery's rows have none
     const attrs = [["Status", r.status && html`<i class=${"sdot " + r.tone}></i>${r.status}`],
       ["Priority", r.priority && html`<span class=${"tkprio " + r.ptone}>${r.priority}</span>`],
       ["Assignee", s.assignee], ["Type", s.type], ["Sprint", s.sprint], ["Points", s.points],
@@ -47,13 +48,14 @@ const ticketSide = (() => {
     return html`<div class="tssurface"><div class="tshead">${link(r.url, r.key)}</div><h3 class="tstitle">${r.title}</h3>
       <dl class="tsattrs">${attrs.map(([name, value]) => html`<div class=${name === "Parent" ? "wide" : ""} key=${name}><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
       ${Array.isArray(s.decisions) && html`<${Decisions} r=${r} adding=${adding}/>`}
-      ${s.doc && html`<${Description} key=${r.key} doc=${s.doc}/>`}</div>`;
+      ${s.doc && html`<${Description} key=${r.key} doc=${s.doc}/>`}
+      <${jiraComments.Thread} got=${got} k=${r.key}/></div>`;
   }
 
   function Side() {
     if (asking && login) return html`<${newTicket.Panel} key=${asking.id || "new"} id=${asking.id} about=${asking.about} onClose=${() => ask(false)}/>`;
     const r = rows.get(chosen);
-    return r ? html`<${Ticket} r=${r}/>` : html`<${Hint}/>`;
+    return r ? html`<${Ticket} key=${r.key} r=${r}/>` : html`<${Hint}/>`;
   }
 
   function draw() {
@@ -64,12 +66,12 @@ const ticketSide = (() => {
     sideChat.fitTo(el);
   }
 
-  function place(host, {groups, login: signed, again: redraw, onDecide}) {   // each draw of the tab: the rows to find the chosen one in
+  function place(host, {groups, login: signed, again: redraw, onDecide, stamp: words, readComments}) {   // each draw of the tab: the rows to find the chosen one in
     if (host.closest(".tourex")) return;                // the tour's example rows are not the tab
     rows.clear();
     for (const group of groups) for (const r of group.rows) for (const one of [r, ...(r.subtasks || [])]) rows.set(one.key, one);
     if (!rows.has(chosen)) chosen = "";
-    login = signed; again = redraw; decide = onDecide;
+    login = signed; again = redraw; decide = onDecide; stamp = words; read = readComments;
     made(host).hidden = false;
     draw();
   }
@@ -99,11 +101,12 @@ const ticketSide = (() => {
     decisions: []}, more);
   const decided = [{id: "d2", at: "2026-10-21T10:00:00Z", says: "A refund never exceeds the amount captured.", link: "https://example.org/thread/1"},
     {id: "d1", at: "2026-10-19T10:00:00Z", says: "The ledger entry carries the request id.", link: "https://example.org/browse/API-212"}];
+  const thread = () => Promise.resolve({ok: true, rows: jiraComment.samples.map(c => ({...c, key: "API-212"}))});   // the gallery's comments
   const row = (key, title, more) => Object.assign({key, title, url: "#", status: "In Progress", tone: "prog", priority: "= Medium",
     ptone: "medium", side: side()}, more);
-  return Object.assign(part("ticketside", {draw: (el, {r, adding}) => render(r ? html`<${Ticket} r=${r} adding=${adding}/>` : html`<${Hint}/>`, el),
+  return Object.assign(part("ticketside", {draw: (el, {r, adding, readComments}) => render(r ? html`<${Ticket} r=${r} adding=${adding} readComments=${readComments}/>` : html`<${Hint}/>`, el),
     frame: "ticketside-frame", states: {
-      "a ticket": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})})},
+      "a ticket": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})}), readComments: thread},
       "Add a decision, opened": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})}), adding: true},
       "a subtask": {r: row("API-213", "Payouts: find the voided bets", {status: "Closed", tone: "done", side: side({type: "Sub-task", points: "3"})})},
       "nothing chosen": {},

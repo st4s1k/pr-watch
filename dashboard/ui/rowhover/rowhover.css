@@ -19,6 +19,9 @@
   .onerow { z-index: 0; }                               /* its own stacking context: the wash goes under its words */
   .onerow::after { content: ""; position: absolute; inset: 1px var(--wash-in); z-index: -1; border-radius: 8px;
     transition: background-color .12s; }
+  /* an open band's rows start at the fold's edge (ui/foldpiece/): the wash reaches 5 px left of it, so the room before the
+     chevron's stroke is the 12 px after the age */
+  #prs > .band:has(> h2 > .bandfold):not(.shut) > .onerow::after { left: -5px; }
   .onerow:hover::after { background: color-mix(in srgb, var(--text) 5%, transparent); }
   #prs > .band > .onerow:hover::before, #prs > .band > .onerow:hover + :is(.card, .row, .onerow)::before { opacity: 0; }
 }

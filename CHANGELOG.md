@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### An opened row in a narrow card keeps its title readable
+- **Fixed** An opened PR row in a narrow card, such as one of two panes, no longer breaks its title letter by letter.
+  The state now sits under the title, as on a phone, and the title keeps the card's width.
+- **Changed** The phone layout of PR rows follows the card's width, under 560 px, and no longer the window's.
+
 ### Fixed the failing test_native tests: a hidden window runs no more timers
 
 - **Fixed** The chat, the New ticket preview and the scroll hold no longer run while the window is hidden. They

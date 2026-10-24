@@ -47,6 +47,16 @@ Next bug: a one-line PR row's hover box leaves the same room before its chevron 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **A teammate's PR row opens again after it was opened and folded: every click on a closed row opens its card, however many times.** *(S · bug)*
+   The maintainer, 2026-10-25, a screenshot of Author's turn with the new two-line rows (v1.257.8): "doesn't reopen after being opened and closed and trying to open again, the chevron content".
+   Where: v1.257.8 ("Others' PRs are two-line rows like GitHub's…", 192d8a633): dashboard/ui/bandfold/bandfold.js show() and bind(): the line's `[data-oneline]` row.onclick opens (opened.add(key), foldLast.opened), the opened card's `.grow` head.onclick folds (preventDefault, opened.delete(`${repo}#${number}`), foldLast.folded); the redraw is in place (ui/inplace/), so a node can change from card to line under one click. Suspects to check first: the key opened/deleted differs between the two handlers; the handlers are not bound again on the node the in-place redraw kept; foldLast's state still holding the folded card; the click's defaultPrevented guard eating the next real click.
+   Fix: whatever the cause, open → fold → open → fold works on every row, by the chevron, the row's body and the keyboard (Enter/Space on its button), and Escape still folds the last opened. No second copy of the open/fold logic.
+   Tests first, seen failing: in the component tests' way: a band with two closed rows: click row 1 (its card opens), click its head (it folds), click row 1 again: its card is open; the same three steps by the keyboard; row 2 unaffected throughout.
+   Docs: none.
+   Confirmed: the maintainer's report, 2026-10-25; a defect of the shipped item, no new behaviour.
+   Pinned: first (a regression of v1.257.8)
+   Queued: 2026-10-25 02:28
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

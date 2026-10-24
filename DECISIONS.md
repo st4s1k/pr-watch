@@ -3353,6 +3353,13 @@ shipped is in `CHANGELOG.md`.
   file without its last line. A parked item stays under Waiting.
   Why: the maintainer, 2026-10-23: "never fully drop items, make sure they're archived or something", after that
   morning's tools groom dropped "A day on the week chart lights up on hover" and its text was in no queue.
+  Then (2026-10-24), once every lane has its Parked part on the dev board: a cut item is parked, never archived. It
+  goes to its lane's Parked with its why ("cut in the groom of 10-23: board polish") and comes back with Unpark. A
+  merged item or an item's replaced version leaves the queue folder outright: the item it went into holds its text,
+  and git keeps the old file. The word "archive" goes from the code, the docs and this file; the 128 archived items
+  are sorted once by a script (a title still queued or done: a replaced version; else cut, so parked).
+  Why: the maintainer: "move all items that we cut to parked queue when it's there, I wanna see what we cut", "should
+  we call parked everywhere instead of archived/archive"; picked "Parked for cut, git for rest".
 - **What repeats becomes code.** A step done by hand twice becomes a script in the tools or a pr-watch command (as
   start-pass and end-pass did).
   Why: the maintainer: "if your doing something multiple times, the same thing with configurable variables, then it

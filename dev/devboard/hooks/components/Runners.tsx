@@ -14,7 +14,7 @@ import type { BoardActions } from './Board.tsx'
 import { Now } from './Now.tsx'
 import { SessionSettings } from './SessionSettings.tsx'
 
-type On = Pick<BoardActions, 'pause' | 'stop' | 'start' | 'setting' | 'session'>
+type On = Pick<BoardActions, 'pause' | 'stop' | 'start' | 'setting' | 'session' | 'credit'>
 type RunnersProps = { data: BoardData; width: number; on: On }
 
 // The title line's buttons, by what runs: [ Pause ] [ Stop ], stopping [ Pause ] [ Stop ] [ Start ], stopped [ Start ]
@@ -31,7 +31,7 @@ export function Runners({ data: d, width, on }: RunnersProps) {
   return (
     <EdgeCard key="runners" width={width} title="runners" buttons={runnerButtons(d, on)}>
       <Now data={d} width={iw} onPause={on.pause} onSession={on.session} />
-      <SessionSettings data={d} width={iw} onSet={on.setting} />
+      <SessionSettings data={d} width={iw} onSet={on.setting} onCredit={on.credit} />
     </EdgeCard>
   )
 }

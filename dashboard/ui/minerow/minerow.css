@@ -17,7 +17,7 @@
 
   /* the row: a click anywhere on it, its title too, opens or folds it; its button is the row itself, seen only with the keys */
   .minecard > .top { position: relative; z-index: 0; display: block; padding: 11px var(--pad); }
-  .minecard .pwhat:has(> .fcaret) { column-gap: 6px; }   /* the caret, then the title and the repo under it (ui/prrow/) */
+  .minecard .prow { --caret-gap: 6px; }   /* the caret, then the title and the repo under it (ui/prrow/) */
   .minecard .pstate .why .state { color: inherit; }     /* the words in the mark's colour (ui/prrow/) */
   .minecard .pstate .why .state.green { color: color-mix(in srgb, var(--green) 62%, var(--text)); }
   .minecard .pstate .why .spin { display: none; }      /* Reviewing: its blue mark, no spinner */

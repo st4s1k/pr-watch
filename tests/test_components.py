@@ -1100,6 +1100,21 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"{look}(900)")[0][1], False, "a card 900 px wide: the state beside the title as before")
         self.assertEqual(page.errors(), [])
 
+    def test_a_narrow_row_starts_its_state_where_its_title_starts(self):
+        """Bug: in the narrow layout a row's state block spanned the whole row, its mark under the chevron. With a
+        chevron it starts at the title's left edge."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js(self.QUIET + """(() => { const one = state.myPrs[0];
+            state.myPrs = [1, 2].map(number => Object.assign({}, one, {number, ci: null, behindMain: null, current: true, queued: null,
+              background: null, startsByItself: false, conflict: null, rebase: null, follows: null,
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}));
+            tab = MINE_TAB; renderPrs(); })()""")
+        page.js("document.querySelector('.band.mine').style.width = '415px'; 0")
+        rows = page.js("[...document.querySelectorAll('.band.mine .prow')].map(r => [!!r.querySelector('.fcaret'), !!r.querySelector('.pstate .mk'),"
+                       " Math.abs((r.querySelector('.pstate .mk') || r).getBoundingClientRect().left - r.querySelector('.title').getBoundingClientRect().left) <= 1])")
+        self.assertEqual(rows, [[True, True, True]] * 2, "a card 415 px wide: the mark under the title's first letter")
+
     REVIEW = """(() => { window.setReview =(patch = {}) => {          // the long band, its 202 reviewed and approved at eae8a23
           setLong();
           const pr = state.repos.find(r => r.name === 'web').prs.find(p => p.number === 202), at = m => new Date(Date.now() - m * 60e3).toISOString();

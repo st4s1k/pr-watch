@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "End chat session" is a small button
+
+- **Changed** The chat's "End chat" link is now a small button named "End chat session", at the left of the ×.
+  It does the same as before.
+
 ## v1.256.4 · 2026-10-24
 
 ### The header's Update button keeps the same space from the version

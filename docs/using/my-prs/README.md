@@ -243,12 +243,15 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   that day is shown. A PR with no ticket says *"No PR Watch session: its steps are not kept"*. A PR with nothing kept
   yet says so: the next check keeps it.
 - Beside the list is the PR's own part of the picture in [A ticket's states](../../how-it-works/ticket-states/README.md),
-  scaled to fit, lit for this PR: the boxes it went through and the arrows it took are green with a ✓, the box it is in is amber with
+  filling its side, centred, lit for this PR: the boxes it went through and the arrows it took are green with a ✓, the box it is in is amber with
   *"now"* while it waits (blue while a session or PR Watch works on it), the boxes still to go and their arrows are
   grey and dashed, and every other box and arrow is faint. Rest on a box for half a second to read its when, who moved it and why (*"3
   times"* when it came round again), or for a faint box its owner; click a box to open its row in the list.
   It shows the PR's states only: the ticket has its own map. Under 560 px
   the diagram sits in **› The diagram** under the list and scrolls sideways inside its own frame.
+- The legend is one line at the bottom. **−**, the percent, **+** and **Fit** sit at the top right. Pinch or **⌘** + scroll
+  zooms around the pointer, up to 400 %. Zoomed in, scroll or drag to move the picture, and **Fit** goes back. Each opening
+  starts at **Fit**.
 - It is read when it opens and when you pick another PR, not on a timer.
 
 ## The private review

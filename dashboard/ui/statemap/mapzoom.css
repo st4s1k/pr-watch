@@ -1,0 +1,10 @@
+/* The diagram's zoom controls and cursors (ui/statemap/mapzoom.js), the values of mockups/stages-space (extra.css: .mk-zoom, .mk-pct). */
+@layer components {
+  .sm-zoom { position: absolute; top: 8px; right: 12px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 4px;
+    border-radius: var(--radius-m); background: var(--panel); border: 1px solid var(--line); }
+  .sm-zoom button.small { min-width: 30px; height: 26px; padding: 0 8px; }
+  .sm-pct { min-width: 44px; text-align: center; color: var(--muted); font-size: var(--size-small); font-variant-numeric: tabular-nums; }
+  .sm-dframe.zoomed, .sm-dframe.zoomed svg .b[data-state] { cursor: grab; }
+  .sm-dframe.dragging, .sm-dframe.dragging * { cursor: grabbing; user-select: none; }
+  @media (max-width: 560px) { .sm-zoom { display: none; } }
+}

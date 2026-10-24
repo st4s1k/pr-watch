@@ -3,7 +3,7 @@
 // each box a g.b[data-state="<part>:<state>"], each arrow a path.e[data-part][data-moves="a>b;c>b"]): a done box mb-d with
 // a ✓, the now box mb-now with "now" (tone: waits is amber, run blue, merged green), a box still to go mb-go, every other box mb-off;
 // an arrow the PR took me-d, one on the way to go me-go, every other me-off (its words with it). ui/statemap/mapdiagram.css
-// colours them. say(map, box, view) is the line a hovered box gives. The picture is scaled to its pane by the page (mapdiagram.css), never cropped.
+// colours them. say(map, box, view) is the line a hovered box gives. The picture fills its pane (mapdiagram.css) and zooms (mapzoom.js).
 const mapLit = (() => {
   const NS = "http://www.w3.org/2000/svg";
   const id = (part, state) => `${part}:${state}`;

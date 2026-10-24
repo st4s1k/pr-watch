@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Stages: the diagram fills its pane and zooms
+
+- **Changed** The diagram in **Stages** now fills its side of the popup, centred, and the legend is one line at the bottom. **−**,
+  the percent, **+** and **Fit** sit at the top right. Pinch or **⌘** + scroll zooms around the pointer, up to 400 %. Zoomed
+  in, scroll or drag moves the picture, and **Fit** goes back. Each opening, another PR or **‹** starts at **Fit**.
+  Under 560 px the diagram stays in its fold, without zoom.
+
 ## v1.257.8 · 2026-10-25
 
 ### Others' PRs are two-line rows, like GitHub's

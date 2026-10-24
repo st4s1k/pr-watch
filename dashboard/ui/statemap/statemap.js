@@ -57,18 +57,21 @@ const stateMap = (() => {
   async function show(key, first = false) {
     const [repo, number] = key.replace(REVIEW, "").split("#"), mine = ++asked, own = kind(key);
     let answer;
+    const pickFocused = document.activeElement && document.activeElement.classList.contains("sm-pick");   // the remount below would drop it
     shownKey = key;
     try {
+      await later("mapzoom");
       if (own === "review") await later("reviewmap");
       answer = await api.get(own === "review" ? "/api/map/review" : "/api/map", own === "ticket" ? {ticket: key.slice(TICKET.length)} : {repo, number});
     } catch (e) { answer = {failed: true}; }
     if (mine !== asked || !isOpen()) return;            // closed, or another read since
     draw(answer.ok ? answer : null, own === "pr" && prOf ? prOf(key) : null, !!answer.failed);
+    if (pickFocused) { const pick = sheet.querySelector(".sm-pick"); if (pick) pick.focus({preventScroll: true}); }
     if (first) sheet.querySelector(".sm-close").focus({preventScroll: true});   // a keyboard reaches the popup; Esc and Close give the focus back
   }
   const go = key => { trail.push(shownKey); void show(key); };   // a PR or a subtask opened from a map: ‹ comes back to this one
   const back = () => void show(trail.pop());
-  const draw = (map, pr, failed) => render(html`<${Panel} map=${map} pr=${pr} failed=${failed} view=${ownerUi.view()} back=${trail.length ? named(trail[trail.length - 1]) : ""}
+  const draw = (map, pr, failed) => render(html`<${Panel} key=${shownKey} map=${map} pr=${pr} failed=${failed} view=${ownerUi.view()} back=${trail.length ? named(trail[trail.length - 1]) : ""}
     onPick=${show} onOpen=${go} onBack=${back} onClose=${shut}/>`, sheet);
   function open(button) {
     trail = [];

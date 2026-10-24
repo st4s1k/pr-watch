@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The column gap is 16 px, and the resize handle's line no longer sticks
+
+- **Changed** The gap between the cards and the side column is 16 px at every width. It was 28 px, or 20 px on narrow windows.
+- **Fixed** The resize handle's line stayed lit after you let go outside the window. A drag now also ends when the window loses focus or the pointer is lost.
+
 ## v1.257.2 · 2026-10-25
 
 ### An opened row in a narrow card keeps its title readable

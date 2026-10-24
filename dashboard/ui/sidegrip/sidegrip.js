@@ -34,12 +34,15 @@ const sideGrip = (() => {
       e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add("drag");
       let wanted = width();
       const move = ev => { wanted = grid.getBoundingClientRect().right - ev.clientX - gap() / 2; set(wanted, false); };
+      const ENDS = ["pointerup", "pointercancel", "lostpointercapture"];   // a release outside the window ends the drag too
       const end = () => {
         handle.classList.remove("drag");
-        handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", end); handle.removeEventListener("pointercancel", end);
+        handle.removeEventListener("pointermove", move); window.removeEventListener("blur", end);
+        for (const name of ENDS) handle.removeEventListener(name, end);
         set(wanted, true);
       };
-      handle.addEventListener("pointermove", move); handle.addEventListener("pointerup", end); handle.addEventListener("pointercancel", end);
+      handle.addEventListener("pointermove", move); window.addEventListener("blur", end);
+      for (const name of ENDS) handle.addEventListener(name, end);
     });
     handle.addEventListener("dblclick", () => set(FALLBACK, true));
     handle.addEventListener("keydown", e => {

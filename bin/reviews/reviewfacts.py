@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from cards import recency  # noqa: E402
+from cards.api import recency  # noqa: E402
 from core import clock, files, log, statemachine  # noqa: E402
 from reviews import passstates, runs  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402

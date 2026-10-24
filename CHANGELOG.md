@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of what reviews may import
+
+- **Fixed** Nothing changes for you, only a test. `reviews.test_api.Contract.test_it_imports_no_part_of_the_top`
+  failed since v1.236.4 because `bin/reviews/reviewfacts.py` reached into the insides of the cards feature. It now
+  imports `cards.api`.
+- **Fixed** The list of names in the same test file missed `event_lines` and `map_routes`. They are added.
+
 ## v1.257.7 · 2026-10-25
 
 ### PR Watch's sessions start without your other servers

@@ -10,7 +10,7 @@ function world(sidsOf, asked, said) {
   let n = 0
   return { charter: '', lane: '', pauses: '', held: '', guard: '{}', now: () => new Date(0),
     settings: () => settingsOf('sonnet high off'), answerFile: () => `/t/a${n}.txt`, started: () => {},
-    write: (p, t) => files.set(p, t), read: (p) => files.get(p) ?? '', usage: (sids) => { asked.push(sids); return 'cost' },
+    write: (p, t) => files.set(p, t), read: (p) => files.get(p) ?? '', commitOf: (s) => s, usage: (sids) => { asked.push(sids); return 'cost' },
     say: (l) => said.push(l), sleep: () => {}, stopped: () => '', paused: () => false, came: () => false,
     red: () => null, macWaits: () => [],
     claude: async (answer) => { files.set(answer, 'READY a b\n'); if (sidsOf[n]) files.set(answer + '.sid', sidsOf[n] + '\n'); n++ } }

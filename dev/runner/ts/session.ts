@@ -38,6 +38,8 @@ export type SessionWorld = WaitsWorld & {
   claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
   // its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
   creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
+  commitOf(sha: string): string                     // the full sha of that commit in the session's folder: itself when it
+  // is one, the folder's HEAD when only that starts with it, '' when it is no commit
   usage(sids: string[]): string                     // what they cost, these sessions alone: run-queue.sh usage --session
 }
 
@@ -137,6 +139,19 @@ export const resultOf = (answer: string) =>
   answer.split('\n').map((l) => l.trim().replace(/^(?:`|\*\*)+/, '').replace(/(?:`|\*\*)+$/, ''))
     .filter((l) => /^(READY|WAITING|FAILED|PARKED) /.test(l)).at(-1) ?? ''
 
+// Its READY with the sha made sure of (2026-10-25: a build answered a sha with its first 9 characters right and the
+// rest made up; the runner trusted it). A real commit: as it is. Only HEAD starts with it: HEAD, said in queue.log.
+// Neither: a FAILED answer. "-" (no commit) and the words after the sha stay.
+export function sureOf(w: SessionWorld, result: string, label: string) {
+  const [word, sha, ...rest] = result.split(' ')
+  if (word !== 'READY' || !sha || sha === '-') return result
+  const real = w.commitOf(sha)
+  if (real === sha) return result
+  if (!real) return `FAILED ${label} · the READY sha ${sha} is not a commit`
+  w.say(`  ${label} session: the READY sha ${sha} is not a commit, its folder's HEAD ${real} starts the same: used`)
+  return [word, real, ...rest].join(' ')
+}
+
 // The tools no runner session may call: claude -p stays up until a wakeup or a timer fires, so the runner waits for
 // nothing (2026-10-10: a build said READY at 23:57, its 20 min wakeup kept it up to 00:14, a doctor ended it)
 export const NO_WAKEUPS = 'ScheduleWakeup,CronCreate,CronDelete'
@@ -203,7 +218,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     const sidText = w.read(answer + '.sid')
     const own = sidText.split('\n')[0] ?? ''
     if (own && !sids.includes(own)) sids.push(own)
-    result = resultOf(w.read(answer))
+    result = sureOf(w, resultOf(w.read(answer)), label)
     if (result) break
     if (onCredit && creditGone(w.read(answer), w.read(answer + '.err'))) {   // on the subscription from now: the same
       onCredit = false                              // session goes on at once (a new one when none started), no cut

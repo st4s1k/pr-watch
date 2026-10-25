@@ -68,7 +68,7 @@ def run_check(command, where):
         return True, f"{output or ''}\nstopped after {CHECK_SECONDS // 60} min"
 
 
-def committer(where, repo):
+def committer(where: str, repo: Dict[str, Any]) -> Dict[str, str]:
     """The committer the rebased commits get: your own git identity, else your login (a Mac without one)."""
     if git.run(where, "config", "user.email")[1]:
         return {}

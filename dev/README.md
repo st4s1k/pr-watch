@@ -472,7 +472,7 @@ and the tools runner their own) reads its lane's settings from `state/sessions.j
 starts and keeps them to its end: `--model` and `--effort` (none for default: Claude Code's own); with workflows on, a build's prompt
 allows one workflow, for its review step only. No session may set a wakeup or a timer (`--disallowedTools`
 ScheduleWakeup, CronCreate, CronDelete): `claude -p` stays up until a wakeup fires, so the runner waits for nothing
-(found 2026-10-10: a build said READY at 23:57 and was still up at 00:14). What it runs on is in
+(found 2026-10-10: a build said READY at 23:57 and was still up at 00:14). Each starts with `--strict-mcp-config` and an `--mcp-config` of the user's MCP servers without SonarQube's (it pulled a docker image per session and made macOS ask "node would like to access data from other apps"; 2026-10-24). What it runs on is in
 `sessions/<answer>.how` (Watch's header; its first line starts with its stage, "build · opus · high · workflows off";
 its lane on a second line, the runner whose own Pause holds it on a third; a build that follows plan sessions or failed
 builds names their answer files on a fourth and a fifth, for what the item cost: `run-queue.sh buildcost`, the board's

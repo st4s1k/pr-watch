@@ -45,22 +45,25 @@ rows it shows. The card of a ticket without a session of PR Watch's has its subt
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct."* **Start** on such a ticket first moves it into the active sprint of its board (a
 subtask moves its story); with no active sprint on that board it only starts.
-![A story's card on My tickets: its subtasks, one expanded](my-tickets.png)
+![A story's card on My tickets: its subtasks, one picked](my-tickets.png)
 The side column of My tickets shows the ticket you opened, as Jira does: its key, title, status, priority, assignee,
-type, sprint, points, parent, description, then its comments, newest last. Opening a row or a subtask shows it, and a 2 px blue line marks its row.
+type, sprint, points, parent, description, then its comments, newest last. Clicking a row or a subtask shows it, and its row turns light blue (a row that is open keeps its look).
 Closing a row leaves the column as it is. Until you open one, it says *"Choose a ticket to see it here."*
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.
-A row whose ticket has a step kept has **Stages** beside **My PRs** (on a phone, in the row's ⋯ menu), and a subtask's
-detail has it too (`#my-tickets/<KEY>/map` opens it). It opens **Stages** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
+A row whose ticket has a step kept has **Stages** beside **My PRs** (on a phone, in the row's ⋯ menu), and the side column
+has it beside the key, for a subtask too (`#my-tickets/<KEY>/map` opens it). It opens **Stages** for the ticket: its steps only, Reading to Done, as *"3 done · now Building · 4 to go"*,
 with the list and the picture of the steps. A tap on a row says when, by whom and why. The row **PR open** lists the
 ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Stages** lists its subtasks,
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
 ![A ticket's Stages, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
-The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a line per
-subtask: its key, title, status and who acts. A click on a line opens its detail in place, on one small surface: where it
-is, then **My PRs** when it has a PR or its session runs, and **Stages** when it has a step kept. The card on My PRs shows the question
+The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a box per
+subtask in two lines: its key, title and status; then where it is, or who acts. A subtask never opens: a click picks it
+for the side column. A Jira move asked of you shows **Move** and **Not now** right after its words. **My PRs** (when it
+has a PR or its session runs) and **Stages** (when it has a step kept) sit at the top of the side column. A ticket with
+nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
+the side column. The card on My PRs shows the question
 with an answer box and **Send** (from the phone too). A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends
@@ -73,7 +76,7 @@ the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
 The side column ends with **Comments · N**, open: everyone's comments on the ticket you opened (a subtask's when you
-open a subtask) as a thread, newest last, scrolling with the column: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
+pick a subtask) as a thread, newest last, scrolling with the column: who wrote it, how long ago (the time is a link to the comment in Jira; hover for the day and time, and the
 edit's day), and the text as Jira shows it, with lists, tables, code and links. A comment past 8 lines has **Show all**.
 Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
 *"Can't read Jira comments: …"* and why. It reads Jira when you open a ticket and writes nothing there.

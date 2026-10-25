@@ -8,7 +8,8 @@
   .ticketside { min-width: 0; }
   .tssurface { min-height: 100%; box-sizing: border-box; padding: var(--pad); border-radius: var(--radius-l); background: var(--panel);
     display: flex; flex-direction: column; gap: 12px; font-size: var(--size-body); }
-  .tshead { font-size: var(--size-small); }
+  .tshead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); font-size: var(--size-small); }
+  .tsjumps { display: flex; gap: var(--space-s); }
   .tstitle { margin: 0; font: 650 var(--size-title)/1.35 var(--font-title); color: var(--title); }
   .tsattrs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px var(--space-m); margin: 0; padding: 10px 0;
     border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); font-size: var(--size-small); }
@@ -39,9 +40,6 @@
   .tshint p { margin: 0 0 4px; }
   .ticketside .tkpanel { margin: 0; height: 100%; display: flex; flex-direction: column; }
   .ticketside .tkpanel .cht { flex: 1; min-height: 0; max-height: none; }
-  .tkrow.chosen::after, .s2.chosen::after { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px;
-    background: var(--blue); border-radius: 1px; }
-  .s2.chosen { position: relative; }
   @media (min-width: 821px) {
     .grid > .ticketside { grid-area: side; position: sticky; top: var(--cols-gap); align-self: start;
       height: var(--chat-h, calc(100vh - 2 * var(--cols-gap))); overflow: auto; }

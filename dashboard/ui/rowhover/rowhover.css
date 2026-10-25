@@ -10,7 +10,7 @@
    Safari 16.5 */
 @layer components {
   .minecard:not(.open, .lit, .onround) > .top > .caret { inset: 1px var(--wash-in); transition: background-color .12s; }
-  .minecard:not(.open, .lit, .onround) > .top:hover > .caret { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .minecard:not(.open, .lit, .onround) > .top:hover > .caret { background: var(--wash); }
   .minecard:not(.open, .lit, .onround) > .top:hover .fcaret { color: var(--text); }   /* a closed PR row's: ui/prrow/ */
   .minecard .fcaret { transition: color .12s; }
   :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard:not(.open, .lit, .onround):has(> .top:hover)::before,
@@ -22,6 +22,6 @@
   /* an open band's rows start at the fold's edge (ui/foldpiece/): the wash reaches 5 px left of it, so the room before the
      chevron's stroke is the 12 px after the age */
   #prs > .band:has(> h2 > .bandfold):not(.shut) > .onerow::after { left: -5px; }
-  .onerow:hover::after { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .onerow:hover::after { background: var(--wash); }
   #prs > .band > .onerow:hover::before, #prs > .band > .onerow:hover + :is(.card, .row, .onerow)::before { opacity: 0; }
 }

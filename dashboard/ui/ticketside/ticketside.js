@@ -1,5 +1,6 @@
 // ---------- ticketside: My tickets' side column, the opened ticket like Jira (bin/tickets/view.py's "side") ----------
-// Opening a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗, title, the attributes
+// Picking a row or a subtask (ui/mytickets/, ui/ticketsubs/) shows that ticket here: its key ↗ with "My PRs" (ui/tabjump/)
+// and "Stages" (ui/statemap/) at the right of that line, each only when it applies, then its title, the attributes
 // (status, priority, assignee, type, sprint, points, parent), its Decisions (the story's, newest first, each with its date,
 // first sentence and link; "Add a decision" under them opens its box here), its description, whole (the column scrolls
 // inside), then its comments, newest last (ui/jiracomments/). Nothing opened: "Choose a ticket to see it here." The New ticket chat (ui/newticket/) takes the column, and its ×
@@ -9,6 +10,7 @@
 const ticketSide = (() => {
   const {html, render} = htmPreact;
   let chosen = "", asking = false, login = false, again = () => {}, decide = async () => ({ok: true});   // asking: false, true (a new chat) or {id, about}
+  let mapFor = "";                                      // the key whose Stages opens once the column shows it (pick)
   let stamp = "", read;                                 // the tab's read words (the comments read again when they change), and the gallery's comments read (the server's when undefined)
   const rows = new Map();                               // key => row, the subtasks included
 
@@ -24,7 +26,7 @@ const ticketSide = (() => {
     return el;
   }
 
-  const Hint = () => html`<div class="tshint"><p>Choose a ticket to see it here.</p><p class="muted">Open a row or a subtask.</p></div>`;
+  const Hint = () => html`<div class="tshint"><p>Choose a ticket to see it here.</p><p class="muted">Click a row or a subtask.</p></div>`;
 
   const Description = ({doc}) => html`<div class="tsdesc"><b>Description</b><div class="cmx">${commentBody.of(doc)}</div></div>`;
 
@@ -39,13 +41,19 @@ const ticketSide = (() => {
 
   const link = (url, text, cls = "tkey") => html`<a class=${cls} href=${url} target="_blank" rel="noopener">${text}<span class="tgo"> ↗</span></a>`;
 
+  const prsHref = r => r.now && /^#my-prs\//.test(r.now.href || "") ? r.now.href : r.onPrs;   // the PR's card when its row links to one, else the ticket's
+  const jumps = r => {
+    const href = prsHref(r), steps = r.map && stateMap.link(r.key);
+    return (href || steps) && html`<div class="tsjumps">${href && html`<a class="small tabjump" href=${href}>My PRs</a>`}${steps}</div>`;
+  };
+
   function Ticket({r, adding = false, readComments = read}) {
     const s = r.side || {}, parent = s.parent, got = jiraComments.useComments(r.key, stamp, readComments);   // the gallery's rows have none
     const attrs = [["Status", r.status && html`<i class=${"sdot " + r.tone}></i>${r.status}`],
       ["Priority", r.priority && html`<span class=${"tkprio " + r.ptone}>${r.priority}</span>`],
       ["Assignee", s.assignee], ["Type", s.type], ["Sprint", s.sprint], ["Points", s.points],
       ["Parent", parent && html`${link(parent.url, parent.key, "plink")} ${parent.title}`]].filter(([, value]) => value);
-    return html`<div class="tssurface"><div class="tshead">${link(r.url, r.key)}</div><h3 class="tstitle">${r.title}</h3>
+    return html`<div class="tssurface"><div class="tshead">${link(r.url, r.key)}${jumps(r)}</div><h3 class="tstitle">${r.title}</h3>
       <dl class="tsattrs">${attrs.map(([name, value]) => html`<div class=${name === "Parent" ? "wide" : ""} key=${name}><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
       ${Array.isArray(s.decisions) && html`<${Decisions} r=${r} adding=${adding}/>`}
       ${s.doc && html`<${Description} key=${r.key} doc=${s.doc}/>`}
@@ -62,6 +70,9 @@ const ticketSide = (() => {
     const el = pane();
     if (!el) return;
     render(html`<${Side}/>`, el);
+    const map = mapFor && rows.has(mapFor) && el.querySelector(`[data-map="${stateMap.ticketKey(mapFor)}"]`);
+    mapFor = "";                                        // one draw for it, found or not
+    if (map) map.click();
     el.classList.toggle("asking", !!(asking && login));
     sideChat.fitTo(el);
   }
@@ -84,6 +95,7 @@ const ticketSide = (() => {
   }
 
   const choose = key => { chosen = key; draw(); again(); };
+  const pick = (key, map) => { chosen = key; mapFor = map ? key : ""; };   // no draw: the tab's next draw shows it (ui/tickettab/)
   const ask = value => { asking = value; draw(); again(); };
 
   window.addEventListener("scroll", () => sideChat.fitTo(pane()), {passive: true});
@@ -110,5 +122,5 @@ const ticketSide = (() => {
       "Add a decision, opened": {r: row("API-212", "Payouts: pay back a voided bet", {side: side({decisions: decided})}), adding: true},
       "a subtask": {r: row("API-213", "Payouts: find the voided bets", {status: "Closed", tone: "done", side: side({type: "Sub-task", points: "3"})})},
       "nothing chosen": {},
-    }}), {place, hide, choose, ask, chosenKey: () => chosen, asked: () => asking});
+    }}), {place, hide, choose, pick, ask, chosenKey: () => chosen, asked: () => asking});
 })();

@@ -1,8 +1,8 @@
 """What a click on a My tickets row does (ui/mytickets/), in headless Chrome on the gallery's page: the key, "API-12 ↗",
 is the row's one link to Jira; a click anywhere else on a row (Enter or Space too) opens its one card and a second
-folds it; a story's subtasks are a part of its card, never rows under it, and a subtask's line opens its detail on one
-small surface; the row's second line is the owner line ("You:" amber, "Nothing for you now:", "No session on it") and
-the muted status line is the row's own status in Jira; the opened row and its card are one surface, their parts under
+folds it; a story's subtasks are a part of its card, never rows under it, and a subtask's line never opens: a click on
+it picks it for the side column; the row's second line is the owner line ("You:" amber, "Nothing for you now:", "No
+session on it"), with no status line: the status is in the side column; the opened row and its card are one surface, their parts under
 headings at one left edge; at 390 px the key shows whole. Skipped without Google Chrome."""
 import json
 import os
@@ -36,7 +36,9 @@ class TicketRows(unittest.TestCase):
     def rows(self, width=1240):
         """The gallery's page with a story API-12 (its subtasks API-13 and API-14), API-20, a row PR Watch's session
         holds, and API-21 and API-22 with an owner line; every link's click and window.open kept in `opened`, nothing
-        opened."""
+        opened. The gallery's own My tickets
+        samples are unmounted first: each draw of one gives the side column its rows, and a late one would unpick the
+        key a test clicked."""
         page = browser.Browser(self.box, width=width)
         self.addCleanup(page.close)
         page.open(self.url)
@@ -44,7 +46,8 @@ class TicketRows(unittest.TestCase):
         line = ("(key, title, more) => Object.assign({key, title, url: " + json.dumps(JIRA) + " + key, status: 'To Do',"
                 " tone: 'todo', points: '1 pt', priority: '= Medium', ptone: 'medium', hover: 'API-1: Payouts · Story',"
                 " now: null, button: null, menu: []}, more)")
-        page.js("window.opened = []; window.open = url => (opened.push(url), null);"
+        page.js("document.querySelectorAll('.tickets-frame').forEach(frame => htmPreact.render(null, frame));"
+                " window.opened = []; window.open = url => (opened.push(url), null);"
                 " document.addEventListener('click', e => { const a = e.target.closest('a');"
                 " if (a) { opened.push(a.href); e.preventDefault(); } }, true);"
                 " const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'rows'}),"
@@ -83,34 +86,35 @@ class TicketRows(unittest.TestCase):
         enter = "(r => { r.focus(); r.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })"
         page.js(f"{enter}({row}); 0")
         self.assertEqual(page.js("document.querySelectorAll('#rows .tkcard').length"), 0, "Enter folds it")
-        page.js(f"{row}.querySelector('.tkstat').click(); 0")
+        page.js(f"{row}.querySelector('.tkl2').click(); 0")
         page.wait("!!document.querySelector('#rows .tkcard')")
         self.assertEqual(page.js("opened"), [], "nothing opened")
         self.assertEqual(page.errors(), [])
 
-    def test_a_subtask_line_opens_its_detail_on_one_small_surface(self):
+    def test_a_subtask_line_is_picked_for_the_side_column_and_never_opens(self):
         page = self.rows()
         page.js(f"{ROW.format('API-12')}.querySelector('.otitle').click(); 0")
         page.wait("!!document.querySelector('#rows .tksubs .s2')")
-        one = "document.querySelector('#rows .s2one')"
-        self.assertEqual(page.js(f"{one}"), None, "closed at first")
-        page.js("document.querySelector('#rows .s2[data-key=\"API-14\"] .s2t').click(); 0")
-        page.wait(f"!!{one}")
-        self.assertEqual(page.js(f"[{one}.querySelector('.s2').dataset.key, !!{one}.querySelector('.s2d'),"
-                                 f" getComputedStyle({one}).borderRadius, {one}.querySelector('.s2d a').textContent,"
-                                 f" {one}.querySelector('.s2d a').getAttribute('href')]"),
-                         ["API-14", True, "8px", "My PRs", "#my-prs/api/194"],
-                         "the line and its detail are one small surface")
-        page.js("document.querySelector('#rows .s2[data-key=\"API-14\"] .tkey').click(); 0")
-        self.assertEqual(page.js(f"[{one} !== null, opened]"), [True, [JIRA + "API-14"]], "the key opens Jira and folds nothing")
-        page.js("document.querySelector('#rows .s2[data-key=\"API-14\"] .s2t').click(); 0")
-        self.assertEqual(page.js(f"{one}"), None, "a second click folds it")
+        line = "document.querySelector('#rows .s2[data-key=\"API-14\"]')"
+        self.assertEqual(page.js(f"[document.querySelectorAll('#rows .s2one, #rows .s2d').length, {line}.classList.contains('chosen')]"),
+                         [0, False], "no detail to open; not picked at first")
+        page.js(f"{line}.querySelector('.s2t').click(); 0")
+        page.wait(f"{line}.classList.contains('chosen')")
+        self.assertEqual(page.js(f"[document.querySelectorAll('#rows .s2one, #rows .s2d').length, {line}.getAttribute('aria-current'),"
+                                 " document.querySelector('.tssurface .tshead .tkey').textContent]"),
+                         [0, "true", "API-14 \u2197"], "picked, nothing opened, its key at the head of the side column")
+        page.js(f"{line}.querySelector('.tkey').click(); 0")
+        self.assertEqual(page.js("opened"), [JIRA + "API-14"], "the key opens Jira")
         self.assertEqual(page.errors(), [])
 
-    def test_the_status_line_is_the_rows_own_status_in_jira(self):
+    def test_the_status_is_in_the_side_column_and_the_row_has_no_status_line(self):
         page = self.rows()
-        self.assertEqual(page.js(f"{ROW.format('API-12')}.querySelector('.tkstat').textContent"),
-                         "To Do in Jira \u00b7 1 pt \u00b7 = Medium")
+        row = ROW.format("API-12")
+        self.assertEqual(page.js(f"{row}.querySelector('.tkstat')"), None, "no status line under the title")
+        page.js(f"{row}.querySelector('.otitle').click(); 0")
+        page.wait("!!document.querySelector('.tssurface .tsattrs')")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tssurface .tsattrs > div')].map(d => d.textContent)")[:2],
+                         ["StatusTo Do", "Priority= Medium"], "the status and priority are the side column's")
         self.assertEqual(page.errors(), [])
 
     def test_the_owner_line_says_you_amber_or_nothing_for_you_now(self):
@@ -168,7 +172,7 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(page.js("document.querySelectorAll('#rows .tkcard').length"), 0, "the key opens no card")
         self.assertEqual(page.errors(), [])
 
-    def test_a_subtask_with_a_jira_move_asked_shows_it_open_with_move_and_not_now(self):
+    def test_a_subtask_with_a_jira_move_asked_shows_move_and_not_now_in_its_line(self):
         """Review (2026-10-22): with no subtask rows, a move asked of a subtask had nowhere to be answered."""
         page = self.rows()
         page.js("window.done = []; (() => { const line = (key, more) => Object.assign({key, title: key, url: '#', status: 'To Do',"
@@ -179,11 +183,11 @@ class TicketRows(unittest.TestCase):
                 " answer: {login: true, note: '', stale: false, refused: false, count: 1, points: false, flow: {},"
                 " groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-30', {subtasks: ["
                 " line('API-31', {jira: {text: 'its PR opened. Move it to Pending?', ask: {point: 'pr'}, failed: false}})]})]}]}}); })(); 0")
-        page.wait("!!document.querySelector('#asked .s2one')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#asked .s2d button')].map(b => b.textContent)"), ["Move", "Not now", "Comments"])
-        self.assertEqual(page.js("document.querySelector('#asked .s2one .s2nx').textContent"),
+        page.wait("!!document.querySelector('#asked .s2 .s2act')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#asked .s2 .s2act button')].map(b => b.textContent)"), ["Move", "Not now"])
+        self.assertEqual(page.js("document.querySelector('#asked .s2 .says').textContent"),
                          "You: its PR opened. Move it to Pending?")
-        page.js("document.querySelector('#asked .s2d button.primary').click(); 0")
+        page.js("document.querySelector('#asked .s2act button.primary').click(); 0")
         page.wait("done.length === 1")
         self.assertEqual(page.js("done"), [["API-31", "jiramove", {"point": "pr", "yes": True}]])
 

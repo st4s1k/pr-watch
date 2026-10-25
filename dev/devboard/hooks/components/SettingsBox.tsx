@@ -10,7 +10,7 @@ import { drawing } from '../ui/context.ts'
 import { Dropdown } from '../ui/Dropdown.tsx'
 import { Line } from '../ui/Line.tsx'
 import type { Lane, Part } from '../settings.ts'
-import { linesOf, SourceRadio, Toggle, type OnPick, type Stageline } from './settingsLines.tsx'
+import { linesOf, noteLines, SourceRadio, Toggle, type OnPick, type Stageline } from './settingsLines.tsx'
 
 // The box's columns: the yellow label, "model" and its dropdown, "effort" and its dropdown. The box is their sum plus
 // its border, its border and a space each side
@@ -61,10 +61,13 @@ function StageNarrow({ id, line, model, effort, size }: { id: string; line: Stag
 // "source" on a line of its own, its radio in the first column after the label
 function Source({ id, lane, d, onPick, size }: RowProps & { lane: Lane; d: BoardData }) {
   const { Box } = drawing().el
-  return <Box key={id + 'source-line'} flexDirection="row" width={size.box}>{side(id + 'sourcel', '│ ')}
+  const rows = 1 + noteLines(lane, d, size.inner - COLS.label).length        // the radio and its note: the side bars as high
+  const bars = (key: string, text: string) => <Col id={id + key} width={2}><Box key={id + key + '-c'} flexDirection="column">
+    {Array.from({ length: rows }, (_, i) => <Line key={id + key + i} width={2} segs={[{ t: text, d: true }]} />)}</Box></Col>
+  return <Box key={id + 'source-line'} flexDirection="row" width={size.box}>{bars('sourcel', '│ ')}
     {label(id + 'source-name', 'source', COLS.label)}
     <Col id={id + 'source-col'} width={size.inner - COLS.label}><SourceRadio id={id} lane={lane} d={d} onPick={onPick} room={size.inner - COLS.label} /></Col>
-    {side(id + 'sourcer', ' │')}</Box>
+    {bars('sourcer', ' │')}</Box>
 }
 
 // "workflows" on a line of its own, its switch in the first column after the label

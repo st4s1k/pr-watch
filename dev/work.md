@@ -1483,3 +1483,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   an item because it shipped, is done or its test passes on main, queuedir leaves it outright with one queue.log line
   and writes no file in dev/queue/parked/; a cut for any other reason (dropped, moot, duplicate) still parks as cut.
   Live at the runners' restart. Sonar: skipped, SonarQube not running
+- **Before a build is pushed and released, it runs its changed files' tests (`tests/run.sh --changed`), leaving out
+  parked page tests.** *(S · behaviour)* 7a91aff: After the parse check and the docs check, `ship.ts` runs the commit's
+  changed files' non-page tests in the fix folder, starts one fix session when any fail, and parks the item if they
+  still fail after the fix session. Live at the runners' restart. Sonar: passed (0 issues)

@@ -174,17 +174,18 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if record.get("state") == "started":
             record = with_waits(state_dir, record, prompted, dialog)
         said = storywork.said(state_dir, story, record, steps)
-        its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
-        pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
-        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step")),   # the merge
-                    blocking=[one for key in dict.fromkeys((said["on"], record["key"]))
+        on = said["on"]                                   # the ticket whose step the card shows
+        its_own = said if on == record["key"] else work.record(state_dir, record["key"])
+        pr = (found.get(on) or {}).get("pr")              # its PR
+        said = dict(said, **delivery.facts(state_dir, on, said.get("step")),   # the merge
+                    blocking=[one for key in dict.fromkeys((on, record["key"]))
                                for one in questions.blocking(state_dir, key)])   # questions for others that stop it
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):
             shown.update(waiting(record))
         # a draft a question names: its fold; its sessions in other repos: their lines
-        words = drafts.shown(state_dir, card.card(record, said, pr, parts.card(state_dir, story, said["on"])))
+        words = drafts.shown(state_dir, card.card(record, said, pr, parts.card(state_dir, story, on)))
         own_subtasks = list(record.get("subtasks") or [])
         if record["key"] == story:                        # the card's count of merged PRs (ticketgroups.js)
             words = dict(words, merged=prstand.counts(state_dir, story, own_subtasks, found)[1])

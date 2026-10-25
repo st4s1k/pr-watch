@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the ticket command's decided
+- **Fixed** Nothing changes for you, only a test. `test_decided_command` failed since v1.259.4 because it read the
+  answer back from the list of questions, which a read question now leaves. It reads `questions.json` instead, and
+  checks that the list is empty.
+
 ### Fixed a failing test of the switches' help words
 - **Fixed** Nothing changes for you, only a test. `test_every_switch_says_what_on_gives_what_off_means_and_its_default`
   and `test_the_default_is_the_config_s_or_the_switch_s_own` failed since v1.259.0 because they did not know the

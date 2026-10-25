@@ -8,7 +8,8 @@ before the tests, into a folder of the run (PYTHONPYCACHEPREFIX), and every proc
 the test processes by inheriting it, the sandboxes' processes through environment() in theirs. Nothing writes
 into it afterwards (PYTHONDONTWRITEBYTECODE stays), so it never changes while the tests read it.
 
-    tests/bytecode.py <folder>      compile into <folder>: the standard library and this repo's bin/, dashboard/, tests/
+    tests/bytecode.py <folder>      compile into <folder>: the standard library and this repo's bin/, dashboard/,
+                                    skills/ and tests/
 """
 import compileall
 import os
@@ -32,7 +33,8 @@ def compile_into(folder):
     this file's own process: it sets that process's cache folder."""
     sys.pycache_prefix = os.environ[PREFIX] = folder        # the workers are processes of their own: they read it too
     standard = compileall.compile_dir(sysconfig.get_paths()["stdlib"], quiet=2, rx=SKIPPED, workers=4)
-    own = [compileall.compile_dir(os.path.join(REPO, name), quiet=2, workers=4) for name in ("bin", "dashboard", "tests")]
+    own = [compileall.compile_dir(os.path.join(REPO, name), quiet=2, workers=4)
+           for name in ("bin", "dashboard", "skills", "tests")]
     return bool(standard) and all(own)
 
 

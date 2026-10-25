@@ -30,9 +30,6 @@
   .rr-fixed[data-fixed="everyone"] { container: rr-everyone / inline-size; }
   @container rr-everyone (max-width: 600px) {          /* under 600 px (a 760 px window): note under, rule on one line */
     .rr-src { flex-basis: 100%; text-align: right; white-space: normal; } }
-  .rr-x { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; }
-  .rr-x .ic { width: 14px; height: 14px; }
-  .rr-x:hover { color: var(--red); }
   .rr-row.moving { background: var(--panel); box-shadow: var(--shadow); z-index: 2; }
   .rr-row.lifted { border: 1px solid var(--red); border-radius: 8px; background: var(--panel);
     box-shadow: var(--shadow); transform: translate(14px, -2px); }

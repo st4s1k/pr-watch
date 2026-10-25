@@ -1,5 +1,5 @@
-/* Every button's look: a part picks a variant (none = plain, primary, danger, linkbtn, icon, ghost) and a size (normal,
-   small); the values are the --btn-* tokens. A new look is a new variant here. Served right after the tokens, in base
+/* Every button's look: a part picks a variant (none = plain, primary, danger, linkbtn, icon, ghost,
+   xmark = the close mark) and a size (normal, small); the values are the --btn-* tokens. A new look is a new variant here. Served right after the tokens, in base
    before the pages' own CSS, so their button rules keep winning until the allow-list in tests/architecture.json is empty. */
 @layer base {
   button { font: inherit; font-weight: 550; border: 1px solid var(--btn-edge); background: var(--btn-bg); color: var(--btn-ink);
@@ -23,4 +23,13 @@
   button.icon:disabled { color: var(--faint); opacity: 1; }
   button.icon.ready { color: var(--primary-ink); }
   button.ghost { border: 0; background: var(--btn-ghost-bg); color: inherit; padding: var(--btn-ghost-pad); border-radius: var(--radius-s); }
+  /* The close mark: one 14 px X in a 28 px round button (mockups/chat-compact .mk-x), a mask like ui/caret. */
+  :root { --close-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3.5 3.5l9 9M12.5 3.5l-9 9'/%3E%3C/svg%3E"); }
+  button.xmark { width: 28px; height: 28px; padding: 0; margin: -4px -6px -4px 0; border: 0; border-radius: 50%; background: none;
+    box-shadow: none; color: var(--muted); display: inline-grid; place-items: center; align-self: center; flex: none; }
+  button.xmark::before { content: ""; width: 14px; height: 14px; background: currentColor;
+    -webkit-mask: var(--close-x) center / 14px 14px no-repeat; mask: var(--close-x) center / 14px 14px no-repeat; }
+  button.xmark:hover:not(:disabled), button.xmark.hovered { color: var(--title); background: var(--wash, var(--grey-bg)); text-decoration: none; }
+  .toast button.xmark { color: inherit; opacity: .75; }   /* the toast is inverted: muted would not show */
+  .toast button.xmark:hover { opacity: 1; color: inherit; }
 }

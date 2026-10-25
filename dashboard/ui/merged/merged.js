@@ -25,8 +25,8 @@ const mergedUi = (() => {
     return `<button class="danger mbranch" data-mergedbranch="${key}" title="${esc(`Deletes ${pr.branch} on GitHub, after it asks; your local branch and the PR stay`)}">Delete branch${more ? ` · ${more}` : ""}</button>`;
   }
   function acts(pr, local) {                            // Delete branch · ×
-    return `<span class="acts">${branchButton(pr, local)}<button class="linkbtn mx" data-mergedremove="${esc(keyOf(pr))}"`
-      + ` title="Remove: takes it off this page; nothing changes on GitHub" aria-label="Remove ${esc(keyOf(pr))} from this page">×</button></span>`;
+    return `<span class="acts">${branchButton(pr, local)}<button class="xmark mx" data-mergedremove="${esc(keyOf(pr))}"`
+      + ` title="Remove: takes it off this page; nothing changes on GitHub" aria-label="Remove ${esc(keyOf(pr))} from this page"></button></span>`;
   }
   const refused = pr => pr.refused ? `<div class="mline bad">${esc(pr.branch)} not deleted: ${esc(pr.refused)}</div>` : "";   // its branch
   const title = pr => `<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>`;

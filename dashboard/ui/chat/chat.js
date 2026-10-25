@@ -91,7 +91,7 @@ const chatPart = (() => {
     return html`<section class="cht" aria-label=${title}>
       <div class="cht-head"><div class="cht-av ses" aria-hidden="true">${letter}</div><b>${title}</b><span class="g"></span>
         ${chat && !ended && !chat.borrowed ? html`<button class="small cht-end" aria-label="End chat session" onClick=${act("/close")}>End chat session</button>` : ""}
-        ${onClose ? html`<button class="cht-link muted" aria-label="Close the chat" onClick=${onClose}>×</button>` : ""}</div>
+        ${onClose ? html`<button class="xmark" aria-label="Close the chat" onClick=${onClose}></button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
         ${messages.map((m, i) => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
           key=${m.n} m=${m} last=${tail === m} settled=${settledAt(m)} chat=${chat || {}} live=${state.live} run=${fresh !== m && chatMessage.joins(messages[i - 1], m)}

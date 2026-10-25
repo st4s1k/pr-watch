@@ -9,7 +9,7 @@ const ruleGroups = (() => {
   function member(login, prs) {                         // one author: the login (the name on hover) and ×
     const name = (prs().find(p => p.author === login && p.authorName) || {}).authorName;
     return `<li tabindex="0" data-login="${esc(login)}"${name ? ` title="${esc(name)}"` : ""}><span>${esc(login)}</span>`
-      + `<button type="button" class="rr-x" data-unmember title="Remove ${esc(login)}" aria-label="Remove ${esc(login)}">×</button></li>`;
+      + `<button type="button" class="xmark" data-unmember title="Remove ${esc(login)}" aria-label="Remove ${esc(login)}"></button></li>`;
   }
   function summary(logins) { return logins.join(", "); }
 

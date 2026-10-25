@@ -34,7 +34,7 @@ const instructionsList = (() => {
     return `<div class="irow" data-id="${item.id}"><span class="iw${off ? " off" : ""}"${off ? ` title="${OFF}"` : ""}>${esc(item.where || EVERY)}</span>`
       + `<span class="ik">${KINDS[item.kind]}${item.reach === "story" ? " · story's session only" : ""}</span><span class="iv${gone}" title="${esc(hover)}">${esc(shown(item))}</span>`
       + (local ? `<button type="button" class="linkbtn" data-iedit="${item.id}">Edit</button>`
-        + `<button type="button" class="linkbtn danger" data-iremove="${item.id}" aria-label="Remove ${esc(shown(item))}">×</button>` : "")
+        + `<button type="button" class="xmark" data-iremove="${item.id}" aria-label="Remove ${esc(shown(item))}"></button>` : "")
       + `</div>`;
   }
 

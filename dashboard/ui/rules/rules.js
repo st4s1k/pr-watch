@@ -9,7 +9,6 @@ const RULE_PAGE = /*{{RULE_PAGE}}*/{};                 // bin/settings/ RULE_PAG
 const rulesList = (() => {
   const ICON = {
     grip: '<svg class="ic" viewBox="0 0 16 16" fill="currentColor"><circle cx="6" cy="4" r="1.2"/><circle cx="10" cy="4" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="10" cy="12" r="1.2"/></svg>',
-    x: '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
     lock: '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
     warn: '<svg class="ic wi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.5l6 11H2z"/><path d="M8 7v3M8 11.8v.2"/></svg>',
   };
@@ -48,7 +47,7 @@ const rulesList = (() => {
         choices: [["", dflt("review_level", defaults.review_level)], ...LEVELS]})
       + SWITCHES.map(key => ` <span class="rr-opt" data-opt="${key}">· ${esc(RULE_PAGE.words[key][0])} ${pick(key, tri(key))}</span>`).join("")
       + `<span class="rr-found"></span></span>`
-      + `<button type="button" class="rr-x" data-drop aria-label="Remove this rule" title="Remove this rule">${ICON.x}</button></div>`;
+      + `<button type="button" class="xmark" data-drop aria-label="Remove this rule" title="Remove this rule"></button></div>`;
   }
 
   // what a row shows for its answer: its verb, the approval only where a review can approve

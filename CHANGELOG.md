@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Every close mark is a bigger, thicker X
+- **Changed** The × that closes a chat, Settings or a message is now one clear X in a larger button. So is the one that
+  removes a row.
+- **Fixed** The button that removes a rule in Settings showed the word "undefined". It now shows the X.
+
 ### Fixed a failing test of a draft's fold on a phone
 
 - **Fixed** Nothing changes for you, only a test. It expected a draft's text as wide as its question, but every

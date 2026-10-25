@@ -66,8 +66,9 @@ class Dropped(unittest.TestCase):
         prwatch.write_json(self.queue, [MINE, ASKED, CONFLICT, OTHERS])
 
     def saved(self, **raw):
-        """The config as Save hands it to the save.done point: expanded, as it reads after the save."""
-        return prwatch.expand(dict({"state_dir": self.tmp, "repos": [{"repo": "o/api"}]}, **raw))
+        """The config as Save hands it to the save.done point: expanded, as it reads after the save. The state
+        folder is set after expand: it is no setting (core/home.py)."""
+        return dict(prwatch.expand(dict({"repos": [{"repo": "o/api"}]}, **raw)), state_dir=self.tmp)
 
     def turned_off(self, config, *keys):
         """A save that turned `keys` off, as Save tells it (bin/settings/save.py)."""

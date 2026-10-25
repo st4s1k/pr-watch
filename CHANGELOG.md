@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the Auto-push name in a PR's map
+- **Fixed** Nothing changes for you, only a test. `test_a_running_state_is_running_and_the_pushing_switch_names_auto_push` failed since v1.259.4. A staged PR now goes straight to In review, so Pushing is no longer on its way to Merged. The test now looks at Pushing from a PR in Reworking.
+
 ## v1.259.9 · 2026-10-25
 
 ### Fixed a failing test of the page's size

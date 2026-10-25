@@ -4508,3 +4508,12 @@ shipped is in `CHANGELOG.md`.
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they
   consume an extra line expanded and the title has a lot of room for short messages."
+- **Each dev board lane is one box, its name and counts in the top border (2026-10-25).** "╭─ ▾ FEATURES  ● building
+  · 4 waiting · 7 done · 0 parked ─╮", its four cards (In flight, Queue, Done, Parked) inside, a blank line between
+  lanes; a folded lane is its box's two border lines. It costs 4 columns of row text (76 → 72 at 80 columns). Why:
+  the maintainer, "maybe we should've just used cards instead of header titles with a line", then "B: lane box" on
+  dev/mockups/lane-cards/{narrow,wide}.png.
+- **A band has no line under its chevron (2026-10-25).** Every band (Your turn, Author's turn, Quiet, Not reviewed,
+  My PRs' bands) opens with its content after the chevron's column but no line in it; a fold inside a card keeps its
+  line (the fold line decision of 2026-10-24 stands there). Why: the maintainer, "I think chevrons in other repos view
+  don't need lines", then "Every band".

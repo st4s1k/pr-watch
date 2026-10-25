@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket card's Fully automatic "?" sits after its name, as every switch's does
+- **Fixed** The "?" of the ticket card's Fully automatic switch now sits after its name, not after the switch.
+  `test_every_switch_of_the_dashboard_and_the_panel_has_its_circle` failed since v1.237.2 because of it.
+- **Fixed** The test no longer counts Settings' Reduce animations and Usage resume switches, which keep their help
+  line, or the setup page's own parts.
+
 ## v1.258.2 · 2026-10-25
 
 ### Fixed Stages from a My tickets row's "…" menu in the Mac app

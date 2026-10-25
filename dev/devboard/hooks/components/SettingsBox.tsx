@@ -18,7 +18,10 @@ const COLS = { label: 10, modelWord: 6, model: 23, effortWord: 7, effort: 30 }
 export const INNER = COLS.label + COLS.modelWord + COLS.model + COLS.effortWord + COLS.effort
 export const BOX = INNER + 4
 
-type RowProps = { id: string; onPick: OnPick }
+// The box's width and what is inside it: wide it is BOX; narrow (the maintainer, 2026-10-25: "narrow.png lgtm") the card's
+// width, the same box with model and effort on two lines in one column
+type Size = { box: number; inner: number }
+type RowProps = { id: string; onPick: OnPick; size: Size }
 
 // A fixed column that never shrinks: a Line's text box grows, and unboxed it took the room the others needed
 function Col({ id, width, children }: { id: string; width: number; children: RenderChildren }) {
@@ -33,9 +36,10 @@ const label = (id: string, text: string, width: number, grey = false) =>
   <Col id={id} width={width}><Line key={id + '-t'} width={width} segs={[grey ? { t: text, d: true } : { t: pad(text, width), c: 'warning' }]} /></Col>
 
 // A plan or build line: its yellow name, then "model" and "effort" in grey, each before its dropdown
-function Stage({ id, line, onPick }: RowProps & { line: Stageline }) {
+function Stage({ id, line, onPick, size }: RowProps & { line: Stageline }) {
   const { Box } = drawing().el
   const [model, effort] = line.picks.map((p) => <Dropdown key={id + p.label} options={p.options} value={p.value} onPick={(v: string) => onPick(p.part, v)} />)
+  if (size.box < BOX) return <StageNarrow id={id} line={line} model={model!} effort={effort!} size={size} />
   return <Box key={id + 'line'} flexDirection="row" width={BOX}>{side(id + 'l', '│ ')}
     {label(id + 'name', line.stage, COLS.label)}{label(id + 'mw', 'model', COLS.modelWord, true)}
     <Col id={id + 'model-col'} width={COLS.model}>{model}</Col>
@@ -43,44 +47,59 @@ function Stage({ id, line, onPick }: RowProps & { line: Stageline }) {
   </Box>
 }
 
-// "source" on a line of its own, its radio in the first column after the label
-function Source({ id, lane, d, onPick }: RowProps & { lane: Lane; d: BoardData }) {
+// Narrow: the yellow name, "model" and its dropdown; under it "effort" and its dropdown, in the same value column
+function StageNarrow({ id, line, model, effort, size }: { id: string; line: Stageline; model: RenderChildren; effort: RenderChildren; size: Size }) {
   const { Box } = drawing().el
-  return <Box key={id + 'source-line'} flexDirection="row" width={BOX}>{side(id + 'sourcel', '│ ')}
+  const value = size.inner - COLS.label - COLS.modelWord - 1
+  const row = (key: string, name: string, word: string, pick: RenderChildren) => <Box key={id + key + '-line'} flexDirection="row" width={size.box}>
+    {side(id + key + 'l', '│ ')}{label(id + key + 'name', name, COLS.label)}{label(id + key + 'w', word, COLS.modelWord + 1, true)}
+    <Col id={id + key + '-col'} width={value}>{pick}</Col>{side(id + key + 'r', ' │')}</Box>
+  return <Box key={id + 'line'} flexDirection="column" width={size.box}>
+    {row('model', line.stage, 'model', model)}{row('effort', '', 'effort', effort)}</Box>
+}
+
+// "source" on a line of its own, its radio in the first column after the label
+function Source({ id, lane, d, onPick, size }: RowProps & { lane: Lane; d: BoardData }) {
+  const { Box } = drawing().el
+  return <Box key={id + 'source-line'} flexDirection="row" width={size.box}>{side(id + 'sourcel', '│ ')}
     {label(id + 'source-name', 'source', COLS.label)}
-    <Col id={id + 'source-col'} width={INNER - COLS.label}><SourceRadio id={id} lane={lane} d={d} onPick={onPick} room={INNER - COLS.label} /></Col>
+    <Col id={id + 'source-col'} width={size.inner - COLS.label}><SourceRadio id={id} lane={lane} d={d} onPick={onPick} room={size.inner - COLS.label} /></Col>
     {side(id + 'sourcer', ' │')}</Box>
 }
 
 // "workflows" on a line of its own, its switch in the first column after the label
-function Switched({ id, line, part, onPick }: RowProps & { line: Stageline; part: 'workflows' }) {
+function Switched({ id, line, part, onPick, size }: RowProps & { line: Stageline; part: 'workflows' }) {
   const { Box } = drawing().el
   const sw = line.switches.find((s) => s.part === part)!
-  return <Box key={id + part + '-line'} flexDirection="row" width={BOX}>{side(id + part + 'l', '│ ')}
+  return <Box key={id + part + '-line'} flexDirection="row" width={size.box}>{side(id + part + 'l', '│ ')}
     {label(id + part + '-name', part, COLS.label)}
-    <Toggle id={id} sw={sw} room={INNER - COLS.label} onPick={onPick} />{side(id + part + 'r', ' │')}</Box>
+    <Toggle id={id} sw={sw} room={size.inner - COLS.label} onPick={onPick} />{side(id + part + 'r', ' │')}</Box>
 }
 
 // The top border: the corner, the name bold in its colour, what the runner runs in grey, then the border to the corner
-function Top({ id, name, runs }: { id: string; name: string; runs: string }) {
+function Top({ id, name, runs, width }: { id: string; name: string; runs: string; width: number }) {
   const head = '╭─ '
-  const fill = Math.max(1, BOX - columns(head) - columns(name) - columns(' · ' + runs) - 2)
-  return <Line key={id + 'top'} width={BOX} segs={[{ t: head, d: true }, { t: name, b: true, c: 'permission' }, { t: ' · ' + runs + ' ', d: true },
+  const what = ' · ' + runs + ' '
+  const room = width - columns(head) - columns(name) - 2
+  const said = columns(what) <= room ? what : ' '                 // too narrow for the jobs: the name alone
+  const fill = Math.max(1, room - columns(said) + 1)
+  return <Line key={id + 'top'} width={width} segs={[{ t: head, d: true }, { t: name, b: true, c: 'permission' }, { t: said, d: true },
     { t: '─'.repeat(fill) + '╮', d: true }]} />
 }
 
-export function SettingsBox({ lane, d, id, name, runs, onSet }: { lane: Lane; d: BoardData; id: string; name: string; runs: string;
-  onSet: (lane: Lane, part: Part, value?: string) => void }) {
+export function SettingsBox({ lane, d, id, name, runs, onSet, width = BOX }: { lane: Lane; d: BoardData; id: string; name: string; runs: string;
+  width?: number; onSet: (lane: Lane, part: Part, value?: string) => void }) {
   const { Box } = drawing().el
   const onPick: OnPick = (part, value) => onSet(lane, part, value)
   const lines = linesOf(lane, d)
+  const size: Size = { box: width, inner: width - 4 }
   const build = lines.find((l) => l.stage === 'build')!
-  return <Box key={id + 'box'} flexDirection="column" width={BOX}>
-    <Top id={id} name={name} runs={runs} />
-    {lines.map((line) => <Stage id={id + line.stage + '-'} line={line} onPick={onPick} />)}
-    <Line key={id + 'rule'} width={BOX} segs={[{ t: '│ ' + '┄'.repeat(INNER) + ' │', d: true }]} />
-    <Source id={id} lane={lane} d={d} onPick={onPick} />
-    <Switched id={id} line={build} part="workflows" onPick={onPick} />
-    <Line key={id + 'bottom'} width={BOX} segs={[{ t: '╰' + '─'.repeat(BOX - 2) + '╯', d: true }]} />
+  return <Box key={id + 'box'} flexDirection="column" width={width}>
+    <Top id={id} name={name} runs={runs} width={width} />
+    {lines.map((line) => <Stage id={id + line.stage + '-'} line={line} onPick={onPick} size={size} />)}
+    <Line key={id + 'rule'} width={width} segs={[{ t: '│ ' + '┄'.repeat(size.inner) + ' │', d: true }]} />
+    <Source id={id} lane={lane} d={d} onPick={onPick} size={size} />
+    <Switched id={id} line={build} part="workflows" onPick={onPick} size={size} />
+    <Line key={id + 'bottom'} width={width} segs={[{ t: '╰' + '─'.repeat(width - 2) + '╯', d: true }]} />
   </Box>
 }

@@ -68,14 +68,24 @@ test('the widest line of a box fits 80 columns, its sides included', () => {
   }
 })
 
-test('narrow: no heads, a line\'s name then its labelled controls under it', () => {
-  const narrow = board(RUNNING, 60)
-  expect(must(narrow, 'set-runner-build-controls')).toBeDefined()
-  expect(faces(narrow, 'set-runner-build-controls').slice(0, 2)).toEqual(['model: Sonnet 5.5 ▾', 'effort: by size: S medium, else high ▾'])
-  expect(faces(narrow, 'set-runner-build-controls').slice(2)).toEqual(['○ subscription', '● API credit', '○ cloud', 'workflows ○ off'])
-  expect(said(must(narrow, 'set-runner-words'))).toMatch(/^Queue runner +builds/)
-  expect(said(must(narrow, 'set-runner-build-name')).trim()).toBe('build')
-  expect(() => must(narrow, 'set-heads')).toThrow()
+test('narrow, 86 and 72 columns: a box per runner with its name in the border, model and effort on two lines in one column, nothing cut', () => {
+  for (const cols of [86, 72]) {
+    const b = board(RUNNING, cols)
+    for (const l of ['runner', 'bugs', 'testfix', 'tools']) {
+      expect(said(must(b, 'set-' + l + '-top'))).toMatch(/^╭─ \w+ runner · builds.*─╮$/)
+      expect(said(must(b, 'set-' + l + '-top'))).not.toContain('…')
+      expect(faces(b, 'set-' + l + '-build-model-line')).toEqual(['Sonnet 5.5 ▾'])
+      expect(faces(b, 'set-' + l + '-build-effort-line')).toEqual(['by size: S medium, else high ▾'])
+      const [m, e] = ['model', 'effort'].map((w) => said(must(b, 'set-' + l + '-build-' + w + '-line')))
+      expect(m).toMatch(/^│ build +model/)
+      expect(e).toMatch(/^│ +effort/)
+      expect(place(b, cols, 'set-' + l + '-build-model')!.left).toBe(place(b, cols, 'set-' + l + '-build-effort')!.left)
+      expect(said(must(b, 'set-' + l + '-rule'))).toMatch(/^│ ┄+ │$/)
+      expect(faces(b, 'set-' + l + '-workflows-line')).toEqual(['○ off'])
+    }
+    expect(said(must(b, 'set-runner-top')).length).toBe(said(must(b, 'set-runner-rule')).length)
+    fits(b, cols)
+  }
 })
 
 test('the model list is /model\'s five in order, each with its version and line', () => {
@@ -152,7 +162,7 @@ test('a pick whose master switch is off says so: " · off for all: subscription"
   const api = board({ ...RUNNING, api_credit: false }, 140)
   expect(said(must(api, 'set-bugs-source-line'))).toContain(' · off for all: subscription')       // the API pick, its master off
   const narrow = picked({ cloud_on: false }, 60)
-  expect(said(must(narrow, 'set-tools-build-controls'))).toContain('off for all: subscription')
+  expect(said(must(narrow, 'set-tools-source-line'))).toContain('off for all: subscription')
   for (const cols of [60, 80, 95, 110, 140]) fits(picked({ cloud_on: false }, cols), cols)
 })
 
@@ -194,7 +204,7 @@ test('Watch says what the running session runs on', () => {
 
 test('an empty row between the SETTINGS title and the first runner, wide and narrow', () => {
   // the maintainer, 2026-10-25: "some space above Queue runner or below Settings title, same thing"
-  for (const [cols, first] of [[140, 'set-runner-top'], [80, 'set-runner-words']] as const) {
+  for (const [cols, first] of [[140, 'set-runner-top'], [80, 'set-runner-top']] as const) {
     const b = board(RUNNING, cols)
     const gap = place(b, cols, 'set-runner-gap')!
     expect([gap.height, place(b, cols, first)!.top]).toEqual([1, gap.top + 1])

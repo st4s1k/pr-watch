@@ -51,8 +51,8 @@ export function SourceRadio({ id, lane, d, onPick, room }: { id: string; lane: L
       <Button key={id + 'source-' + value} plain label={marks[i]!} onPress={() => onPick('source', value)}><Words seg={{ t: marks[i]!, c: tone }} /></Button></Box>
   })
   const said = ' · off for all: ' + really
-  const note = really === picked ? null : <Words seg={{ t: said, d: true }} />
   const beside = room === undefined || room >= marks.join('  ').length + said.length
+  const note = really === picked ? null : <Words seg={{ t: beside ? said : said.slice(3), d: true }} />   // on its own line, no dot
   return <Box key={id + 'source'} flexDirection={beside ? 'row' : 'column'}>
     <Box key={id + 'source-radio'} flexDirection="row">{buttons}</Box>{note}</Box>
 }

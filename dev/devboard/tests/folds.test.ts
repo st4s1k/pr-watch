@@ -65,7 +65,7 @@ async function foldEach(ui: Ui, cards: string[]) {
   }
 }
 
-const CARDS = FOLDS.filter((c) => !c.startsWith('group-'))      // the lanes' headings have a test of their own
+const CARDS = FOLDS.filter((c) => !c.startsWith('group-'))      // the lanes have a test of their own, but are cards too (the last test)
 
 test('a click on the title line of each lane\'s card folds it to that line, its words kept; another opens it', async ($, on) => {
   const ui = await everyCard($, on)
@@ -77,7 +77,7 @@ test('a click on the title line of each lane\'s card folds it to that line, its 
 
 test("a click on a lane's heading folds the lane to its heading and its rule, its words kept; another opens it", async ($, on) => {
   const ui = await everyCard($, on)                                              // the Tools lane opened
-  const parts = async (g: string) => inFlow((await ui.find({ key: g })) as unknown as Node).length - 2   // under its heading and its rule
+  const parts = async (g: string) => inFlow((await ui.find({ key: g })) as unknown as Node).length - 1   // under its title line
   for (const { key } of GROUPS) {
     expect([key, (await parts(key)) > 0]).toEqual([key, true])
     await clickTitle(ui, key + '-title')
@@ -169,7 +169,7 @@ test('which card a click folds: its top border and title line, wherever the pane
   expect(headAt(b, 'flight', 0, top + 2)).toBeNull()                             // its title scrolled away too
   expect([headAt(b, 'queue', 0, 0), headAt(b, 'queue', 1, 0)]).toEqual([null, null])   // a queue's rows
   expect([headAt(b, 'queue-title', 0, 0), headAt(b, 'queue-edge', 1, 0), headAt(b, 'queue-edge', 2, 0)]).toEqual(['queue', 'queue', null])
-  expect([headAt(b, 'group-tools-title', 0, 0), headAt(b, 'group-tools-edge', 0, 0)]).toEqual(['group-tools', null])   // a heading has no edge layer
+  expect([headAt(b, 'group-tools-title', 0, 0), headAt(b, 'group-tools-edge', 0, 0)]).toEqual(['group-tools', 'group-tools'])   // a lane is a card: its edge layer folds it too
   expect([headAt(b, 'released-title', 0, 0), headAt(b, 'done-title', 0, 0), headAt(b, 'watch-card', 1, 0)]).toEqual(['released', 'done', 'watch-card'])
   for (const layer of ['head', 'states', 'banner', 'released', 'bg-main', 'bg-root', 'nothing']) expect([layer, headAt(b, layer, 1, 0)]).toEqual([layer, null])
   const calm = board({ ...ALL, stuck: [] }, 95)                                 // narrow and calm: Usage and Stuck are lines
@@ -222,5 +222,5 @@ test('every card with a title line folds and shows ▾ open or ▸ folded right 
       for (const { key } of GROUPS) expect([key, said(must(tree, key + '-h')).slice(0, 2)]).toEqual([key, mark])   // each lane's heading too
     }
   }
-  expect([...seen].sort()).toEqual(CARDS.sort())                                 // each card that folds was drawn
+  expect([...seen].sort()).toEqual(FOLDS.slice().sort())                                 // each card that folds was drawn
 })

@@ -22,11 +22,11 @@ test('one column at 95 and 140 columns: the top group first with no heading, the
     expect(inside('group-bugs')).toEqual(['bug-flight', 'bugs'])
     expect(inside('group-tests')).toEqual(['test-flight', 'testfix'])
     expect(inside('group-tools')).toEqual(['tools-flight', 'tools'])   // no Done: none gone live
-    expect(blocks(must(b, 'group-features')).map(keyOf)).toEqual(['group-features-head', 'group-features-box', 'group-features-foot'])   // head, sides, foot
+    expect(blocks(must(b, 'group-features')).map(keyOf)).toEqual(['group-features-head', 'group-features-in'])   // title line, its cards
     for (const g of GROUPS) expect(must(b, g.key).props?.width).toBe(cols)
     if (cols >= WIDE) expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])   // cards where wide
     else expect(find(b, 'f-stages')).toBeUndefined()                                                                              // lines where narrow
-    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting · 0 done · 0 parked ─*$/], ['group-tests-h', /^▾ TESTS  testing v1\.72\.3/]] as const) {
+    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting · 0 done · 0 parked$/], ['group-tests-h', /^▾ TESTS  testing/]] as const) {
       expect(said(must(b, heading))).toMatch(words)
     }
     expect(texts(b).join('')).not.toMatch(/SHARED|LOG\b/)
@@ -48,18 +48,22 @@ test('narrow: a stage per line and the calm week in one line', () => {
 })
 
 test('the Tests heading says the last run of the tests job, where its card was', () => {
-  expect(said(must(board(FAILING, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · last run v1\.72\.3 · 1 failing · 1 queued · 0 d/)   // cut: its buttons take room
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB }, 95), 'group-tests-h'))).toMatch(/last run v1\.72\.2 · passed · 0 done · 0 parked ─*$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  testing v1\.72\.3 · 0 done · 0 parked ─*$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB_OFF }, 95), 'group-tests-h'))).toMatch(/not running · 0 done · 0 parked ─*$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: null }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · 0 done · 0 parked ─*$/)
-  expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/job paused · 0 done · 0 parked ─*$/)
+  const first = (d: BoardData, cols = 95) => said(must(board(d, cols), 'tsf-job'))
+  expect(said(must(board(FAILING, 95), 'group-tests-h'))).not.toMatch(/last run/)                        // the heading is every lane's
+  expect(first(FAILING)).toMatch(/^Last run v1\.72\.3 · 1 failing · 1 queued$/)                          // the run's words are In flight's first line
+  expect(first({ ...SHIPPING, tests_job: JOB })).toMatch(/^Last run v1\.72\.2 · passed$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  testing · 0 done · 0 parked$/)
+  expect(first({ ...SHIPPING, tests_job: JOB_OFF })).toMatch(/Tests job not running/)
+  expect(said(must(board({ ...SHIPPING, tests_job: null }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · 0 done · 0 parked$/)
+  expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · 0 done · 0 parked$/)
+  expect(first({ ...SHIPPING, lane_pauses: { tests: '03:18' } })).toMatch(/Tests job paused/)
 })
 
-test('the Tests heading says the SonarQube scan after the run, amber when skipped', () => {
+test('the SonarQube scan is a line of the Tests In flight, after the last run, not in the heading', () => {
   const sonar = (line: string) => board({ ...SHIPPING, tests_job: { ...JOB, sonar: line } }, 140)
-  expect(said(must(sonar('3 new queued, 412 maintainability'), 'group-tests-h'))).toMatch(/passed · SonarQube: 3 new queued, 412 maintainability · 0 done/)
-  expect(said(must(sonar('skipped, Docker down'), 'group-tests-h'))).toMatch(/passed · SonarQube: skipped, Docker down · 0 done/)
+  expect(said(must(sonar('3 new queued, 412 maintainability'), 'tsf-sonar'))).toBe('SonarQube: 3 new queued, 412 maintainability')
+  expect(said(must(sonar('skipped, Docker down'), 'tsf-sonar'))).toBe('SonarQube: skipped, Docker down')
+  expect(said(must(sonar('skipped, Docker down'), 'group-tests-h'))).not.toMatch(/SonarQube/)
 })
 
 test('a heading says when its runner is stopped, not running or paused by you, not that it builds', () => {
@@ -75,7 +79,7 @@ test('a heading says when its runner is stopped, not running or paused by you, n
 test('a folded lane keeps its heading and makes none of its cards; the Tools lane is folded at first', () => {
   const b = board(SHIPPING, 95, { folded: ['group-bugs'] })
   expect(said(must(b, 'group-bugs-h'))).toMatch(/^▸ BUGS/)
-  expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head', 'group-bugs-foot'])
+  expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head'])
   expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS/)
 })
 

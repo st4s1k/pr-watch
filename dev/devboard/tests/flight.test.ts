@@ -76,16 +76,20 @@ test('the status line says the failed tests run', () => {
   expect(statusLine(FAILING)).toMatch(/· v1\.72\.3 tests failed · week 20 %$/)
 })
 
-test("the Tests heading's words: the job running, changed files or the night's suite, paused, a failed check that is no test", () => {
-  const says = (j: BoardData['tests_job'], d: Partial<BoardData> = {}) =>       // the done count after them: lanedone.test.ts
-    said(must(board({ ...SHIPPING, ...d, tests_job: j }, 140), 'group-tests-h')).replace(/ · 0 done · 0 parked ─*$/, '')
-  expect(says(JOB_CHANGED_RUNNING)).toMatch(/testing v1\.72\.3$/)
-  expect(says(JOB_CHANGED)).toMatch(/last run v1\.72\.2 · passed$/)
-  expect(says({ ...JOB, state: 'paused', tag: 'v1.72.3' })).toMatch(/job paused$/)
+test("the tests job's words are the first line of the Tests In flight: the job running, changed files or the night's suite, paused, a failed check that is no test", () => {
+  const says = (j: BoardData['tests_job'], d: Partial<BoardData> = {}) => {
+    const b = board({ ...SHIPPING, ...d, tests_job: j }, 140)
+    expect(said(must(b, 'group-tests-h'))).not.toMatch(/last run|failing|paused|not running|v1\./)   // the heading is every lane's
+    const line = find(b, 'tsf-job')
+    return line ? said(line) : ''
+  }
+  expect(says(JOB_CHANGED_RUNNING)).toBe('')                                      // running: the Testing line under the card says it
+  expect(says(JOB_CHANGED)).toMatch(/^Last run v1\.72\.2 · passed$/)
+  expect(says({ ...JOB, state: 'paused', tag: 'v1.72.3' })).toBe('Tests job paused')
   expect(says({ ...JOB_FAILED, failed: [{ test: 'check.no-personal-or-company-strings', error: '', queued: true, already: false },
-    { test: 'test_x.A.test_b', error: '', queued: false, already: true }, { test: 'test_x.A.test_c', error: '' }] })).toMatch(/3 failing · 2 queued$/)
-  expect(says({ ...JOB_FAILED, failed: [] })).toMatch(/last run v1\.72\.3 · failed$/)
-  expect(says(JOB_OFF, { lane_pauses: { tests: '03:18' } })).toMatch(/not running$/)       // off wins over a pause
+    { test: 'test_x.A.test_b', error: '', queued: false, already: true }, { test: 'test_x.A.test_c', error: '' }] })).toMatch(/^Last run v1\.72\.3 · 3 failing · 2 queued$/)
+  expect(says({ ...JOB_FAILED, failed: [] })).toMatch(/^Last run v1\.72\.3 · failed$/)
+  expect(says(JOB_OFF, { lane_pauses: { tests: '03:18' } })).toBe('Tests job not running')       // off wins over a pause
   for (const cols of [60, 80, 140]) fits(board(FAILING, cols), cols)
 })
 

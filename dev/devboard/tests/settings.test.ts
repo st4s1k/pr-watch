@@ -30,7 +30,7 @@ test('each runner has its own box: its name on the top border, plan and build li
     expect(faces(b, 'set-' + l + '-plan-line')).toEqual(['Opus 5.5 ▾', sizes])
     expect(faces(b, 'set-' + l + '-build-line')).toEqual(['Sonnet 5.5 ▾', sizes])
     expect(faces(b, 'set-' + l + '-workflows-line')).toEqual(['○ off'])
-    expect(faces(b, 'set-' + l + '-source-line')).toEqual(['○ subscription', '● API credit', '○ cloud'])   // one picked
+    expect(faces(b, 'set-' + l + '-source-line')).toEqual(['● subscription', '○ API credit', '○ cloud'])   // one filled
     expect(said(must(b, 'set-' + l + '-rule'))).toMatch(/^│ ┄+ │$/)
   }
   expect(said(must(b, 'set-runner-top'))).toMatch(/^╭─ Queue runner · builds · fixes · rebases · doctors · triage ─+╮$/)
@@ -144,25 +144,30 @@ test('the source is a radio: a press picks it and unpicks the others, on every r
   const { clock } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
   const radio = async () => faces((await ui.drawn()) as unknown as Node, 'set-tools-source-line')
-  expect(await radio()).toEqual(['○ subscription', '● API credit', '○ cloud'])
+  expect(await radio()).toEqual(['● subscription', '○ API credit', '○ cloud'])
   await ui.press({ key: 'set-tools-source-cloud' })
-  expect(await radio()).toEqual(['○ subscription', '○ API credit', '● cloud'])
+  expect(await radio()).toEqual(['● subscription', '○ API credit', '○ cloud'])
   await ui.press({ key: 'set-tools-source-subscription' })
   expect(await radio()).toEqual(['● subscription', '○ API credit', '○ cloud'])
-  expect(faces((await ui.drawn()) as unknown as Node, 'set-bugs-source-line')[1]).toBe('● API credit')   // the other runners keep theirs
+  expect(faces((await ui.drawn()) as unknown as Node, 'set-bugs-source-line')[1]).toBe('○ API credit')   // the others' picks wait for the master switch
   await clock.advance(400)
 })
 
-test('a pick whose master switch is off says so: " · off for all: subscription", on the same line wide, the next narrow', () => {
+test('a pick whose master switch is off: the dot stays on subscription, a second line says it; master on: the dot on the pick, no line', () => {
   const picked = (extra: object, cols: number) => board({ ...RUNNING, ...extra, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, 'cloud') } }, cols)
   const line = (b: Node) => said(must(b, 'set-tools-source-line'))
-  expect(line(picked({ cloud_on: false }, 140))).toContain(' · off for all: subscription')
+  expect(line(picked({ cloud_on: false }, 140))).toContain('● subscription')
+  expect(line(picked({ cloud_on: false }, 140))).toContain('○ cloud')
+  expect(line(picked({ cloud_on: false }, 140))).toContain('cloud is off for all: back to it when on')
+  expect(line(picked({ cloud_on: true }, 140))).toContain('● cloud')
   expect(line(picked({ cloud_on: true }, 140))).not.toContain('off for all')
-  expect(line(picked({ api_credit: false, cloud_on: true }, 140))).not.toContain('off for all')   // the API pick of the others: dim, yes, not this one
   const api = board({ ...RUNNING, api_credit: false }, 140)
-  expect(said(must(api, 'set-bugs-source-line'))).toContain(' · off for all: subscription')       // the API pick, its master off
-  const narrow = picked({ cloud_on: false }, 60)
-  expect(said(must(narrow, 'set-tools-source-line'))).toContain('off for all: subscription')
+  expect(said(must(api, 'set-bugs-source-line'))).toContain('● subscription')
+  expect(said(must(api, 'set-bugs-source-line'))).toContain('○ API credit')
+  expect(said(must(api, 'set-bugs-source-line'))).toContain('API credit is off for all: back to it when on')
+  const on = board({ ...RUNNING, api_credit: true }, 140)
+  expect(said(must(on, 'set-bugs-source-line'))).toContain('● API credit')
+  expect(said(must(on, 'set-bugs-source-line'))).not.toContain('off for all')
   for (const cols of [60, 80, 95, 110, 140]) fits(picked({ cloud_on: false }, cols), cols)
 })
 

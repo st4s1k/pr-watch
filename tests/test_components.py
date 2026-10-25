@@ -467,6 +467,30 @@ class Components(ReadOnly):
         self.assertEqual(len(page.js("opened")), 2, "a grey dot's second tap hides its words and opens nothing")
         self.assertEqual(page.errors(), [])
 
+    def test_a_teammate_s_row_has_stages_on_its_title_line_and_no_chevron_when_the_card_is_empty(self):
+        """A teammate's PR row (ui/prrow/): Stages at the right end of its title line, after the title and before the
+        menu; a card with nothing else in it draws its row with no chevron, no button and nothing to open; a card that
+        holds something keeps both."""
+        page = self.page("/gallery?only=repos", "typeof prRow === 'object'")
+        row = page.js("(pr => prRow.row(pr, {kind: 'idle', words: 'Quiet', stages: '<button class=\"stages\">Stages</button>',"
+                      " menu: '<span class=\"cbmore\"></span>'}))({repo: 'api', number: 7, title: 'T', url: 'u'})")
+        title, stages, menu = row.index('class="title"'), row.index('class="stages"'), row.index('class="cbmore"')
+        self.assertLess(title, stages)
+        self.assertLess(stages, menu)
+        line = page.js("(pr => (box => [prRow.bare(box), prRow.line(pr, box)])(%s))({repo: 'api', number: 7, title: 'T', url: 'u'})"
+                       % json.dumps('<div class="row" id="pr-api-7">' + row + '</div>'))
+        self.assertEqual(line[0], True)
+        self.assertNotIn('class="caret"', line[1])
+        self.assertNotIn("data-oneline", line[1])
+        self.assertIn("fcaret none", line[1])
+        full = '<div class="row" id="pr-api-7">' + row + '<div class="cardbar">x</div></div>'
+        kept = page.js("(pr => [prRow.bare(%s), prRow.line(pr, %s)])({repo: 'api', number: 7, title: 'T', url: 'u'})"
+                       % (json.dumps(full), json.dumps(full)))
+        self.assertEqual(kept[0], False)
+        self.assertIn('class="caret"', kept[1])
+        self.assertIn("data-oneline", kept[1])
+        self.assertEqual(page.errors(), [])
+
     def test_a_row_s_mark_and_reviewing_now_s_bar(self):
         """Look A (mockups/redesign-rows): a row's mark by whose move it is (ui/prrow/), from a table: amber for you,
         blue while reviewing, the red diamond only while the author has something to fix; Reviewing now's large step

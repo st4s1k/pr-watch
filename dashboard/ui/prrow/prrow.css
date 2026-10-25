@@ -24,6 +24,9 @@
   .grow > .fcaret + .mk { margin-left: -1px; }
   .gmain { flex: 1; min-width: 0; }
   .gl1 { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+  .gl1 .stages { margin-left: auto; flex: none; padding: 2px 12px; font-size: var(--size-small); }   /* Stages at the title line's right end (mockups/others-stages) */
+  .fcaret.none::before { content: none; }              /* a row with nothing to open keeps the caret's column, empty */
+  .band.lines .onerow .grow { align-items: flex-start; }
   .grow .title { flex: 0 1 auto; min-width: 0; font-size: var(--size-title); font-weight: 600; color: var(--title);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chk { width: 15px; height: 15px; flex: none; } .chk.ok { color: var(--green); } .chk.bad { color: var(--red); }

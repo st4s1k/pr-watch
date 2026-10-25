@@ -31,11 +31,11 @@ const prRow = (() => {
   const checks = pr => { const c = CHECKS[(pr.ci || {}).state]; return c ? `<span class="chk ${c[0]}" title="${c[1]}">${ICON[c[2]]}</span>` : ""; };
 
   // an others' PR as two lines. pr: as html()'s; kind: mark()'s; words: the state's words (HTML), tip: them in full;
-  // time: the age's HTML; menu: cardBar.menu()'s
-  function row(pr, {kind, words, tip: full = "", time = "", menu = ""}) {
+  // time: the age's HTML; stages: the Stages button's HTML (ui/statemap/), at the title line's right end; menu: cardBar.menu()'s
+  function row(pr, {kind, words, tip: full = "", time = "", stages = "", menu = ""}) {
     const by = pr.author ? ` · <span title="${esc(pr.author)}">by ${esc(pr.authorName || pr.author)}</span>` : "";
     return `<div class="grow m-${kind}"><i class="mk" aria-hidden="true"></i><div class="gmain"><div class="gl1">`
-      + `<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${checks(pr)}${menu}</div>`
+      + `<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${checks(pr)}${stages}${menu}</div>`
       + `<div class="byline"><span class="repo">${esc(pr.repo)}</span> <a class="pnum" href="${esc(pr.url)}" target="_blank" rel="noopener">#${pr.number}</a>`
       + `${by}${time ? " · " + time : ""} · <span class="gst"${full ? ` title="${esc(full)}"` : ""}>${words}</span></div></div></div>`;
   }
@@ -48,16 +48,20 @@ const prRow = (() => {
       + `<div class="pstate m-${kind}">${state}</div><div class="ptime">${time}</div></div>`;
   }
 
+  // a card with nothing under its row: no chevron, no button, nothing to open
+  const bare = card => { const top = parsed(card).content.firstElementChild; return [...top.children].every(el => el.matches(".grow") || !el.innerHTML.trim()); };
+
   // a band's closed row (ui/bandfold/): the card's own row with the caret before its mark; the state's link becomes plain
-  // words, its one link the PR's number; a review's slow, stuck or paused colour and a grey repo's stay
+  // words, its one link the PR's number; a review's slow, stuck or paused colour and a grey repo's stay. A bare card's
+  // row keeps the caret's column, empty, and is no button
   function line(pr, card) {
-    const top = parsed(card).content.firstElementChild, head = top.querySelector(".grow");
+    const top = parsed(card).content.firstElementChild, head = top.querySelector(".grow"), empty = bare(card);
     head.querySelectorAll(".gst a").forEach(a => a.replaceWith(...a.childNodes));
-    head.querySelector(":scope > .mk").insertAdjacentHTML("beforebegin", caretUi.html(false));
+    head.querySelector(":scope > .mk").insertAdjacentHTML("beforebegin", empty ? '<span class="fcaret none" aria-hidden="true"></span>' : caretUi.html(false));
     const lock = top.querySelector(".lockbox"), tone = (lock ? [...lock.classList].filter(c => c !== "lockbox") : [])
       .concat(top.classList.contains("stale") ? ["stale"] : []).map(c => " " + c).join("");
-    return `<div class="onerow${tone}" id="${esc(top.id)}" data-oneline="${esc(pr.repo)}#${pr.number}">`
-      + `${button(pr, false)}${head.outerHTML}</div>`;
+    return `<div class="onerow${tone}" id="${esc(top.id)}"${empty ? "" : ` data-oneline="${esc(pr.repo)}#${pr.number}"`}>`
+      + `${empty ? "" : button(pr, false)}${head.outerHTML}</div>`;
   }
 
   // a card opened from its row (ui/bandfold/): a click on its row folds it again
@@ -78,5 +82,5 @@ const prRow = (() => {
     return box;
   }
 
-  return {mark, why, html, row, line, opened, button, selecting};
+  return {mark, why, html, row, line, bare, opened, button, selecting};
 })();

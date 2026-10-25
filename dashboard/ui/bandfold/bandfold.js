@@ -60,7 +60,7 @@ const bandFold = (() => {
       pending.delete(keyOf(pr)); opened.add(keyOf(pr)); if (shut(name)) shown.add(name);
     }
     const folded = shut(name);
-    const card = rowOf[row], shape = pr => !lines ? card(pr) : opened.has(keyOf(pr)) ? prRow.opened(pr, card(pr)) : prRow.line(pr, card(pr));
+    const card = rowOf[row], shape = pr => !lines ? card(pr) : opened.has(keyOf(pr)) && !prRow.bare(card(pr)) ? prRow.opened(pr, card(pr)) : prRow.line(pr, card(pr));
     const rows = folded ? "" : !list.length ? `<div class="clear">${empty}</div>` : list.map(shape).join("");
         const rowsStyle = folded ? "" : ` style="--fold-rows:${list.length || 1}"`;   // the open band's line runs along its rows (ui/foldpiece/foldindent.css)
     return `<div class="band ${cls}${folded ? " shut" : ""}${lines ? " lines" : ""}" data-band="${name}"${rowsStyle}>${heading(name, list.length, folded)}${rows}</div>`;

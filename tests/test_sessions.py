@@ -1441,7 +1441,8 @@ class ApprovalAfterUpdate(unittest.TestCase):
             "**Triage — head `2150000`.** Rename the flag.\n"))
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
-        self.assertEqual(verdict["fields"]["body"], "Reviewed: 1 comment, nothing blocking from me.")
+        # the open thread and the triage note's ask
+        self.assertEqual(verdict["fields"]["body"], "Reviewed: 2 comments, nothing blocking from me.")
         finished = [m["fields"]["body"] for m in self.posted()
                     if m["method"] == "PUT" and m["fields"].get("body", "").startswith("**Reviewed**")]
         self.assertRegex(finished[0] if finished else "", r"^\*\*Reviewed\*\* 2150000 · 1 comment · (\d steps? "
@@ -2107,7 +2108,7 @@ class Background(unittest.TestCase):
         self.assertEqual(os.path.realpath(here), os.path.realpath(os.path.join(REPO, "bin")))
         self.assertIn(f"Start the pass in one call: {here}/watch-prs.py start-pass api 215 {session} (", prompt)
         self.assertIn(f"End it in one call: {here}/watch-prs.py end-pass api 215 {session} <the head start-pass "
-                      "printed>", prompt)
+                      "printed, or the newer head your pass read after a push>", prompt)
         self.assertIn(f"{here}/watch-prs.py release api 215 {session}. That tells pr-watch", prompt)
         self.assertIn(f"pr-watch's scripts, written exactly so in each call: {here}/watch-prs.py, "
                       f"{here}/review-status.py, "

@@ -1,13 +1,13 @@
 /* A fold's content after its chevron, a thin line down its length (ui/foldpiece/foldpiece.js, <details>, an open band;
    mockups/fold-grid-column). The grid holds the line under the chevron by layout, never by numbers (DECISIONS "A fold's
    content starts after its chevron…", Then 2026-10-24): column 1 is the chevron's width and holds the line, column 2
-   the content; a fold whose content is only folds gets a column half as wide. --fold-rows: the rows an open band's line runs along.
+   the content; a fold whose content is only folds gets a column half as wide. An open band has the columns but no line.
    The one gap and column of every fold. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
   :root { --fold-gap: 6px; --fold-col: 18px; --fold-step: calc(var(--fold-col) + var(--fold-gap)); }
   .fpbody, details[open], #prs > .band:has(> h2 > .bandfold):not(.shut) { display: grid; grid-template-columns: var(--fold-col) minmax(0, 1fr); column-gap: var(--fold-gap); }
   /* the line: a box half a chevron wide, its right border the line (0.5 px off the chevron's centre) */
-  .fpbody::before, details[open]::after, #prs > .band:has(> h2 > .bandfold):not(.shut)::before { content: ""; grid-column: 1; width: calc(var(--fold-col) / 2);
+  .fpbody::before, details[open]::after { content: ""; grid-column: 1; width: calc(var(--fold-col) / 2);
     box-sizing: border-box; border-right: 1px solid var(--line); }
   .fpbody::before { grid-row: 1; }
   .fpbody > * { grid-column: 2; grid-row: 1; min-width: 0; }
@@ -22,11 +22,10 @@
     details[open] { display: block; }
     details[open]::after { content: none; }
   }
-  /* an open band: its heading across, its rows in column 2, the line along them */
+  /* an open band: its heading across, its rows in column 2, no line (DECISIONS "A band has no line under its chevron") */
   #prs > .band:has(> h2 > .bandfold):not(.shut) { padding-left: var(--pad); }
   #prs > .band:has(> h2 > .bandfold):not(.shut) > h2 { grid-column: 1 / -1; padding-left: 0; }
   #prs > .band:has(> h2 > .bandfold):not(.shut) > :not(h2) { grid-column: 2; padding-left: 0; }
-  #prs > .band:has(> h2 > .bandfold):not(.shut)::before { grid-row: 2 / span var(--fold-rows, 1); }
   #prs > .band:has(> h2 > .bandfold):not(.shut) > :is(.card, .row, .onerow)::before { left: 0; }   /* the hairlines (ui/hairline/) start at the row's edge */
   /* a fold whose content is only folds: its column is half a chevron's; any other fold, wherever it sits, gets the full one */
   .fpbody:not(:has(> .fpin > :not(.fp, details))), details[open]:not(:has(> :not(summary, details))) { grid-template-columns: calc(var(--fold-col) / 2) minmax(0, 1fr); }

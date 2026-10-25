@@ -194,6 +194,18 @@ class Carets(ReadOnly):
             self.assertAlmostEqual(was, now, delta=0.5, msg="a subtask line's caret and the part's heading stay put when a line opens")
         self.assertEqual(page.errors(), [])
 
+    def test_an_open_band_has_no_line_under_its_chevron_but_a_fold_in_a_card_keeps_its_line(self):
+        page = self.dashboard()
+        page.js("setLong(), document.getElementById('pr-web-202').click(); 0")
+        band = "document.querySelector('#prs > .band.author')"
+        self.assertEqual(page.js(f"getComputedStyle({band}, '::before').content"), "none", "an open band draws no line")
+        self.assertEqual(page.js(f"getComputedStyle({band}.querySelector('.row, .onerow, .card')).display !== 'none'"), True)
+        page.js(MINE)
+        page.js("document.querySelector('.minecard details').open = true; 0")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('.minecard details[open]'), '::after').content"), '""',
+                         "a fold inside a card keeps its line")
+        self.assertEqual(page.errors(), [])
+
     def test_the_session_picker_draws_the_dropdowns_chevron(self):
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         self.assertTrue(page.js("document.querySelectorAll('.gstate button.tpick').length > 0"), "the gallery shows the picker")

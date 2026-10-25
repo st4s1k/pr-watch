@@ -1,6 +1,7 @@
 """DECISIONS, "Sizes, colours and spacing come only from shared tokens": the counts test_architecture's guard reads.
 corners() and tints() count the raw corner sizes and colour mixes a file writes; row_states() names the rules that set a
-list row's hover, picked, lit or opened look, which only ui/rowstate/ may."""
+list row's hover, picked, lit or opened look, which only ui/rowstate/ may; buttons() names the rules that set a
+button's look, which only ui/button/ may."""
 import re
 
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
@@ -11,6 +12,8 @@ ROW_CLASSES = "minecard onerow tkrow s2 item card revcard row mrow tgcard tgone 
 ROW_CLASS = re.compile(r"\.(?:" + "|".join(ROW_CLASSES) + r")(?![\w-])")
 ROW_STATE = re.compile(r"[:.](?:hover|hovered|lit|chosen|onround|open|opened)(?![\w-])")
 LOOK = re.compile(r"(?<![-\w])(?:background(?:-color|-image)?|box-shadow|border-radius)\s*:")
+BUTTON = re.compile(r"^button(?![\w-])|\.[\w-]*btn(?![\w-])")
+BUTTON_LOOK = re.compile(r"(?<![-\w])(?:color|background(?:-[a-z]+)*|border(?:-[a-z]+)*|padding(?:-[a-z]+)*|height|min-height)\s*:")
 WRAPPERS = re.compile(r":(?:is|where|has)\(")
 
 
@@ -80,5 +83,20 @@ def row_states(css):
             piece = flat(piece).strip()
             compounds = [part for part in re.split(r"[\s>+~]+", piece) if part]
             if any(ROW_CLASS.search(part) and ROW_STATE.search(part) for part in compounds):
+                found.append(piece)
+    return found
+
+
+def buttons(css):
+    """[selector, …]: each rule of `css` whose last compound names a button (`button`, `.linkbtn`, a class ending in
+    btn) and that sets its colour, background, border, padding or height."""
+    found = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", strip(css)):
+        if not BUTTON_LOOK.search(body):
+            continue
+        for piece in split(without(selectors, ":not(")):
+            piece = flat(piece).strip()
+            compounds = [part for part in re.split(r"[\s>+~]+", piece) if part]
+            if compounds and BUTTON.search(compounds[-1]):
                 found.append(piece)
     return found

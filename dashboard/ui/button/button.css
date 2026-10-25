@@ -1,0 +1,26 @@
+/* Every button's look: a part picks a variant (none = plain, primary, danger, linkbtn, icon, ghost) and a size (normal,
+   small); the values are the --btn-* tokens. A new look is a new variant here. Served right after the tokens, in base
+   before the pages' own CSS, so their button rules keep winning until the allow-list in tests/architecture.json is empty. */
+@layer base {
+  button { font: inherit; font-weight: 550; border: 1px solid var(--btn-edge); background: var(--btn-bg); color: var(--btn-ink);
+    padding: var(--btn-pad); border-radius: var(--btn-radius); transition: background .15s, transform .05s; }
+  button:hover, button.hovered { background: var(--btn-hover-bg); }
+  button:active { transform: scale(.98); }
+  button:disabled { opacity: .5; }
+  button.primary { background: var(--btn-primary-bg); color: var(--btn-primary-ink); border-color: transparent;
+    background-clip: padding-box; box-shadow: none; }
+  button.primary:hover, button.primary.hovered { filter: var(--btn-hover); }
+  button.danger { color: var(--btn-danger-ink); background: var(--btn-danger-bg); border-color: var(--btn-danger-ink); }
+  button.danger:hover, button.danger.hovered, button.power:hover { filter: var(--btn-hover); }
+  button.linkbtn { border: 0; background: none; padding: var(--btn-link-pad); color: var(--btn-link-ink); border-radius: var(--radius-s); }
+  button.linkbtn:hover, button.linkbtn.hovered { background: none; text-decoration: underline; }
+  button.linkbtn.danger { color: var(--btn-danger-ink); }
+  button.small { box-sizing: border-box; height: var(--btn-small-h); padding: var(--btn-small-pad); font-size: var(--btn-small-size);
+    border-radius: var(--btn-small-radius); line-height: 1; }
+  button.icon { width: var(--btn-icon); height: var(--btn-icon); min-height: 0; padding: 0; border: 0; border-radius: var(--btn-radius);
+    background: none; box-shadow: none; color: var(--muted); display: grid; place-items: center; flex: none; }
+  button.icon:hover:not(:disabled), button.icon.on, button.icon.hovered { color: var(--title); background: var(--wash); }
+  button.icon:disabled { color: var(--faint); opacity: 1; }
+  button.icon.ready { color: var(--primary-ink); }
+  button.ghost { border: 0; background: var(--btn-ghost-bg); color: inherit; padding: var(--btn-ghost-pad); border-radius: var(--radius-s); }
+}

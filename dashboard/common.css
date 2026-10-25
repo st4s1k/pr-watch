@@ -32,8 +32,6 @@
 :root[data-theme="ocean"] header .every > button:focus-visible, :root[data-theme="ocean"] header .bellbox > button:focus-visible,
 :root[data-theme="ocean"] header .needsyou:focus-visible, :root[data-theme="ocean"] header .owner a:focus-visible {
   outline-color: var(--on-band); }
-/* Ocean's filled buttons darken under the mouse: the usual 1.08 takes white on their blue under 4.5 */
-:root[data-theme="ocean"] button.primary:hover { filter: brightness(.94); }
 /* Cosmic's sky: a night-blue gradient with a hint of violet and three layers of faint stars (CSS only, fixed, no motion) */
 :root[data-theme="cosmic"] body {
   background-color: var(--bg);
@@ -71,11 +69,9 @@
 :root[data-theme="steampunk"] header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0;
   height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, #b26e41 18%, #d89841 50%,
     #b26e41 82%, transparent); }
-/* Steampunk has no white (its text is the lightest colour): the switch knob is that text colour (tokens.css), filled buttons
-   darken under the mouse, so nothing on them gets lighter, and the native checkboxes (Chrome's blue on dark) are
-   drawn in the theme's colours. Their color is never seen, but Chrome's default for it is white, and the no-white
-   test reads it */
-:root[data-theme="steampunk"] button.primary:hover { filter: brightness(.94); }
+/* Steampunk has no white (its text is the lightest colour): the switch knob is that text colour (tokens.css), and the
+   native checkboxes (Chrome's blue on dark) are drawn in the theme's colours. Their color is never seen, but Chrome's
+   default for it is white, and the no-white test reads it */
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input) {
   appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px;
   background: var(--bg); color: var(--text); flex: none; }
@@ -103,9 +99,6 @@
 }
 /* Both Spring themes draw the native checkboxes and radios in their green, not Chrome's blue */
 :root[data-theme="spring"], :root[data-theme="springnight"] { accent-color: var(--primary-ink); }
-/* GitHub's green buttons darken under the mouse, as on GitHub: their white words stay readable */
-:root[data-theme="githublight"] button.primary:hover { filter: brightness(.94); }
-:root[data-theme="githubdark"] button.primary:hover { filter: brightness(.94); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--size-title)/1.4 var(--font-text);
   -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }   /* numbers line up */
@@ -119,17 +112,6 @@ h1 { font-family: var(--font-title); font-size: var(--size-page); margin: 0; fon
   border-radius: 6px; background: var(--grey-bg); color: var(--text); }
 .spacer { flex: 1; }
 a { color: var(--blue); }
-button { font: inherit; font-weight: 550; border: 1px solid var(--line); background: var(--panel); color: var(--text);
-  padding: 7px 14px; border-radius: 10px; transition: background .15s, transform .05s; }
-button:hover { background: var(--grey-bg); } button:active { transform: scale(.98); }
-button.primary { background: var(--primary-bg); border-color: var(--primary-ink); color: var(--on-primary); }
-button.primary:hover { filter: brightness(1.08); }
-button.danger { color: var(--red); background: var(--red-bg); border-color: var(--red); }
-button.danger:hover, button.power:hover { filter: brightness(1.08); }
-button:disabled { opacity: .5; }
-button.linkbtn { border: 0; background: none; padding: 4px 2px; color: var(--blue); font-weight: 550; border-radius: 6px; }
-button.linkbtn:hover { background: none; text-decoration: underline; }
-button.linkbtn.danger { color: var(--red); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* a sheet's or a dialog's title takes the focus when it opens (screen readers start there) but draws no ring: only
@@ -188,7 +170,6 @@ a.pill:hover, button.pill:hover { filter: brightness(.96); text-decoration: unde
   overflow-wrap: anywhere; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast.bad { background: var(--red); color: var(--on-red); }
-.toast button { border: 0; background: rgba(127,127,127,.22); color: inherit; padding: 2px 8px; border-radius: 6px; }
 .dialog { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: center; justify-content: center;
   padding: 24px 16px; z-index: 30; backdrop-filter: blur(2px); }
 .dialog.open { display: flex; }
@@ -234,12 +215,3 @@ dl.coffee-details button { padding: 4px 12px; }
 .team .hint { overflow-wrap: anywhere; }
 .teamhead { margin: 10px 0 0; font-weight: 650; }
 .dialog ul.plain li .why { display: block; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
-
-/* the interval presets: the header's group and each time field's (Manual 1m 5m 15m 30m 1h); the chosen one lit */
-.presets { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--panel); box-shadow: var(--shadow); }
-.presets button { border: 0; background: none; padding: 4px 7px; border-radius: 999px; font-size: var(--size-small); font-weight: 650;
-  color: var(--muted); font-variant-numeric: tabular-nums; }
-.presets button:hover { background: var(--grey-bg); color: var(--text); }
-.presets button.on, .presets button.on:hover { background: var(--hl-bg); color: var(--hl); }
-.presets svg { width: 13px; height: 13px; vertical-align: -2px; }   /* Manual's hand, as tall as the text next to it */
-.presets.busy { opacity: .5; pointer-events: none; }

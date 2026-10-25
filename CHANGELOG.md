@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Every button is one shared component
+- **Changed** Primary buttons lose their dark edge: the fill stops 1 px inside the outline, as on the other buttons. Small buttons are one size, 26 px high, with the same padding everywhere. A greyed-out Attach in the chat is a little lighter.
+- **Changed** Every button's look comes from one file, `dashboard/ui/button/button.css`, and the `--btn-*` tokens in `ui/tokens.css`. A part picks a variant and a size. The darker hover of filled buttons in some themes is one token, `--btn-hover`.
+- **Changed** `tests/test_architecture.py` counts the button styling left outside `ui/button/` (`raw_buttons`) and fails when a file adds more.
+- **Fixed** The unused `.presets` rules are gone from `dashboard/common.css`.
+
 ### writing-std names no other skill again
 - **Fixed** Nothing changes for you, only a test. `test_writing_std_names_no_skill_no_outside_script_and_no_config_key`
   failed since v1.237.2 because `writing-std` named the `write-ticket` skill, which now ships. It says "the ticket rule"

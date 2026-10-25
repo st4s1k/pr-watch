@@ -104,11 +104,14 @@ def brightened(colour, factor):
 
 
 def hover_brightness(name):
-    """The brightness filter a filled button gets under the mouse in a theme: the theme's own, or the plain one."""
-    for selector in (f':root[data-theme="{name}"] button.primary:hover', "button.primary:hover"):
-        for names, body in rules(selector):
-            found = re.search(r"filter:\s*brightness\(([\d.]+)\)", body)
-            if names == [selector] and found:
+    """The brightness filter a filled button gets under the mouse in a theme (its --btn-hover token in ui/tokens.css):
+    the theme's own, or the plain one."""
+    with open(TOKENS) as source:
+        text = re.sub(r"/\*.*?\*/", "", source.read(), flags=re.S)
+    for selector in (f':root[data-theme="{name}"] button', "button"):
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+            found = re.search(r"--btn-hover:\s*brightness\(([\d.]+)\)", body)
+            if selector in [piece.strip() for piece in selectors.split(",")] and found:
                 return float(found.group(1))
     return 1.0
 

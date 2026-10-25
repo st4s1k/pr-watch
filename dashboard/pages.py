@@ -79,12 +79,14 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
          "reviewmap": ("ui/statemap/mapreview.js",),   # a teammate's PR's map, in the same popup (ui/statemap/)
          "mapzoom": ("ui/statemap/mapzoom.css", "ui/statemap/mapzoom.js"),   # the diagram's zoom, loaded when Stages opens (ui/statemap/)
          "mapstates": ("ui/statemap/mapstates.js",),   # the gallery states of the map and of the row looks: only the gallery loads them
-         "rowstates": ("ui/rowstate/rowstates.js",)}
+         "rowstates": ("ui/rowstate/rowstates.js",),
+         "buttonstates": ("ui/button/buttonstates.js",)}   # every button variant and size: only the gallery loads it
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",   # components: its lists and time field
                           "ui/skillhow/markdown.js", "ui/skillhow/skillhow.js", "ui/extrasrows/extrasrows.js")   # and How it works (only here)
 SETUP_UI_CSS = ("ui/dropdown/dropdown.css", "ui/timefield/timefield.css", "ui/skillhow/skillhow.css")
 ALL_LATER = tuple(name for names in LATER.values() for name in names)   # the gallery shows them all
+BUTTON_CSS = "ui/button/button.css"   # every page, right after the tokens: the pages' own button rules sit after it and win
 COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints
 
@@ -127,7 +129,7 @@ def page(name, ui, title):
     """The page `name` (index.html, setup.html, gallery.html) as served. ui: ui.json's keys ({"theme": …});
     title: the dashboard's title."""
     html = read(name)
-    for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css")),
+    for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css") + "\n" + read(BUTTON_CSS)),
                        ("/*{{START_GUARD}}*/", lambda: read("startguard.js")),
                        ("/*{{COMMON_CSS}}*/", lambda: joined(COMMON_CSS)),
                        ("/*{{COMMON_JS}}*/", lambda: joined(COMMON_JS)),

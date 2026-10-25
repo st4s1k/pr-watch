@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of a ticket session's pull request
+
+- **Fixed** Nothing changes for you, only a test. `test_it_bases_its_branch_on_an_open_pr_it_needs_else_main_and_never_asks`
+  failed since v1.248.2 because it wanted no `--draft` anywhere in the `pr-implement` skill. The skill now says
+  "Never `--draft`" on purpose, so the test checks that line and that `--draft` appears only there.
+
 ### Fixed two failing tests of dropping reviews
 
 - **Fixed** Nothing changes for you, only tests. `test_minereview.Dropped` failed since v1.244.0. The state folder is

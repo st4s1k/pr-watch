@@ -278,7 +278,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   `ABC-123`: all linked, the second mention too, since a reader may start at any line. Before handing a draft over,
   grep it for `#[0-9]` and `[A-Z]+-[0-9]` outside `[...](...)`. **Why:** 2026-10-19, a status comment on a story
   linked one PR once and left two more PRs and a ticket as plain text: "PR references need to be links". The same day
-  a new ticket went into Jira with its sources unlinked (write-ticket's rule on named sources).
+  a new ticket went into Jira with its sources unlinked (the ticket rule on named sources).
 - **A Jira comment or ticket body that names a decision links its source, on the line that names it.** "Decided: two
   colleagues on 30 Sep, in this [Slack thread](url)", not "(Slack thread, his message)". A link only under
   References does not count. One link per thread or post it relies on. If the link is not in the notes, ask the

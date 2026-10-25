@@ -2,7 +2,7 @@
 // The thread (ui/chat/chatmessage.js), a slot above the box for the use's own view, the box (chatbox.js). Everything
 // happens in the thread: a status is a line in it, never a bar beside it. It reads GET /api/chat every few seconds (the
 // whole thread: a thread is short) and posts what you type. A use gives: id (a chat opened already) or open ({spec,
-// args}: the chat opens, its session starts); title, name and letter of the session; slot: a vnode for the use's view;
+// args}: the chat opens, its session starts); title and letter of the session; slot: a vnode for the use's view;
 // onCard(message, label): a press on a button of its own cards; off: why the box is off, text or chat => text ("" for
 // on: Send and the field are disabled, the text its placeholder); a borrowed chat (its session is the ticket's) has no End chat and no Stop; onTerm(id): Open terminal (the Mac only); read(id), send(id, body) and
 // call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live,
@@ -18,7 +18,7 @@ const chatPart = (() => {
   const ONLINE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself: Open terminal needs it
   const last = list => list.length ? list[list.length - 1].n : 0;
 
-  function Chat({id, open, title = "Chat", name = "Session", letter = "S", slot = null, onCard = () => {}, off = "", data,
+  function Chat({id, open, title = "Chat", letter = "S", slot = null, onCard = () => {}, off = "", data,
                  onClose = null, onEnded = null, onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
                  poll = POLL, read = id => api.get(WHERE, {id}), send = (id, body) => api.post(WHERE + "/send", {id, ...body}),
                  call = (path, body) => api.post(WHERE + path, body), quote = null, onUnquote = () => {}}) {
@@ -26,6 +26,7 @@ const chatPart = (() => {
     const [state, setState] = useState(data || {chat: null, messages: [], live: null, noAnswer: false});
     const [seen, setSeen] = useState(data && data.seen != null ? data.seen : null);
     const [since, setSince] = useState(null);             // what the server said you had seen when the chat opened: the "New" stays until you send
+    const [menu, setMenu] = useState(null), picked = useRef("");   // the right-click menu (chatmenu.js) and the words selected when the button went down
     const [busy, setBusy] = useState(false), [away, setAway] = useState(false), [note, setNote] = useState("");
     const list = useRef(null), boxRef = useRef(null), atEnd = useRef(true), told = useRef(0);
     const {chat, messages} = state;
@@ -56,9 +57,11 @@ const chatPart = (() => {
       if (atEnd.current) el.scrollTop = el.scrollHeight; else setAway(true);
     }, [last(messages)]);
     const scrolled = () => {
+      setMenu(null);
       const el = list.current; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR;
       if (atEnd.current) { setAway(false); setSeen(last(messages)); mark(last(messages)); }
     };
+    const quoted = text => boxRef.current && boxRef.current.quote(text);
     const down = () => { list.current.scrollTop = list.current.scrollHeight; };
     const sendIt = async body => {
       setBusy(true);
@@ -90,15 +93,18 @@ const chatPart = (() => {
         ${chat && !ended && !chat.borrowed ? html`<button class="small cht-end" aria-label="End chat session" onClick=${act("/close")}>End chat session</button>` : ""}
         ${onClose ? html`<button class="cht-link muted" aria-label="Close the chat" onClick=${onClose}>×</button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
-        ${messages.map(m => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
-          key=${m.n} m=${m} last=${tail === m} settled=${settledAt(m)} chat=${chat || {}} name=${name} letter=${letter} live=${state.live}
-          onCard=${onCard} onUndo=${message => act("/undo", {n: message.n})()} onQuote=${text => boxRef.current && boxRef.current.quote(text)}
+        ${messages.map((m, i) => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
+          key=${m.n} m=${m} last=${tail === m} settled=${settledAt(m)} chat=${chat || {}} live=${state.live} run=${fresh !== m && chatMessage.joins(messages[i - 1], m)}
+          onMenuDown=${e => { picked.current = chatMenu.grab(e); }} onMenu=${(e, one) => setMenu(chatMenu.place(e, one, picked.current))}
+          onHold=${(e, one) => chatMenu.hold(e, at => setMenu(chatMenu.place(at, one, chatMenu.words(at.currentTarget))))} onRelease=${chatMenu.release}
+          onCard=${onCard} onUndo=${message => act("/undo", {n: message.n})()} onQuote=${quoted}
           onStop=${act("/stop")} onStart=${startAgain}/>`)}
         ${state.noAnswer ? html`<div class="cht-sys">No answer after 10 minutes.${onTerm && ONLINE ? html` <button class="cht-link"
           onClick=${() => onTerm(chatId)}>Open terminal</button>` : ""}</div>` : ""}
         ${note ? html`<div class="cht-sys cht-note" role="alert">${note}</div>` : ""}
         ${ended ? html`<div class="cht-sys">This chat has ended.</div>` : ""}
       </div>
+      ${menu ? html`<${chatMenu.Menu} at=${menu} onQuote=${quoted} onClose=${() => setMenu(null)}/>` : ""}
       ${away ? html`<button class="cht-newbtn" onClick=${down}>↓ new</button>` : ""}
       ${slot}
       ${ended ? "" : html`<${chatBox.Box} chatId=${chatId || "none"} busy=${busy || !chatId} onSend=${sendIt} boxRef=${boxRef} quote=${quote} onUnquote=${onUnquote}
@@ -128,6 +134,9 @@ const chatPart = (() => {
     "empty": data([]),
     "thread": data(thread, {seen: 5}),
     "working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")], {live: "Reading StockRepository · 12 s"}),
+    "a run": data([msg(1, "01:50", "session", "say", "I read the ticket."), msg(2, "01:51", "session", "say", "The job is `RetentionJob`."),
+      msg(3, "01:53", "session", "say", "It drops the oldest partition after a lock try."), msg(4, "01:54", "you", "say", "And the tries?"),
+      msg(5, "02:10", "session", "say", "Ten tries, 50 ms each.")]),
     "a long answer": data([msg(1, "01:50", "session", "say", long)]),
     "waits for usage": data([msg(1, "01:50", "app", "status", "Waits: week budget · Tue 23:30")]),
     "not sent": data([msg(1, "01:50", "you", "say", "Are you there?", {sent: false}), msg(2, "01:50", "app", "status", "Not sent: its session is gone.", {action: "start-and-send"})]),

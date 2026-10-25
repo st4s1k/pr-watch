@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The chat is bubbles, Telegram style
+- **Changed** Each message in a chat is a bubble. Yours sits at the right, the session's at the left, each at most 80 %
+  wide. The time is inside the bubble, at its bottom right. The round marks and name lines are gone.
+  The spacing is tighter: 4 px between one sender's messages less than 5 minutes apart, 14 px between senders.
+- **Added** Point at the session's message to see **Copy** and **Quote** on its top edge.
+- **Added** A right click on a message opens a menu: **Copy message**, **Quote message** (the session's only) and
+  **Select message**. On words you selected, it offers **Copy** and **Quote** of just those words. **Esc** or a click
+  outside closes it. On a phone, a long press opens it.
+
 ## v1.258.3 · 2026-10-25
 
 ### Every button is one shared component

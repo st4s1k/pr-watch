@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: The chat is bubbles, Telegram style
+Next: A question leaves Questions for others once its session read the answer.
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -60,24 +60,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
-   The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
-   Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
-   Fix:
-   1. No avatar column and no name line: the chat's head already says who the session is. Your messages sit at the right edge, the session's at the left; each at most 80 % wide.
-   2. Each say, ask and card is a bubble: --radius-m 6 px, no border, padding 8 px (--space-s) / 12 px, line height 1.4, the text's size kept. The session's on --wash, yours on the primary ink at 15 % (color-mix(in srgb, var(--primary-ink) 15%, transparent)). The ask keeps its amber edge inside the bubble; a card keeps its label, title and buttons inside.
-   3. The time sits inside the bubble at its bottom right (right 12 px, bottom 8 px, --size-small, --muted): on the last line when it fits, else one line lower (a spacer as wide as the time ends the last line). The ask's "Waits for you" sits before the time, amber. "Read in <sources>" is the bubble's last line. "Show all ›" stays inside the bubble. Nothing under a bubble.
-   4. Spacing: 4 px (--space-xs) between one sender's messages less than 5 minutes apart; 14 px (--space-m) between senders, or after a longer pause. The list's padding 8 px top and bottom, 16 px sides; the chat's head 10 px / 16 px (panel 2). Status lines and changed lines stay full width, centred, 14 px from their neighbours.
-   5. Copy · Quote: on a session message, hover shows them in a small box on the bubble's top right edge (right 8 px, top -10 px, --panel, a 1 px --hair ring, --radius-m, padding 2 px 8 px, --size-small); "Copied" for 2 s as today. Not shown at rest.
-   6. Right-click (panel 7): on a message with nothing selected, the app's menu at the cursor: Copy message, Quote message, Select message (your own: Copy message, Select message). On selected words inside a message: Copy (⌘C) and Quote, which quotes only the selection. Message text selects like any text; ⌘C copies. Escape or a click outside closes the menu.
-   7. A phone (no hover): a long press on a bubble opens the same menu.
-   8. The working line (typing dots, what it does now, Stop) is a session bubble at the left, no avatar.
-   Test: none (page tests parked); the maintainer checks it in the app.
-   Docs: re-shoot docs pictures that show the chat.
-   Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
-   Queued: 2026-10-24 01:18
-
-2. **A question leaves Questions for others once its session read the answer.** *(S · behaviour)*
+1. **A question leaves Questions for others once its session read the answer.** *(S · behaviour)*
    The maintainer, 2026-10-25, asked "a question leaves the list once the session read its answer, or stays until its ticket is Done?": picked "Once the session read the answer". Today the list shows every question of every ticket, answered and read ones too, with "Decided: …" under them (bin/tickets/questions.py `listed`).
    Where: bin/tickets/questions.py (`listed`), dashboard/ui/questions/questions.js, My tickets' count of the list if it has one.
    Fix:
@@ -89,7 +72,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-25.
    Queued: 2026-10-25 04:42
 
-3. **A band has no line under its chevron; a fold inside a card keeps its line.** *(S · polish)*
+2. **A band has no line under its chevron; a fold inside a card keeps its line.** *(S · polish)*
    The maintainer, 2026-10-25: "I think chevrons in other repos view don't need lines" (a screenshot of Your turn, Author's turn, Quiet, Not reviewed), picked "Every band", then "Queue as drawn" on dev/mockups/band-no-line/band-no-line.png (after on the right; body.html and extra.css beside it). DECISIONS "A band has no line under its chevron".
    Where: dashboard/ui/foldpiece/foldindent.css, line 10: `.fpbody::before, details[open]::after, #prs > .band:has(> h2 > .bandfold):not(.shut)::before { content: ""; … }`.
    Fix:
@@ -100,7 +83,7 @@ the same rule (runner/groom.py).
    Docs: the docs page pictures that show a band's line, retaken (docs/using/).
    Confirmed: the maintainer, 2026-10-25.
    Queued: 2026-10-25 04:42
-4. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -109,7 +92,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-5. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:

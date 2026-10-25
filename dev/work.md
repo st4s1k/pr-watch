@@ -1376,3 +1376,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **A doctor's "not stuck" still restarts the runner and throws away a healthy build.** *(S · bug)* 2e06982: The
   watchdog no longer restarts a lane when its doctor ended no process and said the build is not stuck: it forgets the
   key and the next look decides. A new test covers it. Live at the watchdog's next start.
+- **The week reads 100 % at the limit; this Mac's use is added only when it is billed to the subscription.** *(S · bug)*
+  a294b28: At 100 % the week now stays 100 %: this Mac's use since is no longer added, as the tenths or after a reading,
+  because at the limit everything runs on the API credit, which never counts toward the week. Below 100 % nothing
+  changes (37 % and 0.4 % still reads 37.4 %). The code cannot tell a session's billing yet, so the cut is by the limit
+  itself. Live at the runners' restart.

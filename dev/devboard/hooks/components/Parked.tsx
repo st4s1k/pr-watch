@@ -39,7 +39,7 @@ export function Parked({ lane, data: d, hover, ...card }: ParkedProps) {
       [{ t: pad(cut(x.why, whyW), whyW), c: 'inactive' }, { t: '  ' }, button])
   }
   return <List list={list} title="Parked" items={all} empty="" words={(range) => [[said, range].filter(Boolean).join(' · ')]}
-    status={[{ t: said, c: 'warning' }]} row={row} {...card}
+    status={[{ t: said, c: 'warning' }]} lead={[{ t: said, c: 'warning' }]} row={row} {...card}
     hit={(shown) => hitLayer(list, shown.flatMap((x): ParkedHitRow[] => lines(x).map((_, m) =>
       ({ title: x.title, ...(x.file ? { unpark: true as const } : {}), ...(m ? { more: true as const } : {}) }))), hover)} />
 }

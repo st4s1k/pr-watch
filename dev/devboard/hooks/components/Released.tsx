@@ -36,5 +36,5 @@ export function Released({ data: d, ...card }: ListProps & PickProps & { data: B
         { t: '  ' + x.when, d: true }]} />,
     <Line key={'r' + k + 't'} width={iw} segs={[{ t: i === all.length - 1 ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]} />,
   ]
-  return <List list="released" title="Released" items={all} empty="Nothing released yet." words={words} status={releasedStatus(all, fresh.size)} row={row} fill={LISTS.released.rows} {...card} />
+  return <List list="released" title="Released" items={all} empty="Nothing released yet." words={words} status={releasedStatus(all, fresh.size)} lead={[{ t: fresh.size ? fresh.size + ' new' : all.length + ' releases', ...(fresh.size ? { c: 'success' as const } : { d: true }) }]} row={row} fill={LISTS.released.rows} {...card} />
 }

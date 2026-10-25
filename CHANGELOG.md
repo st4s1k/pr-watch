@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of a row's side facts
+
+- **Fixed** Nothing changes for you, only a test. `test_a_row_carries_its_side_facts` failed since v1.257.0 because it still expected "You" as the assignee of your own row. Since v1.257.0 the side column shows your Jira name, taken from the row's `me`. The test now gives the row a name.
+
 ### Fixed a failing test of what the reviews hook on a save
 
 - **Fixed** Nothing changes for you, only a test. `test_save_on_this_host_tells_the_reviews` failed since v1.256.5 because it counted every feature's hook on `save.done`, and My tickets and the usage gate hook it too. It now counts only the reviews' hooks.

@@ -402,7 +402,8 @@ down: one line in queue.log ("sonar: skipped, Docker not running"), never a fail
 in `state/sonar-seen.json`: what is open then is never queued. Later, each reliability or security issue not in that file
 becomes one S · bug item ("SonarQube <rule> at <file>:<line> on vX.Y.Z.", at most 8 per scan; the lane is the tools for a file
 in dev/, else the bugs), and its key is kept for good, so a reopened issue is not queued again; one the queue refused is
-tried at the next scan. Maintainability is only counted. The Tests heading says it: "SonarQube: 3 new queued, 412
+tried at the next scan. A false positive a build names in its commit message ("Sonar false positive: <rule> <file>:<line>,
+<why>") is marked false positive on the server, with the reason as a comment, and never queued. Maintainability is only counted. The Tests heading says it: "SonarQube: 3 new queued, 412
 maintainability", or "SonarQube: skipped, Docker down" (amber; so is "scan failed").
 The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
 run-queue.sh and runner/tools-runner.sh are a few lines that hand their arguments to `runner/ts/cli.mjs`

@@ -1,9 +1,9 @@
 """pagecss.py: the dashboard page's own styles, put together as its server does (dashboard/pages.py page()).
 
-style(dash) is index.html's <style> with its marks filled: ui/tokens.css at /*{{TOKENS_CSS}}*/, the shared look
-(pages.py COMMON_CSS: common.css, native.css) at /*{{COMMON_CSS}}*/, inside the page's @layer base, and the parts'
-styles (pages.py UI_CSS) at /*{{UI_CSS}}*/. So a part's rules beat common.css's `a` and `button` rules, as on the
-page. Each joined file comes without its comments, as pages.py serves it (served()). The file lists are read from
+style(dash) is index.html's <style> with its marks filled: ui/tokens.css and the shared buttons (pages.py BUTTON_CSS)
+at /*{{TOKENS_CSS}}*/, the shared look (pages.py COMMON_CSS: common.css, native.css) at /*{{COMMON_CSS}}*/,
+inside the page's @layer base, and the parts' styles (pages.py UI_CSS) at /*{{UI_CSS}}*/. So a part's rules beat
+common.css's `a` and `button` rules, as on the page. Each joined file comes without its comments, as pages.py serves it (served()). The file lists are read from
 pages.py: a file added there comes here by itself."""
 import ast
 import os
@@ -38,12 +38,18 @@ def joined(dash, names):
     return "\n".join(f"/* {name} */\n{served(dash, name)}" for name in names)
 
 
+def tokens(dash, found):
+    """ui/tokens.css, and right after it the shared buttons' file when pages.py has one (BUTTON_CSS), as page() serves."""
+    css = read(dash, "ui/tokens.css")
+    return css + "\n" + read(dash, found["BUTTON_CSS"]) if "BUTTON_CSS" in found else css
+
+
 def style(dash, page="index.html"):
     """The page's <style> as served. Stops with why when pages.py has no list for a mark the page has."""
     html = read(dash, page)
     css = html[html.index("<style>") + 7:html.index("</style>")]
     found = lists(dash)
-    for mark, fill in (("TOKENS_CSS", lambda: read(dash, "ui/tokens.css")),
+    for mark, fill in (("TOKENS_CSS", lambda: tokens(dash, found)),
                        ("COMMON_CSS", lambda: joined(dash, found["COMMON_CSS"])),
                        ("UI_CSS", lambda: joined(dash, found["UI_CSS"]))):
         token = "/*{{%s}}*/" % mark

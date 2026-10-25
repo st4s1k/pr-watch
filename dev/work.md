@@ -1423,3 +1423,16 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   shared piece (a CutLine and the row hit layer, renamed from parkedhit.tsx to rowhit.tsx), not a copy for each card;
   Done, Parked and a queue's rows work as before. Dev board 1.66.0; the board reloads by itself. Sonar: skipped,
   SonarQube not running
+- **Each runner picks its source, subscription, API credit or cloud, as a radio group on SETTINGS; the foot holds one
+  master switch each for API credit and cloud; the credit line says only "$X spent · Billing ↗", cloud "Usage ↗"; no
+  balance, no "of $200", no end date.** *(M · behaviour)* ff4e6da: Each runner's box on the dev board's SETTINGS card
+  has a "source" radio (subscription, API credit, cloud; exactly one picked) in place of its "cloud" line, and the
+  card's foot has two master switches: "API credit ● on $X spent · Billing ↗" and "cloud ○ off Usage ↗" (no balance, no
+  "of $200", no end date; the links open the Console's billing page and claude.ai's usage page). A master switch off
+  means no runner uses that source: each pick stays, shown dim with " · off for all: subscription", and its sessions run
+  on the subscription. Only a runner on the API credit gets the key, and only it turns the API switch off when the
+  credit runs out. NOW's title says "on the API credit" only while every running runner is on it. New commands
+  `run-queue.sh source <runner> <subscription|api|cloud>` and `run-queue.sh cloud on|off`; `api-credit on|off` stays the
+  API master switch. A lane without a pick reads as the API credit (cloud true from before reads as cloud). The board
+  reloads by itself; the runners pick it up at their restart. README and specs follow; board plugin 1.67.0. Sonar:
+  skipped, SonarQube not running

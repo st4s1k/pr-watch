@@ -9,6 +9,7 @@ import { iso, isoSeconds, mdhm, midnight, plusMinutes, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { PUSHED } from './shipping.ts'
+import { withSonar } from './sonarword.ts'
 import { plain } from './text.ts'
 
 export type AppLane = 'queue' | 'bugs' | 'testfix'
@@ -74,5 +75,8 @@ export async function laneDone(io: Io, f: Files, lines: Record<AppLane, string[]
   }
   const each = <T>(of: (lane: AppLane) => T) => Object.fromEntries(APP_LANES.map((lane) => [lane, of(lane)])) as Record<AppLane, T>
   const at = (lane: AppLane) => press[lane].at
-  return { done: each(ofLane), seen: each((lane) => (at(lane) ? when(at(lane)!, io.now) : '')), release: live[0]?.release ?? '' }
+  const shown = each(ofLane)
+  const done = Object.fromEntries(await Promise.all(APP_LANES.map(async (lane) =>
+    [lane, await withSonar(io, f.repo, shown[lane])] as const))) as Record<AppLane, ToolsDone[]>
+  return { done, seen: each((lane) => (at(lane) ? when(at(lane)!, io.now) : '')), release: live[0]?.release ?? '' }
 }

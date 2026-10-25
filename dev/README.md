@@ -171,7 +171,7 @@ Layout:
   main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`).
   Every lane ends with its Done, under its Queue (Features, Bugs and Tests: the commits the lane's own "pushed <sha>
   to main" lines name, each live at the next release commit on main, `hooks/reader/lanedone.ts`): the items gone live
-  since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30  <title>  <commit>",
+  since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30  <title>  Sonar: <clean / N fixed / skipped>  <commit>" (the build commit's "Sonar:" word, `hooks/reader/sonarword.ts`; none for a commit without it),
   with the same dropdown, 4 at first; [ Mark all seen ] on its title line, folded too, the press kept in
   `state/.done-seen-<lane>` (the tools': `state/.tools-done-seen`); an empty Done is not drawn; every heading says "N
   done", 0 too (`hooks/components/Done.tsx`). Every lane's last part is its Parked ("10-24 09:12  <title>  <why>", newest

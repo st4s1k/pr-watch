@@ -3,6 +3,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
+import { GROUPS } from '../hooks/lanegroups.ts'
 import { BUGS_LANE, BUILD_LANE, TOOLS_LANE, type LaneDef } from '../hooks/lanes.ts'
 import { filled } from '../hooks/stages.ts'
 import { journeyShape, nowAt } from '../hooks/journey.ts'
@@ -134,4 +135,21 @@ test("the build lane's last release is PR Watch's own, never a board's or the to
   const last = idle.find((s) => s.key === 'last')
   const seg = last?.segs[1]
   expect(seg && 't' in seg ? seg.t : undefined).toBe(RUNNING.releases![0]!.tag)
+})
+
+test('each lane heading has one empty row above it; the top group, with no heading, has none', () => {
+  // the maintainer, 2026-10-25: "I'd put some space above heading titles" (the heading sat right under RELEASED's border)
+  for (const cols of [95, 140]) {
+    const b = board(ALL, cols, { tools: true })
+    for (const g of GROUPS) {
+      const group = place(b, cols, g.key)!
+      const gap = place(b, cols, g.key + '-gap')!
+      const head = place(b, cols, g.key + '-head')!
+      expect([gap.height, gap.top + 1, head.top]).toEqual([1, group.top, group.top])         // one empty row, the group right under it
+      expect(place(b, cols, g.key + '-rule')!.top).toBe(head.top + head.height)           // the rule keeps its place under the heading
+    }
+    const released = place(b, cols, 'released')!
+    expect(place(b, cols, GROUPS[0]!.key + '-gap')!.top).toBe(released.top + released.height)   // the gap follows the card, then the heading
+    expect(blocks(b).map(keyOf).filter((k) => k.endsWith('-gap') && k.startsWith('group-'))).toEqual(GROUPS.map((g) => g.key + '-gap'))
+  }
 })

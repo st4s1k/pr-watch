@@ -148,3 +148,6 @@ of item files" ships: the items are files in dev/queue/tests/ then.
 
 53. **tickets.tests.test_view.View.test_no_start_and_no_session_of_pr_watch_s_on_a_done_row fails on v1.259.4.** *(S · bug)* Found by the tests job on release v1.259.4 (2026-10-25 07:43), and it fails in the rerun too. First error: TypeError: 'NoneType' object is not subscriptable. Alone: `tests/run.sh tickets.tests.test_view.View.test_no_start_and_no_session_of_pr_watch_s_on_a_done_row`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
     Queued: 2026-10-25 08:12
+
+54. **test_ticketrows.TicketRows.test_the_row_and_card_share_one_surface fails on v1.259.5.** *(S · bug)* Found by the tests job on release v1.259.5 (2026-10-25 09:32), and it fails in the rerun too. First error: AssertionError: Lists differ: [True, True, '8px', '8px', '0px', '0px', '8px', '8px', T…. Alone: `tests/run.sh test_ticketrows.TicketRows.test_the_row_and_card_share_one_surface`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+    Queued: 2026-10-25 09:46

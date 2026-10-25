@@ -46,6 +46,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
       if (run.model) files.set(answer + '.model', run.model + '\n')     // live: the model Claude Code started on
     },
     creditUsedUp: () => w.said.push('credit flag off'),
+    commitOf: (sha) => sha,
     usage: (sids) => `$0.42 of [${sids}]`,
     stopped: () => '',
     paused,
@@ -390,4 +391,17 @@ test('credit words are read; a usage limit or a network error is not a credit en
   assert.ok(creditGone('', 'error: billing_error'))
   assert.ok(!creditGone('You hit your usage limit', 'ENOTFOUND'))
   assert.match(endLines({ answer: 'a', result: '', limited: false, offline: false, credit: true }), /credit/)
+})
+
+test("a READY sha that is no commit is a failed answer; one whose start is HEAD's is HEAD, said", async () => {
+  const bad = world({ runs: [{ answer: 'READY a79d72d2e5f3aaaa item title\n' }] })
+  bad.commitOf = () => ''
+  assert.equal((await session(bad, 'Do it.', 'build')).result, 'FAILED build · the READY sha a79d72d2e5f3aaaa is not a commit')
+  const head = world({ runs: [{ answer: 'READY a79d72d2e5f3aaaa item title\n' }] })
+  head.commitOf = () => 'a79d72d2effd0000'
+  assert.equal((await session(head, 'Do it.', 'build')).result, 'READY a79d72d2effd0000 item title')
+  assert.match(head.said[0], /not a commit, its folder's HEAD a79d72d2effd0000 starts the same/)
+  const none = world({ runs: [{ answer: 'READY - doctor · nothing\n' }] })
+  none.commitOf = () => ''
+  assert.equal((await session(none, 'Do it.', 'doctor')).result, 'READY - doctor · nothing')
 })

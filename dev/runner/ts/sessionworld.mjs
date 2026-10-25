@@ -2,7 +2,7 @@
 // (run-queue.sh settings), the answer files in sessions/, claude itself with its stream through tools/live.mjs, what it
 // cost (the tool usage, usage/usage.ts), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
 // are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -32,6 +32,22 @@ async function runClaude(f, dir, answer, label, args) {
   if (claude.pid) writeFileSync(answer + '.pid', claude.pid + '\n')
   await Promise.all([exited(claude), exited(live)])
   rmSync(answer + '.pid', { force: true })
+}
+
+// The full sha of commit <sha> in <dir>: itself when it is one; <dir>'s HEAD when it only starts with <sha>; '' when
+// it is no commit (a made-up sha: git cat-file fails)
+function commitIn(dir, sha) {
+  const git = (...args) => {
+    try {
+      return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    } catch {
+      return ''
+    }
+  }
+  if (!/^[0-9a-f]{4,40}$/i.test(sha)) return ''
+  if (git('cat-file', '-t', sha) === 'commit') return git('rev-parse', `${sha}^{commit}`)
+  const head = git('rev-parse', 'HEAD')
+  return head.startsWith(sha.slice(0, 9).toLowerCase()) && sha.length >= 9 ? head : ''
 }
 
 // The MCP servers in the user's ~/.claude.json ({} when none or unreadable)
@@ -75,6 +91,7 @@ export function sessionWorld(given, dir, got) {
       appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line}\n`)
       tellSession('pr-watch-dev', line, f.s)
     },
+    commitOf: (sha) => commitIn(dir, sha),
     usage: (sids) => sids.length ? tool('usage', '--session', ...sids).out : '0.00 M units (0 replies)',
   }
 }

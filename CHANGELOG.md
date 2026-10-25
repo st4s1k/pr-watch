@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the limits a session's guard grows
+- **Fixed** Nothing changes for you. A session's guard no longer moves its folders when its grants file sits outside
+  `devgrants` in PR Watch's state folder. `test_the_limits_grow_by_the_worktrees_…` failed since v1.255.7 because the
+  move took the temp folder for the old state.
+
 ## v1.259.6 · 2026-10-25
 
 ### Fixed a failing test of the sidegrip's style layer

@@ -3,6 +3,7 @@
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import type { ParkedRow } from './reader/lanepark.ts'
+import { inEffect, shown, type Lane } from './settings.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
 export type DoneKey = 'queueDone' | 'bugsDone' | 'testfixDone' | 'done'   // each lane's Done; 'done' the tools'
@@ -108,7 +109,19 @@ export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
 // The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped,
 // off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
 // runners, there should be more faded in one runner")
-export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts => withPauses(withHeld(cuts(turnLists(d), d?.usage), d), d, previews)
+export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts =>
+  withPauses(withHeld(onSubscription(cuts(turnLists(d), d?.usage), d), d), d, previews)
+
+// The week's and the window's lines belong to the subscription: a runner on the API credit or the cloud is not held by
+// them (the maintainer, 2026-10-25: "don't show these on non subscription modes"); its pause lines stay
+function onSubscription(all: Cuts, d: BoardData | null): Cuts {
+  const lane: Record<QueueKey, Lane> = { queue: '', bugs: 'bugs', testfix: 'testfix', tools: 'tools' }
+  const s = shown(d)
+  for (const key of QUEUES) {
+    if (inEffect(s[lane[key]].source, !!d?.api_credit, !!d?.cloud_on) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
+  }
+  return all
+}
 
 // A runner the usage gate holds now stands before its first item: its pause line sits over item 1 and says when the
 // gate's note gave room, in place of a line further down worked out from the week. The maintainer, 2026-10-20: "builds

@@ -69,6 +69,18 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
+1. **Stages lines up at one right edge in a band, also on rows with a "…" menu.** *(S · bug)*
+   The maintainer, 2026-10-25, a screenshot of All › Author's turn: "there's something wrong with the alignment of the stages when ... is present". Rows with the "…" menu (api-4864 auth #268, API-4100 team-repo #134, "your comment is open") draw Stages mid-row, at a different x on each (about 1090 and 1080 px of 1500), with "…" far at the right; rows without "…" have Stages at the right edge. DECISIONS and the shipped item (363cae195, "A teammate's PR row has Stages on its title line…") say one right edge for every row in the band.
+   Where: dashboard/ui/prrow/prrow.css (`.gl1 .stages { margin-left: auto; … }`), prrow.js (where the "…" menu sits beside the title line), dashboard/index.html's row markup.
+   Fix:
+   1. Stages' right edge is the same on every row of a band. A row with "…" puts "…" right after Stages, at the row's right end; Stages ends one gap before it.
+   2. In a band where any row has "…", every row keeps that "…" slot (empty where it has none), so all Stages line up; a band with no "…" has none and Stages ends at the right edge as now.
+   3. A long title is cut with … before Stages, as today.
+   Tests first, seen failing: in the component tests' way, a band with a row that has "…" and one that has not: both Stages buttons have the same right x.
+   Docs: none (docs/using/cards/README.md says Stages is at the right end: still true).
+   Confirmed: the maintainer, 2026-10-25.
+   Queued: 2026-10-25 20:40
+
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

@@ -26,6 +26,7 @@ MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools
 GUARD = paths.GUARD
 NOW = "now"                                            # the `more` file's entry of what the session holds now
 BASES = "bases"                                        # its entry of {branch: the commit PR Watch rebased it onto}
+GRANTS = "devgrants"                                   # the state folder's folder of the `more` files (bin/devhands.py)
 ALLOW = lent.ALLOW                                     # its entry of {PR: {folder, commands}} PR Watch handed it
 
 
@@ -94,16 +95,16 @@ def allowed(call: Mapping, limits: Dict) -> bool:
 def _moved(limits: Dict) -> tuple:
     """(`limits` with its folders under the old state folder mapped to the new one, the `more` file at the new one):
     the old folder is the one above the launched `more` file's own (<state>/devgrants/<id>.json). Unchanged when
-    `more` names none or the state did not move."""
+    `more` names none, sits outside a devgrants folder or the state did not move."""
     more = str(limits.get("more") or "")
     old, new = os.path.dirname(os.path.dirname(more)), home.state_dir()
-    if not more or old == new:
+    if not more or os.path.basename(os.path.dirname(more)) != GRANTS or old == new:
         return limits, more
 
     def now(folder: str) -> str:
         return os.path.join(new, os.path.relpath(folder, old)) if folder.startswith(old + os.sep) else folder
     return (dict(limits, folders=[now(folder) for folder in limits.get("folders", [])]),
-            os.path.join(new, "devgrants", os.path.basename(more)))
+            os.path.join(new, GRANTS, os.path.basename(more)))
 
 
 def _joined(launched: Optional[Sequence[str]], given: Sequence[object]) -> list:

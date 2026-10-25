@@ -35,8 +35,10 @@ const ticketMenu = (() => {
     }, [open]);
     const flip = () => { if (shut) shut(false); if (!open) set(true); };
     const keys = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!open) set(true); } };
-    const away = e => { if (open && e.relatedTarget && !box.current.contains(e.relatedTarget)) shut(false); };
-    return html`<span class=${"cbmore tkmenu" + (open ? " open" : "") + (extra ? " " + extra : "")} ref=${box} onFocusOut=${away}>
+    // focus going to a parent of the menu (the Mac app's view focuses the row on a press, not the button) keeps it open; lower case
+    // `onfocusout` so Preact listens for "focusout" in every engine (Chrome has no such property and would listen for "FocusOut")
+    const away = e => { const to = e.relatedTarget; if (open && to && !box.current.contains(to) && !to.contains(box.current)) shut(false); };
+    return html`<span class=${"cbmore tkmenu" + (open ? " open" : "") + (extra ? " " + extra : "")} ref=${box} onfocusout=${away}>
       <button type="button" class="cbmorebtn" aria-haspopup="menu" aria-expanded=${open ? "true" : "false"}
         aria-label=${"More for " + k} title=${"More: " + items.map(item => item.label).join(", ")} onClick=${flip}
         onKeyDown=${keys}>⋯</button>

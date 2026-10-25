@@ -7,6 +7,7 @@ headings at one left edge; at 390 px the key shows whole. Skipped without Google
 import json
 import os
 import sys
+import time
 import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -206,6 +207,26 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelectorAll('#rows .tkcard').length, opened]"),
                          [1, [JIRA + "API-20"]], "the key opens Jira and leaves the card as it is")
         self.assertEqual(page.errors(), [])
+
+    def test_a_press_on_a_menu_entry_still_clicks_it_where_the_view_focuses_the_row(self):
+        """The Mac app's WebKit view focuses the pressed button's nearest focusable parent (the row), not the button:
+        the menu must not shut on that focus change, or the click never lands."""
+        page = self.rows()
+        page.js("const row = document.createElement('div'); row.className = 'tkrow'; row.tabIndex = 0; row.id = 'webkitrow'; row.style.paddingLeft = '400px';"   # room: the menu opens leftwards
+                " document.getElementById('rows').prepend(row); window.picked = [];"
+                " ticketMenu.draw(row, {k: 'API-99', items: [{label: 'Stages', act: 'steps'}],"
+                " onPick: act => picked.push(act)});"
+                " row.addEventListener('mousedown', e => { if (e.target.closest('.cbmenu button')) { e.preventDefault(); row.focus(); } }, true); 0")
+        for selector in ("#webkitrow .cbmorebtn", "#webkitrow .cbmenu button"):
+            page.wait(f"!!document.querySelector('{selector}')")
+            x, y = page.js(f"(r => [r.left + r.width / 2, r.top + r.height / 2])"
+                           f"(document.querySelector('{selector}').getBoundingClientRect())")
+            for kind in ("mousePressed", "mouseReleased"):
+                page.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": "left", "clickCount": 1})
+                if kind == "mousePressed" and "cbmenu" in selector:
+                    time.sleep(0.3)                    # the redraw a shut menu would get before the release
+                    self.assertTrue(page.js("!!document.querySelector('#webkitrow .cbmenu')"), "open after the press")
+        self.assertEqual(page.js("picked"), ["steps"], "the entry's click landed")
 
     def test_at_390_px_the_key_link_shows_whole(self):
         page = self.rows(width=390)

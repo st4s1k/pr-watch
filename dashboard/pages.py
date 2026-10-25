@@ -64,7 +64,7 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
                        "ui/questions/questions.css",
                        "ui/foldpiece/foldpiece.js", "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/commentbody/commentbody.js", "ui/jiracomment/jiracomment.js", "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's comments (a thread of comments, each body drawn from Jira's format)
-                       "ui/chat/chattext.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
+                       "ui/chat/chattext.js", "ui/chat/chatmenu.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
                        "ui/sidechat/sidechat.js", "ui/ticketside/ticketside.js",   # the side column of My tickets: the opened ticket, the New ticket chat (and the pane a card's Chat opens beside it, sidechat.js) (before the chat it holds)
                        "ui/ticketchat/ticketchat.js",   # a ticket's chat on My PRs (bin/ticketchat/)
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)

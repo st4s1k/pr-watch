@@ -84,6 +84,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - With no session running for the ticket, the box says *"No session runs for this ticket"* and **Send** is off.
 - **Ask ›** on a criterion of the opened Review, or on a row of the Not ready fold, opens the chat with that row quoted
   above your words. **×** removes the quote. It goes with your message.
+- In a chat, point at the session's message for **Copy** and **Quote**. A right click on a message gives **Copy message**,
+  **Quote message** and **Select message**; on words you selected, **Copy** and **Quote** of just those words. On a phone, press and hold a message.
 
 ![A ticket's chat beside the card, with a criterion quoted above the box](my-prs-chat.png)
 

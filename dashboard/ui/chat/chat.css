@@ -1,5 +1,5 @@
 /* The chat (ui/chat/): a thread, a slot, the reply box. Values from mockups/chat-part2 (extra.css .cc, .cc-h, .cc-list,
-   .cc-m, .cc-b, .cc-n, .cc-card, .cc-chg, .cc-new, .cc-ask, .cc-typing, .cc-in, .menu, .tx), their colours as the theme's
+   .cc-chg, .cc-new, .cc-ask, .cc-typing, .cc-in, .menu, .tx) and, for the bubbles, mockups/chat-compact (.mk5f, .mk6-*, .mk7-*), their colours as the theme's
    own tokens: the mockup's amber, green, blue and red are --amber, --green, --blue and --red; a wash is the text
    colour mixed in. Flat, no glow (look-direction). The primary button is the page's. */
 @layer components {
@@ -16,44 +16,46 @@
   .cht button.cht-link:hover { text-decoration: underline; }
   .cht-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: var(--size-tiny); font-weight: 700; }
   .cht-av.ses { background: var(--primary-bg); color: var(--on-primary); }
-  .cht-av.you { background: var(--well); color: var(--muted); font-size: var(--size-tiny); }
-  .cht-head { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--edge); background: var(--wash); }
+  .cht-head { display: flex; align-items: center; gap: 12px; padding: 10px var(--space-l); border-bottom: 1px solid var(--edge); background: var(--wash); }
   .cht-head b { font-family: var(--font-title); font-size: var(--size-heading); color: var(--title); }
-  .cht-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 18px 20px 10px; }
+  .cht-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-m); padding: var(--space-s) var(--space-l); }
   .cht-note { color: var(--red); }
   .cht-sys { align-self: center; text-align: center; color: var(--muted); font-size: var(--size-small); }
-  .cht-m { display: flex; gap: 12px; }
-  .cht-b, .cht-text { overflow-wrap: anywhere; }
-  .cht-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.55; }
-  .cht-n { display: flex; align-items: baseline; gap: 8px; }
-  .cht-n b { color: var(--title); font-size: var(--size-title); }
-  .cht-m.me .cht-n b { color: var(--muted); }
-  .cht-n time, .cht-chg time { color: var(--muted); font-size: var(--size-small); }
-  .cht-n em { font-style: normal; color: var(--amber); font-size: var(--size-small); font-weight: 650; margin-left: 4px; }
+  .cht-m, .cht-text { overflow-wrap: anywhere; }
+  .cht-m, .cht-work { position: relative; align-self: flex-start; max-width: 80%; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-xs);
+    padding: var(--space-s) 12px; border-radius: var(--radius-s); background: var(--wash); line-height: 1.4; }
+  .cht-list > .cht-m:first-child { margin-top: var(--space-xs); }   /* room for its Copy · Quote box above it */
+  .cht-m.me { align-self: flex-end; background: var(--tint-mine); }
+  .cht-m.run { margin-top: calc(var(--space-xs) - var(--space-m)); }
+  .cht-time, .cht-chg time { color: var(--muted); font-size: var(--size-small); }
+  .cht-time { position: absolute; right: 12px; bottom: var(--space-s); line-height: 1.4; white-space: nowrap; }
+  .cht-time em { font-style: normal; color: var(--amber); font-weight: 650; }
+  .cht-sp { display: inline-block; visibility: hidden; margin-left: var(--space-s); font-size: var(--size-small); line-height: 1; white-space: nowrap; }
+  .cht-hov { position: absolute; right: 8px; top: -10px; display: none; gap: 6px; align-items: baseline; padding: 2px 8px; border-radius: var(--radius-s);
+    background: var(--panel); box-shadow: 0 0 0 1px var(--hair); font-size: var(--size-small); line-height: 1.4; color: var(--muted); }
+  .cht-m:hover .cht-hov, .cht-m:focus-within .cht-hov { display: inline-flex; }
   .cht-text p, .cht-text ul, .cht-text ol, .cht-text blockquote { margin: 0; }
   .cht-text > * + * { margin-top: 6px; }
   .cht-text ul, .cht-text ol { padding-left: 20px; }
   .cht-text code { font-size: var(--size-body); padding: 1px 6px; border-radius: 6px; background: var(--wash); color: var(--title); }
   .cht-text a { color: var(--blue); }
   .cht-text blockquote { padding: 2px 0 2px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: var(--size-body); }
-  .cht-text.folded { max-height: calc(12 * 1.55em); overflow: hidden; }
-  .cht-under { display: flex; align-items: baseline; gap: 10px; color: var(--muted); font-size: var(--size-small); }
+  .cht-text.folded { max-height: calc(12 * 1.4em); overflow: hidden; }
   .cht-src a { color: var(--blue); }
   .cht-ask { border-left: 3px solid var(--amber); padding: 2px 0 2px 12px; }
   .cht-ask .cht-text p:first-child { color: var(--title); font-weight: 600; }
   .cht-ask .cht-text p + p { color: var(--muted); font-size: var(--size-body); }
-  .cht-card { border-radius: 14px; background: var(--wash); border: 1px solid var(--edge); padding: 12px 16px 14px;
-    display: flex; flex-direction: column; gap: 6px; max-width: var(--measure); }
+  .cht-card { max-width: min(80%, var(--measure)); }
   .cht-k { font-size: var(--size-small); font-weight: 700; color: var(--muted); }
   .cht-t { color: var(--title); font-weight: 600; }
   .cht-acts { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
-  .cht-chg { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-left: 42px; font-size: var(--size-body); color: var(--muted); }
+  .cht-chg { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; font-size: var(--size-body); color: var(--muted); }
   .cht-chg time { margin-left: auto; }
   .cht-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); align-self: center; }
   .cht-chg s { color: var(--muted); }
   .cht-chg ins { text-decoration: none; color: var(--green); font-weight: 650; }
   .cht-done { color: var(--muted); }
-  .cht-typing { display: flex; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--wash); width: max-content; }
+  .cht-typing { display: flex; gap: 4px; padding: var(--space-xs) 0; width: max-content; }
   .cht-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
   .cht-typing span:nth-child(2) { opacity: .7; }
   .cht-typing span:nth-child(3) { opacity: .4; }
@@ -84,6 +86,9 @@
   .cht button.cht-attach { margin-left: -5px; }
   .cht button.cht-send { margin-right: -7px; }
   .cht-why { margin: 0; color: var(--red); font-size: var(--size-small); font-weight: 600; }
+  .cht-ctx { position: absolute; z-index: 4; }                  /* the right-click menu: the app's .tkmenu .cbmenu look */
+  .cht-ctx .cbmenu { position: static; width: 200px; }
+  .cht-key { margin-left: auto; color: var(--muted); }
   .cht-menu { position: absolute; left: 0; bottom: 36px; width: 330px; max-width: 80vw; padding: 6px; border-radius: 12px; z-index: 3;
     background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; }
   .cht-menu button { display: flex; gap: 12px; align-items: flex-start; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
@@ -101,7 +106,6 @@
   @media (max-width: 430px) {                           /* a phone: one column, the box at the bottom */
     .cht { border-radius: 14px; }
     .cht-head { padding: 12px 14px; }
-    .cht-list { padding: 14px 14px 6px; gap: 14px; }
-    .cht-chg { margin-left: 0; }
+    .cht-list { padding: var(--space-s) var(--space-m); }
   }
 }

@@ -52,6 +52,7 @@ Next bug: none
 - **test_pages fails on v1.244.0: 3 tests.** Parked by the queue runner on 2026-10-25 09:40: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-pages-fails-on-v1-244-0-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_chatpart.ChatPart.test_each_state_draws_what_its_kind_says fails on v1.246.0.** Parked by the queue runner on 2026-10-25 09:41: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-each-state-draws-wha.item` (into `dev/inbox/tests/` with a position puts it back).
 - **tickets.test_flow.Follow.test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step fails on v1.248.2.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-flow-follow-test-an-old-config-with.item` (into `dev/inbox/tests/` with a position puts it back).
+- **tickets.test_states.Page.test_every_state_has_its_place_and_nothing_crosses_a_box fails on v1.248.2.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-states-page-test-every-state-has-it.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the compiled modules in a sandbox
+
+- **Fixed** Nothing changes for you, only a test. `test_a_sandbox_process_reads_the_run_s_compiled_modules_and_compiles_none` failed since v1.256.5 because `tests/bytecode.py` left the scripts in `skills/` out of the run's compiled modules, and four of them compiled again. It now compiles `skills/` too.
+
 ## v1.259.7 · 2026-10-25
 
 ### Fixed a failing test of one component per file

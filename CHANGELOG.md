@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Closed the item for a test that already passes
+
+- **Fixed** Nothing changes for you, only a test. `tickets.tests.test_answer` failed on v1.243.1, and v1.259.4 already fixed it. The module now passes.
+
 ### Fixed a failing test of answering a ticket's question
 
 - **Fixed** Nothing changes for you, only a test. `tickets.tests.test_answer` failed since v1.243.1 because it

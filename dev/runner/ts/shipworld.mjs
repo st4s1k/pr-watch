@@ -111,6 +111,18 @@ export function shipWorld(f, end = '') {
       return still === null && before === null ? null : [...(before ?? []), ...(still ?? [])]   // an import that still fails: not run
     },
     itemsLog: (sha) => join(f.t, 'sessions', `items-${sha.slice(0, 7)}.log`),
+    // the changed files' tests check: tests/changed.py per file in the fix folder, when the repo has it
+    changedTests: (sha, files) => {
+      if (!ok(f.repo, 'cat-file', '-e', `${sha}:tests/changed.py`)) return []
+      if (isDir(f.fix)) git(f.fix, 'rebase', '--abort')
+      if (!at(f.fix, sha) || !ok(f.fix, 'clean', '-fdq')) return null
+      const py = 'import sys; sys.path.insert(0, "tests"); import changed; ' +
+        'print("\\n".join(dict.fromkeys(t for p in sys.argv[1:] for t in changed.tests_of([p]) if t != "ALL")))'
+      const ran = spawnSync('/usr/bin/python3', ['-c', py, ...files],
+        { cwd: f.fix, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
+      return ran.status === 0 ? splitLines(ran.stdout ?? '') : []
+    },
+    testsLog: (sha) => join(f.t, 'sessions', `tests-${sha.slice(0, 7)}.log`),
     docsLog: (sha) => join(f.t, 'sessions', `docs-${sha.slice(0, 7)}.log`),
     // the push and the release
     shipTree: () => {

@@ -6,7 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { docsFailing, fixPrompt, notParsing, ship } from '../ship.ts'
+import { docsFailing, fixPrompt, notParsing, ship, testsFailing } from '../ship.ts'
 import { POLL } from '../macwait.ts'
 import { WAITS } from './mackit.mjs'
 import { shipKit } from './shipkit.mjs'
@@ -215,3 +215,36 @@ test('no ticket session waits: the ship goes on at once, nothing said, nothing s
   assert.equal(await ship(w, BUILT), 'shipped')
   assert.deepEqual([w.said.filter(held), w.slept], [[], []])
 })
+
+test("its changed files' tests fail (leaving out page tests): one fix session in the fix folder, its sha checked again and shipped", async () => {
+  const w = world({ 'bin/x/api.py': 'x = 1\n' }, { 'bin/x/api.py': 'x = 2\n' })
+  w.tests = { [BUILT]: ['x.tests.test_api', 'test_components', 'test_pages'], [FIXED]: ['x.tests.test_api', 'test_components'] }
+  w.failingTests = ['x.tests.test_api']
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  const orig = w.itemTests
+  w.itemTests = (tests, log) => {
+    if (w.at['/w/pr-watch-work/fix'] === FIXED) w.failingTests = []
+    return orig(tests, log)
+  }
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual(w.steps.slice(0, 8), ['parse python bin/x/api.py', `fix tree ${BUILT}`,
+    'item tests x.tests.test_api · /t/sessions/tests-built00.log', `fix tree ${BUILT}`, 'session fix',
+    'parse python bin/x/api.py', `fix tree ${FIXED}`, 'item tests x.tests.test_api · /t/sessions/tests-fixed00.log'])
+  assert.equal(w.tasks[0], fixPrompt(testsFailing(BUILT, ['x.tests.test_api'], '/t/sessions/tests-built00.log'),
+    '../pr-watch-work/fix', '../pr-watch-work/dev'))
+  assert.ok(w.said.includes("  built00 fails its changed files' tests: x.tests.test_api"))
+  assert.ok(w.said.includes("  fixed00 passes its changed files' tests (x.tests.test_api)"))
+  assert.ok(w.steps.includes(`push ${FIXED}`))
+})
+
+test("its changed files' tests still fail after the fix session: parked with its tests and log, nothing pushed", async () => {
+  const w = world({ 'bin/x/api.py': 'x = 1\n' }, { 'bin/x/api.py': 'x = 1\n' })
+  w.tests = { [BUILT]: ['x.tests.test_api'], [FIXED]: ['x.tests.test_api'] }
+  w.failingTests = ['x.tests.test_api']
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.ok(w.steps.includes("park.py First item. What it does. · its changed files' tests still fail after a fix session " +
+    '(x.tests.test_api; log /t/sessions/tests-fixed00.log) · fixed00'))
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
+})
+

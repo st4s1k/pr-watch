@@ -1340,3 +1340,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   "done:" commits too.** *(S · bug)* af2646f: Done in the tools part now also reads the `queue` branch (local and
   origin) for "done: <title> (<sha>)" commits, with main's older "work.md: … done" ones, newest first, each commit once.
   The board reloads by itself. Nothing waits.
+- **Runner builds start without the SonarQube server: no docker pull per session, no macOS "node would like to access
+  data from other apps" prompt.** *(S · bug)* 135d3cb: Every runner session (build, plan, groom, fix, doctor, triage)
+  now starts with --strict-mcp-config and an --mcp-config of the user's own MCP servers minus SonarQube's, so no docker
+  image is pulled and macOS stops asking for node. The IDE server stays. The maintainer's own sessions are unchanged.
+  Live at the runners' restart.

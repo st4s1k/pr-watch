@@ -99,3 +99,28 @@ test('items written as bullets are moved too, the dash gone', (t) => {
   assert.deepEqual(k.folder(), ['first-bullet.item', 'second-bullet.item'])
   assert.equal(k.read(k.tools, 'queue', 'tools', 'first-bullet.item'), '**First bullet.** *(S · bug)* x\n   more.\n')
 })
+
+test('app, bugs and tests lanes migrate from WORK.md, dev/tests-work.md and their inboxes into dev/queue/<lane>/', (t) => {
+  const k = queueClone(t)
+  writeFileSync(join(k.clone, 'WORK.md'),
+    '## Bugs (in order)\n\n1. **Bug one.** *(S · bug)* b1\n\n## Queue (in order)\n\n1. **App one.** *(S · feature)* a1\n2. **Gone app.** *(S · polish)* g\n')
+  writeFileSync(join(k.tools, 'tests-work.md'),
+    '## Queue (in order)\n\n1. **test_x fails on v1.0.0.** *(S · bug)* t1\n')
+  git(k.clone, 'add', '-A')
+  git(k.clone, 'commit', '-qm', 'lists')
+  git(k.clone, 'push', '-q', 'origin', 'main')
+  mkdirSync(join(k.tools, 'inbox', 'bugs'), { recursive: true })
+  writeFileSync(join(k.tools, 'inbox', 'remove-gone.txt'), 'Gone app\n')
+  writeFileSync(join(k.tools, 'inbox', '01-app-two.item'), item('App two.', 'M', 'behaviour'))
+  writeFileSync(join(k.tools, 'inbox', 'bugs', '01-bug-two.item'), item('Bug two.', 'S', 'bug'))
+  assert.deepEqual(said(k.run('queue-migrate', ['app'])), [0, 'moved 2'])
+  assert.deepEqual(said(k.run('queue-migrate', ['bugs'])), [0, 'moved 2'])
+  assert.deepEqual(said(k.run('queue-migrate', ['tests'])), [0, 'moved 1'])
+  assert.deepEqual(k.folder('app'), ['app-one.item', 'app-two.item'])
+  assert.deepEqual(k.folder('bugs'), ['bug-one.item', 'bug-two.item'])
+  assert.deepEqual(k.folder('tests'), ['test-x-fails-on-v1-0-0.item'])
+  assert.deepEqual(k.onOrigin('app'), ['app-one.item', 'app-two.item'])
+  assert.deepEqual(k.onOrigin('bugs'), ['bug-one.item', 'bug-two.item'])
+  assert.deepEqual(k.onOrigin('tests'), ['test-x-fails-on-v1-0-0.item'])
+})
+

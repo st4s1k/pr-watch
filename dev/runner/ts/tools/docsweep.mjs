@@ -91,21 +91,24 @@ function picturesOn(page) {
 const sizeOf = (picture) => pngSize(onMain(picture) ?? new Uint8Array())
 
 // [{ title, text, path }] of the feature runner's lists asked (its Queue, Waiting for the maintainer: WORK.md of the
-// build folder) and its inbox's pending files (path: the file; '' for one in a list)
+// build folder), its queue folder (dev/queue/app/) and its inbox's pending files (path: the file; '' for one in a list)
+function itemsIn(dir) {
+  try {
+    return readdirSync(dir).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort().map((n) => {
+      const body = readFileSync(join(dir, n), 'utf8')
+      const m = /^\s*\*\*(.+?)\*\*/.exec(body.split(/\s+/).filter(Boolean).join(' '))
+      return { title: m ? m[1] : '', text: body, path: join(dir, n) }
+    })
+  } catch {
+    return []
+  }
+}
+
 function waitingItems(lists = ['queue', 'waiting']) {
   const text = spawnSync('git', ['-C', f.work('dev'), 'show', 'HEAD:WORK.md'], { encoding: 'utf8' }).stdout ?? ''
-  let names = []
-  try {
-    names = readdirSync(INBOX).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
-  } catch { /* no inbox: nothing pending */ }
-  const pending = names.map((n) => {
-    const body = readFileSync(join(INBOX, n), 'utf8')
-    const m = /^\s*\*\*(.+?)\*\*/.exec(body.split(/\s+/).filter(Boolean).join(' '))
-    return { title: m ? m[1] : '', text: body, path: join(INBOX, n) }
-  })
   const found = lists.filter((at) => text.includes(MARK[at]))
     .flatMap((at) => read(text, at).items.map((b) => ({ title: readable(b), text: b.join('\n'), path: '' })))
-  return [...found, ...pending]
+  return [...found, ...itemsIn(INBOX), ...(lists.includes('queue') ? itemsIn(join(f.t, 'queue', 'app')) : [])]
 }
 
 // The docs-sweep item still in the Queue or the inbox (not Waiting for the maintainer), or null

@@ -67,6 +67,11 @@ test('a name with a letter outside ASCII reads as Python read it', () => {
     'FAIL check.company-strings: found personal or company strings (docs/über.md:3)'])
 })
 
+test("a plugin's test keeps its full name, so its item check can run it", () => {
+  const log = [E, 'FAIL: test_a (reviews.tests.test_api.Contract)', D, 'Traceback (most recent call last):', 'AssertionError: no', '']
+  assert.deepEqual(failedLines(log), ['FAIL reviews.tests.test_api.Contract.test_a: AssertionError: no'])
+})
+
 test('a line read as the runner reads it: the test, and the error after the first ": "', () => {
   assert.deepEqual(failedOf(PRINTED[0]), { test: 'test_x.A.test_a', error: 'AssertionError: 1 != 2 : the two' })
   assert.deepEqual(failedOf(PRINTED[3]).test, 'check.company-strings')

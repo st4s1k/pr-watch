@@ -71,10 +71,12 @@ export function checks(lines: string[]): Check[] {
 
 const WIDTH = 160                                      // a longer line is cut, with "…"
 
+// A plugin's test keeps its full name (reviews.tests.test_api.A.test_a): tests/run.sh runs that name, not reviews.test_api
+// (the maintainer's item, 2026-10-25); only the top folder's own "tests." goes.
 // The lines runner/failed-tests.py printed, one per failure: "<FAIL|ERROR> <module.Class.test>: <error>" for each test,
 // then "FAIL check.<name>: <words> (<file:line>, …)" for each check
 export function failedLines(lines: string[]): string[] {
-  const tests = failures(lines).map((f) => `${f.kind} ${f.klass.replaceAll('tests.', '')}.${f.test}: ${f.error}`)
+  const tests = failures(lines).map((f) => `${f.kind} ${f.klass.replace(/^tests\./, '')}.${f.test}: ${f.error}`)
   const named = checks(lines).map((c) => `FAIL ${c.name}: ${c.words}` + (c.where.length ? ` (${c.where.join(', ')})` : ''))
   return [...tests, ...named].map((line) => cut(line, WIDTH))
 }

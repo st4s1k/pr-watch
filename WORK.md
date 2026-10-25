@@ -59,6 +59,7 @@ Next bug: none
 - **shortpasses.test_api.Contract.test_it_gives_these_functions_each_typed fails on v1.255.3.** Parked by the queue runner on 2026-10-25 11:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/shortpasses-test-api-contract-test-it-gives-thes.item` (into `dev/inbox/tests/` with a position puts it back).
 - **tickets.test_read.Read.test_another_sites_read_is_none_of_yours fails on v1.255.7.** Parked by the queue runner on 2026-10-25 12:32: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/tickets-test-read-read-test-another-sites-read-i` (d656dd0). Its text: `dev/parked/tickets-test-read-read-test-another-sites-read-i.item` (into `dev/inbox/tests/` with a position puts it back).
 - **guard.test_api.Settings.test_the_limits_grow_by_the_worktrees_pr_watch_gives_the_session_after_its_launch fails on v1.255.7.** Parked by the queue runner on 2026-10-25 12:53: its batch build made no commit for it; nothing was built. Its text: `dev/parked/guard-test-api-settings-test-the-limits-grow-by.item` (into `dev/inbox/tests/` with a position puts it back).
+- **test_architecture.Agnostic.test_shipped_files_name_no_repo_language_build_tool_or_team_key fails on v1.255.7.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-architecture-agnostic-test-shipped-files-na.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

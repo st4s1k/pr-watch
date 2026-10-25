@@ -98,9 +98,9 @@ test('the same main commit is not scanned again', async () => {
 })
 
 test('issuesOf reads a page after a banner; the project prefix goes', () => {
-  const page = 'sonar CLI 1.0\n' + JSON.stringify({ total: 1, issues: [{ key: 'k1', rule: 'python:S2', component: 'pr-watch:bin/x.py', line: 3,
+  const page = 'sonar CLI 1.0\n' + JSON.stringify({ total: 1, issues: [{ key: 'k1', rule: 'python:S2', component: 'pr-watch-build-x:bin/x.py', line: 3,
     message: 'm', impacts: [{ softwareQuality: 'RELIABILITY', severity: 'HIGH' }] }] })
-  assert.deepEqual(issuesOf([page]), [{ key: 'k1', rule: 'python:S2', file: 'bin/x.py', line: 3, message: 'm', quality: 'RELIABILITY' }])
+  assert.deepEqual(issuesOf([page]), [{ key: 'k1', rule: 'python:S2', file: 'bin/x.py', line: 3, message: 'm', quality: 'RELIABILITY', hash: '' }])
 })
 
 test('an issue with several impacts reads as its reliability or security one', () => {

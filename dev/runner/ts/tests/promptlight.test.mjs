@@ -40,3 +40,13 @@ test('new app code goes in bin/<feature>/ and tests/architecture.json is never r
     assert.match(s, /never raise\s+tests\/architecture\.json/, f)
   }
 })
+
+test('the build and tools prompts run sonar-check and end the message with Sonar:', () => {
+  for (const f of ['prompt.md', 'prompt-tools.md']) {
+    const s = read(f)
+    assert.match(s, /run-queue\.sh sonar-check/, f)
+    assert.match(s, /Sonar: clean/, f)
+    assert.match(s, /two rounds/, f)
+  }
+  assert.match(read('prompt-tools.md'), /never run a run-queue\.sh command \(start, stop,\s+ship, push, park, \.\.\.\) but sonar-check/)
+})

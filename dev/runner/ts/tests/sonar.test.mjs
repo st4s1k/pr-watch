@@ -5,13 +5,13 @@
 // Run alone: node --no-warnings --test runner/ts/tests/sonar.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { issuesOf, laneOf, sonarItem, sonarLook } from '../sonar.ts'
+import { falsePositives, issuesOf, laneOf, sonarItem, sonarLook } from '../sonar.ts'
 
 const issue = (key, quality = 'SECURITY', file = 'bin/x.py') => ({ key, rule: 'python:S1', file, line: 7, message: 'bad', quality })
 
-function world({ seen = null, scanned = {}, found = [], head = 'c1', refuse = [] } = {}) {
+function world({ seen = null, scanned = {}, found = [], head = 'c1', refuse = [], msgs = [], failMark = false } = {}) {
   const w = {
-    said: [], added: [], lines: [], saved: null, stored: seen && { ...seen }, scans: 0,
+    said: [], added: [], lines: [], marked: [], saved: null, stored: seen && { ...seen }, scans: 0,
     now: () => new Date(2026, 9, 25, 10, 5),
     say: (l) => w.said.push(l),
     mainCommit: () => head,
@@ -25,6 +25,8 @@ function world({ seen = null, scanned = {}, found = [], head = 'c1', refuse = []
       return refuse.includes(item.name) ? { ok: false, said: 'refused' } : { ok: true, said: 'queued' }
     },
     sonarLine: (t) => w.lines.push(t),
+    messages: () => msgs,
+    markFalse: (k, why) => { if (failMark) throw new Error('403\nmore'); w.marked.push([k, why]) },
   }
   return w
 }
@@ -122,4 +124,46 @@ test('an item: its name, title and lane', () => {
   assert.match(i.text, /^\*\*SonarQube python:S1 at dev\/a\.ts:7 on v1\.2\.0\.\*\* \*\(S · bug\)\* .*security issue: bad\./)
   assert.equal(laneOf('dev/a.ts'), 'tools')
   assert.equal(laneOf('bin/a.py'), 'bugs')
+})
+
+const fpMessage = (line = 7) => `Some item\n\nWhat changed.\n\nSonar false positive: python:S1 bin/x.py:${line}, why\nSonar: clean`
+
+test('falsePositives reads the line out of a commit message', () => {
+  const m = 'Item\n\nText.\n\nSonar false positive: typescript:S1854 dev/runner/ts/x.ts:12, kept for the log\nSonar: clean'
+  assert.deepEqual(falsePositives([m, 'Other\n\nSonar: clean']),
+    [{ rule: 'typescript:S1854', file: 'dev/runner/ts/x.ts', line: 12, why: 'kept for the log' }])
+})
+
+test('a named false positive is marked on the server and not queued', async () => {
+  const w = world({ seen: { keys: ['a'], commit: 'c0', at: '' }, found: [issue('a'), issue('n1'), issue('n2', 'SECURITY', 'bin/y.py')], msgs: [fpMessage()] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual(w.marked, [['n1', 'why']])
+  assert.deepEqual(w.added.map(([i]) => i.name), ['sonar-n2'])
+  assert.ok(w.saved.keys.includes('n1'))
+})
+
+test('a false positive whose line moved still matches the one issue of its rule in that file', async () => {
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' }, found: [issue('n1')], msgs: [fpMessage(9)] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual([w.marked, w.added.length], [[['n1', 'why']], 0])
+})
+
+test('a mark the server refuses queues the issue as before', async () => {
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' }, found: [issue('n1')], msgs: [fpMessage()], failMark: true })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual(w.added.map(([i]) => i.name), ['sonar-n1'])
+  assert.ok(w.said.some((l) => l.includes('not marked')))
+})
+
+test('the baseline scan reads no messages', async () => {
+  const w = world({ found: [issue('n1')], msgs: [fpMessage()] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual(w.marked, [])
+})
+
+test('two issues of the rule in the file and none on the named line: nothing is marked', async () => {
+  const two = { ...issue('n2'), line: 20 }
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' }, found: [issue('n1'), two], msgs: [fpMessage(9)] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual([w.marked, w.added.length], [[], 2])
 })

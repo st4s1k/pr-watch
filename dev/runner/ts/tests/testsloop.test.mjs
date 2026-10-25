@@ -89,6 +89,8 @@ function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false
     scan: () => (w.scans++, {}),
     issues: () => [],
     maintainability: () => 0,
+    messages: () => [],
+    markFalse: () => {},
     sonarLine: () => {},
   }
   return w

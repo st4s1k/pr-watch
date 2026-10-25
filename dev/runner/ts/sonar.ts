@@ -17,6 +17,8 @@ export type SonarWorld = Pick<World, 'now' | 'say'> & {
   issues(): Issue[]                                 // the open reliability and security issues
   maintainability(): number                         // the open maintainability count
   add(item: Item, lane: 'bugs' | 'tools'): { ok: boolean; said: string }
+  messages(from: string, to: string): string[]      // the commit messages on main after <from> up to <to>; none when <from> is gone
+  markFalse(key: string, why: string): void         // false positive on the server, <why> as its comment; throws when refused
   sonarLine(text: string): void                     // the Tests heading's words, in tests-job.json
 }
 
@@ -48,6 +50,20 @@ export function sonarItem(i: Issue, tag: string, at: string): Item {
   return { name: 'sonar-' + i.key.replace(/[^A-Za-z0-9]+/g, '-'), title, text }
 }
 
+export type FalsePositive = { rule: string; file: string; line: number; why: string }
+
+// The false positives a build named in its commit message: "Sonar false positive: <rule> <file>:<line>, <why>"
+export const falsePositives = (messages: string[]): FalsePositive[] =>
+  messages.flatMap((m) => [...m.matchAll(/Sonar false positive: (\S+) (\S+):(\d+), ([^\n]+)/g)]
+    .map((x) => ({ rule: x[1]!, file: x[2]!, line: Number(x[3]), why: x[4]!.trim() })))
+
+// The open issue a false positive means: the same rule, file and line; else the one issue of that rule in that file
+// (a later item may have moved the line)
+export function matchOf(fp: FalsePositive, issues: Issue[]): Issue | undefined {
+  const same = issues.filter((i) => i.rule === fp.rule && i.file === fp.file)
+  return same.find((i) => i.line === fp.line) ?? (same.length === 1 ? same[0] : undefined)
+}
+
 // One look after a run on release <tag>. Never throws: a scan that cannot run is a line, not a stop
 export function sonarLook(w: SonarWorld, tag: string): void {
   const head = w.mainCommit()
@@ -77,6 +93,17 @@ export function sonarLook(w: SonarWorld, tag: string): void {
     return
   }
   const keys = [...seen.keys]
+  for (const fp of falsePositives(w.messages(seen.commit, head))) {
+    const i = matchOf(fp, all.filter((x) => !keys.includes(x.key)))
+    if (!i) continue
+    try {
+      w.markFalse(i.key, fp.why)
+      keys.push(i.key)                              // marked: the queue below skips it
+      w.say(`  sonar ${tag}: ${i.key}: false positive, ${fp.why}`)
+    } catch (e) {                                   // refused: queued below as before
+      w.say(`  sonar ${tag}: ${i.key}: not marked, ${String((e as Error).message ?? e).split('\n')[0]}`)
+    }
+  }
   let queued = 0, refused = 0
   for (const i of all.filter((x) => !keys.includes(x.key))) {
     if (queued >= MOST_BUGS || refused >= MOST_BUGS) break   // more is a broken release: the next scan tries the rest

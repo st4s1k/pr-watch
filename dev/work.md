@@ -1442,3 +1442,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   left, model and effort on two lines in one column, the dotted rule, source and workflows. The held note goes on its
   own line under the radio. The wide look is the same. Live when the board reloads (v1.67.1). Sonar: skipped, SonarQube
   not running
+- **A queue's "the week runs out here" and "window resets" lines show only when its runner is on the subscription.** *(S
+  · behaviour)* 1d1963e: A queue whose runner runs on the API credit or in the cloud no longer shows the week or window
+  line, since the subscription does not hold it; its pause lines stay. A runner whose source switch is off counts as the
+  subscription and keeps the lines. The board reloads by itself; board plugin 1.67.2. Sonar: skipped, SonarQube not
+  running

@@ -60,6 +60,7 @@ Next bug: none
 - **test_chatpart.ChatPart.test_attach_text_names_it_and_sends_it_apart_from_the_message fails on v1.255.11.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-attach-text-names-it.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_chatpart.ChatPart.test_an_answer_past_twelve_lines_folds fails on v1.259.0.** Parked by the queue runner on 2026-10-25 15:45: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-an-answer-past-twelv.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_ticketrows.TicketRows.test_a_subtask_with_a_jira_move_asked_shows_it_open_with_move_and_not_now fails on v1.259.0.** Parked by the queue runner on 2026-10-25 16:31: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-ticketrows-ticketrows-test-a-subtask-with-a.item` (into `dev/inbox/tests/` with a position puts it back).
+- **tickets.tests.test_flow.Follow.test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step fails on v1.259.4.** Parked by the queue runner on 2026-10-25 17:14: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/tickets-tests-test-flow-follow-test-an-old-confi` (fdd2735). Its text: `dev/parked/tickets-tests-test-flow-follow-test-an-old-confi.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

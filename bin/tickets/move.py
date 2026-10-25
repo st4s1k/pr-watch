@@ -102,7 +102,7 @@ def to_status(host: Host, site: str, state_dir: str, key: str, status: str, poin
     route = jirapath.shortest(host, site, project, (ticket.get("issuetype") or {}).get("name"), name, offered, status)
     if route:
         return _walk(host, site, state_dir, key, (name, offered), route, (status, why))
-    targets = [(one.get("to") or {}).get("name") for one in offered if (one.get("to") or {}).get("name")]
+    targets = [name for name in ((one.get("to") or {}).get("name") for one in offered) if name]
     offers = OFFERS.format(targets=", ".join(targets), at=name) if targets else OFFERS_NONE.format(at=name)
     return NO_WAY.format(at=name, status=status) + "\n" + offers
 

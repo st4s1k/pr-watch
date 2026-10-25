@@ -103,7 +103,7 @@ def by_merged(row: dict, merged: Callable[[list], dict | None]) -> tuple | None:
     {repo: [keys]}, None when the search failed)."""
     keys = list(dict.fromkeys([(row.get("parent") or {}).get("key"), *(row.get("linked") or [])]))
     keys = [key for key in keys if key]
-    counts = merged(keys) if keys else None
+    counts = (merged(keys) if keys else None) or {}
     repo = most(counts)
     return (repo, MERGED_IN.format(keys=", ".join(counts[repo]), repo=repo)) if repo else None
 
@@ -112,7 +112,7 @@ def by_code(row: dict, holds: Callable[[list], dict | None]) -> tuple | None:
     """The watched repo whose code holds the most names the title and description use (holds(names) gives
     {repo: [names found]}, None when the search failed)."""
     names = list(dict.fromkeys(SHAPES.findall(f"{row.get('title') or ''} {row.get('description') or ''}")))[:NAMES_MAX]
-    counts = holds(names) if names else None
+    counts = (holds(names) if names else None) or {}
     repo = most(counts)
     return (repo, CODE_IN.format(repo=repo, names=", ".join(counts[repo]))) if repo else None
 

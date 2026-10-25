@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of My tickets' list of functions
+- **Fixed** Nothing changes for you, only a test. `test_pyright_finds_no_fault_in_its_modules` failed since v1.259.4
+  because pyright found five type faults in `move.py`, `own.py` and `pick.py`. Each is now typed so pyright is
+  quiet, and the code does the same as before.
+
 ### Fixed a failing test of the ticket command's decided
 - **Fixed** Nothing changes for you, only a test. `test_decided_command` failed since v1.259.4 because it read the
   answer back from the list of questions, which a read question now leaves. It reads `questions.json` instead, and

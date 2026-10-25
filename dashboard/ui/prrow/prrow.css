@@ -16,7 +16,7 @@
   #prs > .band > .card:not(.minecard, .lit, .onround), #prs > .band.quiet > .row:not(.lit) { background: none; box-shadow: none; }
   /* an others' PR: the mark, then two lines; the ⋯ is the only thing at the right */
   .grow { --c: var(--text); display: flex; align-items: flex-start; gap: 9px; }
-  .grow.m-you { --c: var(--amber); } .grow.m-run { --c: var(--blue); } .grow.m-fix { --c: var(--red); }
+  .m-you { --c: var(--amber); } .m-run { --c: var(--blue); } .m-fix { --c: var(--red); }
   .lockbox:is(.slow, .paused) .grow, .onerow:is(.slow, .paused) .grow { --c: var(--amber); }
   .lockbox.stuck .grow, .onerow.stuck .grow { --c: var(--red); }
   .grow > .fcaret { margin: 1px -1px 0 0; color: var(--muted); transition: color .12s; }
@@ -24,13 +24,14 @@
   .grow > .fcaret + .mk { margin-left: -1px; }
   .gmain { flex: 1; min-width: 0; }
   .gl1 { display: flex; align-items: center; gap: 8px; min-height: 20px; }
-  .gl1 .stages { margin-left: auto; flex: none; padding: 2px 12px; font-size: var(--size-small); }   /* Stages at the title line's right end (mockups/others-stages) */
   .fcaret.none::before { content: none; }              /* a row with nothing to open keeps the caret's column, empty */
   .band.lines .onerow .grow { align-items: flex-start; }
   .grow .title { flex: 0 1 auto; min-width: 0; font-size: var(--size-title); font-weight: 600; color: var(--title);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chk { width: 15px; height: 15px; flex: none; } .chk.ok { color: var(--green); } .chk.bad { color: var(--red); }
-  .grow .byline { margin-top: 2px; font-size: var(--size-small); color: var(--muted); overflow-wrap: anywhere; }
+  .grow .byline { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: var(--size-small); color: var(--muted); }
+  .gmeta { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .byline .stages { margin-left: auto; flex: none; padding: 2px 12px; font-size: var(--size-small); }   /* Stages at the byline's right end, under ⋯ (mockups/stages-line-two) */
   .grow .byline .repo { margin: 0; color: inherit; font-weight: 400; }
   .gst { color: var(--c); font-weight: 550; }
   .gst .state { color: color-mix(in srgb, var(--green) 62%, var(--text)); }   /* Quiet: approved green, a draft muted */
@@ -78,7 +79,6 @@
 
   /* the state: a small mark (its shape and colour) and its words in that colour; the facts under them, plain */
   .pstate { --c: var(--muted); min-width: 0; }
-  .pstate.m-you { --c: var(--amber); } .pstate.m-run { --c: var(--blue); } .pstate.m-fix { --c: var(--red); }
   .pstate .why { display: flex; align-items: flex-start; gap: 9px; font-size: var(--size-body); font-weight: 600;
     color: color-mix(in srgb, var(--c) 62%, var(--text)); overflow-wrap: anywhere; }
   .pstate.m-idle .why { color: var(--text); font-weight: 550; }
@@ -91,11 +91,11 @@
   .m-run .mk { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 calc(10px * var(--blur)) var(--c); }
   .pstate > :not(.why) { margin: 3px 0 0 17px; font-size: var(--size-small); color: var(--muted); }
   .pstate .pills { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-  :is(.pstate, .pills) .pill { padding: 0; border-radius: 0; background: none; font-size: var(--size-small); font-weight: 400; color: var(--muted); gap: 6px; }
-  :is(.pstate, .pills) .pill.red { color: color-mix(in srgb, var(--red) 45%, var(--muted)); }
-  :is(.pstate, .pills) .pill.amber { color: color-mix(in srgb, var(--amber) 45%, var(--muted)); }
-  :is(.pstate, .pills) :is(a, button).pill:hover { filter: none; text-decoration: underline; }
-  :is(.pstate, .pills) .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
+  .pills .pill { padding: 0; border-radius: 0; background: none; font-size: var(--size-small); font-weight: 400; color: var(--muted); gap: 6px; }
+  .pills .pill.red { color: color-mix(in srgb, var(--red) 45%, var(--muted)); }
+  .pills .pill.amber { color: color-mix(in srgb, var(--amber) 45%, var(--muted)); }
+  .pills :is(a, button).pill:hover { filter: none; text-decoration: underline; }
+  .pills .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
   .pstate .bgline { gap: 0 6px; font-size: var(--size-small); }
 
   /* a closed row in a band of others' PRs (ui/bandfold/): its two lines, the caret before the mark, the title in the

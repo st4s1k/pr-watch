@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the app's download going over 5 MB
+- **Fixed** The app's download is lighter again. `test_the_bundle_and_its_dmg` failed since v1.257.12 because the DMG was
+  5.8 MB, over the 5 MB limit. The app no longer carries each part's own `tests/` folder, and the DMG is packed tighter.
+
 ## v1.259.8 · 2026-10-25
 
 ### Fixed a failing test of the tickets' read at a check

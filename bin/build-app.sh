@@ -107,7 +107,10 @@ if [ -z "$LINK" ]; then
   mkdir -p "$RES"
   (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- bin dashboard launchd skills presets .claude-plugin \
       plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md install.sh uninstall.sh) |
-    while IFS= read -r -d '' file; do [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"; done |
+    while IFS= read -r -d '' file; do
+      case "/$file" in */tests/*) continue ;; esac     # a plugin's own tests stay in the repo, as tests/ does
+      [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"
+    done |
     tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
   install -m 755 "$WORK/prw" "$RES/bin/prw"
   echo "$VERSION" > "$RES/VERSION"
@@ -159,7 +162,7 @@ mkdir "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/$NAME.app"
 ln -s /Applications "$WORK/dmg/Applications"
 rm -f "$DMG_FILE" "$DMG_FILE.sha256"
-hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO -ov "$DMG_FILE"
+hdiutil create -quiet -volname "$NAME" -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG_FILE"
 if [ -n "$IDENTITY" ]; then
   codesign --force --timestamp --sign "$IDENTITY" "$DMG_FILE"
   notary=()

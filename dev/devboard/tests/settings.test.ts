@@ -11,7 +11,7 @@ import { changed, inEffect, options } from '../hooks/settings.ts'
 import { MODEL_ROWS } from '../hooks/models.ts'
 import { RUNNING, WATCHED } from './fixtures.ts'
 import { place, type Node } from '../hooks/layout.ts'
-import { board, face, findAll, fits, must, opened, pick, said, stubs, TOOLS, type Calls, type Ui } from './kit.tsx'
+import { board, face, findAll, fits, must, opened, pick, runs, said, stubs, TOOLS, type Calls, type Ui } from './kit.tsx'
 
 const FILE = TOOLS + '/state/sessions.json'
 // What a line's dropdowns and button say, as drawn shut ("model: Default · Opus 5.5 ▾", "[ workflows off ]")
@@ -42,7 +42,7 @@ test('each runner has its own box: its name on the top border, plan and build li
   }
   const effort = (part: string) => said(must(b, 'set-runner-' + part + '-line')).indexOf('effort')
   expect(effort('plan')).toBe(effort('build'))                                  // the effort in one column
-  for (const row of ['source', 'workflows']) expect(said(must(b, 'set-runner-' + row + '-line'))).toMatch(new RegExp('^│ ' + row + ' '))   // yellow label, its control after
+  for (const row of ['source', 'workflows']) expect(said(must(b, 'set-runner-' + row + '-line'))).toMatch(new RegExp('^(│ )+' + row + ' '))   // yellow label, its control after
   const left = (key: string) => place(b, 140, key)!.left
   expect(left('set-runner-source-subscription')).toBe(left('set-runner-workflows'))   // the radio and the switch in one column
   expect(() => must(b, 'set-heads')).toThrow()                                  // no column heads
@@ -213,5 +213,23 @@ test('an empty row between the SETTINGS title and the first runner, wide and nar
     const b = board(RUNNING, cols)
     const gap = place(b, cols, 'set-runner-gap')!
     expect([gap.height, place(b, cols, first)!.top]).toEqual([1, gap.top + 1])
+  }
+})
+
+test('the note under the source radio starts with [i]; the box sides are as high as radio and note, the note wrapping inside the box', () => {
+  for (const cols of [78, 120]) {
+    const b = board({ ...RUNNING, api_credit: false }, cols)
+    const note = findAll(must(b, 'set-bugs-source-line'), 'Box').filter((n) => String(n.props?.key).startsWith('set-bugs-source-note'))
+    expect(note.length).toBeGreaterThan(0)
+    expect(said(note[0]!).startsWith('[i] API credit is off')).toBe(true)
+    expect(said(note[0]!)).toMatch(/^\[i\] /)
+    for (const side of ['set-bugs-sourcel', 'set-bugs-sourcer']) {
+      const bars = findAll(must(b, side), 'Text').map(said)
+      expect(bars).toHaveLength(1 + note.length)                               // a │ for the radio row and for each note row
+      expect(new Set(bars)).toEqual(new Set([side.endsWith('l') ? '│ ' : ' │']))
+    }
+    const inner = (cols >= 120 ? 76 : cols - 4) - 10
+    for (const n of note) expect(said(n).length).toBeLessThanOrEqual(inner)
+    expect(runs(note[0]).find(([t]) => t === '[i] ')?.[1]).toBe('permission')
   }
 })

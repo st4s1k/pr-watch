@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the cards' golden file
+
+- **Fixed** Nothing changes for you, only a test. `test_cards_are_the_same_as_before` failed since v1.252.0 because every card now carries `approvedTimes` and `tests/fixtures/cards-golden.json` did not. The golden file now has it.
+
 ### Fixed a failing test of the timers the rule keeps
 
 - **Fixed** Nothing changes for you, only a test. `test_every_timer_is_in_the_rule_s_kept_list` failed since v1.252.0 because the new `CLAIM` timer in `bin/reviews/reviewfacts.py` was not in the rule's kept list. It reads no remote state, so it is now listed in `DECISIONS.md`.

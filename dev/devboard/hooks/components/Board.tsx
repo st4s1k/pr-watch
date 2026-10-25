@@ -13,6 +13,7 @@ import type { Toggle } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
 import { roomOf } from '../dayroom.ts'
+import { Gap } from '../ui/Line.tsx'
 import { Stack } from '../ui/layers.tsx'
 import { GROUPS, headWords } from '../lanegroups.ts'
 import type { LaneDef } from '../lanes.ts'
@@ -87,12 +88,13 @@ function placed(l: LaneDef, p: Parts, width: number) {
 // A lane under its heading, its Done then its Parked last (none while empty); the Tests' heading has the tests job's Start, Pause and Log
 function lanes(p: Parts) {
   const { data: d, width: cols, on } = p
-  return GROUPS.map((g) => {
+  return GROUPS.flatMap((g) => {
     const buttons = g.lane === TESTS_LANE ? testsButtons(d, on.pause, on.startTests, suiteLog(p)) : []
     const done = () => Done({ lane: g.lane, data: d, width: cols, ...list(g.lane.done.list, p), hover: p.view.hovers?.[g.lane.done.list], onSeen: () => on.doneSeen(g.lane.done.lane) })
     const parked = () => Parked({ lane: g.lane, data: d, width: cols, ...list(g.lane.parked.list, p), hover: p.view.hovers?.[g.lane.parked.list] })
     const body = () => [...placed(g.lane, p, cols), done(), parked()].filter((x) => x != null)
-    return <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />
+    return [<Gap key={g.key + '-gap'} />,     // an empty line above each heading (the maintainer, 2026-10-25); the top group has none
+      <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />]
   })
 }
 

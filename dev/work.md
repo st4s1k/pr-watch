@@ -1365,3 +1365,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   down is one queue.log line, never a stop. The Tests heading on the dev board says "SonarQube: 3 new queued, 412
   maintainability" or "skipped, Docker down" (board 1.65.0, reloads by itself); dev/setup.sh sonar links the CLI and
   prints what is left by hand; README has the SonarQube section. Live at the tests job's next start on the new files.
+- **A park writes its WORK.md change on the newest main, after it holds the ship lock, so its push never fails because
+  main moved.** *(S · bug)* 5170cf6: A park now takes the ship lock first, then fetches main and writes its WORK.md
+  change on it, so a long wait for the lock no longer leaves an old main and a refused push. The lock is let go on every
+  way out. Live at the runners' restart.

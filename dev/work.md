@@ -1460,3 +1460,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   its In flight, Queue, Done and Parked cards inside, a blank line between lanes. A folded lane is its box's two border
   lines; a click on the border words folds it as before. Row text is 4 columns narrower inside the box. The board
   reloads by itself (version 1.67.3). Sonar: skipped, SonarQube not running
+- **The Usage card shows the API credit's spending: a thin row of $ bars under the week chart, on its time axis, and one
+  line with this week's $ and the total since the switch went on.** *(M · feature)* 8d0b3cf: The runner now keeps each
+  keyed session's time and cost for 8 days in state/api-credit.json. The Usage card draws, under the week chart in
+  Ghostty, a thin row of blue bars (one per hour, on the chart's own time axis), "$ an hour, tallest $2.10", and "API
+  credit $12.40 this week · $40.10 since on · Billing ↗". On the one-row bar, a CREDIT row under USAGE shows one block a
+  day, then the same words. With the switch off and nothing spent this week: no bars, no lines. Live at the runners'
+  restart (they write the sessions); the board reloads by itself (1.68.0), and shows no bars until a keyed session has
+  run. Sonar: skipped, SonarQube not running

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of when a host counts as reached
+
+- **Fixed** Nothing changes for you, only a test. `test_a_host_is_reached_only_when_no_step_failed_to_reach_it` failed since v1.259.9 because it asked `pr_watchd` for `reached_hosts`, which moved to the `health` module. It now asks `health`.
+
 ## v1.259.10 · 2026-10-25
 
 ### Fixed the Draft to Waits for GitHub arrow in the ticket states picture

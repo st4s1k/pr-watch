@@ -69,12 +69,7 @@ Next bug: An opened My PRs card's body and its folds start at the title column (
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **An opened My PRs card's body and its folds start at the title column (32 px), not 14 px.** *(S · bug)*
-   The maintainer, 2026-10-25, on dev/mockups/band-no-line/band-no-line.png: "now that we removed the line for the top level chevron, I noticed that the second level chevron isn't aligned to the left of the text content, it is slightly to the left, is that so in the real app?", then picked "Queue a bug to align My PRs' opened card body (and its folds) with the title column (32px)". DECISIONS "A band has no line under its chevron", its Then of 2026-10-25.
-   Where: `dashboard/ui/minerow/minerow.css` (`.minecard.open > .top { padding: 4px 8px 6px; }` puts the 18 px chevron at 8 px and the title after the 6 px gap at 32 px, while `.minecard.open > :not(.top, .minerail)` has `margin-left: 14px;`).
-   Fix: Render a mockup first (`dev/mockups/minecard-body-indent/`) showing `.minecard.open > :not(.top, .minerail)` at `margin-left: 32px` (aligned with `.top`'s title column, so `.rfold` "Not ready", `.mosettled` "Settled" and `.freview > details` start under the title as Review bands' `.revbody` and My tickets' `.tcard-body` do), get the maintainer's yes if not already settled, and update `minerow.css`.
-   Confirmed: the maintainer, 2026-10-25.
-   Queued: 2026-10-25 23:07
+Nothing queued.
 
 ## Queue (in order)
 

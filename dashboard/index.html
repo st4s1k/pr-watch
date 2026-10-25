@@ -178,15 +178,13 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .field:not(.jmoves) .ddbox { min-width: 160px; }       /* a choice (ui/dropdown/); Jira moves' lists are as wide as their column */
 .field.bad:not(.repos):not(.rulesf) input, .field.bad textarea, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
 .field.bad:not(.rulesf) input:focus-visible, .repo-row.bad input:focus-visible, .bad textarea:focus-visible, input.bad:focus-visible { outline-color: var(--red); }
-/* Settings: a header (title, search, ✕), the sections on the left, one section at a time on the right, the Save bar
+/* Settings: a header (title, search, X), the sections on the left, one section at a time on the right, the Save bar
    at the bottom; only the section scrolls. A phone: the list of sections, then one section full screen */
 #settings .sheet { max-width: 920px; height: min(calc(100vh - 80px), 860px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .cfghead { display: flex; align-items: center; gap: 12px; padding: 14px var(--pad); border-bottom: 1px solid var(--line); flex: none; }
 .cfghead h2 { margin: 0; flex: 1; }
 .cfghead input[type=search] { width: min(300px, 45vw); padding: 7px 11px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--bg); color: var(--text); font: inherit; }
-.cfgx { border: 0; background: none; box-shadow: none; font-size: var(--size-sheet); line-height: 1; color: var(--muted); padding: 6px 8px; }
-.cfgx:hover { color: var(--text); background: var(--grey-bg); }
 .cfgbody { flex: 1; min-height: 0; display: flex; }
 .cfgnav { flex: 0 0 190px; border-right: 1px solid var(--line); padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .cfgnav button { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; text-align: left; border: 0; background: none;
@@ -293,7 +291,6 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
 .sheet .actions .count { color: var(--muted); font-size: var(--size-small); }
 .sheet .note { color: var(--amber); font-size: var(--size-small); }
-.remove { border: 0; background: none; color: var(--red); font-size: var(--size-heading); }
 .repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 #permField { margin-top: 18px; } #permField .rules, #permField .repo-actions { grid-column: 2; margin-top: 4px; }
 .rules { font: var(--size-small) ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: 10px;
@@ -538,7 +535,7 @@ body.panel.perr .perrview { display: block; }
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
     <div class="cfghead"><h2 id="cfgTitle" tabindex="-1">Settings</h2>
       <input type="search" id="cfgSearch" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
-      <button class="cfgx" id="cfgClose" title="Close Settings" aria-label="Close Settings">✕</button></div>
+      <button class="xmark" id="cfgClose" title="Close Settings" aria-label="Close Settings"></button></div>
     <div class="cfgbody">
       <div class="cfgside" id="cfgSide"><nav class="cfgnav" id="cfgNav" aria-label="Settings sections"></nav>
         <div class="cfgfoot" id="cfgFoot"><button class="linkbtn" id="cfgTour" title="The tour, in chapters. Pick one to start it.">Take the tour</button>
@@ -622,7 +619,7 @@ body.panel.perr .perrview { display: block; }
       <button id="tourBack">Back</button><button class="primary" id="tourNext">Next</button></div>
   </div>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button class="ghost" id="toastAct" hidden></button><button class="ghost" id="toastClose" aria-label="Close">✕</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button class="ghost" id="toastAct" hidden></button><button class="xmark" id="toastClose" aria-label="Close"></button></div>
 
 <script>
 const LOCAL_PAGE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself, not the phone
@@ -3204,7 +3201,7 @@ function repoRow(r, err, evidence) {                    // evidence: a row of th
     <input type="text" data-r="name" placeholder="short" aria-label="short name" value="${esc(r.name || "")}">
     <input type="text" data-r="host" placeholder="default" aria-label="host" value="${esc(r.host || "")}">
     <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
-    <button class="remove" title="Remove this repo" aria-label="Remove this repo">✕</button>
+    <button class="remove xmark" title="Remove this repo" aria-label="Remove this repo"></button>
     ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">`
       : `<input type="text" class="folder" data-r="folder" placeholder="local folder (optional; empty: reviews run in a copy pr-watch keeps)" aria-label="local folder" value="${esc(r.folder || "")}">`}
     ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;

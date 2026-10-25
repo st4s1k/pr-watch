@@ -27,12 +27,12 @@ const chatBox = (() => {
       <span class="cht-fm">${text ? count(row.text) : row.picture ? "picture" : "file"}</span>
       ${row.pasted ? html`<button class="cht-link" onClick=${onKeep}>Keep it in the message</button>` : ""}
       ${text ? html`<button class="cht-link" onClick=${onShow}>${row.shown ? "hide" : "show"}</button>` : ""}
-      <button class="cht-link muted" aria-label=${"Remove " + (row.name || "the text")} onClick=${onDrop}>×</button></div>
+      <button class="xmark" aria-label=${"Remove " + (row.name || "the text")} onClick=${onDrop}></button></div>
       ${row.shown ? html`<pre class="cht-shown">${row.text}</pre>` : ""}`;
   };
   const AddText = ({onAttach, onCancel}) => {              // the "Add a text" panel
     const [name, setName] = useState(""), [text, setText] = useState("");
-    return html`<div class="cht-add"><div class="cht-addh"><b>Add a text</b><button class="cht-link muted" aria-label="Cancel" onClick=${onCancel}>×</button></div>
+    return html`<div class="cht-add"><div class="cht-addh"><b>Add a text</b><button class="xmark" aria-label="Cancel" onClick=${onCancel}></button></div>
       <label class="cht-addr">Name <input value=${name} onInput=${e => setName(e.currentTarget.value)} placeholder="optional"/></label>
       <textarea aria-label="The text" placeholder="Paste or write the text" value=${text} onInput=${e => setText(e.currentTarget.value)}></textarea>
       <div class="cht-addf"><span>${count(text)} · the session reads it whole</span><span class="g"></span>
@@ -87,7 +87,7 @@ const chatBox = (() => {
       ${rows.length ? html`<div class="cht-rows">${rows.map((row, i) => html`<${Row} row=${row} onKeep=${() => keepIn(row, i)}
         onShow=${() => setRows(rows.map((r, j) => j === i ? {...r, shown: !r.shown} : r))} onDrop=${() => setRows(rows.filter((_, j) => j !== i))}/>`)}</div>` : ""}
       ${quote ? html`<div class="cht-quote"><b>${quote.head}</b><span>${quote.words}</span>
-        <button class="cht-link muted cht-x" aria-label="Remove the quote" onClick=${onUnquote}>×</button></div>` : ""}
+        <button class="xmark cht-x" aria-label="Remove the quote" onClick=${onUnquote}></button></div>` : ""}
       <textarea ref=${area} aria-label="Message" placeholder=${off || "Message"} disabled=${!!off} maxlength="20000" onPaste=${pasted}
         onInput=${event => { grow(event.currentTarget); keep(chatId, event.currentTarget.value); setHas(!!event.currentTarget.value.trim()); }}
         onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send().catch(() => {}); } }}></textarea>

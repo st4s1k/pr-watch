@@ -27,11 +27,11 @@
   .minecard > .minerail { padding: 4px var(--pad) 14px; }
   .minerail .bigstep { margin: 6px 0 14px; }
 
-  /* opened: the row, whose move (ui/minemove/), where it stands (ui/minestrip/), its parts, the buttons last, 14 px in
-     from the surface's sides */
+  /* opened: the row, whose move (ui/minemove/), where it stands (ui/minestrip/), its parts, the buttons last, 32 px in
+     at the title column */
   .minecard.open > .top { padding: 4px 8px 6px; }   /* the caret and title where the closed row has them: 10 + 8 = --pad in, 5 + 2 + 4 = 11 down */
-  .minecard.open > .minerail { padding-left: 14px; padding-right: 14px; }
-  .minecard.open > :not(.top, .minerail) { margin-left: 14px; margin-right: 14px; }
+  .minecard.open > .minerail { padding-left: 32px; padding-right: 14px; }
+  .minecard.open > :not(.top, .minerail) { margin-left: 32px; margin-right: 14px; }
   .minecard.open > .cardbar { margin-top: 12px; }
   /* every fold blue words after the one caret (ui/caret/), nothing grey to click: a finding's, the criteria, the
      fixed ones, the steps */

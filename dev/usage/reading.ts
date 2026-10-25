@@ -129,7 +129,8 @@ export function fromAnchor(w: UsageWorld, rows: Row[], cal: unknown, now: number
   const after = sum(rows, (r) => r.at >= at)
   const window = windowReset && now < windowReset.us ? (a.window as number) + after / (key(cal, 'window_per_pct') as number) : null
   const week = withTenths(a, rows, at, key(cal, 'week_per_pct'))   // the reading's tenths, then what came after it
-  return { week: week + after / (key(cal, 'week_per_pct') as number), weekReset, window, windowReset, since: at }
+  const more = week >= 100 ? 0 : after / (key(cal, 'week_per_pct') as number)   // at the limit: the API credit, not the week
+  return { week: week + more, weekReset, window, windowReset, since: at }
 }
 
 // [week reset, window start, window reset] now, from the reset times /usage gave: the week moves on in whole weeks; a

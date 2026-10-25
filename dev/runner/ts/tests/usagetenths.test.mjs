@@ -73,6 +73,7 @@ test('no rise seen, a rise to another percent, or no calibration keep the whole 
   c.reading(37, c.now + 3 * DAY, { rose: { ...rose, to: 36 } })
   assert.equal(await last(c), 37.0)                                       // it went up to 36, not to this 37
   assert.equal(finer(37.0, null, 400, 1000), 37.0)
+  assert.equal(finer(100, { to: 100 }, 900, 1000), 100)                   // at the limit: use since is on the API credit
   assert.equal(finer(37.5, { to: 37 }, 400, 1000), 37.5)                  // a % that is not whole: as it is
 })
 

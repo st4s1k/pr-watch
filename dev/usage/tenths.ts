@@ -30,9 +30,10 @@ export function risen(was: unknown, week: unknown, before: number, seen: number,
 
 // The live `week` with tenths: the whole % plus `units` (what this Mac used since it went up to it, rose's "at") over
 // `perPct` (the calibration's units per % of the week), to one decimal, at most x.9. As it is when it is not whole,
-// with no rise to this whole % seen, or no calibration
+// with no rise to this whole % seen, or no calibration; and at the limit (100 %): everything after it runs on the API
+// credit, which never counts toward the week, so it stays 100
 export function finer(week: number, rose: unknown, units: number, perPct: unknown): number {
   const whole = Math.floor(week)
-  if (week !== whole || !truthy(rose) || !isDict(rose) || rose.to !== whole || !truthy(perPct)) return week
+  if (week >= 100 || week !== whole || !truthy(rose) || !isDict(rose) || rose.to !== whole || !truthy(perPct)) return week
   return round(pyMin(week + units / (perPct as number), whole + TOP), 1)
 }

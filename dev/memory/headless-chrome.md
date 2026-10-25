@@ -1,8 +1,11 @@
 ---
 name: headless-chrome
-description: All headless page/test/mockup runs use Chrome for Testing's headless shell (~/.cache/chrome-headless-shell/current), never the branded Google Chrome
+description: "All headless page/test/mockup runs use Chrome for Testing's headless shell (~/.cache/chrome-headless-shell/current), never the branded Google Chrome"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 30343a3a-2c4b-4550-84b9-e337dc8868d2
+  modified: 2026-10-25T00:48:27.101Z
 ---
 
 Since 2026-10-07, every automated Chrome run (the runners, the tests job, release pictures, pictures/mock.py,
@@ -21,5 +24,9 @@ by hand; Current -> 156, the wake job exits 0.
 **How to apply:** any new script that starts Chrome headless uses $CHROME or the wrapper, never
 /Applications/Google Chrome.app. If the popup returns, check `ls ~/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app/Contents/MacOS`
 (empty = broken copy) before anything else.
+
+2026-10-25: a Sonnet bug agent wrote its own wk.swift (a visible WKWebView "Test PR Watch" window) to test
+keyboard input; it popped over the maintainer's screen again and again. Every agent brief that drives a page says:
+headless Chrome only, real input through CDP, never a visible window or app.
 
 Recorded in DECISIONS.md (2026-10-22).

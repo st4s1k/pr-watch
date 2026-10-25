@@ -27,7 +27,7 @@
 - [Tools queue](tools-queue.md) — the tools' own queue work.md, built by the tools runner (from 2026-10-07; by hand before)
 - [Workflows trial](workflows-trial.md) — ended 2026-10-07: off for the runner (twice the cost, not faster); on again only if asked
 - [writing-std on ship](writing-std-on-ship.md) — when writing-std ships, point write-ticket, ticket-briefing, ticket-workflow, sprint-refinement at it; simple-message pointer goes on the maintainer's word
-- [Headless Chrome](headless-chrome.md) — automation uses Chrome for Testing headless shell via $CHROME; the branded Chrome broke its updater (popups)
+- [Headless Chrome](headless-chrome.md) — automation uses Chrome for Testing headless shell via $CHROME; never a visible window (an agent's wk.swift popped up 2026-10-25)
 - [create-mod check line](create-mod-check-line.md) — "ALL CHECKS PASSED" in create-mod check.sh is shared with ticket board; change create-mod + devboard first, then tell ticket-board
 - [Maintainer out of the loop](maintainer-out-of-loop.md) — the intent lives in dev/runner/charter.md (every runner session reads it); follow it, change it there
 - [Comments rule on ship](comments-rule-on-ship.md) — when the one-commit/comments item ships, drop ticket-workflow's "reply and resolve anyway" exception

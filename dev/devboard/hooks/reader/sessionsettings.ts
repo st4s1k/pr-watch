@@ -1,9 +1,9 @@
 // The runners' session settings as the board set them (state/sessions.json; the runner's settings tool,
-// runner/ts/settingsline.ts, reads them here too as each session starts): each lane's plan and build line (model and effort), workflows and cloud, each part checked; what is not
+// runner/ts/settingsline.ts, reads them here too as each session starts): each lane's plan and build line (model and effort), workflows and source, each part checked; what is not
 // right is its stage's default. A lane from before the split (one model and effort for all) reads as a plan on Opus
 // and a build on its model (Sonnet for "default"), both by size.
-import type { SessionSetting, Settings, RunStage, StageSetting } from '../model.ts'
-import { DEFAULT_STAGE, EFFORTS, LANES } from '../settings.ts'
+import type { SessionSetting, Settings, RunStage, Source, StageSetting } from '../model.ts'
+import { DEFAULT_STAGE, EFFORTS, LANES, SOURCES } from '../settings.ts'
 import { asRecord, readJson, type Io } from './io.ts'
 
 const MODEL = /^[A-Za-z0-9._[\]-]{1,40}$/            // a /config name: no space, nothing a shell would read
@@ -14,15 +14,20 @@ function stage(got: unknown, name: RunStage): StageSetting {
     effort: typeof one.effort === 'string' && EFFORTS.includes(one.effort) ? one.effort : DEFAULT_STAGE[name].effort }
 }
 
+// A lane's source: its own when it is one of the three; from before the sources, cloud true is the cloud and anything
+// else the API credit (the one source the runners had)
+const sourceOf = (got: Record<string, unknown>): Source =>
+  SOURCES.includes(got.source as Source) ? got.source as Source : got.cloud === true ? 'cloud' : 'api'
+
 function lane(settings: unknown, name: string): SessionSetting {
   const got = asRecord(asRecord(settings)[name])
   if (!('plan' in got) && !('build' in got) && ('model' in got || 'effort' in got)) {
     const model = got.model
     return { plan: DEFAULT_STAGE.plan, build: stage({ model: model === 'default' ? undefined : model, effort: 'by-size' }, 'build'),
-      workflows: got.workflows === true, cloud: got.cloud === true }
+      workflows: got.workflows === true, source: sourceOf(got) }
   }
   return { plan: stage(got.plan, 'plan'), build: stage(got.build, 'build'), workflows: got.workflows === true,
-    cloud: got.cloud === true }
+    source: sourceOf(got) }
 }
 
 // The four lanes of state/sessions.json as read (undefined: none, or no JSON); the runner's settings tool reads the same

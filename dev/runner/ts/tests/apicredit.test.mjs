@@ -15,7 +15,7 @@ test('on writes the flag and the record, off takes the flag away and keeps the d
   const s = tempDir(it, 'credit')
   setSwitch(s, true, new Date('2026-10-24T17:00:00Z'))
   assert.ok(existsSync(join(s, 'api-key.on')))
-  assert.deepEqual(readCredit(s), { since: '2026-10-24T17:00:00.000Z', limit: 200, ends: '2026-11-25', spent: 0 })
+  assert.deepEqual(readCredit(s), { since: '2026-10-24T17:00:00.000Z', spent: 0 })
   spend(s, 1.5)
   setSwitch(s, false)
   assert.equal(existsSync(join(s, 'api-key.on')), false)
@@ -29,13 +29,17 @@ test('three keyed sessions of $0.10 each: $0.30 spent; nothing counted while the
   setSwitch(s, true)
   for (let i = 0; i < 3; i++) spend(s, 0.1)
   assert.equal(readCredit(s).spent, 0.3)
+  assert.ok(!('limit' in readCredit(s)) && !('ends' in readCredit(s)))
 })
 
-test('the limit and the date edited in the file stay when the switch goes on again', (it) => {
+test('the record keeps no limit and no end date', (it) => {
   const s = tempDir(it, 'credit')
   writeFileSync(join(s, 'api-credit.json'), JSON.stringify({ limit: 50, ends: '2026-12-01', spent: 4 }))
   setSwitch(s, true)
-  assert.deepEqual([readCredit(s).limit, readCredit(s).ends, readCredit(s).spent], [50, '2026-12-01', 4])
+  assert.deepEqual([readCredit(s).limit, readCredit(s).ends, readCredit(s).spent], [undefined, undefined, 4])
+  setSwitch(s, true)
+  spend(s, 0.1)
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(s, 'api-credit.json'), 'utf8'))).sort(), ['since', 'spent'])
 })
 
 test('the fallback takes the flag off and the record says when', (it) => {

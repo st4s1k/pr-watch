@@ -86,6 +86,14 @@ async function apiCredit($: EngineInterface) {
   show($, board.data && { ...board.data, api_credit: on })
 }
 
+// Its cloud switch, the same: run-queue.sh cloud on|off
+async function cloudMaster($: EngineInterface) {
+  const on = !board.data?.cloud_on
+  const failed = await runQueue($, ['cloud', on ? 'on' : 'off'])
+  if (failed) return $.ui.toast('Could not switch cloud: ' + failed)
+  show($, board.data && { ...board.data, cloud_on: on })
+}
+
 async function start($: EngineInterface) {
   const failed = await runQueue($, ['start'])
   if (failed) return $.ui.toast('Could not start: ' + failed)
@@ -116,6 +124,11 @@ export function registerSwitches(on: On) {
   on('ui.press', { plugin: 'devboard', element: 'api-credit' }, async ($, e, next) => {
     const done = await next(e)
     if (e.requestId === PANE) await apiCredit($)
+    return done
+  })
+  on('ui.press', { plugin: 'devboard', element: 'cloud-master' }, async ($, e, next) => {
+    const done = await next(e)
+    if (e.requestId === PANE) await cloudMaster($)
     return done
   })
   on('ui.press', { plugin: 'devboard', element: 'start' }, async ($, e, next) => {

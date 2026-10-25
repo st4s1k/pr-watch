@@ -213,7 +213,7 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 }
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
-const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, startTests: () => {}, credit: () => {}, toggle: () => {}, dismiss: () => {}, doneSeen: () => {}, clearError: () => {},
+const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, startTests: () => {}, credit: () => {}, cloud: () => {}, toggle: () => {}, dismiss: () => {}, doneSeen: () => {}, clearError: () => {},
   end: () => {}, session: () => {}, sessions: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, gateMode: () => {}, suiteLog: () => {}, setting: () => {} }
 
 // What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Tools lane (folded at first), the log and each Watch card

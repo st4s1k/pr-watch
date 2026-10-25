@@ -33,11 +33,13 @@ function world(it) {
   return { home, t, origin, repo, wt, w: cloudWorld({ t, lane: 'tools' }, repo, wt) }
 }
 
-test('the cloud setting: off unless the board set it on for this lane', (it) => {
+test('the cloud setting: on only while this lane picked the cloud and the cloud master switch is on', (it) => {
   const { t, w } = world(it)
   assert.equal(w.cloudOn(), false)
   mkdirSync(join(t, 'state'), { recursive: true })
-  writeFileSync(join(t, 'state', 'sessions.json'), JSON.stringify({ tools: { cloud: true }, bugs: { cloud: false } }))
+  writeFileSync(join(t, 'state', 'sessions.json'), JSON.stringify({ tools: { source: 'cloud' }, bugs: { source: 'api' } }))
+  assert.equal(w.cloudOn(), false)                             // the master switch is off
+  writeFileSync(join(t, 'state', 'cloud.on'), 'x')
   assert.equal(w.cloudOn(), true)
   assert.equal(w.cloudNote(), 'CLOUD {BRANCH}\n')
 })

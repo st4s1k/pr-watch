@@ -38,7 +38,7 @@ const SAYS: Record<string, [string, RegExp | null]> = {
   'watch-card-testfix': ['WATCH · TESTS RUNNER', /session|no Claude/],
   done: ['DONE', /today/], queueDone: ['DONE', /3 since you last marked/], bugsDone: ['DONE', /3 today/], testfixDone: ['DONE', /\S/],
   queueParked: ['PARKED', /6/], bugsParked: ['PARKED', /6/], testfixParked: ['PARKED', /6/], toolsParked: ['PARKED', /6/],
-  runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null],
+  runners: ['RUNNERS', null], now: ['NOW', null], settings: ['SETTINGS', null],
   usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],
   log: ['RUNNER LOG', /\S/],

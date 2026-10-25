@@ -48,12 +48,12 @@ function Narrow({ lane, d, width, onSet }: { lane: Lane; d: BoardData; width: nu
   </Box>
 }
 
-// A runner's box, wide, one empty line between the boxes
-function Wide({ lane, d, width, onSet, first }: { lane: Lane; d: BoardData; width: number; onSet: OnSet; first: boolean }) {
+// A runner's box, wide, an empty line above each (the maintainer, 2026-10-25: below the SETTINGS title too)
+function Wide({ lane, d, width, onSet }: { lane: Lane; d: BoardData; width: number; onSet: OnSet }) {
   const { Box } = drawing().el
   const id = 'set-' + (lane || 'runner') + '-'
   return <Box key={id + 'block'} flexDirection="column" width={width}>
-    {first ? null : <Gap key={id + 'gap'} />}
+    <Gap key={id + 'gap'} />
     <SettingsBox lane={lane} d={d} id={id} name={NAME[lane][0]} runs={NAME[lane][1]} onSet={onSet} />
   </Box>
 }
@@ -63,7 +63,7 @@ function Wide({ lane, d, width, onSet, first }: { lane: Lane; d: BoardData; widt
 export function SessionSettings({ data: d, width, onSet, onCredit }: SessionSettingsProps) {
   const iw = inside(width)
   return <EdgeCard key="settings" width={width} title="settings">
-    {LANES.map((lane, i) => (iw >= BOX ? <Wide lane={lane} d={d} width={iw} onSet={onSet} first={i === 0} /> : <Narrow lane={lane} d={d} width={iw} onSet={onSet} />))}
+    {LANES.map((lane) => (iw >= BOX ? <Wide lane={lane} d={d} width={iw} onSet={onSet} /> : <Narrow lane={lane} d={d} width={iw} onSet={onSet} />))}
     <Gap key="api-credit-gap" />
     <ApiCreditLine data={d} width={iw} onPress={onCredit} />
   </EdgeCard>

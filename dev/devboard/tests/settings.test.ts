@@ -10,7 +10,7 @@ import { DEFAULT } from '../hooks/settings.ts'
 import { changed, options } from '../hooks/settings.ts'
 import { MODEL_ROWS } from '../hooks/models.ts'
 import { RUNNING, WATCHED } from './fixtures.ts'
-import type { Node } from '../hooks/layout.ts'
+import { place, type Node } from '../hooks/layout.ts'
 import { board, face, findAll, fits, must, opened, pick, said, stubs, TOOLS, type Calls, type Ui } from './kit.tsx'
 
 const FILE = TOOLS + '/state/sessions.json'
@@ -160,4 +160,13 @@ test('Watch names the stage: a plan session, a build session, a retry after the 
 test('Watch says what the running session runs on', () => {
   const how = { ...WATCHED, sessions: { ...WATCHED.sessions!, runner: [{ ...WATCHED.sessions!.runner[0]!, how: 'opus · xhigh · workflows on' }] } }
   expect(said(must(board(how, 140, { watch: true }), 'w--about'))).toBe('build session · opus · xhigh · workflows on · 12 min · 1.40 M units')
+})
+
+test('an empty row between the SETTINGS title and the first runner, wide and narrow', () => {
+  // the maintainer, 2026-10-25: "some space above Queue runner or below Settings title, same thing"
+  for (const [cols, first] of [[140, 'set-runner-top'], [80, 'set-runner-words']] as const) {
+    const b = board(RUNNING, cols)
+    const gap = place(b, cols, 'set-runner-gap')!
+    expect([gap.height, place(b, cols, first)!.top]).toEqual([1, gap.top + 1])
+  }
 })

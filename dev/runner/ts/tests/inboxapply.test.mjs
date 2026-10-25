@@ -1,8 +1,8 @@
 // inbox-apply (runner/ts/tools/inbox-apply.mjs) on a made-up WORK.md and inbox in a temp repo: an item's "- " dropped
 // and its Queued line written once; a removal and an item from the same moment go both or neither (2026-10-07); a
 // removal not found holds its item; a file that breaks the apply fails alone; a file applied stays in the inbox, one
-// refused goes to done/ at once; the strings check's words put out of an item (2026-10-19); a dropped item archived
-// first (2026-10-23). Run:
+// refused goes to done/ at once; the strings check's words put out of an item (2026-10-19); a dropped item parked as cut
+// (2026-10-24). Run:
 //   node --test runner/ts/tests/inboxapply.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -144,18 +144,23 @@ test("a team repo in an inbox item lands as team-repo, said; one with nothing to
   assert.ok(plain.text().includes('Seen on #115.'))
 })
 
-test('a dropped item is archived first: its text, the time and why, in its lane; a held one stays queued, unarchived', (it) => {
+test('a removal with a why parks its item as cut; one with none beside an item of its moment is a rewrite and leaves; a held one stays queued', (it) => {
   const k = inbox(it)
   k.put('remove-bug.txt', 'A small bug\nWhy: fixed by hand in abc1234\n', 7200)
   k.put('remove-ask.txt', 'A question\n', 5000)
+  k.put('remove-polish.txt', 'A polish\n', 3000)      // its rewrite, an item of its moment
+  k.put('01-polish.item', '**A polish.** *(S · polish)* New text.\n', 3000)
   k.put('remove-held.txt', 'A feature\n')           // held: the item of its moment is refused
   k.put('01-bad.item', '1. **Bad.** *(S · bug)* x\n')
   k.apply()
-  const archived = (lane, name) => readFileSync(join(k.d, 'queue', 'archive', lane, name), 'utf8')
-  assert.match(archived('bugs', 'a-small-bug.item'),
-    /^\*\*A small bug\.\*\* \*\(S · bug\)\* Text\.\nDropped: \d{4}-\d\d-\d\d \d\d:\d\d · fixed by hand in abc1234\n$/)
-  assert.match(archived('app', 'a-question.item'),
-    /^\*\*A question\.\*\* Should it\?\nMore words\.\nDropped: [\d -:]+ · removed through the inbox \(remove-ask\.txt\)\n$/)
-  assert.ok(!existsSync(join(k.d, 'queue', 'archive', 'app', 'a-feature.item')))
+  const parked = (lane, name) => readFileSync(join(k.d, 'queue', 'parked', lane, name), 'utf8')
+  assert.match(parked('bugs', 'a-small-bug.item'),
+    /^\*\*A small bug\.\*\* \*\(S · bug\)\* Text\.\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · cut: fixed by hand in abc1234\n$/)
+  assert.match(parked('app', 'a-question.item'),
+    /^\*\*A question\.\*\* Should it\?\nMore words\.\nParked: [\d -:]+ · cut: removed through the inbox \(remove-ask\.txt\)\n$/)
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-polish.item')))   // a rewrite leaves no copy
+  assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /app: A polish\. left the queue: queued in the same commit/)
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-feature.item')))
+  assert.ok(!existsSync(join(k.d, 'queue', 'archive')))
   assert.ok(k.text().includes('**A feature.**') && !k.text().includes('**A small bug.**'))
 })

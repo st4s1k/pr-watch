@@ -2,8 +2,9 @@
 // pinned first, the 3-day jump, then S S S M M L from the lane's saved turn), the file it cannot read, the files added since
 // the last look. Run: node --test runner/ts/tests/queuedir.test.mjs
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { added, firstOf, titleOf, unreadable } from '../queuedir.ts'
+import { added, cutWhy, firstOf, isReplaced, titleOf, unreadable } from '../queuedir.ts'
 
 const NOW = new Date(2026, 9, 22, 12, 0)
 const stamp = (hoursAgo) => {
@@ -56,4 +57,32 @@ test('the title is as written: its full stop and marks kept, a numbered or bulle
   assert.equal(titleOf('- **Bulleted.** *(S · bug)* x'), 'Bulleted.')
   assert.equal(titleOf('1. **Numbered.** *(S · bug)* x'), 'Numbered.')
   assert.equal(titleOf('**No end *(S · bug)* x'), '')
+})
+
+// The whys of the 2026-10-24 list, by its sections: the indented line under each item
+const whys = (section) => {
+  const lines = readFileSync(new URL('../../../notes/cut-items-2026-10-24.md', import.meta.url), 'utf8').split('\n')
+  let now = ''
+  const out = []
+  for (const l of lines) {
+    if (l.startsWith('### ')) now = l.slice(4)
+    else if (now.startsWith(section) && /^ {2}\S/.test(l)) out.push(l.trim())
+  }
+  return out
+}
+
+test('isReplaced sorts the 2026-10-24 list as counted: 54 cut, 74 replaced or merged', () => {
+  const cut = whys('Cut')
+  const replaced = whys('Replaced')
+  assert.equal(cut.length, 54)
+  assert.equal(replaced.length, 74)
+  assert.deepEqual(cut.filter(isReplaced), [])
+  assert.deepEqual(replaced.filter((w) => !isReplaced(w)), [])
+  assert.ok(isReplaced('unparked by you'))
+  assert.ok(!isReplaced('board polish, not delivery'))
+})
+
+test('cutWhy puts "cut: " before a why, once', () => {
+  assert.equal(cutWhy('board polish'), 'cut: board polish')
+  assert.equal(cutWhy('cut: board polish'), 'cut: board polish')
 })

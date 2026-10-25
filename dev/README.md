@@ -77,8 +77,9 @@ Layout:
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `queue/`: the queue's item files, one file per item, `queue/<lane>/<name>.item` (finished ones in `queue/done/<lane>/`;
-  dropped or merged-away ones, every lane's, WORK.md's too, in `queue/archive/<lane>/` with "Dropped: <time> · <why>":
-  never deleted outright, the maintainer, 2026-10-23; back by moving the file without that line to its lane or inbox):
+  parked and cut ones, every lane's, in `queue/parked/<lane>/` with "Parked: <time> · <why>", a cut one's why starting
+  "cut: " (the maintainer, 2026-10-24: "I wanna see what we cut"; the board lists them in the lane's Parked, back with
+  Unpark); a merged or replaced one leaves outright, one `queue.log` line, and git on `queue` keeps its text):
   the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow.
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side: `run-queue.sh
   side-by-side`, `side-by-side.mjs` and `sidebyside.ts`), `chrome.py`, the headless Chrome of mock (side-by-side's:
@@ -642,7 +643,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   shared with `queue-add`): a home path as ~, a team repo as "team-repo"; the commit hook would refuse the whole
   queue change for one.
 - `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
-  the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
+  the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs). With a "Why:" line the item is parked as cut; with none,
+  beside an item of its moment, it is the old version of that item (a remove+add) and leaves, no copy kept.
 - The runner applies the inbox with `run-queue.sh inbox-apply` (`runner/ts/tools/inbox-apply.mjs`; 2026-10-07: an item failed while the removal beside it
   went through, and the queue lost an item): a file applied moves to `inbox/done/` once its change is on main; one
   that is not moves there at once as `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item:
@@ -671,8 +673,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   held lock keeps the wants for the holder or the next pass, and so does a session cut by the usage limit or the network. A removal or a reorder adds nothing, and a groom's own
   drops start no groom. The session reads the new items first and checks every item against DECISIONS.md and the
   newest decisions (the tools': README.md and specs/), and each new item against the others. It drops only what it
-  proves shipped or duplicated (`groom drop`: through each runner's inbox; the tools': its file to `archive/tools/` on the `queue`
-  branch; either way archived with the why), and
+  proves shipped or duplicated (`groom drop`: through each runner's inbox; the tools': its file to `parked/tools/` on the `queue`
+  branch; either way parked as cut with the why, and a fold ("folded into …") leaves outright), and
   asks you about the rest, a decision against it, two items to merge, or an item whose code a queued spec's later step
   rewrites anyway, never dropped (`groom ask`). It also carries out three rules itself (2026-10-20, the
   maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with a removal file

@@ -51,7 +51,7 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] })
   const saved = { ...G.at }
   it.after(() => Object.assign(G.at, saved))
   const commits = []
-  const archived = []
+  const cuts = []
   const tools = join(d, 'queue', 'tools')
   Object.assign(G.at, {
     turns: join(d, 'state', 'queue-turns.json'), record: join(d, 'state', 'groom.json'),
@@ -61,8 +61,8 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] })
       find: (lane, start) => readdirSync(tools).map((n) => n.slice(0, -5))
         .find((n) => readFileSync(join(tools, n + '.item'), 'utf8').startsWith('**' + start)) ?? null,
       titleIn: (lane, name) => /^\*\*(.*?)\*\*/.exec(readFileSync(join(tools, name + '.item'), 'utf8'))[1],
-      drop: (lane, name, why) => {                  // archived (queuedir.mjs), never deleted outright
-        archived.push([name, why])
+      drop: (lane, name, why) => {                  // parked as cut (queuedir.mjs)
+        cuts.push([name, why])
         rmSync(join(tools, name + '.item'))
       },
       save: (message) => commits.push(message),
@@ -76,7 +76,7 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] })
     return path
   }
   const saved2 = () => JSON.parse(readFileSync(G.at.turns, 'utf8'))
-  return { d, tools, commits, archived, file, turns: saved2, record: () => JSON.parse(readFileSync(G.at.record, 'utf8')) }
+  return { d, tools, commits, cuts, file, turns: saved2, record: () => JSON.parse(readFileSync(G.at.record, 'utf8')) }
 }
 
 // <fn>() with what it prints and warns kept: { value, out, err }
@@ -248,7 +248,7 @@ test("the tools' work.md and a queue folder have their own turn; a folder's file
   assert.equal(h.turns().tools, 3)
 })
 
-test("the groom's drops: through the runners' inboxes, a tools item's file archived; asks kept; begin keeps the other scope", (it) => {
+test("the groom's drops: through the runners' inboxes, a tools item's file cut; asks kept; begin keeps the other scope", (it) => {
   const h = home(it)
   h.file('queue/tools/shipped-one.item', '**Shipped one.** *(S · polish)* x\n')
   h.file('queue/tools/kept-one.item', '**Kept one.** *(M · feature)* x\n')
@@ -258,7 +258,7 @@ test("the groom's drops: through the runners' inboxes, a tools item's file archi
   assert.deepEqual([dropped.value, dropped.out], [true, ['dropped from tools: Shipped one.']])
   assert.deepEqual(readdirSync(h.tools), ['kept-one.item'])
   assert.deepEqual(h.commits, ['dropped: Shipped one.'])
-  assert.deepEqual(h.archived, [['shipped-one', 'in abc1234']])
+  assert.deepEqual(h.cuts, [['shipped-one', 'in abc1234']])
   assert.deepEqual(h.record().dropped, [{ list: 'tools', title: 'Shipped one', why: 'in abc1234' }])
   assert.equal(captured(() => G.drop('tools', 'Shipped', 'again')).value, false)   // gone: nothing to drop
   G.main(['ask', 'tools', 'Kept', 'maybe in abc1234'])
@@ -283,7 +283,7 @@ test("PR Watch's items leave through the inboxes; two titles alike for 40 letter
   assert.equal(G.find('bugs', 'Not there', text), null)
   drop('waiting', 'Another', 'answered')
   assert.equal(readFileSync(join(G.at.inbox.waiting, 'remove-groom-another-question.txt'), 'utf8'),
-    'Another question\nWhy: answered\n')            // the why goes into the archive with the item
+    'Another question\nWhy: answered\n')            // the why goes into its Parked line
   drop('bugs', a, 'fixed')
   drop('bugs', b, 'fixed')
   drop('bugs', a, 'fixed again')                    // the same title again: no third file

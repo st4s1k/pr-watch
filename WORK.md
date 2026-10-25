@@ -37,9 +37,7 @@ Next bug: none
 
 - Questions for others: a question leaves the list once the session read its answer, or stays until its ticket is Done?
 - New ticket on a phone: a full-height sheet with a × (picture dev/mockups/new-ticket-phone/phone-sheet.png). Yes?
-- **test_harness fails on v1.236.1: 3 tests.** Parked by the queue runner on 2026-10-24 23:37: test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-harness-fails-on-v1-236-1-3-tests` (4b5132d). Its text: `dev/parked/test-harness-fails-on-v1-236-1-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.** Parked by the queue runner on 2026-10-24 23:37: test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-implementready-opensready-test-the-skill-cr` (fd6af22). Its text: `dev/parked/test-implementready-opensready-test-the-skill-cr.item` (into `dev/inbox/tests/` with a position puts it back).
-- **test_kit fails on v1.236.1: 2 tests.** Parked by the queue runner on 2026-10-24 23:37: test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-kit-fails-on-v1-236-1-2-tests` (79783ce). Its text: `dev/parked/test-kit-fails-on-v1-236-1-2-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_mytickets fails on v1.244.0: 4 tests.** Parked by the queue runner on 2026-10-25 01:44: a page test: page tests are parked as a whole until the app is in maintenance (DECISIONS, 2026-10-23); nothing was built. Its text: `dev/parked/test-mytickets-fails-on-v1-244-0-4-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
@@ -58,21 +56,38 @@ the same rule (runner/groom.py).
 
 
 
-1. **Every look comes from one source: corners and tints are tokens by role, one shared style gives every list row its hover, picked, lit and opened look, buttons have one small size, and a test refuses anything else.** *(M · behaviour)*
+1. **Corners, tints and row states come from one source: tokens by role, one shared style gives every list row its hover, picked, lit and opened look, and a test refuses anything else.** *(M · behaviour)*
    The maintainer, 2026-10-25, after a night of mismatches (the lit row square in one list, round in another; a subtask's hover box unlike its opened box; Move and Not now with different corners; each list's own hover insets): "how can we achieve consistency robustly with a shared source of truth?"; picked "Queue it". DECISIONS "Sizes, colours and spacing come only from shared tokens", Then 2026-10-25.
    Needs first: the queued "Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else." (it sets --radius-l/m/s).
-   Where: dashboard/ui/tokens.css; a new ui/rowstate/ (css, and js only if a state needs it); today's per-list rules: ui/rowhover/, ui/cardfocus/, ui/prrow/prrow.css, ui/minerow/, ui/ticketsubs/, ui/mytickets/, ui/queuerow/, ui/ticketside/ (.chosen); the button rules in dashboard/common.css and each part's `button.small` padding (mytickets.css, statemap.css, ticketsubs.css…); tests/test_architecture.py (it already refuses raw font sizes and text colours).
+   Where: dashboard/ui/tokens.css; a new ui/rowstate/ (css, and js only if a state needs it); today's per-list rules: ui/rowhover/, ui/cardfocus/, ui/prrow/prrow.css, ui/minerow/, ui/ticketsubs/, ui/mytickets/, ui/queuerow/, ui/ticketside/ (.chosen); tests/test_architecture.py (it already refuses raw font sizes and text colours).
    Fix:
    1. Tokens by role in tokens.css: --tint-hover (the text at 5 %), --tint-picked (blue 8 % into the panel), --tint-lit (the lit wash and its edge), and the row's inset and corner; no component writes a color-mix tint or a px corner again.
    2. ui/rowstate/: one class set for a list row's states (hover, picked, lit, opened) and their box (inset, corner, gap); PR rows, My PRs, ticket rows, subtasks and the Review queue's rows take it; their own :hover / .lit / chosen rules go. Visible result: the same looks as today's best (the PR rows' hover, the 8 % picked tint, the lit wash), nothing new.
-   3. One small button (padding, font size, corners, a visible 1 px outline) in common.css; the parts drop their own copies. Primary (Move, Build it…) has no outline and no glow, only its fill: a transparent 1 px border, so its box matches the others (today `border-color: var(--primary-ink)` shows as a dark edge); picture noexpand2-*.png; checked in every theme. The maintainer, 2026-10-25, on the drawn variants: dark outline, then lighter green outline, then "get rid of the outline but keep and fix the glow", then "remove glow".
-   4. tests/test_architecture.py: fails on a raw border-radius, a raw color-mix tint or a raw button padding outside tokens.css and the shared styles, and on a row :hover / .lit / picked rule outside ui/rowstate/; the files with today's raw values (about 104 corners, 122 tints) sit on an allow-list in the test that may only shrink: an entry can be removed, never added. Not dashboard/vendor/.
-   5. The component gallery gets one panel: every row kind in every state side by side, in spring and springnight.
+   3. tests/test_architecture.py: fails on a raw border-radius or a raw color-mix tint outside tokens.css and the shared styles, and on a row :hover / .lit / picked rule outside ui/rowstate/; the files with today's raw values (about 104 corners, 122 tints) sit on an allow-list in the test that may only shrink: an entry can be removed, never added. Not dashboard/vendor/.
+   4. The component gallery gets one panel: every row kind in every state side by side, in spring and springnight.
    Tests first, seen failing: the new architecture checks fail on a planted raw tint and a planted row :hover in a part file, and pass on main with the allow-list; the gallery panel renders.
    Docs: none for users; the dashboard's README or dev/README.md's "How the page is built": the tokens, ui/rowstate/, the allow-list rule.
    Confirmed: the maintainer, 2026-10-25.
-   Queued: 2026-10-25 02:22
-2. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+   Buttons: their own item, "Every button is one shared component…" (the maintainer, 2026-10-25, split out when they asked for a configurable button component).
+   Queued: 2026-10-25 03:26
+
+2. **Every button is one shared component: ui/button/ sets each variant (plain, primary, danger, link) and size (small, normal) from tokens, a part only picks one, and a test refuses button styling anywhere else.** *(M · behaviour)*
+   The maintainer, 2026-10-25, after Move's outline went through five drawings on dev/mockups/subtask-rows/noexpand2-*.png (dark outline, lighter green, glow, no glow, fill 1 px in): "make sure that button is a common shared component with different styles configurable". DECISIONS "Sizes, colours and spacing come only from shared tokens", its Then about buttons (230ce20f).
+   Needs first: the queued "Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else." (it sets --radius-l/m/s).
+   Where: dashboard/common.css (today's `button`, `button.primary`, `.danger`, `.linkbtn` rules and each theme's primary hover); dashboard/ui/tokens.css; a new dashboard/ui/button/button.css; the ~35 part CSS files that restyle buttons (`button.small` padding in mytickets.css, statemap.css, ticketsubs.css…; ddbox, cht-*, presets, toast…); tests/test_architecture.py; the component gallery.
+   Fix:
+   1. ui/button/button.css is the only place a button's look is set. Variants by class: plain (today's default, 1 px `--line` outline on `--panel`), primary, danger (as Power today, DECISIONS), link. Sizes: small and normal. Each variant's fill, ink, border and hover and each size's height, padding, font size and corner are tokens (`--btn-*`) in tokens.css, so a theme or a new variant is set there, never in a part. The themes' primary hover rules move here.
+   2. Primary has no outline and no glow, only its fill: a transparent 1 px border, so its box matches the others, and `background-clip: padding-box`, so the fill stops 1 px inside where the others' line is (as drawn on noexpand2-*.png; today `border-color: var(--primary-ink)` shows as a dark edge).
+   3. Small: one height, padding and corner for every small button (Move and Not now alike, 26 px, 6 px corners on the picture); the parts' own `button.small` copies go.
+   4. A part's own button look (dropdown box, chat send, icon buttons, presets, toast) becomes a named variant in ui/button/ when it is a real kind, or goes when it only repeats a variant.
+   5. tests/test_architecture.py: fails on any rule that sets a button's colour, background, border, padding, height or corner outside ui/button/ and tokens.css; the files still holding one sit on an allow-list that may only shrink. Not dashboard/vendor/.
+   6. The component gallery gets one panel: every variant in both sizes, at rest, hovered and disabled, in spring and springnight.
+   Visible result: today's looks for every button, except primary as on the picture.
+   Tests first, seen failing: the architecture check fails on a planted `button.small { padding: … }` in a part file and passes on main with the allow-list; the gallery panel renders every variant.
+   Docs: none for users; dev/README.md's "How the page is built" (or the dashboard README): ui/button/, its tokens, how to add a variant.
+   Confirmed: the maintainer, 2026-10-25.
+   Queued: 2026-10-25 03:26
+3. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -89,7 +104,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+4. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -98,7 +113,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+5. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:
@@ -109,6 +124,7 @@ the same rule (runner/groom.py).
    Docs: re-shoot docs pictures only if a page's look changed in them.
    Confirmed: the maintainer's pick, 2026-10-24.
    Queued: 2026-10-24 01:18
+
 
 
 

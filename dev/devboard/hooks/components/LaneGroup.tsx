@@ -36,17 +36,21 @@ export function LaneGroup({ key, title, status, buttons = [], width, body }: Lan
   const btns = buttons.length ? buttonsWidth(buttons.map((b) => b.label)) - 1 : 0   // its boxes and the gaps between them
   const room = width - 3 - tail - btns
   const fill = dim(' ' + '─'.repeat(Math.max(0, room - 1 - segsWidth(words))))
+  // The top border as a row of parts that cannot shrink (each fixed in width, flexShrink 0: the terminal's layout would
+  // else shrink a Text at a time and cut the words, wrap a button, push the corner off): the corner, the words with
+  // their hit layer, the buttons (a gap box between two), the tail
+  const fixed = (k: string, w: number, ...kids: RenderChildren[]) => <Box key={key + k} width={w} flexShrink={0}>{kids}</Box>
   return (
     <Box key={key} flexDirection="column" width={width}>
       <Box key={key + '-head'} flexDirection="row" width={width}>
-        <Line key={key + '-l'} width={3} segs={[dim('╭─ ')]} />
-        <Box key={key + '-words'} flexDirection="column" width={room}>
+        {fixed('-l', 3, <Line key={key + '-l'} width={3} segs={[dim('╭─ ')]} />)}
+        <Box key={key + '-words'} flexDirection="column" width={room} flexShrink={0}>
           <Line key={key + '-h'} width={room} segs={[...words, fill]} />
           <HitLayer key={key + '-title'} />
         </Box>
-        {buttons.length ? <Box key={key + '-btns'} flexDirection="row" columnGap={1} width={btns}>
-          {buttons.map((b) => <Button key={b.key} label={b.label} onPress={b.onPress} />)}</Box> : null}
-        <Line key={key + '-r'} width={tail} segs={[dim(buttons.length ? ' ─╮' : '─╮')]} />
+        {buttons.flatMap((b, i) => [...(i ? [<Box key={b.key + '-gap'} width={1} flexShrink={0} />] : []),
+          <Button key={b.key} label={b.label} onPress={b.onPress} />])}
+        {fixed('-r', tail, <Line key={key + '-r'} width={tail} segs={[dim(buttons.length ? ' ─╮' : '─╮')]} />)}
       </Box>
       {open ? sides(key, width, body) : null}
       <Line key={key + '-foot'} width={width} segs={[dim('╰' + '─'.repeat(width - 2) + '╯')]} />

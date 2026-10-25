@@ -1400,3 +1400,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   fix parks and nothing is pushed. The batch's other items stay in the queue and build again, alone or in the next
   batch. A batch that cannot be checked out, or a commit no item names, still parks whole. Live at the runners' restart.
   Sonar: skipped, SonarQube not running
+- **While the tests job runs, the Tests lane says so: its heading drops "idle", and In flight shows the run with its
+  minutes and its bar.** *(S · bug)* a498e38: While the tests job runs and the tests fix runner does not build, the
+  Tests heading says "testing v1.72.3" in place of "idle", and the In flight card shows "Testing v1.72.3 · 24 of ~63
+  min" with the bar under it for a full suite, then "No fix builds meanwhile."; the lone "running" and "Nothing builds
+  or ships now." lines go. A fix building and the job running: the fix first, then the run and its bar. Live at the
+  board's next reload (version 1.65.2). Sonar: skipped, SonarQube not running

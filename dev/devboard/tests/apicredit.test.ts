@@ -23,7 +23,8 @@ test('on: the dollars spent and the Billing link, no balance, no end; off: the l
 })
 
 test('used up: the switch shows off and the line says when', () => {
-  expect(line({ api_credit: false, credit: { ...CREDIT, used_up: '14:02' } })).toMatch(/○ off +used up at 14:02: back on the subscription · Billing ↗$/)
+  expect(line({ api_credit: false, credit: { ...CREDIT, used_up: '14:02' } })).toMatch(/○ off +used up at 14:02 · Billing ↗$/)
+  expect(line({ api_credit: false, credit: { ...CREDIT, used_up: '18:21' } }, 'api-credit-line', 78)).toMatch(/used up at 18:21 · Billing ↗$/)   // whole at 78 columns
 })
 
 test('the cloud line: its switch and the Usage link', () => {

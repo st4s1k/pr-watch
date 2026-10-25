@@ -8,10 +8,19 @@ const STAMP = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
+// A local time in the hour the clock goes back happens twice: take the later one, unless it is still ahead of <now>
+// (a start at 03:24 read at 03:26 winter time ran 2 min, not 1 h 2 min)
+export function local(y: number, mo: number, d: number, h: number, mi: number, s = 0, ms = 0, now = new Date()) {
+  const first = new Date(y, mo, d, h, mi, s, ms)
+  const later = new Date(first.getTime() + 3600000)
+  const same = later.getHours() === h && later.getMinutes() === mi && later.getDate() === d
+  return same && later.getTime() <= now.getTime() ? later : first
+}
+
 // A queue.log line's time, or null for a line without one
-export function stamp(line: string): Date | null {
+export function stamp(line: string, now = new Date()): Date | null {
   const m = STAMP.exec(line)
-  return m ? new Date(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!) : null
+  return m ? local(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, 0, 0, now) : null
 }
 
 // An ISO time ("2026-10-07T14:41", with seconds, a zone or Z) as this Mac's; null when it is none
@@ -24,7 +33,7 @@ export function iso(text: unknown): Date | null {
     return Number.isNaN(at.getTime()) ? null : at
   }
   const ms = m[7] ? Math.floor(Number('0.' + m[7]) * 1000) : 0
-  return new Date(+m[1]!, +m[2]! - 1, +m[3]!, +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0), ms)
+  return local(+m[1]!, +m[2]! - 1, +m[3]!, +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0), ms)
 }
 
 export const hm = (at: Date) => pad(at.getHours()) + ':' + pad(at.getMinutes())

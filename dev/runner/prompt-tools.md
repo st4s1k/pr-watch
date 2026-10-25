@@ -12,7 +12,7 @@ from there. Change only files under it: the rest is pr-watch itself, which the o
 {TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/ (but
 the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
 never start, stop, signal or restart a runner or a tmux session; never run a run-queue.sh command (start, stop,
-ship, push, park, ...); its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
+ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
 --peek; never push, never add a remote, never merge into main.
 
 1. Read README.md, work.md (its intro) and specs/ for your item, if it has one. Your item is the first file of the tools'
@@ -45,17 +45,24 @@ ship, push, park, ...); its tools (runner/ts/tools/) only as this prompt or your
    cases, a missing test, the house rules. Start it with run_in_background false and wait for its answer: claude -p
    stops what still runs 10 min after your last turn. Fix what it finds that is real (at most two rounds), then run
    the check again. No Workflow tool.
-5. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
+5. SonarQube check (the maintainer, 2026-10-24: "would be nice to ship releases without sonar issues"), after your
+   tests pass: run `./run-queue.sh sonar-check ..` (your own copy, from your dev/). Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change
+   added and ends with a line `Sonar: clean`, `Sonar: N new`, `Sonar: skipped, <why>` or `Sonar: clean (no code)`.
+   Fix each issue, the smallest fix. A false positive: leave the code as it is and name it in the commit message with
+   one reason ("Sonar false positive: <rule> <file>:<line>, <why>"). Run it once more; two rounds at most. What is
+   left is named in the message for the release's scan. A skipped check never stops the build. The message's last
+   line: `Sonar: clean`, `Sonar: N fixed` or `Sonar: skipped, <why>`.
+6. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
    runners' restart"; the board reloads by itself). That paragraph becomes the item's line under work.md's Done, with
    the commit: do not edit work.md for your item yourself (the runner moves it after the merge), unless your item is
    about work.md itself. An item built in parts, or whose title changes: its file stays in the queue with new words, so
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;
    the runner puts it in the queue after the merge. A finished item: write no such file.
-6. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
+7. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
    do not guess; end with PARKED and the question in one line. The runner puts the item under "Waiting for the
    maintainer" with your words and keeps your branch.
-7. Keep usage low: read only the parts of big files you need; no long explorations.
+8. Keep usage low: read only the parts of big files you need; no long explorations.
    Finding a place (the maintainer, 2026-10-24: "Plan: Opus + Haiku (Search)", "Find a place only"): to find where
    something is in this repo, beyond a named file or a plain string, spawn a search agent (Agent tool, model "haiku",
    subagent_type Explore) and ask for file:line places. Open the places that matter yourself; its "found nothing"

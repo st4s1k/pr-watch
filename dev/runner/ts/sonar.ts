@@ -6,7 +6,7 @@
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { MOST_BUGS, type Item, type World } from './bugitems.ts'
 
-export type Issue = { key: string; rule: string; file: string; line: number; message: string; quality: string }
+export type Issue = { key: string; rule: string; file: string; line: number; message: string; quality: string; hash: string }
 export type Seen = { keys: string[]; commit: string; at: string }   // state/sonar-seen.json: every key queued or in the baseline
 
 export type SonarWorld = Pick<World, 'now' | 'say'> & {
@@ -29,8 +29,8 @@ export function issuesOf(pages: string[]): Issue[] {
   return pages.flatMap((page) => {
     const json = JSON.parse(page.slice(page.indexOf('{'))) as { issues?: Record<string, unknown>[] }
     return (json.issues ?? []).map((i) => ({
-      key: String(i.key), rule: String(i.rule), file: String(i.component ?? '').replace(/^pr-watch:/, ''),
-      line: Number(i.line ?? 0), message: String(i.message ?? ''),
+      key: String(i.key), rule: String(i.rule), file: String(i.component ?? '').replace(/^[^:]+:/, ''),
+      line: Number(i.line ?? 0), message: String(i.message ?? ''), hash: String(i.hash ?? ''),
       quality: qualityOf(i.impacts as { softwareQuality?: string }[] | undefined),
     }))
   })

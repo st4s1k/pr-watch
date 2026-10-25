@@ -92,7 +92,14 @@ and never start anything with run_in_background.
    writes "Part N built <date>: <what>" there, its commit's subject is "<title before its colon>, part N: <what>",
    and `--in-progress` names the next part the same way: "<title before its colon>, part N+1: <what>". The dev board
    reads these words. The runner counts an item's builds by its text and that line: when neither changes, it stops as
-   "no progress". Add a DECISIONS.md rule if one was settled. Commit everything as ONE commit (message plain, no
+   "no progress". Add a DECISIONS.md rule if one was settled. Then the SonarQube check (the maintainer, 2026-10-24:
+   "would be nice to ship releases without sonar issues"), after your tests pass: run
+   `{TOOLS}/run-queue.sh sonar-check ../pr-watch-work/dev`. Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change added and ends with a line
+   `Sonar: clean`, `Sonar: N new`, `Sonar: skipped, <why>` or `Sonar: clean (no code)`. Fix each issue, the smallest
+   fix. A false positive: leave the code as it is and name it in the commit message with one reason ("Sonar false
+   positive: <rule> <file>:<line>, <why>"). Run it once more; two rounds at most. What is left is named in the message
+   for the release's scan. A skipped check never stops the build. The message's last line: `Sonar: clean`, `Sonar: N
+   fixed` or `Sonar: skipped, <why>`. Commit everything as ONE commit (message plain, no
    attribution; an item that names an error record, "Error record: <id>", names it in the message too: "Error <id>",
    so the dev board's Errors card follows the fix under any title) on your branch. Do not push.
 6. Keep usage low: read only the parts of big files you need; no long explorations. Leave dev/ (the dev tools: the

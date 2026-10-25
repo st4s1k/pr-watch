@@ -22,6 +22,8 @@ import { restart, restartWait } from './restart.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
 import { shipWorld } from './shipworld.mjs'
+import { sonarCheck } from './sonarcheck.ts'
+import { sonarCheckWorld } from './sonarcheckworld.mjs'
 import { startAgain, stopAll, stopWait } from './stop.ts'
 import { stopWorld } from './stopworld.mjs'
 import { testsJob } from './testsloop.ts'
@@ -109,5 +111,6 @@ export const COMMANDS = {
   'queue-bugs': { args: '<tag> <suite log>', run: ([tag, log]) => {
     queueBugs(bugWorld(f), tag, log, failedLines(logLines(log)))
   } },
+  'sonar-check': { args: '<worktree>', run: ([dir]) => { sonarCheck(sonarCheckWorld(f, dir)) } },   // a build's own SonarQube look, always exit 0
   loop: by(loop),
 }

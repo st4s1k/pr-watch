@@ -363,7 +363,8 @@ ids the runners write in `sessions/*.txt.sid`, their agents too (`usage/builds.t
 `run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; what ../pr-watch-work/dev has uncommitted goes on a branch `stopped/pr-watch-dev-<time>` ("kept what
 pr-watch-dev had uncommitted: branch ..." in queue.log; found 2026-10-09: an earlier build's leftovers stop the next
-one), then a fresh headless session builds and commits the first item there (prompt: `runner/prompt.md`) and ends
+one), then a fresh headless session builds and commits the first item there (prompt: `runner/prompt.md`; before its commit it runs `run-queue.sh sonar-check`, see SonarQube
+below, and fixes the issues it added) and ends
 with `READY <sha>`; the script (no tokens) checks that the item's changed Python and
 shell scripts parse (`syntax_check`, `runner/ts/syntax.ts`, from git, seconds; each file from a temp file, its parser
 killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked once more, a second timeout stops the
@@ -527,6 +528,14 @@ change would conflict.
   http://host.docker.internal:9000` and `sonar integrate claude --non-interactive`.
 - **`sonar-rescan.sh`** scans origin/main and prints the open counts and the quality gate. `--quiet` only scans (what the
   tests job runs); exit 3 means Docker or the server is down, 1 that the scan failed.
+  Its options for a build's check: `--project <key>` (default `pr-watch`), `--dir <path>` (scan that folder, no fetch) and
+  `--only <a,b>` (just those files). A killed scan stops its container and revokes its token at once.
+- **`run-queue.sh sonar-check <worktree>`** is a build's own look before its commit (the maintainer, 2026-10-24: "would be
+  nice to ship releases without sonar issues"; `runner/ts/sonarcheck.ts`). It scans only the changed code files (.py .js
+  .mjs .ts .tsx .html) into a throwaway project `pr-watch-build-<branch>`, deleted after, within 3 minutes. An issue is
+  new when its rule, file and line hash are not open on `pr-watch`. It prints one line per new issue and a last line:
+  `Sonar: clean`, `Sonar: N new`, `Sonar: clean (no code)` or `Sonar: skipped, <why>` (Docker or SonarQube down, a scan
+  error, the time limit). Always exit 0: it never stops a build.
 - **`state/sonar-seen.json`**: every issue key queued or in the baseline, and the commit last scanned.
 - **`setup.sh sonar`** does the link, and prints what is left by hand: the CLI, the hosts line, Docker, the server, the
   login. It runs no sudo and no login.
@@ -603,7 +612,8 @@ queues, the inbox, the logs, the branches. Never touched: your own sessions. Spe
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`
 (`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
-`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time. The tools are the pr-watch
+`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time. Before its commit a build runs
+`run-queue.sh sonar-check` (SonarQube, below) and fixes the issues it added. The tools are the pr-watch
 repo's `dev/` (2026-10-13: "I want to be able to continue development from any github host or machine, so
 pr-watch-tools has to become part of the repo"), and their queue is the folder `dev/queue/tools/`, one `<name>.item`
 file per item (the maintainer, 2026-10-21: "queue as a folder, ok"), the worktree of the branch `queue` (no shared

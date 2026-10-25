@@ -32,6 +32,7 @@ import { Released } from './Released.tsx'
 import { Runners } from './Runners.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
+import { CreditLine } from './Credit.tsx'
 import { calm, GateLine, Usage, UsageLine } from './Usage.tsx'
 import { Waiting } from './Waiting.tsx'
 
@@ -114,8 +115,8 @@ export function Board(p: BoardProps) {
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />
       <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} onClear={on.clearError} />
-      {u && calm(u) && cols < WIDE ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} onGateMode={on.gateMode} />]
-        : <Usage usage={u} width={cols} room={roomOf(d)} {...usage(parts)} />}
+      {u && calm(u) && cols < WIDE ? [<UsageLine usage={u} width={cols} />, <CreditLine usage={u} credit={d.credit} on={!!d.api_credit} width={cols} />, <GateLine usage={u} width={cols} onGateMode={on.gateMode} />]
+        : <Usage usage={u} width={cols} room={roomOf(d)} credit={{ on: !!d.api_credit, c: d.credit }} {...usage(parts)} />}
       <Waiting data={d} width={cols} />
       <Sessions data={d} width={cols} wide={cols >= WIDE} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} onPress={on.sessions} />
       {view.toggles.log ? <Log data={d} width={cols} /> : null}

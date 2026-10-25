@@ -28,8 +28,8 @@ export function setSwitch(stateDir, on, now = new Date()) {
 }
 
 // A keyed session cost <usd>: added while the switch is on
-export function spend(stateDir, usd) {
-  if (existsSync(join(stateDir, 'api-key.on'))) save(stateDir, plus(readCredit(stateDir), usd))
+export function spend(stateDir, usd, now = new Date()) {
+  if (existsSync(join(stateDir, 'api-key.on'))) save(stateDir, plus(readCredit(stateDir), usd, now.toISOString()))
 }
 
 // The credit ran out at <now>: the record says when (the flag is taken off by apikey.mjs)

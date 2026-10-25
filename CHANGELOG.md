@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A band has no line under its chevron
+
+- **Changed** An open band (Your turn, Reviewing now, Author's turn, Quiet, Not reviewed and My PRs' bands) no longer
+  draws a line under its chevron. Its rows stay where they were. A fold inside a card keeps its line.
+
 ## v1.259.1 · 2026-10-25
 
 ### A question leaves Questions for others once its session read the answer

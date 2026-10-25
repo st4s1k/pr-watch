@@ -1479,3 +1479,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **A rebase session's READY sha is checked in its fix folder** *(S · bug)* 1f908e4: Every session now checks its READY
   sha against the fix and build folders' HEADs too, so a near-miss sha whose first 9 characters match the rebased
   commit in the fix folder uses that commit. Live at the runners' restart. Sonar: skipped, SonarQube not running
+- **A shipped or done item is deleted, never parked.** *(S · bug)* 15499f6: Where a runner, the groom or the board cuts
+  an item because it shipped, is done or its test passes on main, queuedir leaves it outright with one queue.log line
+  and writes no file in dev/queue/parked/; a cut for any other reason (dropped, moot, duplicate) still parks as cut.
+  Live at the runners' restart. Sonar: skipped, SonarQube not running

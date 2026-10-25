@@ -40,11 +40,10 @@ Layout:
   its record names it, it started no later than the record), `run-queue.sh ship-docs` (`ts/shipdocs.ts`; build
   sessions run it by its path, so run-queue.sh is executable in git, as is every script with a #! line: `ts/tests/bypath.test.mjs`; it refuses release notes
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `ts/writingcheck.ts`;
-  and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
-  says "Nothing visible yet": `ts/lookcheck.ts`; and a build that adds `cursor: pointer` under `dashboard/` (`vendor/`
+  and a build that adds `cursor: pointer` under `dashboard/` (`vendor/`
   aside), naming its lines, since a plain control has the arrow, as in a Mac app: `ts/handcheck.ts`; and a build whose
   `tests/looks/` picture shows a real word (a team's ticket key, a listed word, a login or name in PR Watch's
-  `authors.json`), naming the word and its half: `ts/namecheck.ts`; all three read what the build adds, not committed
+  `authors.json`), naming the word and its half: `ts/namecheck.ts`; both read what the build adds, not committed
   yet, through `ts/builddiff.mjs`; and sets only its own runner's "Next:" or "Next bug:" line of
   WORK.md's "## In progress", the bug runner's from `../pr-watch-work/bugs`: `ts/nextline.ts`;
   when the two runners' ships meet, `run-queue.sh workmd-merge` (`ts/workmdmerge.ts`) keeps both new lines with it),
@@ -288,9 +287,8 @@ Layout:
   part's styles), so a mockup of a part looks like the part: its links, its buttons.
 - `run-queue.sh side-by-side <built.png> <mockup.png> --out <picture.png>` (`pictures/side-by-side.mjs`): the built part next to its accepted mockup,
   in one picture, each at its real size and named ("Built", "Mockup", its file and width). A 144 dpi picture counts as
-  a 2x shot (`--built-scale`, `--mockup-scale` for a 2x shot with no dpi). A build that changes the look puts it in
-  its commit, in `tests/looks/` (`runner/prompt.md`), and the
-  review fails any difference it shows. The picture is refused while either half shows a real word, each named with
+  a 2x shot (`--built-scale`, `--mockup-scale` for a 2x shot with no dpi). A look build no longer makes one
+  (2026-10-23: the maintainer checks the look in the app); old ones stay in `tests/looks/`. The picture is refused while either half shows a real word, each named with
   its half; `--blur-built` blurs the built half's instead. The maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern".
 
 - `pictures/panel-states.py [--variant NAME=FILE.js] [--only 1,2] [--no-now] [--rows N] [--out DIR]`: the real menu-bar panel

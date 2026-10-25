@@ -181,6 +181,15 @@ test('still stuck after its doctor: the lane restarts, its build shipped first, 
     assert.deepEqual(w.tasks, ['doctor'])
   })
 
+test('a doctor saying not stuck, ending nothing, leaves the lane running though it still reads stuck', async () => {
+  const w = watchWorld({ ...HUNG, results: [(world) => {
+    later(world)
+    return { result: 'READY - doctor · the build is not stuck; it started a minute ago' }
+  }] })
+  await lookOnce(w)
+  assert.deepEqual([w.killed, w.started], [[], []])
+})
+
 test('a fourth hang in 12 h is left for the maintainer, said once', async () => {
   const w = watchWorld({ ...HUNG, files: { '.watchdog-tries-bugs': `${NOW - 60}\n${NOW - 30}\n${NOW - 10}\n${NOW - 50000}\n` } })
   await lookOnce(w)

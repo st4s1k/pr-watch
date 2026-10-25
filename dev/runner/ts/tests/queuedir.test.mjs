@@ -80,6 +80,12 @@ test('isReplaced sorts the 2026-10-24 list as counted: 54 cut, 74 replaced or me
   assert.deepEqual(replaced.filter((w) => !isReplaced(w)), [])
   assert.ok(isReplaced('unparked by you'))
   assert.ok(!isReplaced('board polish, not delivery'))
+  for (const w of ['passes on main abcdef0: done, no session', 'shipped in abc1234', 'fixed by 45a7ff42f', 'built as fold-indent', 'in abc1234']) {
+    assert.ok(isReplaced(w), w)
+  }
+  for (const w of ['dropped', 'moot: no release check', 'duplicate of "Other"']) {
+    assert.ok(!isReplaced(w), w)
+  }
 })
 
 test('cutWhy puts "cut: " before a why, once', () => {

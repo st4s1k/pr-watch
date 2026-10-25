@@ -3,7 +3,7 @@
 // done/<lane>/ with its line. Made-up clones with a bare origin (queuekit.mjs). Run:
 //   node --test runner/ts/tests/queuedirgit.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { git, item, queueClone } from './queuekit.mjs'
@@ -193,4 +193,20 @@ test('a push that cannot go is said in queue.log three times, and the commit sta
   k.add('lonely', item('Lonely.'))
   assert.equal(k.log().split('queue folder: pull failed').length - 1, 3)
   assert.equal(git(join(k.tools, 'queue'), 'log', '-1', '--format=%s'), 'added: lonely')
+})
+
+test('parkinbox moves an inbox file to parked/<lane>/ with the Parked line, committed on the queue branch', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  mkdirSync(join(k.tools, 'inbox', 'bugs'), { recursive: true })
+  writeFileSync(join(k.tools, 'inbox', '01-a-feature.item'), '**A feature.** *(S · feature)* Words.\n')
+  writeFileSync(join(k.tools, 'inbox', 'bugs', '01-a-bug.item'), '**A bug.** *(S · bug)* Words.\n')
+  ok(k.run('queuedir', ['parkinbox', 'A feature.', 'parked by you']))
+  ok(k.run('queuedir', ['parkinbox', 'A bug.', 'parked by you']))
+  assert.deepEqual(readdirSync(join(k.tools, 'inbox')).filter((n) => n.endsWith('.item')), [])
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'parked', 'app')), ['a-feature.item'])
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'parked', 'bugs')), ['a-bug.item'])
+  assert.match(readFileSync(join(k.tools, 'queue', 'parked', 'app', 'a-feature.item'), 'utf8'), /Parked: \d{4}-\d\d-\d\d \d\d:\d\d · parked by you\n$/)
+  assert.equal(last(k), 'parked: A bug.')
+  assert.equal(k.run('queuedir', ['parkinbox', 'Nothing.', 'x']).status, 1)
 })

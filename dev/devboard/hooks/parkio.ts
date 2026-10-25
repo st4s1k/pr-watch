@@ -43,23 +43,39 @@ export function afterUnpark(d: BoardData, list: ParkKey, title: string): BoardDa
   return { ...d, parked: { ...d.parked, [lane]: (d.parked?.[lane] ?? []).filter((r) => plain(r.title) !== plain(title)) } }
 }
 
-// run-queue.sh <args> in the tools' folder; a toast when it fails
-async function runQueue($: EngineInterface, what: string, args: string[]) {
+// A failure as a toast says it: the last line of its words (the log lines before it are the wait), cut on a character
+export function failureLine(message: string, max = 140): string {
+  const lines = message.split('\n').map((l) => l.trim()).filter(Boolean)
+  const chars = Array.from(lines[lines.length - 1] ?? '')
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : chars.join('')
+}
+
+// run-queue.sh <args> in the tools' folder; the failure's words, or '' when it went
+async function tryQueue($: EngineInterface, args: string[]): Promise<string> {
   try {
     const r = await $.process.run(['/bin/bash', board.tools + paths.queue, ...args], { cwd: board.tools, timeoutMs: WAIT_MS })
-    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || r.stdout.trim() || 'exit ' + r.exitCode)
+    return r.exitCode === 0 ? '' : r.stderr.trim() || r.stdout.trim() || 'exit ' + r.exitCode
   } catch (err) {
-    $.ui.toast('Could not ' + what + ': ' + (err instanceof Error ? err.message : String(err)))
+    return err instanceof Error ? err.message : String(err)
   }
 }
 
-// A click on [ Park ] of queue <list>'s row titled <title>
+// run-queue.sh <args>; a toast when it fails
+async function runQueue($: EngineInterface, what: string, args: string[]) {
+  const failed = await tryQueue($, args)
+  if (failed) $.ui.toast('Could not ' + what + ': ' + failureLine(failed))
+}
+
+// A click on [ Park ] of queue <list>'s row titled <title>. A row that is still a file in an inbox goes to Parked by
+// queuedir (no runner needed); else the runner's own park
 export async function parkHere($: EngineInterface, list: QueueKey, title: string) {
   if (board.data) board.data = afterPark(board.data, list, title, new Date(await $.clock.now()))
   view.hovers = { ...view.hovers, [list]: undefined }
   changedByPress()
   $.ui.invalidate('ui.render')
-  await runQueue($, 'park it', list === 'tools' ? ['queuedir', 'park', 'tools', title, BY_YOU] : ['park', '-', BY_YOU, title])
+  if (list === 'tools') return runQueue($, 'park it', ['queuedir', 'park', 'tools', title, BY_YOU])
+  if (!(await tryQueue($, ['queuedir', 'parkinbox', title, BY_YOU]))) return
+  await runQueue($, 'park it', ['park', '-', BY_YOU, title])
 }
 
 // A click on [ Unpark ] of Parked list <list>'s row titled <title>: its text kept where the row says

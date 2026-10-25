@@ -14,6 +14,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { sameTitle } from '../../devboard/hooks/reader/items.ts'
+import { order } from '../../devboard/hooks/reader/order.ts'
 import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
@@ -25,6 +27,8 @@ import { keepWork } from './keepwork.mjs'
 import { park } from './park.ts'
 import { planWorld } from './planworld.mjs'
 import { pushQueueChange } from './push.ts'
+import * as queuedir from './queuedir.mjs'
+import { added as addedFiles, titleOf } from './queuedir.ts'
 import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
@@ -41,11 +45,11 @@ const AGAIN = 120                                    // seconds before a ship wh
 // idle mark
 const laneOf = (f) => ({
   bugs: { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', file: 'WORK.md', word: 'WORK.md',
-    queue: f.work('queue-bugs'), idle: '.bugs-idle' },
+    queue: f.work('queue-bugs'), idle: '.bugs-idle', folder: 'bugs' },
   testfix: { inbox: join(f.t, 'inbox', 'tests'), list: 'Queue', file: 'dev/tests-work.md', word: 'tests-work.md',
-    queue: f.work('queue-testfix'), idle: '.testfix-idle' },
+    queue: f.work('queue-testfix'), idle: '.testfix-idle', folder: 'tests' },
 }[f.lane] ?? { inbox: join(f.t, 'inbox'), list: 'Queue', file: 'WORK.md', word: 'WORK.md', queue: f.work('queue'),
-  idle: '.bugs-idle' })
+  idle: '.bugs-idle', folder: 'app' })
 
 // A node's first error line in what it said on stderr
 const firstError = (text) =>
@@ -104,6 +108,18 @@ export function buildWorld(f) {
   const testfix = f.lane === 'testfix'               // no groom session and no docs sweep: its items are the tests job's
   const runner = (name) => join(f.t, 'runner', name)
   let queueError = ''                                // what the queue folder's last git step said when it failed
+  const fl = lane.folder
+  const inFolder = () => existsSync(join(f.t, 'queue', `migrated-${fl}.txt`)) || existsSync(join(f.t, 'queue', fl))
+  const seenFile = join(f.s, `queue-seen-${fl}.json`)
+  let folderAdded = []
+  const turnNow = () => {
+    try {
+      const key = fl === 'app' ? 'queue' : fl === 'tests' ? 'testfix' : fl
+      return Number(JSON.parse(readText(join(f.s, 'queue-turns.json')))[key]) || 0
+    } catch {
+      return 0
+    }
+  }
   return {
     ...pass,
     ...saveWorld(f),
@@ -116,10 +132,11 @@ export function buildWorld(f) {
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, added),
+    groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, inFolder() ? folderAdded.splice(0) : added),
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
     // the inbox, in the queue's own folder
     queueTree: (commit) => {                         // the tree is the runner's own: nothing in it is kept
+      if (inFolder()) return true
       const steps = [['worktree', 'add', '-q', '--detach', lane.queue, commit], ['checkout', '-q', '-f', '--detach', commit],
         ['reset', '-q', '--hard', commit]]
       for (const [i, args] of steps.entries()) {
@@ -130,12 +147,22 @@ export function buildWorld(f) {
       return true
     },
     queueError: () => queueError,
-    applyInbox: () => toolLogged(f.log, 'inbox-apply', work, lane.inbox,
-      ...(testfix ? ['queue'] : [])),                 // every item of its Queue: no Bugs list in its file
-    turn: (item) => {
-      toolLogged(f.log, 'groom', 'turn', work, lane.list.toLowerCase(), item)
+    applyInbox: () => {
+      if (inFolder()) {
+        toolLogged(f.log, 'queuedir', 'sync')
+        const all = queuedir.items(fl)
+        let seen = null
+        try { seen = JSON.parse(readText(seenFile)) } catch {}
+        writeFileSync(seenFile, JSON.stringify(all.map((x) => x.name)))
+        folderAdded = Array.isArray(seen) ? addedFiles(all, seen).map((x) => titleOf(x.text)) : []
+        return { ok: true, out: '' }
+      }
+      return toolLogged(f.log, 'inbox-apply', work, lane.inbox, ...(testfix ? ['queue'] : []))
     },
-    sortList: () => splitLines(toolLogged(f.log, 'groom', 'sort', work, lane.list.toLowerCase()).out)
+    turn: (item) => {
+      toolLogged(f.log, 'groom', 'turn', inFolder() ? join(f.t, 'queue', fl) : work, lane.list.toLowerCase(), item)
+    },
+    sortList: () => inFolder() ? [] : splitLines(toolLogged(f.log, 'groom', 'sort', work, lane.list.toLowerCase()).out)
       .filter(Boolean),
     commitQueue: (message) => {
       const ran = git(lane.queue, 'commit', '-qam', message)
@@ -160,14 +187,40 @@ export function buildWorld(f) {
       return existsSync(log) ? failingOf(tests, logLines(log), ran.status) : null
     },
     dropItem: (title, why) => {                      // inbox-apply takes it out of the queue on the next pass
+      if (inFolder()) {
+        toolLogged(f.log, 'queuedir', 'drop', fl, title, why)
+        return
+      }
       mkdirSync(lane.inbox, { recursive: true })
       const same = createHash('sha1').update(title).digest('hex').slice(0, 6)   // slugs of long titles can clash
       writeFileSync(join(lane.inbox, `remove-${slugOf(title)}-${same}.txt`), `${title}\nWhy: ${why}\n`)
     },
     queueBase: (sha) => writeFileSync(join(f.s, `.queue-base${f.lane ? `-${f.lane}` : ''}`), sha + '\n'),
-    workAt: (sha) => git(f.repo, 'show', `${sha}:${lane.file}`).stdout ?? '',
+    workAt: (sha) => {
+      if (inFolder()) {
+        const inFlight = sha !== gitOut(f.repo, 'rev-parse', 'origin/main')
+          ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []
+        const files = queuedir.items(fl).filter((i) => !inFlight.some((s) => sameTitle(titleOf(i.text), s)))
+        const sorted = order(files.map((i) => i.text.trim().split('\n')), turnNow(), new Date())
+        const body = sorted.map((idx, n) => {
+          const lines = files[idx].text.trim().split('\n')
+          return [`${n + 1}. ${lines[0]}`, ...lines.slice(1).map((l) => (l ? `   ${l}` : ''))].join('\n')
+        }).join('\n')
+        const headWork = git(f.repo, 'show', `${sha}:WORK.md`).stdout ?? ''
+        const inProg = headWork.includes('## In progress') ? '## In progress' + headWork.split('## In progress')[1].split('\n## ')[0] : ''
+        return `${inProg ? inProg + '\n\n' : ''}## ${lane.list} (in order)\n\n${body ? body + '\n' : ''}`
+      }
+      return git(f.repo, 'show', `${sha}:${lane.file}`).stdout ?? ''
+    },
     pull: () => {
       quietGit(f.repo, 'pull', '-q', '--ff-only')
+    },
+    itemSpec: (item) => {
+      if (!inFolder()) return item
+      const name = queuedir.find(fl, item)
+      if (!name) return item
+      const text = readText(queuedir.pathOf(fl, name)).trim()
+      return `${item}\n\n${text}`
     },
     // the build and its ship
     prompt: () => readText(runner('prompt.md')),

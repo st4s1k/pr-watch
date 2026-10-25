@@ -4,17 +4,14 @@
 // after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
-// after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending (the tests
-// runner's items are the tests job's, in dev/tests-work.md, each one test file, never held by the Mac's load: the
-// maintainer, 2026-10-22). A session stopped by the
+// after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending. A session stopped by the
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
 // took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
-// shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
-// to done only then. Before each build, what its build folder has uncommitted goes on a branch (keep.ts), so a build
-// never meets an earlier one's leftovers. An item of size M or larger has a plan session first and its build follows
-// the plan, a failed build gets one more on Opus (plan.ts). With the lane's cloud setting on, a cloud session builds the
-// item instead and its branch is shipped the same way (appcloud.ts). Pure: the runner's world comes in as a BuildWorld,
-// the real one in buildworld.mjs.
+// shipped or parked; its inbox files move to done only then. Before each build, what its build folder has uncommitted
+// goes on a branch (keep.ts), so a build never meets an earlier one's leftovers. An item of size M or larger has a plan
+// session first and its build follows the plan, a failed build gets one more on Opus (plan.ts). With the lane's cloud setting on,
+// a cloud session builds the item instead and its branch is shipped the same way (appcloud.ts). Pure: the runner's world comes
+// in as a BuildWorld, the real one in buildworld.mjs.
 import { sameTitle, tagOf } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
 import type { CloudWorld } from './cloud.ts'
@@ -63,12 +60,12 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   pushQueue(): boolean                              // the build folder's HEAD (its item moved down) pushed to main
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
+  itemSpec?(item: string): string
 }
 
 const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work/bugs wherever the steps say ' +
   '../pr-watch-work/dev (never touch ../pr-watch-work/dev: the feature runner builds there), and your item is the first of ' +
-  'WORK.md\'s "## Bugs (in order)" list, not the Queue: remove it from that list when you commit, as the steps say ' +
-  'for the Queue.'
+  'WORK.md\'s "## Bugs (in order)" list, not the Queue: remove it from that list when you commit, as the steps say for the Queue.'
 
 // The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
 const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
@@ -79,11 +76,10 @@ const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (th
   'reason, make the change, run it again and see it pass; a test that cannot fail first says why in the commit. No ' +
   'full suite, no whole module, not the tour\'s page test: the runner checks that your scripts parse, then releases; ' +
   'the tests job tests each release beside the builds (its changed files\' tests, the full suite once a night) and ' +
-  'queues what fails as bug items. Two ' +
-  'exceptions: a move-out (its title starts "Move-out:") runs every test module that covers the code it moves, ' +
-  'after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there ' +
-  'the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15); the item "The full suite runs in under 15 min" runs ' +
-  'tests, as its spec says.'
+  'queues what fails as bug items. Two exceptions: a move-out (its title starts "Move-out:") runs every test module ' +
+  'that covers the code it moves, after the move, big ones too, and each one that fails runs again alone on your ' +
+  'base commit: one that fails there the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15); ' +
+  'the item "The full suite runs in under 15 min" runs tests, as its spec says.'
 
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,
@@ -252,10 +248,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         nap(w, BETWEEN, w.stop)
         continue
       }
+      const spec = w.itemSpec?.(item) ?? item
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
         slug: slugOf(item), size: batch.length > 1 ? 'M' : tagOf(work, item)?.size ?? '',
-        planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, w.lane, file, wrong, item) + planBatchNote(batch),
-        buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, w.lane, w.testLater(), item) +
+        planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
+        buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, w.lane, w.testLater(), spec) +
           batchNote(batch, w.mainHead()) +
           (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),
         fresh: (first) => {                           // what an earlier session left uncommitted goes on a branch

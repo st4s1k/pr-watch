@@ -1491,3 +1491,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   dev/queue/<lane>/.** *(M · behaviour)* 1d8f57f: `queue-migrate` now moves `app`, `bugs`, and `tests` queues and their
   inboxes into `dev/queue/<lane>/`, and `queue-add`, `groom`, `bugitems`, and `docsweep` write and read `dev/queue/<lane>/`
   once migrated. Live at the runners' restart. Sonar: passed (0 issues)
+- **The queue is a folder of item files, part 3b: the feature, bug, and tests runners pick, ship, and park in
+  dev/queue/<lane>/.** *(M · behaviour)* 4808b12: `buildloop.ts`, `buildworld.mjs`, `ship.ts`, `shipeach.ts`, `shipworld.mjs`,
+  `park.ts`, and `shipdocs.ts` now pick the next item from `dev/queue/<lane>/` without `WORK.md: queued` commits on `main`,
+  move shipped items to `dev/queue/done/<lane>/`, and park failing items in `dev/queue/parked/<lane>/`. Live at the
+  runners' restart. Sonar: passed (0 issues)

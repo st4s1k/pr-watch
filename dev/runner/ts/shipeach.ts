@@ -17,6 +17,8 @@ export type EachWorld = Pick<PushWorld, 'lane' | 'fix' | 'fixTree' | 'rebase' | 
   itemsLog(sha: string): string                     // where that run's output goes
 }
 
+const relative = (path: string) => path.replace(/^\/(Users|home)\/[^/]+/, '~')   // no home folder in a note (the strings check)
+
 export type Park = { sha: string; title: string; why: string }
 export type Each = { sha: string; parks: Park[] }   // what to push ('': nothing) and the items to park
 
@@ -38,7 +40,7 @@ export function shipEach(w: EachWorld, sha: string): Each {
     if (!tests.length || flaky(c.text)) return []   // nothing to run, or a pass proves nothing
     const log = w.itemsLog(c.sha)
     const still = w.itemTests(tests, log) ?? tests
-    return still.length ? [{ sha: c.sha, title: c.subject, why: `its tests still fail at the batch's head: ${still.join(', ')}; log ${log}` }] : []
+    return still.length ? [{ sha: c.sha, title: c.subject, why: `its tests still fail at the batch's head: ${still.join(', ')}; log ${relative(log)}` }] : []
   })
   const bad = failing(batch)
   if (!bad.length) return same

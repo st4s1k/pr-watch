@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a draft's fold on a phone
+
+- **Fixed** Nothing changes for you, only a test. It expected a draft's text as wide as its question, but every
+  fold's content now starts after its chevron. It now checks the fold spans the question and nothing scrolls sideways.
+
 ## v1.259.2 · 2026-10-25
 
 ### A band has no line under its chevron

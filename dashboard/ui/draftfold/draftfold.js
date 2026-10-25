@@ -2,7 +2,7 @@
 // "Draft · <file name>", closed at first; open, the file's text as written (markdown as plain text, wrapped) and Copy,
 // which puts the whole text on the clipboard and says "Copied" for 2 s. The text is read when the card draws (GET
 // /api/tickets/draft, bin/tickets/drafts.py); a file that is gone says "Draft not found: <name>". Full width on the
-// phone, as the card is. A ticket's card holds it under each question that names one (ui/ticketcard/). The maintainer
+// phone, as the card is; its text after the chevron's column, as every fold's (ui/foldpiece/). A ticket's card holds it under each question that names one (ui/ticketcard/). The maintainer
 // said yes (2026-10-16) to: the draft's text in a fold under the question, Copy next to it, no bare path.
 const draftFold = (() => {
   const {html, render, useState, useEffect} = htmPreact;

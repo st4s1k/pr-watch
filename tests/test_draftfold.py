@@ -1,8 +1,8 @@
 """A question on My tickets that names a draft shows the draft's text in a fold under it, with Copy (ui/draftfold/, in a
 ticket's card: ui/ticketcard/), in headless Chrome on the gallery's page: closed at first; open, the text as written
-and Copy, "Copied" for 2 s; a gone file says so; the question names it by its file name. And the answer a send did not
-deliver stays in the card's box after a reload (the server's q.unsent). The server's side: bin/tickets/tests/
-test_drafts.py. Skipped without Google Chrome."""
+and Copy, "Copied" for 2 s; on a phone the fold spans the question, its text after the chevron's column; a gone file
+says so; the question names it by its file name. And the answer a send did not deliver stays in the card's box after a
+reload (the server's q.unsent). The server's side: bin/tickets/tests/test_drafts.py. Skipped without Google Chrome."""
 import os
 import sys
 import unittest
@@ -79,11 +79,14 @@ class DraftFold(unittest.TestCase):
         page = self.card("{text: 'Post it?', drafts: [{key: 'API-9', name: 'jira-comment-API-9.md'}]}", width=390)
         page.js(f"{CARD}.querySelector('.dfold summary').click(); 0")
         page.wait(f"!!{CARD}.querySelector('.dftext')")
-        widths = page.js(f"[{CARD}.querySelector('.dfbody').getBoundingClientRect().width,"
-                         f" {CARD}.querySelector('.tqone').getBoundingClientRect().width,"
-                         " document.documentElement.scrollWidth <= innerWidth]")
-        self.assertAlmostEqual(widths[0], widths[1], delta=1)
-        self.assertTrue(widths[2], "no page scroll")
+        box = page.js(f"[{CARD}.querySelector('.dfold'), {CARD}.querySelector('.dfbody'), {CARD}.querySelector('.tqone')]"
+                      ".map(e => e.getBoundingClientRect()).map(r => [r.left, r.right])")
+        fold, body, question = box
+        self.assertAlmostEqual(fold[0], question[0], delta=1, msg="the fold starts at the question's left edge")
+        self.assertAlmostEqual(fold[1], question[1], delta=1, msg="and ends at its right edge")
+        self.assertAlmostEqual(body[1], question[1], delta=1, msg="the text runs to the question's right edge")
+        self.assertAlmostEqual(body[0] - fold[0], 24, delta=1, msg="after the chevron's column (a fold's content starts after its chevron)")
+        self.assertTrue(page.js("document.documentElement.scrollWidth <= innerWidth"), "no page scroll")
 
     def test_an_answer_that_did_not_arrive_is_back_in_the_box_after_a_reload(self):
         page = self.card("{text: 'Which helm charts?', unsent: 'Ours only'}")

@@ -47,15 +47,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Stages opens from a ticket row's "…" menu and from its own button for every ticket that has Stages, whatever steps were kept for it.** *(S · bug)*
-   The maintainer, 2026-10-25, a screenshot of a ticket row's "…" menu on My tickets: "clicking stages here doesn't open stages".
-   Where: v1.253.5 (79eec6693, "A Stages map whose history starts late says so…"): bin/tickets/statemap.py ticket(), the "taken" line: `zip(chain, chain[1:] + [moves[0]["to"]])` is read even when `earlier` is empty, so a ticket kept with a state and no moves (7 of the 13 kept tickets on this Mac: API-4815..4819, 4900, 4953) raises IndexError and GET /api/map?ticket= fails. The page (ui/statemap/statemap.js show()) catches it and draws no map. The "…" menu is fine: ui/mytickets/mytickets.js menu() clicks the row's Stages button, ui/ticketmenu/ opens it, and the popup opens with a working answer (checked in the real tab at 640 and 1100 px). Not the 02:06 release (ea3f1a32d, ui/statemap/mapzoom.js): its popup opens and draws.
-   Fix: whatever the cause, every ticket row that shows Stages (its own button wide, the "…" menu narrow) opens a map by mouse and keyboard, also when the ticket has no moves kept: it shows where it is now and what is to go, and says nothing was recorded before. A map that cannot be read says so in the popup. No second copy of the logic: the "taken" list is built in one place.
-   Tests first, seen failing: in bin/tickets/tests/test_statemap.py, in its way: keep a step with a state and no moves (a done ticket), call statemap.ticket(state, "ABC-1") and the route (table["GET", statemap.MAP]): today IndexError, wanted (200, now = that state, toGo as for it). Then in the page tests: a row with a map, its "…" menu, click Stages: the popup is open and shows the map's line.
-   Docs: none.
-   Confirmed: the maintainer's report, 2026-10-25; a defect of the shipped item, no new behaviour.
-   Queued: 2026-10-25 02:47
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

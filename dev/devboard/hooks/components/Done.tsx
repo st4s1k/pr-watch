@@ -26,9 +26,10 @@ export function Done({ lane, data: d, onSeen, hover, ...card }: DoneProps) {
   const said = doneWords(all.length, seen)
   const short = LISTS[list].up.replace(/-up$/, '')        // its rows' keys: "dn0" for the tools', "qd0" for Features'
   const lead = (x: Item) => (x.day ?? x.time) + '  '
-  const lines = (x: Item) => titleLines(x.title, iw - textWidth(lead(x)) - textWidth(x.sha) - 1, hover)
+  const sonar = (x: Item) => (x.sonar ? 'Sonar: ' + x.sonar + '  ' : '')       // before its commit
+  const lines = (x: Item) => titleLines(x.title, iw - textWidth(lead(x)) - textWidth(sonar(x)) - textWidth(x.sha) - 1, hover)
   const row = (x: Item, _: number, k: number) =>
-    openRow(short + k, iw, [{ t: lead(x), d: true }], textWidth(lead(x)), lines(x), [{ t: x.sha, c: 'inactive' }])
+    openRow(short + k, iw, [{ t: lead(x), d: true }], textWidth(lead(x)), lines(x), [{ t: sonar(x) + x.sha, c: 'inactive' }])
   const seenKey = of === 'tools' ? 'dn-seen' : list + '-seen'
   return <List list={list} title="Done" items={all} empty="" words={(range) => [[said, range].filter(Boolean).join(' · ')]}
     status={[{ t: said, c: 'success' }]} lead={[{ t: said, c: 'success' }]} buttons={[{ key: seenKey, label: 'Mark all seen', onPress: onSeen }]} row={row} {...card}

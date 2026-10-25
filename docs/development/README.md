@@ -81,7 +81,7 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guar
 - **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`, `api.listen`); **`store.js`**
   holds what each component shows, one slice each: the page's read puts the slices, and a component renders again
   only when its own slice changed. **`tokens.css`** holds every theme's colours, the spaces and the radii.
-- **`dashboard/ui/button/`** is every button's look: the variants `primary`, `danger`, `linkbtn`, `icon` and `ghost`
+- **`dashboard/ui/button/`** is every button's look: the variants `primary`, `danger`, `linkbtn`, `icon`, `ghost` and `xmark` (the close mark)
   (no class is the plain one) and the sizes normal and `small`, all from the `--btn-*` tokens. A part picks a variant and
   a size and styles none of it; a new look is a new variant there. `tests/test_architecture.py` counts the button
   styling left in other files and lets it only go down.

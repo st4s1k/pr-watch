@@ -1447,3 +1447,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   line, since the subscription does not hold it; its pause lines stay. A runner whose source switch is off counts as the
   subscription and keeps the lines. The board reloads by itself; board plugin 1.67.2. Sonar: skipped, SonarQube not
   running
+- **The clone's own skills (ux-check, progress) live in dev/skills/, in git, linked from .claude/skills/ as the dev
+  board is.** *(S · feature)* 6a595bb: ux-check and progress are now folders in dev/skills/, in git, with today's
+  Words-step lines in ux-check. The progress skill calls dev/run-queue.sh by its path from the clone, and the ux-check
+  examples say "Waits for you", so no personal strings are in git. dev/setup.sh's board step links each skill into the
+  clone's .claude/skills/, as it links the board: a link already right is said so, a real folder of ux-check or progress
+  moves into dev/skills/ when it has none there, any other real folder is left. A new Mac gets both from dev/setup.sh.
+  Live at the next dev/setup.sh run here (the live .claude/skills folders become links then). Sonar: skipped, SonarQube
+  not running

@@ -66,7 +66,8 @@ class Send(Setup):
                          [(start.SOURCE, "info", "ABC-8: your answer waits for your approval in PR Watch's session")],
                          "in Errors, as a held Build it")
         status, got = api.routes(kit, lambda config: {}, self.acts)["GET", api.TICKETS]({}, self.state)
-        self.assertEqual(got["groups"][0]["rows"][0]["now"]["text"], "Approve your answer in its session",
+        now = got["groups"][0]["rows"][0]["now"]
+        self.assertEqual((now["text"], now["tone"]), ("approve your answer in its session.", "you"),
                          "the row asks you, amber")
 
     def test_one_the_session_does_not_get_keeps_the_question_and_says_why(self):
@@ -130,7 +131,8 @@ class Send(Setup):
         self.assertEqual((status, got["ok"]), (200, True))
         shown = got["answer"]["groups"][0]["rows"][0]
         self.assertEqual((shown["now"]["text"], shown["card"]["questions"][0]["answer"]),
-                         ("Planning · writing the plan", "Your answer: Both"), "the row stops asking you")
+                         ("it has your answer and goes on.", "Your answer: Both"), "the row stops asking you")
+        self.assertTrue(shown["now"]["title"].startswith("Planning · writing the plan"), shown["now"])
 
 
 if __name__ == "__main__":

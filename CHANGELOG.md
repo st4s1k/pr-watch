@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of what's new last showed
+- **Fixed** Nothing changes for you, only a test. `test_the_release_what_s_new_last_showed_is_the_page_s_look` failed since
+  v1.258.1 because `tests/looks.py` took the name of `dashboard/looks.py`. It is now `tests/rawlooks.py`.
+
 ### Fixed a queued test that already passes
 - **Fixed** Nothing changes for you, only a test. `myprs.test_api.Contract.test_it_gives_these_functions_each_typed` is
   named without its `tests` folder, so it cannot load. The test itself, `myprs.tests.test_api`, passes since a fix in v1.258.1.

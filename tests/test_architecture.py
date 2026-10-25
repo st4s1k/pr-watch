@@ -31,7 +31,7 @@ sys.path.insert(0, DASHBOARD)
 sys.path.insert(0, TESTS)
 import agnostic  # noqa: E402
 import inplace  # noqa: E402
-import looks  # noqa: E402
+import rawlooks  # noqa: E402
 import pages  # noqa: E402
 
 MAX_LINES = 400                                          # a new source file: one job, a short read
@@ -103,8 +103,8 @@ def measure():
         "clock_reads": sum(len(CLOCK.findall(read(path))) for path in app_code()),
         "css_colours": sum(colours(css) for css in styles().values()),
         "dashboard_bytes": len(served.encode()),
-        "raw_corners": counted(looks.corners),
-        "raw_tints": counted(looks.tints),
+        "raw_corners": counted(rawlooks.corners),
+        "raw_tints": counted(rawlooks.tints),
         "raw_buttons": button_looks(),
     }
 
@@ -118,7 +118,7 @@ def counted(count):
 
 def button_looks():
     """{path: count} of the style sheets but ui/button/ (every button's look) that set a button's look."""
-    found = {path: len(looks.buttons(css)) for path, css in styles().items() if "/ui/button/" not in "/" + path}
+    found = {path: len(rawlooks.buttons(css)) for path, css in styles().items() if "/ui/button/" not in "/" + path}
     return {path: number for path, number in found.items() if number}
 
 
@@ -380,29 +380,29 @@ class Looks(unittest.TestCase):
     spacing come only from shared tokens")."""
 
     def test_a_planted_raw_corner_and_tint_are_counted(self):
-        self.assertEqual(looks.corners(".a { border-radius: 6px } .b { border-radius: var(--row-corner) } "
+        self.assertEqual(rawlooks.corners(".a { border-radius: 6px } .b { border-radius: var(--row-corner) } "
                                        ".c { border-radius: 50% } .d { border-radius: 0 0 var(--x) var(--x) }"), 1)
-        self.assertEqual(looks.tints(".a { background: color-mix(in srgb, var(--blue) 8%, var(--panel)) }"), 1)
+        self.assertEqual(rawlooks.tints(".a { background: color-mix(in srgb, var(--blue) 8%, var(--panel)) }"), 1)
 
     def test_a_planted_row_hover_is_named(self):
         planted = ".tkrow:hover { background: var(--tint-hover) } .tkey:hover { color: var(--text) } " \
                   ".minecard:not(.open, .lit) > .top { padding: 4px }"
-        self.assertEqual(looks.row_states(planted), [".tkrow:hover"])
-        self.assertEqual(looks.row_states(".tkrow:is(.x, :hover), .tkrow:where(:focus-visible, :hover), .s2.open { background: red }"),
+        self.assertEqual(rawlooks.row_states(planted), [".tkrow:hover"])
+        self.assertEqual(rawlooks.row_states(".tkrow:is(.x, :hover), .tkrow:where(:focus-visible, :hover), .s2.open { background: red }"),
                          [".tkrow.x:hover", ".tkrow:focus-visible:hover", ".s2.open"])
-        self.assertEqual(looks.corners(".a { border-top-left-radius: 7px } .b { border-radius: 0px }"), 1)
+        self.assertEqual(rawlooks.corners(".a { border-top-left-radius: 7px } .b { border-radius: 0px }"), 1)
 
     def test_a_planted_button_look_is_named(self):
         planted = ".x button.small { padding: 2px } .y button { margin: 0 } .z .linkbtn:hover { color: var(--blue) } " \
                   ".w .cht-btn { height: 3px }"
-        self.assertEqual(looks.buttons(planted), [".x button.small", ".z .linkbtn:hover", ".w .cht-btn"])
+        self.assertEqual(rawlooks.buttons(planted), [".x button.small", ".z .linkbtn:hover", ".w .cht-btn"])
 
     def test_row_states_live_in_rowstate(self):
         for path, css in styles().items():
             if "/rowstate/" in path:
                 continue
             with self.subTest(path=path):
-                self.assertEqual(looks.row_states(css), [], "a row's hover, picked, lit or open look goes in ui/rowstate/")
+                self.assertEqual(rawlooks.row_states(css), [], "a row's hover, picked, lit or open look goes in ui/rowstate/")
 
 
 class ThirdParty(unittest.TestCase):

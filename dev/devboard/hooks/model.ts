@@ -228,7 +228,7 @@ export type ToolsRunner = { running: boolean; state: string; last?: string; stop
   holds?: string }                                  // as the runner's
 // An item that went live: its title, when ("15:30", "yesterday 15:30"), its day and time ("10-24 15:30", a Done row's)
 // and its commit
-export type ToolsDone = { title: string; time: string; sha: string; day?: string }
+export type ToolsDone = { title: string; time: string; sha: string; day?: string; sonar?: string }   // sonar: its commit's "Sonar:" word
 // `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks; `done`:
 // the items gone live since Mark all seen was last pressed (never: today's), newest first; `last`: the newest today,
 // seen or not; `seen`: when it was pressed ("11:42"), '' never

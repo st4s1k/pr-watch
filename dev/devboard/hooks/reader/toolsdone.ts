@@ -8,6 +8,7 @@ import type { ToolsDone } from '../model.ts'
 import { iso, isoSeconds, mdhm, midnight, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
 import type { Files } from './paths.ts'
+import { withSonar } from './sonarword.ts'
 import { plain } from './text.ts'
 
 const DONE = /^work\.md: (.+) done \(([0-9a-f]{7,40})\)$/
@@ -49,6 +50,7 @@ export async function toolsDone(io: Io, f: Files, waits = ''): Promise<DoneRead>
     .filter((x) => !waits || !x.title.startsWith(waits))
   const bare = ({ title, time, day, sha }: Dated): ToolsDone => ({ title, time, day, sha })
   const today = all.find((x) => x.at >= day)
-  return { done: all.filter((x) => x.at >= (pressed || day)).map(bare), ...(today ? { last: bare(today) } : {}),
+  const done = await withSonar(io, io.tools, all.filter((x) => x.at >= (pressed || day)).map(bare))
+  return { done, ...(today ? { last: bare(today) } : {}),
     seen: pressed ? when(pressed, io.now) : '' }
 }

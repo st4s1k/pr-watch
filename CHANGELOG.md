@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the timers the rule keeps
+
+- **Fixed** Nothing changes for you, only a test. `test_every_timer_is_in_the_rule_s_kept_list` failed since v1.252.0 because the new `CLAIM` timer in `bin/reviews/reviewfacts.py` was not in the rule's kept list. It reads no remote state, so it is now listed in `DECISIONS.md`.
+
 ### Fixed a failing test of a ticket session's pull request
 
 - **Fixed** Nothing changes for you, only a test. `test_it_bases_its_branch_on_an_open_pr_it_needs_else_main_and_never_asks`

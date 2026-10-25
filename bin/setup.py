@@ -52,10 +52,9 @@ import background, busyfront, startfail  # noqa: E402,E401
 import automerge.api as automerge, netpause.api as netpause, tickets.api as tickets  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
-from core import home, jira as jira_core  # noqa: E402
+from core import home, jira as jira_core, runlocks, tools  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewsave  # noqa: E402
-from core import runlocks, tools  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 from skills.api import skillfiles as _skillfiles  # noqa: E402
 SKILL_WHY = _skillfiles.WHY

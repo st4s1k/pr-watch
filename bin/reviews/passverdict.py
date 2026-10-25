@@ -5,7 +5,30 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from reviews import triagenote  # noqa: E402
+from reviews import reviewthreads, triagenote  # noqa: E402
+
+STATUS_HINT = "Nothing blocks: only the lock's last status (what the review did) is not shown on the PR."
+VERDICT_HINT = ("The review's comments are on the PR; only its verdict is missing. Read them on the PR (the link) "
+                "and approve or answer there.")
+APPROVE_HINT = "Nothing outstanding: approve it on its card, under Ready for your approval."
+NOTE_HINT = ("The review's comments are on the PR; only its triage note is missing. The next pass on it (after a "
+             "push or a reply) posts a new one.")
+MARK_HINT = "Nothing to do: the next check may start another pass on this head by itself."
+
+
+def verdict_hint(ready):
+    """What the card's problem says when the verdict could not be posted: ready, the approval is the person's."""
+    return APPROVE_HINT if ready else VERDICT_HINT
+
+
+def left_open(threads, started, note=None):
+    """How many of the review's comments the verdict counts as left open: the open threads, the replies since
+    `started` (the pass's start) in threads the author resolved, and the triage note's (the file at `note`) asks as one."""
+    opened = reviewthreads.thread_marks(threads)["open"] + reviewthreads.replies_since(threads, started)
+    if note:
+        with open(note) as source:
+            opened += triagenote.has_open_items(source.read())
+    return opened
 
 
 def stacked(into_default):

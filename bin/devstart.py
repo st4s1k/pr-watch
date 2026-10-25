@@ -160,16 +160,14 @@ def waits(config, kept, now):
 def due(config, now, found, look=None, start=None):
     """The turn: each PR whose ticket wants a session (takeover.need()) gets a start claimed for the ticket, in a
     process of its own (start(repo, pr), else spawn()); a call that no longer stands goes. found(): Claude Code's
-    session list (None: no list on this Mac, nothing starts). Returns what to log; a failure is one warning, never the
-    turn's."""
+    session list (None: no list on this Mac, nothing starts). Returns what to log; a failure is a warning."""
     import devend                                         # here: it imports this module
     from devsession import stale                          # here: it imports devend
     try:
         return devend.due(config, now, found) + stale.due(config, now, found) + starts(config, now, found, look, start)
     except Exception as failure:
-        prwatch.report(SOURCE, "warning", f"Auto-fix could not start the dev sessions it owes: "
-                       f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
-                       state_dir=config["state_dir"])
+        prwatch.report(SOURCE, "warning", "Auto-fix could not start the dev sessions it owes: "
+                       + prwatch.one_line(failure, 200), detail=traceback.format_exc(), state_dir=config["state_dir"])
         return []
 
 

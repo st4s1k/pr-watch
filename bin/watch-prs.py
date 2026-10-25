@@ -717,14 +717,9 @@ def verdict_refused(config, repo, number, verdict, note=None):
 def comment_verdict(repo, number, head, level, stacked=False, started=None, note=None):
     """The COMMENT review a pass ends with when it may not approve: (body, ready). ready: nothing outstanding at a
     Full review, the approval left to the person. Its words are core/reviewbody.py's: a teammate's My PRs leaves them
-    out. What it counts as left open: the open threads, the replies since `started` (the pass's start) in threads the
-    author resolved, and the triage note's (the file at `note`) asks as one."""
-    threads = my_threads(repo, number)
-    opened = thread_marks(threads)["open"] + _reviewthreads.replies_since(threads, started)
-    if note:
-        with open(note) as source:
-            opened += triagenote.has_open_items(source.read())
-    return reviewbody.verdict(opened, level == "full" and not stacked)
+    out. What counts as left open: passverdict.left_open(), from the pass's start `started` and the triage note."""
+    return reviewbody.verdict(passverdict.left_open(my_threads(repo, number), started, note),
+                              level == "full" and not stacked)
 
 
 def withdraw_lock(config, repo, number, pr):
@@ -756,15 +751,6 @@ def full_head(saved, given, current):
         if head and head.lower().startswith(given.lower()):
             return head
     return given
-
-
-STATUS_HINT = "Nothing blocks: only the lock's last status (what the review did) is not shown on the PR."
-VERDICT_HINT = ("The review's comments are on the PR; only its verdict is missing. Read them on the PR (the link) "
-                "and approve or answer there.")
-APPROVE_HINT = "Nothing outstanding: approve it on its card, under Ready for your approval."
-NOTE_HINT = ("The review's comments are on the PR; only its triage note is missing. The next pass on it (after a "
-             "push or a reply) posts a new one.")
-MARK_HINT = "Nothing to do: the next check may start another pass on this head by itself."
 
 
 def post_note(repo, number, text, path, posted=lambda new: None):
@@ -884,7 +870,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             if marker:
                 print(passes.finish_pass(repo, number, marker, status, session_dir, open_comments(repo, number)))
         except Exception as failure:
-            failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", STATUS_HINT, "warning")
+            failed(f"final status not pushed: {prwatch.one_line(failure)}", "status", passverdict.STATUS_HINT, "warning")
         passes.drop_status(status)
         if marker:
             try:
@@ -918,7 +904,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             print(back)
         if pr["state"] != "OPEN" and (verdict in ("approve", "comment") or note):
             failed(f"no verdict and no note: the PR is {pr['state']}",
-                   None if pr["state"] in ("MERGED", "CLOSED") else "verdict", VERDICT_HINT)
+                   None if pr["state"] in ("MERGED", "CLOSED") else "verdict", passverdict.VERDICT_HINT)
         elif verdict == "approve":
             try:
                 why = passapproval.problem(repo, number, pr, head)
@@ -935,7 +921,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                     print(f"approved {what} at {head[:7]}" + ("" if answered else " (its answer was lost)"))
             except Exception as failure:                  # the card waits under Ready for your approval
                 ready = pr["headRefOid"] == head
-                failed(f"not approved: {prwatch.one_line(failure)}", "verdict", APPROVE_HINT if ready else VERDICT_HINT)
+                failed(f"not approved: {prwatch.one_line(failure)}", "verdict", passverdict.verdict_hint(ready))
         elif verdict == "request":                        # ours the lock dropped stays gone: the card offers it again
             gone, said = passapproval.stays_dropped(repo, number, pr, head, taken)
             print("verdict: the findings stand, no approval" + (f"\n{said}" if said else ""))
@@ -958,8 +944,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                                    "event=COMMENT", "-f", f"commit_id={head}", "-f", f"body={body}", timeout=60)
                         print(f"verdict posted at {head[:7]}: {body}")
             except Exception as failure:
-                failed(f"verdict not posted: {prwatch.one_line(failure)}", "verdict",
-                       APPROVE_HINT if ready else VERDICT_HINT)
+                failed(f"verdict not posted: {prwatch.one_line(failure)}", "verdict", passverdict.verdict_hint(ready))
         if (note or hold) and pr["state"] == "OPEN":
             try:
                 text = ""
@@ -970,13 +955,13 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 print(post_note(repo, number, text, note or "the note",
                                 lambda new: checkpass.noted(config, repo, number, new)))
             except Exception as failure:
-                failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
+                failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", passverdict.NOTE_HINT)
         if do_mark:
             try:
                 mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict, dropped=gone,
                      pass_start=saved)
             except Exception as failure:
-                failed(f"not marked: {prwatch.one_line(failure)}", "mark", MARK_HINT)
+                failed(f"not marked: {prwatch.one_line(failure)}", "mark", passverdict.MARK_HINT)
     finally:                                              # a claim left behind blocks the PR for 2 h
         try:
             released = release_pass(config, repo, number, session)

@@ -128,7 +128,6 @@ FULL_LIST = set()                                      # repos whose PR list cam
 LOGINS = {}                                            # host -> (login or None, error or None), once per cycle
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
-REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
 CALLS = {}                                             # repo name -> every gh call of its read this check, timed
 SPANS = {}                                             # repo name -> (when its read began, when it ended)
 
@@ -330,7 +329,7 @@ def failed(repo, step, failure):
         count = (before.get("failures") or 0) + 1 if before.get("step") == step else 1
         entry.update(ok=False, step=step, error=text, failures=count, kind=prwatch.failure_kind(text),
                      since=before.get("since") if before.get("step") == step else now())
-    line = failure_line(HEALTH["failing"], HEALTH["was_failing"], f"{repo['name']} {step}", text, now())
+    line = health.failure_line(HEALTH["failing"], HEALTH["was_failing"], f"{repo['name']} {step}", text, now())
     if dry_run:
         print(f"FAILED {repo['name']} {step}: {text}" + ("" if line else " (already logged)"))
         return
@@ -344,34 +343,19 @@ def failed(repo, step, failure):
                    detail=detail, state_dir=STATE, at=now(), repo=repo["name"], recovers=True)
 
 
-def failure_line(failing, previous, key, text, at):
-    """The actions.log line for one failing step this cycle, or None, and its record in `failing`.
-    key: "api watch"; previous: the "failing" records of the last cycle; at: now (a stamp)."""
-    old = previous.get(key)
-    if old and old.get("error") == text and old.get("since") and old.get("loggedAt"):
-        record = dict(old, count=int(old.get("count") or 1) + 1)
-        failing[key] = record
-        if (prwatch.parse_stamp(at) - prwatch.parse_stamp(old["loggedAt"])).total_seconds() < REMIND_SECONDS:
-            return None
-        record["loggedAt"] = at
-        return f"{key} still failing since {old['since'][11:16]} UTC: {text}"
-    failing[key] = {"error": text, "since": at, "loggedAt": at, "count": 1}
-    return f"{key} failed: {text}"
-
-
 def log_recoveries():
     """After the last step of a cycle: one "recovered" line for each step that failed in the last cycle and
     worked in this one; every open record in errors.log of a step that worked in this one marked recovered, whatever
     its message (it may have failed in two ways, or two cycles ago); then "works again" for each announced error
     that stayed fixed 10 min (the host's check point: the errors feature)."""
-    for key, line in recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
+    for key, line in health.recovery_lines(HEALTH["was_failing"], HEALTH["failing"], RAN_OK):
         if dry_run:
             print(f"RECOVERED {line}")
             continue
         append("actions.log", line)
     if not dry_run:
         close_records(RAN_OK - set(HEALTH["failing"]))
-        for host in reached_hosts(CONFIG.get("repos") or [], RAN_OK, HEALTH["failing"]):
+        for host in health.reached_hosts(CONFIG.get("repos") or [], RAN_OK, HEALTH["failing"]):
             prwatch.network_recovered(host, STATE, at=now())
         prwatch.HOST.fire("check", CONFIG, STATE, now())   # the features' turn after a check (ARCHITECTURE.md)
 
@@ -385,22 +369,6 @@ def close_records(worked):
         start = f"{key} failed:"
         if any(found.startswith(prwatch.error_key("watcher", start, repo)) for found in open_keys):
             prwatch.recovered("watcher", start, state_dir=STATE, at=now(), repo=repo, prefix=True)
-
-
-def reached_hosts(repos, ran_ok, failing):
-    """The hosts a step reached this cycle (it ran fine) and none failed to reach (offline, down or rate limited)."""
-    host_of = {repo["name"]: repo["host"] for repo in repos}
-    reached = {host_of.get(key.split(" ", 1)[0]) for key in ran_ok}
-    missed = {host_of.get(key.split(" ", 1)[0]) for key, record in failing.items()
-              if prwatch.failure_kind(record.get("error") or "") in ("offline", "down", "rate")}
-    return sorted(host for host in reached - missed if host)
-
-
-def recovery_lines(previous, failing, ran_ok):
-    """(step, line) for each step that failed in the last cycle and ran fine in this one. A step that did not
-    run (the repo was dropped) is forgotten without a line."""
-    return [(key, f"{key} recovered (failing since {old.get('since', '')[11:16]} UTC)")
-            for key, old in sorted(previous.items()) if key not in failing and key in ran_ok]
 
 
 def write_health(started, running=False):
@@ -637,7 +605,7 @@ def run_background(current):
     except Exception as failure:
         codeswap.end_if_swapped()
         text = prwatch.one_line(failure)
-        line = failure_line(HEALTH["failing"], HEALTH["was_failing"], "background", text, now())
+        line = health.failure_line(HEALTH["failing"], HEALTH["was_failing"], "background", text, now())
         if line:
             append("actions.log", line)
         prwatch.report("watcher", "error", f"background failed: {text}", detail=traceback.format_exc(),

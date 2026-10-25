@@ -1,9 +1,9 @@
 # health
 
-Can this Mac reach GitHub and Claude, is Claude Code logged in, and which Claude Code sessions run on this Mac. Three
+Can this Mac reach GitHub and Claude, is Claude Code logged in, and which Claude Code sessions run on this Mac. Four
 modules, one job each: `probe.py` (the health check), `login.py` (Claude Code's login check), `sessionlist.py` (Claude
-Code's own session list). DECISIONS.md: "No network is a pause, not errors", "Claude Code is logged out only when it
-says so".
+Code's own session list), `stepfail.py` (the lines of a failing step). DECISIONS.md: "No network is a pause, not
+errors", "Claude Code is logged out only when it says so".
 
 ## What it takes
 
@@ -25,6 +25,8 @@ It hooks no point: the top calls its api. Each name is typed.
 | `failing(host, config, waiting)` | what does not answer: `["GitHub"]`, `["Claude"]`, both, or `[]` (green) | `bin/pausedstart.py` |
 | `PROBE_SECONDS` | the longest a probe waits | `bin/pr-watchd.py` (each check's first call) |
 | `ready(host, config, claude, now)` | the login check before a background start, a good answer kept 10 min; logged out while Claude's servers do not answer is the pause | `bin/background.py`, `bin/devhands.py` |
+| `failure_line(failing, previous, key, text, at)` | the actions.log line for a step that fails (again at most every 30 min), and its record in `failing` | `bin/pr-watchd.py` |
+| `recovery_lines(previous, failing, ran_ok)`, `reached_hosts(repos, ran_ok, failing)` | a line for each step that works again, and the hosts a check reached | `bin/pr-watchd.py` |
 | `setup_line(claude, version)` | the setup page's Claude Code line | `bin/setup.py` |
 | `sessions(folder)` | the Claude Code sessions that run now (none exiting or a zombie), one row per session id, with what each waits on in its window and what tells it from another of its name | `bin/devsession/devsession.py`, `bin/answers.py` and the other commands that give it to `core/caller.py`, `bin/promptwait.py`, the My PRs cards, … |
 | `once(found)` | a function that gives `sessions()`, read at its first call only (or `found`) | `bin/threadcarry.py`, `bin/answerclock.py`, `bin/needsyou.py`, the My PRs cards |

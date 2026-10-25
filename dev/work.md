@@ -1411,3 +1411,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   review's picture rule are gone, and ship-docs no longer refuses a mockup item that has no tests/looks/ picture. Old
   pictures stay in tests/looks/, and the real-words check still reads any a build changes. Live at the next build
   session after the merge. Sonar: skipped, SonarQube not running
+- **Every build checks its own changes with SonarQube before handover and fixes the issues it added, part 3: the board
+  shows the "Sonar:" word.** *(S · behaviour)* 814d2da: A Done row on the board now shows its build commit's "Sonar:"
+  word before the commit: "Sonar: clean", "Sonar: 2 fixed" or "Sonar: skipped". A commit without the word shows none. It
+  covers the tools' Done and the Features, Bugs and Tests Done. Live as the board reloads (version 1.65.3). The reader
+  has a test with a made-up git show. Sonar: skipped, SonarQube not running

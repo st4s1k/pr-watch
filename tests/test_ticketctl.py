@@ -173,7 +173,9 @@ class Commands(unittest.TestCase):
             json.dump(kept, out)
         self.assertEqual(ticketctl.run(self.state, ["decided", "ABC-7", asked, "ten seconds"], T0),
                          (0, "ABC-7: kept what you read of q1"))
-        self.assertEqual(tickets.questions_listed(self.state, T0)[0]["read"]["said"], "ten seconds")
+        with open(where) as source:     # a read question leaves the list but stays kept, whole
+            self.assertEqual(json.load(source)["questions"][0]["read"]["said"], "ten seconds")
+        self.assertEqual(tickets.questions_listed(self.state, T0), [])
 
     def test_its_usage_names_both(self):
         done = self.ctl("nothing-such")

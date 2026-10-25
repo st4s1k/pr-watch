@@ -30,7 +30,7 @@ test('their Done, under their Queue: the new items newest first, each its time, 
       .toEqual([['group-tools-head', cols], ['group-tools-rule', undefined], ['tools-flight', cols], ['tools', cols], ['done', cols]])
   }
   const card = must(board(BUILDING, 140, { tools: true }), 'done')
-  expect([said(must(card, 'done-h')), said(must(card, 'done-about'))]).toEqual(['▾ DONE', '3 today'])
+  expect([said(must(card, 'done-h')).trim(), find(card, 'done-about')]).toEqual(['▾ DONE  3 today', undefined])   // once, on the title line
   expect(said(must(card, 'dn0'))).toMatch(/^15:30  The queues' pause line says when builds go on +fabd493$/)
   expect([1, 2].map((k) => said(must(card, 'dn' + k)).slice(0, 7))).toEqual(['14:48  ', '13:57  '])
   expect(said(must(board(BUILDING, 95, { tools: true }), 'dn1'))).toMatch(/…  +5f87349$/)      // a long title cut, the commit kept
@@ -38,11 +38,11 @@ test('their Done, under their Queue: the new items newest first, each its time, 
 })
 
 test('its title line has Mark all seen, open and folded; folded it says how many are new', () => {
-  expect(titleLine(must(board(BUILDING, 140, { tools: true }), 'done-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all seen \]$/)
+  expect(titleLine(must(board(BUILDING, 140, { tools: true }), 'done-head'))).toMatch(/^▾ DONE  3 today +4 ▾  \[ Mark all seen \]$/)
   const folded = titleLine(must(board(BUILDING, 140, { tools: true, folded: ['done'] }), 'done-head'))
   expect(folded).toMatch(/^▸ DONE  3 today +4 ▾  \[ Mark all seen \]$/)
   const since = withTools({ ...TOOLS_BUILDING, done: DONE, seen: '11:42' })
-  expect(said(must(board(since, 140, { tools: true }), 'done-about'))).toBe('3 since you last marked')
+  expect(said(must(board(since, 140, { tools: true }), 'done-h')).trim()).toBe('▾ DONE  3 since you last marked')
 })
 
 test('a row says its day and time when the read gives it, else its time', () => {
@@ -81,7 +81,7 @@ test('Mark all seen: kept as the time pressed, the Done card goes at once, Last 
 
 test('more than 4: they scroll with their ▲ ▼, and with the keys once a click selects them', async ($, on) => {
   const head = must(board(MANY, 140, { tools: true }), 'done-about')
-  expect(said(head)).toMatch(/^6 today · 1–4 of 6/)
+  expect(said(head)).toBe('1–4 of 6')
   stubs(on, [MANY])
   const ui = await opened($, 140)
   await clickTitle(ui, 'group-tools-title')

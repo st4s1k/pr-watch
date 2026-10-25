@@ -12,7 +12,7 @@ test('Released shows 3 in the one column, narrow or wide', () => {
   for (const cols of [95, 140]) {
     const b = board(FILLED, cols)
     expect([rowsOf(b), drawnRows(b).released]).toEqual([3, 3])
-    expect(said(must(b, 'released-about'))).toMatch(/^1 new since you last looked · 1–3 of 40/)
+    expect([said(must(b, 'released-h')).trim(), said(must(b, 'released-about'))]).toEqual(['▾ RELEASED  1 new', '1–3 of 40'])
   }
 })
 

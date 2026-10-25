@@ -32,11 +32,10 @@ test('its rows: day and time, title, commit at the right end, newest first', () 
 })
 
 test('its title line has Mark all seen, open and folded; it says how many since the last press, or today', () => {
-  expect(titleLine(must(board(DONE, 140), 'queueDone-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all seen \]$/)
-  expect(said(must(board(DONE, 140), 'queueDone-about'))).toBe('2 since you last marked')
+  expect(titleLine(must(board(DONE, 140), 'queueDone-head'))).toMatch(/^▾ DONE  2 since you last marked +4 ▾  \[ Mark all seen \]$/)
   expect(titleLine(must(board(DONE, 140, { folded: ['queueDone'] }), 'queueDone-head')))
     .toMatch(/^▸ DONE  2 since you last marked +4 ▾  \[ Mark all seen \]$/)
-  expect(said(must(board(DONE, 140), 'bugsDone-about'))).toBe('1 today')                    // never pressed
+  expect(said(must(board(DONE, 140), 'bugsDone-h')).trim()).toBe('▾ DONE  1 today')       // never pressed
 })
 
 test('every heading says how many are done, 0 too', () => {

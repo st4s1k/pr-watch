@@ -34,7 +34,7 @@ test('open: their In flight over their Queue, each as wide as the board, wide or
 test('their Queue: its first row the item being built, in the running blue, the rest numbered from 1', () => {
   const { tree, moving } = drawBoard(WITH, 140, { tools: true })
   const card = must(tree, 'tools')
-  expect(texts(card).slice(0, 3).join('|')).toBe('▾ |QUEUE|1 building · 6 waiting')
+  expect(texts(card).slice(0, 4).join('|')).toBe('▾ |QUEUE|  |1 building · 6 waiting')
   expect(findAll(must(card, 'tools0'), 'Raster').map((r) => r.props?.key)).toEqual(['spin-tools', 'shine-tools'])
   expect(moving.find((m) => m.key === 'shine-tools')?.draw).toMatchObject({ kind: 'shimmer', live: true })
   expect(said(must(card, 'tools1'))).toMatch(/^ 1  Tools item 2 +S · polish *$/)
@@ -82,7 +82,7 @@ test('a stage that waits for the maintainer is held: its mark, its words, now at
   const shape = journeyShape(TOOLS_HELD.flight!.stages, 100)
   expect([shape[nowAt(shape)!]?.stage, shape[nowAt(shape)!]?.role, shape[nowAt(shape)! - 1]?.role]).toEqual([2, 'track', 'gap'])
   expect(moving.filter((m) => /tools/.test(m.key))).toEqual([])
-  expect(texts(must(tree, 'tools')).slice(0, 4).join('|')).toBe('▾ |QUEUE|6 waiting| 1  ')
+  expect(texts(must(tree, 'tools')).slice(0, 4).join('|')).toBe('▾ |QUEUE|  |6 waiting')
 })
 
 test('nothing in flight: their In flight card says so, their Queue under it', () => {

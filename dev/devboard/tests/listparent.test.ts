@@ -26,17 +26,16 @@ test('each list has the same title line: its words, the rows dropdown, ▲ ▼ o
     const b = board(MORE, cols, { tools: true })
     for (const [list, title] of ALL_LISTS) {
       const line = titleLine(must(b, list + '-head'))
-      expect(list + ': ' + line).toMatch(new RegExp('^' + list + ': ▾ ' + title + ' +\\d+ ▾  ' + (isDone(list) ? '\\[ Mark all seen \\] ' : '') + '\\[ ▲ \\] \\[ ▼ \\]$'))
+      expect(list + ': ' + line).toMatch(new RegExp('^' + list + ': ▾ ' + title + '(  \\S.*?)? +\\d+ ▾  ' + (isDone(list) ? '\\[ Mark all seen \\] ' : '') + '\\[ ▲ \\] \\[ ▼ \\]$'))
       expect([list, line.length]).toEqual([list, Number(must(b, list).props?.width) - 4])
     }
     const whole = board(MORE, cols, { tools: true, picks: Object.fromEntries(ALL_LISTS.map(([l]) => [l, 'all'])) })
     for (const [list] of ALL_LISTS) expect(list + ': ' + titleLine(must(whole, list + '-head'))).toMatch(/: \S.* all ▾(  \[ Mark all seen \])?$/)
   }
   const few = board({ ...MORE, tools: { ...TOOLS_BUILDING, done: done.slice(0, 2) }, releases: releases(2) }, 95, { tools: true })
-  expect(titleLine(must(few, 'released-head'))).toMatch(/^▾ RELEASED +3 ▾$/)   // all shown: no ▲ ▼
-  expect(said(must(few, 'released-about'))).toBe('1 new since you last looked')
-  expect(titleLine(must(few, 'done-head'))).toMatch(/^▾ DONE +4 ▾  \[ Mark all seen \]$/)   // its own button stays
-  expect(said(must(few, 'done-about'))).toBe('2 today')
+  expect(titleLine(must(few, 'released-head'))).toMatch(/^▾ RELEASED  1 new +3 ▾$/)   // all shown: no ▲ ▼
+  expect(said(must(few, 'released-h')).trim()).toBe('▾ RELEASED  1 new')
+  expect(titleLine(must(few, 'done-head'))).toMatch(/^▾ DONE  2 today +4 ▾  \[ Mark all seen \]$/)   // its own button stays
   expect([find(few, 'r-up'), find(few, 'dn-down')]).toEqual([undefined, undefined])
 })
 
@@ -80,7 +79,7 @@ test('a pick on Released and on Done is kept, shows that many, and comes back af
   expect(await ui.find({ type: 'Text', text: 'Done item 5' })).toBeUndefined()
   await pick(ui, 'rows-done', '6')
   await has(ui, 'Done item 6')
-  expect(await drawn(ui, 'done-about')).toBe('6 today')                          // all shown: no where-it-is words
+  expect(await ui.find({ key: 'done-about' })).toBeUndefined()                    // all shown: no where-it-is words
   expect(kept.at(-1)).toEqual({ ...FIRST_PICKS, released: '6', done: '6' })
   await start($)                                                                   // a reload reads back what was kept
   expect(await drawn(ui, 'released-about')).toMatch(/of 40/)

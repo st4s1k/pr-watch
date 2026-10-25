@@ -70,7 +70,7 @@ const CARDS = FOLDS.filter((c) => !c.startsWith('group-'))      // the lanes' he
 test('a click on the title line of each lane\'s card folds it to that line, its words kept; another opens it', async ($, on) => {
   const ui = await everyCard($, on)
   await foldEach(ui, CARDS.slice(0, 6))                                          // Features' and Bugs' In flight, queue and Done
-  expect(await shown(ui, 'queue')).toMatch(/^▾ QUEUE10 waiting/)           // open: the counts are a line under the title
+  expect(await shown(ui, 'queue')).toMatch(/^▾ QUEUE  10 waiting1–4 of 10/)   // open: the counts are on the title line, where it stands under it
   await clickTitle(ui, 'queue-title')
   expect(await shown(ui, 'queue')).toMatch(/^▸ QUEUE  10 waiting · next: Item 1/)   // folded, its title line says what it holds
 })

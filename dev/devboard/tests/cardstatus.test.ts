@@ -6,6 +6,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { FOLDS } from '../hooks/folds.ts'
+import { isList } from '../hooks/lists.ts'
 import { inFlow, type Node } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { weekTone } from '../hooks/usagebar.ts'
@@ -57,14 +58,16 @@ test('folded, every card\'s title line says its status, and nothing is drawn und
   }
 })
 
-test('open, the title line is the mark and the title; its status is in the card\'s body', () => {
+// A list says what it holds on its open title line too (the maintainer, 2026-10-25); the other cards, in their bodies
+test('open, the title line is the mark and the title, and a list\'s counts; the other cards\' status is in their bodies', () => {
   const drawn = cards(board(ALL, 140, OPEN))
   expect(Object.keys(drawn).length).toBeGreaterThan(15)
   for (const [key, card] of Object.entries(drawn)) {
     const line = title(card).replace(/^▾ /, '')
     const name = SAYS[key]![0]
     expect([key, title(card).startsWith('▾ ' + name)]).toEqual([key, true])
-    expect([key, line.slice(name.length).replace(/\s*(\d+|all) ▾\s*$/, '').trim()]).toEqual([key, ''])   // only a dropdown's face may follow
+    const rest = line.slice(name.length).replace(/\s*(\d+|all) ▾\s*(\[.*)?$/, '').trim()   // a dropdown's face and the buttons may follow
+    expect([key, isList(key) || rest === '']).toEqual([key, true])
   }
 })
 

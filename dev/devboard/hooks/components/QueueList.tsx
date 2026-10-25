@@ -140,7 +140,7 @@ function QueueList({ list, title, items, lines = [], paused, preview, hover, ...
   let n = 0
   const numbers = items.map((i) => (i.building ? 0 : ++n))           // the item being built is not numbered
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : tagWords(i))))   // all: no jump as it scrolls
-  return <List list={list} title={title} items={entries} words={() => [counts(items)]} status={queueStatus(items)} {...card}
+  return <List list={list} title={title} items={entries} words={() => [counts(items)]} status={queueStatus(items)} lead={counts(items) ? [{ t: counts(items), d: true }] : undefined} {...card}
     row={(e, _, k) => 'line' in e ? cutLine(list, e.line, k, iw, numbers[e.line.at] || 0)
       : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at), hover)}
     hit={(shown) => hitLayer(list, shown.flatMap((e): QueueRow[] => {

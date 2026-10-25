@@ -1,4 +1,4 @@
-// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud: the session
+// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud | [lane] --source: the session
 // settings the dev board set for a runner's sessions (state/sessions.json, written by the board's runner lines; the
 // maintainer, 2026-10-06: "it's the model and effort for the spawned sessions for build test and so on"): prints
 // "<model> <effort> <workflows>" for the runner's session, which reads it as each session starts (a session already
@@ -14,14 +14,18 @@
 //              by-size: medium for an S item, high for a larger one (and when --size is not said)
 //   workflows  on or off: on, the build prompt allows one workflow, for its review step only
 //
-//   cloud      on or off (--cloud prints it alone): on, the runner's builds run in a cloud session, this Mac checks,
-//              merges and releases them (the maintainer, 2026-10-16: "yes" to building in the cloud until the included
-//              cloud credit ends; runner/ts/cloud.ts)
+//   source     subscription, api or cloud (--source prints it alone): what the runner's sessions run on, its pick while
+//              that source's master switch is on (state/api-key.on, state/cloud.on), else the subscription (the
+//              maintainer, 2026-10-25: "global is a master gate")
+//   cloud      on or off (--cloud prints it alone): on while the source is cloud: the runner's builds run in a cloud
+//              session, this Mac checks, merges and releases them (the maintainer, 2026-10-16: "yes" to building in the
+//              cloud until the included cloud credit ends; runner/ts/cloud.ts)
 //
 // Missing, unreadable or not one of those: the stage's default, plan opus by-size, build sonnet by-size, workflows off,
-// cloud off. The file read as the board reads it (devboard/hooks/reader/sessionsettings.ts: each part checked, a lane
+// source api. The file read as the board reads it (devboard/hooks/reader/sessionsettings.ts: each part checked, a lane
 // from before the split read in the new shape). Pure: the file's JSON is given (tools/settings.mjs reads it).
 import { settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
+import { inEffect } from '../../devboard/hooks/settings.ts'
 
 const LANES = ['', 'bugs', 'testfix', 'tools'] as const
 const STAGES = ['plan', 'build'] as const
@@ -37,10 +41,12 @@ function option(args: string[], flag: string, allowed: readonly string[], fallba
   return allowed.includes(got) ? got : fallback
 }
 
-// What the tool prints for <args>, <json> the file's (undefined: none, or no JSON)
-export function settingsLine(args: string[], json: unknown): string {
+// What the tool prints for <args>, <json> the file's (undefined: none, or no JSON), <masters> which master switches are on
+export function settingsLine(args: string[], json: unknown, masters = { api: false, cloud: false }): string {
   const s = settingsFrom(json)[(args.find((a) => (LANES as readonly string[]).includes(a)) ?? '') as Lane]
-  if (args.includes('--cloud')) return s.cloud ? 'on' : 'off'
+  const src = inEffect(s.source, masters.api, masters.cloud)
+  if (args.includes('--source')) return src
+  if (args.includes('--cloud')) return src === 'cloud' ? 'on' : 'off'
   const part = s[option(args, '--stage', STAGES, 'build') as (typeof STAGES)[number]]
   let effort = resolved(part.effort, option(args, '--size', ['S', 'M', 'L', 'XL'], ''))
   if (effort === 'default' && !args.includes('--says-default')) effort = 'xhigh'   // a runner loop started before

@@ -1,7 +1,8 @@
 // One runner's box on the SETTINGS card, wide (the maintainer, 2026-10-20, "E3": settings-sep3.png): a thin box with
 // the runner's name bold on its top border and what it runs in grey after it. Inside, no column heads: "plan" and
-// "build" in yellow, each with a grey "model" and "effort" before its dropdown; a dotted rule; then "workflows" and
-// "cloud", each its own line, yellow, its switch where the model stands
+// "build" in yellow, each with a grey "model" and "effort" before its dropdown; a dotted rule; then "source" (the
+// maintainer, 2026-10-25: a radio, subscription, API credit or cloud) and "workflows", each its own line, yellow, its
+// controls in the first column after the label
 import type { RenderChildren } from 'claude-code'
 import type { BoardData } from '../model.ts'
 import { pad, width as columns } from '../text.ts'
@@ -9,7 +10,7 @@ import { drawing } from '../ui/context.ts'
 import { Dropdown } from '../ui/Dropdown.tsx'
 import { Line } from '../ui/Line.tsx'
 import type { Lane, Part } from '../settings.ts'
-import { linesOf, Toggle, type OnPick, type Stageline } from './settingsLines.tsx'
+import { linesOf, SourceRadio, Toggle, type OnPick, type Stageline } from './settingsLines.tsx'
 
 // The box's columns: the yellow label, "model" and its dropdown, "effort" and its dropdown. The box is their sum plus
 // its border, its border and a space each side
@@ -42,14 +43,22 @@ function Stage({ id, line, onPick }: RowProps & { line: Stageline }) {
   </Box>
 }
 
-// "workflows" or "cloud" on a line of its own, its switch under the model
-function Switched({ id, line, part, onPick }: RowProps & { line: Stageline; part: 'workflows' | 'cloud' }) {
+// "source" on a line of its own, its radio in the first column after the label
+function Source({ id, lane, d, onPick }: RowProps & { lane: Lane; d: BoardData }) {
+  const { Box } = drawing().el
+  return <Box key={id + 'source-line'} flexDirection="row" width={BOX}>{side(id + 'sourcel', '│ ')}
+    {label(id + 'source-name', 'source', COLS.label)}
+    <Col id={id + 'source-col'} width={INNER - COLS.label}><SourceRadio id={id} lane={lane} d={d} onPick={onPick} room={INNER - COLS.label} /></Col>
+    {side(id + 'sourcer', ' │')}</Box>
+}
+
+// "workflows" on a line of its own, its switch in the first column after the label
+function Switched({ id, line, part, onPick }: RowProps & { line: Stageline; part: 'workflows' }) {
   const { Box } = drawing().el
   const sw = line.switches.find((s) => s.part === part)!
   return <Box key={id + part + '-line'} flexDirection="row" width={BOX}>{side(id + part + 'l', '│ ')}
-    {label(id + part + '-name', part, COLS.label)}{label(id + part + '-gap', '', COLS.modelWord, true)}
-    <Toggle id={id} sw={sw} room={COLS.model} onPick={onPick} />
-    <Col id={id + part + '-fill'} width={COLS.effortWord + COLS.effort}>{null}</Col>{side(id + part + 'r', ' │')}</Box>
+    {label(id + part + '-name', part, COLS.label)}
+    <Toggle id={id} sw={sw} room={INNER - COLS.label} onPick={onPick} />{side(id + part + 'r', ' │')}</Box>
 }
 
 // The top border: the corner, the name bold in its colour, what the runner runs in grey, then the border to the corner
@@ -70,8 +79,8 @@ export function SettingsBox({ lane, d, id, name, runs, onSet }: { lane: Lane; d:
     <Top id={id} name={name} runs={runs} />
     {lines.map((line) => <Stage id={id + line.stage + '-'} line={line} onPick={onPick} />)}
     <Line key={id + 'rule'} width={BOX} segs={[{ t: '│ ' + '┄'.repeat(INNER) + ' │', d: true }]} />
+    <Source id={id} lane={lane} d={d} onPick={onPick} />
     <Switched id={id} line={build} part="workflows" onPick={onPick} />
-    <Switched id={id} line={build} part="cloud" onPick={onPick} />
     <Line key={id + 'bottom'} width={BOX} segs={[{ t: '╰' + '─'.repeat(BOX - 2) + '╯', d: true }]} />
   </Box>
 }

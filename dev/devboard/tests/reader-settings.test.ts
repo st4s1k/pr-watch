@@ -18,11 +18,14 @@ test('what the board wrote, each part checked, the defaults otherwise', async ()
     bugs: { plan: { model: 'x; rm -rf /', effort: 'huge' }, build: { model: 5, effort: ['high'] }, workflows: 'yes' },
     tools: { build: { model: 'sonnet', effort: 'high' } } })
   expect(await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)).toEqual({
-    '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true, cloud: false }, bugs: DEFAULT,
-    testfix: DEFAULT, tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false, cloud: false } })
-  const cloud = JSON.stringify({ tools: { cloud: true }, bugs: { cloud: 'yes' } })            // on only when true
-  const got = await readSettings(fakeIo({ files: { [FILE]: cloud } }), FILE)
-  expect([got[''].cloud, got.bugs.cloud, got.tools.cloud]).toEqual([false, false, true])
+    '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true, source: 'api' }, bugs: DEFAULT,
+    testfix: DEFAULT, tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false, source: 'api' } })
+  const sources = JSON.stringify({ '': { source: 'subscription' }, bugs: { source: 'x; rm -rf /' }, tools: { source: 'cloud' } })   // one of the three
+  const got = await readSettings(fakeIo({ files: { [FILE]: sources } }), FILE)
+  expect([got[''].source, got.bugs.source, got.testfix.source, got.tools.source]).toEqual(['subscription', 'api', 'api', 'cloud'])
+  const before = JSON.stringify({ tools: { cloud: true }, bugs: { cloud: 'yes' }, testfix: { model: 'opus', cloud: true } })   // from before the sources: cloud only when true, else the API credit
+  const old = await readSettings(fakeIo({ files: { [FILE]: before } }), FILE)
+  expect([old[''].source, old.bugs.source, old.testfix.source, old.tools.source]).toEqual(['api', 'api', 'cloud', 'cloud'])
   expect((await readSettings(fakeIo({ files: { [FILE]: 'not json' } }), FILE)).bugs).toEqual(DEFAULT)
 })
 
@@ -31,7 +34,7 @@ test('a lane from before the split (one model, one effort) reads as a plan on Op
     tools: { effort: 'high' } })
   const got = await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)
   expect(got['']).toEqual({ plan: { model: 'opus', effort: 'by-size' }, build: { model: 'opus', effort: 'by-size' }, workflows: true,
-    cloud: false })
+    source: 'api' })
   expect(got.bugs.build).toEqual({ model: 'sonnet', effort: 'by-size' })               // "default" there: Sonnet
   expect(got.tools.build).toEqual({ model: 'sonnet', effort: 'by-size' })
   const bad = JSON.stringify({ '': { model: 'x; rm -rf /', effort: 'huge', workflows: true } })    // as the runner reads it

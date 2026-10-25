@@ -1,7 +1,8 @@
-// The API credit switch (the maintainer, 2026-10-21: "yes, do it now"): while state/api-key.on exists, a runner's Claude
-// session gets ANTHROPIC_API_KEY from the macOS keychain (item pr-watch-api-key) and runs on the Console credit, not on
-// the subscription. No file: nothing changes. A keychain read that fails or comes back empty: the session starts on the
-// subscription and one line says so. The key is never logged, never written. Only dev/ sessions: never the app's own.
+// The API credit (the maintainer, 2026-10-21: "yes, do it now"): a session of a runner whose source is the API credit
+// (run-queue.sh settings <lane> --source: its pick while state/api-key.on exists) gets ANTHROPIC_API_KEY from the macOS
+// keychain (item pr-watch-api-key) and runs on the Console credit, not on the subscription. Any other source: nothing changes.
+// A keychain read that fails or comes back empty: the session starts on the subscription and one line says so.
+// The key is never logged, never written. Only dev/ sessions: never the app's own.
 import { spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,10 +14,10 @@ const fromKeychain = () => {
   return ran.status === 0 ? (ran.stdout ?? '').trim() : ''
 }
 
-// <env> for a session of the runner whose state folder is <stateDir>, and what to say about it: { env, line }
+// <env> for a session whose runner's <source> is subscription, api or cloud, and what to say about it: { env, line }
 // ('' for no line). <read>: the keychain read, a test's own.
-export function withApiKey(env, stateDir, read = fromKeychain) {
-  if (!existsSync(join(stateDir, 'api-key.on'))) return { env, line: '' }
+export function withApiKey(env, source, read = fromKeychain) {
+  if (source !== 'api') return { env, line: '' }
   let key = ''
   try { key = read() } catch { key = '' }
   if (!key) return { env, line: 'api key on, but the keychain gave none: session starts on the subscription' }

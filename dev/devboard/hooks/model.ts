@@ -171,7 +171,10 @@ export type RunnerSession = {
 // runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
-export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; cloud: boolean }
+// what a runner's sessions run on: its subscription, the API credit or a cloud session; each source but the subscription
+// has a master switch (state/api-key.on, state/cloud.on), off for every runner
+export type Source = 'subscription' | 'api' | 'cloud'
+export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; source: Source }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting }
 export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string }   // which model or effort "default" is, a lane each
 
@@ -241,8 +244,8 @@ export type NotApplied = { time: string; lane: string; text: string }
 // The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
 export type CloneWait = { why: string; behind: number; since: string }
 
-// state/api-credit.json as read: the dollars spent on the key, its limit, its end date, when it ran out (HH:MM, or '')
-export type ApiCredit = { spent: number; limit: number; ends: string; used_up: string }
+// state/api-credit.json as read: the dollars spent on the key, when it ran out (HH:MM, or ''); no balance, no limit, no end date
+export type ApiCredit = { spent: number; used_up: string }
 
 export type BoardData = {
   now: string
@@ -251,6 +254,7 @@ export type BoardData = {
   clone_wait?: CloneWait | null  // the clone waits for main (reader/clonewait.ts); none when it has main
   api_credit?: boolean          // the runners' sessions run on the API credit (state/api-key.on), not on the subscription
   credit?: ApiCredit            // its dollars (state/api-credit.json), for the Settings card's switch
+  cloud_on?: boolean            // the cloud master switch (state/cloud.on)
   inbox: string[]
   released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
   releases?: Release[]          // every release, newest first

@@ -7,9 +7,10 @@ started 18 commits behind main: two clashes, fixed by hand, then all five board 
 
 ## What you see
 
-- The SETTINGS card: all three build lines (queue, bugs, tools) have a button "cloud off" beside "workflows off"; a
-  press turns it on (state/sessions.json, `"cloud": true` in the lane; `runner/settings.py <lane> --cloud` says on or
-  off). Default off.
+- The SETTINGS card: each runner (queue, bugs, tests, tools) has a "source" radio, subscription, API credit or cloud
+  (state/sessions.json, `"source"` in the lane; `run-queue.sh source <runner> cloud`), and the card's foot has the
+  "cloud" master switch (state/cloud.on; `run-queue.sh cloud on|off`). A runner builds in the cloud only while its source
+  is cloud and the master switch is on; `run-queue.sh settings <lane> --cloud` says on or off. Default off.
 - The tools In flight card, while a cloud session builds: its Build stage says "building in the cloud", and its meta
   line ends "cloud session", the session's page on ⌘Click (tools-flight.py `--link`).
 - queue.log, one line each: "building in the cloud: <link> (its branch: cloud/<slug>)", "the cloud session pushed

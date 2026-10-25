@@ -33,9 +33,26 @@ test('a lane from before the split: its model for the build, effort by size; "de
     ['medium', 'high', 'high', 'low'])
 })
 
-test("the cloud setting is each runner's own and off unless set on", () => {
-  assert.equal(settingsLine(['tools', '--cloud'], undefined), 'off')
-  const on = { tools: { cloud: true }, bugs: { cloud: 'yes' } }
-  assert.deepEqual(['tools', 'bugs', ''].map((lane) => settingsLine([lane, '--cloud'], on)), ['on', 'off', 'off'])
+test('the source is each runner\'s own: its pick, the subscription while its master switch is off', () => {
+  const picks = { tools: { source: 'cloud' }, bugs: { source: 'api' }, testfix: { source: 'subscription' } }
+  const src = (lane, masters) => settingsLine([lane, '--source'], picks, masters)
+  const off = { api: false, cloud: false }
+  const on = { api: true, cloud: true }
+  assert.deepEqual(['bugs', 'tools', 'testfix'].map((l) => src(l, on)), ['api', 'cloud', 'subscription'])
+  assert.deepEqual(['bugs', 'tools', 'testfix'].map((l) => src(l, off)), ['subscription', 'subscription', 'subscription'])
+  assert.equal(src('bugs', { api: true, cloud: false }), 'api')
+  assert.equal(src('tools', { api: true, cloud: false }), 'subscription')
 })
 
+test('--cloud says on only while the runner picked cloud and the cloud master is on', () => {
+  const picks = { tools: { source: 'cloud' }, bugs: { source: 'api' } }
+  assert.equal(settingsLine(['tools', '--cloud'], undefined), 'off')
+  assert.equal(settingsLine(['tools', '--cloud'], picks, { api: true, cloud: false }), 'off')
+  assert.deepEqual(['tools', 'bugs', ''].map((l) => settingsLine([l, '--cloud'], picks, { api: true, cloud: true })), ['on', 'off', 'off'])
+})
+
+test('a lane from before the sources: cloud true reads as cloud, anything else as the API credit', () => {
+  const old = { tools: { cloud: true }, bugs: { cloud: 'yes' }, testfix: { cloud: false } }
+  const on = { api: true, cloud: true }
+  assert.deepEqual(['tools', 'bugs', 'testfix', ''].map((l) => settingsLine([l, '--source'], old, on)), ['cloud', 'api', 'api', 'api'])
+})

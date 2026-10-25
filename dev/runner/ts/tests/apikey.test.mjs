@@ -10,19 +10,18 @@ import { tempDir } from './tempdir.mjs'
 
 const KEY = 'sk-ant-secret-123'
 
-test('no api-key.on: the environment is untouched and the keychain is not read', (it) => {
-  const s = tempDir(it, 'apikey')
-  const env = { A: '1' }
-  const got = withApiKey(env, s, () => assert.fail('read'))
-  assert.equal(got.env, env)
-  assert.equal(got.line, '')
+test('a runner on the subscription or the cloud: the environment is untouched and the keychain is not read', () => {
+  for (const source of ['subscription', 'cloud']) {
+    const env = { A: '1' }
+    const got = withApiKey(env, source, () => assert.fail('read'))
+    assert.equal(got.env, env)
+    assert.equal(got.line, '')
+  }
 })
 
-test('with api-key.on: the key is in the environment, the line does not name it', (it) => {
-  const s = tempDir(it, 'apikey')
-  writeFileSync(join(s, 'api-key.on'), 'x')
+test('a runner on the API credit: the key is in the environment, the line does not name it', () => {
   const env = { A: '1' }
-  const got = withApiKey(env, s, () => KEY + '\n'.trim())
+  const got = withApiKey(env, 'api', () => KEY + '\n'.trim())
   assert.equal(got.env.ANTHROPIC_API_KEY, KEY)
   assert.equal(got.env.A, '1')
   assert.equal(env.ANTHROPIC_API_KEY, undefined)
@@ -30,11 +29,9 @@ test('with api-key.on: the key is in the environment, the line does not name it'
   assert.ok(!got.line.includes(KEY))
 })
 
-test('with api-key.on but an empty or failing keychain: the subscription, one line', (it) => {
-  const s = tempDir(it, 'apikey')
-  writeFileSync(join(s, 'api-key.on'), 'x')
+test('on the API credit but an empty or failing keychain: the subscription, one line', () => {
   for (const read of [() => '', () => { throw new Error(`boom ${KEY}`) }]) {
-    const got = withApiKey({}, s, read)
+    const got = withApiKey({}, 'api', read)
     assert.equal(got.env.ANTHROPIC_API_KEY, undefined)
     assert.match(got.line, /subscription/)
     assert.ok(!got.line.includes(KEY))

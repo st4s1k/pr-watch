@@ -26,7 +26,7 @@ test('the RUNNERS card holds NOW then SETTINGS; its title line ends with Pause a
     expect(natural(must(b, 'runners-head'))).toBe(cols - 4)                        // the buttons at the right end
     expect(findAll(must(b, 'w-head'), 'Button')).toEqual([])                       // the top line: its name and live time only
     expect(said(must(b, 'head'))).toMatch(/^◆ pr-watch dev .* live · /)
-    expect([said(must(b, 'now-h')), said(must(b, 'settings-h'))].map((t) => t.trimEnd())).toEqual(['▾ NOW · ON THE SUBSCRIPTION', '▾ SETTINGS'])
+    expect([said(must(b, 'now-h')), said(must(b, 'settings-h'))].map((t) => t.trimEnd())).toEqual(['▾ NOW', '▾ SETTINGS'])
     fits(b, cols)
   }
   expect(labels(board(STOPPED_BY_YOU, 80), 'runners-head')).toEqual(['Start'])
@@ -143,8 +143,8 @@ test('NOW: a runner that holds for a ticket session says "holds: ABC-101 waits f
   for (const cols of [60, 80, 140]) fits(board(holding, cols), cols)
 })
 
-test("NOW's title line says which one the runners are on, by the API credit flag", () => {
+test("NOW's title line says ON THE API CREDIT only while every running runner is on it (apicredit.test.ts has the cases)", () => {
   const said_ = (d: BoardData) => said(must(board(d, 100), 'now-h')).trimEnd()
   expect(said_({ ...SHIPPING, api_credit: true })).toBe('▾ NOW · ON THE API CREDIT')
-  expect(said_({ ...SHIPPING, api_credit: false })).toBe('▾ NOW · ON THE SUBSCRIPTION')
+  expect(said_({ ...SHIPPING, api_credit: false })).toBe('▾ NOW')
 })

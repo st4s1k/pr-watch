@@ -17,7 +17,7 @@
 // size, S S S M M L, from the list's saved turn; Placed last at the bottom). A fold by remove+add keeps the oldest
 // part's Queued: line. Writes inbox/<NN>-<name>.item and prints the place and its neighbours.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { order, queued, rank } from '../../../devboard/hooks/reader/order.ts'
@@ -101,7 +101,8 @@ const PARK_UNTIL = ['Tests never write a file a running app reads in place', 'Th
 
 function flakesParked() {
   const texts = [show(f.work('dev'), 'HEAD:WORK.md').stdout ?? '', show(f.repo, 'origin/main:WORK.md').stdout ?? '']
-  for (const dir of [join(f.t, 'inbox'), join(f.t, 'inbox', 'bugs'), join(f.t, 'inbox', 'tests')]) {
+  for (const dir of [join(f.t, 'inbox'), join(f.t, 'inbox', 'bugs'), join(f.t, 'inbox', 'tests'),
+    join(f.t, 'queue', 'app'), join(f.t, 'queue', 'bugs')]) {
     texts.push(...named(dir, (n) => n.endsWith('.item')).map((n) => readText(join(dir, n))))
   }
   return PARK_UNTIL.some((t) => texts.some((x) => x.includes('**' + t)))
@@ -119,26 +120,28 @@ function laneFlag(args) {
   return [[...args.slice(0, i), ...args.slice(i + 2)], lane]
 }
 
-// The dev tools' item as a file in dev/queue/tools/: its Queued: line written, its place counted on the files as the
-// runner will read them (the saved turn), committed and pushed on the `queue` branch; the place printed. Exit status
-function addTools(name, text, dry) {
+// An item as a file in dev/queue/<lane>/: its Queued: line written, its place counted on the files as the runner will
+// read them (the saved turn), committed and pushed on the `queue` branch; the place printed. Exit status
+const TURN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: 'testfix' }
+const NOUN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: TESTS }
+function addFolder(lane, name, text, dry) {
   if (queued(text) === null) text += `\nQueued: ${ymdhm(new Date())}`
   if (!queuedir.ensure()) return fail('not queued: the queue folder dev/queue is not there (see queue.log)')
-  const found = queuedir.items('tools')
+  const found = queuedir.items(lane)
   const want = title(text).replace(/\.+$/, '')
   const same = found.find((i) => titleOf(i.text).replace(/\.+$/, '') === want)
   if (same) return fail(`not queued: already queued as ${same.name}.item`)
-  const turn = Number(turns().tools ?? 0) || 0
+  const turn = Number(turns()[TURN_KEY[lane] ?? 'queue'] ?? 0) || 0
   const sorted = order(found.map((i) => i.text.split('\n')), turn)
   const [spot, items] = place(sorted.map((i) => found[i].text.trim()), text, turn)
-  console.log(placeLine(NOUN.tools, spot, items))
+  console.log(placeLine(NOUN[NOUN_KEY[lane] ?? 'queue'] ?? '', spot, items))
   if (dry) return 0
   const got = queuedir.locked(() => {
-    const stem = queuedir.add('tools', name, text)
+    const stem = queuedir.add(lane, name, text)
     queuedir.save(`added: ${title(text)}`)
     return stem
   })
-  console.log(`wrote ${join('dev', 'queue', 'tools', got + '.item')}`)
+  console.log(`wrote ${join('dev', 'queue', lane, got + '.item')}`)
   return 0
 }
 
@@ -172,7 +175,11 @@ export function queueAdd(argv) {
     return 0
   }
   if (rank(text) === null) return fail(`no *(size · kind)* tag in: ${cut(text, 80)}`)
-  if (lane === 'tools') return addTools(name, text, dry)
+  const target = lane === 'tools' ? 'tools' : lane === 'tests' ? 'tests' : lane === 'bugs' ? 'bugs'
+    : lane === 'app' ? 'app' : laneOf(text) === 'bugs' ? 'bugs' : 'app'
+  if (target === 'tools' || existsSync(join(queuedir.ROOT, `migrated-${target}.txt`)) || existsSync(join(queuedir.ROOT, target))) {
+    return addFolder(target, name, text, dry)
+  }
   const list = lane === 'tests' ? TESTS : laneOf(text)
   const inbox = lanePaths(list)[1]
   const [spot, items] = place(queue(list), text, Number(turns()[list] ?? 0) || 0)   // the list as the runner keeps it,

@@ -31,7 +31,7 @@
 // state/queue-turns.json: {"queue": 0, "bugs": 0, "testfix": 0, "tools": 0, "said": ["<file>: <title>"]}: each list's
 // next slot of the six (S S S M M L), and the 3-day items already said.
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { isoSeconds, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { jumps } from '../../../devboard/hooks/reader/order.ts'
@@ -138,11 +138,18 @@ export function turn(path, lane, title) {
 export const textOf = () => spawnSync('git', ['-C', at.repo, 'show', 'origin/main:WORK.md'], { encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024 }).stdout ?? ''
 
+const FOLDER_LANE = { queue: 'app', bugs: 'bugs', testfix: 'tests', tools: 'tools' }
+const inFolder = (lane) => {
+  const fl = FOLDER_LANE[lane]
+  return fl === 'tools' || (!!fl && (existsSync(join(queuedir.ROOT, `migrated-${fl}.txt`)) || existsSync(join(queuedir.ROOT, fl))))
+}
+
 // The full title of the item of <lane> whose title starts so; null when none does
 export function find(lane, start, text = null) {
-  if (lane === 'tools') {
-    const name = at.queue.find('tools', start)
-    return name ? at.queue.titleIn('tools', name) : null
+  if (text === null && inFolder(lane)) {
+    const fl = FOLDER_LANE[lane]
+    const name = at.queue.find(fl, start)
+    return name ? at.queue.titleIn(fl, name) : null
   }
   text ??= textOf()
   if (!text.includes(MARK[lane])) return null
@@ -176,9 +183,10 @@ export function drop(lane, start, why) {
     console.error(`groom drop: no item of ${lane} starts with ${pyRepr(start)}`)
     return false
   }
-  if (lane === 'tools') {                           // parked as cut if dropped, else leaves outright, on `queue`
+  if (inFolder(lane)) {                             // parked as cut if dropped, else leaves outright, on `queue`
+    const fl = FOLDER_LANE[lane]
     at.queue.locked(() => {
-      at.queue.drop('tools', at.queue.find('tools', start), why)
+      at.queue.drop(fl, at.queue.find(fl, start), why)
       at.queue.save(`dropped: ${title}`)
     })
   } else removal(at.inbox[lane], title, why)        // each runner applies it: parked as cut if dropped, leaves if shipped

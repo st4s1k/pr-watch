@@ -4,8 +4,8 @@
 // docs sweep's: docsweepworld.mjs; the shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools
 // runner's: toolsworld.mjs.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync,
-  statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync,
+  renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
@@ -209,8 +209,7 @@ const items = (folder) => {                          // the inbox's item files, 
 const LANES = {
   '': { dev: 'dev', fix: 'fix', pauses: 'queue', shipped: '.shipped', stop: 'STOP', tag: '' },
   bugs: { dev: 'bugs', fix: 'bugfix', pauses: 'bugs', shipped: '.shipped-bugs', stop: 'STOP-bugs', tag: '[bugs] ' },
-  testfix: { dev: 'testfix', fix: 'testfix-fix', pauses: 'testfix', shipped: '.shipped-testfix', stop: 'STOP-testfix',
-    tag: '[testfix] ' },
+  testfix: { dev: 'testfix', fix: 'testfix-fix', pauses: 'testfix', shipped: '.shipped-testfix', stop: 'STOP-testfix', tag: '[testfix] ' },
   tools: { dev: 'dev', fix: 'fix', pauses: 'tools', shipped: '.shipped', stop: 'STOP-tools', tag: '[tools] ' },
 }
 
@@ -279,8 +278,8 @@ export function bugWorld(f) {
     // file (its build folder's and main's), and the inbox, the bug runner's and the tests runner's
     queue: () => [gitShow(f.dev, 'HEAD:WORK.md'), gitShow(f.repo, 'origin/main:WORK.md'),
       gitShow(f.work('testfix'), 'HEAD:dev/tests-work.md'), gitShow(f.repo, 'origin/main:dev/tests-work.md'),
-      ...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests'))]
-      .join('\n'),
+      ...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests')),
+      ...items(join(f.t, 'queue', 'app')), ...items(join(f.t, 'queue', 'bugs')), ...items(join(f.t, 'queue', 'tests'))].join('\n'),
     add: (item, lane = 'tests') => {                 // the item file in sessions/, then queue-add on it, in the tests queue
       const file = join(f.t, 'sessions', item.name + '.item')
       mkdirSync(dirname(file), { recursive: true })

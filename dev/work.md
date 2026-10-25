@@ -1487,3 +1487,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   parked page tests.** *(S · behaviour)* 7a91aff: After the parse check and the docs check, `ship.ts` runs the commit's
   changed files' non-page tests in the fix folder, starts one fix session when any fail, and parks the item if they
   still fail after the fix session. Live at the runners' restart. Sonar: passed (0 issues)
+- **The queue is a folder of item files, part 3a: queue-add, queue-migrate, and queue writers switch to
+  dev/queue/<lane>/.** *(M · behaviour)* 1d8f57f: `queue-migrate` now moves `app`, `bugs`, and `tests` queues and their
+  inboxes into `dev/queue/<lane>/`, and `queue-add`, `groom`, `bugitems`, and `docsweep` write and read `dev/queue/<lane>/`
+  once migrated. Live at the runners' restart. Sonar: passed (0 issues)

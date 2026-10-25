@@ -28,6 +28,7 @@ const SEEN_STUCK = '.watchdog-stuck'                // the stuck stages a doctor
 const ALWAYS = [TESTS]                              // loops that start again whenever their session is gone, seen
 // running before or not (2026-10-15: the tests job ended at 03:08 and nothing started it again)
 const CLAUDE_QUIET = '.watchdog-claude-quiet'        // the stuck one it said "Claude is not answering" for: "<lane> <stage> <id>"
+const NOT_STUCK = 'not stuck'                       // what a doctor says of a build that runs fine
 const CUT_TRIED = '.watchdog-cut'                  // when it last started a cut: not again within the hour
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
@@ -173,7 +174,9 @@ async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise
   if (cure.how !== 'done') return true
   const later = look()
   const again = stuckIn(l, later)                   // the same one: still stuck
-  const still = !!again && again.stage === s.stage && again.id === s.id
+  const same = !!again && again.stage === s.stage && again.id === s.id
+  const healthy = cure.words.includes(NOT_STUCK) && !cure.sha     // its words: not stuck, nothing ended (2026-10-25: a clock change)
+  const still = same && !healthy                    // a healthy build is left running; the next look decides
   if (still) restartLane(w, l, cure.sha || s.sha)
   else forget(w, key)
   w.say(`watchdog: ${l.name} ${s.stage} unstuck (it ran ${runs(later)}): ` +

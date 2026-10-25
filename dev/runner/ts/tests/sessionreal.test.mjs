@@ -34,7 +34,7 @@ process.exit(0)
 function sessionHome(it) {
   const h = home(it)
   h.claude(CLAUDE)
-  h.env.ANSWER = 'READY abc1234 build'
+  h.env.ANSWER = 'READY - build'
   // The part session in ~/Workspace/pr-watch: its end file's three lines (its answer file, its result, how it was
   // cut: limited, offline)
   h.session = async (label, prompt = 'x', env = {}) => {
@@ -50,7 +50,7 @@ test('a session ends with its result and answer; its pid written while it runs, 
   async (it) => {
     const h = sessionHome(it)
     const [answer, result, cut] = await h.session('build', 'Do the task.')
-    assert.deepEqual([result, cut], ['READY abc1234 build', ''])
+    assert.deepEqual([result, cut], ['READY - build', ''])
     assert.match(answer, new RegExp(`^${join(h.t, 'sessions')}/\\d{8}-\\d{6}-build\\.txt$`))
     const [call] = h.calls()
     assert.equal(call.argv[0], '-p')
@@ -59,7 +59,7 @@ test('a session ends with its result and answer; its pid written while it runs, 
     assert.deepEqual(call.pidfiles, [basename(answer) + '.pid'])   // Pause and Stop end it by that pid
     assert.ok(call.beside.some((c) => / live \S+ build$/.test(c)), call.beside.join('\n'))
     assert.deepEqual(readdirSync(join(h.t, 'sessions')).filter((n) => n.endsWith('.pid')), [])   // gone after
-    assert.match(h.log(), /  build session: READY abc1234 build · .* · opus · \w+ · workflows off\n/)
+    assert.match(h.log(), /  build session: READY - build · .* · opus · \w+ · workflows off\n/)
   })
 
 test('the usage limit and the network are read from its end; no session id: not gone on with', async (it) => {

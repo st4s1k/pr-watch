@@ -92,14 +92,14 @@ const chatBox = (() => {
         onInput=${event => { grow(event.currentTarget); keep(chatId, event.currentTarget.value); setHas(!!event.currentTarget.value.trim()); }}
         onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send().catch(() => {}); } }}></textarea>
       ${why ? html`<p class="cht-why" role="alert">${why}</p>` : ""}
-      <div class="cht-bar"><span class="cht-attachw"><button class=${"cht-ico cht-attach" + (menu ? " on" : "")} aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded=${menu} disabled=${!!off}
+      <div class="cht-bar"><span class="cht-attachw"><button class=${"icon cht-attach" + (menu ? " on" : "")} aria-label="Attach" title="Attach" aria-haspopup="menu" aria-expanded=${menu} disabled=${!!off}
           onClick=${() => setMenu(!menu)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         ${menu ? html`<div class="cht-menu" role="menu">
           <button role="menuitem" onClick=${() => { setMenu(false); file.current.click(); }}><span class="cht-fi">▣</span><span><b>Picture or file…</b>a screenshot, a log file</span></button>
           <button role="menuitem" onClick=${() => { setMenu(false); setAdding(true); }}><span class="cht-fi">≡</span><span><b>Text…</b>pasted text: a thread, notes, a log</span></button></div>` : ""}
         <input ref=${file} type="file" multiple hidden onChange=${chosen}/></span>
         <span class="g"></span>
-        <button class=${"cht-ico cht-send" + (ready ? " ready" : "")} aria-label="Send" title="Send (⌘Return)" disabled=${!ready} onClick=${send}>
+        <button class=${"icon cht-send" + (ready ? " ready" : "")} aria-label="Send" title="Send (⌘Return)" disabled=${!ready} onClick=${send}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 2.5 10.5 13.5"/><path d="M21.5 2.5l-7 19-4-8-8-4z"/></svg></button></div></div>`;
   };
   return {Box};

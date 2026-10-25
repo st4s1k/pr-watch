@@ -47,6 +47,7 @@ the api when their callers (the private review's record and passes) move in.
 | `missing_checks(pr, listed, skip)` | the names of the checks an open PR into pr's base ran that pr never ran, while GitHub blocks pr; else `[]` | `bin/cardread.py` |
 | `CRITERIA_RULE`, `CRITERIA_FILE_PART` | the prompt's rule and its findings-file part | `bin/selfreview.py`, `bin/selfrecheck.py` |
 | `criteria_record`, `criteria_fields`, `mark_critical`, `check_criteria` | the record's table of criteria and where they came from (the ticket's heading, its key, its numbers, or none), a finding's severity and criterion, each gap a critical finding | `bin/selfreview.py` |
+| `criteria_label`, `set_verdict`, `decision_fields` | a criterion's name after "AC", a verdict set on a record's rows, a review's decision verdicts | `bin/selfreview.py` |
 | `criteria_lines`, `fetch_starts` | self-start's lines about the ticket, the fetch command's allowed starts | `bin/selfstart.py`, `bin/selfreview.py` |
 | `TEXT_ONLY`, `TEXT_KIND`, `ONLY_TEXT` | the text pass's key, its prompt's parts, self-end's refusal of a finding with a file | `bin/background.py`, `bin/selfreview.py`, … |
 | `text_refusal`, `text_instead(queue, …)`, `text_lines`, `is_text`, `kept_code` | why self-start refuses a text pass, the review put in line instead, its lines, the findings it keeps | `bin/selfstart.py`, `bin/selfreview.py` |

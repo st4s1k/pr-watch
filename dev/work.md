@@ -1336,3 +1336,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   each pass, before the groom, the tools runner takes every item file in inbox/tools/ through queue-add --lane tools and
   moves it to inbox/tools/done/. A file queue-add refuses goes there as <name>.failed, its why in queue.log. Each file
   gets one queue.log line. Live at the tools runner's restart. README's queue-add paragraph says it.
+- **The dev board's tools Done shows the items done since the queue became a folder: it reads the `queue` branch's
+  "done:" commits too.** *(S · bug)* af2646f: Done in the tools part now also reads the `queue` branch (local and
+  origin) for "done: <title> (<sha>)" commits, with main's older "work.md: … done" ones, newest first, each commit once.
+  The board reloads by itself. Nothing waits.

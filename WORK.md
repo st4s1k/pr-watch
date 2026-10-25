@@ -50,6 +50,7 @@ Next bug: none
 - **test_pages fails on v1.243.1: 3 tests.** Parked by the queue runner on 2026-10-25 08:31: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-pages-fails-on-v1-243-1-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_ticketrows fails on v1.246.0: 9 tests.** Parked by the queue runner on 2026-10-25 08:55: a page test: page tests are parked as a whole until the app is in maintenance (DECISIONS, 2026-10-23); nothing was built. Its text: `dev/parked/test-ticketrows-fails-on-v1-246-0-9-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_pages fails on v1.244.0: 3 tests.** Parked by the queue runner on 2026-10-25 09:40: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-pages-fails-on-v1-244-0-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
+- **test_chatpart.ChatPart.test_each_state_draws_what_its_kind_says fails on v1.246.0.** Parked by the queue runner on 2026-10-25 09:41: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-each-state-draws-wha.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

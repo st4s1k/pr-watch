@@ -163,15 +163,18 @@ def blocking(state_dir: str, key: str) -> list:
 
 
 def listed(state_dir: str, now: datetime, site: str = "") -> list:
-    """Every question of every ticket with a folder, newest first, as My tickets' list shows it: {key, id, kind
-    ("blocks" while it blocks, else "built"), title, role, blocks, at, parts, copies, answer, read}."""
+    """Every question of every ticket with a folder that its session has not read the answer of, newest first, as My
+    tickets' list shows it: {key, id, kind ("blocks" while it blocks, else "built"), title, role, blocks, at, parts,
+    copies, answer}. One read stays in questions.json, whole, but leaves the list (the maintainer, 2026-10-25)."""
     rows = []
     for key in sorted(work.worked(state_dir)):
         for one in kept(state_dir, key):
+            if one.get("read"):
+                continue
             rows.append({"key": key, "id": one["id"], "kind": "blocks" if one.get("blocks") else "built",
                          "title": one["parts"]["title"], "role": one["role"], "blocks": one.get("blocks") or "",
                          "at": one.get("at"), "parts": one["parts"], "copies": questioncopy.copies(one, site),
-                         "answer": one.get("answer"), "read": one.get("read")})
+                         "answer": one.get("answer")})
     return sorted(rows, key=lambda row: (row["at"] or "", row["id"]), reverse=True)
 
 

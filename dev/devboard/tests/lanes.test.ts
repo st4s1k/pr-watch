@@ -137,20 +137,19 @@ test("the build lane's last release is PR Watch's own, never a board's or the to
   expect(seg && 't' in seg ? seg.t : undefined).toBe(RUNNING.releases![0]!.tag)
 })
 
-test('each lane heading has one empty row above it; the top group, with no heading, has none', () => {
-  // the maintainer, 2026-10-25: "I'd put some space above heading titles" (the heading sat right under RELEASED's border)
+test('the lane cards stack with no blank row; one ─ rule, full width, lies between RELEASED and the first lane', () => {
+  // the maintainer, 2026-10-25: "get rid of the gaps, but add a separator between general stuff and the queues"
   for (const cols of [95, 140]) {
     const b = board(ALL, cols, { tools: true })
-    for (const g of GROUPS) {
-      const group = place(b, cols, g.key)!
-      const gap = place(b, cols, g.key + '-gap')!
-      const head = place(b, cols, g.key + '-head')!
-      expect([gap.height, gap.top + 1, head.top]).toEqual([1, group.top, group.top + 1])     // one empty row, the card right under it, its title line inside the border
-      expect(place(b, cols, g.key + '-in')!.top).toBe(head.top + head.height)           // its cards start under its title line
-    }
-    const released = place(b, cols, 'released')!
-    expect(place(b, cols, GROUPS[0]!.key + '-gap')!.top).toBe(released.top + released.height)   // the gap follows the card, then the heading
-    expect(blocks(b).map(keyOf).filter((k) => k.endsWith('-gap') && k.startsWith('group-'))).toEqual(GROUPS.map((g) => g.key + '-gap'))
+    const at = (k: string) => place(b, cols, k)!
+    const released = at('released')
+    const rule = at('lanes-rule')
+    expect([rule.top, rule.height, said(must(b, 'lanes-rule'))]).toEqual([released.top + released.height, 1, '─'.repeat(cols)])
+    expect(at(GROUPS[0]!.key).top).toBe(rule.top + 1)
+    GROUPS.slice(1).forEach((g, i) => expect(at(g.key).top).toBe(at(GROUPS[i]!.key).top + at(GROUPS[i]!.key).height))   // no row between lane cards
+    expect(blocks(b).map(keyOf).filter((k) => k.endsWith('-gap') && k.startsWith('group-'))).toEqual([])
+    expect(blocks(b).map(keyOf).filter((k) => k === 'lanes-rule')).toHaveLength(1)
+    for (const g of GROUPS) expect(at(g.key + '-in').top).toBe(at(g.key + '-head').top + at(g.key + '-head').height)
   }
 })
 

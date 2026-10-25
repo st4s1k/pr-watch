@@ -94,3 +94,6 @@ of item files" ships: the items are files in dev/queue/tests/ then.
 
 29. **test_ticketrows.TicketRows.test_the_row_and_card_share_one_surface fails on v1.259.5.** *(S · bug)* Found by the tests job on release v1.259.5 (2026-10-25 09:32), and it fails in the rerun too. First error: AssertionError: Lists differ: [True, True, '8px', '8px', '0px', '0px', '8px', '8px', T…. Alone: `tests/run.sh test_ticketrows.TicketRows.test_the_row_and_card_share_one_surface`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
     Queued: 2026-10-25 09:46
+
+30. **test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before fails on v1.259.6.** *(S · bug)* Found by the tests job on release v1.259.6 (2026-10-25 12:37), and it fails in the rerun too. First error: AssertionError: 1107426 not less than or equal to 1107396 : the page's always…. Alone: `tests/run.sh test_architecture.Ratchet.test_the_dashboard_loads_no_more_code_than_before`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+    Queued: 2026-10-25 13:05

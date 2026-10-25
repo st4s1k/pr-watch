@@ -66,6 +66,12 @@ class PageStyle(Folder):
         self.assertEqual(places, sorted(places))
         self.assertNotIn("{{", css)
 
+    def test_the_shared_buttons_file_follows_the_tokens_when_pages_py_names_one(self):
+        self.write("ui/button/button.css", "button { height: 26px; }")
+        css = pagecss.style(self.dashboard(pages=PAGES + 'BUTTON_CSS = "ui/button/button.css"\n'))
+        self.assertLess(css.index(":root { --text: #eee; }"), css.index("button { height: 26px; }"))
+        self.assertLess(css.index("button { height: 26px; }"), css.index("@layer base {"))
+
     def test_a_mark_with_no_list_in_pages_py_stops_with_why(self):
         with self.assertRaises(SystemExit) as stop:
             pagecss.style(self.dashboard(pages=PAGES.replace("COMMON_CSS", "OTHER_CSS")))

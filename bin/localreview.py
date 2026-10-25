@@ -31,7 +31,6 @@ before you push them, so you push once. The maintainer: "fix locally until the r
     localreview.py read <repo> <pr> [<id>]
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
 """
-import hashlib
 import os
 import re
 import sys
@@ -39,7 +38,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import git as coregit  # noqa: E402
 from devsession.api import devsession  # noqa: E402
 from myprs.api import difflines  # noqa: E402
 import prwatch  # noqa: E402
@@ -50,35 +48,16 @@ import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from reviews.localgit import DIFF, git, has, patch_id, tip  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_push()'s words
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
-READS = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
 SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply
 REVIEWED = "the head reviewed"                         # check()'s name for the head a fix is on, in its refusals
 UNNAMED = "no reply of your session since the review names where its fix is"
 ASK = "Ask your session, in your reply, to say where its fix is: --folder <its worktree> or --diff <file>"
-DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
-#        the same for the work read and for the push, whatever your git config says of prefixes, colours or tools
-
-
-def git(folder, *args, stdin=None):
-    """(return code, output) of one git read in `folder`: its output whole, or its error on one line."""
-    done = prwatch.outside(["git", "-C", folder, *args], timeout=60, input=stdin,
-                           env=dict(os.environ, **coregit.AUTH, **READS))   # pr-watch's clone fetches what it reads
-    return done.returncode, done.stdout if done.returncode == 0 else prwatch.one_line(done.stderr or done.stdout, 200)
-
-
-def patch_id(folder, diff):
-    """The diff's patch id, whitespace and all (the same change, the same id, wherever its lines sit), "" for no
-    change. A diff git takes as no patch (a description fix has no `diff --git` header) is still a change: the hash of
-    its text, marked "text-"."""
-    if not diff.strip():
-        return ""
-    code, out = git(folder, "patch-id", "--verbatim", stdin=diff)
-    return out.split()[0] if code == 0 and out.split() else "text-" + hashlib.sha1(diff.encode()).hexdigest()
 
 
 def current(record):
@@ -132,17 +111,6 @@ def before_the_push(summary, head):
     if SUMMARY_OF.match(summary):
         return summary
     return f"At {head[:7]}, before the push: {summary}"
-
-
-def tip(folder, ref):
-    """The commit `ref` names in `folder`, "" when there is none."""
-    code, out = git(folder, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-    return "" if code else out.strip()
-
-
-def has(folder, commit):
-    """True when `folder` holds `commit`."""
-    return not git(folder, "cat-file", "-e", f"{commit}^{{commit}}")[0]
 
 
 def check(config, folder, repo_name, review, head_name=REVIEWED):

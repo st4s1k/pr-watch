@@ -6,5 +6,5 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 # ---------- the modules moved in whole (core/moved.py): `from skills.api import channelsgone` ----------
 from core import moved  # noqa: E402
-MODULES = ("channelsgone", "skillauthor", "skillfiles", "skillold", "skillsteps", "ticketboard")
+MODULES = ("channelsgone", "skillauthor", "skillfiles", "skillold", "skillsteps", "skilltree", "ticketboard")
 __getattr__ = moved.reach(__name__, MODULES)

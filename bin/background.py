@@ -188,6 +188,7 @@ home, load, session_name = reviews.home, reviews.load, reviews.session_name
 SOURCE = refusals.SOURCE                               # in the Errors panel
 PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
 TIMER = reviews.TIMER                                  # the review timer's window (bin/reviews/records.py)
+TIMER_FAILED = "The review timer's turn failed"
 # the queue, the starts and the turn moved too (part 4 of the move-out): their old names, bound to the app's Top
 # (bin/reviewstop.py) where they take it
 MISSING, PROMPT, ASK_MINUTES = reviews.MISSING_TOOLS, reviews.REVIEW_PROMPT, reviews.ASK_MINUTES
@@ -272,9 +273,6 @@ def keep_time():
                            detail=f"{prwatch.one_line(failure, 200)}\n{traceback.format_exc()}",
                            fix_hint="Nothing to do when it passes; when it stays, send the support bundle.",
                            state_dir=(config or {}).get("state_dir"), recovers=True)
-
-
-TIMER_FAILED = "The review timer's turn failed"
 
 
 def revive_timer(config):

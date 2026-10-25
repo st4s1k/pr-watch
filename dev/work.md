@@ -1373,3 +1373,6 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   (a queue.log line, a session's step) that falls in the hour the clock goes back is now read as the later of its two
   readings, unless that one is still ahead of now. A build started at 03:24 and read at 03:26 winter time now ran 2 min,
   not 1 h 2 min. Live at the runners' restart; the board reloads by itself (1.65.1).
+- **A doctor's "not stuck" still restarts the runner and throws away a healthy build.** *(S · bug)* 2e06982: The
+  watchdog no longer restarts a lane when its doctor ended no process and said the build is not stuck: it forgets the
+  key and the next look decides. A new test covers it. Live at the watchdog's next start.

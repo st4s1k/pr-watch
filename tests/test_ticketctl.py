@@ -251,7 +251,8 @@ class Skill(unittest.TestCase):
         self.assertIn("when it says\n   Jira links them, that branch is your base", self.text)
         self.assertIn("never ask your user", self.text)
         self.assertIn("gh pr create --base <your base>", self.text)
-        self.assertNotIn("--draft", self.text, "it opens its PR ready for review")
+        self.assertIn("Never `--draft`", self.text, "it opens its PR ready for review")
+        self.assertEqual(self.text.count("--draft"), 1, "only to say never")
         self.assertNotIn("--base main", self.text)
         self.assertIn("\nBase: main,", self.text, "plan.md says its base and why")
 

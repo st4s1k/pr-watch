@@ -95,12 +95,12 @@ test('× clears that error and Clear done every finished one: gone at once, erro
     : c.runs.some((a) => a[3] === '--clear-shown') ? without(['e2']) : WITH_ERRORS))
   const ui = await opened($, 140)
   await clickTitle(ui, 'errors')
-  await has(ui, '  → network drop, nothing queued · done')
+  await has(ui, '→ network drop, nothing queued · done')
   await ui.press({ key: 'e-x-2' })
   expect(await ui.find({ type: 'Text', text: /network drop/ })).toBeUndefined()
   await ui.press({ key: 'e-done' })
   expect(await ui.find({ type: 'Text', text: /fixed in v1\.88\.1/ })).toBeUndefined()
-  await has(ui, '  → being looked at')
+  await has(ui, '→ being looked at')
   expect(calls.runs.filter((a) => a[2] === 'errorwatch')).toEqual([
     ['/bin/bash', TOOLS + '/run-queue.sh', 'errorwatch', '--clear-shown', 'e2'],
     ['/bin/bash', TOOLS + '/run-queue.sh', 'errorwatch', '--clear-shown', 'e1']])

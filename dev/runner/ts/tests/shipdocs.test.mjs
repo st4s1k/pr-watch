@@ -178,28 +178,11 @@ const HIDDEN = '1. **A log of what moved.** *(M · feature)* The first part (to 
   '   visible yet. Tests: each kind once.\n'
 const first = (item) => ({ [`${WT}/WORK.md`]: WORK.replace('1. **A feature.** *(S · feature)* Stays.\n', item) })
 
-test('a look item without its side-by-side picture is refused, naming the mockup and the command; with one it ships', () => {
-  let w = world({ files: first(LOOK) })
-  const said = ship(w, '--remove', "The header takes the mockup's look.")
-  assert.match(said, /this item names a mockup \(mockups\/mineheader\)/)
-  assert.ok(said.includes(`/t/run-queue.sh side-by-side <built.png> <mockup.png> --out ${WT}/tests/looks/<item>.png`))
-  assert.match(said, /it draws the mockup again from its page with neutral names/)
-  assert.deepEqual(w.written, {})
-  w = world({ files: first(LOOK), pictures: ['tests/looks/mineheader.png'] })
-  assert.equal(ship(w, '--remove', "The header takes the mockup's look."), '')
-})
-
-test('an accepted picture counts as a mockup, in the Bugs too; nothing visible yet needs no picture', () => {
-  const accepted = '1. **The picker.** *(S · polish)* Look: specs/panel-picker-accepted.png and dev/specs/logs-accepted-events.png.\n'
-  assert.match(ship(world({ files: first(accepted) }), '--remove', 'The picker.'),
-    /names a mockup \(dev\/specs\/logs-accepted-events\.png, specs\/panel-picker-accepted\.png\)/)
-  const bug = world({ files: { [`${WT}/WORK.md`]: WORK.replace('*(S · bug)* One.', '*(S · bug)* Look: specs/panel-picker-accepted.png.') } })
-  assert.match(ship(bug, '--remove', 'The first bug.'), /names a mockup \(specs\/panel-picker-accepted\.png\)/)
+test('a look item ships with no tests/looks/ picture (the maintainer checks the look in the app, 2026-10-23)', () => {
+  assert.equal(ship(world({ files: first(LOOK) }), '--remove', "The header takes the mockup's look."), '')
+  const accepted = '1. **The picker.** *(S · polish)* Look: specs/panel-picker-accepted.png.\n'
+  assert.equal(ship(world({ files: first(accepted) }), '--remove', 'The picker.'), '')
   assert.equal(ship(world({ files: first(HIDDEN) }), '--remove', 'A log of what moved.'), '')
-  assert.match(ship(world({ files: first(HIDDEN.replace('Nothing\n   visible yet. ', '')) }), '--remove', 'A log of what moved.'),
-    /names a mockup \(mockups\/pulse\)/)
-  assert.notEqual(ship(world({ files: first(HIDDEN.replace('Nothing\n   visible yet. ', 'Nothing visible changes beyond it. ')) }),
-    '--remove', 'A log of what moved.'), '')
 })
 
 // The same for each runner: <own> its line, <label> its label, <text> the next item it ships

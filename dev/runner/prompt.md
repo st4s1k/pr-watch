@@ -37,8 +37,7 @@ and never start anything with run_in_background.
    big ones too, and say in your report how long they took (the maintainer, 2026-10-13: "yes" to move-out builders
    running the tests of the code they move). No run before the move: run each test that fails after it alone on your
    base commit; one that fails there the same way was broken before the move (the maintainer, 2026-10-15: "yes", to
-   save the 18 minutes the run before took per part). UI: one screenshot run with
-   {TOOLS}/pictures/shoot.py, look, fix.
+   save the 18 minutes the run before took per part).
    A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:
    neutral, paths from the config). The maintainer, 2026-10-09: "will the builder use create-skill?"
@@ -51,26 +50,14 @@ and never start anything with run_in_background.
    CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the mockups/
    folder it was shot from. Leave out a mockup's `cursor: pointer`: a plain control has the arrow, as in a Mac app,
    and ship-docs refuses the hand under dashboard/. Use a theme token only where the token has the same value. The
-   maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built
-   part at the mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in
-   one picture: `{TOOLS}/run-queue.sh side-by-side <built.png> <mockup.png> --out
-   ../pr-watch-work/dev/tests/looks/<item>.png`. Give it the whole accepted picture, not a crop (`--mockup-clip X,Y,W,H`
-   shows a part): it draws the mockup again from its page with neutral names, since tracked files keep no real
-   names; a picture with no page beside it needs `--mockup-page` (its --help). It refuses a picture that still shows
-   a real word, naming the word and its half: shoot the built part from the gallery's data, or `--blur-built` blurs
-   the built half's; ship-docs checks the picture again. Look at it and fix every difference:
-   size, colour, weight, spacing, glow, words that wrap. Shoot again until the two match. That picture goes in the
-   commit; ship-docs refuses the item without one. An item that says "Nothing visible yet" has no part to shoot: it
-   needs no picture. An earlier picture of your item in tests/looks/ whose mockup half shows real names (drawn
-   before 2026-10-13) is drawn again in your commit, its built half kept: `run-queue.sh side-by-side <that picture>
-   <mockup.png> --redraw <its built width> --out <that picture>`, with `--blur-built` when its built half shows real
-   words.
+   maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Shoot nothing and make no side-by-side
+   picture: the maintainer checks the look in the app (the maintainer, 2026-10-23: "yes" to dropping the look builds'
+   shot step). Pictures already in tests/looks/ stay where they are.
 4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
    want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on the diff: behaviour, edge cases, a missing test,
    the house rules. Start it with run_in_background false and wait for its answer: claude -p stops what still runs
    10 min after your last turn (2026-10-09: a build lost its review so, and ended with no READY line). Fix what it
-   finds that is real (at most two rounds). No Workflow tool. For a look item, give it the built shot, the mockup's
-   picture and the side-by-side picture; any difference it can see fails the review.
+   finds that is real (at most two rounds). No Workflow tool.
 5. Docs, then commit. The tour (`TOUR` in dashboard/index.html) follows the page: a part the item adds gets a stop
    (in its chapter, in page order; before the chapters ship: first list if it is everyday, else More), one it
    removes loses its stop, one it renames or changes gets new words; the tour's page test passes. A stop is a

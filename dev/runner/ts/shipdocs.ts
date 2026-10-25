@@ -6,9 +6,7 @@
 // --remove     drops the item whose bold title is exactly that, from the Bugs, the Queue or Waiting for the maintainer,
 //              and renumbers that list (queuefile.remove; on 2026-10-08 a bug runner's item was in the Bugs, not read
 //              here); a title in the tests runner's queue, dev/tests-work.md, is taken from there, else from WORK.md;
-//              refuses, writing nothing, when no item has that title in either, or when the item names a mockup and the
-//              build has no side-by-side picture in tests/looks/, unless the item says "Nothing visible yet"
-//              (lookcheck.ts)
+//              refuses, writing nothing, when no item has that title in either
 // --in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from
 //              ../pr-watch-work/bugs (the bug runner's build folder), "Next: TEXT" from any other; the other line and the
 //              rest stay (nextline.ts)
@@ -20,7 +18,6 @@
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import type { Added } from './builddiff.ts'
 import { handRefusal, PAGES } from './handcheck.ts'
-import { lookRefusal } from './lookcheck.ts'
 import { nameRefusal } from './namecheck.ts'
 import { setNext } from './nextline.ts'
 import { find, NotApplied, remove } from './queuefile.ts'
@@ -91,8 +88,6 @@ export function shipDocs(w: ShipDocsWorld, wt: string, args: string[]): string {
     if (w.isFile(testsPath) && find(w.read(testsPath), title, true)) {
       tests = w.read(testsPath)                      // the tests runner's own file first: a copy left in the Bugs goes by removal
     }
-    const item = find(tests ?? work!, title, true)
-    refused.push(lookRefusal(item, pictures, wt, w.tools))   // a look item without its side-by-side picture
     try {
       if (tests === null) work = remove(work!, [title], true)
       else tests = remove(tests, [title], true)

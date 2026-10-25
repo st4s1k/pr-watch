@@ -234,7 +234,7 @@ test("the Tests heading's Pause runs run-queue.sh pause tests, its Resume resume
   const { calls } = stubs(on, [RUNNING])
   const ui = await opened($)
   await ui.press({ key: 'pause-tests' })
-  await has(ui, /^job paused$/)
+  await has(ui, /^Tests job paused$/)
   expect((await ui.find({ type: 'Button', key: 'pause-tests' }))?.props.label).toBe('Resume')
   expect((await ui.find({ type: 'Button', key: 'pause' }))?.props.label).toBe('Pause')   // the runners go on
   await ui.press({ key: 'pause-tests' })

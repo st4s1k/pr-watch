@@ -40,10 +40,10 @@ test('its title line has Mark all seen, open and folded; it says how many since 
 
 test('every heading says how many are done, 0 too', () => {
   const b = board(DONE, 140)
-  expect(said(must(b, 'group-features-h'))).toMatch(/^▾ FEATURES  ● building · 3 waiting · 2 done · 0 parked ─*$/)
-  expect(said(must(b, 'group-bugs-h'))).toMatch(/ · 1 done · 0 parked ─*$/)
-  expect(said(must(b, 'group-tests-h'))).toMatch(/ · 1 done · 0 parked ─*$/)
-  expect(said(must(board(SHIPPING, 140), 'group-features-h'))).toMatch(/ · 0 done · 0 parked ─*$/)
+  expect(said(must(b, 'group-features-h'))).toMatch(/^▾ FEATURES  ● building · 3 waiting · 2 done · 0 parked$/)
+  expect(said(must(b, 'group-bugs-h'))).toMatch(/ · 1 done · 0 parked$/)
+  expect(said(must(b, 'group-tests-h'))).toMatch(/ · 1 done · 0 parked$/)
+  expect(said(must(board(SHIPPING, 140), 'group-features-h'))).toMatch(/ · 0 done · 0 parked$/)
 })
 
 test('Mark all seen on Features: the time pressed and the newest release kept in its own file; its Done goes at once', async ($, on) => {

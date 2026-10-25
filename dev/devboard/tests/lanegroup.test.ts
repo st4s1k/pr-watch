@@ -1,30 +1,29 @@
-// The lane box's top border (components/LaneGroup.tsx) in the real pane: the terminal's layout shrinks a row's children
-// when their natural widths do not fit, so each part of the head row is fixed (flexShrink 0, or a width) and the widths
-// add up to the lane's width, with and without buttons (the maintainer, 2026-10-25: the border drawn garbled at 78 columns).
+// A lane is a card like the board's others (components/LaneGroup.tsx; the maintainer, 2026-10-25): its words on its title
+// line, its buttons at the right end, and between them always a gap; words that do not fit drop whole parts from the end,
+// never a cut word. The Tests heading is every lane's: the tests job's words are in its In flight.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { LaneGroup } from '../hooks/components/LaneGroup.tsx'
-import { buttonsWidth } from '../hooks/text.ts'
-import { find, drawPart } from './kit.tsx'
+import { fitted } from '../hooks/components/LaneGroup.tsx'
+import { FAILING } from './fixtures.ts'
+import { board, must, said } from './kit.tsx'
 
-const STATUS = [{ t: '● building · 4 waiting · 7 done · 0 parked' }]
-const none = () => {}
+const part = (t: string) => [{ t }]
+const status = [part('stopped'), part('2 waiting'), part('0 done'), part('0 parked')]
+  .flatMap((p, i) => (i ? [{ t: ' · ', d: true }, ...p] : p))
+const text = (segs: { t: string }[]) => segs.map((s) => s.t).join('')
 
-test('every part of the lane box head row cannot shrink, and the parts add up to the lane width', () => {
-  for (const width of [78, 120]) {
-    for (const buttons of [[], [{ key: 'p', label: 'Pause', onPress: none }, { key: 'l', label: 'Log', onPress: none }]]) {
-      const lane = drawPart(() => LaneGroup({ key: 'g', title: 'Tests', status: STATUS, buttons, width, body: () => [] }))
-      const head = find(lane, 'g-head')!
-      const kids = (head.children || []).filter((c) => typeof c !== 'string' && c.props?.position !== 'absolute')
-      let sum = 0
-      for (const c of kids) {
-        if (typeof c === 'string') continue
-        const label = c.props?.label as string | undefined
-        if (label) { sum += buttonsWidth([label]) - 1; continue }      // a button: its label's box, fixed by its text
-        expect([c.props?.key, c.props?.flexShrink]).toEqual([c.props?.key, 0])
-        sum += Number(c.props?.width)
-      }
-      expect(sum).toBe(width)
-    }
-  }
+test('words that do not fit drop whole parts from the end, never a cut word', () => {
+  expect(text(fitted('Tests', status, 80))).toBe('stopped · 2 waiting · 0 done · 0 parked')
+  expect(text(fitted('Tests', status, 32))).toBe('stopped · 2 waiting')       // the title line is 2 + 5 + 2 + 28 = 37 > 32: the last parts go
+  expect(text(fitted('Tests', status, 20))).toBe('stopped')
+  for (const room of [12, 20, 28, 36, 44]) expect(text(fitted('Tests', status, room))).not.toMatch(/…| ·$/)
+})
+
+test('the Tests heading at 78 columns: no last run, whole, one gap before [ Pause ]', () => {
+  const b = board(FAILING, 78)
+  const line = said(must(b, 'group-tests-h'))
+  expect(line).not.toMatch(/last run|failing/i)
+  expect(line).toMatch(/^▾ TESTS  [a-z]+ · .*parked$/)
+  expect(line.length).toBeLessThanOrEqual(74 - 18 - 1)                                  // the 74 inside, [ Pause ] [ Log ] 18, one gap
+  expect(line).not.toContain('…')
 })

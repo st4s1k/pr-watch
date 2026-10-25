@@ -13,12 +13,12 @@ const WITH = { ...SHIPPING, tools: TOOLS_BUILDING }
 test('folded at first: the heading at the very bottom, below Sessions and the log, what is built and how many wait', () => {
   for (const ui of [{}, { sessions: true, log: true }]) expect(blocks(board(WITH, 140, ui)).map(keyOf).at(-1)).toBe('group-tools')
   const b = board(WITH, 140)
-  expect(said(must(b, 'group-tools-h'))).toMatch(/^▸ TOOLS  building since 00:14 · 12 min · 6 waiting · 0 done · 0 parked ─*$/)
+  expect(said(must(b, 'group-tools-h'))).toMatch(/^▸ TOOLS  building since 00:14 · 12 min · 6 waiting · 0 done · 0 parked$/)
   expect(labels(b, 'group-tools-h')).toEqual([])
   expect([find(b, 'tools-flight'), find(b, 'tools')]).toEqual([undefined, undefined])
-  expect(blocks(must(b, 'group-tools')).map(keyOf)).toEqual(['group-tools-head', 'group-tools-foot'])
+  expect(blocks(must(b, 'group-tools')).map(keyOf)).toEqual(['group-tools-head'])
   expect(said(must(board({ ...SHIPPING, tools: TOOLS_HELD }, 80), 'group-tools-h'))).toMatch(/^▸ TOOLS  waits to merge since .*6 waiting/)
-  expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS  nothing builds · 0 done · 0 parked ─*$/)
+  expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS  nothing builds · 0 done · 0 parked$/)
 })
 
 test('open: their In flight over their Queue, each as wide as the board, wide or narrow', () => {

@@ -62,7 +62,7 @@ test('folded, every card\'s title line says its status, and nothing is drawn und
 test('open, the title line is the mark and the title, and a list\'s counts; the other cards\' status is in their bodies', () => {
   const drawn = cards(board(ALL, 140, OPEN))
   expect(Object.keys(drawn).length).toBeGreaterThan(15)
-  for (const [key, card] of Object.entries(drawn)) {
+  for (const [key, card] of Object.entries(drawn).filter(([k]) => !k.startsWith('group-'))) {
     const line = title(card).replace(/^▾ /, '')
     const name = SAYS[key]![0]
     expect([key, title(card).startsWith('▾ ' + name)]).toEqual([key, true])
@@ -77,7 +77,7 @@ test('the status keeps its tone: pace, a tests job that is off, an error that ca
   const tree = board(d, 140, SHUT)
   const drawn = cards(tree)
   expect(tone(drawn.usage!, paceWords(d.usage))).toBe(weekTone(d.usage))
-  expect(runs(must(tree, 'group-tests-h')).find(([t]) => String(t).includes('not running'))?.[1]).toBe('warning')   // the Tests heading's
+  expect(runs(must(board(d, 140), 'tsf-job')).find(([t]) => String(t).includes('not running'))?.[1]).toBe('warning')   // the Tests In flight's first line
   expect(tone(drawn.errors!, 'came back')).toBe('error')
 })
 

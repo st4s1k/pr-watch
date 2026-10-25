@@ -145,8 +145,8 @@ test('each lane heading has one empty row above it; the top group, with no headi
       const group = place(b, cols, g.key)!
       const gap = place(b, cols, g.key + '-gap')!
       const head = place(b, cols, g.key + '-head')!
-      expect([gap.height, gap.top + 1, head.top]).toEqual([1, group.top, group.top])         // one empty row, the group right under it
-      expect(place(b, cols, g.key + '-box')!.top).toBe(head.top + head.height)           // its box starts under its top border
+      expect([gap.height, gap.top + 1, head.top]).toEqual([1, group.top, group.top + 1])     // one empty row, the card right under it, its title line inside the border
+      expect(place(b, cols, g.key + '-in')!.top).toBe(head.top + head.height)           // its cards start under its title line
     }
     const released = place(b, cols, 'released')!
     expect(place(b, cols, GROUPS[0]!.key + '-gap')!.top).toBe(released.top + released.height)   // the gap follows the card, then the heading
@@ -154,18 +154,13 @@ test('each lane heading has one empty row above it; the top group, with no headi
   }
 })
 
-test('a lane is one round box: its words in the top border, its cards between the sides; folded, the two border lines', () => {
+test('a lane is a card like the others: its words on its title line, its cards inside, folded the title line alone', () => {
   for (const cols of [80, 140]) {
     const b = board(ALL, cols, { tools: true, folded: ['group-bugs'] })
-    const head = place(b, cols, 'group-features-head')!
-    expect(said(must(b, 'group-features-head')).startsWith('╭─ ▾ FEATURES')).toBe(true)
-    expect(said(must(b, 'group-features-head')).endsWith('─╮')).toBe(true)
-    expect(said(must(b, 'group-features-foot'))).toBe('╰' + '─'.repeat(cols - 2) + '╯')
-    const box = place(b, cols, 'group-features-box')!
-    const sides = (k: string) => findAll(must(b, k), 'Text').map(said)
-    expect([box.top, sides('group-features-l-bar').length]).toEqual([head.top + head.height, box.height])   // a │ for each row
-    expect(new Set(sides('group-features-l-bar'))).toEqual(new Set(['│ ']))
-    expect(place(b, cols, 'group-features-in')!.width).toBe(cols - 4)                                       // 2 columns each side
-    expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head', 'group-bugs-foot'])      // folded: two lines
+    expect(said(must(b, 'group-features-h')).startsWith('▾ FEATURES')).toBe(true)
+    expect(findAll(must(b, 'group-features'), 'Box').some((x) => x.props?.borderStyle === 'round')).toBe(true)
+    expect(place(b, cols, 'group-features-in')!.width).toBe(cols - 4)                                       // inside(width)
+    expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head'])                          // folded: the title line
+    expect(said(must(b, 'group-bugs-h')).startsWith('▸ BUGS')).toBe(true)
   }
 })

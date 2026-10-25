@@ -21,7 +21,7 @@ const newTicket = (() => {
     }, []);
     const slot = id && asked ? html`<${draftPreview.Preview} chat=${id} ...${preview}/>` : null;
     return html`<div class="tkpanel">
-      ${id ? html`<${chatPart.Chat} id=${id} title=${about ? `New ticket · about ${about}` : "New ticket"} name="PR Watch" letter="P" slot=${slot} onClose=${onClose} onEnded=${onClose}
+      ${id ? html`<${chatPart.Chat} id=${id} title=${about ? `New ticket · about ${about}` : "New ticket"} letter="P" slot=${slot} onClose=${onClose} onEnded=${onClose}
         onCard=${(m, label) => label === CREATE && setAsked(true)} ...${chatProps}/>` : html`<p class="tkwait">Opening the chat…</p>`}</div>`;
   }
 

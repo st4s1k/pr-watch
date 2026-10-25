@@ -35,6 +35,7 @@
   --tint-picked: color-mix(in srgb, var(--blue) 8%, var(--panel));  /* a row picked for the side column */
   --tint-lit: color-mix(in srgb, var(--blue) 6%, var(--panel));     /* the card a link names, and its edge */
   --tint-lit-edge: color-mix(in srgb, var(--blue) 72%, transparent);
+  --tint-mine: color-mix(in srgb, var(--primary-ink) 15%, transparent);   /* your own chat bubble */
   --row-corner: 8px; --row-open-corner: 10px;                      /* a row's hover, picked and lit box; an opened row's surface */
   /* flat: no drop shadow, no lifted card (the maintainer: "3d is too oldschool"); a no-op shadow, so a rule that
      lists it with another shadow stays valid */

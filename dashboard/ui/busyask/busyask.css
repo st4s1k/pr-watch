@@ -3,7 +3,7 @@
    before Safari 16.5 */
 @layer components {
   .busyopts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-  .busyopt { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  .busyopt { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-m);
     background: var(--panel); color: var(--text); font: inherit; cursor: default; }
   .busyopt b { display: block; font-size: var(--size-body); font-weight: 650; }
   .busyopt span { display: block; margin-top: 3px; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }

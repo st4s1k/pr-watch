@@ -13,7 +13,7 @@
   #logs-activity .lscroll { flex: 1; min-height: 0; overflow-y: auto; }
   .lbar { flex: none; }
   .lbar .lfilters { display: contents; }
-  .lbar input[type="search"] { flex: 1 1 200px; min-width: 0; font: inherit; font-size: var(--size-body); padding: 4px 10px; border-radius: 8px;
+  .lbar input[type="search"] { flex: 1 1 200px; min-width: 0; font: inherit; font-size: var(--size-body); padding: 4px 10px; border-radius: var(--radius-m);
     border: 1px solid var(--line); background: var(--bg); color: var(--text); }
   .lwrap { flex: 1; min-height: 120px; display: flex; flex-direction: column; position: relative; }
   .llist { flex: 1; min-height: 0; overflow-y: auto; font-variant-numeric: tabular-nums; }
@@ -29,7 +29,7 @@
   .lday .item { padding: 8px 2px; --wash-in: 0px; }   /* a little tighter than Activity's: a day fits */
   .lday details { margin-top: 4px; font-size: var(--size-small); color: var(--muted); }
   .lday summary { font-weight: 600; width: fit-content; }
-  .lday pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--grey-bg); color: var(--text);
+  .lday pre { margin: 6px 0 0; padding: 8px 10px; border-radius: var(--radius-m); background: var(--grey-bg); color: var(--text);
     font: var(--size-small)/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
   .lfoot { flex: none; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 2px 0;
     border-top: 1px solid var(--hair); color: var(--muted); font-size: var(--size-small); }

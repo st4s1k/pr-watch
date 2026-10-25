@@ -19,7 +19,7 @@
   .finding .ffold { margin-top: 6px; }
   .finding .ffold > summary { font-size: var(--size-body); }       /* as the replies' fold and the settled line */
   .finding .ffold[open] > summary { margin-bottom: 4px; }
-  .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; background: var(--well); font-size: var(--size-small); line-height: 1.45;
+  .finding pre { margin: 6px 0 0; padding: 6px 9px; border-radius: var(--radius-m); background: var(--well); font-size: var(--size-small); line-height: 1.45;
     color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }   /* lines wrap: nothing cut, no scrollbar */
   .finding.marked .ftext, .finding.marked .ffold pre { opacity: .55; }
   .finding.marked .ftext .fproblem { text-decoration: line-through; }
@@ -33,7 +33,7 @@
   .finding .fsettle.fs-fixed { color: var(--green); }
   .finding .fpos { padding-left: 10px; }
   .finding .ffallback { font-size: var(--size-small); color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
-  .finding.fsettled { margin: 4px 0 6px; padding: 10px 12px; border-radius: 8px;
+  .finding.fsettled { margin: 4px 0 6px; padding: 10px 12px; border-radius: var(--radius-m);
     background: color-mix(in srgb, var(--muted) 6%, transparent); }   /* a settled finding opened (mockups/full-card: .fc-find) */
   .fsettled .flab { margin-top: 6px; color: var(--muted); font-size: var(--size-small); }
   .fsettled .flab:first-child { margin-top: 0; }

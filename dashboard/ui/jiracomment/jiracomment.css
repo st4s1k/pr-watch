@@ -19,14 +19,14 @@
   .cmx ul, .cmx ol { margin: 0 0 6px; padding-left: 20px; }
   .cmx li { margin: 2px 0; }
   .cmx code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--size-small); padding: 1px 5px;
-    border-radius: 4px; background: var(--grey-bg); }
+    border-radius: var(--radius-s); background: var(--grey-bg); }
   .cmx pre { margin: 0 0 6px; overflow-x: auto; }
   .cmx pre code { display: block; padding: 6px 8px; white-space: pre; }
   .cmx a { color: var(--blue); text-decoration: none; }
   .cmx a:hover { text-decoration: underline; }
   .cmx .mention { color: var(--blue); font-weight: 600; }
   .cmx blockquote { margin: 0 0 6px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
-  .cmx .cmpanel { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--grey-bg); }
+  .cmx .cmpanel { margin: 0 0 6px; padding: 6px 10px; border-radius: var(--radius-m); background: var(--grey-bg); }
   .cmx hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
   .cmx h4 { margin: 4px 0; font-family: var(--font-title); font-size: var(--size-body); font-weight: 650; line-height: 1.4; color: var(--title); }
   .cmx table { border-collapse: collapse; margin: 4px 0 6px; font-size: var(--size-small); }

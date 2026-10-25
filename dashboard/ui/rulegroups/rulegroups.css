@@ -4,7 +4,7 @@
   .glist { display: flex; flex-direction: column; }
   #groupRows .gline { --gcol: clamp(70px, var(--gname, 70px), 33%); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); }
   #groupRows .gline:first-child { border-top: 0; }
-  #groupRows .gline .gname { font: inherit; font-weight: 600; color: var(--text); background: none; border: 0; border-radius: 4px;
+  #groupRows .gline .gname { font: inherit; font-weight: 600; color: var(--text); background: none; border: 0; border-radius: var(--radius-s);
     padding: 0; margin: 0; flex: none; width: var(--gcol); text-overflow: ellipsis; }   /* --gname: the longest name (rulegroups.js fit) */
   #groupRows .gline .gname:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   #groupRows .gline .gwho { flex: 1; color: var(--muted); font-size: var(--size-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

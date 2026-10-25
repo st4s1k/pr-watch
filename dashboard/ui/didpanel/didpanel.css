@@ -11,7 +11,7 @@
   #didRun, #didRunPhone { --dd-size: var(--size-body); margin-left: 2px; max-width: 100%; }   /* the runs' pick in the sub line */
   #didRun.amber { color: var(--amber); }               /* the picked run found something */
   #didRunPhone { display: none; font: inherit; font-size: var(--size-body); color: var(--text); background: var(--bg); border: 1px solid var(--line);
-    border-radius: 7px; padding: 3px 6px; }
+    border-radius: var(--radius-m); padding: 3px 6px; }
   .didtop .linkbtn { margin-left: auto; padding: 4px 0 0; font-size: var(--size-body); }
   .didsum { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 22px 12px; border-top: 1px solid var(--hair); font-size: var(--size-body); color: var(--muted); }
   .didsum b { color: var(--text); }
@@ -31,8 +31,8 @@
   .didrows { min-height: 0; overflow-y: auto; }
   .didrows:focus { outline: none; }
   .didrows::-webkit-scrollbar { width: 14px; }        /* always shown, slim: the mockup's track and bar */
-  .didrows::-webkit-scrollbar-track { border: 4px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--text) 6%, transparent) padding-box; }
-  .didrows::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--text) 32%, transparent) padding-box; }
+  .didrows::-webkit-scrollbar-track { border: 4px solid transparent; border-radius: var(--radius-m); background: color-mix(in srgb, var(--text) 6%, transparent) padding-box; }
+  .didrows::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: var(--radius-m); background: color-mix(in srgb, var(--text) 32%, transparent) padding-box; }
   .didrh { padding: 10px 18px 6px; font-size: var(--size-body); color: var(--muted); }
   .didrh b { color: var(--title); font-size: var(--size-title); }
   .didrow { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 10px; padding: 5px 18px; font-size: var(--size-body); }

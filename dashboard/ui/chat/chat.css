@@ -6,7 +6,7 @@
   .chat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame: the whole thread, no scroll */
   .chat-frame .cht { max-height: none; }
   .cht { --wash: color-mix(in srgb, var(--text) 4%, transparent); --edge: color-mix(in srgb, var(--text) 7%, transparent);
-    display: flex; flex-direction: column; position: relative; max-height: min(82vh, 820px); border-radius: 18px;
+    display: flex; flex-direction: column; position: relative; max-height: min(82vh, 820px); border-radius: var(--radius-l);
     background: var(--panel); border: 1px solid var(--edge); overflow: hidden; color: var(--text); font-size: var(--size-title); }
   .cht .g { flex: 1; }
   .cht button.cht-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--blue); white-space: nowrap; overflow-wrap: normal; }
@@ -37,7 +37,7 @@
   .cht-text p, .cht-text ul, .cht-text ol, .cht-text blockquote { margin: 0; }
   .cht-text > * + * { margin-top: 6px; }
   .cht-text ul, .cht-text ol { padding-left: 20px; }
-  .cht-text code { font-size: var(--size-body); padding: 1px 6px; border-radius: 6px; background: var(--wash); color: var(--title); }
+  .cht-text code { font-size: var(--size-body); padding: 1px 6px; border-radius: var(--radius-s); background: var(--wash); color: var(--title); }
   .cht-text a { color: var(--blue); }
   .cht-text blockquote { padding: 2px 0 2px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: var(--size-body); }
   .cht-text.folded { max-height: calc(12 * 1.4em); overflow: hidden; }
@@ -62,7 +62,7 @@
   .cht-wl { color: var(--muted); font-size: var(--size-small); }
   .cht-new { display: flex; align-items: center; gap: 10px; color: var(--blue); font-size: var(--size-tiny); font-weight: 700; letter-spacing: .4px; margin: -4px 0; }
   .cht-new::before, .cht-new::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--blue) 30%, transparent); }
-  .cht button.cht-newbtn { position: absolute; right: 24px; bottom: 150px; border-radius: 999px; padding: 4px 12px; }
+  .cht button.cht-newbtn { position: absolute; right: 24px; bottom: 150px; border-radius: var(--radius-m); padding: 4px 12px; }
   .cht-files { display: flex; flex-direction: column; gap: 2px; font-size: var(--size-body); color: var(--muted); }
   .cht-fi { color: var(--muted); width: 14px; flex: none; }
   /* the box */
@@ -79,7 +79,7 @@
   .cht-row { display: flex; align-items: baseline; gap: 10px; font-size: var(--size-body); padding: 4px 0; border-bottom: 1px solid var(--hair); }
   .cht-fn { color: var(--title); font-weight: 600; }
   .cht-fm { color: var(--muted); flex: 1; }
-  .cht-shown { margin: 0; max-height: 200px; overflow: auto; padding: 8px 10px; border-radius: 8px; background: var(--wash);
+  .cht-shown { margin: 0; max-height: 200px; overflow: auto; padding: 8px 10px; border-radius: var(--radius-m); background: var(--wash);
     font: var(--size-small)/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
   .cht-bar { display: flex; align-items: center; gap: 4px; }
   .cht-attachw { position: relative; display: flex; }
@@ -89,9 +89,9 @@
   .cht-ctx { position: absolute; z-index: 4; }                  /* the right-click menu: the app's .tkmenu .cbmenu look */
   .cht-ctx .cbmenu { position: static; width: 200px; }
   .cht-key { margin-left: auto; color: var(--muted); }
-  .cht-menu { position: absolute; left: 0; bottom: 36px; width: 330px; max-width: 80vw; padding: 6px; border-radius: 12px; z-index: 3;
+  .cht-menu { position: absolute; left: 0; bottom: 36px; width: 330px; max-width: 80vw; padding: 6px; border-radius: var(--radius-l); z-index: 3;
     background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; }
-  .cht-menu button { display: flex; gap: 12px; align-items: flex-start; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+  .cht-menu button { display: flex; gap: 12px; align-items: flex-start; padding: 8px 10px; border: 0; border-radius: var(--radius-m); background: none;
     font: inherit; text-align: left; color: var(--muted); font-size: var(--size-small); }
   .cht-menu button:hover, .cht-menu button:focus-visible { background: var(--wash); }
   .cht-menu b { display: block; color: var(--title); font-size: var(--size-body); }
@@ -99,12 +99,12 @@
   .cht-addh { display: flex; justify-content: space-between; }
   .cht-addh b { color: var(--title); font-family: var(--font-title); font-size: var(--size-heading); }
   .cht-addr { display: flex; align-items: center; gap: 12px; font-size: var(--size-body); color: var(--muted); }
-  .cht-addr input { flex: 1; max-width: 320px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--title); font: inherit; }
-  .cht-add textarea { height: 110px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+  .cht-addr input { flex: 1; max-width: 320px; padding: 5px 12px; border-radius: var(--radius-m); border: 1px solid var(--line); background: transparent; color: var(--title); font: inherit; }
+  .cht-add textarea { height: 110px; resize: vertical; padding: 10px 12px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--wash); color: var(--text); font: var(--size-small)/1.6 ui-monospace, Menlo, monospace; }
   .cht-addf { display: flex; align-items: center; gap: 10px; font-size: var(--size-small); color: var(--muted); }
   @media (max-width: 430px) {                           /* a phone: one column, the box at the bottom */
-    .cht { border-radius: 14px; }
+    .cht { border-radius: var(--radius-l); }
     .cht-head { padding: 12px 14px; }
     .cht-list { padding: var(--space-s) var(--space-m); }
   }

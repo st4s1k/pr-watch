@@ -18,7 +18,7 @@ const link = (t: string, href: string): TextSeg => ({ t, c: 'permission', href }
 export function creditSegs(on: boolean, c: ApiCredit | undefined): TextSeg[] {
   const billing = link('Billing ↗', BILLING)
   if (on) return [{ t: `${money(c?.spent ?? 0)} spent · `, d: true }, billing]
-  return c?.used_up ? [{ t: `used up at ${c.used_up}: back on the subscription · `, d: true }, billing] : [billing]
+  return c?.used_up ? [{ t: `used up at ${c.used_up} · `, d: true }, billing] : [billing]
 }
 
 // What the cloud line says after the switch: the link

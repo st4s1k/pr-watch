@@ -1381,3 +1381,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   because at the limit everything runs on the API credit, which never counts toward the week. Below 100 % nothing
   changes (37 % and 0.4 % still reads 37.4 %). The code cannot tell a session's billing yet, so the cut is by the limit
   itself. Live at the runners' restart.
+- **Every build checks its own changes with SonarQube before handover and fixes the issues it added.** *(M · behaviour)*
+  5e6f723: Part 1 of 2. New `run-queue.sh sonar-check <worktree>`: it scans only the code files the build changed into a
+  throwaway SonarQube project (3 minute limit, deleted after), prints one line per issue that is not open on main, and a
+  last line `Sonar: clean`, `Sonar: N new`, `Sonar: clean (no code)` or `Sonar: skipped, <why>`. It always exits 0, so
+  Docker or the server down never stops a build. sonar-rescan.sh got `--project`, `--dir` and `--only`, and now stops
+  its container and revokes its token when killed. The build and tools prompts run the check before the commit, fix what
+  it lists in two rounds at most, and end the commit message with a `Sonar:` line. Live at the runners' restart. Part 2
+  stays queued: the board's "Sonar:" word on the Done row and the release scan marking named false positives won't-fix.

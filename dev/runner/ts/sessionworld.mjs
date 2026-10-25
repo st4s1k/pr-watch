@@ -34,20 +34,21 @@ async function runClaude(f, dir, answer, label, args) {
   rmSync(answer + '.pid', { force: true })
 }
 
-// The full sha of commit <sha> in <dir>: itself when it is one; <dir>'s HEAD when it only starts with <sha>; '' when
-// it is no commit (a made-up sha: git cat-file fails)
-function commitIn(dir, sha) {
-  const git = (...args) => {
+// The full sha of commit <sha> in <dirs>: itself when it is one; a folder's HEAD when only that starts with <sha>'s
+// first 9 characters; '' when it is no commit (a made-up sha: git cat-file fails)
+function commitIn(dirs, sha) {
+  const git = (cwd, ...args) => {
     try {
-      return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
     } catch {
       return ''
     }
   }
   if (!/^[0-9a-f]{4,40}$/i.test(sha)) return ''
-  if (git('cat-file', '-t', sha) === 'commit') return git('rev-parse', `${sha}^{commit}`)
-  const head = git('rev-parse', 'HEAD')
-  return head.startsWith(sha.slice(0, 9).toLowerCase()) && sha.length >= 9 ? head : ''
+  if (git(dirs[0], 'cat-file', '-t', sha) === 'commit') return git(dirs[0], 'rev-parse', `${sha}^{commit}`)
+  if (sha.length < 9) return ''
+  const start = sha.slice(0, 9).toLowerCase()
+  return dirs.map((d) => git(d, 'rev-parse', 'HEAD')).find((h) => h.startsWith(start)) ?? ''
 }
 
 // The MCP servers in the user's ~/.claude.json ({} when none or unreadable)
@@ -91,7 +92,7 @@ export function sessionWorld(given, dir, got) {
       appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line}\n`)
       tellSession('pr-watch-dev', line, f.s)
     },
-    commitOf: (sha) => commitIn(dir, sha),
+    commitOf: (sha) => commitIn([dir, f.fix, f.dev].filter(Boolean), sha),
     usage: (sids) => sids.length ? tool('usage', '--session', ...sids).out : '0.00 M units (0 replies)',
   }
 }

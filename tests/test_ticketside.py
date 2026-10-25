@@ -23,8 +23,8 @@ def row(**more):
 
 class TicketSide(unittest.TestCase):
     def test_a_row_carries_its_side_facts(self):
-        side = view.line(row(), None, NOW)["side"]
-        self.assertEqual(side, {"type": "Story", "sprint": "Sprint 42", "points": "5", "assignee": "You",
+        side = view.line(row(me="Sam Ortiz"), None, NOW)["side"]
+        self.assertEqual(side, {"type": "Story", "sprint": "Sprint 42", "points": "5", "assignee": "Sam Ortiz",
                                 "parent": {"key": "API-1", "title": "Fees",
                                            "url": "https://j.example.com/browse/API-1"}, "doc": DOC})
 

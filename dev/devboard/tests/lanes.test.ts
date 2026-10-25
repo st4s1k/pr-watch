@@ -144,7 +144,7 @@ test('the lane cards stack with no blank row; one ─ rule, full width, lies bet
     const at = (k: string) => place(b, cols, k)!
     const released = at('released')
     const rule = at('lanes-rule')
-    expect([rule.top, rule.height, said(must(b, 'lanes-rule'))]).toEqual([released.top + released.height, 1, '─'.repeat(cols)])
+    expect([rule.top, rule.height, said(must(b, 'lanes-rule'))]).toEqual([released.top + released.height, 1, '── QUEUES ' + '─'.repeat(cols - 10)])   // bright, the word bold
     expect(at(GROUPS[0]!.key).top).toBe(rule.top + 1)
     GROUPS.slice(1).forEach((g, i) => expect(at(g.key).top).toBe(at(GROUPS[i]!.key).top + at(GROUPS[i]!.key).height))   // no row between lane cards
     expect(blocks(b).map(keyOf).filter((k) => k.endsWith('-gap') && k.startsWith('group-'))).toEqual([])

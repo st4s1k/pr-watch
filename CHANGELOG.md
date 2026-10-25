@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### writing-std names no other skill again
+- **Fixed** Nothing changes for you, only a test. `test_writing_std_names_no_skill_no_outside_script_and_no_config_key`
+  failed since v1.237.2 because `writing-std` named the `write-ticket` skill, which now ships. It says "the ticket rule"
+  instead.
+
 ### A ticket card's Fully automatic "?" sits after its name, as every switch's does
 - **Fixed** The "?" of the ticket card's Fully automatic switch now sits after its name, not after the switch.
   `test_every_switch_of_the_dashboard_and_the_panel_has_its_circle` failed since v1.237.2 because of it.

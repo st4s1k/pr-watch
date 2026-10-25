@@ -1389,3 +1389,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   its container and revokes its token when killed. The build and tools prompts run the check before the commit, fix what
   it lists in two rounds at most, and end the commit message with a `Sonar:` line. Live at the runners' restart. Part 2
   stays queued: the board's "Sonar:" word on the Done row and the release scan marking named false positives won't-fix.
+- **Every build checks its own changes with SonarQube before handover and fixes the issues it added, part 2: the board
+  and the release scan.** *(M · behaviour)* fb6ab71: The release scan now reads the commit messages since its last scan.
+  A false positive a build names ("Sonar false positive: <rule> <file>:<line>, <why>") is marked false positive on the
+  server, with the reason as a comment, and is never queued as a bug; if the server refuses, the issue is queued as
+  before. Live at the tests job's restart. The board's "Sonar:" word waits as part 3 (a mockup first). Sonar: skipped,
+  SonarQube not running

@@ -9,12 +9,15 @@ import type { TextSeg } from './text.ts'
 export const BILLING = 'https://platform.claude.com/settings/billing'   // the Console's billing page: the credit's balance
 export const USAGE = 'https://claude.ai/settings/usage'                  // claude.ai's usage page: the cloud credit and extra usage
 
+// Dollars with cents: "$3.40"
+export const money = (n: number) => '$' + n.toFixed(2)
+
 const link = (t: string, href: string): TextSeg => ({ t, c: 'permission', href })
 
 // What the API credit line says after the switch: on, the dollars; off, why or nothing to say; then the link
 export function creditSegs(on: boolean, c: ApiCredit | undefined): TextSeg[] {
   const billing = link('Billing ↗', BILLING)
-  if (on) return [{ t: `$${(c?.spent ?? 0).toFixed(2)} spent · `, d: true }, billing]
+  if (on) return [{ t: `${money(c?.spent ?? 0)} spent · `, d: true }, billing]
   return c?.used_up ? [{ t: `used up at ${c.used_up}: back on the subscription · `, d: true }, billing] : [billing]
 }
 

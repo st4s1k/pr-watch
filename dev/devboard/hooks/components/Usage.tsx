@@ -27,6 +27,7 @@ import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
 import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
 import { outParts, shareParts, type GoOn } from './Budget.tsx'
 import { buildsMayRows, modeDrop } from './BuildsMay.tsx'
+import type { CreditIn } from './Credit.tsx'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -122,9 +123,9 @@ export function calm(u: Week) {
 }
 
 // room: the gate's room at now, for the Day view (dayroom.ts; in budget mode every view's go-on: withNext); onGateMode:
-// the gate row's dropdown picked a mode
+// the gate row's dropdown picked a mode; credit: the API credit's switch and record (Credit.tsx)
 type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null
-  onGateMode?: (mode: string) => void }
+  onGateMode?: (mode: string) => void; credit?: CreditIn }
 
 // Its title line while folded: "44 % · 2 % ahead · pause at 56 %" (the pace in the week's tone)
 export function usageStatus(u: Week | null | undefined): TextSeg[] {
@@ -134,7 +135,7 @@ export function usageStatus(u: Week | null | undefined): TextSeg[] {
     ...(g.pauses ? [{ t: ' · pause at ' + g.pause + ' %', d: true }] : [])]
 }
 
-export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode }: UsageProps) {
+export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode, credit }: UsageProps) {
   const iw = inside(width)
   const u = usage ? withNext(usage, room) : usage
   if (!u) {
@@ -151,7 +152,7 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
   const gapped = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Gap key={'u-gap-' + key} />, ...line('u-' + key, parts)] : [])
   const top = [<Gap key="u-gap" />, <Line key="u-win" width={iw} segs={fitParts(windowParts(u, Math.max(14, col)), iw)} />,
     <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />, <Gap key="u-gap-win" />,
-    <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />, ...weekRows(u, iw, chart, room),
+    <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />, ...weekRows(u, iw, chart, room, credit),
     <Gap key="u-gap-week" />]
   const own = ownMode(u)
   const marks = !own && modeNow(u) === 'calendar' && shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: the gate row says it

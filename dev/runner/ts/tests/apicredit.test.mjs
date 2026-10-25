@@ -15,7 +15,7 @@ test('on writes the flag and the record, off takes the flag away and keeps the d
   const s = tempDir(it, 'credit')
   setSwitch(s, true, new Date('2026-10-24T17:00:00Z'))
   assert.ok(existsSync(join(s, 'api-key.on')))
-  assert.deepEqual(readCredit(s), { since: '2026-10-24T17:00:00.000Z', spent: 0 })
+  assert.deepEqual(readCredit(s), { since: '2026-10-24T17:00:00.000Z', spent: 0, sessions: [] })
   spend(s, 1.5)
   setSwitch(s, false)
   assert.equal(existsSync(join(s, 'api-key.on')), false)
@@ -39,7 +39,7 @@ test('the record keeps no limit and no end date', (it) => {
   assert.deepEqual([readCredit(s).limit, readCredit(s).ends, readCredit(s).spent], [undefined, undefined, 4])
   setSwitch(s, true)
   spend(s, 0.1)
-  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(s, 'api-credit.json'), 'utf8'))).sort(), ['since', 'spent'])
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(s, 'api-credit.json'), 'utf8'))).sort(), ['sessions', 'since', 'spent'])
 })
 
 test('the fallback takes the flag off and the record says when', (it) => {
@@ -62,4 +62,16 @@ test("live counts a result's cost only for a session on the key", async (it) => 
       spend: (usd) => spent.push(usd) })
   }
   assert.deepEqual(spent, [0.1])
+})
+
+test("a keyed session's time and cost are kept, older than 8 days dropped", (it) => {
+  const s = tempDir(it, 'credit')
+  setSwitch(s, true)
+  const days9 = new Date('2026-10-15T10:00:00Z')
+  const at = [new Date('2026-10-24T10:00:00Z'), new Date('2026-10-24T10:30:00Z'), new Date('2026-10-24T14:00:00Z')]
+  spend(s, 0.7, days9)
+  for (const [i, usd] of [0.5, 0.3, 1].entries()) spend(s, usd, at[i])
+  assert.deepEqual(readCredit(s).sessions, [{ at: at[0].toISOString(), usd: 0.5 }, { at: at[1].toISOString(), usd: 0.3 },
+    { at: at[2].toISOString(), usd: 1 }])
+  assert.equal(readCredit(s).spent, 2.5)
 })

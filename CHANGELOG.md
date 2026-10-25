@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed Stages from a My tickets row's "…" menu in the Mac app
+
+- **Fixed** Stages now opens, and stays open, when you click it in a My tickets row's "…" menu in the Mac app. The app
+  moved focus to the row on a press, and the menu closed before the click arrived. The menu now stays open when focus
+  goes to the row around it. Start in my session and Open terminal in that menu work again too.
+- **Fixed** The menu now also closes when you Tab out of it in Chrome. It listened for the wrong event name there.
+
 ## v1.258.1 · 2026-10-25
 
 ### Stages on a teammate's PR row's title line

@@ -47,16 +47,6 @@ Next bug: none
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **Stages opens, and stays open, from a My tickets row's "…" menu: a click on its entry works in the Mac app as it does on the row's own button.** *(S · bug)*
-   The maintainer, 2026-10-25, after v1.257.12 fixed the server side: "stages still don't open from popup" (My tickets, API-4822's "…" menu).
-   Where: dashboard/ui/ticketmenu/ticketmenu.js, `away` (the menu's onFocusOut: closes it when the new focus is outside the menu). The Mac app is a WebKit view, where a press on a button does not focus the button: focus goes to the nearest focusable parent, the row (`.tkrow`, tabIndex 0, ui/mytickets/mytickets.js rowLine). So the press on the entry fires pointerdown, focusout (relatedTarget = the row), `away` shuts the menu, the entry is removed, and no click ever reaches it. Evidence, real mouse events in a WebKit view on the page with API-4822's kept states: pointerdown:tknarrow, focusout:tknarrow, focusin:tkrow, no click, Stages stays shut. With the row's tabindex taken away, the same press gives click:tknarrow, the Stages popup opens and stays. By keyboard (Enter on "…", Enter on the entry) it opens and stays, in WebKit and in headless Chrome. In headless Chrome a real mouse click opens it too (Chrome focuses the pressed button, so `away` sees a target inside the menu): that is why the first look found nothing. mytickets.js menu() onPick (clicking the hidden Stages button) and statemap.js are fine. Any entry of this menu (Start in my session, Open terminal) is shut the same way.
-   Fix: whatever the cause, Stages opens and stays open from the "…" menu by mouse and keyboard, as from its own button on a wide row; every other "…" menu entry that forwards to a hidden button keeps working. No second copy of the logic.
-   Tests first, seen failing: a component test on a My tickets row narrow enough to fold Stages into "…" (ui/mytickets, the way tests/test_ticketrows.py draws it): real CDP Input.dispatchMouseEvent press+release on "…", then on "Stages", with a page script that does what WebKit does on a press (a mousedown listener on `.cbmenu button` that calls the row's focus() before the default); the Stages popup (#stateMap) must be open and stay open. Fails today: the menu closes on the press and no click lands. Same with Enter on the entry (passes today, keep it).
-   Docs: none.
-   Confirmed: the maintainer's report, 2026-10-25; a defect of the shipped item, no new behaviour.
-   Pinned: first
-   Queued: 2026-10-25 03:49
-
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.

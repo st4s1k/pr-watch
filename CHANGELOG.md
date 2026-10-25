@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of files that name no team's ticket
+- **Fixed** Nothing changes for you, only a comment. `test_shipped_files_name_no_repo_language_build_tool_or_team_key`
+  failed since v1.255.7 because a comment in `bin/devsession/stale.py` named a team's ticket key. It now names `ABC-1`.
+
 ### Fixed a failing test of the limits a session's guard grows
 - **Fixed** Nothing changes for you. A session's guard no longer moves its folders when its grants file sits outside
   `devgrants` in PR Watch's state folder. `test_the_limits_grow_by_the_worktrees_…` failed since v1.255.7 because the

@@ -26,7 +26,7 @@ from cards import ticketkey  # noqa: E402
 from tickets import read  # noqa: E402
 
 IDLE = timedelta(hours=1)                              # idle this long: nobody is coming back to it
-PR_IN_NAME = re.compile(r"#(\d+)")                     # "API-4814 · Fixing #107"
+PR_IN_NAME = re.compile(r"#(\d+)")                     # "ABC-1 · Fixing #107"
 
 
 def due(config, now, found, state=closedpr.state):

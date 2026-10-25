@@ -11,8 +11,8 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from health import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["claude_dir", "failing", "files_of", "label", "messaging", "named", "newest", "of_pid", "once", "ready",
-         "sessions", "setup_line", "transcript"]
+GIVES = ["claude_dir", "failing", "failure_line", "files_of", "label", "messaging", "named", "newest", "of_pid",
+         "once", "reached_hosts", "ready", "recovery_lines", "sessions", "setup_line", "transcript"]
 
 
 class Contract(unittest.TestCase):

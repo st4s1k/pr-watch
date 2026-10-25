@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from chat import api, spec as specs, thread  # noqa: E402
-from chat.tests.test_chat import Acts  # noqa: E402
+from chat.tests.chatcase import Acts  # noqa: E402
 from kit import Kit  # noqa: E402
 
 FOUND = {"session": "ticket-s1", "tmux": "pr-watch+ticket-1", "name": "ticket A-1", "where": "/clone", "model": "m", "effort": "e"}

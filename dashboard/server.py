@@ -686,8 +686,7 @@ def reason_of(pr, turn):
             return "Author must update the branch"   # runs the checks again anyway
         if ci.get("state") == "red":
             return f"Author must fix: {red_names(ci)} red"
-        if pr.get("myOpenThreads"):
-            count = pr["myOpenThreads"]
+        if count := pr.get("myOpenThreads"):
             open_text = "your comment is open" if count == 1 else f"your {count} comments are open"
             return f"Approved by others · {open_text}" if pr.get("reviewDecision") == "APPROVED" else open_text
         return "Nothing new since your last look"

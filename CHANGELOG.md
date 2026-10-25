@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the size limit test of big files
+- **Fixed** Nothing changes for you, only code moved. `test_the_big_files_only_shrink_and_a_new_file_stays_small` failed
+  since v1.257.12 because nine files had grown past their limits. Code moved into `bin/health/stepfail.py`,
+  `bin/reviews/localgit.py`, `bin/reviews/passverdict.py` and `bin/skills/skilltree.py`, and the chat tests split in two.
+
 ### Fixed the app's download going over 5 MB
 - **Fixed** The app's download is lighter again. `test_the_bundle_and_its_dmg` failed since v1.257.12 because the DMG was
   5.8 MB, over the 5 MB limit. The app no longer carries each part's own `tests/` folder, and the DMG is packed tighter.

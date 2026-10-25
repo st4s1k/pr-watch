@@ -91,9 +91,9 @@ function lanes(p: Parts) {
   const { data: d, width: cols, on } = p
   return GROUPS.flatMap((g) => {
     const buttons = g.lane === TESTS_LANE ? testsButtons(d, on.pause, on.startTests, suiteLog(p)) : []
-    const done = () => Done({ lane: g.lane, data: d, width: cols, ...list(g.lane.done.list, p), hover: p.view.hovers?.[g.lane.done.list], onSeen: () => on.doneSeen(g.lane.done.lane) })
-    const parked = () => Parked({ lane: g.lane, data: d, width: cols, ...list(g.lane.parked.list, p), hover: p.view.hovers?.[g.lane.parked.list] })
-    const body = () => [...placed(g.lane, p, cols), done(), parked()].filter((x) => x != null)
+    const done = (w: number) => Done({ lane: g.lane, data: d, width: w, ...list(g.lane.done.list, p), hover: p.view.hovers?.[g.lane.done.list], onSeen: () => on.doneSeen(g.lane.done.lane) })
+    const parked = (w: number) => Parked({ lane: g.lane, data: d, width: w, ...list(g.lane.parked.list, p), hover: p.view.hovers?.[g.lane.parked.list] })
+    const body = (w: number) => [...placed(g.lane, p, w), done(w), parked(w)].filter((x) => x != null)
     return [<Gap key={g.key + '-gap'} />,     // an empty line above each heading (the maintainer, 2026-10-25); the top group has none
       <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />]
   })

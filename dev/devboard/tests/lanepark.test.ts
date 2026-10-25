@@ -14,13 +14,13 @@ const IN = { in: 'hit-queueParked' }
 test('each lane holds its Parked after its Done; an empty one is not drawn', () => {
   for (const cols of [140, 95, 60]) {
     const b = board(WITH, cols)
-    expect(blocks(must(b, 'group-features')).map(keyOf).at(-1)).toBe('queueParked')
-    expect(blocks(must(b, 'group-bugs')).map(keyOf).at(-1)).toBe('bugsParked')
-    expect(blocks(must(b, 'group-tests')).map(keyOf).at(-1)).toBe('testfixParked')
+    expect(blocks(must(b, 'group-features-in')).map(keyOf).at(-1)).toBe('queueParked')
+    expect(blocks(must(b, 'group-bugs-in')).map(keyOf).at(-1)).toBe('bugsParked')
+    expect(blocks(must(b, 'group-tests-in')).map(keyOf).at(-1)).toBe('testfixParked')
   }
-  expect(blocks(must(board(WITH, 95, { tools: true }), 'group-tools')).map(keyOf)).toContain('toolsParked')
+  expect(blocks(must(board(WITH, 95, { tools: true }), 'group-tools-in')).map(keyOf)).toContain('toolsParked')
   const empty = board({ ...WITH, parked: { queue: [] } }, 95)
-  expect(blocks(must(empty, 'group-features')).map(keyOf)).not.toContain('queueParked')
+  expect(blocks(must(empty, 'group-features-in')).map(keyOf)).not.toContain('queueParked')
 })
 
 test('its rows: day and time, title, why at the right; no button until the pointer is on the row', () => {
@@ -31,9 +31,9 @@ test('its rows: day and time, title, why at the right; no button until the point
 })
 
 test('every heading says how many are parked, 0 too, amber when any', () => {
-  expect(said(must(board(WITH, 140), 'group-features-h'))).toMatch(/ · 0 done · 6 parked$/)
-  expect(said(must(board(SHIPPING, 140), 'group-bugs-h'))).toMatch(/ · 0 done · 0 parked$/)
-  expect(said(must(board(WITH, 140), 'group-tools-h'))).toMatch(/ · 6 parked$/)
+  expect(said(must(board(WITH, 140), 'group-features-h'))).toMatch(/ · 0 done · 6 parked ─*$/)
+  expect(said(must(board(SHIPPING, 140), 'group-bugs-h'))).toMatch(/ · 0 done · 0 parked ─*$/)
+  expect(said(must(board(WITH, 140), 'group-tools-h'))).toMatch(/ · 6 parked ─*$/)
 })
 
 test('Waiting on the side has no Parked row', () => {

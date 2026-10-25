@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed Stages not opening for a ticket kept with no moves
+
+- **Fixed** Stages now opens from a ticket row's "…" menu and from its own button for every ticket that has Stages.
+  Before, a ticket kept with a state and no moves drew no map, because the map's answer failed (`IndexError` in
+  `GET /api/map?ticket=`). It now shows where the ticket is and what is left.
+
 ## v1.257.11 · 2026-10-25
 
 ### Fixed a teammate's PR row not opening again after it was folded

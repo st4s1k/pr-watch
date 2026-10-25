@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of copying an install
+
+- **Fixed** Nothing changes for you, only a test. `test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder`
+  failed since v1.244.0. It took the last `launchctl` call for the bootstrap. Since then a read (`print`) follows it.
+  The test now looks at the last change.
+
 ### Fixed two failing tests of test_decisions
 
 - **Fixed** Nothing changes for you, only tests. `test_a_save_names_the_keys_it_changes_and_logs_them` and

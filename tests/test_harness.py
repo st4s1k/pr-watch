@@ -729,7 +729,8 @@ class InstallCopies(unittest.TestCase):
         plist = os.path.join(copied.home, "Library", "LaunchAgents", f"test.pr-watch.{copied.id}.plist")
         with open(plist) as source:
             self.assertIn(f"<string>{copied.home}/state</string>", source.read())
-        self.assertEqual(copied.launchctl()[-1], ["bootstrap", f"gui/{os.getuid()}", plist])
+        changes = [call for call in copied.launchctl() if call[0] != "print"]   # print is a read: core/movehome.py asks
+        self.assertEqual(changes[-1], ["bootstrap", f"gui/{os.getuid()}", plist])     # launchd which watcher is loaded
 
     def test_a_sandbox_that_starts_otherwise_installs_for_real(self):
         self.box().install()

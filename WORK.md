@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Every button is one shared component
+Next: The chat is bubbles, Telegram style
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -58,23 +58,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **Every button is one shared component: ui/button/ sets each variant (plain, primary, danger, link) and size (small, normal) from tokens, a part only picks one, and a test refuses button styling anywhere else.** *(M · behaviour)*
-   The maintainer, 2026-10-25, after Move's outline went through five drawings on dev/mockups/subtask-rows/noexpand2-*.png (dark outline, lighter green, glow, no glow, fill 1 px in): "make sure that button is a common shared component with different styles configurable". DECISIONS "Sizes, colours and spacing come only from shared tokens", its Then about buttons (230ce20f).
-   Needs first: the queued "Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else." (it sets --radius-l/m/s).
-   Where: dashboard/common.css (today's `button`, `button.primary`, `.danger`, `.linkbtn` rules and each theme's primary hover); dashboard/ui/tokens.css; a new dashboard/ui/button/button.css; the ~35 part CSS files that restyle buttons (`button.small` padding in mytickets.css, statemap.css, ticketsubs.css…; ddbox, cht-*, presets, toast…); tests/test_architecture.py; the component gallery.
-   Fix:
-   1. ui/button/button.css is the only place a button's look is set. Variants by class: plain (today's default, 1 px `--line` outline on `--panel`), primary, danger (as Power today, DECISIONS), link. Sizes: small and normal. Each variant's fill, ink, border and hover and each size's height, padding, font size and corner are tokens (`--btn-*`) in tokens.css, so a theme or a new variant is set there, never in a part. The themes' primary hover rules move here.
-   2. Primary has no outline and no glow, only its fill: a transparent 1 px border, so its box matches the others, and `background-clip: padding-box`, so the fill stops 1 px inside where the others' line is (as drawn on noexpand2-*.png; today `border-color: var(--primary-ink)` shows as a dark edge).
-   3. Small: one height, padding and corner for every small button (Move and Not now alike, 26 px, 6 px corners on the picture); the parts' own `button.small` copies go.
-   4. A part's own button look (dropdown box, chat send, icon buttons, presets, toast) becomes a named variant in ui/button/ when it is a real kind, or goes when it only repeats a variant.
-   5. tests/test_architecture.py: fails on any rule that sets a button's colour, background, border, padding, height or corner outside ui/button/ and tokens.css; the files still holding one sit on an allow-list that may only shrink. Not dashboard/vendor/.
-   6. The component gallery gets one panel: every variant in both sizes, at rest, hovered and disabled, in spring and springnight.
-   Visible result: today's looks for every button, except primary as on the picture.
-   Tests first, seen failing: the architecture check fails on a planted `button.small { padding: … }` in a part file and passes on main with the allow-list; the gallery panel renders every variant.
-   Docs: none for users; dev/README.md's "How the page is built" (or the dashboard README): ui/button/, its tokens, how to add a variant.
-   Confirmed: the maintainer, 2026-10-25.
-   Queued: 2026-10-25 03:26
-2. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+1. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -91,7 +75,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+2. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -100,7 +84,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+3. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:

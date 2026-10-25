@@ -105,6 +105,7 @@ def measure():
         "dashboard_bytes": len(served.encode()),
         "raw_corners": counted(looks.corners),
         "raw_tints": counted(looks.tints),
+        "raw_buttons": button_looks(),
     }
 
 
@@ -112,6 +113,12 @@ def counted(count):
     """{path: count} of the page files outside ui/rowstate/ (the shared looks) that `count` finds something in."""
     found = {os.path.relpath(path, REPO): count(open(path, encoding="utf-8").read()) for path in page_files()
              if os.sep + "rowstate" + os.sep not in path}
+    return {path: number for path, number in found.items() if number}
+
+
+def button_looks():
+    """{path: count} of the style sheets but ui/button/ (every button's look) that set a button's look."""
+    found = {path: len(looks.buttons(css)) for path, css in styles().items() if "/ui/button/" not in "/" + path}
     return {path: number for path, number in found.items() if number}
 
 
@@ -208,6 +215,15 @@ class Ratchet(unittest.TestCase):
                 with self.subTest(key=key, path=path):
                     self.assertIn(path, self.kept[key], f"{path} writes its own {key[4:]}: {hint}")
                     self.assertLessEqual(count, self.kept[key][path], f"{path} writes more {key[4:]} than before: {hint}")
+
+
+    def test_buttons_are_styled_only_in_ui_button(self):
+        for path, count in self.now["raw_buttons"].items():
+            with self.subTest(path=path):
+                self.assertIn(path, self.kept["raw_buttons"], f"{path} styles a button: pick a variant and size from "
+                              "ui/button/, or add a variant there")
+                self.assertLessEqual(count, self.kept["raw_buttons"][path], f"{path} styles more buttons than before: "
+                                     "pick a variant and size from ui/button/, or add a variant there")
 
 
 class Counted(unittest.TestCase):
@@ -319,7 +335,7 @@ class Components(unittest.TestCase):
                 self.assertNotIn('class="swhelp"', handle.read(), f"{path} draws switchHelp.Circle, not its own circle")
 
     def test_every_component_is_served_and_every_ui_file_is_listed(self):
-        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER + pages.SETUP_UI_JS + pages.SETUP_UI_CSS) - set(pages.VENDORED)
+        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER + pages.SETUP_UI_JS + pages.SETUP_UI_CSS + (pages.BUTTON_CSS,)) - set(pages.VENDORED)
         on_disk = {os.path.relpath(path, DASHBOARD) for path in ui_files(".js") + ui_files(".css")}
         self.assertEqual(on_disk - {"ui/tokens.css"}, listed, "dashboard/pages.py lists every ui/ file, in order")
 
@@ -339,13 +355,24 @@ class Components(unittest.TestCase):
         self.assertEqual(pages.later_route({"name": ["mytickets"]}, None), (200, pages.later("mytickets")))
         self.assertEqual(pages.later_route({"name": ["nothing"]}, None)[0], 404)
 
+    def test_the_buttons_look_comes_before_every_page_s_own_css(self):
+        """A page's own button rule (a panel row's, a stepper's) wins over ui/button/ by coming after it."""
+        for name in ("index.html", "setup.html", "gallery.html"):
+            with self.subTest(page=name):
+                served = pages.page(name, {}, "PR Watch")
+                self.assertIn("button.primary {", served)
+                self.assertLess(served.index("button.primary {"), served.index("/* common.css */"))
+
     def test_component_style_sits_in_the_components_layer(self):
         for path in ui_files(".css"):
             if path.endswith("tokens.css"):
                 continue
             with self.subTest(path=os.path.relpath(path, REPO)):
                 text = re.sub(r"/\*.*?\*/", "", open(path, encoding="utf-8").read(), flags=re.S).strip()
-                self.assertTrue(text.startswith("@layer components {") and text.endswith("}"))
+                # the buttons sit in base, served before the pages' own CSS, so their button rules keep winning until
+                # the button allow-list (raw_buttons) is empty
+                layer = "base" if path.endswith("ui/button/button.css") else "components"
+                self.assertTrue(text.startswith(f"@layer {layer} {{") and text.endswith("}"))
 
 
 class Looks(unittest.TestCase):
@@ -364,6 +391,11 @@ class Looks(unittest.TestCase):
         self.assertEqual(looks.row_states(".tkrow:is(.x, :hover), .tkrow:where(:focus-visible, :hover), .s2.open { background: red }"),
                          [".tkrow.x:hover", ".tkrow:focus-visible:hover", ".s2.open"])
         self.assertEqual(looks.corners(".a { border-top-left-radius: 7px } .b { border-radius: 0px }"), 1)
+
+    def test_a_planted_button_look_is_named(self):
+        planted = ".x button.small { padding: 2px } .y button { margin: 0 } .z .linkbtn:hover { color: var(--blue) } " \
+                  ".w .cht-btn { height: 3px }"
+        self.assertEqual(looks.buttons(planted), [".x button.small", ".z .linkbtn:hover", ".w .cht-btn"])
 
     def test_row_states_live_in_rowstate(self):
         for path, css in styles().items():

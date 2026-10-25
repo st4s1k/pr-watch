@@ -70,6 +70,18 @@
   --sw-spring: linear-gradient(135deg, #ffffff 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
   --sw-springnight: linear-gradient(135deg, #23292d 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
 }
+/* every button's look (ui/button/): on the button, so a part's own --line reaches it */
+button {
+  --btn-bg: var(--panel); --btn-ink: var(--text); --btn-edge: var(--line); --btn-hover-bg: var(--grey-bg);
+  --btn-pad: 7px 14px; --btn-radius: var(--radius-m);
+  --btn-primary-bg: var(--primary-bg); --btn-primary-ink: var(--on-primary); --btn-hover: brightness(1.08);
+  --btn-danger-ink: var(--red); --btn-danger-bg: var(--red-bg); --btn-link-ink: var(--blue); --btn-link-pad: 4px 2px;
+  --btn-small-h: 26px; --btn-small-pad: 0 12px; --btn-small-size: var(--size-small); --btn-small-radius: var(--radius-m);
+  --btn-icon: 32px; --btn-ghost-bg: rgba(127,127,127,.22); --btn-ghost-pad: 2px 8px;
+}
+/* these darken under the mouse: 1.08 takes their white under 4.5 */
+:root[data-theme="ocean"] button, :root[data-theme="steampunk"] button, :root[data-theme="githublight"] button,
+:root[data-theme="githubdark"] button { --btn-hover: brightness(.94); }
 /* Steampunk has no white (its text is the lightest colour): its knob and titles are its text colour */
 :root[data-theme="steampunk"] { --knob: var(--text); --title: var(--text); }
 /* The four light themes, over the shared tokens: solid colours, an outlined switch, no blur */

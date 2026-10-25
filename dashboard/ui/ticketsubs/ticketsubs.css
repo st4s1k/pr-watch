@@ -21,9 +21,6 @@
   .s2nx .says.you { color: var(--tk-amber, var(--amber)); }
   .s2.theirs .s2t, .s2.theirs .tkey, .s2.theirs .s2st { color: var(--muted); }   /* someone else's: grey whatever its status */
   .s2act { display: flex; gap: var(--space-s); margin: 0; flex: none; }
-  .s2act button.small { box-sizing: border-box; height: 26px; padding: 0 12px; border-radius: var(--radius-m); border: 1px solid var(--line);
-    line-height: 1; font-size: var(--size-small); }
-  .s2act button.small.primary { border-color: transparent; box-shadow: none; background-clip: padding-box; }
   @container (max-width: 760px) {
     .s2 { grid-template-columns: 70px minmax(0, 1fr); }
     .s2st { grid-column: 2; grid-row: 2; }

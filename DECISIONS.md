@@ -3434,6 +3434,8 @@ shipped is in `CHANGELOG.md`.
   until it moves, each component's in components, the tokens in themes); a component uses the tokens only, never a
   colour value. Native nesting waits until the app's lowest macOS has it (13.0 has not, before Safari 16.5): flat
   selectors until then.
+  `ui/button/button.css` sits in base, served right after the tokens and before the pages' own CSS, so their button
+  rules keep winning, until the button allow-list (`raw_buttons` in `tests/architecture.json`) is empty.
   Why: the maintainer asked "how about using css, scss, sass"; today's CSS does layers and custom properties
   without a build.
 - **SOLID, in this app's terms; the maintainer leaves keeping it to the builder.** S: one job per module or

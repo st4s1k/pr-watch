@@ -95,7 +95,7 @@ function lanes(p: Parts) {
     const done = (w: number) => Done({ lane: g.lane, data: d, width: w, ...list(g.lane.done.list, p), hover: p.view.hovers?.[g.lane.done.list], onSeen: () => on.doneSeen(g.lane.done.lane) })
     const parked = (w: number) => Parked({ lane: g.lane, data: d, width: w, ...list(g.lane.parked.list, p), hover: p.view.hovers?.[g.lane.parked.list] })
     const body = (w: number) => [...placed(g.lane, p, w), done(w), parked(w)].filter((x) => x != null)
-    return [...(g === GROUPS[0] ? [<Line key="lanes-rule" width={cols} segs={[{ t: '─'.repeat(cols), d: true }]} />] : []),   // the one rule between the general cards and the lanes
+    return [...(g === GROUPS[0] ? [<Line key="lanes-rule" width={cols} segs={[{ t: '── ' }, { t: 'QUEUES', b: true }, { t: ' ' + '─'.repeat(cols - 10) }]} />] : []),   // the one rule between the general cards and the lanes
       <LaneGroup key={g.key} title={g.title} status={headWords(g, d, p.view.updated)} buttons={buttons} width={cols} body={body} />]
   })
 }

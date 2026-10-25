@@ -97,10 +97,10 @@ def read(name):
 
 
 def served(name):
-    """A file as the page gets it: a CSS file without its comments, a JS file without its comment lines (the page's weight)."""
+    """A file as the page gets it: a CSS file without its comments and line indents, a JS file without its comment lines (the page's weight)."""
     text = read(name)
     if name.endswith(".css"):
-        return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        return re.sub(r"^[ \t]+", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S), flags=re.M)
     if name.endswith(".js") and not name.startswith("vendor/"):
         return re.sub(r"^[ \t]*//.*\n", "", text, flags=re.M)
     return text

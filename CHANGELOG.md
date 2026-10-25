@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the sidegrip's style layer
+
+- **Fixed** Nothing changes for you, only a test. `test_component_style_sits_in_the_components_layer` failed since v1.254.3 because the rules of `dashboard/ui/sidegrip/sidegrip.css` were not in `@layer components`. They are now, like every other component.
+
 ### Fixed two failing tests of review sessions
 
 - **Fixed** Nothing changes for you, only tests. Two tests in `tests/test_sessions.py` failed since v1.252.1 and v1.253.0 because the app changed on purpose and they still expected the old text. The comment verdict now counts the triage note's open item ("Reviewed: 2 comments"). The end-pass line now reads "or the newer head your pass read after a push".

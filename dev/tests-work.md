@@ -9,6 +9,3 @@ of item files" ships: the items are files in dev/queue/tests/ then.
 ## Queue (in order)
 
 
-1. **tickets.tests.test_states fails on v1.259.4: 2 tests.** *(S · bug)* Found by the tests job on release v1.259.4 (2026-10-25 07:43), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: "yes I want fast development"): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: `tests/run.sh tickets.tests.test_states.Page.test_every_state_has_its_place_and_nothing_crosses_a_box` (AssertionError: Lists differ: ['pr: the arrow Draft to Waits for …); `tests/run.sh tickets.tests.test_states.Page.test_the_committed_page_and_picture_are_the_ones_the_tables_draw` (AssertionError: '<svg[227 chars]">\n<title>A ticket&#x27;…).
-   Queued: 2026-10-25 08:12
-

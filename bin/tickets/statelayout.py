@@ -63,7 +63,8 @@ PR = Layout(
      "Merging": _pr(780, 563, 180, 70, "holds for a chat change"),
      "Merged": _pr(780, 670, 180, 70, "from any state, on GitHub", end=True)},
     {"OPEN": Group("OPEN", 230, 110 + UP, 760, 290, prstates.OPEN)},
-    routes={("In review", "Waits for GitHub"): [(350, 698), (350, 676), (870, 676), (870, 696)],
+    routes={("Draft", "Waits for GitHub"): [(110, 691), (110, 634), (940, 634), (940, 698)],
+            ("In review", "Waits for GitHub"): [(350, 698), (350, 676), (870, 676), (870, 696)],
             ("Waits for GitHub", "In review"): [(910, 698), (910, 650), (410, 650), (410, 696)],
             ("Staged", "In review"): [(600, 848), (600, 780), (312, 780), (312, 756)],
             ("Your call", "In review"): [(830, 848), (830, 826), (280, 826), (280, 756)],
@@ -73,7 +74,7 @@ PR = Layout(
             ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)]},
     sides={("Reworking", "Pushing"): -1})
 
-VIEWS = {"pr": (10, 630, 1064, 674), "step": (0, 0, 1290, 430)}   # a part's own top and size, for its picture alone
+VIEWS = {"pr": (10, 612, 1064, 692), "step": (0, 0, 1290, 430)}   # a part's own top and size, for its picture alone
 ALONE = {"step": [("step", states.STEP, TICKET)]}      # a part's own layout, where the picture of it alone is not the big one's
 
 PARTS = [("session", states.SESSION, SESSION), ("step", states.STEP, STEP), ("pr", prstates.PR, PR)]

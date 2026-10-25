@@ -1476,3 +1476,6 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   *(S · bug)* 21a7d3e: A test that does not import under its old name (plugin.test_x) is retried as plugin.tests.test_x;
   one that still does not import counts as not run, not as still failing. The park note names its log with ~ instead of
   the home folder. Live at the runners' restart. Sonar: skipped, SonarQube not running
+- **A rebase session's READY sha is checked in its fix folder** *(S · bug)* 1f908e4: Every session now checks its READY
+  sha against the fix and build folders' HEADs too, so a near-miss sha whose first 9 characters match the rebased
+  commit in the fix folder uses that commit. Live at the runners' restart. Sonar: skipped, SonarQube not running

@@ -4502,3 +4502,5 @@ shipped is in `CHANGELOG.md`.
   runner uses that source, each keeps its pick (shown dim) and runs on the subscription meanwhile. Why: the maintainer,
   "both global and granular control over usage sources", picked "Global is a master gate" and "Separate switches",
   "make sure it works like a radio button", then "lgtm" on dev/mockups/settings-api-credit/settings-api-credit.png.
+  And its narrow layout keeps the boxes: under BOX columns each runner stays in its box, model and effort on two
+  lines, lines wrap inside, never cut. Why: the maintainer, "narrow layout is bad", then "lgtm" on narrow.png there.

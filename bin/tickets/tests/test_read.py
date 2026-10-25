@@ -322,7 +322,8 @@ class Read(Reading, unittest.TestCase):
         kit.settings_now["jira_site"] = "https://other.atlassian.net"
         self.jira.answers[search.SEARCH] = pages([issue("OTH-1")])
         answer = api.answer(kit, kit.state_dir, lambda config: {}, FakeActs())
-        self.assertEqual((answer["count"], answer["note"]), (0, "Reading Jira…"), "the kept read is the old site's")
+        self.assertEqual((answer["count"], answer["lastRead"], answer["note"]), (0, "Reading Jira…", ""),
+                         "the kept read is the old site's")
         self.assertEqual(api.answer(kit, kit.state_dir, lambda config: {}, FakeActs(), fresh=True)["count"], 1,
                          "read at once")
 

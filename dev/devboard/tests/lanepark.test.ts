@@ -31,9 +31,9 @@ test('its rows: day and time, title, why at the right; no button until the point
 })
 
 test('every heading says how many are parked, 0 too, amber when any', () => {
-  expect(said(must(board(WITH, 140), 'group-features-h'))).toMatch(/ · 0 done · 6 parked ─*$/)
-  expect(said(must(board(SHIPPING, 140), 'group-bugs-h'))).toMatch(/ · 0 done · 0 parked ─*$/)
-  expect(said(must(board(WITH, 140), 'group-tools-h'))).toMatch(/ · 6 parked ─*$/)
+  expect(said(must(board(WITH, 140), 'group-features-h'))).toMatch(/ · 0 done · 6 parked$/)
+  expect(said(must(board(SHIPPING, 140), 'group-bugs-h'))).toMatch(/ · 0 done · 0 parked$/)
+  expect(said(must(board(WITH, 140), 'group-tools-h'))).toMatch(/ · 6 parked$/)
 })
 
 test('Waiting on the side has no Parked row', () => {

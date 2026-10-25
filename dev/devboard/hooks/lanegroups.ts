@@ -5,7 +5,7 @@
 // 2 failing · 1 queued"), then the SonarQube scan ("SonarQube: 3 new queued, 412 maintainability"), before its done; the
 // Tools one what was built first. Pure, no $.
 import { finished } from './finished.ts'
-import type { BoardData, TestsJob, Tone } from './model.ts'
+import type { BoardData, Tone } from './model.ts'
 import { BUILD_LANE, BUGS_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
 import { TESTS_LANE } from './lanes-tests.ts'
 import { LISTS } from './lists.ts'
@@ -33,33 +33,6 @@ function halted(d: BoardData, g: Group): TextSeg[] {
   return heldByYou(d, g.lane.pause) ? word('paused', 'warning') : []
 }
 
-// The tests job's last run, after the count: failed, "last run v1.72.3 · 2 failing · 1 queued"; passed, "last run
-// v1.72.2 · passed"; running, "testing v1.72.3 · 10 of ~38 min"; not running or paused, amber; no job, nothing
-function testsRun(d: BoardData): TextSeg[][] {
-  const j: TestsJob | null | undefined = d.tests_job
-  if (!j) return []
-  if (j.state === 'off') return [word('not running', 'warning')]
-  if (j.state === 'paused' || d.lane_pauses?.tests) return [word('job paused', 'warning')]
-  if (j.state === 'running') {
-    const took = j.minutes != null ? ' · ' + j.minutes + (j.expected ? ' of ~' + j.expected + ' min' : ' min') : ''
-    return [[{ t: 'testing ' + j.tag + took, c: 'inactive' }]]
-  }
-  const last: TextSeg = { t: 'last run ' + j.tag, c: 'inactive' }
-  if (j.result === 'passed') return [[last], word('passed', 'success')]
-  if (j.result !== 'failed') return []
-  const n = j.failed.length
-  const queued = j.failed.filter((f) => f.queued || f.already).length
-  return [[last], word(n ? n + ' failing' : 'failed', 'error'), ...(n ? [word(queued + ' queued', 'inactive')] : [])]
-}
-
-// The SonarQube scan after the last run (runner/ts/sonar.ts), "SonarQube: 3 new queued, 412 maintainability"; amber when
-// it was skipped or failed; no scan yet, nothing
-function sonarWords(d: BoardData): TextSeg[][] {
-  const line = d.tests_job?.sonar
-  if (!line) return []
-  return [word('SonarQube: ' + line, /^(skipped|scan failed)/.test(line) ? 'warning' : 'inactive')]
-}
-
 // The Tools': what was built, as the old Dev tools fold said it; "devboard updated to 1.6.0" first, after the board loaded
 // a newer version, until the read after the next
 function toolsWords(d: BoardData, g: Group, waiting: TextSeg[], done: TextSeg[], parked: TextSeg[], updated?: string): TextSeg[][] {
@@ -85,7 +58,6 @@ export function headWords(g: Group, d: BoardData, updated?: string): TextSeg[] {
   const stopped = halted(d, g)
   const testing = g.lane === TESTS_LANE && !stopped.length && !g.lane.read(d)?.flight && d.tests_job?.state === 'running' && !d.lane_pauses?.tests
   const state = stopped.length ? stopped : g.lane.read(d)?.flight ? word('● building', 'success')
-    : testing ? word('testing ' + d.tests_job!.tag, 'inactive') : word('idle', 'inactive')    // the job's run, not "idle": its minutes are in In flight
-  const run = g.lane === TESTS_LANE && !testing ? testsRun(d) : []
-  return joined([state, waiting, ...run, ...(g.lane === TESTS_LANE ? sonarWords(d) : []), done, parked])
+    : testing ? word('testing', 'inactive') : word('idle', 'inactive')    // the job's run and last result are in In flight
+  return joined([state, waiting, done, parked])
 }

@@ -71,7 +71,7 @@ test('the tests job running, the fix runner idle: no "idle" in the heading, the 
   const running = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'running' } }
   const b = board({ ...WITH(running), tests_job: JOB_RUNNING }, 140)
   const head = said(must(b, 'group-tests-h'))
-  expect(head).toMatch(/testing v1\.72\.3 · .*0 done/)
+  expect(head).toMatch(/^▾ TESTS  testing · 0 done/)
   expect(head).not.toMatch(/idle/)
   const card = texts(must(b, 'test-flight')).join('|')
   expect(card).toContain('Testing v1.72.3 · 10 of ~38 min')

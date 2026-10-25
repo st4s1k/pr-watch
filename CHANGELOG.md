@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.259.10 · 2026-10-25
 
 ### Fixed the Draft to Waits for GitHub arrow in the ticket states picture
 - **Fixed** The ticket states picture now draws the move from Draft to Waits for GitHub above the other PR states. It no longer runs through In review and Fixing.

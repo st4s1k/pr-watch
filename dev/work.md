@@ -1416,3 +1416,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   word before the commit: "Sonar: clean", "Sonar: 2 fixed" or "Sonar: skipped". A commit without the word shows none. It
   covers the tools' Done and the Features, Bugs and Tests Done. Live as the board reloads (version 1.65.3). The reader
   has a test with a made-up git show. Sonar: skipped, SonarQube not running
+- **Every cut line on the dev board shows its whole text on hover, as a queue item does; Notifications cut too.** *(M ·
+  behaviour)* c14c0b7: Every line the board cuts with … now draws whole, wrapped under itself, while the pointer is on
+  it, and cuts again when it leaves: In flight's title, Released's lines, Errors' lines and their → lines, the Queue's
+  building row (no pause here and no [ Park ] on it), and Notifications, which now show one cut row each. It is one
+  shared piece (a CutLine and the row hit layer, renamed from parkedhit.tsx to rowhit.tsx), not a copy for each card;
+  Done, Parked and a queue's rows work as before. Dev board 1.66.0; the board reloads by itself. Sonar: skipped,
+  SonarQube not running

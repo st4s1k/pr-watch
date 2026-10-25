@@ -1740,12 +1740,12 @@ class FailureLog(unittest.TestCase):
                          "at 14:00 and 14:30 while it comes and goes; 15:09, 10 min after it last worked again")
 
     def test_a_host_is_reached_only_when_no_step_failed_to_reach_it(self):
-        wd = watcher_module()
+        health = watcher_module().health
         repos = [{"name": "api", "host": "a.example"}, {"name": "web", "host": "a.example"},
                  {"name": "ops", "host": "b.example"}]
         failing = {"web watch": {"error": "gh pr list: dial tcp 10.0.0.1:443: i/o timeout"},
                    "ops block": {"error": "gh api: HTTP 500"}}
-        self.assertEqual(wd.reached_hosts(repos, {"api watch", "ops watch", "background"}, failing), ["b.example"],
+        self.assertEqual(health.reached_hosts(repos, {"api watch", "ops watch", "background"}, failing), ["b.example"],
                          "web could not reach a.example: its record stays open; a 500 is no network failure")
 
     def test_a_new_message_is_a_new_line(self):

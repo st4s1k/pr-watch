@@ -1406,3 +1406,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   min" with the bar under it for a full suite, then "No fix builds meanwhile."; the lone "running" and "Nothing builds
   or ships now." lines go. A fix building and the job running: the fix first, then the run and its bar. Live at the
   board's next reload (version 1.65.2). Sonar: skipped, SonarQube not running
+- **A look build takes no screenshot and no side-by-side picture; the maintainer checks the look in the app.** *(S ·
+  behaviour)* 98af1bb: A look build now copies the mockup's CSS values and shoots nothing: prompt.md's shot step and the
+  review's picture rule are gone, and ship-docs no longer refuses a mockup item that has no tests/looks/ picture. Old
+  pictures stay in tests/looks/, and the real-words check still reads any a build changes. Live at the next build
+  session after the merge. Sonar: skipped, SonarQube not running

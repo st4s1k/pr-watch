@@ -1,6 +1,6 @@
 /* Next: one PR at a time (ui/nextround/nextround.js): the count and Next › on the round's card, and the end frame.
    The values as the picked mockup's panel 2 (mockups/layouts-picked, extra.css: .lp-hint, .lp-next, .mk-act a.ext,
-   .lp-end); its card lit as a notification's (ui/cardfocus/). Flat selectors: the app's lowest macOS has no nesting */
+   .lp-end); its card lit as a notification's (ui/rowstate/). Flat selectors: the app's lowest macOS has no nesting */
 @layer components {
   .roundhint { color: var(--muted); font-size: var(--size-small); font-weight: 400; }
   .roundhint b { color: var(--text); font-weight: 600; }

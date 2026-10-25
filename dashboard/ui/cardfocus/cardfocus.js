@@ -8,7 +8,7 @@
 // ticket's group on My PRs, and waits while the groups are not drawn. It gives back what is still wanted. The way back,
 // "My tickets" on a group, lands through ui/tickettab/, which lights the row for the same LIT_MS. The page's $ and esc.
 const cardFocus = (() => {
-  const LIT_MS = 3400;                                  // how long it stays lit (.lit, cardfocus.css)
+  const LIT_MS = 3400;                                  // how long it stays lit (.lit, ui/rowstate/)
   const repoOf = want => want.repo || want.name;
   const cardId = want => `${want.mine ? "mine" : "pr"}-${repoOf(want)}-${want.pr}`;
   const key = want => want && want.pr && !want.mine ? `${repoOf(want)}#${want.pr}` : "";   // "api#209": a card of the bands

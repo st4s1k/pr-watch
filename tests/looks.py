@@ -1,0 +1,84 @@
+"""DECISIONS, "Sizes, colours and spacing come only from shared tokens": the counts test_architecture's guard reads.
+corners() and tints() count the raw corner sizes and colour mixes a file writes; row_states() names the rules that set a
+list row's hover, picked, lit or opened look, which only ui/rowstate/ may."""
+import re
+
+COMMENT = re.compile(r"/\*.*?\*/", re.S)
+RADIUS = re.compile(r"(?<![-\w])border(?:-[a-z]+)*-radius\s*:\s*([^;}\"'`]+)|\bborderRadius\s*[:=]\s*[\"'`]([^\"'`]+)")
+CORNER_PART = re.compile(r"var\([^)]*\)|\S+")
+KEPT_CORNERS = {"0", "0px", "50%", "999px", "inherit", "initial", "unset"}
+ROW_CLASSES = "minecard onerow tkrow s2 item card revcard row mrow tgcard tgone top".split()
+ROW_CLASS = re.compile(r"\.(?:" + "|".join(ROW_CLASSES) + r")(?![\w-])")
+ROW_STATE = re.compile(r"[:.](?:hover|hovered|lit|chosen|onround|open|opened)(?![\w-])")
+LOOK = re.compile(r"(?<![-\w])(?:background(?:-color|-image)?|box-shadow|border-radius)\s*:")
+WRAPPERS = re.compile(r":(?:is|where|has)\(")
+
+
+def strip(text):
+    return COMMENT.sub("", text)
+
+
+def corners(text):
+    """How many border-radius values `text` writes that are not 0, round or only tokens (var(--…))."""
+    count = 0
+    for css, js in RADIUS.findall(strip(text)):
+        value = re.sub(r"!important", "", css or js).strip()
+        if any(part not in KEPT_CORNERS and not part.startswith("var(") for part in CORNER_PART.findall(value)):
+            count += 1
+    return count
+
+
+def tints(text):
+    """How many colour mixes `text` writes."""
+    return strip(text).count("color-mix(")
+
+
+def without(selector, opener):
+    """`selector` with every `opener…)` group (balanced) cut out."""
+    while (start := selector.find(opener)) >= 0:
+        depth, end = 0, start + len(opener) - 1
+        for end in range(start + len(opener) - 1, len(selector)):
+            depth += {"(": 1, ")": -1}.get(selector[end], 0)
+            if depth == 0:
+                break
+        selector = selector[:start] + selector[end + 1:]
+    return selector
+
+
+def flat(selector):
+    """`selector` with :is( :where( :has( opened up: their insides stay, joined without their commas, so a state
+    inside a list stays beside the row class it is on."""
+    while match := WRAPPERS.search(selector):
+        depth, end = 0, match.end() - 1
+        for end in range(match.end() - 1, len(selector)):
+            depth += {"(": 1, ")": -1}.get(selector[end], 0)
+            if depth == 0:
+                break
+        selector = selector[:match.start()] + re.sub(r",\s*", "", selector[match.end():end]) + selector[end + 1:]
+    return selector
+
+
+def split(selectors):
+    """The selectors of a list, cut at the commas that are not inside brackets."""
+    pieces, depth, start = [], 0, 0
+    for at, char in enumerate(selectors):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if char == "," and depth == 0:
+            pieces.append(selectors[start:at])
+            start = at + 1
+    return pieces + [selectors[start:]]
+
+
+def row_states(css):
+    """[selector, …]: each rule of `css` that sets a background, shadow or corner for a row class in a state
+    (:hover, .lit, .chosen, .onround); the :not(…) parts do not count."""
+    found = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", strip(css)):
+        if not LOOK.search(body):
+            continue
+        for piece in split(without(selectors, ":not(")):
+            piece = flat(piece).strip()
+            compounds = [part for part in re.split(r"[\s>+~]+", piece) if part]
+            if any(ROW_CLASS.search(part) and ROW_STATE.search(part) for part in compounds):
+                found.append(piece)
+    return found

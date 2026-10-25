@@ -10,11 +10,10 @@
   #prs > .band > .clear { margin: 0; padding: 11px var(--pad); background: none; border-radius: 0; box-shadow: none; }
 
   /* a row: no box of its own, split from the one above by a faint line (ui/hairline/); a lit one (a link's, Next's)
-     keeps its blue edge and wash (ui/cardfocus/) */
+     keeps its blue edge and wash (ui/rowstate/) */
   #prs > .band > .card:not(.minecard), #prs > .band.quiet > .row { position: relative; margin: 0; padding: 11px var(--pad);
     border: 0; border-radius: 0; font-size: var(--size-body); }
   #prs > .band > .card:not(.minecard, .lit, .onround), #prs > .band.quiet > .row:not(.lit) { background: none; box-shadow: none; }
-  #prs > .band > .card.lit:not(.minecard), #prs > .band > .card.onround, #prs > .band.quiet > .row.lit { border-radius: 8px; }
   /* an others' PR: the mark, then two lines; the ⋯ is the only thing at the right */
   .grow { --c: var(--text); display: flex; align-items: flex-start; gap: 9px; }
   .grow.m-you { --c: var(--amber); } .grow.m-run { --c: var(--blue); } .grow.m-fix { --c: var(--red); }
@@ -100,7 +99,6 @@
      body's size; the whole row is the button behind it (mockups/carets, column A: the caret) */
   .onerow { position: relative; padding: 9px var(--pad); }
   .onerow .title { font-size: var(--size-body); }
-  .onerow:hover > .grow > .fcaret { color: var(--text); }
   .onerow.stale, body.stale .onerow { filter: grayscale(1); opacity: .6; }
 
   /* a phone or a narrow card (two panes): the title and the time on one line, the state under them. The card's

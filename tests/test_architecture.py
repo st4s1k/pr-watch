@@ -31,6 +31,7 @@ sys.path.insert(0, DASHBOARD)
 sys.path.insert(0, TESTS)
 import agnostic  # noqa: E402
 import inplace  # noqa: E402
+import looks  # noqa: E402
 import pages  # noqa: E402
 
 MAX_LINES = 400                                          # a new source file: one job, a short read
@@ -102,7 +103,16 @@ def measure():
         "clock_reads": sum(len(CLOCK.findall(read(path))) for path in app_code()),
         "css_colours": sum(colours(css) for css in styles().values()),
         "dashboard_bytes": len(served.encode()),
+        "raw_corners": counted(looks.corners),
+        "raw_tints": counted(looks.tints),
     }
+
+
+def counted(count):
+    """{path: count} of the page files outside ui/rowstate/ (the shared looks) that `count` finds something in."""
+    found = {os.path.relpath(path, REPO): count(open(path, encoding="utf-8").read()) for path in page_files()
+             if os.sep + "rowstate" + os.sep not in path}
+    return {path: number for path, number in found.items() if number}
 
 
 def baseline():
@@ -190,6 +200,14 @@ class Ratchet(unittest.TestCase):
         self.assertLessEqual(self.now["dashboard_bytes"], self.kept["dashboard_bytes"],
                              "the page's always-loaded JS, CSS and markup grew: load the new part only when it is used, or move code "
                              "out")
+
+
+    def test_corners_and_tints_come_from_the_tokens(self):
+        for key, hint in (("raw_corners", "use var(--row-corner) / var(--radius-…)"), ("raw_tints", "use a --tint- token")):
+            for path, count in self.now[key].items():
+                with self.subTest(key=key, path=path):
+                    self.assertIn(path, self.kept[key], f"{path} writes its own {key[4:]}: {hint}")
+                    self.assertLessEqual(count, self.kept[key][path], f"{path} writes more {key[4:]} than before: {hint}")
 
 
 class Counted(unittest.TestCase):
@@ -328,6 +346,31 @@ class Components(unittest.TestCase):
             with self.subTest(path=os.path.relpath(path, REPO)):
                 text = re.sub(r"/\*.*?\*/", "", open(path, encoding="utf-8").read(), flags=re.S).strip()
                 self.assertTrue(text.startswith("@layer components {") and text.endswith("}"))
+
+
+class Looks(unittest.TestCase):
+    """A corner or tint is a token by role, and a row's state look is one shared style (DECISIONS, "Sizes, colours and
+    spacing come only from shared tokens")."""
+
+    def test_a_planted_raw_corner_and_tint_are_counted(self):
+        self.assertEqual(looks.corners(".a { border-radius: 6px } .b { border-radius: var(--row-corner) } "
+                                       ".c { border-radius: 50% } .d { border-radius: 0 0 var(--x) var(--x) }"), 1)
+        self.assertEqual(looks.tints(".a { background: color-mix(in srgb, var(--blue) 8%, var(--panel)) }"), 1)
+
+    def test_a_planted_row_hover_is_named(self):
+        planted = ".tkrow:hover { background: var(--tint-hover) } .tkey:hover { color: var(--text) } " \
+                  ".minecard:not(.open, .lit) > .top { padding: 4px }"
+        self.assertEqual(looks.row_states(planted), [".tkrow:hover"])
+        self.assertEqual(looks.row_states(".tkrow:is(.x, :hover), .tkrow:where(:focus-visible, :hover), .s2.open { background: red }"),
+                         [".tkrow.x:hover", ".tkrow:focus-visible:hover", ".s2.open"])
+        self.assertEqual(looks.corners(".a { border-top-left-radius: 7px } .b { border-radius: 0px }"), 1)
+
+    def test_row_states_live_in_rowstate(self):
+        for path, css in styles().items():
+            if "/rowstate/" in path:
+                continue
+            with self.subTest(path=path):
+                self.assertEqual(looks.row_states(css), [], "a row's hover, picked, lit or open look goes in ui/rowstate/")
 
 
 class ThirdParty(unittest.TestCase):
@@ -529,9 +572,9 @@ def lower():
     """The baseline with every count at most what it is now (never a higher one)."""
     kept, now = baseline(), measure()
     for key, value in now.items():
-        if key == "lines":
-            kept["lines"] = {path: min(count, kept["lines"].get(path, count)) for path, count in value.items()
-                             if path in kept["lines"]}
+        if isinstance(value, dict):
+            kept[key] = {path: min(count, kept.get(key, {}).get(path, count)) for path, count in value.items()
+                         if path in kept.get(key, {})}
         else:
             kept[key] = min(value, kept[key])
     with open(BASELINE, "w", encoding="utf-8") as out:

@@ -28,11 +28,8 @@
   .tkrow + .tkrow::before { content: ""; position: absolute; left: calc(var(--pad) - var(--wash-in)); right: calc(var(--pad) - var(--wash-in));
     top: 0; height: 1px; background: var(--line); opacity: .6; }
   .tkrow.open::before { content: none; }   /* an opened row is the top of its card's surface */
-  .tkrow:not(.open) { margin: 0 var(--wash-in); padding-inline: calc(var(--pad) - var(--wash-in)); border-radius: var(--radius-l); }   /* the wash and the picked tint sit in from the surface's sides */
-  .tkrow:not(.open):hover { background: var(--wash); }
-  .tkrow.chosen:not(.open), .tkrow.chosen:not(.open):hover { background: var(--picked); }   /* picked for the side column: a tint, no edge */
-  .tkrow.open { margin: 0 8px; padding-left: calc(var(--pad) - 8px); padding-right: calc(var(--pad) - 8px);
-    background: var(--well); border-radius: 12px 12px 0 0; }   /* the card under it is the rest of the surface */
+  .tkrow:not(.open) { margin: 0 var(--wash-in); padding-inline: calc(var(--pad) - var(--wash-in)); }   /* the wash and the picked tint sit in from the surface's sides */
+  .tkrow.open { margin: 0 8px; padding-left: calc(var(--pad) - 8px); padding-right: calc(var(--pad) - 8px); }   /* its surface and the card under it: ui/rowstate/ticketrows.css */
   .tkc { display: flex; color: var(--muted); }          /* the one caret, 14 px in its 18 px (ui/caret/) */
   .tkc.none { visibility: hidden; }                     /* nothing in its card: no chevron, its column stays so keys and titles line up */
   .tkey { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;

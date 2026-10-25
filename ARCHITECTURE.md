@@ -122,6 +122,10 @@ bin/<name>/
 binds it (a hook is a small lambda over the host), so nothing hangs on a module-wide host and two hosts (the app's
 and a test's) never meet.
 
+A page part's looks come from `dashboard/ui/tokens.css`: a corner is `--row-corner` or `--radius-…`, a tint a `--tint-…`
+token. A list row's hover, picked, lit and opened look is set only in `dashboard/ui/rowstate/`. The raw corner and tint
+lists in `tests/architecture.json` only shrink.
+
 A feature's own part of the page (`dashboard/ui/<part>/`) may stay out of the page until it shows:
 `dashboard/pages.py` lists it in `LATER`, and the page asks for it with `GET /api/later?name=<part>` and adds its style
 and code (My tickets' `ui/mytickets/`, added by `ui/tickettab/` when the tab opens). The gallery has it with every

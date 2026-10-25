@@ -1,0 +1,18 @@
+/* My tickets' rows, their opened cards and a story's subtasks: the same hover, picked, lit and opened look as ui/rowstate/
+   rowstate.css, from the same tokens (loaded with the tab, so the page does not grow). The wash and the picked tint sit
+   in from the surface's sides with the row's corners; a picked row is a tint, no edge. An opened row and its card are
+   one surface with --row-open-corner at its ends, so a lit one draws its edge on the sides only between them. Flat
+   selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  .tkrow:not(.open), .s2 { border-radius: var(--row-corner); }
+  .tkrow:not(.open):is(:hover, .hovered), .s2:is(:hover, .hovered) { background: var(--tint-hover); }
+  .tkrow.chosen:not(.open), .tkrow.chosen:not(.open):is(:hover, .hovered), .s2.chosen, .s2.chosen:is(:hover, .hovered) { background: var(--tint-picked); }
+
+  .tkrow.open { background: var(--well); border-radius: var(--row-open-corner) var(--row-open-corner) 0 0; }   /* the card under it is the rest of the surface */
+  .tkcard { border-radius: 0 0 var(--row-open-corner) var(--row-open-corner); }
+
+  .tkrow.lit, .tkrow.lit + .tkcard { background: var(--tint-lit); --edge: var(--tint-lit-edge); }
+  .tkrow.lit { box-shadow: inset 1.5px 1.5px 0 0 var(--edge), inset -1.5px 0 0 0 var(--edge), inset 0 -1.5px 0 0 var(--edge); }
+  .tkrow.lit.open { box-shadow: inset 1.5px 1.5px 0 0 var(--edge), inset -1.5px 0 0 0 var(--edge); }
+  .tkrow.lit + .tkcard { box-shadow: inset 1.5px -1.5px 0 0 var(--edge), inset -1.5px 0 0 0 var(--edge); }
+}

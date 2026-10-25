@@ -55,6 +55,7 @@
    "name": "api",
    "prs": [
     {
+     "approvedTimes": [],
      "author": "mia",
      "authorName": "mia",
      "base": "main",
@@ -88,6 +89,7 @@
      "waitingForReview": null
     },
     {
+     "approvedTimes": [],
      "author": "james",
      "authorName": "James Okafor",
      "base": "main",
@@ -121,6 +123,7 @@
      "waitingForReview": "new replies or reviews from james"
     },
     {
+     "approvedTimes": [],
      "author": "james",
      "authorName": "James Okafor",
      "base": "main",
@@ -154,6 +157,7 @@
      "waitingForReview": null
     },
     {
+     "approvedTimes": [],
      "author": "mia",
      "authorName": "mia",
      "base": "main",
@@ -199,6 +203,7 @@
      "waitingForReview": null
     },
     {
+     "approvedTimes": [],
      "author": "lena",
      "authorName": "Lena Kim",
      "base": "main",
@@ -262,6 +267,7 @@
    "name": "web",
    "prs": [
     {
+     "approvedTimes": [],
      "author": "lena",
      "authorName": "Lena Kim",
      "base": "main",
@@ -295,6 +301,7 @@
      "waitingForReview": null
     },
     {
+     "approvedTimes": [],
      "author": "james",
      "authorName": "James Okafor",
      "base": "main",
@@ -347,6 +354,7 @@
      "waitingForReview": null
     },
     {
+     "approvedTimes": [],
      "author": "lena",
      "authorName": "Lena Kim",
      "base": "main",

@@ -103,6 +103,10 @@ test('a dropped item is parked with cut: <why>; a merged one leaves with one que
   ok(k.run('queuedir', ['drop', 'tools', 'Two things.', 'folded into "X"']))   // a fold leaves outright
   assert.deepEqual(k.folder('parked/tools'), ['one.item'])
   assert.match(k.read(k.tools, 'state', 'queue.log'), /tools: Two things\. left the queue: folded into "X"/)
+  k.add('shipped', item('Shipped thing.'))
+  ok(k.run('queuedir', ['drop', 'tools', 'Shipped thing.', 'shipped in abc1234']))   // a shipped item leaves outright
+  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.match(k.read(k.tools, 'state', 'queue.log'), /tools: Shipped thing\. left the queue: shipped in abc1234/)
   k.add('three', item('Three things.'))
   ok(k.run('queuedir', ['remove', 'tools', 'Three things.', 'parked']))   // a parked one: its text is under Waiting
   assert.deepEqual(k.folder('parked/tools'), ['one.item'])
@@ -114,11 +118,13 @@ test('the same text is parked once; another text of the same name gets a number'
   k.run('queuedir', ['ensure'])
   assert.equal(k.node("console.log([q.keepParked('app', 'x', '**X.** a\\n', 'cut: one'), q.keepParked('app', 'x', '**X.** a', 'cut: two'), " +
     "q.keepParked('app', 'x', '**X.** b', 'cut: three')].join(' '))"), 'x x x-2')
-  assert.equal(k.node(`console.log(q.cutListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'fixed'))`), 'a-bug')
+  assert.equal(k.node(`console.log(q.cutListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'dropped'))`), 'a-bug')
   assert.match(k.read(k.tools, 'queue', 'parked', 'bugs', 'a-bug.item'),   // the list's indent out, any width
-    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\n  Nested\.\nParked: [\d -:]+ · cut: fixed\n$/)
+    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\n  Nested\.\nParked: [\d -:]+ · cut: dropped\n$/)
   assert.equal(k.node(`console.log(q.cutListed('- **Old.** *(S · bug)* Text.', 'merged into "New"'))`), 'null')   // leaves outright
+  assert.equal(k.node(`console.log(q.cutListed('1. **Fixed.** *(S · bug)* Text.', 'fixed'))`), 'null')
   assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'old.item')))
+  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'fixed.item')))
   k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old'); q.park('app', 'y', 'build failed')")   // a park is never swallowed by an older cut copy
   assert.match(k.read(k.tools, 'queue', 'parked', 'app', 'y-2.item'), /· build failed\n$/)
 })

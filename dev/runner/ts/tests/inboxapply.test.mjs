@@ -144,9 +144,10 @@ test("a team repo in an inbox item lands as team-repo, said; one with nothing to
   assert.ok(plain.text().includes('Seen on #115.'))
 })
 
-test('a removal with a why parks its item as cut; one with none beside an item of its moment is a rewrite and leaves; a held one stays queued', (it) => {
+test('a removal with a why parks its item as cut; a shipped or passing one and a rewrite leave; a held one stays queued', (it) => {
   const k = inbox(it)
-  k.put('remove-bug.txt', 'A small bug\nWhy: fixed by hand in abc1234\n', 7200)
+  k.put('remove-bug.txt', 'A small bug\nWhy: dropped\n', 7200)
+  k.put('remove-fixed.txt', 'A big bug\nWhy: fixed by hand in abc1234\n', 6000)
   k.put('remove-ask.txt', 'A question\n', 5000)
   k.put('remove-polish.txt', 'A polish\n', 3000)      // its rewrite, an item of its moment
   k.put('01-polish.item', '**A polish.** *(S · polish)* New text.\n', 3000)
@@ -155,12 +156,24 @@ test('a removal with a why parks its item as cut; one with none beside an item o
   k.apply()
   const parked = (lane, name) => readFileSync(join(k.d, 'queue', 'parked', lane, name), 'utf8')
   assert.match(parked('bugs', 'a-small-bug.item'),
-    /^\*\*A small bug\.\*\* \*\(S · bug\)\* Text\.\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · cut: fixed by hand in abc1234\n$/)
+    /^\*\*A small bug\.\*\* \*\(S · bug\)\* Text\.\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · cut: dropped\n$/)
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'bugs', 'a-big-bug.item')))
   assert.match(parked('app', 'a-question.item'),
     /^\*\*A question\.\*\* Should it\?\nMore words\.\nParked: [\d -:]+ · cut: removed through the inbox \(remove-ask\.txt\)\n$/)
   assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-polish.item')))   // a rewrite leaves no copy
   assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /app: A polish\. left the queue: queued in the same commit/)
   assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-feature.item')))
   assert.ok(!existsSync(join(k.d, 'queue', 'archive')))
-  assert.ok(k.text().includes('**A feature.**') && !k.text().includes('**A small bug.**'))
+  assert.ok(k.text().includes('**A feature.**') && !k.text().includes('**A small bug.**') && !k.text().includes('**A big bug.**'))
+
+  const testsWork = join(k.d, 'tests-work.md')
+  const testsBox = join(k.d, 'inbox', 'tests')
+  mkdirSync(testsBox, { recursive: true })
+  writeFileSync(testsWork, '## Queue (in order)\n\n1. **test_x fails on v1.0.0.** *(S · bug)* Found.\n\n## Done\n')
+  writeFileSync(join(testsBox, 'remove-test-x.txt'), 'test_x fails on v1.0.0\nWhy: passes on main abcdef0: done, no session\n')
+  const ran = spawnSync(process.execPath, ['--no-warnings', CLI, 'inbox-apply', testsWork, testsBox, 'queue'],
+    { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: k.d } })
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'tests')))
+  assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /tests: test_x fails on v1\.0\.0\. left the queue: passes on main abcdef0: done, no session/)
 })

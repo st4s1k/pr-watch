@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the unit tests' temp folder
+
+- **Fixed** Nothing changes for you, only a test. `test_the_unit_tests_leave_nothing_in_the_temp_folder` failed since v1.259.9 because it runs `test_decisions`, where one test failed. That test is fixed, so this one passes again.
+
 ### Fixed a failing test of when a host counts as reached
 
 - **Fixed** Nothing changes for you, only a test. `test_a_host_is_reached_only_when_no_step_failed_to_reach_it` failed since v1.259.9 because it asked `pr_watchd` for `reached_hosts`, which moved to the `health` module. It now asks `health`.

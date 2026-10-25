@@ -16,7 +16,7 @@ import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { releaseClock } from './releasetime.mjs'
-import { failingOf } from './testbatch.ts'
+import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
   sayer } from './world.mjs'
@@ -95,8 +95,20 @@ export function shipWorld(f, end = '') {
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
     // the tests runner's batch: an item's tests in the fix folder; the ones still failing, null when no test ran
     itemTests: (tests, log) => {
-      const ran = runTests(log, f.fix, tests, { TEST_JOBS: '4' })
-      return existsSync(log) ? failingOf(tests, logLines(log), ran.status) : null
+      const run = (names) => {
+        const ran = runTests(log, f.fix, names, { TEST_JOBS: '4' })
+        return existsSync(log) ? { lines: logLines(log), status: ran.status } : null
+      }
+      const first = run(tests)
+      if (!first) return null
+      const missing = unimported(first.lines)
+      const fixed = tests.map((t) => inTestsFolder(t, missing))
+      if (!fixed.some(Boolean)) return failingOf(tests, first.lines, first.status)
+      const kept = tests.filter((t, i) => !fixed[i])   // the ones that imported the first time
+      const again = run(fixed.filter(Boolean))          // the rest, under the name that imports
+      const still = again && !unimported(again.lines).length ? failingOf(fixed.filter(Boolean), again.lines, again.status) : null
+      const before = kept.length ? failingOf(kept, first.lines, first.status) : []
+      return still === null && before === null ? null : [...(before ?? []), ...(still ?? [])]   // an import that still fails: not run
     },
     itemsLog: (sha) => join(f.t, 'sessions', `items-${sha.slice(0, 7)}.log`),
     docsLog: (sha) => join(f.t, 'sessions', `docs-${sha.slice(0, 7)}.log`),

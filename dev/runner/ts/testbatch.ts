@@ -83,6 +83,16 @@ export function failingOf(tests: string[], lines: string[], status: number | nul
   return named.length ? named : tests
 }
 
+// The modules a run could not import ("No module named 'tickets.test_api'")
+export const unimported = (lines: string[]) =>
+  [...new Set(lines.flatMap((l) => [...l.matchAll(/No module named '([^']+)'/g)].map((m) => m[1]!)))]
+
+// A test named the old way, <plugin>.<module>..., under the name that imports, <plugin>.tests.<module>...; null: no such name
+export function inTestsFolder(test: string, missing: string[]): string | null {
+  const gone = missing.find((m) => m.includes('.') && (test === m || test.startsWith(m + '.')))
+  return gone ? test.replace('.', '.tests.') : null
+}
+
 // The batch rechecked on <sha>: an item whose tests all pass is dropped (queue.log says it); one that still fails is kept
 // with those tests in `failing`; a flaky one, one with no tests, or a run that ran no test, is kept as it is. The items left
 export function recheck(w: RecheckWorld, batch: BatchItem[], sha: string): BatchItem[] {

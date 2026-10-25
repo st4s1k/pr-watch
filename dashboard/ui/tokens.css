@@ -31,6 +31,8 @@
   --hair: color-mix(in srgb, var(--line) 78%, var(--panel));      /* the line between two rows */
   --well: color-mix(in srgb, var(--bg) 55%, var(--panel));        /* a sunken control: the stepper, the pager */
   --sheet-gap: 40px; --r-surface: 14px; --pad: 18px; --wash-in: 6px;                 /* a section's corners and its inner edge */
+  --wash: color-mix(in srgb, var(--text) 5%, transparent);        /* a row under the mouse */
+  --picked: color-mix(in srgb, var(--blue) 8%, var(--panel));     /* a row picked for the side column */
   /* flat: no drop shadow, no lifted card (the maintainer: "3d is too oldschool"); a no-op shadow, so a rule that
      lists it with another shadow stays valid */
   --shadow: 0 0 transparent;

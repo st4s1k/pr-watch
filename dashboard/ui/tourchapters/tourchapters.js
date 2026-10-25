@@ -182,7 +182,7 @@ const TOUR = (() => {
           else htmPreact.render(stateMap.link("API-212"), box);
           return box;
         }}},
-      {at: "#prs .tksubs", title: "Subtasks.", text: "Each subtask, its status and who acts. Click one for more.",
+      {at: "#prs .tksubs", title: "Subtasks.", text: "Each subtask, its status and who acts. Click one to see it.",
         example: {say: "a story's subtasks, in its card.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
           const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain line
           box.className = "tkcard";

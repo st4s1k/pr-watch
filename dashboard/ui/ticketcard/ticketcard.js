@@ -1,5 +1,5 @@
 // ---------- A ticket's card: what PR Watch's own session on it does, opened under its row on My tickets ----------
-// Every row opens its card with a click (ui/mytickets/): one rounded surface whose top is the row, the parts inside it,
+// A row whose card holds something opens it with a click (ui/mytickets/; holds(r)): one rounded surface whose top is the row, the parts inside it,
 // each a small muted heading over full-width content, no label column. It says no state sentence: the row's owner
 // line does (bin/tickets/card.py writes every word). In order: Subtasks · N (ui/ticketsubs/; the jumps "My PRs" and
 // "Steps" are on the row, ui/mytickets/); for a ticket whose session has not handed over to My PRs: In its window:
@@ -58,6 +58,9 @@ const ticketCard = (() => {
   const slot = (c, r, busy, onAct, onPress) => c && c.stop ? html`<button class="small danger" disabled=${busy}
     onClick=${() => onAct("stop")}>Stop</button>` : r.button && !r.button.primary && html`<button class="small"
     disabled=${busy} onClick=${() => onPress()}>${r.button.label}</button>`;
+
+  // what the card draws below: its Subtasks, the later line, or the session's parts while it is not on My PRs
+  const holds = r => !!((r.subtasks && r.subtasks.length) || r.later || (r.card && !r.onPrs));
 
   function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
     const got = jiraComments.useComments(r.key, stamp, readComments);   // the story's and its subtasks': one read
@@ -141,5 +144,5 @@ const ticketCard = (() => {
     "no session of PR Watch's on it": {c: null, r: row},
     "a ticket of a future sprint": {c: null, r: Object.assign({}, row, {later: "Starts by itself when Sprint 22 begins, Wed 28 Oct."})},
     "a session that runs: the short card": {c: samples.building, r: Object.assign({}, row, {onPrs: "#my-prs/ticket/API-191"})},
-  })}), {TicketCard, samples});
+  })}), {TicketCard, samples, holds});
 })();

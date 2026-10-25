@@ -13,8 +13,10 @@
 // card); the status, points and priority are in the side column (ui/ticketside/). A Done ticket's title is muted. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is; a row with no session of PR Watch's says "No session on
 // it". Start and Resume are on a story's row, never a subtask's. Any click on a row but its key (Enter or Space too)
-// opens its card under it (ui/ticketcard/) and shows the ticket in the side column (ui/ticketside/): one rounded surface with the row as its top; a story's subtasks are a part
-// of it (ui/ticketsubs/), never rows under the story. A move in Jira (Settings › Tickets › Jira moves): a move asked
+// shows the ticket in the side column (ui/ticketside/) and opens its card under it (ui/ticketcard/) when the card holds
+// something (ticketCard.holds): one rounded surface with the row as its top; a story's subtasks are a part of it
+// (ui/ticketsubs/), never rows under the story. A row whose card holds nothing has no chevron (its column stays) and
+// a click only picks it for the side column. A move in Jira (Settings › Tickets › Jira moves): a move asked
 // first is the owner line, "You: its last subtask merged. Move it to Ready to Test?", with Move and Not now; one Jira
 // has no path for is the owner line too, amber: "You: Jira has no way from Pending to Ready to Test." (its hover: what
 // Jira offers); a failed call says "Move to … failed: …" under the row, muted.
@@ -23,7 +25,7 @@
 // criteria." blue while it works; while it runs the row has no button but "My PRs" (ui/tabjump/), a jump to its card there
 // (#my-prs/ticket/ABC-12), where its question, plan with Build it and steps are, and "Stages" when it has a map (on a
 // phone, in the ⋯ menu); the jump lights the card it lands on (ui/tickettab/), and so does a jump back from My PRs. So its
-// short card (ui/ticketcard/) is only Subtasks and Comments; Start or Resume on one
+// card (ui/ticketcard/) holds only its Subtasks, and none when it has none; Start or Resume on one
 // that could not start or ended; "Nothing for you now: it waits for ABC-11's PR." dim, a story's other subtask. Else
 // who is on it: "PR #194 · on My PRs", a link to its card; "Your session is on it", "You claimed it", "Branch
 // ABC-123-void on origin", dim words with a hover. Else Start on a To Do ticket; Start opens a dialog first
@@ -119,8 +121,9 @@ const myTickets = (() => {
   // first, opened, flip, local, onTerm, lit: the key a jump landed on, lit for a moment, stamp: its read's words, so a card's comment counts read again, readComments: the
   // gallery's, the server's by default}
   const row = (r, t) => {
-    const open = t.opened.has(r.key), flip = () => t.flip(r.key);
-    return [rowLine(r, t, open, event => { if (!foldPiece.inside(event)) flip(); }, foldPiece.keyed(flip)), open && html`<${ticketCard.TicketCard}
+    const opens = ticketCard.holds(r), open = opens && t.opened.has(r.key);
+    const act = opens ? () => t.flip(r.key) : () => ticketSide.choose(r.key);
+    return [rowLine(r, t, opens, open, event => { if (!foldPiece.inside(event)) act(); }, foldPiece.keyed(act)), open && html`<${ticketCard.TicketCard}
       key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       readComments=${t.readComments}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
@@ -130,9 +133,9 @@ const myTickets = (() => {
   };
   const cls = (r, open, lit) => "tkrow" + (open ? " open" : "") + (r.theirs ? " theirs" : "")
     + (r.tone === "done" ? " done" : "") + (lit === r.key ? " lit" : "") + (ticketSide.chosenKey() === r.key ? " chosen" : "");   // a Done ticket's title muted; lit: a jump landed here
-  const rowLine = (r, t, open, click, keys) => html`<div class=${cls(r, open, t.lit)} key=${r.key} data-key=${r.key}
-    onClick=${click} tabIndex="0" aria-expanded=${open ? "true" : "false"} onKeyDown=${keys}>
-    <span class="tkc">${caret(open)}</span>
+  const rowLine = (r, t, opens, open, click, keys) => html`<div class=${cls(r, open, t.lit)} key=${r.key} data-key=${r.key}
+    onClick=${click} tabIndex="0" aria-expanded=${opens ? (open ? "true" : "false") : undefined} onKeyDown=${keys}>
+    <span class=${"tkc" + (opens ? "" : " none")}>${caret(open)}</span>
     <a class="tkey" href=${r.url} target="_blank" rel="noopener">${r.key}<span class="tgo"> ↗</span></a>
     <div class="tkl1"><span class="otitle" title=${r.hover || undefined}>${r.title}</span>
       <div class="tkact">
@@ -259,7 +262,6 @@ const myTickets = (() => {
     line("API-224", "Payouts: send the money back", "In Progress", "prog", "3 pts", "High", {now: opened}),
     line("API-225", "Payouts: tell the customer", "To Do", "todo", "2 pts", "Medium", {now: {kind: "waits", tone: "",
       label: NOT_YOU, text: "it waits for API-224's PR.", title: "PR Watch's session takes it once API-224's PR is merged or closed"}})]});
-  ticketSubs.expand("API-224");                         // its detail shows in the gallery's "a story opened, a subtask expanded"
   const backlog = [line("API-210", "Audit log for limit changes", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine}),
     line("API-218", "Export: a file per week", "To Do", "todo", "5 pts", "Medium", {button: start, menu: mine, subtasks: [
       line("API-219", "Export: name the weekly file", "To Do", "todo", "2 pts", "Medium")]})];
@@ -289,14 +291,14 @@ const myTickets = (() => {
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
     "every group, the folds closed": read({}),
     "a story opened: its subtasks in its card": read({}, ["API-212"]),
-    "a story opened, a subtask expanded": read({count: 1, groups: [{id: "open", title: "", note: "", rows: [payback], fold: false}]},
+    "a story with no session opened": read({count: 1, groups: [{id: "open", title: "", note: "", rows: [payback], fold: false}]},
       ["API-222"], thread("API-222", "API-224")),
     "a ticket is needed under its story's row": Object.assign(read({}), {needed: [ticketNeeded.sample({key: "API-213", story: "API-212"}).ask,
       ticketNeeded.sample({id: "cd34ef56", key: "API-193", story: "API-193", state: "chat", chat: "c1", line: "New ticket chat started · drafting from API-193's ask"}).ask]}),
-    "a ticket with nothing on it opened": read({}, ["API-198"]),
+    "a ticket with nothing in its card: no chevron": read({}, ["API-198"]),
     "a ticket and a story": read({count: 2, groups: [{id: "open", title: "", note: "", rows: sprint.filter(r => ["API-191", "API-212"].includes(r.key)), fold: false}]}),   // the tour's
     "a card opened: it asks you": read({}, ["API-191"]),
-    "a ticket in progress: My PRs and its short card": read({}, ["API-193"]),
+    "a ticket in progress: My PRs, no card": read({}, ["API-193"]),
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "every status and priority colour": read({count: 5, groups: [{id: "open", title: "", note: "", rows: colours,
       fold: false}]}),

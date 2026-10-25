@@ -1468,3 +1468,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   day, then the same words. With the switch off and nothing spent this week: no bars, no lines. Live at the runners'
   restart (they write the sessions); the board reloads by itself (1.68.0), and shows no bars until a keyed session has
   run. Sonar: skipped, SonarQube not running
+- **A build's READY sha that is not a commit counts as a failed answer** *(S · bug)* 82ea5dc: Every session now checks
+  the sha after its READY. A real commit stays. A made-up sha whose start is the folder's HEAD becomes HEAD, said in
+  queue.log. Any other is a FAILED answer, so the runner builds again instead of parking items that have commits. Live
+  at the runners' restart. Sonar: skipped, SonarQube not running

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed two failing tests of test_decisions
+
+- **Fixed** Nothing changes for you, only tests. `test_a_save_names_the_keys_it_changes_and_logs_them` and
+  `test_the_interval_and_the_next_check` failed since v1.244.0. The state folder is the config's own now. The tests
+  still handed it in as a setting. They now set it the way the app does.
+
 ## v1.259.5 · 2026-10-25
 
 ### Closed the item for a test that already passes

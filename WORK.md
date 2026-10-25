@@ -35,8 +35,6 @@ Next bug: none
 
 ## Waiting for the maintainer
 
-- Questions for others: a question leaves the list once the session read its answer, or stays until its ticket is Done?
-- New ticket on a phone: a full-height sheet with a × (picture dev/mockups/new-ticket-phone/phone-sheet.png). Yes?
 - **test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.** Parked by the queue runner on 2026-10-24 23:37: test_implementready.OpensReady.test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready fails on v1.236.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-implementready-opensready-test-the-skill-cr` (fd6af22). Its text: `dev/parked/test-implementready-opensready-test-the-skill-cr.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_mytickets fails on v1.244.0: 4 tests.** Parked by the queue runner on 2026-10-25 01:44: a page test: page tests are parked as a whole until the app is in maintenance (DECISIONS, 2026-10-23); nothing was built. Its text: `dev/parked/test-mytickets-fails-on-v1-244-0-4-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_searchrules.EverySession.test_a_full_review_has_its_record_folder_as_one_of_its_folders fails on v1.236.4.** Parked by the queue runner on 2026-10-25 03:40: check.temp-folders fails on v1.236.4.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-searchrules-everysession-test-a-full-review` (973e910). Its text: `dev/parked/test-searchrules-everysession-test-a-full-review.item` (into `dev/inbox/tests/` with a position puts it back).

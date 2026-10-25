@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed 3 failing tests of the My tickets rows
+
+- **Fixed** Nothing changes for you, only tests. Three tests of `test_ticketrows` still looked for a status line on a row and for a subtask that opens. Both moved to the side column. They now check that a subtask line is picked, not opened, and that the status is in the side column.
+- **Fixed** The tests could unpick a clicked subtask, because the gallery's other My tickets samples gave the side column their rows late. They are now unmounted first. A fourth test, of a move asked of a subtask, now looks for Move and Not now in the subtask's line.
+
 ## v1.259.4 · 2026-10-25
 
 ### Every corner takes one of three sizes

@@ -1,5 +1,5 @@
 // A Done or Parked row's whole title on hover, in every lane (the maintainer, 2026-10-25: "new parked and done don't show
-// full text on hover in devboard"): with the pointer on a row in its part's hit layer (parkedhit.tsx), the row unfolds in
+// full text on hover in devboard"): with the pointer on a row in its part's hit layer (rowhit.tsx), the row unfolds in
 // place to its whole title, wrapped under it; away, it folds back to one line with "…". As a queue's (queuehover.test.ts).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'

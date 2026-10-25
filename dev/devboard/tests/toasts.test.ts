@@ -105,27 +105,33 @@ test('notifications: folded to one line; open, newest first, coloured by kind, �
   expect(rows.map((r) => texts(r).slice(1).join(''))).toEqual(['● Runner stopped: x', '● Big has cost 12.0 M', '● Released v1.78.0'])
   expect(rows.map((r) => runs(r)[2]?.[1])).toEqual(['error', 'warning', 'success'])   // newest first, coloured by kind
   expect(texts(rows[0])[0]).toMatch(/^\d\d:\d\d  $/)
-  expect(rows.map((r) => inFlow(r).length)).toEqual([1, 1, 1])                        // a short one on one line
-  expect(rows.map((r) => labels(open, r.props?.key + '-0'))).toEqual([['×'], ['×'], ['×']])
+  expect(rows.map((r) => labels(open, String(r.props?.key)))).toEqual([['×'], ['×'], ['×']])   // a short one is one line, its ×
   expect([noteTone('stopped:x'), noteTone('costly:x'), noteTone('release:x'), noteTone('other')]).toEqual(['error', 'warning', 'success', 'permission'])
 })
 
 // 200 characters: 20 words of 9 and a full stop
 const LONG = Array.from({ length: 20 }, (_, i) => 'note' + String(i).padStart(5, '0')).join(' ') + '.'
 
-test('notifications: a long one opens whole, wrapped under its text, the × on its first line; folded, one line', () => {
+test('notifications: a long one is cut with … to one row, × on it; the pointer on it opens it whole, wrapped under its text, the × on its first line', () => {
   const notes = [{ key: 'costly:Long', text: LONG, at: 1000 }]
   expect(LONG.length).toBe(200)
   expect(inFlow(must(board(RUNNING, 80, { notes }), 'notify')).length).toBe(1)
-  const open = board(RUNNING, 80, { notes, notify: true })
-  const lines = inFlow(must(open, 'n-0'))                          // 61 columns of text: 76 inside, 9 the time and dot, 6 the ×
+  const cut = board(RUNNING, 80, { notes, notify: true })
+  expect(inFlow(must(cut, 'cl-n-0')).length).toBe(1)                          // the pointer is not on it: one row, cut
+  expect(texts(must(cut, 'cl-n-0')).join('').endsWith('…')).toBe(true)
+  expect(labels(cut, 'n-0')).toEqual(['×'])
+  const open = board(RUNNING, 80, { notes, notify: true, line: { card: 'notify', line: 'n-0' } })
+  const lines = inFlow(must(open, 'cl-n-0'))                       // 61 columns of text: 76 inside, 9 the time and dot, 6 the ×
   expect(lines.length).toBe(4)
   expect(lines.map((l) => texts(l).at(-1)).join(' ')).toBe(LONG)             // its words, all of them, in order
   expect(lines.slice(1).map((l) => texts(l)[0])).toEqual(['         ', '         ', '         '])   // under the text, not the time
   expect(lines.map((l) => runs(l).at(-1)?.[1])).toEqual(['warning', 'warning', 'warning', 'warning'])
   expect(labels(open, 'n-0-0')).toEqual(['×'])
   expect(lines.slice(1).map((l) => findAll(l, 'Button').length)).toEqual([0, 0, 0])
-  for (const cols of [60, 80, 95, 110, 140]) fits(board(RUNNING, cols, { notes, notify: true }), cols)
+  for (const cols of [60, 80, 95, 110, 140]) {
+    fits(board(RUNNING, cols, { notes, notify: true }), cols)
+    fits(board(RUNNING, cols, { notes, notify: true, line: { card: 'notify', line: 'n-0' } }), cols)
+  }
 })
 
 test('wrap: whole words on lines of the width; a word longer than a line broken in it; nothing lost', () => {

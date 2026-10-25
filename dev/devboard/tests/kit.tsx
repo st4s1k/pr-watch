@@ -220,7 +220,7 @@ const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, s
 // (their buttons'); `folded`: the cards it folds
 type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs' | 'watchTests'
 export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
-  & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
+  & { line?: { card: string; line: string }; picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 // `list`: the open dropdown's, as its face drew it
 export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null; pulsing: boolean }
 
@@ -235,7 +235,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }
   const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, 'group-tools': !ui.tools,
     ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
-  const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }
+  const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds, hover: ui.line }
   const tree = asNode(drawWith(context, () => <Board data={d} width={cols} view={view} on={NONE} problem={problem} />))
   return { tree, moving: drawnMoving(moving, tree), list: dropdowns.list, pulsing: context.pulsing }
 }

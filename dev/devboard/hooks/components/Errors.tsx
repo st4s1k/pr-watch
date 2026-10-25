@@ -10,6 +10,7 @@ import { pageLink } from '../links.ts'
 import { cut, width, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
+import { CutLine } from './rowhover.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 
 type ErrorsProps = {
@@ -44,7 +45,7 @@ export const afterWords = (e: ErrorRow) => after(e).join('')
 // Cut in what was decided (a long title), never in where it is
 function afterLine(e: ErrorRow, w: number) {
   const [what, where] = after(e)
-  return cut('  ' + what, w - width(where)) + where
+  return cut(what, w - width(where)) + where
 }
 
 const afterTone = (e: ErrorRow): Tone => e.outcome?.kind === 'back' ? 'error' :
@@ -69,10 +70,10 @@ export function Errors({ rows, counts, width, onClear }: ErrorsProps) {
       buttons={finished ? [{ key: 'e-done', label: 'Clear done', onPress: () => onClear('*'), openOnly: true }] : []}>
       <Line key="e-count" width={iw} segs={errorsStatus(rows, counts, false)} />
       {rows.flatMap((e, i) => [
-        <Line key={'e-' + i} width={iw} buttons={e.done ? [{ key: 'e-x-' + i, label: '×', onPress: () => onClear(e.id) }] : []}
-          segs={[{ t: e.time + '  ', c: 'inactive' }, { t: e.severity + '  ', c: SEVERITY[e.severity] || 'inactive' },
-            { t: e.message, href: pageLink(e.link) }]} />,
-        <Line key={'e-o-' + i} width={iw} segs={[{ t: afterLine(e, iw), c: afterTone(e) }]} />,
+        <CutLine key={'e-' + i} width={iw} buttons={e.done ? [{ key: 'e-x-' + i, label: '×', onPress: () => onClear(e.id) }] : []}
+          lead={[{ t: e.time + '  ', c: 'inactive' }, { t: e.severity + '  ', c: SEVERITY[e.severity] || 'inactive' }]}
+          text={{ t: e.message, href: pageLink(e.link) }} />,
+        <CutLine key={'e-o-' + i} width={iw} lead={[{ t: '  ', c: afterTone(e) }]} text={{ t: afterWords(e), c: afterTone(e) }} folded={afterLine(e, iw - 2)} />,
       ])}
     </BoardCard>
   )

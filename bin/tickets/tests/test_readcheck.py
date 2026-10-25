@@ -17,6 +17,7 @@ from core import files  # noqa: E402
 from tickets import fields, read, search  # noqa: E402
 from tickets.tests.test_read import Reading, issue, mine, pages  # noqa: E402
 
+READ = (search.ME, search.SEARCH)                      # a read asks who you are, then your tickets
 LAUNCH = read.launch                                   # the real one: each test's kit swaps it
 
 
@@ -27,14 +28,14 @@ class AtCheck(Reading, unittest.TestCase):
         self.check(kit)
         kit.clock.move(seconds=5)
         self.check(kit)
-        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH], "Check now 5 s after the check: one read")
+        self.assertEqual(self.paths(), [fields.FIELDS, *READ], "Check now 5 s after the check: one read")
         kit.clock.move(seconds=56)
         self.check(kit)
-        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH], "61 s: again, the ids kept")
+        self.assertEqual(self.paths(), [fields.FIELDS, *READ, *READ], "61 s: again, the ids kept")
         self.assertNotIn("reading", read.kept(kit.state_dir), "the read ended")
         kit.clock.move(hours=24)
         self.check(kit)
-        self.assertEqual(self.paths()[-2:], [fields.FIELDS, search.SEARCH], "a day: the ids asked again")
+        self.assertEqual(self.paths()[-3:], [fields.FIELDS, *READ], "a day: the ids asked again")
 
     def test_a_check_with_a_jira_that_answers_after_10_s_ends_at_once_and_the_read_lands_later(self):
         kit = self.kit()

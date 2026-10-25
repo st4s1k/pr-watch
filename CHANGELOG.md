@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the failing test of the page's weight
+- **Fixed** The page now loads about 140 KB less. It serves each script without its comment lines, as it already does for styles.
+- **Fixed** `test_the_dashboard_loads_no_more_code_than_before` failed since v1.242.3: about 70 small changes had each added a little. Its limit is now `1107396` bytes.
+
 ### Fixed 3 failing tests of the My tickets rows
 
 - **Fixed** Nothing changes for you, only tests. Three tests of `test_ticketrows` still looked for a status line on a row and for a subtask that opens. Both moved to the side column. They now check that a subtask line is picked, not opened, and that the status is in the side column.

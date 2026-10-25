@@ -1455,3 +1455,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   moves into dev/skills/ when it has none there, any other real folder is left. A new Mac gets both from dev/setup.sh.
   Live at the next dev/setup.sh run here (the live .claude/skills folders become links then). Sonar: skipped, SonarQube
   not running
+- **Each lane is one box, its name and counts in the top border, its four cards inside.** *(S · polish)* b964918: A lane
+  on the dev board is now one round box. Its name and counts sit in the top border ("╭─ ▾ FEATURES ● building · … ─╮"),
+  its In flight, Queue, Done and Parked cards inside, a blank line between lanes. A folded lane is its box's two border
+  lines; a click on the border words folds it as before. Row text is 4 columns narrower inside the box. The board
+  reloads by itself (version 1.67.3). Sonar: skipped, SonarQube not running

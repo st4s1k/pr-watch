@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the tickets' read at a check
+
+- **Fixed** Nothing changes for you, only a test. `test_a_check_reads_when_the_last_read_is_61_s_old_…` failed since v1.257.0 because each read now asks Jira who you are (`/rest/api/3/myself`) before your tickets. The test now expects that call in each read.
+
 ### Fixed a failing test of the tickets' read
 
 - **Fixed** Nothing changes for you, only a test. `test_get_answers_from_the_kept_read_and_post_reads_jira_when_due` failed since v1.257.0 because a read now also asks Jira who you are (`/rest/api/3/myself`), for your name in the side column. The test now expects five calls.

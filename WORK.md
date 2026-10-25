@@ -54,6 +54,7 @@ Next bug: none
 - **tickets.test_flow.Follow.test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step fails on v1.248.2.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-flow-follow-test-an-old-config-with.item` (into `dev/inbox/tests/` with a position puts it back).
 - **tickets.test_states.Page.test_every_state_has_its_place_and_nothing_crosses_a_box fails on v1.248.2.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-states-page-test-every-state-has-it.item` (into `dev/inbox/tests/` with a position puts it back).
 - **settings.test_switchhelp fails on v1.248.5: 2 tests.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/settings-test-switchhelp-fails-on-v1-248-5-2-tes.item` (into `dev/inbox/tests/` with a position puts it back).
+- **tickets.test_statemap.Map.test_a_running_state_is_running_and_the_pushing_switch_names_auto_push fails on v1.251.4.** Parked by the queue runner on 2026-10-25 11:24: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-statemap-map-test-a-running-state-i.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

@@ -9,3 +9,6 @@ of item files" ships: the items are files in dev/queue/tests/ then.
 ## Queue (in order)
 
 
+
+1. **updates.tests.test_releasefiles.Groups.test_every_tracked_file_is_in_exactly_one_group fails on v1.259.11.** *(S · bug)* Found by the tests job on release v1.259.11 (2026-10-25 21:40), and it fails in the rerun too. First error: AssertionError: None not found in ('jobs', 'app') : add it to JOB_…. Alone: `tests/run.sh updates.tests.test_releasefiles.Groups.test_every_tracked_file_is_in_exactly_one_group`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
+   Queued: 2026-10-25 21:40

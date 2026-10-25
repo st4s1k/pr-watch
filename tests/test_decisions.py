@@ -1606,11 +1606,12 @@ class Activity(unittest.TestCase):
         self.assertEqual(prwatch.config_changes(old, dict(old, me="other")), ["me"], "not each repo's me too")
         self.assertEqual(prwatch.config_changes(old, dict(old, github_host="ghe.example.com")), ["github_host"])
         folder = temp_folder(self)
-        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
-            json.dump(dict(old, state_dir=folder), out)
-        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
-        prwatch.save_config(dict(old, state_dir=folder, check_interval=0), by="dashboard: interval")
-        prwatch.save_config(dict(old, state_dir=folder, check_interval=0))      # the same again: no line
+        config_file = os.path.join(folder, "config.json")      # the state folder is the config's own
+        with open(config_file, "w") as out:
+            json.dump(dict(old), out)
+        with mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": config_file}):
+            prwatch.save_config(dict(old, check_interval=0), by="dashboard: interval")
+            prwatch.save_config(dict(old, check_interval=0))      # the same again: no line
         with open(os.path.join(folder, "settings.log")) as log:
             self.assertEqual([line.split(" ", 1)[1] for line in log.read().splitlines()],
                              ["config changed: check_interval: 60 → 0 (dashboard: interval)"],
@@ -2010,7 +2011,7 @@ class AfterHours(unittest.TestCase):
         local_zone(self, "Asia/Tokyo")
         self.state = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.state, True)
-        self.config = prwatch.expand({"state_dir": self.state, "working_hours": {"from": "22:00", "to": "06:30"}})
+        self.config = dict(prwatch.expand({"working_hours": {"from": "22:00", "to": "06:30"}}), state_dir=self.state)
 
     def test_the_interval_and_the_next_check(self):
         night, day = prwatch.parse_stamp("2026-09-28T14:00:00Z"), prwatch.parse_stamp("2026-09-27T22:00:00Z")

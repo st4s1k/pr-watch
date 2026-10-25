@@ -94,3 +94,12 @@ test('the other lanes are untouched: a feature batch is not looked at', async ()
   assert.equal(await ship(w, TOP, 'Item 1.'), 'shipped')
   assert.deepEqual(pushes(w), [`push ${TOP}`])
 })
+
+test('a park note names the log with ~, not the home folder', async () => {
+  const w = world()
+  w.failingTests = ['t.A.test_2']
+  w.itemsLog = (sha) => `/Users/someone/x/sessions/items-${sha}.log`
+  await ship(w, TOP, 'Item 1.')
+  assert.ok(w.steps.some((s) => s.includes('log ~/x/sessions/items-c2.log')))
+  assert.ok(!w.steps.some((s) => s.startsWith('park') && s.includes('/Users/')))
+})

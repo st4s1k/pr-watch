@@ -1085,7 +1085,7 @@ function cardOf(pr) {
   const session = sessionLine.buttons(pr);              // the bar: Approve (or again), Review now, the session's; the rare ones in ⋯
   const running = pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr), rl = rv && !running ? reviewLine.html(pr, key) : {line: "", did: ""};   // an opened card's one review line
   const menu = cardBar.menu(key, session.more);          // ⋯ at the right of the title's line (ui/prrow/)
-  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + (rv ? stateMap.reviewLink(pr) : "") + session.main, more: []}));
+  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + session.main, more: []}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
   const card = `<div class="card ${pr.turn}${rv ? " revcard" : ""}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
   if (running) return card + lockHtml(pr, facts, menu) + (rv ? `<div class="revbody">${bar + cardSteps.running(key, pr.lock)}</div>` : bar + cardSteps.running(key, pr.lock)) + "</div>";
@@ -1093,7 +1093,7 @@ function cardOf(pr) {
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
   const meta = notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)
     .join(' <span class="msep">·</span> ');
-  const row = card + prRow.row(pr, {kind: prRow.mark(pr.turn, fix), words: esc(short) + asOf, tip: full, time: ageHtml(pr), menu});
+  const row = card + prRow.row(pr, {kind: prRow.mark(pr.turn, fix), words: esc(short) + asOf, tip: full, time: ageHtml(pr), stages: rv ? stateMap.reviewLink(pr) : "", menu});
   const lines = (meta ? `<div class="bgline"><span class="meta">${meta}</span></div>` : "") + facts + (asked ? queuedHtml(pr) : said)   // the notes and facts leave the row: they are the card's body
     + sessionLine.facts(pr, "", rv || pr.autoHandled ? stageLine.result(pr) : null, rv) + approveButton.gone(pr);
   return rv ? `${row}<div class="revbody">${lines}${rl.line}${bar}</div></div>`   // the review line, then one row of links
@@ -1151,10 +1151,10 @@ function quietText(until, unanswered, open) {         // "waits: 2 of your 3 com
   if (Number((state.watcher || {}).interval) === 0) return `${what} · starts at a Check now once all are answered, or from ${when(until)}`;
   return `${what} · starts by ${when(until)} at the latest`;
 }
-function quietRow(pr) {                                 // approved or a draft: a row with a hollow mark; opened, its Stages
+function quietRow(pr) {                                 // approved or a draft: a row with a hollow mark and Stages
   return `<div class="row${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`
-    + prRow.row(pr, {kind: "idle", words: `<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`})
-    + cardBar.html(`${pr.repo}#${pr.number}`, {main: stateMap.reviewLink(pr)}) + "</div>";
+    + prRow.row(pr, {kind: "idle", words: `<span class="state${pr.draft ? " draft" : ""}">${esc(pr.reason)}</span>`, stages: stateMap.reviewLink(pr)})
+    + "</div>";
 }
 const mergedProps = key => ({when, local: LOCAL_PAGE, key});   // ui/mergedlist/'s: "all" (others'), "mine" (yours)
 const reviewNowSaid = {};                              // "web#77": {text, facts}: why Review now did not start it, on its card

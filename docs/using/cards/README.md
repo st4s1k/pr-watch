@@ -90,7 +90,7 @@ on the same spot, its chevron and title where the row's were. The body has one r
 
 ![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
 
-- **Stages** is in an opened card's row of links, after **What it did ›**, and in an opened row in Quiet. It is the same small button everywhere and never wraps. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
+- **Stages** sits at the right end of a teammate's PR row, on its title line, in every band, before **⋯**. It is the same small button everywhere and never wraps. A row with nothing else in its card (a PR in Quiet) has no chevron and does not open. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
   `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.

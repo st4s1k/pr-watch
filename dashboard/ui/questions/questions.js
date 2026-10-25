@@ -4,7 +4,8 @@
 // its age. Opened: its parts (Case, each Rule with its link, Today, the Choices one per line, the Pick, what it
 // Blocks) and what was searched first; Copy and Copy for Jira (rich text and plain beside it, "Copied" for 2 s); then
 // "Their answer": the answer box (ui/answerbox/) with "Link to where it was decided" inside it, needed before Send;
-// after Send, what the session read: "Decided: … · <link> · Answer again". With no question the part draws nothing.
+// after Send: "Decided: sent; the session reads it · <link> · Answer again"; once the session read it, the question leaves
+// the list (questions.py listed()). With no question the part draws nothing.
 // "Add a decision" (the same box, for an agreement that answers no question: a thread pasted as it is, kept with its
 // link as the story's decision, which its PRs' reviews read, bin/tickets/decisions.py) lives in the side column
 // (ui/ticketside/), which uses AddDecision and host() from here. The words are the server's. Not in the
@@ -64,7 +65,7 @@ const questionsUi = (() => {
           onSend=${send}>
           <${LinkField} link=${link} setLink=${setLink}/><//>`
         : html`<div class="qlbl">What the session read</div>
-        <div class="qread"><b>Decided:</b> ${q.read ? q.read.said : "sent; the session reads it"}
+        <div class="qread"><b>Decided:</b> sent; the session reads it
           <a href=${q.answer.link} target="_blank" rel="noopener">${host(q.answer.link)}</a>
           <button class="qagain" onClick=${() => setAgain(true)}>Not right? Answer again</button></div>`}
     </div>`;
@@ -133,12 +134,11 @@ const questionsUi = (() => {
   const built = {key: "API-204", id: "q1", kind: "built", title: "The ticket says 30 s timeout; ADR-008 says 10 s. Which one?",
     role: "Architect", at: ago(60), blocks: "", parts: Object.assign({}, parts, {title: "The ticket says 30 s timeout; ADR-008 says 10 s. Which one?"}),
     copies, answer: null, read: null};
-  const answered = Object.assign({}, blocks, {answer: {text: "(a). ADR-019 is about returns.", link: "https://example.org/thread/1", at: ago(5)},
-    read: {said: "refund the price and the fee; ADR-019 does not cover cancels.", at: ago(4)}});
+  const answered = Object.assign({}, blocks, {answer: {text: "(a). ADR-019 is about returns.", link: "https://example.org/thread/1", at: ago(5)}});
   return Object.assign(part("questions", {draw, frame: "questions-frame", states: {
     "blocks, open": {questions: [blocks, built], open: ["API-191/q1"]},
     "built as the ticket says": {questions: [built], open: ["API-204/q1"]},
-    "answered, what the session read": {questions: [answered, built], open: ["API-191/q1"]},
+    "answered, sent to the session": {questions: [answered, built], open: ["API-191/q1"]},
     "refused: no link": {questions: [blocks], open: ["API-191/q1"], refused: NO_LINK},
   }}), {List, AddDecision, host});
 })();

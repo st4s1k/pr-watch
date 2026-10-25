@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A question leaves Questions for others once its session read the answer
+
+- **Changed** A question now leaves **Questions for others** when its session has read your answer. An answer not yet read stays, with **Answer again**.
+- **Changed** Nothing is deleted. The question and its answer stay in the ticket's chat and history.
+
 ### Fixed a failing test of My PRs' list of functions
 - **Fixed** Nothing changes for you, only a test. `test_it_gives_these_functions_each_typed` failed since v1.240.1
   because `criteria_label`, `decision_fields` and `set_verdict` were in `myprs/api.py` but not in the test's list.

@@ -151,17 +151,19 @@ class Questions(unittest.TestCase):
                          [("d1", "(b) after all.")])
         self.assertEqual(questions.listed(self.state, AT)[0]["answer"]["text"], "(b) after all.")
 
-    def test_read_shows_with_link(self):
+    def test_a_question_leaves_the_list_once_its_session_read_the_answer(self):
         self.started()
-        asked = self.ask()
-        questions.answer(FakeHost(), self.state, FakeActs(), "ABC-8", asked, "(a), agreed.", THREAD)
-        questions.read(self.state, "ABC-8", asked, "refund the price and the fee", AT)
-        row = questions.listed(self.state, AT)[0]
-        self.assertEqual(row["read"]["said"], "refund the price and the fee")
-        self.assertEqual(row["answer"]["link"], THREAD)
+        files.write_json(questions.path(self.state, "ABC-8"), {"questions": []})
+        open_one, answered, read = self.ask(), self.ask(), self.ask()
+        for one in (answered, read):
+            questions.answer(FakeHost(), self.state, FakeActs(), "ABC-8", one, "(a), agreed.", THREAD)
+        questions.read(self.state, "ABC-8", read, "refund the price and the fee", AT)
+        self.assertEqual(sorted(row["id"] for row in questions.listed(self.state, AT)), sorted([open_one, answered]))
+        kept = {one["id"]: one for one in questions.kept(self.state, "ABC-8")}
+        self.assertEqual(kept[read]["read"]["said"], "refund the price and the fee", "kept whole")
+        self.assertEqual(kept[read]["answer"]["link"], THREAD)
         with self.assertRaises(ValueError):
             questions.read(self.state, "ABC-8", "q9", "anything", AT)
-
 
 if __name__ == "__main__":
     unittest.main()

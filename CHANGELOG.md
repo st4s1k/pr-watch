@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the page's size
+
+- **Fixed** Nothing changes for you, only a test. `test_the_dashboard_loads_no_more_code_than_before` failed since v1.259.6 because the page grew by 30 bytes. The page now serves CSS without its line indents, and the limit in `tests/architecture.json` goes down to 1103448 bytes.
+
 ### Fixed a failing test of My tickets' list of functions
 - **Fixed** Nothing changes for you, only a test. `test_pyright_finds_no_fault_in_its_modules` failed since v1.259.4
   because pyright found five type faults in `move.py`, `own.py` and `pick.py`. Each is now typed so pyright is

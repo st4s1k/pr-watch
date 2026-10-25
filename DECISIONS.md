@@ -3629,6 +3629,7 @@ shipped is in `CHANGELOG.md`.
   affect it."; every redraw runs through them.
   Then (2026-10-25) the page serves JS without its comment lines, as CSS without comments; the baseline went down to
   the new count (1107396). Why: the page grew 25 KB over about 70 items, each below notice.
+  Then the page serves CSS without its line indents too; the baseline went down to 1103448.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

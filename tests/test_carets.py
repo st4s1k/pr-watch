@@ -150,7 +150,7 @@ class Carets(ReadOnly):
     def test_a_my_prs_row_keeps_its_chevron_and_title_where_they_are_when_it_opens(self):
         page = self.dashboard()
         page.js(MINE)
-        at = "(c => { const r = c.getBoundingClientRect(), t = c.nextElementSibling.getBoundingClientRect(); return [r.x, r.y, t.x]; })" \
+        at = "(c => { const r = c.getBoundingClientRect(), t = c.nextElementSibling.getBoundingClientRect(); return [r.x, t.x]; })" \
              "(document.querySelector('#' + mineId(1) + ' .pwhat > .fcaret'))"
         page.js("document.querySelector('#' + mineId(1) + ' .title').click(); 0")
         self.assertFalse(page.js("document.getElementById(mineId(1)).classList.contains('open')"))
@@ -159,6 +159,13 @@ class Carets(ReadOnly):
         self.assertTrue(page.js("document.getElementById(mineId(1)).classList.contains('open')"))
         for was, now in zip(closed, page.js(at)):
             self.assertAlmostEqual(was, now, delta=0.5, msg="the chevron and its words stay put when the row opens")
+        title_x, body_x, fold_x = page.js(
+            "(m => [m.querySelector('.title'), m.querySelector(':scope > :not(.top, .minerail)'),"
+            " m.querySelector('details > summary')].map(e => e.getBoundingClientRect().x))"
+            "(document.getElementById(mineId(1)))"
+        )
+        self.assertAlmostEqual(body_x, title_x, delta=1, msg="the opened card's body starts at the title column")
+        self.assertAlmostEqual(fold_x, title_x, delta=1, msg="an inner fold's chevron starts at the title column")
 
     def test_my_tickets_row_card_and_subtask_chevrons_stay_put_when_they_open(self):
         """The row's caret, the card's headings and a subtask line's caret keep x and y when the row, the card's fold

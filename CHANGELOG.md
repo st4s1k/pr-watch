@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Opened My PRs card body aligned with the title
+
+- **Fixed** An opened **My PRs** card's body and its folds now start at the card's title column instead of under its top-level chevron.
+
 ### Stages on a teammate's PR row's second line
 
 - **Changed** **Stages** now sits at the right end of a teammate's PR row's second line, right under **⋯**. The title line holds the title and **⋯**.

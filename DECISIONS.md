@@ -3230,6 +3230,11 @@ shipped is in `CHANGELOG.md`.
   faster, and then run all the tests?", then "tests can be a separate parallel job on the release tag or something,
   and you can add bugfixes to the queue later": the full run grew from 13 min (500 tests) to 44 min (1,160) and set
   the runner's pace. The cost, accepted: a release can carry a bug until the tests job's run on it, and its fix item.
+  Then (2026-10-25) before a build's commit is pushed and released, it runs its changed files' tests (`tests/run.sh
+  --changed`, leaving out parked page tests); the full suite stays on the tests job after each release. Why: measured
+  across 130 Tests queue items and 86 builder commits, `tests/run.sh --changed` catches 72 % of all queued test
+  failures (94 % of the last 50) at a median cost of 0 s across all commits and 12 s on code-changing commits (2.9 min
+  average); the maintainer picked "Run all changed files' tests (`tests/run.sh --changed`) before push".
 - **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the
   maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they have their own queue,
   below); a second runner works it beside the feature runner, in its own folders, and the two take turns to push and
@@ -4523,6 +4528,12 @@ shipped is in `CHANGELOG.md`.
   My PRs' bands) opens with its content after the chevron's column but no line in it; a fold inside a card keeps its
   line (the fold line decision of 2026-10-24 stands there). Why: the maintainer, "I think chevrons in other repos view
   don't need lines", then "Every band".
+  Then (2026-10-25) an opened My PRs card's body (and the folds inside it: Not ready, Settled, optional checks) starts
+  at the title column (32 px: after the 8 px pad, 18 px chevron and 6 px gap, matching Review bands' 42 px and My
+  tickets' +26 px), not at 14 px. Why: the maintainer, on dev/mockups/band-no-line/band-no-line.png, "now that we
+  removed the line for the top level chevron, I noticed that the second level chevron isn't aligned to the left of the
+  text content, it is slightly to the left, is that so in the real app?", then "Queue a bug to align My PRs' opened
+  card body (and its folds) with the title column (32px)".
 - **A question leaves Questions for others once its session read the answer (2026-10-25).** One answered but not yet
   read stays; questions.json keeps it whole, so the ticket's chat still shows it. And New ticket on a phone stays the
   full-height sheet with its × as built. Why: the maintainer picked "Once the session read the answer" and "Yes" on

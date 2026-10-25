@@ -37,6 +37,20 @@ export function sourceOf(lane: Lane, d: BoardData): { picked: Source; inEffect: 
   return { picked, inEffect: inEffect(picked, !!d.api_credit, !!d.cloud_on) }
 }
 
+// The note under the radio while the pick's master switch is off, cut at spaces into lines of `room` columns after its
+// "[i] " (an info mark in the accent colour): "API credit is off for all: back to it when on"; none when the pick runs
+export function noteLines(lane: Lane, d: BoardData, room?: number): string[] {
+  const { picked, inEffect: really } = sourceOf(lane, d)
+  if (really === picked) return []
+  const lines: string[] = ['']
+  for (const w of `${WORDS[picked]} is off for all: back to it when on`.split(' ')) {
+    const last = lines.length - 1
+    if (room !== undefined && lines[last] && 4 + lines[last]!.length + 1 + w.length > room) lines.push(w)
+    else lines[last] = lines[last] ? lines[last] + ' ' + w : w
+  }
+  return lines
+}
+
 // The source radio: "○ subscription  ● API credit  ○ cloud", one filled (the maintainer, 2026-10-25: "make sure it works
 // like a radio button"). The dot sits on what really runs: while the pick's master switch is off it stays on subscription
 // and a dim second line says "API credit is off for all: back to it when on"; the pick itself is kept in the settings
@@ -50,13 +64,8 @@ export function SourceRadio({ id, lane, d, onPick, room }: { id: string; lane: L
       {i > 0 && <Box key={id + 'source-' + value + '-gap'} width={2} flexShrink={0}>{null}</Box>}
       <Button key={id + 'source-' + value} plain label={marks[i]!} onPress={() => onPick('source', value)}><Words seg={{ t: marks[i]!, c: tone }} /></Button></Box>
   })
-  const said = `${WORDS[picked]} is off for all: back to it when on`
-  const rows = [said]
-  if (room !== undefined && room < said.length) {               // cut at a space, whole words on each line
-    const at = said.lastIndexOf(' ', Math.max(room, said.indexOf(' ') + 1))
-    rows.splice(0, 1, said.slice(0, at), said.slice(at + 1))
-  }
-  const note = really === picked ? null : rows.map((t, i) => <Words key={id + 'source-note' + i} seg={{ t, d: true }} />)
+  const note = noteLines(lane, d, room).map((t, i) => <Box key={id + 'source-note' + i} flexDirection="row">
+    {i === 0 ? <Words seg={{ t: '[i] ', c: 'permission' }} /> : <Words seg={{ t: '    ', d: true }} />}<Words seg={{ t, d: true }} /></Box>)
   return <Box key={id + 'source'} flexDirection="column">
     <Box key={id + 'source-radio'} flexDirection="row">{buttons}</Box>{note}</Box>
 }

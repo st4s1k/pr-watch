@@ -1395,3 +1395,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   server, with the reason as a comment, and is never queued as a bug; if the server refuses, the issue is queued as
   before. Live at the tests job's restart. The board's "Sonar:" word waits as part 3 (a mockup first). Sonar: skipped,
   SonarQube not running
+- **A failing fix in a tests batch parks alone; the batch's other fixes go back to the queue.** *(S · bug)* 25be2d0:
+  When a failing fix cannot be dropped from a tests batch, or a kept fix fails once the dropped one is gone, only that
+  fix parks and nothing is pushed. The batch's other items stay in the queue and build again, alone or in the next
+  batch. A batch that cannot be checked out, or a commit no item names, still parks whole. Live at the runners' restart.
+  Sonar: skipped, SonarQube not running

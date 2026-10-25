@@ -61,6 +61,7 @@ Next bug: none
 - **guard.test_api.Settings.test_the_limits_grow_by_the_worktrees_pr_watch_gives_the_session_after_its_launch fails on v1.255.7.** Parked by the queue runner on 2026-10-25 12:53: its batch build made no commit for it; nothing was built. Its text: `dev/parked/guard-test-api-settings-test-the-limits-grow-by.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_architecture.Agnostic.test_shipped_files_name_no_repo_language_build_tool_or_team_key fails on v1.255.7.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-architecture-agnostic-test-shipped-files-na.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_chatpart.ChatPart.test_attach_text_names_it_and_sends_it_apart_from_the_message fails on v1.255.11.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-attach-text-names-it.item` (into `dev/inbox/tests/` with a position puts it back).
+- **tickets.test_view.View.test_no_start_and_no_session_of_pr_watch_s_on_a_done_row fails on v1.255.11.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-view-view-test-no-start-and-no-sess.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

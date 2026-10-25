@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed two failing tests of dropping reviews
+
+- **Fixed** Nothing changes for you, only tests. `test_minereview.Dropped` failed since v1.244.0. The state folder is
+  the config's own now, so the tests looked for the queue in the wrong folder. They now set the folder after the
+  config is read.
+
 ### Fixed a failing test of copying an install
 
 - **Fixed** Nothing changes for you, only a test. `test_a_copy_is_the_install_with_every_path_moved_to_its_own_folder`

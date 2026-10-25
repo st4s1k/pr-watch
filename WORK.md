@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: A question leaves Questions for others once its session read the answer.
+Next: A band has no line under its chevron; a fold inside a card keeps its line.
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -60,19 +60,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **A question leaves Questions for others once its session read the answer.** *(S · behaviour)*
-   The maintainer, 2026-10-25, asked "a question leaves the list once the session read its answer, or stays until its ticket is Done?": picked "Once the session read the answer". Today the list shows every question of every ticket, answered and read ones too, with "Decided: …" under them (bin/tickets/questions.py `listed`).
-   Where: bin/tickets/questions.py (`listed`), dashboard/ui/questions/questions.js, My tickets' count of the list if it has one.
-   Fix:
-   1. `listed` leaves out a question whose `read` is set (its session ran `pr-watch-ctl.sh decided`). One answered but not yet read stays, as today.
-   2. questions.json keeps it whole (answer and read): the ticket's chat and its history still show it; nothing is deleted.
-   3. A list left empty draws as today's empty list.
-   Tests first, seen failing: three questions on one ticket, one open, one answered, one answered and read: the list holds the first two.
-   Docs: docs/using/ where Questions for others is told, if it says answered questions stay.
-   Confirmed: the maintainer, 2026-10-25.
-   Queued: 2026-10-25 04:42
-
-2. **A band has no line under its chevron; a fold inside a card keeps its line.** *(S · polish)*
+1. **A band has no line under its chevron; a fold inside a card keeps its line.** *(S · polish)*
    The maintainer, 2026-10-25: "I think chevrons in other repos view don't need lines" (a screenshot of Your turn, Author's turn, Quiet, Not reviewed), picked "Every band", then "Queue as drawn" on dev/mockups/band-no-line/band-no-line.png (after on the right; body.html and extra.css beside it). DECISIONS "A band has no line under its chevron".
    Where: dashboard/ui/foldpiece/foldindent.css, line 10: `.fpbody::before, details[open]::after, #prs > .band:has(> h2 > .bandfold):not(.shut)::before { content: ""; … }`.
    Fix:
@@ -83,7 +71,7 @@ the same rule (runner/groom.py).
    Docs: the docs page pictures that show a band's line, retaken (docs/using/).
    Confirmed: the maintainer, 2026-10-25.
    Queued: 2026-10-25 04:42
-3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+2. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -92,7 +80,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+3. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:

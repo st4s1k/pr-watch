@@ -119,7 +119,8 @@ or **Built as the ticket says** in grey, the question, who decides and its age. 
 each rule with its link, what the code does today, the choices one per line, the session's pick and what it blocks.
 **Copy** gives the short form, **Copy for Jira** all of it, with bold and links. Paste their answer in the box, as it
 is, with the **Link to where it was decided**: Send refuses an answer with no link, as a decision is cited by its link.
-The session then says what it read, under the question: *"Decided: …"*, with **Answer again**. Only a question that
+Until the session has read it, the question stays with *"Decided: sent; the session reads it"* and **Answer again**; once the
+session has said what it read, the question leaves the list (the ticket's chat and history keep it). Only a question that
 blocks stops its ticket, and only the criterion it names: the row says *"Waits for a decision · the architect"*, and
 the PR's Ready line counts it at point 5. The session asks with `pr-watch-ctl.sh question` and never writes to Jira.
 

@@ -1352,3 +1352,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   dev/queue/archive/ once (about 54 cut parked, 74 replaced or merged removed, then the folder is gone); the board's
   Parked now shows every lane's cut items (board reloads by itself). Still to do: queue an item that deletes the one-off
   sort (queue-unarchive) once archive/ is gone.
+- **A plugin's failing test is queued and checked under its full name, so its fix is not parked for a test that does not
+  exist.** *(S · bug)* e93e59a: The tests job kept only the last part of a plugin's test name (reviews.test_api...), so
+  its item check ran a name that does not exist and parked the fix. The name now keeps the plugin's tests folder
+  (reviews.tests.test_api...). A test covers it. The parked reviews item and the queued plugin items still need their
+  names changed by hand. Board 1.64.1, reloads by itself.

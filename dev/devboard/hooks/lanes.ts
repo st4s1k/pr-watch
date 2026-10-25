@@ -20,7 +20,7 @@ import { bugEdge, runnerEdge, toolsEdge, type FlightEdge } from './working.ts'
 
 // A line a card says, keyed under the card's own short key ("why": "bf-why"); `end` said after it whole, the segs cut
 // first
-export type Said = { key: string; segs: Seg[]; end?: Seg[] }
+export type Said = { key: string; segs: Seg[]; end?: Seg[]; bar?: number }   // bar: a journey bar under it, this far along (0 to 1)
 
 // What a lane's card says now: its item in flight; its runner's state, beside its title (`word`, in `tone`); what it
 // says before the item (why it stopped, how to start it); what it says with nothing in flight; what it says under

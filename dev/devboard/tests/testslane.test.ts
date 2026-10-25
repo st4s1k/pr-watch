@@ -5,7 +5,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
-import { SHIPPING, TEST_ITEMS, TESTS_BUILDING, TESTS_IDLE, TESTS_QUEUED, TESTS_STOPPED } from './fixtures.ts'
+import { JOB_RUNNING, SHIPPING, TEST_ITEMS, TESTS_BUILDING, TESTS_IDLE, TESTS_QUEUED, TESTS_STOPPED } from './fixtures.ts'
 import { testEdge } from '../hooks/working.ts'
 import { blocks, board, edgeOf, find, fits, keyOf, labels, must, said, texts } from './kit.tsx'
 
@@ -65,4 +65,19 @@ test('its edge: pulses while it has a session or a stage running, calm waiting, 
   expect(testEdge({ ...WITH(TESTS_IDLE), sessions: { runner: [{ label: 'build', pid: '7', minutes: 3, lane: 'testfix' }], other: [] } })).toBe('pulse')
   expect(testEdge({ ...WITH(TESTS_IDLE), sessions: { runner: [{ label: 'build', pid: '7', minutes: 3, lane: 'bugs' }], other: [] } })).toBe('dim')
   expect(testEdge(WITH({ ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'restarting' } }))).toBe('inactive')
+})
+
+test('the tests job running, the fix runner idle: no "idle" in the heading, the run and its bar in In flight, no "running" line', () => {
+  const running = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'running' } }
+  const b = board({ ...WITH(running), tests_job: JOB_RUNNING }, 140)
+  const head = said(must(b, 'group-tests-h'))
+  expect(head).toMatch(/testing v1\.72\.3 · .*0 done/)
+  expect(head).not.toMatch(/idle/)
+  const card = texts(must(b, 'test-flight')).join('|')
+  expect(card).toContain('Testing v1.72.3 · 10 of ~38 min')
+  expect(card).toContain('No fix builds meanwhile.')
+  expect(card).not.toContain('Nothing builds or ships now.')
+  expect(find(b, 'tsf-word')).toBeUndefined()
+  expect(find(b, 'tsf-run-bar')).toBeDefined()
+  for (const cols of [60, 80, 140]) fits(board({ ...WITH(TESTS_IDLE), tests_job: JOB_RUNNING }, cols), cols)
 })

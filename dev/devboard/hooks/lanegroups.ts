@@ -83,6 +83,9 @@ export function headWords(g: Group, d: BoardData, updated?: string): TextSeg[] {
   const parked = word(held + ' parked', held ? 'warning' : 'inactive')
   if (g.lane === TOOLS_LANE) return joined(toolsWords(d, g, waiting, done, parked, updated))
   const stopped = halted(d, g)
-  const state = stopped.length ? stopped : g.lane.read(d)?.flight ? word('● building', 'success') : word('idle', 'inactive')
-  return joined([state, waiting, ...(g.lane === TESTS_LANE ? [...testsRun(d), ...sonarWords(d)] : []), done, parked])
+  const testing = g.lane === TESTS_LANE && !stopped.length && !g.lane.read(d)?.flight && d.tests_job?.state === 'running' && !d.lane_pauses?.tests
+  const state = stopped.length ? stopped : g.lane.read(d)?.flight ? word('● building', 'success')
+    : testing ? word('testing ' + d.tests_job!.tag, 'inactive') : word('idle', 'inactive')    // the job's run, not "idle": its minutes are in In flight
+  const run = g.lane === TESTS_LANE && !testing ? testsRun(d) : []
+  return joined([state, waiting, ...run, ...(g.lane === TESTS_LANE ? sonarWords(d) : []), done, parked])
 }

@@ -1,7 +1,7 @@
 // The tests runner's batch shipped (runner/ts/shipeach.ts, called by ship.ts) on a made-up world: each commit's item's
 // tests run at the batch's head; a commit whose tests still fail is dropped from the push and its item parks alone, the
 // rest push together; a batch of one is today's flow; every commit failing pushes nothing; a drop that does not rebase
-// parks the whole batch. Run by node's own test runner (devboard/check.sh runner):
+// parks that fix alone. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/shipeach.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -49,13 +49,15 @@ test('every commit failing: nothing is pushed, each item parks alone', async () 
   assert.equal(w.steps.filter((s) => s.startsWith('park.py')).length, 3)
 })
 
-test('a drop that does not rebase parks the whole batch; a commit no item names does too', async () => {
+test('a drop that does not rebase parks that fix alone, the other two stay queued; a commit no item names parks the batch', async () => {
   const w = world()
   w.failingTests = ['t.A.test_2']
   w.rebases = [false]
   assert.equal(await ship(w, TOP, 'Item 1.'), 'parked')
   assert.deepEqual(pushes(w), [])
-  assert.equal(w.steps.filter((s) => s.startsWith('park.py')).length, 3)
+  const parks = w.steps.filter((s) => s.startsWith('park.py'))
+  assert.equal(parks.length, 1)
+  assert.match(parks[0], /^park\.py Item 2\. · /)
   const named = world()
   named.base[3].subject = 'Renamed by the build.'
   assert.equal(await ship(named, TOP, 'Item 1.'), 'parked')
@@ -63,13 +65,15 @@ test('a drop that does not rebase parks the whole batch; a commit no item names 
   assert.ok(named.steps.some((s) => s.includes('no item of the queue names the commit "Renamed by the build."')))
 })
 
-test('a kept commit whose tests fail once the dropped one is gone: the whole batch parks', async () => {
+test('a kept commit whose tests fail once the dropped one is gone: it parks alone', async () => {
   const w = world()
   const dropped = () => w.steps.some((s) => s.startsWith('rebase'))
   w.itemTests = (tests) => tests.filter((t) => t === (dropped() ? 't.A.test_3' : 't.A.test_2'))
   assert.equal(await ship(w, TOP, 'Item 1.'), 'parked')
   assert.deepEqual(pushes(w), [])
-  assert.equal(w.steps.filter((s) => s.startsWith('park.py')).length, 3)
+  const parks = w.steps.filter((s) => s.startsWith('park.py'))
+  assert.equal(parks.length, 1)
+  assert.match(parks[0], /^park\.py Item 3\. · its tests fail once Item 2\. is dropped/)
 })
 
 test('one item whose build made two commits is one item\'s flow, and a title without its period still matches', async () => {

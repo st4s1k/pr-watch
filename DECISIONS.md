@@ -3926,6 +3926,7 @@ shipped is in `CHANGELOG.md`.
   - `bin/refs/refs.py` OLD: a note that the last fetch is old, no wait.
   - `bin/reviewowes.py` AGAIN and `bin/thread/record.py` AGAIN: a dead session or run, not restarted every minute.
   - `bin/reviews/keepgoing.py` IDLE and `bin/reviews/rogue.py` GRACE: a review session's idle time.
+  - `bin/reviews/reviewfacts.py` CLAIM: how long before its run's kept start a review session may claim its PR, on "Where it is"; local records only.
   - `bin/tickets/ticketroot.py` LOOK_AGAIN: the local tickets folder's walk.
   - `bin/tickets/buildwait.py` LATE and `dashboard/threadcard.py` LATE: words for a long wait.
   - `bin/tickets/finish.py` LIMIT, STALE: a session's time to say done; a merge from before the switch.

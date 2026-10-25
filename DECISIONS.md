@@ -4517,3 +4517,7 @@ shipped is in `CHANGELOG.md`.
   My PRs' bands) opens with its content after the chevron's column but no line in it; a fold inside a card keeps its
   line (the fold line decision of 2026-10-24 stands there). Why: the maintainer, "I think chevrons in other repos view
   don't need lines", then "Every band".
+- **A question leaves Questions for others once its session read the answer (2026-10-25).** One answered but not yet
+  read stays; questions.json keeps it whole, so the ticket's chat still shows it. And New ticket on a phone stays the
+  full-height sheet with its × as built. Why: the maintainer picked "Once the session read the answer" and "Yes" on
+  dev/mockups/new-ticket-phone/phone-sheet.png.

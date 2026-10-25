@@ -17,6 +17,7 @@ import { Painted } from '../ui/Painted.tsx'
 import { weekPicture } from '../weekchart.ts'
 import { daysOf, goesOn, marksOf, timeRows, type Mark } from '../weekmarks.ts'
 import { aboutHours, turnOf, zigzag } from '../zigzag.ts'
+import { creditBarRow, creditBars, creditRows, creditWordsRow, type CreditIn } from './Credit.tsx'
 import { dayRows } from './DayChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -100,21 +101,24 @@ function barWait(u: Usage, width: number) {
   return [<Line key="u-bar-wait" width={width} segs={segs} />]
 }
 
-// The rows under the Week line; the day's with the gate's room at now (dayroom.ts)
-export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null) {
+// The rows under the Week line; the day's with the gate's room at now (dayroom.ts); `credit`: the API credit's bars and
+// words under the week, its words under the day, its bar row under the one-row bar (Credit.tsx)
+export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null, credit?: CreditIn) {
   const { el, palette } = drawing()
   if (!charted(u) || pick === 'bar') {
     const said = [...barWait(u, width), ...barWords(u, width)]           // a blank row between the bar and its words (the
     return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />,   // maintainer: "too crammed here,
-      ...(said.length ? [<Gap key="u-gap-bar" />, ...said] : [])]                                   // need some space between the line and text")
+      ...(said.length ? [<Gap key="u-gap-bar" />, ...said] : []), ...creditBarRow(u, credit, width)]   // need some space between the line and text")
   }
   const day = pick === 'day' ? dayOf(u.series, u, room) : null
-  if (day) return dayRows(u, day, width)
+  if (day) return [...dayRows(u, day, width), ...creditWordsRow(u, credit, width)]
   const days = daysOf(u.series)
   return [
     ...timeLines(u, width),
     <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS, pressing())} columns={width} rows={CHART_ROWS}
       alt={'The week: ' + u.week + ' % used'} />,
+    ...creditBars(u, credit, width),
     <Line key="u-days" width={width} segs={[{ t: days ? dayRow(days.names, width, days.at) : dayRow(u.series.days, width), c: 'inactive' }]} />,
+    ...creditRows(u, credit, width),
   ]
 }

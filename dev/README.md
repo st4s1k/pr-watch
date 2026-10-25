@@ -218,7 +218,7 @@ Layout:
   that wait a thin green line from the dot to where builds go on, a green ring there, its time on top in green; in the Day view too in
   place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Bar draws the one-row bar, its
   marks whole cells, with the chart's news in words under it ("runs out Fri 20:30 · catches up Fri 13:30 · builds run
-  about 6 h, wait about 8 h", as under the bar in every other terminal), and whose Day draws
+  about 6 h, wait about 8 h", as under the bar in every other terminal; the API credit's $ bars and CREDIT row: "The API credit" below), and whose Day draws
   today every 15 minutes, from the reset's hour, with the zig-zag dotted and the resume line in green, and under it when
   builds pause at this week's usual pace, or while they wait till when ("Builds wait now, till about Thu 07:50 (in about
   18 h).") (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
@@ -566,6 +566,13 @@ the switch went on, all runners together, and nothing else: no balance, no "of $
 on the pages the links open: "Billing ↗" the Console's billing page (`platform.claude.com/settings/billing`), "Usage ↗"
 claude.ai's usage page (`claude.ai/settings/usage`; a cloud session reports no cost back). When the fallback takes the file
 off, the line says "used up at 14:02: back on the subscription · Billing ↗".
+
+The record also keeps each keyed session's time and cost for 8 days (`sessions`; older ones go). The Usage card draws them
+(the maintainer, 2026-10-24: "gotta visualize cloud or api usage in chart somehow", mockup B): under the week chart a thin
+row of blue bars, one per hour, on the chart's own time axis, then "$ an hour, tallest $2.10" and "API credit  $12.40 this
+week · $40.10 since on · Billing ↗" (`hooks/creditweek.ts`, `creditchart.ts`, `components/Credit.tsx`). On the one-row bar
+a CREDIT row under USAGE: one block a day, Monday to Sunday, then the same words. With the switch off and nothing spent
+this week: no bars, no lines. No cloud bars: a cloud session reports no cost back. % and $ are never on one axis.
 
 ## The tests runner (2026-10-22)
 

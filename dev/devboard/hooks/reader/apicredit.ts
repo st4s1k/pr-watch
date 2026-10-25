@@ -11,5 +11,11 @@ export async function readCredit(io: Io, path: string): Promise<ApiCredit | unde
   if (json === undefined) return undefined
   const o = asRecord(json)
   const at = iso(o.used_up_at)
-  return { spent: num(o.spent, 0), used_up: at ? hm(at) : '' }
+  const list: unknown[] = Array.isArray(o.sessions) ? o.sessions : []
+  const sessions = list.flatMap((e) => {
+    const s = asRecord(e)
+    const when = iso(s.at)
+    return when && typeof s.usd === 'number' && s.usd >= 0 ? [{ at: when.getTime(), usd: s.usd }] : []
+  })
+  return { spent: num(o.spent, 0), used_up: at ? hm(at) : '', sessions }
 }

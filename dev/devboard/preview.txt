@@ -10,6 +10,7 @@ What plain text can't show:
   Stuck rows; grey for an In flight card whose runner restarts; blue for the running stage, the
   item each runner builds now in its list, and the edge of the list a click selected (drawn here with a heavy
   border). Muted and faint grey are the second and third text levels; the gate's number box is grey when it is off.
+- The API credit's $ bars under the week chart are a picture; plain text shows its words only.
 - Tints. The ‖ ✕ ◐ chips are small solid boxes. The commit sits on a grey chip. Waiting's counts sit in tinted
   boxes. The stopped banner has the theme's red tint behind it. The gate's box (" 15 ▲▼ ") is one grey tinted box.
 - The bars' colours. The journeys, the tests job's bar, the week and the 5-hour window are true-colour Raster cells

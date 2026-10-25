@@ -244,8 +244,9 @@ export type NotApplied = { time: string; lane: string; text: string }
 // The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
 export type CloneWait = { why: string; behind: number; since: string }
 
-// state/api-credit.json as read: the dollars spent on the key, when it ran out (HH:MM, or ''); no balance, no limit, no end date
-export type ApiCredit = { spent: number; used_up: string }
+// state/api-credit.json as read: the dollars spent on the key, when it ran out (HH:MM, or ''), each keyed session's time
+// (ms) and cost of the last 8 days (the Usage card's $ bars); no balance, no limit, no end date
+export type ApiCredit = { spent: number; used_up: string; sessions: { at: number; usd: number }[] }
 
 export type BoardData = {
   now: string

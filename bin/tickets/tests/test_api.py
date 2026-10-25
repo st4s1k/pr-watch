@@ -59,9 +59,9 @@ class Routes(unittest.TestCase):
         self.assertEqual((status, got["login"], got["count"], self.jira.calls), (200, True, 0, []), "GET never asks Jira")
         status, got = self.table["POST", api.READ]({}, kit.state_dir)
         self.assertEqual((status, got["count"], got["groups"][0]["rows"][0]["now"]["kind"]), (200, 1, "session"))
-        self.assertEqual(len(self.jira.calls), 4, "the fields, the statuses, your tickets, their subtasks")
+        self.assertEqual(len(self.jira.calls), 5, "the fields, the statuses, who you are, your tickets, their subtasks")
         self.table["POST", api.READ]({}, kit.state_dir)
-        self.assertEqual(len(self.jira.calls), 4, "the tab opened again within 5 min: the kept read")
+        self.assertEqual(len(self.jira.calls), 5, "the tab opened again within 5 min: the kept read")
         self.assertEqual(self.asked, [kit.state_dir] * 3)
 
     def test_groups_answer_one_group_per_key_from_the_kept_read_and_the_started_stories(self):

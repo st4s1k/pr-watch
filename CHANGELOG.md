@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the tickets' read
+
+- **Fixed** Nothing changes for you, only a test. `test_get_answers_from_the_kept_read_and_post_reads_jira_when_due` failed since v1.257.0 because a read now also asks Jira who you are (`/rest/api/3/myself`), for your name in the side column. The test now expects five calls.
+
 ### Fixed a failing test of a row's side facts
 
 - **Fixed** Nothing changes for you, only a test. `test_a_row_carries_its_side_facts` failed since v1.257.0 because it still expected "You" as the assignee of your own row. Since v1.257.0 the side column shows your Jira name, taken from the row's `me`. The test now gives the row a name.

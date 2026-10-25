@@ -1,6 +1,6 @@
 // What each lane's Parked part lists (reader/lanepark.ts): the app lanes' entries under WORK.md's Waiting for the
 // maintainer, each in the lane its item belongs to; the tools' files in dev/queue/parked/tools/ and its old Waiting
-// entries; "parked by you" kept as written; an item already back in a queue left out. Nothing real is read.
+// entries; every other lane's cut items in dev/queue/parked/<lane>/; "parked by you" kept as written; an item already back in a queue left out. Nothing real is read.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
@@ -56,4 +56,17 @@ test('an app item whose title is in a queue again (an Unpark half applied) is le
   const { io, f } = world()
   const rows = await lanePark(io, f, app, [], ['A bug item.'])
   expect(rows.bugs).toEqual([])
+})
+
+test("a cut item's file in parked/bugs lands in Bugs, one in parked/tests in the tests' lane, one in parked/app in Features, each with its why and file", async () => {
+  const cut = (title: string) => `**${title}** *(S · bug)* Words.\nParked: 2026-10-24 09:12 · cut: not now\n`
+  const files = { [TOOLS + '/queue/parked/bugs/a.item']: cut('A cut bug.'), [TOOLS + '/queue/parked/tests/b.item']: cut('A cut test.'),
+    [TOOLS + '/queue/parked/app/c.item']: cut('A cut feature.') }
+  const { io, f } = world(files)
+  const rows = await lanePark(io, f, [], [], ['A cut feature.'])
+  expect(rows.bugs).toEqual([{ title: 'A cut bug', day: '10-24 09:12', why: 'cut: not now', file: TOOLS + '/queue/parked/bugs/a.item' }])
+  expect(rows.testfix).toEqual([{ title: 'A cut test', day: '10-24 09:12', why: 'cut: not now', file: TOOLS + '/queue/parked/tests/b.item' }])
+  expect(rows.queue).toEqual([])                    // its title is queued again: a half-done Unpark
+  const again = await lanePark(io, f, [], [], [])
+  expect(again.queue!.map((r) => r.title)).toEqual(['A cut feature'])
 })

@@ -50,7 +50,7 @@ function foldRules(t: string, scope: Scope): string {
       'tools "<part title start>" "folded into <the merged title>".'
     : `To fold: write ${t}/inbox/remove-<name>.txt for each part still in the Queue (Bugs: ${t}/inbox/bugs/remove-<name>.txt; ` +
       'its first line the exact bold title without its final period, its second line "Why: folded into <the merged ' +
-      'title>", for the archive; a part still pending in the inbox: delete its ' +
+      'title>", for its Parked line; a part still pending in the inbox: delete its ' +
       `file instead), then put the merged item in a file and run ${t}/run-queue.sh queue-add <name> <file> --force.`
   const ask = scope === 'tools' ? 'tools' : '<queue|bugs|waiting>'
   return 'Then carry out these rules yourself. ' +

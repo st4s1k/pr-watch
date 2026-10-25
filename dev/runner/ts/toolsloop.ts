@@ -32,6 +32,8 @@ export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & C
   oldInbox(): { name: string; title: string }[]     // the *.item files left in inbox/tools/ (the old tools inbox), by name
   takeOld(name: string): string                     // one of them through queue-add --lane tools, then to inbox/tools/done/:
                                                     // '' when queued, else the why it was refused (done/<name>.failed)
+  unarchive(): string                               // queue-unarchive: the old archive sorted (cut items parked, the rest
+                                                    // removed), its counts one per line; 'already sorted' when it is gone
   migrate(): boolean                                // queue-migrate tools: the items moved out of work.md and the
                                                     // inbox (true: work.md's Queue is still there to take out), false
                                                     // when it was all moved already
@@ -74,10 +76,13 @@ export const planPrompt = (prompt: string, wt: string, branch: string, head: str
   'Write the plan to ' +
   `${file}.${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''} Your item: ${item}${text}`
 
-// The queue moves out of work.md once (the first start after the switch): its items are files now, and work.md's
-// Queue goes, pushed to main alone. Main moved under the push: made again on it
+// The old archive is sorted into Parked at a start (a no-op once it is gone). The queue moves out of work.md once (the
+// first start after the switch): its items are files now, and work.md's Queue goes, pushed to main alone. Main moved
+// under the push: made again on it
 export function migrateTools(w: ToolsWorld) {
   w.fetch()
+  const sorted = w.unarchive()                      // once: the archive is gone after it (the maintainer, 2026-10-24)
+  if (!/^already sorted/.test(sorted)) w.say(sorted.split('\n')[0]!)
   if (!w.migrate()) return
   w.say("the tools' queue moved from work.md to dev/queue/tools/")
   for (let tries = 0; tries < 3; tries++) {

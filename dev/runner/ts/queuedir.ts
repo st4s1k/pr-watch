@@ -40,3 +40,12 @@ export const parkedText = (text: string, why: string, now: Date) =>
 
 // A parked item's text as it was queued: the Parked line off
 export const unparkedText = (text: string) => text.replace(PARKED, '')
+
+// A why that says the item lives on in another one (a merge, a fold, a remove+add in one commit, the move-outs
+// re-planned) or that it was brought back: the file leaves the queue outright, git on `queue` keeps its text
+const REPLACED = /queued in the same commit|merged in the|merged into|folded into|move-out items dropped|re-planned|^unparked\b/i
+
+export const isReplaced = (why: string) => REPLACED.test(why)
+
+// The why of a cut item as its Parked line carries it: "cut: <why>"
+export const cutWhy = (why: string) => (why.startsWith('cut: ') ? why : 'cut: ' + why)

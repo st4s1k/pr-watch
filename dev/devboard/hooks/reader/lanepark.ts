@@ -2,8 +2,9 @@
 // queue somehow)"). The app lanes' parks are entries under WORK.md's "Waiting for the maintainer" (runner/ts/parkitem.ts:
 // "Parked by the queue runner on <time>: <why>; its build is … Its text: `dev/parked/<name>.item`"); each lands in its
 // lane: the tests' by the inbox its entry says, a bug by its file's tag, else Features. An entry by hand has no such
-// words: Features, its question as why, no file, so no Unpark. The tools' parks are files in dev/queue/parked/tools/
-// ("Parked: <time> · <why>" last, runner/ts/queuedir.mjs), then its old entries in work.md. Newest first. Pure but for the
+// words: Features, its question as why, no file, so no Unpark. Every lane's parks and cuts are files in
+// dev/queue/parked/<lane>/ ("Parked: <time> · <why>" last, "cut: <why>" for a cut item, runner/ts/queuedir.mjs); the
+// tools' old entries in work.md follow its files. Newest first. Pure but for the
 // reads.
 import type { Parked } from '../model.ts'
 import { mdhm, iso } from './clock.ts'
@@ -43,10 +44,13 @@ export function folderRow(file: string, text: string): ParkedRow | null {
   return m && at && title ? { title: plain(title), day: mdhm(at), why: m[2]!.trim(), file } : null
 }
 
+// A lane's folder under dev/queue/parked/
+const FOLDERS: Record<ParkLane, string> = { queue: 'app', bugs: 'bugs', testfix: 'tests', tools: 'tools' }
+
 const newest = (rows: ParkedRow[]) => [...rows].sort((a, b) => Number(a.day < b.day) - Number(a.day > b.day))
 
 // Each lane's parked rows: <app> the entries under WORK.md's Waiting, <tools> work.md's, <queued> the titles in the three
-// app queues (an entry whose item is queued again is a half-done Unpark: left out)
+// app queues (a row whose item is queued again is a half-done Unpark: left out); each lane's folder of files too
 export async function lanePark(io: Io, f: Files, app: Parked[], tools: Parked[], queued: string[]): Promise<ParkRows> {
   const back = new Set(queued.map(plain))
   const rows: Record<ParkLane, ParkedRow[]> = { queue: [], bugs: [], testfix: [], tools: [] }
@@ -58,11 +62,13 @@ export async function lanePark(io: Io, f: Files, app: Parked[], tools: Parked[],
     const itemText = file ? (await io.read(file)) ?? '' : ''
     rows[appLane(p.text ?? '', itemText)].push(row ? { ...row, ...(file ? { file } : {}) } : { title: plain(p.title), day: '', why: p.question })
   }
-  const folder = f.queue + '/parked/tools'
-  const files = (await io.list(folder)).map((e) => e.name).filter((n) => n.endsWith('.item') && !n.startsWith('.'))
-  for (const name of files) {
-    const row = folderRow(folder + '/' + name, (await io.read(folder + '/' + name)) ?? '')
-    if (row) rows.tools.push(row)
+  for (const lane of Object.keys(FOLDERS) as ParkLane[]) {
+    const folder = f.queue + '/parked/' + FOLDERS[lane]
+    const files = (await io.list(folder)).map((e) => e.name).filter((n) => n.endsWith('.item') && !n.startsWith('.'))
+    for (const name of files) {
+      const row = folderRow(folder + '/' + name, (await io.read(folder + '/' + name)) ?? '')
+      if (row && !(lane !== 'tools' && back.has(row.title))) rows[lane].push(row)
+    }
   }
   rows.tools = newest(rows.tools)
   rows.tools.push(...tools.map((p) => entryRow(p) ?? { title: plain(p.title), day: '', why: p.question }))

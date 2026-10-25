@@ -114,6 +114,7 @@ export function toolsKit() {
       step(`take old ${name}`)
       return w.old.splice(w.old.findIndex((x) => x.name === name), 1)[0].why ?? ''
     },
+    unarchive: () => (step('unarchive'), w.sorted ?? 'already sorted'),
     migrate: () => (step('migrate'), w.moves > 0),
     turn: (item) => w.turned.push(item),
     itemPath: () => w.itemFile,

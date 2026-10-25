@@ -1357,3 +1357,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   its item check ran a name that does not exist and parked the fix. The name now keeps the plugin's tests folder
   (reviews.tests.test_api...). A test covers it. The parked reviews item and the queued plugin items still need their
   names changed by hand. Board 1.64.1, reloads by itself.
+- **Each release is scanned by SonarQube right after it ships; a new reliability or security issue becomes a bug item,
+  maintainability is only counted.** *(M · behaviour)* 3724984: After each tests job run, passed or failed, origin/main
+  is scanned once (sonar-rescan.sh --quiet; the same main is never scanned twice, and a waiting ticket session skips
+  it). The first scan only sets the baseline in state/sonar-seen.json; later each new reliability or security issue
+  becomes one bug item (the tools queue for files in dev/, else the bugs), its key kept for good. Docker or the server
+  down is one queue.log line, never a stop. The Tests heading on the dev board says "SonarQube: 3 new queued, 412
+  maintainability" or "skipped, Docker down" (board 1.65.0, reloads by itself); dev/setup.sh sonar links the CLI and
+  prints what is left by hand; README has the SonarQube section. Live at the tests job's next start on the new files.

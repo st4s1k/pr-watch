@@ -1436,3 +1436,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   API master switch. A lane without a pick reads as the API credit (cloud true from before reads as cloud). The board
   reloads by itself; the runners pick it up at their restart. README and specs follow; board plugin 1.67.0. Sonar:
   skipped, SonarQube not running
+- **SETTINGS reads the same when the pane is narrow: each runner keeps its box with its name in the border, plan and
+  build labels on the left, model and effort on two lines, lines wrap inside the box, never cut.** *(S · behaviour)*
+  749e93a: Narrow, each runner keeps its box as wide as the card: name in the border, plan and build in yellow on the
+  left, model and effort on two lines in one column, the dotted rule, source and workflows. The held note goes on its
+  own line under the radio. The wide look is the same. Live when the board reloads (v1.67.1). Sonar: skipped, SonarQube
+  not running

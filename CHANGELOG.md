@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the Draft to Waits for GitHub arrow in the ticket states picture
+- **Fixed** The ticket states picture now draws the move from Draft to Waits for GitHub above the other PR states. It no longer runs through In review and Fixing.
+- **Fixed** Two tests of the states page failed since v1.259.4: `test_every_state_has_its_place_and_nothing_crosses_a_box` and `test_the_committed_page_and_picture_are_the_ones_the_tables_draw`. The PR part's own picture now starts a little higher to fit the arrow's words.
+
 ### Fixed a failing test of the Auto-push name in a PR's map
 - **Fixed** Nothing changes for you, only a test. `test_a_running_state_is_running_and_the_pushing_switch_names_auto_push` failed since v1.259.4. A staged PR now goes straight to In review, so Pushing is no longer on its way to Merged. The test now looks at Pushing from a PR in Reworking.
 

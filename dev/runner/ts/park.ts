@@ -24,6 +24,8 @@ export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 
   parkItem(subject: string, why: string, build: string, anyway: boolean): { name: string; slug: string } | null
   markParked(slug: string, sha: string): void       // refs/parked/<slug>
   commitParked(name: string): boolean               // WORK.md committed in the park folder and pushed to main
+  mainHead?(): string
+  queueParked?(names: string[], why: string, build: string): { name: string; slug: string } | null
 }
 
 // <sha> (or '-': no build) parked with <why>. Its item: the one <title> names (the title its build started with, as
@@ -45,6 +47,19 @@ function parkHeld(w: ParkWorld, sha: string, why: string, title: string): boolea
   w.fetch()
   const built = sha !== '-'
   const names = [title, built ? w.subject(sha) : ''].filter(Boolean)   // none: it would name the first item
+  const first = names[0] ?? ''
+  const none = `  park: no queue item matches "${first.slice(0, 70)}"`
+  if (w.queueParked) {
+    const parked = names.length ? w.queueParked(names, why, short(sha)) : null
+    if (!parked) {
+      w.say(none)
+      return false
+    }
+    if (built) w.markParked(parked.slug, sha)
+    w.shipped(w.mainHead?.() ?? w.head(w.park))
+    w.say(`  parked "${parked.name}": ${why} (dev/queue/parked; the queue goes on)`)
+    return true
+  }
   if (!w.parkTree()) {
     w.say('  park: no worktree')
     return false
@@ -55,8 +70,6 @@ function parkHeld(w: ParkWorld, sha: string, why: string, title: string): boolea
   }
   let item: ReturnType<ParkWorld['parkItem']> = null
   for (const name of names) item ??= w.parkItem(name, why, short(sha), false)
-  const first = names[0] ?? ''
-  const none = `  park: no queue item matches "${first.slice(0, 70)}"`
   if (!item && built && title) {
     item = w.parkItem(first, why, short(sha), true)
     if (item) w.say(`${none}: parked under that title, nothing leaves the queue`)

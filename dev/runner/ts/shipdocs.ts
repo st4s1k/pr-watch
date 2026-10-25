@@ -34,6 +34,7 @@ export type ShipDocsWorld = {
   pictures(): string[]                              // its side-by-side pictures: new or changed tests/looks/*.png, real PNGs
   shows(picture: string): Shown[]                   // the real words a picture shows (realwords.check), Failed when unread
   writing(check: string, section: string): Ran      // the writing-std check run on the section file
+  inQueue?(title: string): boolean
 }
 
 const TAGGED = /^[-*] \*\*(Added|Changed|Fixed)\*\* /
@@ -82,6 +83,7 @@ export function shipDocs(w: ShipDocsWorld, wt: string, args: string[]): string {
   const workPath = `${wt}/WORK.md`                                                          // from a mockup; real names
   let work = opts.has('--remove') || opts.has('--in-progress') ? w.read(workPath) : null
   let tests: string | null = null
+  let removedWork = false
   const testsPath = `${wt}/dev/tests-work.md`       // the tests runner's queue: its items are not in WORK.md
   const title = opts.get('--remove')
   if (title !== undefined) {
@@ -89,12 +91,16 @@ export function shipDocs(w: ShipDocsWorld, wt: string, args: string[]): string {
       tests = w.read(testsPath)                      // the tests runner's own file first: a copy left in the Bugs goes by removal
     }
     try {
-      if (tests === null) work = remove(work!, [title], true)
-      else tests = remove(tests, [title], true)
+      if (tests === null) {
+        work = remove(work!, [title], true)
+        removedWork = true
+      } else tests = remove(tests, [title], true)
     } catch (e) {                                    // no item, or more than one, has that title
       if (!(e instanceof NotApplied)) throw e
-      refused.push(`ship-docs --remove: ${e.message} (in WORK.md's Bugs, Queue and Waiting, or dev/tests-work.md's Queue); ` +
-        'nothing was written')
+      if (!w.inQueue?.(title)) {
+        refused.push(`ship-docs --remove: ${e.message} (in WORK.md's Bugs, Queue and Waiting, or dev/tests-work.md's Queue); ` +
+          'nothing was written')
+      }
     }
   }
   const sectionFile = opts.get('--changelog')
@@ -116,7 +122,7 @@ export function shipDocs(w: ShipDocsWorld, wt: string, args: string[]): string {
     w.write(path, text)
   }
   if (tests !== null) w.write(testsPath, tests)
-  if (work !== null) {
+  if (work !== null && (removedWork || opts.has('--in-progress'))) {
     const next = opts.get('--in-progress')
     if (next !== undefined) work = setNext(work, w.folder, next)
     w.write(workPath, work)

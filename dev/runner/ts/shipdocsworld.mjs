@@ -11,6 +11,7 @@ import { check } from '../../pictures/realwords.ts'
 import { run as swift } from '../../pictures/swifttool.mjs'
 import { added, changed } from './builddiff.mjs'
 import { isLook } from './lookcheck.ts'
+import { find as findInQueue } from './queuedir.mjs'
 
 const TOOLS = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')   // the tools root: <clone>/dev
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -47,6 +48,7 @@ export function shipDocsWorld(wt) {
     added: (paths) => added(wt, ...paths),
     pictures: () => [...changed(wt)].filter((name) => isLook(name) && isPng(join(wt, name))).sort((a, b) => Number(a > b) - Number(a < b)),
     shows: (name) => check(swift, join(wt, name), pairs ??= neutralPairs()),
+    inQueue: (title) => ['app', 'bugs', 'tests'].some((l) => Boolean(findInQueue(l, title))),
     writing: (path, section) => {
       const ran = spawnSync('/usr/bin/python3', [path, section], { encoding: 'utf8' })
       const status = ran.status ?? (ran.signal ? -constants.signals[ran.signal] : 1)

@@ -164,7 +164,8 @@ test("a title in the tests runner's queue leaves there first; WORK.md's copy sta
   let w = world({ files: { [`${WT}/dev/tests-work.md`]: tests('The first bug.') } })
   assert.equal(ship(w, '--remove', 'The first bug.'), '')
   assert.doesNotMatch(w.written[`${WT}/dev/tests-work.md`], /The first bug/)
-  assert.equal(w.written[`${WT}/WORK.md`], WORK)
+  assert.equal(w.written[`${WT}/WORK.md`], undefined)
+  assert.equal(w.read(`${WT}/WORK.md`), WORK)
   w = world({ files: { [`${WT}/dev/tests-work.md`]: tests('tests.a.A.test_x fails on v1.') } })
   assert.equal(ship(w, '--remove', 'tests.a.A.test_x fails on v1.'), '')
   assert.match(w.written[`${WT}/dev/tests-work.md`], /## Queue \(in order\)/)
@@ -235,3 +236,13 @@ test("a picture that shows a real word is refused, naming it and its half; one t
     'cannot be ruled out: readwords: Vision is not there')
   assert.equal(ship(world({ pictures }), '--remove', 'A feature.'), '')
 })
+
+test('a title in dev/queue/<lane>/ (inQueue) is accepted by --remove without changing WORK.md', () => {
+  const w = world({ files: { '/s/section.md': section(3) } })
+  w.inQueue = (title) => title === 'Folder item.'
+  const said = ship(w, '--changelog', '/s/section.md', '--remove', 'Folder item.')
+  assert.equal(said, '')
+  assert.ok(w.written[`${WT}/CHANGELOG.md`])
+  assert.equal(w.written[`${WT}/WORK.md`], undefined)
+})
+

@@ -148,8 +148,8 @@ class View(unittest.TestCase):
         on = {"A-1": {"pr": {"repo": "api", "number": 194}}}
         found = view.view(kept(done("A-1", S42), row("A-2", S42), done("A-3", S42)), True, on, NOW, mine)
         lines = {one["key"]: one for g in found["groups"] for one in g["rows"]}
-        self.assertEqual((lines["A-1"]["button"], lines["A-1"]["card"], lines["A-1"]["now"]["text"]),
-                         (None, None, "PR #194 · on My PRs"), "its work is over: your PR on it, nothing to press")
+        self.assertEqual((lines["A-1"]["button"], lines["A-1"]["card"], lines["A-1"]["now"]), (None, None, None),
+                         "its work is over: no line, nothing to press, even with your PR on it")
         self.assertEqual((lines["A-3"]["button"], lines["A-3"]["card"], lines["A-3"]["now"]), (None, None, None))
         self.assertEqual(lines["A-2"]["button"]["label"], "Start")
 

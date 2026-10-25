@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of a Done row on My tickets
+- **Fixed** Nothing changes for you, only a test. `test_no_start_and_no_session_of_pr_watch_s_on_a_done_row` failed since
+  v1.255.11 because it still expected a session line on a Done row. It now expects no line, as the release intended.
+
 ### Fixed a failing test of files that name no team's ticket
 - **Fixed** Nothing changes for you, only a comment. `test_shipped_files_name_no_repo_language_build_tool_or_team_key`
   failed since v1.255.7 because a comment in `bin/devsession/stale.py` named a team's ticket key. It now names `ABC-1`.

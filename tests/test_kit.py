@@ -210,7 +210,9 @@ class TheAppsHost(unittest.TestCase):
         self.assertIn("tickets", [feature.__name__.split(".")[0] for feature in prwatch.FEATURES], "My tickets reads at a check")
 
     def test_save_on_this_host_tells_the_reviews(self):
-        self.assertEqual([len(prwatch.HOST.hooked(point)) for point in ("save.compare", "save.done")], [1, 1],
+        theirs = [[hook for hook in prwatch.HOST.hooked(point) if hook.__module__.split(".")[0] == "reviews"]
+                  for point in ("save.compare", "save.done")]       # other features hook save.done too
+        self.assertEqual([len(hooks) for hooks in theirs], [1, 1],
                          "the reviews compare their kinds as sessions read them, and drop what a switch off stops")
         self.assertIs(prwatch.HOST.hooked("save.compare")[0], reviews.models_as_read)
 

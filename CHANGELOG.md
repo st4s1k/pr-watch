@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of what the reviews hook on a save
+
+- **Fixed** Nothing changes for you, only a test. `test_save_on_this_host_tells_the_reviews` failed since v1.256.5 because it counted every feature's hook on `save.done`, and My tickets and the usage gate hook it too. It now counts only the reviews' hooks.
+
 ### Fixed a failing test of the compiled modules in a sandbox
 
 - **Fixed** Nothing changes for you, only a test. `test_a_sandbox_process_reads_the_run_s_compiled_modules_and_compiles_none` failed since v1.256.5 because `tests/bytecode.py` left the scripts in `skills/` out of the run's compiled modules, and four of them compiled again. It now compiles `skills/` too.

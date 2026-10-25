@@ -211,8 +211,8 @@ const TOUR = (() => {
       {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
         example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => openedIn("author", {reason: "Author must update the branch"})}},
-      {at: "#prs .card .smrev", title: "Review stages.", text: "Stages shows where this review stands, who moves it, and what comes next.",
-        example: {say: "no opened card has a review map.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
+      {at: "#prs .smrev", title: "Review stages.", text: "Stages shows where this review stands, who moves it, and what comes next.",
+        example: {say: "no teammate's PR has a review map.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => openedIn("author", {reason: "Author must update the branch"})}},
       // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
       {at: ["#prs .card .bgline.gone", "#prs .card .cardbar .approve.again"], title: "Approve again.",

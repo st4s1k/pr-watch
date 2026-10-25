@@ -18,16 +18,18 @@ from settings import api as settings  # noqa: E402
 SWITCH = re.compile(r'<label class=(?:"|\$\{")switch\b')   # a switch's label, as the markup writes it
 CIRCLE = re.compile(r'\bCircle\}|switchHelp\.(?:circle|attrs)\(')   # the component, its markup for a string-built
 # part, or the words on the switch's name (My PRs' flow)
-SETTINGS = ('data-key="${key}"', 'id="phoneOn"', 'data-r="auto_review"')   # Settings' own:
-# a help line under each, no circle
+SETTINGS = ('data-key="${key}"', 'id="phoneOn"', 'data-r="auto_review"', 'id="motionOn"', 'data-key="usage.resume"')
+# Settings' own (Reduce animations and Usage's resume among them): a help line under each, no circle
+SETUP_ONLY = set(pages.SETUP_UI_JS) - set(pages.UI_JS) - set(pages.ALL_LATER)   # the setup page's own parts
 NAME_BEFORE = 200                                       # chars: a switch with no name of its own has it just before
 
 
 def markup():
-    """{path: source} of every part of the dashboard and the panel that may draw a switch."""
+    """{path: source} of every part of the dashboard and the panel (not the setup page's own) that may draw a switch."""
     paths = ["dashboard/index.html"] + sorted(os.path.relpath(os.path.join(root, name), REPO)
                                               for root, _, names in os.walk(os.path.join(REPO, "dashboard", "ui"))
-                                              for name in names if name.endswith(".js"))
+                                              for name in names if name.endswith(".js")
+                                              and os.path.relpath(os.path.join(root, name), "dashboard") not in SETUP_ONLY)
     return {path: open(os.path.join(REPO, path), encoding="utf-8").read() for path in paths}
 
 

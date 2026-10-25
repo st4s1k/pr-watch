@@ -43,11 +43,11 @@ const ticketCard = (() => {
     disabled=${busy} onClick=${() => onChoose(d, n)}>${label}</button>`)}</div>`}</div>`;
 
   // the Fully automatic switch, slim as a flow's (the card's own press, bin/tickets/autoswitch.py), and a "?" (switchHelp)
-  // saying what it does and what off means; Flow is it under its heading
+  // on its words saying what it does and what off means; Flow is it under its heading
   const autoSwitch = (prs, busy, onAct) => html`<div class="tk-auto"><label class="switch small wordsfirst"><input
     type="checkbox" checked=${prs.full} disabled=${busy} aria-label="Fully automatic"
-    onChange=${e => onAct("auto", {on: e.currentTarget.checked})}/><span class="track"></span><span>Fully automatic</span></label>
-    <${switchHelp.Circle} id="ticket_card_full"/></div>`;
+    onChange=${e => onAct("auto", {on: e.currentTarget.checked})}/><span class="track"></span><span>Fully automatic<${switchHelp.Circle}
+    id="ticket_card_full"/></span></label></div>`;
   const flow = (prs, busy, onAct) => named("Flow", autoSwitch(prs, busy, onAct));
   // c: the row's card, none for a ticket PR Watch has no session on; r: its row (key, url, button, subtasks, onPrs); busy: a press waits; local: the page runs on the Mac;
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);

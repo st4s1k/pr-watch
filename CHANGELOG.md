@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of answering a ticket's question
+
+- **Fixed** Nothing changes for you, only a test. `tickets.tests.test_answer` failed since v1.243.1 because it
+  expected the row's old words. The row now says "approve your answer in its session." and "it has your answer and
+  goes on.", and the step moved into its hover. The test now expects these.
+
 ### Fixed the failing test of the page's weight
 - **Fixed** The page now loads about 140 KB less. It serves each script without its comment lines, as it already does for styles.
 - **Fixed** `test_the_dashboard_loads_no_more_code_than_before` failed since v1.242.3: about 70 small changes had each added a little. Its limit is now `1107396` bytes.

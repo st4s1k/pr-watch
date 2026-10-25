@@ -1472,3 +1472,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   the sha after its READY. A real commit stays. A made-up sha whose start is the folder's HEAD becomes HEAD, said in
   queue.log. Any other is a FAILED answer, so the runner builds again instead of parking items that have commits. Live
   at the runners' restart. Sonar: skipped, SonarQube not running
+- **A tests runner batch runs each item's tests under the name that imports, and its park note names no home folder.**
+  *(S · bug)* 21a7d3e: A test that does not import under its old name (plugin.test_x) is retried as plugin.tests.test_x;
+  one that still does not import counts as not run, not as still failing. The park note names its log with ~ instead of
+  the home folder. Live at the runners' restart. Sonar: skipped, SonarQube not running

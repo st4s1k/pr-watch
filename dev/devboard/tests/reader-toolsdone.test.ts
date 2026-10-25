@@ -86,3 +86,13 @@ test('an item merged that waits for the runners\' restart is not done yet: it sh
   expect(await doneWith('live')).toEqual([['5f87349', 'abc1234', 'fe251d2'], '5f87349'])
   expect(await doneWith('done')).toEqual([['fabd493', '5f87349', 'abc1234', 'fe251d2'], 'fabd493'])
 })
+
+test("the queue branch's done: commits show too, each sha once, none from before the press", async () => {
+  const q = [at(12, 19, 23) + '\tdone: A title (c0ffee1)', at(12, 15, 30) + '\tdone: Twice (fabd493)',
+    at(12, 10, 0) + '\tdone: Early (aaaaaaa)'].join('\n')
+  const runs = (argv: string[]) => (isLog(argv) ? (argv.includes('--branches=queue') ? q : LOG) : undefined)
+  const io = fakeIo({ now: new Date(2026, 9, 12, 20, 0), runs, files: seenAt('2026-10-12T14:30:00') })
+  const read = await toolsDone(io, filesOf(io))
+  expect(read.done.map((x) => [x.time, x.title, x.sha])).toEqual([['19:23', 'A title', 'c0ffee1'],
+    ['15:30', "The queues' pause line says when builds go on", 'fabd493'], ['14:48', 'A runner that waits says what for, in queue.log and on its In flight card', '5f87349']])
+})

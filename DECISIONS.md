@@ -4497,3 +4497,8 @@ shipped is in `CHANGELOG.md`.
   per runner, off. Why: the maintainer, "should we move api credit into each runner, or move cloud out of each runner
   to common settings?", picked "API credit into each runner", then "Queue as drawn" on
   dev/mockups/settings-api-credit/after-80.txt.
+  Then (2026-10-25) each runner picks one source, subscription, API credit or cloud, as a radio group (the cloud
+  switch per runner goes into it), and the foot holds a master switch for API credit and one for cloud: off means no
+  runner uses that source, each keeps its pick (shown dim) and runs on the subscription meanwhile. Why: the maintainer,
+  "both global and granular control over usage sources", picked "Global is a master gate" and "Separate switches",
+  "make sure it works like a radio button", then "lgtm" on dev/mockups/settings-api-credit/settings-api-credit.png.

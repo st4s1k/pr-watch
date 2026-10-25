@@ -32,7 +32,8 @@ if (step === 'fixparse') {
     git(fix, 'add', path)
   }
   spawnSync('git', ['-C', fix, 'rebase', '--continue'], { env: { ...env, GIT_EDITOR: 'true' } })
-  result = 'READY ' + git(fix, 'rev-parse', 'HEAD') + ' rebase'
+  const head = git(fix, 'rev-parse', 'HEAD')
+  result = 'READY ' + head.slice(0, 19) + head.slice(20) + ' rebase'
 }
 `
 
@@ -117,6 +118,7 @@ test('a clash is settled by one session, even when Stop now came after the push 
   const [call] = h.calls()
   assert.ok(afterCharter(call.argv[1]).startsWith(`A rebase stopped with conflicts in ../pr-watch-work/fix: the queue item ${sha}`))
   assert.match(h.log(), new RegExp(SAID + `  ${sha.slice(0, 7)} clashes with main \\(app\\.py\\): a short session settles it\n`))
+  assert.match(h.log(), /  rebase session: the READY sha [0-9a-f]{39} is not a commit, its folder's HEAD [0-9a-f]{40} starts the same: used\n/)
 })
 
 test('park by hand with no build; push by hand', async (it) => {

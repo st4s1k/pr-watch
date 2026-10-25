@@ -14,7 +14,7 @@
 #         may run the queue now and the two take no turns yet.
 # agent   the LaunchAgent local.pr-watch-runner: at login `run-queue.sh boot`, which starts the runners unless you
 #         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
-# board   the dev board: node 22.18 or newer, TypeScript's tsc, and the link ~/.claude/skills/devboard to dev/devboard
+# board   the dev board: node 22.18 or newer, TypeScript's tsc, and the links .claude/skills/devboard to dev/devboard and one for each skill folder of dev/skills/
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
 #         session size reminder, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
@@ -121,6 +121,20 @@ EOF
   else say "written to $PLIST, not loaded"; need "launchctl bootstrap gui/$(id -u) $PLIST"; fi
 }
 
+# $REPO/.claude/skills/<name> a link to <target>; a link already right is said so, a real folder is left as it is
+# (moved into dev/skills/ first when it has no folder of that name there)
+link_skill() {
+  local name=$1 target=$2 what=$3 link="$REPO/.claude/skills/$1"
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then say "$what: $link -> $target"; return; fi
+  if [ -e "$link" ] && [ ! -L "$link" ]; then
+    if [ "$what" = skill ] && [ ! -e "$target" ]; then mv "$link" "$target" && say "$what: $link moved into $target"
+    else say "$what: $link is a folder of its own: left as it is"; return; fi
+  fi
+  mkdir -p "$(dirname "$link")"
+  [ -L "$link" ] && say "$what: $link pointed at $(readlink "$link")"
+  ln -sfn "$target" "$link" && say "$what: $link -> $target (a new Claude Code session in the clone loads it)"
+}
+
 board() {
   echo "Dev board"
   . "$T/runner/ts.sh"
@@ -128,15 +142,14 @@ board() {
   if command -v tsc >/dev/null; then say "tsc: $(tsc --version)"; else say "tsc: none (the board's type check needs it)"; need "npm install -g typescript"; fi
   # In the clone's own .claude, not in ~/.claude: Claude Code loads it, and says "devboard: reloaded", only in sessions
   # there, never in a fix or ticket session in a service repo (the maintainer's rule: the board is the dev pipeline's)
-  local link="$REPO/.claude/skills/devboard" old="$HOME/.claude/skills/devboard"
+  local old="$HOME/.claude/skills/devboard" d
   if [ -L "$old" ] && [ "$(readlink "$old")" = "$T/devboard" ]; then rm -f "$old"; say "plugin: $old removed (it loaded in every session)"; fi
-  if [ -L "$link" ] && [ "$(readlink "$link")" = "$T/devboard" ]; then say "plugin: $link -> $T/devboard"
-  elif [ -e "$link" ] && [ ! -L "$link" ]; then say "plugin: $link is a folder of its own: left as it is"
-  else
-    mkdir -p "$(dirname "$link")"
-    [ -L "$link" ] && say "plugin: $link pointed at $(readlink "$link")"
-    ln -sfn "$T/devboard" "$link" && say "plugin: $link -> $T/devboard (a new Claude Code session in the clone loads it)"
-  fi
+  link_skill devboard "$T/devboard" plugin
+  # the clone's own skills (ux-check, progress) live in dev/skills/, in git (the maintainer, 2026-10-23: "you're the boss")
+  # (a real folder of ux-check or progress in the clone moves there first, when dev/skills has none of its name)
+  local names="ux-check progress"
+  for d in "$T"/skills/*/; do [ -d "$d" ] && case " $names " in *" $(basename "$d") "*) ;; *) names="$names $(basename "$d")";; esac; done
+  for d in $names; do { [ -d "$T/skills/$d" ] || [ -d "$REPO/.claude/skills/$d" ]; } && link_skill "$d" "$T/skills/$d" skill; done
   mkdir -p "$REPO/.git/info"
   grep -qxF '/.claude/skills/' "$REPO/.git/info/exclude" 2>/dev/null || echo '/.claude/skills/' >> "$REPO/.git/info/exclude"   # not for git
 }

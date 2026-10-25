@@ -56,6 +56,7 @@ Next bug: none
 - **settings.test_switchhelp fails on v1.248.5: 2 tests.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/settings-test-switchhelp-fails-on-v1-248-5-2-tes.item` (into `dev/inbox/tests/` with a position puts it back).
 - **tickets.test_statemap.Map.test_a_running_state_is_running_and_the_pushing_switch_names_auto_push fails on v1.251.4.** Parked by the queue runner on 2026-10-25 11:24: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-statemap-map-test-a-running-state-i.item` (into `dev/inbox/tests/` with a position puts it back).
 - **reviews.test_api.Contract.test_it_gives_these_names_each_function_typed fails on v1.252.0.** Parked by the queue runner on 2026-10-25 11:24: its batch build made no commit for it; nothing was built. Its text: `dev/parked/reviews-test-api-contract-test-it-gives-these-na.item` (into `dev/inbox/tests/` with a position puts it back).
+- **shortpasses.test_api.Contract.test_it_gives_these_functions_each_typed fails on v1.255.3.** Parked by the queue runner on 2026-10-25 11:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/shortpasses-test-api-contract-test-it-gives-thes.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

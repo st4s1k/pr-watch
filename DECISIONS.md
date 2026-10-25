@@ -4504,3 +4504,7 @@ shipped is in `CHANGELOG.md`.
   "make sure it works like a radio button", then "lgtm" on dev/mockups/settings-api-credit/settings-api-credit.png.
   And its narrow layout keeps the boxes: under BOX columns each runner stays in its box, model and effort on two
   lines, lines wrap inside, never cut. Why: the maintainer, "narrow layout is bad", then "lgtm" on narrow.png there.
+- **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
+  waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
+  only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they
+  consume an extra line expanded and the title has a lot of room for short messages."

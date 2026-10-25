@@ -32,6 +32,16 @@ export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 
 // on (2026-10-07: the bug runner stopped for 12 h on an item its build had renamed); with no title (a park by hand)
 // it is not. False when it could not (said in queue.log)
 export function park(w: ParkWorld, sha: string, why: string, title: string): boolean {
+  w.hold({ what: `park of ${short(sha)}`, then: `pushes the park of ${short(sha)}` })   // first: the wait for it can be long
+  try {
+    return parkHeld(w, sha, why, title)
+  } finally {
+    w.letGo()
+  }
+}
+
+// The park, the ship lock held: the newest main fetched only now, so the push cannot be refused for main having moved
+function parkHeld(w: ParkWorld, sha: string, why: string, title: string): boolean {
   w.fetch()
   const built = sha !== '-'
   const names = [title, built ? w.subject(sha) : ''].filter(Boolean)   // none: it would name the first item
@@ -56,9 +66,7 @@ export function park(w: ParkWorld, sha: string, why: string, title: string): boo
     return false
   }
   if (built) w.markParked(item.slug, sha)
-  w.hold({ what: `park of ${short(sha)}`, then: `pushes the park of ${short(sha)}` })
   const pushed = w.commitParked(item.name)
-  w.letGo()
   if (!pushed) {
     w.say('  park: the push failed')
     return false

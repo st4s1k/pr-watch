@@ -31,12 +31,12 @@
   :root[data-motion="reduce"] .bigstep .sweep { display: none !important; }
   .rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 2.3fr .9fr; gap: 6px; }
   .rail .stg { min-width: 0; }
-  .rail .bar { display: block; height: 10px; border-radius: 5px; background: var(--line); }
+  .rail .bar { display: block; height: 10px; border-radius: 999px; background: var(--line); }
   .rail .done .bar, .rail .split .bar i.done, .rail .res.green .bar { background: color-mix(in srgb, var(--green) 86%, var(--panel)); }
   .rail .res.amber .bar { background: color-mix(in srgb, var(--amber) 86%, var(--panel)); }
   .rail .res.red .bar { background: color-mix(in srgb, var(--red) 86%, var(--panel)); }
   .rail .split .bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; background: none; }
-  .rail .split .bar i { border-radius: 5px; background: var(--line); }
+  .rail .split .bar i { border-radius: 999px; background: var(--line); }
   .rail .split .bar i.skip { background: color-mix(in srgb, var(--muted) 40%, var(--line)); }
   .rail .now:not(.split) .bar, .rail .split .bar i.now { background: var(--blue);
     box-shadow: var(--rail-now);

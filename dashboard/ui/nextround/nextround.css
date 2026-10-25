@@ -4,7 +4,7 @@
 @layer components {
   .roundhint { color: var(--muted); font-size: var(--size-small); font-weight: 400; }
   .roundhint b { color: var(--text); font-weight: 600; }
-  .roundnext { height: 30px; padding: 0 13px; border: 0; border-radius: 8px; display: inline-flex; align-items: center;
+  .roundnext { height: 30px; padding: 0 13px; border: 0; border-radius: var(--radius-m); display: inline-flex; align-items: center;
     gap: 6px; background: color-mix(in srgb, var(--blue) 14%, transparent); font-weight: 650;
     color: color-mix(in srgb, var(--blue) 75%, var(--text)); color: light-dark(color-mix(in srgb, var(--blue) 75%, var(--text)),
     color-mix(in srgb, var(--blue) 85%, var(--text)));   /* toward the text: 4.5:1 on its tint, now on the card's own surface */
@@ -13,7 +13,7 @@
   a.linkbtn.roundgh { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); text-decoration: none; }
   a.linkbtn.roundgh:hover { text-decoration: underline; }
   .roundgh svg { width: 12px; height: 12px; opacity: .8; }
-  .roundend { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); padding: 36px 18px 26px;
+  .roundend { background: var(--panel); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: 36px 18px 26px;
     margin-bottom: 18px; }
   .roundend h3 { margin: 0; font-size: var(--size-page); font-weight: 700; letter-spacing: -.015em; color: var(--text); }
   .roundend p { margin: 6px 0 0; font-size: var(--size-body); color: var(--muted); }

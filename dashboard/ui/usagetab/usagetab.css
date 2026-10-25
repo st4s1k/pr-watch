@@ -22,7 +22,7 @@
   .field .ugrid .ddbox { width: 100%; min-width: 0; }   /* over Settings' 160px */
   .uresume { display: flex; align-items: center; gap: 8px; font-size: var(--size-body); color: var(--muted); margin: 2px 0 8px; }
   .uresume b { color: var(--title); font-variant-numeric: tabular-nums; }
-  .uresume .ugap { width: 64px; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  .uresume .ugap { width: 64px; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
   .uresume .ugap.ugrey { opacity: .45; }
   .uhelp { color: var(--muted); font-size: var(--size-small); line-height: 1.45; margin-bottom: 10px; }
   @media (max-width: 390px) { .ugrid { grid-template-columns: 1fr 1fr 1fr; gap: 8px 8px; } }   /* two rows of two, narrow */

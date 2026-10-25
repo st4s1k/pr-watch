@@ -90,6 +90,7 @@ typed. The functions that need the host take it first.
 | `RANGE_PAIRED` | git range-diff's flag that pairs each commit with its old self, however much its patch changed | `bin/selfrecheck.py` (a recheck's range line) |
 | `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
 | `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
+| `committer(where, repo)` | the git environment that names the committer of rebased commits: empty when your own checkout has an identity, else your login | `bin/fixmove.py` |
 | `conflict_card(config, repo_name, number, head)` | your card's conflict while it conflicts at this head, with its suggestions | `dashboard/mine.py` |
 | `conflict_pass(host, top)` | the conflict pass, a kind of short pass: its words, its look at the watcher's check, its two commands, its check before a start, its prompt and allowed list | `bin/shortpass.py` (it registers it) |
 

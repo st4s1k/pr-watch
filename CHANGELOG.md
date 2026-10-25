@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the rebase feature's contract
+- **Fixed** Nothing changes for you, only a test. `test_it_gives_these_functions_each_typed` failed since v1.259.0
+  because `committer` was given by `bin/rebase/api.py` but not listed or typed. It is now in the contract, typed,
+  and in the README's table.
+
 ### Fixed a failing test of what's new last showed
 - **Fixed** Nothing changes for you, only a test. `test_the_release_what_s_new_last_showed_is_the_page_s_look` failed since
   v1.258.1 because `tests/looks.py` took the name of `dashboard/looks.py`. It is now `tests/rawlooks.py`.

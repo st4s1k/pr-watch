@@ -1369,3 +1369,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   main moved.** *(S · bug)* 5170cf6: A park now takes the ship lock first, then fetches main and writes its WORK.md
   change on it, so a long wait for the lock no longer leaves an old main and a refused push. The lock is let go on every
   way out. Live at the runners' restart.
+- **The watchdog takes a build for stuck in the hour the clock goes back.** *(S · bug)* 49d2663: A time without a zone
+  (a queue.log line, a session's step) that falls in the hour the clock goes back is now read as the later of its two
+  readings, unless that one is still ahead of now. A build started at 03:24 and read at 03:26 winter time now ran 2 min,
+  not 1 h 2 min. Live at the runners' restart; the board reloads by itself (1.65.1).

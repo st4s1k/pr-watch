@@ -79,3 +79,10 @@ test('afterPark moves the row from its queue to the top of Parked, "parked by yo
   const back = afterUnpark(parked, 'queueParked', title)
   expect(back.parked!.queue).toEqual(PARKED_ROWS)
 })
+
+test('an opened card keeps its status on the title line, and its body does not say it again', () => {
+  // the maintainer, 2026-10-25: "these should always be in the title … they consume an extra line expanded"
+  const card = must(board(WITH, 140), 'queueParked')
+  expect(said(must(card, 'queueParked-h')).trim()).toBe('▾ PARKED  6')
+  expect(said(must(card, 'queueParked-about'))).toBe('1–4 of 6')                          // the body says only where it stands
+})

@@ -31,6 +31,6 @@ export function Done({ lane, data: d, onSeen, hover, ...card }: DoneProps) {
     openRow(short + k, iw, [{ t: lead(x), d: true }], textWidth(lead(x)), lines(x), [{ t: x.sha, c: 'inactive' }])
   const seenKey = of === 'tools' ? 'dn-seen' : list + '-seen'
   return <List list={list} title="Done" items={all} empty="" words={(range) => [[said, range].filter(Boolean).join(' · ')]}
-    status={[{ t: said, c: 'success' }]} buttons={[{ key: seenKey, label: 'Mark all seen', onPress: onSeen }]} row={row} {...card}
+    status={[{ t: said, c: 'success' }]} lead={[{ t: said, c: 'success' }]} buttons={[{ key: seenKey, label: 'Mark all seen', onPress: onSeen }]} row={row} {...card}
     hit={(shown) => hitLayer(list, shown.flatMap((x): ParkedHitRow[] => lines(x).map((_, m) => ({ title: x.title, ...(m ? { more: true as const } : {}) }))), hover)} />
 }

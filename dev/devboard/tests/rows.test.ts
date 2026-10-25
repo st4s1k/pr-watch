@@ -20,15 +20,15 @@ const select = (tree: Node, list: string) => must(tree, 'rows-' + list)
 test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' the same, no fit', () => {
   const b = board({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true })
   const head = must(b, 'queue-head')
-  expect(line(head)).toMatch(/^▾ QUEUE +4 ▾  \[ ▲ \] \[ ▼ \]$/)          // the counts are the line under it; agreed: "QUEUE   4 ▾  [ ▲ ] [ ▼ ]"
-  expect(said(must(b, 'queue-about'))).toBe('20 waiting')
+  expect(line(head)).toMatch(/^▾ QUEUE  20 waiting +4 ▾  \[ ▲ \] \[ ▼ \]$/)          // the counts on the title line (2026-10-25)
+  expect(said(must(b, 'queue-about'))).toBe('1–4 of 20')
   expect(line(head).length).toBe(must(b, 'queue').props?.width as number - 4)
   expect([face(select(b, 'queue')), face(select(b, 'bugs')), face(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', '4 ▾'])
   const values = (list: string) => drawBoard({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true, open: 'rows-' + list })
     .list?.options.map((o) => o.value)
   expect([values('queue'), values('bugs'), values('tools')]).toEqual([['4', '6', '8', '10', 'all'], ['4', '6', '8', '10', 'all'],
     ['4', '6', '8', '10', 'all']])
-  expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^▾ QUEUE +4 ▾$/)   // nothing hidden: no ▲ ▼
+  expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^▾ QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
   for (const cols of [60, 80, 95, 110, 140]) {
     for (const picks of [{}, { queue: 'all', bugs: '10', tools: '6', released: 'all', done: '6' }]) fits(board({ ...TWENTY, tools: toolsWith(9).tools }, cols, { tools: true, picks }), cols)
   }
@@ -79,7 +79,7 @@ test('Queue and Bugs each end at their own height: no blank rows in either', () 
   const queues = [...blocks(must(b, 'group-features')), ...blocks(must(b, 'group-bugs'))].filter((c) => ['w-queue', 'w-bugs'].includes(String(c.props?.key)))
   expect(queues.map((c) => c.props?.flexDirection)).toEqual(['column', 'column'])          // a column each:
   expect(queues.map((c) => blocks(c)[0]?.props?.flexGrow)).toEqual([undefined, undefined])   // the card in it does not stretch
-  expect([place(b, 140, 'queue')!.height, place(b, 140, 'bugs')!.height]).toEqual([4 + 20, 4 + 4])
+  expect([place(b, 140, 'queue')!.height, place(b, 140, 'bugs')!.height]).toEqual([3 + 20, 4 + 4])
 })
 
 test('a pick is kept in $.state at once, and read back as the board starts again', async ($, on) => {

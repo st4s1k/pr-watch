@@ -4535,3 +4535,9 @@ shipped is in `CHANGELOG.md`.
   ○ API credit ○ cloud", a line under it "API credit is off for all: back to it when on"; the runner's own pick is kept
   and comes back when the master goes on. This replaces "each keeps its pick (shown dim)" of the usage sources
   decision. Why: the maintainer, "it looks like we are using API credit and we're not", then "Dot on what runs".
+- **A teammate's PR row has Stages at the right end of its second line, right under "…" (2026-10-25).** "…" stays at
+  the right end of the title line; Stages ends at the same right edge on the byline, on every row of a band; the title
+  gets the first line. Replaces the title-line place of "The state map's button is called "Stages" everywhere"'s
+  2026-10-25 Then. Why: the maintainer, "there's something wrong with the alignment of the stages when ... is
+  present", "can you put the button on the second line?", picked "Stages on two, … on one", "aligned to the right
+  under ...".

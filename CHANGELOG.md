@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.259.3 · 2026-10-25
 
 ### Every close mark is a bigger, thicker X
 - **Changed** The × that closes a chat, Settings or a message is now one clear X in a larger button. So is the one that

@@ -79,7 +79,7 @@ test('the status line says the failed tests run', () => {
 test("the Tests heading's words: the job running, changed files or the night's suite, paused, a failed check that is no test", () => {
   const says = (j: BoardData['tests_job'], d: Partial<BoardData> = {}) =>       // the done count after them: lanedone.test.ts
     said(must(board({ ...SHIPPING, ...d, tests_job: j }, 140), 'group-tests-h')).replace(/ · 0 done · 0 parked$/, '')
-  expect(says(JOB_CHANGED_RUNNING)).toMatch(/testing v1\.72\.3 · 2 min$/)
+  expect(says(JOB_CHANGED_RUNNING)).toMatch(/testing v1\.72\.3$/)
   expect(says(JOB_CHANGED)).toMatch(/last run v1\.72\.2 · passed$/)
   expect(says({ ...JOB, state: 'paused', tag: 'v1.72.3' })).toMatch(/job paused$/)
   expect(says({ ...JOB_FAILED, failed: [{ test: 'check.no-personal-or-company-strings', error: '', queued: true, already: false },

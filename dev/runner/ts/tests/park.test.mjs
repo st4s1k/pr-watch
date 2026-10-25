@@ -16,9 +16,9 @@ test("a build parked: its base's queue changes kept, the item moved, its build m
   w.base = [{ sha: 'q1', subject: 'WORK.md: queued Next' }, { sha: 'b1', subject: 'First item. Built.' },
     { sha: 'g1', subject: 'WORK.md: groomed: 2 moved' }, { sha: 's1', subject: 'Skills: edits from other sessions' }]
   assert.equal(park(w, 'abcdef0123', WHY, ''), true)
-  assert.deepEqual(w.steps, ['fetch', 'park tree', 'keep q1', 'keep g1', 'keep s1',
-    `park.py First item. What it does. · ${WHY} · abcdef0`, 'refs/parked/first-item abcdef0123', 'hold',
-    'commit parked First item.', 'let go', 'shipped parked0'])
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'park tree', 'keep q1', 'keep g1', 'keep s1',
+    `park.py First item. What it does. · ${WHY} · abcdef0`, 'refs/parked/first-item abcdef0123',
+    'commit parked First item.', 'shipped parked0', 'let go'])
   assert.deepEqual(w.said, [`  parked "First item.": ${WHY} (Waiting for the maintainer; the queue goes on)`])
   assert.deepEqual(w.holds, [{ what: 'park of abcdef0', then: 'pushes the park of abcdef0' }])
   assert.deepEqual(KEPT, ['WORK.md: queued', 'WORK.md: groomed', 'tests-work.md: queued', 'tests-work.md: groomed',
@@ -37,13 +37,13 @@ test("no build ('-'): the item its title names, nothing picked, no refs/parked",
   const w = shipKit()
   w.base = [{ sha: 'q1', subject: 'WORK.md: queued Next' }]
   assert.equal(park(w, '-', WHY, 'Second item'), true)
-  assert.deepEqual(w.steps.slice(0, 4), ['fetch', 'park tree', `park.py Second item · ${WHY} · -`, 'hold'])
+  assert.deepEqual(w.steps.slice(0, 4), ['hold', 'fetch', 'park tree', `park.py Second item · ${WHY} · -`])
 })
 
 test('no build and no title: nothing parked (no subject would name the first item)', () => {
   const w = shipKit()
   assert.equal(park(w, '-', WHY, ''), false)
-  assert.deepEqual(w.steps, ['fetch', 'park tree'])
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'park tree', 'let go'])
   assert.deepEqual(w.said, ['  park: no queue item matches ""'])
 })
 
@@ -66,8 +66,8 @@ test('a build whose item nothing matches: parked under its first title anyway, t
   const w = shipKit()
   w.matches = () => false
   assert.equal(park(w, 'abcdef0123', WHY, 'Gone item.'), true)
-  assert.deepEqual(w.steps.slice(-6), [`park.py Gone item. · ${WHY} · abcdef0 · anyway`,
-    'refs/parked/gone-item abcdef0123', 'hold', 'commit parked Gone item.', 'let go', 'shipped parked0'])
+  assert.deepEqual(w.steps.slice(-5), [`park.py Gone item. · ${WHY} · abcdef0 · anyway`,
+    'refs/parked/gone-item abcdef0123', 'commit parked Gone item.', 'shipped parked0', 'let go'])
   assert.deepEqual(w.said, [
     '  park: no queue item matches "Gone item.": parked under that title, nothing leaves the queue',
     `  parked "Gone item.": ${WHY} (Waiting for the maintainer; the queue goes on)`])
@@ -78,7 +78,7 @@ test('a build with no title (a park by hand) whose item nothing matches: said, n
   w.matches = () => false
   assert.equal(park(w, 'abcdef0123', WHY, ''), false)
   assert.deepEqual(w.said, ['  park: no queue item matches "First item. What it does."'])
-  assert.ok(!w.steps.some((s) => s.endsWith('anyway') || s === 'hold'))
+  assert.ok(!w.steps.some((s) => s.endsWith('anyway')))
 })
 
 test('no build and no item matches: said, nothing pushed (a title typed by hand)', () => {
@@ -86,7 +86,7 @@ test('no build and no item matches: said, nothing pushed (a title typed by hand)
   w.item = null
   assert.equal(park(w, '-', WHY, 'Gone item'), false)
   assert.deepEqual(w.said, ['  park: no queue item matches "Gone item"'])
-  assert.ok(!w.steps.some((s) => s.endsWith('anyway') || s === 'hold'))
+  assert.ok(!w.steps.some((s) => s.endsWith('anyway')))
 })
 
 test('the push failed: said, the lock let go, nothing shipped; no worktree: said', () => {
@@ -99,4 +99,13 @@ test('the push failed: said, the lock let go, nothing shipped; no worktree: said
   none.parkTree = () => false
   assert.equal(park(none, 'abc', WHY, ''), false)
   assert.deepEqual(none.said, ['  park: no worktree'])
+})
+
+test('the lock is taken before main is fetched, and let go when nothing is parked', () => {
+  const w = shipKit()
+  assert.equal(park(w, 'abc', WHY, ''), true)
+  assert.deepEqual(w.steps.slice(0, 2), ['hold', 'fetch'])   // a wait for the lock cannot leave an old main
+  const none = shipKit()
+  assert.equal(park(none, '-', WHY, ''), false)
+  assert.equal(none.steps.at(-1), 'let go')
 })

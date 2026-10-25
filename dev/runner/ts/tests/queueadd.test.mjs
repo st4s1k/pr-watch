@@ -131,3 +131,21 @@ test('a tools item is one file in the queue folder with a Queued line, at the ru
   assert.deepEqual(k.folder(), ['big.item', 'dashed.item', 'small.item'])
   assert.equal(git(k.origin, 'rev-parse', 'main'), main)
 })
+
+test('once a lane is in dev/queue/<lane>/, queue-add writes and pushes its item file on `queue` for app, bugs and tests', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  for (const l of ['app', 'bugs', 'tests']) writeFileSync(join(k.tools, 'queue', `migrated-${l}.txt`), 'migrated\n')
+  const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
+  const appRes = add('feat', item('An app feature.', 'S', 'feature', 'Confirmed: the maintainer, 2026-10-26: "yes".\n'))
+  assert.equal(appRes.status, 0, appRes.stderr)
+  assert.match(appRes.stdout, /^place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/app\/feat\.item\n$/)
+  const bugRes = add('bug', item('A bug item.', 'S', 'bug', 'Confirmed: the maintainer, 2026-10-26: "yes".\n'))
+  assert.equal(bugRes.status, 0, bugRes.stderr)
+  assert.match(bugRes.stdout, /^bugs place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/bugs\/bug\.item\n$/)
+  const testRes = add('test-fail', TESTS_ITEM, '--lane', 'tests')
+  assert.equal(testRes.status, 0, testRes.stderr)
+  assert.match(testRes.stdout, /^tests place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/tests\/test-fail\.item\n$/)
+  assert.deepEqual([k.onOrigin('app'), k.onOrigin('bugs'), k.onOrigin('tests')], [['feat.item'], ['bug.item'], ['test-fail.item']])
+})
+

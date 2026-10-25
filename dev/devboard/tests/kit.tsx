@@ -278,7 +278,9 @@ export function findAll(n: Node, type: string): Node[] {
 }
 // The labels of a line's buttons: the line keeps their room, its block draws them over its hit layer
 export function labels(tree: Node, line: string) {
-  const rooms = inFlow(must(tree, line)).slice(1).map((r) => String(r.props?.key))
+  const head = must(tree, line)
+  const box = /^group-.*-head$/.test(line) ? find(head, line.replace(/head$/, 'btns')) : undefined   // a lane's border keeps its buttons in a box
+  const rooms = (line.startsWith('group-') ? (box ? inFlow(box) : []) : inFlow(head).slice(1)).map((r) => String(r.props?.key))
   const buttons = findAll(tree, 'Button')
   return rooms.map((key) => String(buttons.find((b) => b.props?.key === key)?.props?.label))
 }

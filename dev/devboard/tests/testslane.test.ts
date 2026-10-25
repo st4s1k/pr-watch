@@ -13,7 +13,7 @@ const WITH = (testfix: BoardData['testfix']): BoardData => ({ ...SHIPPING, testf
 
 test('the Tests lane: its own two cards under its heading, after the Bugs lane', () => {
   const b = board(WITH(TESTS_IDLE), 140)
-  expect(blocks(must(b, 'group-tests')).map(keyOf)).toEqual(['group-tests-head', 'group-tests-rule', 'test-flight', 'testfix'])
+  expect(blocks(must(b, 'group-tests-in')).map(keyOf)).toEqual(['test-flight', 'testfix'])
   expect(said(must(b, 'test-flight-h')).trim()).toBe('▾ IN FLIGHT')
   expect(said(must(b, 'testfix-h')).trim()).toMatch(/^▾ QUEUE/)
 })

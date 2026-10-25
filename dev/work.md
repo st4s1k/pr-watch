@@ -1345,3 +1345,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   now starts with --strict-mcp-config and an --mcp-config of the user's own MCP servers minus SonarQube's, so no docker
   image is pulled and macOS stops asking for node. The IDE server stays. The maintainer's own sessions are unchanged.
   Live at the runners' restart.
+- **A cut item is parked, never archived: the archive's cut items move to their lane's Parked, and the word "archive"
+  goes.** *(M · behaviour)* afa4325: An item that is cut (the groom's drop, an inbox removal with a why, queue-remove,
+  queuedir drop) now sits in its lane's Parked with "cut: <why>" and Unpark; a merged or replaced one leaves outright
+  with one queue.log line, git on `queue` keeps its text. At its next start the tools runner sorts the old
+  dev/queue/archive/ once (about 54 cut parked, 74 replaced or merged removed, then the folder is gone); the board's
+  Parked now shows every lane's cut items (board reloads by itself). Still to do: queue an item that deletes the one-off
+  sort (queue-unarchive) once archive/ is gone.

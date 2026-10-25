@@ -58,6 +58,7 @@ Next bug: none
 - **reviews.test_api.Contract.test_it_gives_these_names_each_function_typed fails on v1.252.0.** Parked by the queue runner on 2026-10-25 11:24: its batch build made no commit for it; nothing was built. Its text: `dev/parked/reviews-test-api-contract-test-it-gives-these-na.item` (into `dev/inbox/tests/` with a position puts it back).
 - **shortpasses.test_api.Contract.test_it_gives_these_functions_each_typed fails on v1.255.3.** Parked by the queue runner on 2026-10-25 11:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/shortpasses-test-api-contract-test-it-gives-thes.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_chatpart.ChatPart.test_attach_text_names_it_and_sends_it_apart_from_the_message fails on v1.255.11.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-attach-text-names-it.item` (into `dev/inbox/tests/` with a position puts it back).
+- **test_chatpart.ChatPart.test_an_answer_past_twelve_lines_folds fails on v1.259.0.** Parked by the queue runner on 2026-10-25 15:45: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-an-answer-past-twelv.item` (into `dev/inbox/tests/` with a position puts it back).
 
 ## Bugs (in order)
 

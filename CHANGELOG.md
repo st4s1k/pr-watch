@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of one component per file
+- **Fixed** Nothing changes for you. The My tickets side column now has one component per file. The decisions list and
+  the column's pick are plain helpers. `test_one_component_per_file_in_its_own_folder_and_no_shadow_dom` failed since
+  v1.256.5.
+
 ### Fixed a failing test of a Done row on My tickets
 - **Fixed** Nothing changes for you, only a test. `test_no_start_and_no_session_of_pr_watch_s_on_a_done_row` failed since
   v1.255.11 because it still expected a session line on a Done row. It now expects no line, as the release intended.

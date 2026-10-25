@@ -37,22 +37,26 @@ export function sourceOf(lane: Lane, d: BoardData): { picked: Source; inEffect: 
   return { picked, inEffect: inEffect(picked, !!d.api_credit, !!d.cloud_on) }
 }
 
-// The source radio: "○ subscription  ● API credit  ○ cloud", one picked (the maintainer, 2026-10-25: "make sure it works
-// like a radio button"); the pick dim, with " · off for all: subscription" after it, while its master switch is off: on the
-// same line when `room` fits it, else on the next
+// The source radio: "○ subscription  ● API credit  ○ cloud", one filled (the maintainer, 2026-10-25: "make sure it works
+// like a radio button"). The dot sits on what really runs: while the pick's master switch is off it stays on subscription
+// and a dim second line says "API credit is off for all: back to it when on"; the pick itself is kept in the settings
 export function SourceRadio({ id, lane, d, onPick, room }: { id: string; lane: Lane; d: BoardData; onPick: OnPick; room?: number }) {
   const { Box, Button } = drawing().el
   const { picked, inEffect: really } = sourceOf(lane, d)
-  const marks = SOURCES.map((value) => (value === picked ? '● ' : '○ ') + WORDS[value])
+  const marks = SOURCES.map((value) => (value === really ? '● ' : '○ ') + WORDS[value])
   const buttons = SOURCES.map((value, i) => {
-    const tone = value === picked && really === picked ? 'success' : 'inactive'
+    const tone = value === really ? 'success' : 'inactive'
     return <Box key={id + 'source-' + value + '-col'} flexDirection="row">
       {i > 0 && <Box key={id + 'source-' + value + '-gap'} width={2} flexShrink={0}>{null}</Box>}
       <Button key={id + 'source-' + value} plain label={marks[i]!} onPress={() => onPick('source', value)}><Words seg={{ t: marks[i]!, c: tone }} /></Button></Box>
   })
-  const said = ' · off for all: ' + really
-  const beside = room === undefined || room >= marks.join('  ').length + said.length
-  const note = really === picked ? null : <Words seg={{ t: beside ? said : said.slice(3), d: true }} />   // on its own line, no dot
-  return <Box key={id + 'source'} flexDirection={beside ? 'row' : 'column'}>
+  const said = `${WORDS[picked]} is off for all: back to it when on`
+  const rows = [said]
+  if (room !== undefined && room < said.length) {               // cut at a space, whole words on each line
+    const at = said.lastIndexOf(' ', Math.max(room, said.indexOf(' ') + 1))
+    rows.splice(0, 1, said.slice(0, at), said.slice(at + 1))
+  }
+  const note = really === picked ? null : rows.map((t, i) => <Words key={id + 'source-note' + i} seg={{ t, d: true }} />)
+  return <Box key={id + 'source'} flexDirection="column">
     <Box key={id + 'source-radio'} flexDirection="row">{buttons}</Box>{note}</Box>
 }

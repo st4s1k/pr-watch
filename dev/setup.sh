@@ -23,6 +23,8 @@
 # rust    Rust (rustup, the minimal profile, both Mac targets): bin/prw, PR Watch's own commands in Rust, is built with it
 # mirror  where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease
 #         dev/release-mirror.sh, so bin/release.sh copies each release there; run once when set, to catch up
+# sonar   SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts,
+#         Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
@@ -31,14 +33,14 @@ WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}   # the link; the folder
 FOLDERS="dev bugs testfix fix bugfix testfix-fix park park-bugs park-testfix queue queue-bugs queue-testfix release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
-PARTS="work state agent board hooks memory githooks rust mirror check"
+PARTS="work state agent board hooks memory githooks rust mirror sonar check"
 missing=""                               # what this Mac still needs: one command a line
 
 say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,25p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,27p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 [ -e "$T/state/queue.log" ] && ran_before=1 || ran_before=""     # before the work folders: ensuring dev/queue may write to it
 
@@ -226,6 +228,24 @@ mirror() {
     git -C "$REPO" config prwatch.afterRelease "$step" && say "$step (set); catching up:"
     (cd "$REPO" && bash "$step" 2>&1 | sed 's/^/    /') || say "the catch-up failed: run $step"
   fi
+}
+
+# The sudo and the login are the maintainer's: a sudo asks for a password and the login opens a browser (README.md,
+# "SonarQube")
+sonar() {
+  echo "SonarQube"
+  local cli="$HOME/.local/share/sonarqube-cli/bin/sonar"
+  if [ ! -x "$cli" ]; then say "sonar CLI: not installed"; need "install the sonar CLI (README.md, SonarQube), then dev/setup.sh sonar"; return
+  elif [ "$(readlink "$HOME/.local/bin/sonar")" = "$cli" ]; then say "sonar CLI: linked in ~/.local/bin"
+  else mkdir -p "$HOME/.local/bin" && ln -sfn "$cli" "$HOME/.local/bin/sonar" && say "sonar CLI: linked in ~/.local/bin"; fi
+  if grep -q 'host.docker.internal' /etc/hosts; then say "host.docker.internal: in /etc/hosts"
+  else say "host.docker.internal: not in /etc/hosts"; need "echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts"; fi
+  if ! command -v docker >/dev/null; then say "Docker: not installed"; need "install Docker Desktop, then dev/setup.sh sonar"; return; fi
+  if curl -sf http://localhost:9000/api/system/status | grep -q '"UP"'; then say "server: up at localhost:9000"
+  else say "server: not up at localhost:9000"
+    need "docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community"; return; fi
+  if "$cli" auth status >/dev/null 2>&1; then say "login: ok"
+  else say "login: not logged in"; need "sonar auth login --server http://host.docker.internal:9000 && sonar integrate claude --non-interactive"; fi
 }
 
 check() {

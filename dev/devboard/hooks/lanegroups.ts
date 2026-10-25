@@ -2,7 +2,8 @@
 // and Tools, each over its In flight, its Queue, its Done and its Parked. What a heading says: its runner's state, what
 // waits, what went live since its Mark all seen and what is parked ("● building · 3 waiting · 4 done · 3 parked", the
 // last two 0 too); the Tests one also the last run of the tests job, where the Tests job card was ("last run v1.72.3 ·
-// 2 failing · 1 queued"), before its done; the Tools one what was built first. Pure, no $.
+// 2 failing · 1 queued"), then the SonarQube scan ("SonarQube: 3 new queued, 412 maintainability"), before its done; the
+// Tools one what was built first. Pure, no $.
 import { finished } from './finished.ts'
 import type { BoardData, TestsJob, Tone } from './model.ts'
 import { BUILD_LANE, BUGS_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
@@ -51,6 +52,14 @@ function testsRun(d: BoardData): TextSeg[][] {
   return [[last], word(n ? n + ' failing' : 'failed', 'error'), ...(n ? [word(queued + ' queued', 'inactive')] : [])]
 }
 
+// The SonarQube scan after the last run (runner/ts/sonar.ts), "SonarQube: 3 new queued, 412 maintainability"; amber when
+// it was skipped or failed; no scan yet, nothing
+function sonarWords(d: BoardData): TextSeg[][] {
+  const line = d.tests_job?.sonar
+  if (!line) return []
+  return [word('SonarQube: ' + line, /^(skipped|scan failed)/.test(line) ? 'warning' : 'inactive')]
+}
+
 // The Tools': what was built, as the old Dev tools fold said it; "devboard updated to 1.6.0" first, after the board loaded
 // a newer version, until the read after the next
 function toolsWords(d: BoardData, g: Group, waiting: TextSeg[], done: TextSeg[], parked: TextSeg[], updated?: string): TextSeg[][] {
@@ -75,5 +84,5 @@ export function headWords(g: Group, d: BoardData, updated?: string): TextSeg[] {
   if (g.lane === TOOLS_LANE) return joined(toolsWords(d, g, waiting, done, parked, updated))
   const stopped = halted(d, g)
   const state = stopped.length ? stopped : g.lane.read(d)?.flight ? word('● building', 'success') : word('idle', 'inactive')
-  return joined([state, waiting, ...(g.lane === TESTS_LANE ? testsRun(d) : []), done, parked])
+  return joined([state, waiting, ...(g.lane === TESTS_LANE ? [...testsRun(d), ...sonarWords(d)] : []), done, parked])
 }

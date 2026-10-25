@@ -1,7 +1,8 @@
 // The tests job's world (runner/ts/testsloop.ts, checkout.ts, suite.ts and testpick.ts), read and written for real: git
 // in ../pr-watch and ../pr-watch-work/test and its index.lock (gitlock.mjs), what a run takes (pickworld.mjs),
 // tests/run.sh (stopped while a ticket session waits for the Mac: macworld.mjs), the clocks, the switches in state/,
-// .tested-tag, .changed-since and .night-ran, its code's stamp and its start again in its own tmux pane; the rest is
+// .tested-tag, .changed-since and .night-ran, its code's stamp and its start again in its own tmux pane, the SonarQube
+// look (sonarworld.mjs); the rest is
 // the bug items' world (world.mjs). Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
@@ -15,6 +16,7 @@ import { macWaits, runYielding } from './macworld.mjs'
 import { waiting } from './macwait.ts'
 import { pickWorld } from './pickworld.mjs'
 import { loopWorld } from './waitsworld.mjs'
+import { sonarWorld } from './sonarworld.mjs'
 import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText } from './world.mjs'
 
 // The TestsJobWorld of runner/ts/testsloop.ts
@@ -26,6 +28,7 @@ export function testsWorld(given) {
   const w = {
     ...bugWorld(f),
     ...pickWorld(f.test),
+    ...sonarWorld(f),                               // the SonarQube look after a run
     ...loopWorld({ ...f, pauses: 'tests' }),        // Stop, Pause (the top line's or its own), the nap Stop ends early
     newestTag: () => {
       quietGit(f.repo, 'fetch', '-q', '--tags', 'origin')

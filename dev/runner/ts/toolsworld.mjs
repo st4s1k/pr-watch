@@ -127,6 +127,7 @@ export function toolsWorld(f) {
       renameSync(join(dir, name), join(dir, 'done', why ? name + '.failed' : name))
       return why
     },
+    unarchive: () => runner('queue-unarchive').out,   // the old archive sorted: cut items parked, the rest removed
     migrate: () => /^moved /m.test(runner('queue-migrate', 'tools').out),   // the tools' queue out of work.md and the inbox
     newItems: () => {                               // the titles of the files added since the last look
       const all = files(true)

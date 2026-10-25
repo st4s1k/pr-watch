@@ -33,7 +33,7 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   w.items = [ITEM]
   w.sessions = [{ result: 'READY abc First item.' }]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 4), ['take main', 'migrate', 'fresh tree tools/first-item', 'session build'])
+  assert.deepEqual(w.steps.slice(0, 5), ['take main', 'unarchive', 'migrate', 'fresh tree tools/first-item', 'session build'])
   assert.deepEqual(w.flights.slice(0, 2), ['done --if live --note the runners restarted on it',   // each pass
     `build --item ${ITEM} --branch tools/first-item --by runner`])
   assert.ok(w.said.includes(`start: ${ITEM}`))
@@ -186,18 +186,28 @@ test("the queue moves out of work.md once at the start: Queue taken out in a tre
   const w = toolsKit()
   w.moves = 3
   migrateTools(w)
-  assert.deepEqual(w.steps, ['migrate', 'work tree', 'tools-work unqueue', 'commit work.md: the Queue moved to dev/queue/tools/',
+  assert.deepEqual(w.steps, ['unarchive', 'migrate', 'work tree', 'tools-work unqueue', 'commit work.md: the Queue moved to dev/queue/tools/',
     'hold ship', 'push', 'let go ship', 'drop tree'])
   assert.deepEqual(w.said, ["the tools' queue moved from work.md to dev/queue/tools/"])
   const done = toolsKit()
   migrateTools(done)                                // already moved: queue-migrate says so, nothing else happens
-  assert.deepEqual([done.steps, done.said], [['migrate'], []])
+  assert.deepEqual([done.steps, done.said], [['unarchive', 'migrate'], []])
   const lost = toolsKit()
   lost.moves = 3
   lost.mains = [false, true]                        // main moved under the push: made again on the new main
   migrateTools(lost)
   assert.equal(lost.steps.filter((s) => s === 'work tree').length, 2)
   assert.equal(lost.steps.filter((s) => s === 'push').length, 1)
+})
+
+test("the archive is sorted at the start: the first line of what the sort printed goes to queue.log; 'already sorted' says nothing", () => {
+  const w = toolsKit()
+  w.sorted = 'tools: 28 cut, 7 replaced or merged\nparked: One thing.'
+  migrateTools(w)
+  assert.deepEqual(w.said, ['tools: 28 cut, 7 replaced or merged'])
+  const done = toolsKit()
+  migrateTools(done)
+  assert.deepEqual(done.said, [])
 })
 
 test('the loop migrates once at its start, before the first item, and not again at the next pass', async () => {

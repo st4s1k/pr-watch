@@ -1,18 +1,20 @@
 // The queue as a folder of item files, read and written for real (the maintainer, 2026-10-21: "queue as a folder, ok"):
-// dev/queue/<lane>/<name>.item, a finished one in dev/queue/done/<lane>/, a dropped one in dev/queue/archive/<lane>/
-// with its time and why: an item is never deleted outright (the maintainer, 2026-10-23: "never fully drop items, make
-// sure they're archived or something"). The folder is the worktree of a branch of its
-// own, `queue` (no shared history with main, ignored by main: dev/.gitignore), so adding an item moves main never: no
-// release re-cuts or stops. One file per item: a push that lost rebases and goes again, no clash. Which file goes
-// first: queuedir.ts. By hand: run-queue.sh queuedir (tools/queuedir.mjs).
+// dev/queue/<lane>/<name>.item, a finished one in dev/queue/done/<lane>/, a cut one in dev/queue/parked/<lane>/ with
+// its time and "cut: <why>" (the maintainer, 2026-10-24: "move all items that we cut to parked queue when it's there,
+// I wanna see what we cut"). One that was merged or replaced leaves outright, one queue.log line: git on `queue` keeps
+// its text. The folder is the worktree of a branch of its own, `queue` (no shared history with main, ignored by main:
+// dev/.gitignore), so adding an item moves main never: no release re-cuts or stops. One file per item: a push that lost
+// rebases and goes again, no clash. Which file goes first: queuedir.ts. By hand: run-queue.sh queuedir
+// (tools/queuedir.mjs).
 //
 //   ensure                          the worktree there; made from origin's `queue`, else a new empty branch
 //   sync                            files written by hand committed ("queue: added by hand: <names>"), the branch
 //                                   pulled and pushed
 //   done <lane> <name> <sha>        the item's file to done/<lane>/ with its line (tools: "Done: <sha>")
-//   drop <lane> <name> <why>        the file to archive/<lane>/ with "Dropped: <time> · <why>"
+//   drop <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · cut: <why>"; a why that says merged,
+//                                   folded or queued in the same commit: the file leaves outright, one queue.log line
 //   remove <lane> <name> <word>     <word> starts the commit's line; parked: the file deleted (its text is under
-//                                   work.md's Waiting); any other word archives it as drop does
+//                                   work.md's Waiting); any other word cuts it as drop does
 //   replace <lane> <name> <file>    the file's whole text replaced by <file>'s (a part built)
 //   park <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · <why>" (the board lists it)
 //   unpark <lane> <name>            a parked file back into <lane>/ without that line
@@ -24,7 +26,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
   unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { parkedText, titleOf, unparkedText } from './queuedir.ts'
+import { cutWhy, isReplaced, parkedText, titleOf, unparkedText } from './queuedir.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
@@ -189,59 +191,72 @@ export function done(lane, name, line) {
 
 export const replace = (lane, name, text) => writeWhole(pathOf(lane, name), text)
 
-const DROPPED = /\n*Dropped: [^\n]*\s*$/             // the line archive() adds
-
-// <text> kept in archive/<lane>/<name>.item with "Dropped: <time> · <why>" at its end. The same text archived before
-// is not written again (a removal applied twice); another text of a name taken gets a number. Brought back: the file
-// without that line, into <lane>/ (a lane still in WORK.md: its inbox). The name it has there
-export function archive(lane, name, text, why, at = new Date()) {
-  const where = join(ROOT, 'archive', lane)
-  const body = text.replace(/\s+$/, '')
-  const had = itemsIn(where).find((i) => i.text.replace(DROPPED, '') === body)
-  if (had) return had.name
+// <text> written in parked/<lane>/ as <name>.item, or <name>-2, -3 … when taken, with "Parked: <time> · <why>" at its end;
+// the name it got
+function writeParked(lane, name, text, why, at) {
+  const where = join(ROOT, 'parked', lane)
   let stem = name
   for (let n = 2; existsSync(join(where, stem + '.item')); n++) stem = `${name}-${n}`
-  writeWhole(join(where, stem + '.item'), `${body}\nDropped: ${ymdhm(at)} · ${why}`)
+  writeWhole(join(where, stem + '.item'), parkedText(text, why, at))
   return stem
 }
 
-// An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) archived as a file's
-// text, the number or dash and the list's indent (any width) out; its lane by its tag (bugs, else app) unless named.
-// Its name there; null for no item
-export function archiveListed(block, why, lane = null) {
+// A cut item's <text> kept parked with <why>. The same text parked before is not written again (a removal applied
+// twice). The name it has there
+export function keepParked(lane, name, text, why, at = new Date()) {
+  const body = text.replace(/\s+$/, '')
+  const had = itemsIn(join(ROOT, 'parked', lane)).find((i) => unparkedText(i.text) === body)
+  return had ? had.name : writeParked(lane, name, body, why, at)
+}
+
+// <text> of a cut item parked with "cut: <why>"; one whose why says it lives on elsewhere (isReplaced) is not kept: one
+// queue.log line. Its name in Parked; null when it left
+export function cut(lane, name, text, why) {
+  if (!isReplaced(why)) return keepParked(lane, name, text, cutWhy(why))
+  say(`${lane}: ${titleOf(text)} left the queue: ${why}`)
+  return null
+}
+
+// An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) cut as a file's text, the
+// number or dash and the list's indent (any width) out; its lane by its tag (bugs, else app) unless named. Its name in
+// Parked; null for no item, or one that left (cut)
+export function cutListed(block, why, lane = null) {
   if (!block.trim()) return null
   const [first, ...rest] = block.split('\n')
-  const cut = Math.min(...rest.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length), 99)
-  const text = [first.replace(/^(?:\d+\.|-) /, ''), ...rest.map((l) => (l.trim() ? l.slice(cut) : ''))].join('\n')
-  return archive(lane ?? (laneOf(text) === 'bugs' ? 'bugs' : 'app'), slug(titleOf(text)), text, why)
+  const indent = Math.min(...rest.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length), 99)
+  const text = [first.replace(/^(?:\d+\.|-) /, ''), ...rest.map((l) => (l.trim() ? l.slice(indent) : ''))].join('\n')
+  return cut(lane ?? (laneOf(text) === 'bugs' ? 'bugs' : 'app'), slug(titleOf(text)), text, why)
 }
 
 // The lane's item kept in parked/<lane>/ with <why> (a name taken there gets a number), its file out of the lane
 export function park(lane, name, why, at = new Date()) {
-  const where = join(ROOT, 'parked', lane)
   const text = readFileSync(pathOf(lane, name), 'utf8')
   remove(lane, name)
-  let stem = name
-  for (let n = 2; existsSync(join(where, stem + '.item')); n++) stem = `${name}-${n}`
-  writeWhole(join(where, stem + '.item'), parkedText(text, why, at))
+  writeParked(lane, name, text, why, at)
 }
 
 // The parked file back in <lane>/ with no Parked line (its name there)
 export function unpark(lane, name) {
   const from = join(ROOT, 'parked', lane, name + '.item')
   const text = unparkedText(readFileSync(from, 'utf8'))
-  if (git(['rm', '-q', '-f', '--', join('parked', lane, name + '.item')]).status) unlinkSync(from)
+  forget(lane, name)
   return add(lane, name, text)
 }
 
-// The lane's item archived with <why>, then its file out of the lane
+// The lane's item cut with <why> (parked, or left outright: cut), then its file out of the lane
 export function drop(lane, name, why) {
-  archive(lane, name, readFileSync(pathOf(lane, name), 'utf8'), why)
+  cut(lane, name, readFileSync(pathOf(lane, name), 'utf8'), why)
   remove(lane, name)
 }
 
-// The archive's new files committed and pushed, when the worktree is there (else the next sync takes them)
-export const saveArchive = (message) => existsSync(join(ROOT, '.git')) && save(message)
+// A parked file deleted (git rm when it is tracked): the item went back through another door
+export function forget(lane, name) {
+  const from = join(ROOT, 'parked', lane, name + '.item')
+  if (git(['rm', '-q', '-f', '--', join('parked', lane, name + '.item')]).status) unlinkSync(from)
+}
+
+// The cuts' (and unparks') changes committed and pushed, when the worktree is there (else the next sync takes them)
+export const saveCuts = (message) => existsSync(join(ROOT, '.git')) && save(message)
 
 // The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
 function pullPush() {
@@ -287,9 +302,11 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir ensure                        the worktree there
   run-queue.sh queuedir sync                          files written by hand committed, the branch pulled and pushed
   run-queue.sh queuedir done <lane> <name> <sha>      the item's file to done/<lane>/ with its line
-  run-queue.sh queuedir drop <lane> <name> <why>      the file to archive/<lane>/ with its time and why (never deleted)
+  run-queue.sh queuedir drop <lane> <name> <why>      the file to parked/<lane>/ with 'Parked: <time> · cut: <why>'; a why
+                                                      that says merged, folded or queued in the same commit: the file
+                                                      leaves outright, one queue.log line
   run-queue.sh queuedir remove <lane> <name> <word>   parked: the file deleted (its text is under Waiting); another
-                                                      word archives it as drop does; <word> starts the commit's line
+                                                      word cuts it as drop does; <word> starts the commit's line
   run-queue.sh queuedir replace <lane> <name> <file>  the file's whole text replaced by <file>'s (a part built)
   run-queue.sh queuedir park <lane> <name> <why>      the file to parked/<lane>/ with its time and why
   run-queue.sh queuedir unpark <lane> <name>          a parked file back in the lane, the Parked line off
@@ -330,7 +347,7 @@ export function run(args) {
     }
     if (how === 'drop') {
       drop(lane, name, last)
-      return save(`dropped: ${title}`)
+      return save(`cut: ${title}`)
     }
     if (how === 'remove') {
       if (last === 'parked') remove(lane, name)

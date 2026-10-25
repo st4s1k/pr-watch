@@ -3,7 +3,7 @@
 // done/<lane>/ with its line. Made-up clones with a bare origin (queuekit.mjs). Run:
 //   node --test runner/ts/tests/queuedirgit.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { git, item, queueClone } from './queuekit.mjs'
@@ -89,32 +89,38 @@ test('park moves a tools item to parked/tools with its Parked line; unpark puts 
   assert.notEqual(gone.status, 0)
 })
 
-test('a dropped item moves to archive/ with its time and why, never deleted; a parked one leaves (its text is under Waiting)', (t) => {
+test('a dropped item is parked with cut: <why>; a merged one leaves with one queue.log line; no archive folder', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   k.add('one', item('One thing.'))
-  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish, not delivery']))
+  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish']))
   assert.deepEqual(k.folder(), [])
-  assert.match(k.read(k.tools, 'queue', 'archive', 'tools', 'one.item'),
-    /^\*\*One thing\.\*\* \*\(S · bug\)\* Words of One thing\.\.\nDropped: \d{4}-\d\d-\d\d \d\d:\d\d · board polish, not delivery\n$/)
-  assert.equal(last(k), 'dropped: One thing.')
-  assert.deepEqual(k.onOrigin('archive/tools'), ['one.item'])
+  assert.match(k.read(k.tools, 'queue', 'parked', 'tools', 'one.item'),
+    /^\*\*One thing\.\*\* \*\(S · bug\)\* Words of One thing\.\.\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · cut: board polish\n$/)
+  assert.equal(last(k), 'cut: One thing.')
+  assert.deepEqual(k.onOrigin('parked/tools'), ['one.item'])
   k.add('two', item('Two things.'))
-  ok(k.run('queuedir', ['remove', 'tools', 'Two things.', 'dropped']))   // any word but parked archives too
-  assert.ok(k.read(k.tools, 'queue', 'archive', 'tools', 'two.item').endsWith(' · dropped\n'))
+  ok(k.run('queuedir', ['drop', 'tools', 'Two things.', 'folded into "X"']))   // a fold leaves outright
+  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.match(k.read(k.tools, 'state', 'queue.log'), /tools: Two things\. left the queue: folded into "X"/)
   k.add('three', item('Three things.'))
-  ok(k.run('queuedir', ['remove', 'tools', 'Three things.', 'parked']))
-  assert.deepEqual(k.folder('archive/tools'), ['one.item', 'two.item'])
+  ok(k.run('queuedir', ['remove', 'tools', 'Three things.', 'parked']))   // a parked one: its text is under Waiting
+  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.ok(!existsSync(join(k.tools, 'queue', 'archive')))
 })
 
-test('the same text is archived once; another text of the same name gets a number', (t) => {
+test('the same text is parked once; another text of the same name gets a number', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
-  assert.equal(k.node("console.log([q.archive('app', 'x', '**X.** a\\n', 'one'), q.archive('app', 'x', '**X.** a', 'two'), " +
-    "q.archive('app', 'x', '**X.** b', 'three')].join(' '))"), 'x x x-2')
-  assert.equal(k.node(`console.log(q.archiveListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'fixed'))`), 'a-bug')
-  assert.match(k.read(k.tools, 'queue', 'archive', 'bugs', 'a-bug.item'),   // the list's indent out, any width
-    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\n  Nested\.\nDropped: [\d -:]+ · fixed\n$/)
+  assert.equal(k.node("console.log([q.keepParked('app', 'x', '**X.** a\\n', 'cut: one'), q.keepParked('app', 'x', '**X.** a', 'cut: two'), " +
+    "q.keepParked('app', 'x', '**X.** b', 'cut: three')].join(' '))"), 'x x x-2')
+  assert.equal(k.node(`console.log(q.cutListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'fixed'))`), 'a-bug')
+  assert.match(k.read(k.tools, 'queue', 'parked', 'bugs', 'a-bug.item'),   // the list's indent out, any width
+    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\n  Nested\.\nParked: [\d -:]+ · cut: fixed\n$/)
+  assert.equal(k.node(`console.log(q.cutListed('- **Old.** *(S · bug)* Text.', 'merged into "New"'))`), 'null')   // leaves outright
+  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'old.item')))
+  k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old'); q.park('app', 'y', 'build failed')")   // a park is never swallowed by an older cut copy
+  assert.match(k.read(k.tools, 'queue', 'parked', 'app', 'y-2.item'), /· build failed\n$/)
 })
 
 test('a file written by hand is committed and pushed by the next sync', (t) => {

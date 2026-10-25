@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed two failing tests of review sessions
+
+- **Fixed** Nothing changes for you, only tests. Two tests in `tests/test_sessions.py` failed since v1.252.1 and v1.253.0 because the app changed on purpose and they still expected the old text. The comment verdict now counts the triage note's open item ("Reviewed: 2 comments"). The end-pass line now reads "or the newer head your pass read after a push".
+
 ### Fixed a failing test of the cards' golden file
 
 - **Fixed** Nothing changes for you, only a test. `test_cards_are_the_same_as_before` failed since v1.252.0 because every card now carries `approvedTimes` and `tests/fixtures/cards-golden.json` did not. The golden file now has it.

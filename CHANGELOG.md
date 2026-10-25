@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every list row has the same hover, picked and lit look, with the same corners
+- **Changed** Every list row now lights up the same way under the mouse. Ticket rows and subtasks get the 8 px corners
+  of the PR rows. The Review queue's, Activity's and log's rows get the PR rows' soft wash instead of a grey fill.
+  Opened ticket rows now have the 10 px corners of an opened PR card.
+- **Changed** One place sets every row's hover, picked, lit and opened look: `dashboard/ui/rowstate/`, from the tokens
+  `--tint-hover`, `--tint-picked`, `--tint-lit`, `--row-corner` and `--row-open-corner` in `ui/tokens.css`. The tokens
+  `--wash` and `--picked` are renamed `--tint-hover` and `--tint-picked`.
+- **Added** A test refuses a new raw corner size, a new `color-mix` tint, or a row state rule outside `ui/rowstate/`.
+  The gallery shows every row kind in every state (`/gallery?only=rowstate`).
+
 ## v1.257.13 · 2026-10-25
 
 ### On My tickets nothing opens that has nothing in it

@@ -57,8 +57,8 @@ UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/foldpiece/fo
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/usagechart/usagechart.css", "ui/usagetab/usagetab.css", "ui/heldpass/heldpass.css", "ui/instructions/instructions.css", "ui/jiramoves/jiramoves.css", "ui/automation/automation.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
-          "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/itemwords/itemwords.css", "ui/minestrip/minestrip.css", "ui/statemap/statemap.css", "ui/statemap/mapdiagram.css", "ui/mineopen/mineopen.css", "ui/readyfold/readyfold.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
-LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css", "ui/ticketsubs/ticketsubs.css", "ui/tabjump/tabjump.css",   # a plugin's parts: styles
+          "ui/minerow/minerow.css", "ui/rowstate/rowstate.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/itemwords/itemwords.css", "ui/minestrip/minestrip.css", "ui/statemap/statemap.css", "ui/statemap/mapdiagram.css", "ui/mineopen/mineopen.css", "ui/readyfold/readyfold.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
+LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css", "ui/ticketsubs/ticketsubs.css", "ui/rowstate/ticketrows.css", "ui/tabjump/tabjump.css",   # a plugin's parts: styles
                        "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomment/jiracomment.css", "ui/jiracomments/jiracomments.css",
                        "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css", "ui/sidechat/sidechat.css", "ui/ticketside/ticketside.css",
                        "ui/questions/questions.css",
@@ -78,7 +78,8 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
                        "ui/mytickets/mytickets.js"),   # the tab
          "reviewmap": ("ui/statemap/mapreview.js",),   # a teammate's PR's map, in the same popup (ui/statemap/)
          "mapzoom": ("ui/statemap/mapzoom.css", "ui/statemap/mapzoom.js"),   # the diagram's zoom, loaded when Stages opens (ui/statemap/)
-         "mapstates": ("ui/statemap/mapstates.js",)}   # the map's gallery states: only the gallery loads them
+         "mapstates": ("ui/statemap/mapstates.js",),   # the gallery states of the map and of the row looks: only the gallery loads them
+         "rowstates": ("ui/rowstate/rowstates.js",)}
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",   # components: its lists and time field
                           "ui/skillhow/markdown.js", "ui/skillhow/skillhow.js", "ui/extrasrows/extrasrows.js")   # and How it works (only here)

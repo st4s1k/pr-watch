@@ -15,7 +15,7 @@ import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
 import { testsJobNext } from './testsjob.ts'
 
-const readJson = (path) => {                         // none or bad JSON: undefined
+export const readJson = (path) => {                         // none or bad JSON: undefined
   try {
     return JSON.parse(readFileSync(path, 'utf8'))
   } catch {
@@ -40,6 +40,9 @@ const writeWhole = (path, data) => {                 // never half a file: the b
 // tests-job.json after <step> of the tests job (runner/ts/testsjob.ts)
 export const testsState = (file, step, tag, detail) =>
   writeWhole(file, testsJobNext(testsJobFile(readJson(file)), step, tag, detail, new Date()))
+
+// tests-job.json with the SonarQube line (runner/ts/sonar.ts) set; the rest as it is
+export const sonarState = (file, text) => writeWhole(file, { ...testsJobFile(readJson(file)), sonar: text })
 
 // A time in a file's name: 20261007-143005, this Mac's time
 export { fileStamp }
@@ -278,11 +281,11 @@ export function bugWorld(f) {
       gitShow(f.work('testfix'), 'HEAD:dev/tests-work.md'), gitShow(f.repo, 'origin/main:dev/tests-work.md'),
       ...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests'))]
       .join('\n'),
-    add: (item) => {                                 // the item file in sessions/, then queue-add on it, in the tests queue
+    add: (item, lane = 'tests') => {                 // the item file in sessions/, then queue-add on it, in the tests queue
       const file = join(f.t, 'sessions', item.name + '.item')
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, item.text)
-      const ran = spawnSync(join(f.t, 'run-queue.sh'), ['queue-add', item.name, file, '--lane', 'tests'], { encoding: 'utf8' })
+      const ran = spawnSync(join(f.t, 'run-queue.sh'), ['queue-add', item.name, file, '--lane', lane], { encoding: 'utf8' })
       const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
       return { ok: ran.status === 0, said }
     },

@@ -61,6 +61,11 @@ function testsHome(it) {
   h.git(h.repo, 'worktree', 'add', '-q', '--detach', join(h.work, 'dev'))   // the build's WORK.md
   h.sha = h.git(h.repo, 'rev-parse', 'v1.2.0')
   write(h.state('queue.log'), '')
+  // origin/main scanned already: the SonarQube look (sonar.ts) scans nothing, never the live server; again after a
+  // test pushes a new main
+  h.scanned = () => write(h.state('sonar-seen.json'),
+    JSON.stringify({ keys: [], commit: h.git(h.repo, 'rev-parse', 'origin/main'), at: '' }))
+  h.scanned()
   h.outputs = (...texts) => texts.forEach((text, n) => write(join(h.home, 'outputs', `${n}.txt`), text))
   h.job = () => JSON.parse(read(h.state('tests-job.json')))
   h.runs = () => read(join(h.home, 'runs.log')).split('\n').filter(Boolean)
@@ -126,6 +131,8 @@ test("a later release runs only its changed files' tests, the pictures left out"
   h.git(h.repo, 'commit', '-q', '-m', 'v1.2.1')
   h.git(h.repo, 'tag', 'v1.2.1')
   h.git(h.repo, 'push', '-q', '--tags', 'origin', 'main')
+  h.git(h.repo, 'fetch', '-q', 'origin')
+  h.scanned()
   await h.ok(h.runQueue(['tests']))
   assert.equal(read(join(h.home, 'changed.log')), 'bin/x.py tests/changed.py tests/test_pages.py tests/test_x.py\n')
   assert.deepEqual(h.runs(), ['TEST_JOBS=4 T= LOG= TEST= args=test_x test_pages.Colours test_pages.Pages'])

@@ -149,6 +149,7 @@ export type TestsJob = {
   failing_now: number
   stopped: boolean
   next: string
+  sonar?: string                // the SonarQube scan after the last run, "3 new queued, 412 maintainability"
 }
 
 // The tests job's suite log of a release (reader/suitelog.ts), for its own pane: what failed first (each failed test or

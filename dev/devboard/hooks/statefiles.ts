@@ -17,6 +17,7 @@ export type TestsJobFile = {
   failed?: string[]             // the tests that failed on <tag>
   queued?: string[]             // of those, the ones queued as bug items
   note?: string
+  sonar?: string                // the SonarQube scan after the last run: "3 new queued, 412 maintainability"
   minutes?: number              // the last suite's minutes
   lastDone?: { tag: string | null; state: string; at: string; kind?: string }   // the last suite that ended: passed
                                                 // or failed
@@ -28,7 +29,7 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string =>
 export function testsJobFile(raw: unknown): TestsJobFile {
   const r = asRecord(raw)
   const out: TestsJobFile = {}
-  for (const k of ['state', 'at', 'tag', 'since', 'note', 'kind'] as const) if (typeof r[k] === 'string') out[k] = r[k]
+  for (const k of ['state', 'at', 'tag', 'since', 'note', 'kind', 'sonar'] as const) if (typeof r[k] === 'string') out[k] = r[k]
   for (const k of ['failed', 'queued'] as const) {
     const list = strings(r[k])
     if (list) out[k] = list

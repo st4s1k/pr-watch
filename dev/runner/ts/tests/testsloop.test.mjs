@@ -82,6 +82,14 @@ function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false
     },
     code: () => (codes.length > 1 ? codes.shift() : codes[0]),   // the stamps one after another (the last stays)
     again: () => { w.agains++ },
+    scans: 0,                                       // the SonarQube look (sonar.ts): a scan of a made-up main
+    mainCommit: () => 'm1',
+    seen: () => ({ keys: [], commit: 'm0', at: '' }),
+    saveSeen: () => {},
+    scan: () => (w.scans++, {}),
+    issues: () => [],
+    maintainability: () => 0,
+    sonarLine: () => {},
   }
   return w
 }
@@ -341,4 +349,19 @@ test('while it holds for a ticket session, new files start it again too', async 
   const w = world({ macs: [[WAITS]], codes: ['c1', 'c2'], stopAfter: 9 })
   await testsJob(w)
   assert.deepEqual([w.agains, w.ran, w.naps], [1, [], []])
+})
+
+test('a passed or a failed run scans once; a yielded run, or a ticket session that waits, does not', async () => {
+  for (const runs of [[], [FAILED, AGAIN]]) {
+    const w = world({ runs })
+    await testsLook(w)
+    assert.equal(w.scans, 1)
+  }
+  const yielded = world({ runs: [{ yielded: [WAITS] }] })
+  await testsLook(yielded)
+  assert.equal(yielded.scans, 0)
+  const waits = world()                             // a ticket session asks as the suite ends: the next release scans
+  waits.run = () => (waits.macs = [[WAITS]], PASSED)
+  await testsLook(waits)
+  assert.deepEqual([waits.scans, waits.done], [0, 'v1.2.0'])    // tested and counted, only not scanned
 })

@@ -394,6 +394,15 @@ pictures in it: on a new release, or on the newest one when none came (`state/.n
 removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`, with each run's kind: changed or nightly); the last tag tested: `state/.tested-tag`; `stop-tests`
 ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
+After each run, passed or failed, the tests job scans origin/main with SonarQube once (the maintainer, 2026-10-24: "run
+sonar before every release"; `runner/ts/sonar.ts`, `sonarworld.mjs`), after the release is counted, so a scan never holds a
+release; the same main is not scanned twice, and a ticket session that waits for the Mac skips it. Docker or the server
+down: one line in queue.log ("sonar: skipped, Docker not running"), never a failure. The first scan only sets the baseline
+in `state/sonar-seen.json`: what is open then is never queued. Later, each reliability or security issue not in that file
+becomes one S · bug item ("SonarQube <rule> at <file>:<line> on vX.Y.Z.", at most 8 per scan; the lane is the tools for a file
+in dev/, else the bugs), and its key is kept for good, so a reopened issue is not queued again; one the queue refused is
+tried at the next scan. Maintainability is only counted. The Tests heading says it: "SonarQube: 3 new queued, 412
+maintainability", or "SonarQube: skipped, Docker down" (amber; so is "scan failed").
 The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
 run-queue.sh and runner/tools-runner.sh are a few lines that hand their arguments to `runner/ts/cli.mjs`
 (`runner/ts.sh`'s `run_node`: the first node that runs `.ts` files, 22.18 or newer, on PATH, else Homebrew's, else
@@ -505,6 +514,22 @@ A real failure gets one short fix session. `run-queue.sh stop` stops the four ru
 not run stays as it is, one you stopped after its item stays stopped; the watchdog at once, and the tests job if it is gone; one that runs starts again by itself on new files after its run, as the watchdog does); `start-tests` starts the tests job (the board's Start on its card); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
+
+## SonarQube
+
+- **The server**: SonarQube Community in Docker, http://localhost:9000, project `pr-watch` (`sonar-project.properties`).
+  Start it once and it stays: `docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community`.
+- **The sonar CLI**: `~/.local/share/sonarqube-cli/bin/sonar`, linked as `~/.local/bin/sonar`. Claude Code reads no
+  .zshrc, so without the link the sonarqube MCP server and the secrets hooks find no sonar (2026-10-24).
+- **Its login** is under http://host.docker.internal:9000, never localhost: the MCP server runs in Docker, where localhost
+  is its own container. That name needs `127.0.0.1 host.docker.internal` in /etc/hosts, a sudo step you run:
+  `echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts`. Then `sonar auth login --server
+  http://host.docker.internal:9000` and `sonar integrate claude --non-interactive`.
+- **`sonar-rescan.sh`** scans origin/main and prints the open counts and the quality gate. `--quiet` only scans (what the
+  tests job runs); exit 3 means Docker or the server is down, 1 that the scan failed.
+- **`state/sonar-seen.json`**: every issue key queued or in the baseline, and the commit last scanned.
+- **`setup.sh sonar`** does the link, and prints what is left by hand: the CLI, the hosts line, Docker, the server, the
+  login. It runs no sudo and no login.
 
 ## The API credit (2026-10-21)
 

@@ -1,0 +1,125 @@
+// The SonarQube look after a tests job run (runner/ts/sonar.ts) on a made-up world: a seen file of 2 keys and a scan of
+// 3 queues exactly the 2 new reliability and security ones (the maintainability one is only counted), a second run
+// on a new commit queues none, no seen file sets the baseline, Docker down says one line and queues none, a key the queue
+// refused is tried again, the same main is not scanned twice, and a page after the CLI's banner reads.
+// Run alone: node --no-warnings --test runner/ts/tests/sonar.test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { issuesOf, laneOf, sonarItem, sonarLook } from '../sonar.ts'
+
+const issue = (key, quality = 'SECURITY', file = 'bin/x.py') => ({ key, rule: 'python:S1', file, line: 7, message: 'bad', quality })
+
+function world({ seen = null, scanned = {}, found = [], head = 'c1', refuse = [] } = {}) {
+  const w = {
+    said: [], added: [], lines: [], saved: null, stored: seen && { ...seen }, scans: 0,
+    now: () => new Date(2026, 9, 25, 10, 5),
+    say: (l) => w.said.push(l),
+    mainCommit: () => head,
+    seen: () => w.stored,
+    saveSeen: (s) => { w.saved = s; w.stored = s },
+    scan: () => (w.scans++, scanned),
+    issues: () => found,
+    maintainability: () => 412,
+    add: (item, lane) => {
+      w.added.push([item, lane])
+      return refuse.includes(item.name) ? { ok: false, said: 'refused' } : { ok: true, said: 'queued' }
+    },
+    sonarLine: (t) => w.lines.push(t),
+  }
+  return w
+}
+
+test('a seen file of 2 keys and a scan of 3 queues exactly 2', async () => {
+  const w = world({ seen: { keys: ['a', 'b'], commit: 'c0', at: '' }, found: [issue('a'), issue('b'), issue('n1', 'SECURITY'), issue('n2', 'RELIABILITY', 'dev/runner/x.ts')] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual(w.added.map(([i, lane]) => [i.name, lane]), [['sonar-n1', 'bugs'], ['sonar-n2', 'tools']])
+  assert.deepEqual(w.lines, ['2 new queued, 412 maintainability'])
+  assert.deepEqual(w.saved.keys, ['a', 'b', 'n1', 'n2'])
+  assert.equal(w.saved.commit, 'c1')
+})
+
+test('a second run on a new commit queues none', async () => {
+  const w = world({ seen: { keys: ['a'], commit: 'c0', at: '' }, found: [issue('a'), issue('n1')] })
+  await sonarLook(w, 'v1.2.0')
+  w.mainCommit = () => 'c2'
+  await sonarLook(w, 'v1.2.1')
+  assert.equal(w.added.length, 1)
+  assert.equal(w.scans, 2)
+  assert.equal(w.lines[1], '0 new queued, 412 maintainability')
+})
+
+test('no seen file queues none and writes the baseline', async () => {
+  const w = world({ found: [issue('a'), issue('b')] })
+  await sonarLook(w, 'v1.2.0')
+  assert.equal(w.added.length, 0)
+  assert.deepEqual(w.saved.keys, ['a', 'b'])
+  assert.deepEqual(w.lines, ['baseline set, 412 maintainability'])
+  assert.ok(w.said.includes('sonar: baseline set, 2 issues'))
+})
+
+test('Docker down logs one line, queues none, and the line says skipped, Docker down', async () => {
+  const w = world({ scanned: { skipped: 'Docker not running' }, found: [issue('n1')], seen: { keys: [], commit: 'c0', at: '' } })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual(w.said, ['sonar: skipped, Docker not running'])
+  assert.deepEqual(w.lines, ['skipped, Docker down'])
+  assert.equal(w.added.length, 0)
+})
+
+test('SonarQube down: the line says so; a failed scan says scan failed', async () => {
+  const a = world({ scanned: { skipped: 'SonarQube not running' } })
+  await sonarLook(a, 'v1.2.0')
+  assert.deepEqual(a.lines, ['skipped, SonarQube down'])
+  const b = world({ scanned: { failed: 'scanner broke\nmore' } })
+  await sonarLook(b, 'v1.2.0')
+  assert.deepEqual([b.said, b.lines], [['sonar: failed, scanner broke'], ['scan failed']])
+})
+
+test('a server that does not answer after the scan: one line, queues none', async () => {
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' } })
+  w.issues = () => { throw new Error('connection refused\nmore') }
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual([w.said, w.lines, w.added.length, w.saved], [['sonar: failed, connection refused'], ['scan failed'], 0, null])
+})
+
+test('a key refused by add is not saved, so the next scan queues it', async () => {
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' }, found: [issue('n1')], refuse: ['sonar-n1'] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual(w.saved.keys, [])
+  w.mainCommit = () => 'c2'
+  w.add = (item) => (w.added.push([item]), { ok: true, said: 'queued' })
+  await sonarLook(w, 'v1.2.1')
+  assert.deepEqual(w.saved.keys, ['n1'])
+})
+
+test('the same main commit is not scanned again', async () => {
+  const w = world({ seen: { keys: [], commit: 'c1', at: '' }, found: [issue('n1')] })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual([w.scans, w.added.length, w.lines], [0, 0, []])
+})
+
+test('issuesOf reads a page after a banner; the project prefix goes', () => {
+  const page = 'sonar CLI 1.0\n' + JSON.stringify({ total: 1, issues: [{ key: 'k1', rule: 'python:S2', component: 'pr-watch:bin/x.py', line: 3,
+    message: 'm', impacts: [{ softwareQuality: 'RELIABILITY', severity: 'HIGH' }] }] })
+  assert.deepEqual(issuesOf([page]), [{ key: 'k1', rule: 'python:S2', file: 'bin/x.py', line: 3, message: 'm', quality: 'RELIABILITY' }])
+})
+
+test('an issue with several impacts reads as its reliability or security one', () => {
+  const page = JSON.stringify({ issues: [{ key: 'k2', rule: 'r', component: 'pr-watch:a.py', line: 1, message: 'm',
+    impacts: [{ softwareQuality: 'MAINTAINABILITY' }, { softwareQuality: 'RELIABILITY' }] }] })
+  assert.equal(issuesOf([page])[0].quality, 'RELIABILITY')
+})
+
+test('at most 8 new issues are queued in a scan', async () => {
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' }, found: Array.from({ length: 10 }, (_, n) => issue('n' + n)) })
+  await sonarLook(w, 'v1.2.0')
+  assert.deepEqual([w.added.length, w.saved.keys.length, w.lines], [8, 8, ['8 new queued, 412 maintainability']])
+})
+
+test('an item: its name, title and lane', () => {
+  const i = sonarItem(issue('k1', 'SECURITY', 'dev/a.ts'), 'v1.2.0', '2026-10-25 10:05')
+  assert.equal(i.name, 'sonar-k1')
+  assert.equal(i.title, 'SonarQube python:S1 at dev/a.ts:7 on v1.2.0.')
+  assert.match(i.text, /^\*\*SonarQube python:S1 at dev\/a\.ts:7 on v1\.2\.0\.\*\* \*\(S · bug\)\* .*security issue: bad\./)
+  assert.equal(laneOf('dev/a.ts'), 'tools')
+  assert.equal(laneOf('bin/a.py'), 'bugs')
+})

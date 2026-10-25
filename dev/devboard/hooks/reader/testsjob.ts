@@ -200,6 +200,7 @@ export function block(given: unknown, log: string[], now: Date, alive: boolean, 
     if (out.result === null) out.tag = ''           // idle and nothing done yet: no tag to show
     if (!alive) out.state = 'off'
   }
+  if (state.sonar) out.sonar = state.sonar
   if (latest && newer(latest, tag)) out.next = latest
   return out
 }

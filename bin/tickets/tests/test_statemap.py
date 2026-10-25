@@ -212,6 +212,8 @@ class Map(unittest.TestCase):
         self.pr(("In review", "2026-10-22T09:00:00Z"), ("Staged", "2026-10-22T09:01:00Z"))
         got = statemap.answer(kit, self.state, "api", "109")[1]
         self.assertTrue(got["now"]["running"])
+        self.pr(("Chat", "2026-10-22T09:00:00Z"), ("Reworking", "2026-10-22T09:01:00Z"), key="api#110")
+        got = statemap.answer(kit, self.state, "api", "110")[1]    # Staged skips Pushing (a new head goes to In review)
         self.assertEqual({row["state"]: row["who"] for row in got["toGo"]}["Pushing"], "Auto-push")
 
     def test_fixing_with_auto_fix_off_waits(self):

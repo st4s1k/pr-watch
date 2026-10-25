@@ -4531,3 +4531,7 @@ shipped is in `CHANGELOG.md`.
   is done, or whose test passes on main is deleted outright (git keeps it); Parked holds only what waits for a fix or
   an answer, and items dropped for other reasons. Why: the maintainer, "if they're shipped remove them completely,
   everything that is shipped can't be parked", "we cut for economy not for having a history", then "Only shipped ones".
+- **While a source's master switch is off, a runner's source dot sits on what really runs (2026-10-25).** "● subscription
+  ○ API credit ○ cloud", a line under it "API credit is off for all: back to it when on"; the runner's own pick is kept
+  and comes back when the master goes on. This replaces "each keeps its pick (shown dim)" of the usage sources
+  decision. Why: the maintainer, "it looks like we are using API credit and we're not", then "Dot on what runs".

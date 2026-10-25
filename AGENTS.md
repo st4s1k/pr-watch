@@ -35,8 +35,9 @@ never build what a runner is building, and never push while one ships.
 - Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
   300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/…`), no raw values.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
-- A change people can see needs a rendered picture and the maintainer's yes before it is built (headless Chrome
-  only, never a visible window); its docs page and the TOUR follow it.
+- A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
+  the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
+  never a visible window; sheets with `dev/pictures/mock.py --width 1400`; saved under `dev/mockups/<name>/`.
 - Check: `tests/run.sh <module or test>` with `TEST_JOBS=4` for the app; `dev/devboard/check.sh` for the dev board.
   Never the full suite: the tests job runs it on every release.
 
@@ -44,7 +45,14 @@ never build what a runner is building, and never push while one ships.
 
 - One commit per item. Title: the item's title, shortened if long. Look at the last runner commit of the same queue
   (`git log`) and copy its shape: the CHANGELOG lines, the item moved to Done, a version bump where the board has one.
-- No Co-Authored-By or AI attribution lines in commits.
+- Mark the item done in the same commit, or a runner builds it again:
+  - app feature or bug: take its block out of `WORK.md` ("Queue" or "Bugs") and add its lines to `CHANGELOG.md`, as
+    `git show 363cae195` does;
+  - failing test: take its block out of `dev/tests-work.md`;
+  - dev tools: move its file from `dev/queue/tools/` to `dev/queue/done/tools/` on the `queue` branch, and add its
+    Done line under "Done" in `dev/work.md` with the commit's short hash.
+- No Co-Authored-By or AI attribution lines in commits. The pre-commit check refuses personal or company names in
+  shipped files (`tests/strings.sh`): write "the maintainer", never a name.
 - Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
 - `dev/queue/` is the worktree of the `queue` branch: a tools item's file changes are committed and pushed there.
 - Do not cut releases (`bin/release.sh`): the watchdog releases unreleased commits on main by itself.

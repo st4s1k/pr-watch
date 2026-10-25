@@ -32,12 +32,12 @@ const ticketSide = (() => {
 
   const day = at => new Date(at).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
 
-  function Decisions({r, adding}) {                     // the story's decisions, newest first, then Add a decision
+  const decisions = (r, adding) => {                    // the story's decisions, newest first, then Add a decision
     const list = r.side.decisions;
     return html`<div class="tsdecs">${list.length > 0 && html`<b>Decisions · ${list.length}</b>`}${list.map(one => html`<div class="tsdec" key=${one.id}>
       <time>${day(one.at)}</time><span>${one.says}</span><a href=${one.link} target="_blank" rel="noopener">${questionsUi.host(one.link)} ↗</a></div>`)}
       <${questionsUi.AddDecision} key=${r.key} story=${r.key} onDecide=${(story, text, url) => decide(story, text, url)} adding=${adding}/></div>`;
-  }
+  };
 
   const link = (url, text, cls = "tkey") => html`<a class=${cls} href=${url} target="_blank" rel="noopener">${text}<span class="tgo"> ↗</span></a>`;
 
@@ -55,12 +55,12 @@ const ticketSide = (() => {
       ["Parent", parent && html`${link(parent.url, parent.key, "plink")} ${parent.title}`]].filter(([, value]) => value);
     return html`<div class="tssurface"><div class="tshead">${link(r.url, r.key)}${jumps(r)}</div><h3 class="tstitle">${r.title}</h3>
       <dl class="tsattrs">${attrs.map(([name, value]) => html`<div class=${name === "Parent" ? "wide" : ""} key=${name}><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>
-      ${Array.isArray(s.decisions) && html`<${Decisions} r=${r} adding=${adding}/>`}
+      ${Array.isArray(s.decisions) && decisions(r, adding)}
       ${s.doc && html`<${Description} key=${r.key} doc=${s.doc}/>`}
       <${jiraComments.Thread} got=${got} k=${r.key}/></div>`;
   }
 
-  function Side() {
+  function shown() {
     if (asking && login) return html`<${newTicket.Panel} key=${asking.id || "new"} id=${asking.id} about=${asking.about} onClose=${() => ask(false)}/>`;
     const r = rows.get(chosen);
     return r ? html`<${Ticket} key=${r.key} r=${r}/>` : html`<${Hint}/>`;
@@ -69,7 +69,7 @@ const ticketSide = (() => {
   function draw() {
     const el = pane();
     if (!el) return;
-    render(html`<${Side}/>`, el);
+    render(shown(), el);
     const map = mapFor && rows.has(mapFor) && el.querySelector(`[data-map="${stateMap.ticketKey(mapFor)}"]`);
     mapFor = "";                                        // one draw for it, found or not
     if (map) map.click();

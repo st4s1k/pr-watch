@@ -25,7 +25,7 @@ test('one column at 95 and 140 columns: the top group first with no heading, the
     for (const g of GROUPS) expect(must(b, g.key).props?.width).toBe(cols)
     if (cols >= WIDE) expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])   // cards where wide
     else expect(find(b, 'f-stages')).toBeUndefined()                                                                              // lines where narrow
-    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting · 0 done · 0 parked$/], ['group-tests-h', /^▾ TESTS  idle/]] as const) {
+    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting · 0 done · 0 parked$/], ['group-tests-h', /^▾ TESTS  testing v1\.72\.3/]] as const) {
       expect(said(must(b, heading))).toMatch(words)
     }
     expect(texts(b).join('')).not.toMatch(/SHARED|LOG\b/)
@@ -49,7 +49,7 @@ test('narrow: a stage per line and the calm week in one line', () => {
 test('the Tests heading says the last run of the tests job, where its card was', () => {
   expect(said(must(board(FAILING, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · last run v1\.72\.3 · 1 failing · 1 queued · 0 done · 0 parked$/)
   expect(said(must(board({ ...SHIPPING, tests_job: JOB }, 95), 'group-tests-h'))).toMatch(/last run v1\.72\.2 · passed · 0 done · 0 parked$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/testing v1\.72\.3 · 10 of ~38 min · 0 done · 0 parked$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  testing v1\.72\.3 · 0 done · 0 parked$/)
   expect(said(must(board({ ...SHIPPING, tests_job: JOB_OFF }, 95), 'group-tests-h'))).toMatch(/not running · 0 done · 0 parked$/)
   expect(said(must(board({ ...SHIPPING, tests_job: null }, 95), 'group-tests-h'))).toBe('▾ TESTS  idle · 0 done · 0 parked')
   expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/job paused · 0 done · 0 parked$/)

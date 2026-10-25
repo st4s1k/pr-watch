@@ -28,8 +28,9 @@ type FlightProps = { lane: LaneDef; data: BoardData; width: number; wide: boolea
 // The "now" word over the bar: its middle letter over now's column (journey.ts nowAt), never past the card's edge
 export const nowWord = (now: number, iw: number) => ' '.repeat(Math.max(0, Math.min(iw - 3, now - 1))) + 'now'
 
-const lines = (said: Said[], short: string, iw: number) =>
-  said.map((s) => <Line key={short + '-' + s.key} width={iw} segs={s.end ? fitBefore(s.segs, s.end, iw) : s.segs} />)
+const lines = (said: Said[], short: string, iw: number) => said.flatMap((s) => [
+  <Line key={short + '-' + s.key} width={iw} segs={s.end ? fitBefore(s.segs, s.end, iw) : s.segs} />,
+  ...(s.bar != null ? [<Journey key={short + '-' + s.key + '-bar'} stages={[{ state: 'running', fraction: s.bar, weight: 1 }]} width={iw} />] : [])])
 
 // Its title line while folded: the stage that is stuck (amber), runs or failed, with its number, then the item
 // (a stage running shows the painted spinner); else the lane's `status` (the tools': "waits to merge since 01:02"); with none in

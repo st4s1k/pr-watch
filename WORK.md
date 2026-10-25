@@ -66,7 +66,18 @@ the same rule (runner/groom.py).
 
 
 
-1. **Every button is one shared component: ui/button/ sets each variant (plain, primary, danger, link) and size (small, normal) from tokens, a part only picks one, and a test refuses button styling anywhere else.** *(M · behaviour)*
+1. **A teammate's PR row has Stages at the right end of its title line in every band, and a row with nothing else in its card has no chevron and never opens.** *(S · behaviour)*
+   The maintainer, 2026-10-25, a screenshot of Quiet where API-5080's opened card held only a Stages button: "should stages be hidden in quiet? or in title"; picked "Title line, no chevron", then "Queue as drawn" on dev/mockups/others-stages/others-stages-springnight.png (and -spring.png; source and CSS in dev/mockups/others-stages/). DECISIONS "The state map's button is called "Stages" everywhere", its Then of 2026-10-25 (b763e2b5).
+   Where: the two-line rows of others' PRs (192d8a633, "Others' PRs are two-line rows like GitHub's…": `.onerow`, `.grow`, `.gl1`, `.title`, `.chk`, `.byline`) in dashboard/index.html and dashboard/ui/bandfold/; Stages' button from dashboard/ui/statemap/statemap.js (stagesButton); the card's parts (ui/reviewline/, `.revcard`, `.cardbar`); the mockup's extra.css has the three rules the picture needed.
+   Fix:
+   1. Stages (the existing small button, unchanged) sits at the right end of a teammate's row's title line, after the title and its ✓, one right edge for every row in the band; a long title is cut with … before them. It leaves the card.
+   2. A row whose card would hold nothing but Stages has no chevron: the chevron's column stays (titles line up with rows that have one), a click on the row does nothing, the row is not focusable as a fold. A row whose card holds something (the review line, Review now / Approve, What it did, a running review's steps, a lock, a hand-over) keeps its chevron and opens as today.
+   3. When a card gains something (a review starts, a comment opens), its row gets its chevron at the next draw; when it empties, the chevron goes and an open card folds.
+   Tests first, seen failing: in the component tests' way: a band with a teammate's PR whose card holds only Stages: no chevron, a click does not open, Stages is in the title line and opens the map; a PR with a review line: chevron, opens, Stages still on the title line, not in the card.
+   Docs: docs/using/ (All: a teammate's PR row, its picture), the TOUR stop that shows Stages on a card if it says the card.
+   Confirmed: the maintainer, 2026-10-25.
+   Queued: 2026-10-25 03:22
+2. **Every button is one shared component: ui/button/ sets each variant (plain, primary, danger, link) and size (small, normal) from tokens, a part only picks one, and a test refuses button styling anywhere else.** *(M · behaviour)*
    The maintainer, 2026-10-25, after Move's outline went through five drawings on dev/mockups/subtask-rows/noexpand2-*.png (dark outline, lighter green, glow, no glow, fill 1 px in): "make sure that button is a common shared component with different styles configurable". DECISIONS "Sizes, colours and spacing come only from shared tokens", its Then about buttons (230ce20f).
    Needs first: the queued "Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else." (it sets --radius-l/m/s).
    Where: dashboard/common.css (today's `button`, `button.primary`, `.danger`, `.linkbtn` rules and each theme's primary hover); dashboard/ui/tokens.css; a new dashboard/ui/button/button.css; the ~35 part CSS files that restyle buttons (`button.small` padding in mytickets.css, statemap.css, ticketsubs.css…; ddbox, cht-*, presets, toast…); tests/test_architecture.py; the component gallery.
@@ -82,7 +93,7 @@ the same rule (runner/groom.py).
    Docs: none for users; dev/README.md's "How the page is built" (or the dashboard README): ui/button/, its tokens, how to add a variant.
    Confirmed: the maintainer, 2026-10-25.
    Queued: 2026-10-25 03:26
-2. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
+3. **The chat is bubbles, Telegram style: mine at the right, the time inside, Copy · Quote on hover and right-click.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "there's too much empty space in chat, can it be more compact style?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/184.png); "yes" to dev/mockups/chat-compact/chat-compact.png panel 2; "there's that empty space again on the left, I'd like left-right alignment"; "also time can be inside the message like in telegram, bottom right corner"; 2026-10-24: "B4" (dev/mockups/chat-compact/panel5-spacing.png, B4, with 4 px in a run and 14 px between senders). Copy its values from that folder's extra.css (the mk5f, mk6-* and mk7-* rules).
    Where: dashboard/ui/chat/chat.css (.cht-list, .cht-m, .cht-b, .cht-n, .cht-card, .cht-under, the phone rules), chatmessage.js (Message, Head, Under, Mark), and a right-click menu in the chat (the app's ⋯ menu look, ui/cardbar's cbmenu). The message box is 22-chat-composer-docked's (.cht-in, .cht-bar): this item leaves it alone.
    Fix:
@@ -99,7 +110,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's "yes", 2026-10-23 (compact); "B4", 2026-10-24.
    Queued: 2026-10-24 01:18
 
-3. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
+4. **Every close mark is one SVG X, 14 px, thick, in a 28 px button.** *(M · polish)*
    The maintainer, 2026-10-23, v1.253.4: "those x symbols are always so small, can't you use a nice thick big X svg?" (/private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/185.png: the chat's ×, about 8 px); "3 close mark B 14px" on dev/mockups/chat-compact/chat-compact.png panel 3. Copy its values from that folder's extra.css.
    Where: a shared piece ui/closemark/ (like ui/caret/: html() and its CSS), used by the 30 text × in instructions, rulebuiltin, chat/chatbox, chat/chat, tourchapters, sidechat, didpanel, mergedlist, ticketchat, newticket, rulegroups, cardsteps, merged (grep '×' dashboard/ui).
    Fix: an inline SVG X, 14 px, 2 px stroke, round caps, the muted tone, centred in a 28 px square button; on hover the X turns the title tone over a soft round wash. Each × that closes or removes takes it, with its aria-label kept; a × inside text (a size like 2×) stays.
@@ -108,7 +119,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer's pick, 2026-10-23.
    Queued: 2026-10-24 01:18
 
-4. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
+5. **Every corner takes one of three sizes, 8 / 6 / 4 px, or is round; nothing else.** *(M · polish)*
    The maintainer, 2026-10-24, v1.253.4: "can you also reduce the radius used in the app? and make it consistent"; "I like A your pick in radius.png, but I don't like that it affects this: those should be round and pretty" (dev/mockups/radius/radius.png, A; /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/964595c9-6f62-4ec4-aca6-67362e2aaed0/images/190.png: the review's step rail, its segments' ends less round in A).
    Where: dashboard/ui/tokens.css:20 and :33 (--radius-s/m/l, --r-surface) and every border-radius under dashboard/ (about 64 files: 18 values today).
    Fix:
@@ -119,6 +130,7 @@ the same rule (runner/groom.py).
    Docs: re-shoot docs pictures only if a page's look changed in them.
    Confirmed: the maintainer's pick, 2026-10-24.
    Queued: 2026-10-24 01:18
+
 
 
 

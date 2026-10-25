@@ -34,6 +34,6 @@ test('a wrong name says the usage, the tools in it, and exits 2', () => {
 test('the kept Python of specs/ts-kept.txt is all there', () => {
   const repo = join(TS, '..', '..', '..')
   const kept = readFileSync(join(repo, 'dev', 'specs', 'ts-kept.txt'), 'utf8').split('\n').filter(Boolean)
-  assert.equal(kept.length, 9)
+  assert.equal(kept.length, 10)
   assert.deepEqual(kept.filter((p) => !existsSync(join(repo, p))), [])
 })

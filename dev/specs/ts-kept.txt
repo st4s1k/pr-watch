@@ -7,3 +7,4 @@ dev/pictures/page-shots.py
 dev/pictures/pagecss.py
 dev/pictures/panel-states.py
 dev/pictures/shoot.py
+dev/skills/ux-check/scripts/measure.py

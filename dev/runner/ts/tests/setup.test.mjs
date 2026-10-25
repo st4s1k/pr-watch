@@ -7,7 +7,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -49,4 +49,48 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
   assert.equal(again.status, 0, again.stdout + again.stderr)
   assert.ok(again.stdout.includes('\n  there\n'), again.stdout)
   assert.equal(read(file), before)
+})
+
+test('board: each folder of dev/skills/ is linked into the clone\'s .claude/skills; run again it changes nothing', (it) => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), 'setup.')))
+  it.after(() => rmSync(top, { recursive: true, force: true }))
+  const clone = join(top, 'src', 'pr-watch')
+  const t = join(clone, 'dev')
+  mkdirSync(join(clone, '.git'), { recursive: true })
+  mkdirSync(join(t, 'devboard'), { recursive: true })
+  for (const name of ['ux-check', 'progress']) write(join(t, 'skills', name, 'SKILL.md'), name)
+  write(join(clone, '.claude', 'skills', 'mine', 'SKILL.md'), 'a folder of its own, not in dev/skills')
+  write(join(clone, '.claude', 'skills', 'progress', 'SKILL.md'), 'a real folder, dev/skills has one too: left')
+  cpSync(join(TOOLS, 'setup.sh'), join(t, 'setup.sh'))
+  cpSync(join(TOOLS, 'runner', 'ts.sh'), join(t, 'runner', 'ts.sh'))
+  const setup = () => spawnSync('/bin/bash', [join(t, 'setup.sh'), 'board'], { encoding: 'utf8',
+    env: { ...cleanEnv(), HOME: join(top, 'home') } })
+  const ran = setup()
+  const skills = join(clone, '.claude', 'skills')
+  assert.equal(readlinkSync(join(skills, 'ux-check')), join(t, 'skills', 'ux-check'), ran.stdout + ran.stderr)
+  assert.equal(lstatSync(join(skills, 'progress')).isSymbolicLink(), false, ran.stdout)   // a real folder is left
+  assert.equal(read(join(skills, 'progress', 'SKILL.md')), 'a real folder, dev/skills has one too: left')
+  assert.equal(read(join(skills, 'mine', 'SKILL.md')), 'a folder of its own, not in dev/skills')
+  rmSync(join(skills, 'progress'), { recursive: true })
+  const second = setup()
+  assert.equal(readlinkSync(join(skills, 'progress')), join(t, 'skills', 'progress'), second.stdout)
+  assert.ok(second.stdout.includes(`skill: ${join(skills, 'ux-check')} -> `), second.stdout)   // already right: said so
+  const third = setup()
+  assert.ok(third.stdout.includes(`skill: ${join(skills, 'progress')} -> ${join(t, 'skills', 'progress')}\n`), third.stdout)
+})
+
+test('board: a real skill folder in the clone moves into dev/skills when it has none there', (it) => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), 'setup.')))
+  it.after(() => rmSync(top, { recursive: true, force: true }))
+  const clone = join(top, 'src', 'pr-watch')
+  const t = join(clone, 'dev')
+  mkdirSync(join(clone, '.git'), { recursive: true })
+  mkdirSync(join(t, 'devboard'), { recursive: true })
+  mkdirSync(join(t, 'skills'), { recursive: true })
+  write(join(clone, '.claude', 'skills', 'ux-check', 'SKILL.md'), 'mine')
+  cpSync(join(TOOLS, 'setup.sh'), join(t, 'setup.sh'))
+  cpSync(join(TOOLS, 'runner', 'ts.sh'), join(t, 'runner', 'ts.sh'))
+  spawnSync('/bin/bash', [join(t, 'setup.sh'), 'board'], { encoding: 'utf8', env: { ...cleanEnv(), HOME: join(top, 'home') } })
+  assert.equal(read(join(t, 'skills', 'ux-check', 'SKILL.md')), 'mine')
+  assert.equal(readlinkSync(join(clone, '.claude', 'skills', 'ux-check')), join(t, 'skills', 'ux-check'))
 })

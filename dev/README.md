@@ -62,7 +62,7 @@ Layout:
 - `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
   board's Tools lane.
 - `run-queue.sh progress` (`runner/ts/tools/progress.mjs`), for the progress skill (it lives in pr-watch's
-  `.claude/skills/progress` and calls it): it hands its arguments to `devboard/progress.mjs`, the board's own read run
+  `.claude/skills/progress`, a link to `skills/progress`, and calls it; `dev/setup.sh` links each folder of `skills/` there as it links the board): it hands its arguments to `devboard/progress.mjs`, the board's own read run
   by node. The readers that were in `board/` (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
   2026-10-07: `devboard/hooks/reader/` (below).
 - `usage/`: `usage.ts` (`run-queue.sh usage`: the usage hook, the get-usage skill, the dev board; its parts `logs.ts`, `reading.ts`, `watch.ts` and `words.ts`, its reads and writes in `usageworld.mjs`, Python's rounding and times in `py.ts`), `builds.ts` and `budget.ts` (the builds' own use and budget; `--series` gives the week, the builds' and PR Watch's use as courses, your sessions are the rest), `curve.ts` (the builds' and the pause curves), `pieces.ts` (auto (daily)'s line in pieces), `workday.ts`, `tenths.ts`, `buildcost.mjs` (`run-queue.sh buildcost`), `limit-alert.mjs` (`run-queue.sh limit-alert`) and its data, `usage-*.json` (not in git).

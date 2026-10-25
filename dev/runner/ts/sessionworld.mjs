@@ -11,6 +11,7 @@ import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
 import { guardSettings } from './screen.ts'
 import { mcpWithout, session, settingsOf } from './session.ts'
+import { settingsAt } from './tools/settings.mjs'
 import { waitsWorld } from './waitsworld.mjs'
 import { exited, fileStamp, fillPrompt, readText, tool } from './world.mjs'
 
@@ -22,7 +23,7 @@ async function runClaude(f, dir, answer, label, args) {
   const live = spawn(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'live', answer, label],
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
-  const { env, line } = withApiKey({ ...process.env, WHO: f.who }, f.s)   // the API credit while state/api-key.on exists
+  const { env, line } = withApiKey({ ...process.env, WHO: f.who }, settingsAt(f.t, [f.lane, '--source']))   // the API credit for a runner on it
   if (line) appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line} (${label})\n`)
   const claude = spawn('claude', args, { cwd: dir, stdio: ['inherit', live.stdin, err], env })
   closeSync(err)
@@ -69,7 +70,7 @@ export function sessionWorld(given, dir, got) {
     read: readText,
     claude: (answer, label, args) => runClaude(f, dir, answer, label, args),
     creditUsedUp: () => {                           // said once: only the runner that took the flag off tells it
-      if (!creditUsedUp(f.s)) return
+      if (settingsAt(f.t, [f.lane, '--source']) !== 'api' || !creditUsedUp(f.s)) return   // a runner not on the credit leaves it on
       const line = 'API credit used up: back on the subscription'
       appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line}\n`)
       tellSession('pr-watch-dev', line, f.s)

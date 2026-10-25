@@ -1,13 +1,13 @@
 // The runners' session settings: a block each under the board's top, a plan line and a build line, each with the model
-// and the effort dropdowns (/model's five rows with version and line; default, by size, low to max), the build line's workflows a button
-// (the tools runner's cloud one too),
+// and the effort dropdowns (/model's five rows with version and line; default, by size, low to max), the build line's workflows a button,
+// a source radio per runner (subscription, API credit or cloud),
 // "default" saying which; a pick shows at once and is written to state/sessions.json, the latest last; Watch says what
 // a running session runs on.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import type { BoardData, Settings } from '../hooks/model.ts'
+import type { BoardData, Settings, Source } from '../hooks/model.ts'
 import { DEFAULT } from '../hooks/settings.ts'
-import { changed, options } from '../hooks/settings.ts'
+import { changed, inEffect, options } from '../hooks/settings.ts'
 import { MODEL_ROWS } from '../hooks/models.ts'
 import { RUNNING, WATCHED } from './fixtures.ts'
 import { place, type Node } from '../hooks/layout.ts'
@@ -20,17 +20,17 @@ const BY_SIZE = 'by size (S medium, else high)'
 const now = async (ui: Ui, line: string) => faces((await ui.drawn()) as unknown as Node, 'set-runner-' + line + '-line')
 const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === FILE + '.tmp').at(-1)?.[1] || 'null') as Settings | null
 
-const lane = (plan: [string, string], build: [string, string], workflows = false, cloud = false) =>
-  ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, cloud })
+const lane = (plan: [string, string], build: [string, string], workflows = false, source: Source = 'api') =>
+  ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, source })
 
-test('each runner has its own box: its name on the top border, plan and build lines, a dotted rule, workflows and cloud rows', () => {
+test('each runner has its own box: its name on the top border, plan and build lines, a dotted rule, source and workflows rows', () => {
   const b = board(RUNNING, 140)
   const sizes = 'by size: S medium, else high ▾'
   for (const l of ['runner', 'bugs', 'tools']) {
     expect(faces(b, 'set-' + l + '-plan-line')).toEqual(['Opus 5.5 ▾', sizes])
     expect(faces(b, 'set-' + l + '-build-line')).toEqual(['Sonnet 5.5 ▾', sizes])
     expect(faces(b, 'set-' + l + '-workflows-line')).toEqual(['○ off'])
-    expect(faces(b, 'set-' + l + '-cloud-line')).toEqual(['○ off'])
+    expect(faces(b, 'set-' + l + '-source-line')).toEqual(['○ subscription', '● API credit', '○ cloud'])   // one picked
     expect(said(must(b, 'set-' + l + '-rule'))).toMatch(/^│ ┄+ │$/)
   }
   expect(said(must(b, 'set-runner-top'))).toMatch(/^╭─ Queue runner · builds · fixes · rebases · doctors · triage ─+╮$/)
@@ -42,15 +42,16 @@ test('each runner has its own box: its name on the top border, plan and build li
   }
   const effort = (part: string) => said(must(b, 'set-runner-' + part + '-line')).indexOf('effort')
   expect(effort('plan')).toBe(effort('build'))                                  // the effort in one column
-  for (const row of ['workflows', 'cloud']) expect(said(must(b, 'set-runner-' + row + '-line'))).toMatch(new RegExp('^│ ' + row + ' '))   // yellow label, switch after
+  for (const row of ['source', 'workflows']) expect(said(must(b, 'set-runner-' + row + '-line'))).toMatch(new RegExp('^│ ' + row + ' '))   // yellow label, its control after
+  const left = (key: string) => place(b, 140, key)!.left
+  expect(left('set-runner-source-subscription')).toBe(left('set-runner-workflows'))   // the radio and the switch in one column
   expect(() => must(b, 'set-heads')).toThrow()                                  // no column heads
   const tools = { ...RUNNING, settings: { tools: lane(['sonnet', 'max'], ['haiku', 'low'], true) } }
   expect(faces(board(tools, 140), 'set-tools-plan-line')).toEqual(['Sonnet 5.5 ▾', 'max ▾'])
   expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['Haiku 5.5 ▾', 'low ▾'])
   expect(faces(board(tools, 140), 'set-tools-workflows-line')).toEqual(['● on'])
-  expect(faces(board(tools, 140), 'set-tools-cloud-line')).toEqual(['○ off'])
-  const cloud = { ...RUNNING, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, true) } }
-  expect(faces(board(cloud, 140), 'set-tools-cloud-line')).toEqual(['● on'])
+  const cloud = { ...RUNNING, cloud_on: true, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, 'cloud') } }
+  expect(faces(board(cloud, 140), 'set-tools-source-line')).toEqual(['○ subscription', '○ API credit', '● cloud'])
   for (const cols of [60, 80, 95, 110, 140]) fits(board(cloud, cols), cols)
   const known = { ...RUNNING, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5 1M' }, default_effort: { '': 'xhigh', bugs: 'high' },
     settings: { bugs: lane(['default', 'default'], ['default', 'default']) } }
@@ -71,7 +72,7 @@ test('narrow: no heads, a line\'s name then its labelled controls under it', () 
   const narrow = board(RUNNING, 60)
   expect(must(narrow, 'set-runner-build-controls')).toBeDefined()
   expect(faces(narrow, 'set-runner-build-controls').slice(0, 2)).toEqual(['model: Sonnet 5.5 ▾', 'effort: by size: S medium, else high ▾'])
-  expect(faces(narrow, 'set-runner-build-controls').slice(2)).toEqual(['workflows ○ off', 'cloud ○ off'])
+  expect(faces(narrow, 'set-runner-build-controls').slice(2)).toEqual(['○ subscription', '● API credit', '○ cloud', 'workflows ○ off'])
   expect(said(must(narrow, 'set-runner-words'))).toMatch(/^Queue runner +builds/)
   expect(said(must(narrow, 'set-runner-build-name')).trim()).toBe('build')
   expect(() => must(narrow, 'set-heads')).toThrow()
@@ -105,7 +106,10 @@ test('the effort options: default, by size, low to max, the one set kept; a pick
   expect(changed(s, 'build.model', 'opus').build.model).toBe('opus')
   expect(changed(s, 'plan.effort', 'low').plan.effort).toBe('low')
   expect(changed(s, 'workflows').workflows).toBe(true)
-  expect(changed(s, 'cloud')).toEqual({ ...s, cloud: true })                                        // cloud alone
+  expect(changed(s, 'source', 'cloud')).toEqual({ ...s, source: 'cloud' })                           // the source alone
+  expect(changed(s, 'source', 'x')).toEqual(s)                                                       // not one of the three: nothing
+  expect([inEffect('api', false, true), inEffect('cloud', true, false), inEffect('cloud', false, true), inEffect('subscription', false, false)])
+    .toEqual(['subscription', 'subscription', 'cloud', 'subscription'])                              // a pick counts while its master is on
 })
 
 test('a press shows at once; state/sessions.json is written whole after the last of a run of presses', async ($, on) => {
@@ -117,13 +121,39 @@ test('a press shows at once; state/sessions.json is written whole after the last
   expect(written(calls)).toBe(null)
   await ui.press({ key: 'set-bugs-workflows' })
   await pick(ui, 'set-tools-build-effort', 'high')                                      // the tools runner's own build line
-  await ui.press({ key: 'set-tools-cloud' })
+  await ui.press({ key: 'set-tools-source-cloud' })
   await clock.advance(400)
   expect(written(calls)).toEqual({ '': lane(['fable', 'by-size'], ['sonnet', 'by-size']),
     bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), testfix: lane(['opus', 'by-size'], ['sonnet', 'by-size']),
-    tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, true) })
+    tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, 'cloud') })
   expect(calls.writes.filter(([p]) => p === FILE + '.tmp')).toHaveLength(1)
   expect(calls.runs).toContainEqual(['/bin/mv', '-f', FILE + '.tmp', FILE])
+})
+
+test('the source is a radio: a press picks it and unpicks the others, on every runner; a switched-off master shows the pick dim', async ($, on) => {
+  const { clock } = stubs(on, [RUNNING])
+  const ui = await opened($, 140)
+  const radio = async () => faces((await ui.drawn()) as unknown as Node, 'set-tools-source-line')
+  expect(await radio()).toEqual(['○ subscription', '● API credit', '○ cloud'])
+  await ui.press({ key: 'set-tools-source-cloud' })
+  expect(await radio()).toEqual(['○ subscription', '○ API credit', '● cloud'])
+  await ui.press({ key: 'set-tools-source-subscription' })
+  expect(await radio()).toEqual(['● subscription', '○ API credit', '○ cloud'])
+  expect(faces((await ui.drawn()) as unknown as Node, 'set-bugs-source-line')[1]).toBe('● API credit')   // the other runners keep theirs
+  await clock.advance(400)
+})
+
+test('a pick whose master switch is off says so: " · off for all: subscription", on the same line wide, the next narrow', () => {
+  const picked = (extra: object, cols: number) => board({ ...RUNNING, ...extra, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, 'cloud') } }, cols)
+  const line = (b: Node) => said(must(b, 'set-tools-source-line'))
+  expect(line(picked({ cloud_on: false }, 140))).toContain(' · off for all: subscription')
+  expect(line(picked({ cloud_on: true }, 140))).not.toContain('off for all')
+  expect(line(picked({ api_credit: false, cloud_on: true }, 140))).not.toContain('off for all')   // the API pick of the others: dim, yes, not this one
+  const api = board({ ...RUNNING, api_credit: false }, 140)
+  expect(said(must(api, 'set-bugs-source-line'))).toContain(' · off for all: subscription')       // the API pick, its master off
+  const narrow = picked({ cloud_on: false }, 60)
+  expect(said(must(narrow, 'set-tools-build-controls'))).toContain('off for all: subscription')
+  for (const cols of [60, 80, 95, 110, 140]) fits(picked({ cloud_on: false }, cols), cols)
 })
 
 test('a read that began before the write says the old settings: the board keeps the new ones', async ($, on) => {

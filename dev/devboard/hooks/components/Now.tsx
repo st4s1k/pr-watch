@@ -7,6 +7,7 @@
 // Each line's buttons sit two columns after its % (the maintainer, 2026-10-20: "next to the percent, let those buttons be last elements of that row"). Every line keeps the room of the widest buttons, so the columns still line up; where it is narrow, the state is cut,
 // never a button
 import type { BoardData, RunnerSession } from '../model.ts'
+import { onCredit } from '../apicredit.ts'
 import { cloneWaitLine, rowLines, runnerRows, watchdogLine, type RunnerRow } from '../runnerrows.ts'
 import { buttonsWidth, cut } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
@@ -26,7 +27,7 @@ export function Now({ data: d, width, onPause, onSession }: NowProps) {
   const buttons = (r: RunnerRow): Press[] => (r.lane ? [pauseButton(d, r.lane, onPause), ...sessionButton(d, r.lane, onSession)].map(here) : [])
   const kept = Math.max(0, ...rows.map((r) => room(buttons(r))))
   return (
-    <BoardCard key="now" width={width} title={d.api_credit ? 'now · on the API credit' : 'now · on the subscription'}>
+    <BoardCard key="now" width={width} title={onCredit(d) ? 'now · on the API credit' : 'now'}>
       {rowLines(rows, iw, kept).map((l, i) => {
         const own = buttons(rows[i]!)
         const blank = own.length ? 2 : 0                                        // its buttons two columns after the %

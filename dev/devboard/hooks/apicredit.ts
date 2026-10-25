@@ -1,21 +1,37 @@
-// The API credit line at the foot of the SETTINGS card (the maintainer, 2026-10-24): the switch's words after its name.
-// Pure; reader/apicredit.ts reads state/api-credit.json, switches.ts runs the switch (run-queue.sh api-credit on|off).
-import type { ApiCredit } from './model.ts'
+// The two master switches at the foot of the SETTINGS card (the maintainer, 2026-10-24 and 2026-10-25): what the API credit
+// line says after its switch (the dollars spent, a link to the Console's billing; no balance, no limit, no end date:
+// nothing can read them) and what the cloud line says (a link to claude.ai's usage page). Pure; reader/apicredit.ts reads
+// state/api-credit.json, switches.ts runs the switches (run-queue.sh api-credit|cloud on|off).
+import type { ApiCredit, BoardData } from './model.ts'
+import { inEffect, shown, type Lane } from './settings.ts'
+import type { TextSeg } from './text.ts'
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const dollars = (n: number) => '$' + (Number.isInteger(n) ? String(n) : n.toFixed(2))
+export const BILLING = 'https://platform.claude.com/settings/billing'   // the Console's billing page: the credit's balance
+export const USAGE = 'https://claude.ai/settings/usage'                  // claude.ai's usage page: the cloud credit and extra usage
 
-// "2026-11-25" as "Nov 25"
-export function dayOf(iso: string) {
-  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso)
-  return m && MONTHS[Number(m[1]) - 1] ? `${MONTHS[Number(m[1]) - 1]} ${Number(m[2])}` : iso
+const link = (t: string, href: string): TextSeg => ({ t, c: 'permission', href })
+
+// What the API credit line says after the switch: on, the dollars; off, why or nothing to say; then the link
+export function creditSegs(on: boolean, c: ApiCredit | undefined): TextSeg[] {
+  const billing = link('Billing ↗', BILLING)
+  if (on) return [{ t: `$${(c?.spent ?? 0).toFixed(2)} spent · `, d: true }, billing]
+  return c?.used_up ? [{ t: `used up at ${c.used_up}: back on the subscription · `, d: true }, billing] : [billing]
 }
 
-// What the line says after the switch: on, the dollars; off, why or nothing to say
-export function creditWords(on: boolean, c: ApiCredit | undefined) {
-  if (on) {
-    const spent = `$${(c?.spent ?? 0).toFixed(2)} spent of ${dollars(c?.limit ?? 200)}`
-    return `${spent} · ends ${dayOf(c?.ends ?? '2026-11-25')} · then the subscription`
-  }
-  return c?.used_up ? `used up at ${c.used_up}: back on the subscription` : 'on the subscription'
+// What the cloud line says after the switch: the link
+export const cloudSegs = (): TextSeg[] => [link('Usage ↗', USAGE)]
+
+// Runners that run now: the runner by its flag, each of the others when its state is neither stopped nor off
+const UP: Record<Lane, (d: BoardData) => boolean> = {
+  '': (d) => !!d.runner?.running,
+  bugs: (d) => !!d.bugs?.runner && !['stopped', 'off'].includes(d.bugs.runner.state),
+  testfix: (d) => !!d.testfix?.runner && !['stopped', 'off'].includes(d.testfix.runner.state),
+  tools: (d) => !!d.tools?.runner && !['stopped', 'off'].includes(d.tools.runner.state),
+}
+
+// NOW's title says "on the API credit" only while at least one runner runs and every running one is on it
+export function onCredit(d: BoardData): boolean {
+  const s = shown(d)
+  const up = (Object.keys(UP) as Lane[]).filter((lane) => UP[lane](d))
+  return up.length > 0 && up.every((lane) => inEffect(s[lane].source, !!d.api_credit, !!d.cloud_on) === 'api')
 }

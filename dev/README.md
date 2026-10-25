@@ -103,7 +103,7 @@ Layout:
   a button that moves it on: the model from /model's five rows (Default, Opus, Fable, Sonnet, Haiku, each with its version and line), "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort default, by size (S medium, else high) to
-  max; workflows on and off; each runner's cloud on and off (`specs/cloud-builds.md`); written to
+  max; workflows on and off; each runner's source, a radio: subscription, API credit or cloud (`specs/cloud-builds.md`, "The API credit"); written to
   `state/sessions.json`); then the runner's
   banner (the board is one column, every line fitting its width: the top group first, with no heading, then four lane
   headings, Features, Bugs, Tests and Tools, each over its In flight card and its Queue, the Tools one folded at first:
@@ -542,18 +542,30 @@ change would conflict.
 
 ## The API credit (2026-10-21)
 
-While `state/api-key.on` exists, the runners' sessions run on the Console API credit (the key from the keychain, item
-`pr-watch-api-key`); with no file they run on the subscription. When the credit runs out (the maintainer, 2026-10-22:
-"yes, queue the fallback"), the first session that is refused takes the file off, queue.log says once "API credit used
-up: back on the subscription", pr-watch-dev is told the same line, and that session goes on at once on the
-subscription: nothing is parked or stopped. The NOW card's title line says which one the runners are on.
+Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure it
+works like a radio button"): on the dev board's SETTINGS card, each runner's box has a line "source" with a radio,
+subscription, API credit or cloud, exactly one picked; `run-queue.sh source <runner|bugs|testfix|tools> <subscription|api|cloud>`
+does the same, and `state/sessions.json` keeps the pick in the lane (`"source"`; a lane from before the sources reads
+`"cloud": true` as cloud, anything else as the API credit). Two master switches at the card's foot, a line each, gate the
+sources for every runner (the maintainer: "Global is a master gate", "Separate switches"; the subscription has none):
+`API credit ● on  $3.40 spent · Billing ↗` and `cloud ○ off  Usage ↗`. A master switch off means no runner uses that source:
+each runner keeps its pick, shown dim with " · off for all: subscription", and its sessions run on the subscription
+meanwhile. `run-queue.sh api-credit on|off` (the file `state/api-key.on`) and `run-queue.sh cloud on|off` (the file
+`state/cloud.on`) are the master switches; `run-queue.sh settings <lane> --source` says what a runner's sessions run on
+now, `--cloud` says on while that is cloud.
 
-The switch is one line at the foot of the dev board's SETTINGS card (the maintainer, 2026-10-24: "Add an API credit
-switch"): `API credit ● on  $3.40 spent of $200 · ends Nov 25 · then the subscription`. A press runs
-`run-queue.sh api-credit on|off`: on puts the file, off takes it away; touching the file by hand is no longer needed.
-`state/api-credit.json` keeps the count: the sum of each keyed session's `total_cost_usd` since the switch went on, and
-the limit ($200) and the end date, editable there. When the fallback takes the file off, the line says "used up at
-14:02: back on the subscription".
+A session of a runner on the API credit gets the key from the keychain (item `pr-watch-api-key`) and runs on the Console
+credit; any other runs on the subscription. When the credit runs out (the maintainer, 2026-10-22: "yes, queue the
+fallback"), the first session that is refused takes `state/api-key.on` off, queue.log says once "API credit used up: back
+on the subscription", pr-watch-dev is told the same line, and that session goes on at once on the subscription: nothing
+is parked or stopped. The NOW card's title line says "on the API credit" only while every running runner is on it.
+
+The API credit line shows the dollars: `state/api-credit.json` keeps the sum of each keyed session's `total_cost_usd` since
+the switch went on, all runners together, and nothing else: no balance, no "of $200", no end date (the maintainer,
+2026-10-24: "you say left of 200, how do you know that it's 200?": nothing here can read a balance). The real balances are
+on the pages the links open: "Billing ↗" the Console's billing page (`platform.claude.com/settings/billing`), "Usage ↗"
+claude.ai's usage page (`claude.ai/settings/usage`; a cloud session reports no cost back). When the fallback takes the file
+off, the line says "used up at 14:02: back on the subscription · Billing ↗".
 
 ## The tests runner (2026-10-22)
 
@@ -660,12 +672,13 @@ board reloads by itself. Each stage in `state/tools-flight.json`, each step in q
 starts a tools runner that ended with no word of its own again, and gives one that stopped with a reason a doctor (at
 most 3 in 12 h). Spec: `specs/tools-runner.md`.
 Built in the cloud (2026-10-16, the maintainer: "yes" to building in the cloud until the included cloud credit ends;
-`specs/cloud-builds.md`): with a runner's "cloud" on (the SETTINGS card's button, `run-queue.sh settings tools --cloud`),
+`specs/cloud-builds.md`): with a runner's source on cloud and the cloud master switch on (the SETTINGS card's radio and the switch at its foot,
+`run-queue.sh source tools cloud`, `run-queue.sh cloud on`; `run-queue.sh settings tools --cloud` says on),
 `claude --cloud` builds the item on a branch `cloud/<slug>` (`runner/prompt-cloud.md`), the runner waits for it on
 origin (at most 3 h), takes it into `tools/<slug>` and goes on as for a local READY: its own check, the fix session, the
 landing or the park; the cloud branch is deleted after. No session, or no branch in time: built here, why in queue.log.
 `runner/ts/cloud.ts`, `cloudworld.mjs`; the board's In flight links the session's page. The app's queue and bug runners
-have the same switch each (`run-queue.sh settings "" --cloud`, `bugs --cloud`; off by default): the cloud builds on
+have the same radio each (`run-queue.sh settings "" --cloud`, `bugs --cloud`; off by default: the pick starts on the API credit): the cloud builds on
 `cloud/<slug>` from main (`runner/prompt-cloud-app.md`), the branch is moved onto the item before it and shipped as a
 READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in either loop.
 

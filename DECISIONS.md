@@ -4490,3 +4490,10 @@ shipped is in `CHANGELOG.md`.
   file:line, message); the first scan is the baseline and old issues are never queued. Maintainability is only a number
   on the Tests job card. Docker or the server down: skipped, one log line, shown on the card, never a failure. Why: the
   maintainer, "run sonar before every release"; "Scan each release, queue findings".
+- **Each runner has its own API credit switch; the credit's spend is one line for all (2026-10-25).** On the dev board's
+  SETTINGS card the switch is the first line in each runner's box, above plan and build, since it covers all that
+  runner's sessions; a runner uses the API key only while its own switch is on. The credit is one pool: the card's
+  foot says only "$X spent · Billing ↗", and when it is used up every runner's switch goes off. Cloud stays a switch
+  per runner, off. Why: the maintainer, "should we move api credit into each runner, or move cloud out of each runner
+  to common settings?", picked "API credit into each runner", then "Queue as drawn" on
+  dev/mockups/settings-api-credit/after-80.txt.

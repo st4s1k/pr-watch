@@ -55,6 +55,12 @@ test('the Tests heading says the last run of the tests job, where its card was',
   expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/job paused · 0 done · 0 parked$/)
 })
 
+test('the Tests heading says the SonarQube scan after the run, amber when skipped', () => {
+  const sonar = (line: string) => board({ ...SHIPPING, tests_job: { ...JOB, sonar: line } }, 140)
+  expect(said(must(sonar('3 new queued, 412 maintainability'), 'group-tests-h'))).toMatch(/passed · SonarQube: 3 new queued, 412 maintainability · 0 done/)
+  expect(said(must(sonar('skipped, Docker down'), 'group-tests-h'))).toMatch(/passed · SonarQube: skipped, Docker down · 0 done/)
+})
+
 test('a heading says when its runner is stopped, not running or paused by you, not that it builds', () => {
   const says = (d: BoardData, heading: string) => said(must(board(d, 95), heading))
   expect(says(BY_YOU, 'group-features-h')).toMatch(/^▾ FEATURES  paused/)

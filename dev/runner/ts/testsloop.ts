@@ -11,10 +11,11 @@ import { queueBugs } from './bugitems.ts'
 import { checkout, type CheckoutWorld } from './checkout.ts'
 import { holds, POLL, whoWaits, type Hold, type MacWait } from './macwait.ts'
 import { suite, type SuiteWorld } from './suite.ts'
+import { sonarLook, type SonarWorld } from './sonar.ts'
 import { nightDue, planRun, type PickWorld } from './testpick.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 
-export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld & {
+export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld & SonarWorld & {
   macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
   newestTag(): string                               // the newest release tag, vX.Y.Z, fetched first; '' when none
   commitOf(tag: string): string
@@ -80,13 +81,21 @@ export async function testsLook(w: TestsJobWorld, told = new Set<string>(), hold
     w.say(`tests ${tag}: passed`)
     w.testsJob('passed', tag, '')
     w.counted(tag)
+    scan(w, tag)
     return 'nap'
   }
   w.testsJob('failed', tag, '')
   // queued whatever is newest: the next run counts from here, so a failure in untouched code is never seen again
   queueBugs(w, tag, ran.log, ran.failed)
   w.counted(tag)
+  scan(w, tag)
   return 'nap'
+}
+
+// The SonarQube look after a run (sonar.ts), after the release is counted, so it never holds one; a ticket session
+// that waits for the Mac skips it: the next release scans
+function scan(w: TestsJobWorld, tag: string) {
+  if (!w.macWaits()?.length) sonarLook(w, tag)
 }
 
 // The tests job, until Stop, or until its code changed (it starts again on the new files)

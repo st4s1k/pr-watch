@@ -2,8 +2,9 @@
 // items, each its own commit): each commit's item's tests run once at the batch's head; a commit whose tests still fail
 // is dropped from the push (the commits after it replayed without it) and its item parks alone; the rest push and leave
 // the queue together; the commits kept are tested again once those are dropped. A batch of one (fewer than 2 commits named
-// by an item), and the other lanes, go as they are. A commit no item names, a drop that does not rebase, or a kept commit
-// that fails after it, parks the whole batch: nothing is pushed that was not checked. Pure: the runner's world comes in as an EachWorld,
+// by an item), and the other lanes, go as they are. A commit no item names, or a batch that cannot be checked out, parks
+// the whole batch. A drop that does not rebase, or a kept commit that fails after it, pushes nothing and parks only that
+// fix (2026-10-25: one failing fix parked four): the other items stay in the queue and build again. Pure: the runner's world comes in as an EachWorld,
 // the real one in shipworld.mjs.
 import { KEPT, type ParkWorld } from './park.ts'
 import type { PushWorld } from './push.ts'
@@ -28,6 +29,7 @@ export function shipEach(w: EachWorld, sha: string): Each {
   const batch = all.map((c) => ({ ...c, text: textOf(queue, c.subject) }))
   if (batch.filter((c) => c.text).length < 2) return same   // one item, whatever its commits: as it always went
   const wholeBatch = (why: string): Each => ({ sha: '', parks: batch.map((c) => ({ sha: c.sha, title: c.subject, why })) })
+  const only = (p: Park, why: string): Each => ({ sha: '', parks: [{ ...p, why }] })   // it parks alone: the others stay queued
   const missing = batch.find((c) => !c.text)
   if (missing) return wholeBatch(`no item of the queue names the commit "${missing.subject}": its tests cannot be run`)
   if (!w.fixTree(sha)) return wholeBatch('the batch could not be checked out to run its tests')
@@ -44,12 +46,12 @@ export function shipEach(w: EachWorld, sha: string): Each {
   for (const p of [...bad].reverse()) {             // the last first: the shas before it stay what they are
     if (!w.rebase(w.fix, top, `${p.sha}^`, p.sha)) {
       w.abort(w.fix)
-      return wholeBatch(`${p.title}: its tests still fail and the commit could not be dropped from the batch`)
+      return only(p, 'its tests still fail and the commit could not be dropped from the batch')
     }
     top = w.head(w.fix)
   }
   const left = batch.filter((c) => !bad.some((p) => p.sha === c.sha))
   const again = failing(left)                       // the commits after a dropped one were replayed: their tests again
-  if (again.length) return wholeBatch(`${again[0]!.title}: its tests fail once ${bad[0]!.title} is dropped`)
+  if (again.length) return only(again[0]!, `its tests fail once ${bad[0]!.title} is dropped`)
   return { sha: left.length ? top : '', parks: bad }
 }

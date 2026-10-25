@@ -4,12 +4,13 @@
 // are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
 import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
 import { guardSettings } from './screen.ts'
-import { session, settingsOf } from './session.ts'
+import { mcpWithout, session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
 import { exited, fileStamp, fillPrompt, readText, tool } from './world.mjs'
 
@@ -32,6 +33,15 @@ async function runClaude(f, dir, answer, label, args) {
   rmSync(answer + '.pid', { force: true })
 }
 
+// The MCP servers in the user's ~/.claude.json ({} when none or unreadable)
+function userServers() {
+  try {
+    return JSON.parse(readText(join(homedir(), '.claude.json'))).mcpServers ?? {}
+  } catch {
+    return {}
+  }
+}
+
 // The SessionWorld of runner/ts/session.ts; <got>: the file its caller reads the session's end from ('': the part
 // that runs it waits for it itself). One that holds a lock (a rebase in a push holds the ship lock) finishes first:
 // its runner's own Pause neither ends nor holds it, so the other runner's push never waits on it; the top line's does
@@ -44,6 +54,7 @@ export function sessionWorld(given, dir, got) {
     pauses: f.pauses ?? '',
     held: f.held,
     guard: guardSettings(f.t),
+    mcp: mcpWithout(userServers()),
     now: () => new Date(),
     settings: (stage, size) => settingsOf(tool('settings', f.lane, '--stage', stage,
       ...(size ? ['--size', size] : []), '--says-default').out),

@@ -14,12 +14,13 @@ import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
+import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, mcpWithout, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
   offline, resultOf, session, settingsOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { asked } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
+const MCP = '{"mcpServers":{"idea":{}}}'
 const GUARD = '{"hooks":"the screen guard"}'
 const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as claude gets it
 
@@ -29,7 +30,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
   paused = () => false, charter = '' } = {}) {
   const files = new Map()
   const w = {
-    charter, lane, pauses, held: '', guard: GUARD, said: [], slept: [], calls: [], begun: [],
+    charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [],
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
     settings: () => settingsOf(said),
     answerFile: (label) => ANSWER.replace('build', label),
@@ -63,7 +64,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   const w = world({ lane: 'tools', pauses: 'tools' })
   const end = await session(w, 'Do the task.', 'build')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--name', 'pr-watch-tools', '--model', 'opus', '--permission-mode', 'auto',
-    '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
+    '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD, '--strict-mcp-config', '--mcp-config', MCP])
   assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off'])
@@ -75,10 +76,18 @@ test('"default" passes no --model and no --effort; the feature runner is "runner
   const w = world({ said: 'default default off' })
   await session(w, 'Do it.', 'fix')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--name', 'pr-watch-build', '--permission-mode', 'auto', '--output-format', 'stream-json',
-    '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
+    '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD, '--strict-mcp-config', '--mcp-config', MCP])
   assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'build · default · default · workflows off\nrunner\nqueue\n')
   assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
   assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
+})
+
+test('every session starts strict with the user\'s servers but the SonarQube one', () => {
+  const said = JSON.parse(mcpWithout({ idea: { a: 1 }, sonarqube: { b: 2 } }))
+  assert.deepEqual(said, { mcpServers: { idea: { a: 1 } } })
+  assert.equal(mcpWithout(undefined), '{"mcpServers":{}}')
+  const args = claudeArgs('x', '', { model: '', effort: '', flows: '' }, GUARD, '', mcpWithout({ sonarqube: {} }))
+  assert.ok(args.includes('--strict-mcp-config') && !args.join(' ').includes('sonar'))
 })
 
 test('each session is named by its job: build, bugfix, tools, docs, triage, doctor; one cut off keeps its name', async () => {
@@ -108,11 +117,11 @@ test('every session gets the screen rule after its task and the screen guard; on
     const w = world()
     await session(w, `The ${label} task.`, label)
     assert.equal(w.calls[0].args[1], ruled(`The ${label} task.`), label)
-    assert.deepEqual(w.calls[0].args.slice(-2), ['--settings', GUARD], label)
+    assert.deepEqual(w.calls[0].args.slice(-5, -3), ['--settings', GUARD], label)
   }
   const cut = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
   await session(cut, 'Do it.', 'build')
-  assert.deepEqual(cut.calls[1].args.slice(-2), ['--settings', GUARD])   // its rule: in the session it goes on in
+  assert.deepEqual(cut.calls[1].args.slice(-5, -3), ['--settings', GUARD])   // its rule: in the session it goes on in
 })
 
 // 2026-10-10: a build called ScheduleWakeup (1200 s) for its reviewer, said READY, and claude -p stayed up 17 min more

@@ -27,6 +27,7 @@ export type SessionWorld = WaitsWorld & {
   pauses: string                                    // the runner whose own Pause holds it (queue, bugs, tools; '' none)
   held: string                                      // the lock the runner holds (hold.ts): it starts while stopping now
   guard: string                                     // claude's --settings: screen.ts's guardSettings
+  mcp: string                                       // claude's --mcp-config: mcpWithout's JSON
   now(): Date
   settings(stage: string, size: string): Settings   // this lane's for that stage and item size ('' unknown), from
                                                     // run-queue.sh settings <lane> --stage <stage> --size <size>
@@ -151,10 +152,15 @@ export function sessionName(lane: string, label: string) {
 
 // claude's arguments: the prompt, the session to go on in, its name, the lane's model and effort, no wakeups, the
 // screen guard's settings
-export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: string, name = '') => ['-p', prompt,
+export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: string, name = '', mcp = '{}') => ['-p', prompt,
   ...(sid ? ['--resume', sid] : []), ...(name ? ['--name', name] : []), ...(s.model ? ['--model', s.model] : []), '--permission-mode', 'auto',
   ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose',
-  '--disallowedTools', NO_WAKEUPS, '--settings', guard]
+  '--disallowedTools', NO_WAKEUPS, '--settings', guard, '--strict-mcp-config', '--mcp-config', mcp]
+
+// The MCP servers a runner session starts: the user's own, never the SonarQube one (it pulls a docker image per session and
+// makes macOS ask "node would like to access data from other apps"; the maintainer, 2026-10-24). <servers>: ~/.claude.json's
+export const mcpWithout = (servers: Record<string, unknown> = {}) =>
+  JSON.stringify({ mcpServers: Object.fromEntries(Object.entries(servers).filter(([name]) => !/sonar/i.test(name))) })
 
 // The lane's settings as the settings tool says them: "default" is Claude Code's own, so not passed
 export function settingsOf(said: string): Settings {
@@ -193,7 +199,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
-    await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label)))
+    await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label), w.mcp))
     const sidText = w.read(answer + '.sid')
     const own = sidText.split('\n')[0] ?? ''
     if (own && !sids.includes(own)) sids.push(own)

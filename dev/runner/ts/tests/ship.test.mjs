@@ -248,3 +248,12 @@ test("its changed files' tests still fail after the fix session: parked with its
   assert.ok(!w.steps.some((s) => s.startsWith('push')))
 })
 
+test('when a build ships, queueDone marks its item (or each shipped commit of a tests batch) done in dev/queue/done/<lane>/', async () => {
+  const w = world({ 'bin/a.py': 'x = 1\n' })
+  const done = []
+  w.queueDone = (title, sha) => done.push([title, sha])
+  assert.equal(await ship(w, BUILT, 'First item.'), 'shipped')
+  assert.deepEqual(done, [['First item.', BUILT]])
+})
+
+

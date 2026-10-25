@@ -17,9 +17,11 @@ import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
+import { slugOf } from './names.ts'
+import * as queuedir from './queuedir.mjs'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
-  sayer } from './world.mjs'
+  sayer, toolLogged } from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
 // merge by themselves, docs pictures keep main's (runner/changelog.attributes)
@@ -31,6 +33,8 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again
 export function shipWorld(f, end = '') {
+  const fl = f.lane === 'bugs' ? 'bugs' : f.lane === 'testfix' ? 'tests' : 'app'
+  const inFolder = () => existsSync(join(f.t, 'queue', `migrated-${fl}.txt`)) || existsSync(join(f.t, 'queue', fl))
   const ship = f.work('ship')
   const rel = f.work('release')
   const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))
@@ -165,5 +169,27 @@ export function shipWorld(f, end = '') {
     },
     commitParked: (name) => ok(park, 'commit', '-qam', `WORK.md: parked ${name}`)
       && quietGit(park, 'push', '-q', 'origin', 'HEAD:main'),
+    queueAt: () => !inFolder() ? '' : '## Queue (in order)\n\n' +
+      queuedir.items(fl).map((i, n) => `${n + 1}. ${i.text.trim().replaceAll('\n', '\n   ')}`).join('\n') + '\n',
+    queueDone: (item, sha) => {
+      if (!inFolder()) return
+      const name = queuedir.find(fl, item)
+      if (!name) return
+      const part = join(f.s, 'items', `${fl}-${slugOf(item)}.item`)
+      if (existsSync(part)) {
+        toolLogged(f.log, 'queuedir', 'replace', fl, name, part)
+        rmSync(part, { force: true })
+      } else toolLogged(f.log, 'queuedir', 'done', fl, name, sha.slice(0, 7))
+    },
+    ...(inFolder() ? {
+      queueParked: (names, why, build) => {
+        const name = names.map((n) => queuedir.find(fl, n)).find(Boolean)
+        if (!name) return null
+        const itemTitle = queuedir.titleIn(fl, name)
+        const slug = slugOf(itemTitle)
+        const note = build !== '-' ? `${why}; its build is refs/parked/${slug} (${build})` : why
+        return toolLogged(f.log, 'queuedir', 'park', fl, name, note).ok ? { name: itemTitle, slug } : null
+      },
+    } : {}),
   }
 }

@@ -23,6 +23,7 @@ export const NAMED = 3                              // the files a park names, a
 export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & EachWorld & {
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
+  queueDone?(title: string, sha: string): void
 }
 
 // How a ship ended: on main and released, parked (the queue goes on), or the runner stops: unpushed (main moved and
@@ -114,6 +115,7 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
   }
   const each = shipEach(w, sha)                     // the tests runner's batch: a commit failing its tests is left out
   if (each.sha && !(await pushAndRelease(w, each.sha))) return 'unpushed'
+  if (each.sha) for (const t of each.shipped ?? [title || w.subject(each.sha)]) if (t) w.queueDone?.(t, each.sha)
   for (const p of each.parks) if (!park(w, p.sha, p.why, p.title)) return 'stopping'
   return each.sha ? 'shipped' : 'parked'
 }

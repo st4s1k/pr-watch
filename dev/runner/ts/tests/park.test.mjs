@@ -109,3 +109,18 @@ test('the lock is taken before main is fetched, and let go when nothing is parke
   assert.equal(park(none, '-', WHY, ''), false)
   assert.equal(none.steps.at(-1), 'let go')
 })
+
+test('in folder mode (queueParked), park moves the item to dev/queue/parked/<lane>/, marks refs/parked, and sets shipped to mainHead without a park worktree commit', () => {
+  const w = shipKit()
+  const calls = []
+  w.mainHead = () => 'main-now'
+  w.queueParked = (names, why, build) => {
+    calls.push({ names, why, build })
+    return { name: 'First item.', slug: 'first-item' }
+  }
+  assert.equal(park(w, 'abcdef0123', WHY, 'First item.'), true)
+  assert.deepEqual(calls, [{ names: ['First item.', 'First item. What it does.'], why: WHY, build: 'abcdef0' }])
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'refs/parked/first-item abcdef0123', 'shipped main-now', 'let go'])
+  assert.deepEqual(w.said, [`  parked "First item.": ${WHY} (dev/queue/parked; the queue goes on)`])
+})
+

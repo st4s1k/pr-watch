@@ -5,7 +5,7 @@
   .pager { display: flex; align-items: center; gap: 4px; font-size: var(--size-small); color: var(--muted); }
   .pager[hidden] { display: none; }
   .pager .nums { display: flex; gap: 4px; }
-  .pager button { border: 0; background: none; padding: 0; min-width: 22px; height: 22px; border-radius: 6px; font-size: var(--size-small);
+  .pager button { border: 0; background: none; padding: 0; min-width: 22px; height: 22px; border-radius: var(--radius-s); font-size: var(--size-small);
     font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
   .pager button:hover:not(:disabled, [aria-current]) { background: var(--grey-bg); color: var(--text); }
   .pager button[aria-current="page"] { background: var(--well); color: var(--title); font-weight: 650; }

@@ -11,7 +11,7 @@
   .health #healthAgain { flex: none; margin-left: auto; }
   #healthList { transition: opacity .2s; }
   #healthList.busy { opacity: .5; }
-  .hline { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: var(--size-body); border-radius: 6px;
+  .hline { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: var(--size-body); border-radius: var(--radius-s);
     transition: background-color .4s; }
   .hline.lit { background: var(--amber-bg); margin: 0 -6px; padding: 3px 6px; }
   .hline .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--green); }

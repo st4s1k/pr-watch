@@ -3,19 +3,19 @@
    selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .draftpreview-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
-  .tkpv { display: grid; gap: 10px; margin: 0 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  .tkpv { display: grid; gap: 10px; margin: 0 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-m);
     font-size: var(--size-body); color: var(--text); }
   .tkh { color: var(--title); font-weight: 650; font-family: var(--font-title); font-size: var(--size-heading); }
   .tkl1 { color: var(--title); font-weight: 650; }
   .tkl2 { color: var(--muted); font-size: var(--size-small); }
-  .tksum, .tkdiff { padding: 8px 10px; background: var(--well); border-radius: 8px; }
+  .tksum, .tkdiff { padding: 8px 10px; background: var(--well); border-radius: var(--radius-m); }
   .tksum { color: var(--title); font-weight: 600; }
   .tkdiff { display: grid; gap: 4px; font-size: var(--size-body); }
   .tkdl b { color: var(--title); }
   .tkdiff .del { color: var(--red); }
   .tkdiff .add { color: var(--green); }
   .tkbody > summary { color: var(--blue); font-size: var(--size-body); }
-  .tkbody .cht-text { margin-top: 6px; max-height: 263px; overflow-y: auto; padding: 8px 10px; border-radius: 8px; background: var(--well); }
+  .tkbody .cht-text { margin-top: 6px; max-height: 263px; overflow-y: auto; padding: 8px 10px; border-radius: var(--radius-m); background: var(--well); }
   .tkwhy { margin: 0; color: var(--red); font-size: var(--size-small); font-weight: 600; }
   .tkacts { display: flex; gap: 10px; align-items: center; }
   .tkdone { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--well); border: 0; }

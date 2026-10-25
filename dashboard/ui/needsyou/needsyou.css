@@ -5,7 +5,7 @@
 @layer components {
   .needscall { flex: none; color: var(--amber); font-size: var(--size-small); font-weight: 650; white-space: nowrap; }
   .needsyou { display: inline-flex; align-items: center; color: var(--amber); background: var(--amber-bg);
-    box-shadow: var(--shadow); border-radius: 999px; padding: 7px 13px; font-weight: 650; text-decoration: none;
+    box-shadow: var(--shadow); border-radius: var(--radius-m); padding: 7px 13px; font-weight: 650; text-decoration: none;
     white-space: nowrap; }
   .needsyou:hover { filter: brightness(1.05); }
   body.panel .needsyou { display: block; margin-top: 2px; padding: 0; background: none; box-shadow: none;

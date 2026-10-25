@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every corner takes one of three sizes
+- **Changed** Corners are smaller and the same everywhere: 8 px for cards and dialogs, 6 px for buttons and
+  fields, 4 px for small badges. Dots, switches and progress bars stay fully round.
+
 ## v1.259.3 · 2026-10-25
 
 ### Every close mark is a bigger, thicker X

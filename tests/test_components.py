@@ -5282,7 +5282,7 @@ class Components(ReadOnly):
         page.js("tab = 'all'; bandFold.set('done', false); renderPrs(); 0")
         self.assertEqual(page.js("""(l => (s => [l === [...$('prs').children].pop(), s.backgroundColor, s.borderTopWidth, s.borderLeftWidth,
             s.borderBottomWidth, s.borderTopLeftRadius])(getComputedStyle(l)))(document.querySelector('#prs > .band.mergedlist'))"""),
-                         [True, token("backgroundColor", "panel"), "0px", "0px", "0px", token("borderTopLeftRadius", "r-surface")],
+                         [True, token("backgroundColor", "panel"), "0px", "0px", "0px", token("borderTopLeftRadius", "radius-l")],
                          "All's: last, a band surface with no border")
         self.assertEqual(page.errors(), [])
 

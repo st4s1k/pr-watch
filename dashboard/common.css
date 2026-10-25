@@ -73,7 +73,7 @@
    native checkboxes (Chrome's blue on dark) are drawn in the theme's colours. Their color is never seen, but Chrome's
    default for it is white, and the no-white test reads it */
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input) {
-  appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px;
+  appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: var(--radius-s);
   background: var(--bg); color: var(--text); flex: none; }
 :root[data-theme="steampunk"] input[type=checkbox]:not(.switch input):checked { border-color: var(--primary-ink);
   background: var(--primary-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2315191b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9'/%3E%3C/svg%3E") center / 11px no-repeat; }
@@ -109,7 +109,7 @@ header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-
 h1 { font-family: var(--font-title); font-size: var(--size-page); margin: 0; font-weight: 650; letter-spacing: -.01em; color: var(--title); }
 .meta { color: var(--muted); font-size: var(--size-body); }
 .sha { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--size-small); padding: 2px 6px;
-  border-radius: 6px; background: var(--grey-bg); color: var(--text); }
+  border-radius: var(--radius-s); background: var(--grey-bg); color: var(--text); }
 .spacer { flex: 1; }
 a { color: var(--blue); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -122,7 +122,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
    (tokens.css). Only the menu-bar panel keeps its own (index.html, frozen) */
 .switch { display: flex; align-items: center; gap: 8px; user-select: none; font-weight: 550; position: relative; }
 .switch input { position: absolute; opacity: 0; width: 28px; height: 16px; margin: 0; left: 0; }
-.track { width: 28px; height: 16px; border-radius: 8px; background: var(--track-off); box-shadow: var(--track-ring);
+.track { width: 28px; height: 16px; border-radius: 999px; background: var(--track-off); box-shadow: var(--track-ring);
   position: relative; transition: background .2s; flex: none; }
 .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
   background: var(--knob-off); transition: transform .15s; }
@@ -137,7 +137,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .switch.wordsfirst input { left: auto; right: 0; }      /* never on the words' ? */
 /* the menu-bar panel keeps the switch it was accepted with (2026-10-01); its own sizes are in index.html, pickmenu.css */
 body.panel .switch input { width: 38px; height: 22px; }
-body.panel .track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);
+body.panel .track { width: 38px; height: 22px; border-radius: var(--radius-l); background: var(--grey-bg); border: 1px solid var(--line);
   box-shadow: none; transition: background .2s; }
 body.panel .track::after { width: 16px; height: 16px; background: var(--knob); box-shadow: var(--knob-lift); transition: transform .2s; }
 body.panel .switch input:checked + .track { background: var(--green); border-color: var(--green); box-shadow: none; }
@@ -151,21 +151,21 @@ body.panel .switch.small input:checked + .track::after { transform: translateX(1
 h2 { font-family: var(--font-title); font-size: var(--size-heading); letter-spacing: -.01em; color: var(--title); margin: 0 0 10px;
   font-weight: 650; } h2 .n { color: var(--muted); font-weight: 400; }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: var(--size-small); font-weight: 600; text-decoration: none;
-  padding: 3px 9px; border-radius: 999px; background: var(--grey-bg); color: var(--grey); white-space: nowrap; }
+  padding: 3px 9px; border-radius: var(--radius-s); background: var(--grey-bg); color: var(--grey); white-space: nowrap; }
 a.pill:hover, button.pill:hover { filter: brightness(.96); text-decoration: underline; } button.pill { border: 0; }
 .pill.blue { background: var(--blue-bg); color: var(--blue); } .pill.amber { background: var(--amber-bg); color: var(--amber); }
 .pill.green { background: var(--green-bg); color: var(--green); } .pill.red { background: var(--red-bg); color: var(--red); }
 .pill.me { background: var(--me-bg); color: var(--me); }
 .pill svg { width: 12px; height: 12px; flex: none; }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
-.icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none;
+.icon { width: 26px; height: 26px; border-radius: var(--radius-m); display: grid; place-items: center; flex: none;
   background: var(--grey-bg); color: var(--grey); }
 .icon svg { width: 14px; height: 14px; }
 .icon.blue { background: var(--blue-bg); color: var(--blue); } .icon.amber { background: var(--amber-bg); color: var(--amber); }
 .icon.green { background: var(--green-bg); color: var(--green); } .icon.red { background: var(--red-bg); color: var(--red); }
 .icon.me { background: var(--me-bg); color: var(--me); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; max-width: min(640px, calc(100vw - 32px));
-  background: var(--text); color: var(--bg); padding: 9px 12px 9px 16px; border-radius: 10px; font-weight: 600;
+  background: var(--text); color: var(--bg); padding: 9px 12px 9px 16px; border-radius: var(--radius-m); font-weight: 600;
   transition: all .25s; pointer-events: none; display: flex; gap: 10px; align-items: center; z-index: 40;
   overflow-wrap: anywhere; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
@@ -173,7 +173,7 @@ a.pill:hover, button.pill:hover { filter: brightness(.96); text-decoration: unde
 .dialog { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: center; justify-content: center;
   padding: 24px 16px; z-index: 30; backdrop-filter: blur(2px); }
 .dialog.open { display: flex; }
-.dialog .box { background: var(--panel); border-radius: var(--r-surface); width: 100%; max-width: 560px;
+.dialog .box { background: var(--panel); border-radius: var(--radius-l); width: 100%; max-width: 560px;
   max-height: calc(100vh - 48px); display: flex; flex-direction: column; overflow: hidden; }   /* flat, no shadow: look A */
 .dialog .head { padding: 18px var(--pad) 10px; }
 .dialog .head h2 { font-size: var(--size-sheet); margin: 0; }       /* the title font and colour: h2's */
@@ -186,14 +186,14 @@ a.pill:hover, button.pill:hover { filter: brightness(.96); text-decoration: unde
 .dialog ul.plain li { padding: 6px 0; display: flex; gap: 8px; align-items: baseline; }
 .dialog ul.plain li + li { border-top: 1px solid var(--hair); }
 .dialog code, code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: var(--size-small); padding: 1px 5px;
-  border-radius: 5px; background: var(--grey-bg); }
-.warnbox { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); font-size: var(--size-body); font-weight: 550; }
+  border-radius: var(--radius-s); background: var(--grey-bg); }
+.warnbox { margin: 10px 0 4px; padding: 9px 12px; border-radius: var(--radius-m); background: var(--amber-bg); color: var(--amber); font-size: var(--size-body); font-weight: 550; }
 .warnbox.bad { background: var(--red-bg); color: var(--red); }
 .warnbox.good { background: var(--green-bg); color: var(--green); }
 .steps { list-style: none; margin: 8px 0; padding: 0; }
 .steps li { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
 .steps li .icon { width: 22px; height: 22px; }
-.panel { background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); }
+.panel { background: var(--panel); border-radius: var(--radius-l); box-shadow: var(--shadow); }
 dl.coffee-details { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; margin: 6px 0 12px; }
 dl.coffee-details dt { color: var(--muted); font-weight: 600; }
 dl.coffee-details dd { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

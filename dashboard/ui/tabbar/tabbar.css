@@ -11,9 +11,9 @@
     flex: none; background: none; font-size: var(--size-title); font-weight: 550; color: var(--muted); }
   .tab:hover { background: none; color: var(--text); }
   .tab.on { color: var(--title); }
-  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 999px;
     background: var(--green); }
-  .tab .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: var(--size-tiny); font-weight: 700;
+  .tab .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-m); font-size: var(--size-tiny); font-weight: 700;
     color: color-mix(in srgb, var(--amber) 70%, var(--text));
     color: light-dark(color-mix(in srgb, var(--amber) 70%, var(--text)), var(--amber));
     background: color-mix(in srgb, var(--amber) 18%, transparent); }

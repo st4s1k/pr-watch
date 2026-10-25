@@ -4,7 +4,7 @@
    dark panel, so a light theme shows it too. Not in the page: the tab fetches it (ui/tickettab/). */
 @layer components {
   .startsub { color: var(--muted); font-weight: 500; }   /* the ticket's title after its key, as the mockup's h3 span */
-  .startopt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; }
+  .startopt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-m); }
   .startopt + .startopt { margin-top: 14px; }              /* the mockup's 14px between its rows */
   .startopt.on { background: color-mix(in srgb, var(--text) 5%, transparent); }
   .startopt input { margin-top: 3px; }

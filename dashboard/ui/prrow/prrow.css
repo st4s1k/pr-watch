@@ -4,7 +4,7 @@
    part, the merged list its own look. Flat: no shadow, no coloured edge. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   /* a band: one surface, its heading inside, sentence case, the count muted */
-  #prs > .band:not(.mine, .mergedlist) { background: var(--panel); border-radius: var(--r-surface); padding: 14px 0 6px;
+  #prs > .band:not(.mine, .mergedlist) { background: var(--panel); border-radius: var(--radius-l); padding: 14px 0 6px;
     margin: 0 0 18px; box-shadow: inset 0 0 0 1px var(--edge); container-type: inline-size; }
   #prs > .band:not(.mine, .mergedlist) > h2 { display: flex; align-items: baseline; gap: 7px; margin: 0; padding: 0 var(--pad) 6px; }
   #prs > .band > .clear { margin: 0; padding: 11px var(--pad); background: none; border-radius: 0; box-shadow: none; }
@@ -69,7 +69,7 @@
   .pwhat:has(> .fcaret) > :not(.fcaret, .title, .onum) { grid-column: 2 / -1; }
   .pwhat > .fcaret { grid-row: 1; grid-column: 1; align-self: center; color: var(--muted); }
   :is(.prow, .grow):has(> button.caret) { position: relative; z-index: 0; }
-  button.caret { position: absolute; inset: 0; z-index: -1; margin: 0; padding: 0; border: 0; border-radius: 8px;
+  button.caret { position: absolute; inset: 0; z-index: -1; margin: 0; padding: 0; border: 0; border-radius: var(--radius-m);
     background: none; box-shadow: none; }
   button.caret:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .byline .msep { color: var(--muted); margin: 0 2px; }

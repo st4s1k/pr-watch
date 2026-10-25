@@ -4,7 +4,7 @@
    for My tickets' .tgroup (its sprint heading: padding, bold, 13px), which this section also carries. Loads with My
    tickets' part. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  .tgcard { margin: 6px var(--pad) 0; padding: 0 0 18px; font-size: var(--size-heading); font-weight: 400; color: var(--text); border-radius: 12px;
+  .tgcard { margin: 6px var(--pad) 0; padding: 0 0 18px; font-size: var(--size-heading); font-weight: 400; color: var(--text); border-radius: var(--radius-l);
     background: var(--surface-ticket); container-type: inline-size; }
   .tgcard::before { content: none !important; }
   .band.mine > .tgcard:last-child { margin-bottom: var(--pad); }

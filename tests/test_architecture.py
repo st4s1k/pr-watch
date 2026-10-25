@@ -210,7 +210,7 @@ class Ratchet(unittest.TestCase):
 
 
     def test_corners_and_tints_come_from_the_tokens(self):
-        for key, hint in (("raw_corners", "use var(--row-corner) / var(--radius-…)"), ("raw_tints", "use a --tint- token")):
+        for key, hint in (("raw_corners", "use var(--radius-l|m|s), or 50% / 999px for round"), ("raw_tints", "use a --tint- token")):
             for path, count in self.now[key].items():
                 with self.subTest(key=key, path=path):
                     self.assertIn(path, self.kept[key], f"{path} writes its own {key[4:]}: {hint}")

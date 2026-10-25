@@ -4,7 +4,7 @@
    padding (12 × 20.25 + 20 px), then scrolls. The focus ring goes round the whole box. The hint leans a fifth toward
    the text: on a card's tint and the box's, the theme's muted fell below 4.5:1 in the light themes (4.29). */
 @layer components {
-  .abox { border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+  .abox { border: 1px solid var(--line); border-radius: var(--radius-m); background: color-mix(in srgb, var(--text) 3%, transparent); }
   .abox:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
   .abox textarea { display: block; box-sizing: border-box; width: 100%; min-height: 90px; max-height: 263px;
     overflow-y: auto; resize: none; margin: 0; padding: 10px 12px; border: 0; background: transparent; outline: none;

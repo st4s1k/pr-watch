@@ -20,7 +20,7 @@
   .qcard { padding: 6px 12px 14px 124px; display: grid; gap: 8px; }
   .qlbl { color: var(--muted); font-size: var(--size-small); font-weight: 600; margin-top: 4px; }
   .qparts { display: grid; gap: 6px; font-size: var(--size-body); line-height: 1.45; color: var(--text);
-    background: color-mix(in srgb, var(--text) 5%, transparent); padding: 12px 14px; border-radius: 8px; }
+    background: color-mix(in srgb, var(--text) 5%, transparent); padding: 12px 14px; border-radius: var(--radius-m); }
   .qpart { display: flex; }
   .qpart b { flex: none; width: 76px; color: var(--title); }
   .qparts a, .qread a { color: var(--blue); text-decoration: none; }
@@ -31,7 +31,7 @@
   .qlink span { color: var(--muted); font-weight: 600; white-space: nowrap; }
   .qlink input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; outline: none; font: inherit; color: var(--text); }
   .qread { font-size: var(--size-body); color: var(--text); padding: 10px 12px; border-left: 3px solid var(--green);
-    background: color-mix(in srgb, var(--green) 7%, transparent); border-radius: 0 8px 8px 0; }
+    background: color-mix(in srgb, var(--green) 7%, transparent); border-radius: 0 var(--radius-m) var(--radius-m) 0; }
   .qread b { color: var(--title); }
   .qread a { margin-left: 10px; }
   .qadd { display: flex; gap: 12px; align-items: baseline; padding: 9px 6px; border-top: 1px solid var(--line); font-size: var(--size-body); }

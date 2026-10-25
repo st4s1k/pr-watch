@@ -13,7 +13,7 @@
    session). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0) has no
    CSS nesting before Safari 16.5 */
 @layer components {
-  .band.tickets { margin: 0 0 18px; background: var(--panel); border-radius: 12px; padding: 14px 0 6px;
+  .band.tickets { margin: 0 0 18px; background: var(--panel); border-radius: var(--radius-l); padding: 14px 0 6px;
     container-type: inline-size; }
   .band.tickets > h2 { display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); }
   .band.tickets > h2 .n { font-weight: 400; color: var(--muted); }

@@ -15,15 +15,15 @@
   .cardbar.inround .acts { flex: 0 1 auto; }        /* Next's card: its count and Next › at the right */
   .cardbar .cbround { margin-left: auto; display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
   .cardbar .cbmore, .cbmore.tkmenu { position: relative; display: inline-flex; margin-left: auto; }
-  :is(.cardbar, .tkmenu) .cbmorebtn { border: 0; background: none; color: var(--muted); border-radius: 6px; padding: 2px 4px;
+  :is(.cardbar, .tkmenu) .cbmorebtn { border: 0; background: none; color: var(--muted); border-radius: var(--radius-s); padding: 2px 4px;
     font-weight: 700; line-height: 1; }
   :is(.cardbar, .tkmenu) .cbmorebtn:hover, :is(.cardbar, .tkmenu) .cbmorebtn[aria-expanded="true"] { color: var(--text); background: none; }
   :is(.cardbar, .tkmenu) .cbmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; min-width: 180px; padding: 6px;
-    border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+    border-radius: var(--radius-l); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
   :is(.cardbar, .tkmenu) .cbmenu.up { top: auto; bottom: calc(100% + 6px); }   /* near the window's bottom */
   :is(.cardbar, .tkmenu) .cbmenu[hidden] { display: none; }
   :is(.cardbar, .tkmenu) .cbmenu button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none;
-    padding: 7px 8px; border-radius: 9px; text-align: left; color: var(--text); font-size: var(--size-body); font-weight: 550;
+    padding: 7px 8px; border-radius: var(--radius-m); text-align: left; color: var(--text); font-size: var(--size-body); font-weight: 550;
     white-space: nowrap; }
   :is(.cardbar, .tkmenu) .cbmenu button:hover, :is(.cardbar, .tkmenu) .cbmenu button:focus-visible { background: var(--grey-bg); }
   @media (max-width: 700px) {                         /* a phone: the buttons go under the switches */

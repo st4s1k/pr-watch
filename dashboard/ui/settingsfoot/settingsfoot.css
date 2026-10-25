@@ -8,7 +8,7 @@
   .cfgout { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
   .cfgout[hidden] { display: none; }
   .cfgline { border-top: 1px solid var(--line); margin-top: 4px; }
-  #cfgUninstall { width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--red); color: var(--on-red);
+  #cfgUninstall { width: 100%; padding: 8px 12px; border: 0; border-radius: var(--radius-m); background: var(--red); color: var(--on-red);
     font-weight: 650; box-shadow: none; }
   #cfgUninstall:hover { filter: brightness(1.08); }
   @media (max-width: 700px) {

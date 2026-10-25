@@ -1,0 +1,46 @@
+/* Every list row's hover, picked, lit and opened look, in one place, from the role tokens of ui/tokens.css
+   (--tint-hover, --tint-picked, --tint-lit, --row-corner, --row-open-corner); tests/test_architecture.py refuses a new row
+   state rule anywhere else, and a new raw corner or colour mix (the old ones are listed, and only shrink). My tickets' rows are in ticketrows.css, loaded with them.
+   Each :hover is written :is(:hover, .hovered): the gallery (ui/rowstate/rowstates.js) shows a state with the class.
+   A folded row lights up a little under the mouse (mockups/rowhover, look B, extra.css: .rh-b; the maintainer
+   2026-10-09: "go with your pick", then "yes, one-line rows too"): a faint wash under it, the theme's text at 5 %,
+   6 px in from the surface's sides with 8 px corners, and the faint lines over and under it (ui/hairline/) fade.
+   My PRs' folded rows (ui/minerow/): the wash is the row's button, and the caret turns the text's colour; under the
+   mouse means the row, not Reviewing now's bar under it (ui/reviewrail/), which keeps the line under the card.
+   A band's closed rows (ui/prrow/'s .onerow, ui/bandfold/) and the Review queue's, Activity's and log's (a.item): the
+   wash is a layer of its own behind the words (a band row's ::before is its line), and their caret turns the text's colour too
+   (mockups/carets, column A). The card a link names, lit a moment (ui/cardfocus/): flat, a blue edge and a faint blue
+   wash, as the picked mockup; the card Next's round is on (ui/nextround/) the same, while it is there.
+   No hand: a plain control has the arrow, as in a Mac app (DECISIONS.md). Flat selectors: no CSS nesting before
+   Safari 16.5 */
+@layer components {
+  /* hover */
+  .minecard:not(.open, .lit, .onround) > .top > .caret { inset: 1px var(--wash-in); transition: background-color .12s; }
+  .minecard:not(.open, .lit, .onround) > .top:is(:hover, .hovered) > .caret { background: var(--tint-hover); }
+  .minecard:not(.open, .lit, .onround) > .top:is(:hover, .hovered) .fcaret { color: var(--text); }   /* a closed PR row's: ui/prrow/ */
+  .minecard .fcaret { transition: color .12s; }
+  :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard:not(.open, .lit, .onround):has(> .top:is(:hover, .hovered))::before,
+  :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard:not(.open, .lit, .onround):has(> .top:is(:hover, .hovered)):not(:has(> .minerail)) + .minecard::before { opacity: 0; }
+
+  .onerow, a.item { z-index: 0; }   /* its own stacking context: the wash goes under its words */
+  a.item { position: relative; }
+  :is(.onerow, a.item)::after { content: ""; position: absolute; inset: 1px var(--wash-in); z-index: -1; border-radius: var(--row-corner);
+    transition: background-color .12s; }
+  /* an open band's rows start at the fold's edge (ui/foldpiece/): the wash reaches 5 px left of it, so the room before the
+     chevron's stroke is the 12 px after the age */
+  #prs > .band:has(> h2 > .bandfold):not(.shut) > .onerow::after { left: -5px; }
+  :is(.onerow, a.item):is(:hover, .hovered)::after { background: var(--tint-hover); }
+  .onerow:is(:hover, .hovered) > .grow > .fcaret { color: var(--text); }
+  #prs > .band > .onerow:is(:hover, .hovered)::before, #prs > .band > .onerow:is(:hover, .hovered) + :is(.card, .row, .onerow)::before { opacity: 0; }
+
+  /* lit: a link's card, and the one Next's round is on */
+  .card.lit, .row.lit, .mrow.lit, .card.onround, .tgcard.lit, .tgone.lit > .card { background: var(--tint-lit);
+    box-shadow: inset 0 0 0 1.5px var(--tint-lit-edge); }
+  #prs > .band > .card.lit:not(.minecard), #prs > .band > .card.onround, #prs > .band.quiet > .row.lit,
+  .card.minecard.lit, .tgone.lit > .card.minecard { border-radius: var(--row-corner); }
+
+  /* opened: My PRs' card, a flat well and its edge (a lit or Next's round one keeps the lit look above) */
+  .card.minecard.open { border-radius: var(--row-open-corner); }
+  .card.minecard.open:not(.lit, .onround) { background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }
+  #prs > .band > .card.revcard.opened { border-radius: var(--row-open-corner); background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }
+}

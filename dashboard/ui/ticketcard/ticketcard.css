@@ -10,7 +10,7 @@
 @layer components {
   .tgbody .tkcard { padding-left: calc(8px + 26px); }   /* in My tickets' fold: the surface reaches 8 px left of the content */
   .tkcard { margin: 0 8px 8px; padding: 6px calc(var(--pad) - 8px) 14px calc(var(--pad) - 8px + 26px);
-    border-radius: 0 0 12px 12px; background: var(--well); font-size: var(--size-body);
+    background: var(--well); font-size: var(--size-body);
     --tk-amber: color-mix(in srgb, var(--amber) 80%, var(--text));
     --tk-green: color-mix(in srgb, var(--green) 80%, var(--text)); --tk-blue: color-mix(in srgb, var(--blue) 80%, var(--text)); }
   .tkhead { display: flex; align-items: baseline; margin: 0 0 14px; }

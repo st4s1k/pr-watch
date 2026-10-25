@@ -3,7 +3,7 @@
 // nor its Claude session a line in its <answer>.live. The Mac's sleep is no run time (reader/sleep.ts).
 // One rule for the watchdog (lanehang.ts), which acts on it, and the In flight cards, which show it amber.
 // What each stage usually takes comes from the last ships and builds in queue.log. Pure, no $.
-import { median, round, secondsBetween, stamp } from './clock.ts'
+import { local, median, round, secondsBetween, stamp } from './clock.ts'
 import { buildMinutes, medians, PUSHED } from './shipping.ts'
 import { sleptBetween, type Note } from './sleep.ts'
 
@@ -47,7 +47,7 @@ export function lastStep(steps: string[], now: Date): Date | null {
   for (let i = steps.length - 1; i >= 0; i--) {
     const m = /^(\d\d):(\d\d) /.exec(steps[i]!)
     if (!m) continue
-    const at = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, +m[1]!, +m[2]!)
+    const at = (back: number) => local(now.getFullYear(), now.getMonth(), now.getDate() - back, +m[1]!, +m[2]!, 0, 0, now)
     return at(0).getTime() > now.getTime() + AHEAD ? at(1) : at(0)
   }
   return null

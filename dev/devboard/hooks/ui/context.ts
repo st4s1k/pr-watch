@@ -27,6 +27,7 @@ export type Drawing = {
   moving: Moving[]                    // filled as the board draws
   pulsing: boolean                    // a card's border pulses: the pane is drawn again a few times a second
   dropdowns?: Dropdowns               // which dropdown is open, its list as its face drew it (absent: none opens)
+  hover?: { card: string; line: string }   // the cut line under the pointer, drawn whole (rowhit.tsx)
   folds?: Folded                      // the cards folded, as a click on their title line left them (folds.ts; absent: as at first)
 }
 

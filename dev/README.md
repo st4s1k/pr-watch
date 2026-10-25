@@ -230,7 +230,8 @@ Layout:
   message its record's link. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could
   not apply (its queue.log line, the last day's), a new Stuck row or a build at twice its usual cost; each stays in the
-  Notifications card until dismissed, never cut there (a long one wraps under its text, the × on its first line). Reads the runners' files itself every 5 s while
+  Notifications card until dismissed (a long one is cut with … to one row, and wraps whole under its text, the × on its first line, while the pointer is on it).
+  Every cut line of the board does so on hover: In flight's title, Released's, Errors' and their → lines, the Queue's building row, Done's and Parked's rows (`hooks/components/rowhover.tsx`, its hit layer `hooks/rowhit.tsx`). Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; run-queue.sh
   usage at most once a minute). The status line shows only while the board is open, or in a session named pr-watch-dev
   (`hooks/sessionname.ts`). `/progress` says the same read in named sections, one line per thing, with no Claude turn

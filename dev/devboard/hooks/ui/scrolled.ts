@@ -12,6 +12,9 @@ import { LAYER } from './layers.tsx'
 export const layerTop = (offset: number, top: number, rows: number) => Math.max(0, Math.min(rows, offset - top))
 
 const isLayer = (c: Node | string): c is Node => typeof c !== 'string' && String(c.props?.key).startsWith(LAYER)
+// The layer with its top set to `at`; one that holds its rows (rowhit.tsx, queuehit.tsx) is told how many are above the window
+const moveLayer = (c: Node, at: number): Node => ({ ...c, props: { ...c.props, top: at },
+  children: (c.children || []).map((k) => (typeof k === 'string' || !k.props?.props ? k : { ...k, props: { ...k.props, props: { ...(k.props.props as object), skip: at } } })) })
 const grows = (n: Node) => (typeof n.props?.flexGrow === 'number' ? n.props.flexGrow : 0)
 
 // The tree with each hit layer's top set for `offset`, its first row in view. `top` and `rows`: where the tree sits
@@ -32,6 +35,6 @@ export function scrolled(n: Node, offset: number, top = 0, rows = height(n)): No
   }
   const at = layerTop(offset, top, rows)
   const children = (n.children || []).map((c) =>
-    (typeof c === 'string' ? c : isLayer(c) ? { ...c, props: { ...c.props, top: at } } : moved.get(c) || c))
+    (typeof c === 'string' ? c : isLayer(c) ? moveLayer(c, at) : moved.get(c) || c))
   return { ...n, children }
 }

@@ -122,11 +122,20 @@ function previewHere($: EngineInterface, list: QueueKey, title: string) {
   $.ui.invalidate('ui.render')
 }
 
-// A queue's, a Done's or a Parked part's row whose title is under the pointer (queuehit.tsx, parkedhit.tsx), or none (''): the
+// A queue's, a Done's, a Released's or a Parked part's row whose title is under the pointer (queuehit.tsx, rowhit.tsx), or none (''): the
 // row drawn with the whole title, a Parked row with its [ Unpark ] too
 function hoverHere($: EngineInterface, list: ListKey, title: string) {
   if ((view.hovers[list] ?? '') === title) return
   view.hovers = { ...view.hovers, [list]: title || undefined }
+  $.ui.invalidate('ui.render')
+}
+
+// A plain card's cut line under the pointer (rowhit.tsx, layers.tsx), keyed in the card, or none (''): drawn whole. A leave
+// that comes after the next card's enter is not this card's to take
+function lineHere($: EngineInterface, card: string, line: string) {
+  if (!line && view.line?.card !== card) return
+  if (view.line?.card === card && view.line.line === line) return
+  view.line = line ? { card, line } : undefined
   $.ui.invalidate('ui.render')
 }
 
@@ -138,12 +147,13 @@ async function hit($: EngineInterface, key: string, d: Posted) {
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
   if (typeof d.parkAt === 'string' && list && isQueue(list)) return parkHere($, list, d.parkAt)
   if (typeof d.unparkAt === 'string' && list && isParked(list)) return unparkHere($, list, d.unparkAt)
-  if (typeof d.hoverAt === 'string' && list && (isParked(list) || isDone(list))) return hoverHere($, list, d.hoverAt)
+  if (typeof d.hoverAt === 'string' && list && (isParked(list) || isDone(list) || list === 'released')) return hoverHere($, list, d.hoverAt)
   if (typeof d.hoverAt === 'string' && list && isQueue(list)) {
     hoverHere($, list, d.hoverAt)
     if (typeof d.previewAt !== 'string') return
   }
   if (typeof d.previewAt === 'string' && list && isQueue(list)) return previewHere($, list, d.previewAt)
+  if (typeof d.hoverAt === 'string' && !list) return lineHere($, key, d.hoverAt)
   if (d.down) {
     if (await foldAt($, key, d.y)) return
     if (clicked(list && !folded(view.folds, list) ? list : null, await $.clock.now())) $.ui.invalidate('ui.render')

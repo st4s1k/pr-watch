@@ -15,8 +15,9 @@
 // pointer on its ‖ it reads "✕ Remove pause" and a click takes it away. Not on the item being built: it has started.
 // With the pointer on an item's title (the maintainer, 2026-10-19: "I want to see the full text on hover for an item in
 // the queue, I see only ... at the end of the line"), its row unfolds to the whole title, wrapped under it, the rows
-// below a line or more down; away, it folds back to one line cut with …. That row ends with [ Park ] where its size · kind
-// stood (the maintainer, 2026-10-24: "park on hover from queue"); a click on it parks the item (queuehit.tsx, parkio.ts)
+// below a line or more down; away, it folds back to one line cut with ….
+// That row ends with [ Park ] where its size · kind stood (the maintainer, 2026-10-24: "park on hover from queue"); a click on
+// it parks the item (queuehit.tsx, parkio.ts). The item being built opens too, with no pause here and no [ Park ]: it has started
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
@@ -78,7 +79,7 @@ const titleRoom = (i: QueueItem, iw: number, kindW: number) =>
 
 // Its title's lines: one, cut with …; the one under the pointer (<hover>) whole, wrapped to its room
 const titleLines = (i: QueueItem, iw: number, kindW: number, hover?: string) =>
-  !i.building && i.title === hover ? wrap(i.title, titleRoom(i, iw, kindW)) : [cut(i.title, titleRoom(i, iw, kindW))]
+  i.title === hover ? wrap(i.title, titleRoom(i, iw, kindW)) : [cut(i.title, titleRoom(i, iw, kindW))]
 
 function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string) {
   const fade = faint ? FADE[faint] : null
@@ -145,9 +146,9 @@ function QueueList({ list, title, items, lines = [], paused, preview, hover, ...
       : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at), hover)}
     hit={(shown) => hitLayer(list, shown.flatMap((e): QueueRow[] => {
       if ('line' in e) return [e.line.pause ? { pause: true } : e.line.preview ? { preview: items[e.line.at]!.title } : {}]
-      if (e.item.building) return [{}]
       const item = { n: numbers[e.at] || 0, title: e.item.title }
-      return [{ item }, ...titleLines(e.item, iw, kindW, hover).slice(1).map((): QueueRow => ({ item, more: true }))]
+      return [{ item, ...(e.item.building ? { building: true as const } : {}) },
+        ...titleLines(e.item, iw, kindW, hover).slice(1).map((): QueueRow => ({ item, more: true }))]
     }), paused, preview, hover)} />
 }
 

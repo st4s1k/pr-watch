@@ -8,22 +8,37 @@
 // dropdown's list is drawn by the pane, over all of it (components/Pane.tsx). A card that folds draws its title line
 // alone while folded (folds.ts).
 import type { RenderChildren, RenderElement } from 'claude-code'
-import { asNode, inFlow, natural, placeAll, type Node } from '../layout.ts'
+import { asNode, height, inFlow, natural, placeAll, type Node, type Placed } from '../layout.ts'
+import type { HitRow } from '../rowhit.tsx'
 import { Card, type CardProps } from './Card.tsx'
 import { drawing } from './context.ts'
 import { Line, type LineProps } from './Line.tsx'
 import { Words } from './Words.tsx'
 
 export const LAYER = 'hl-'           // a hit layer's Box key starts so (scrolled.ts finds them by it)
+export const CUT = 'cl-'             // a cut line's Box key starts so (rowhover.tsx's CutLine; block() gives it its rows)
 
-// A Client over its parent, the whole of it, or from `top` down (its rows above the window: scrolled.ts)
-export function HitLayer({ key, top = 0 }: { key: string; top?: number }) {
+// A Client over its parent, the whole of it, or from `top` down (its rows above the window: scrolled.ts). With `rows`
+// (one for each row of the card: what the pointer is on), the shared row hit layer (rowhit.tsx) that tells the hover
+export function HitLayer({ key, top = 0, rows, hover }: { key: string; top?: number; rows?: HitRow[]; hover?: string }) {
   const { Box, Client } = drawing().el
   return (
     <Box key={LAYER + key} position="absolute" top={top} left={0} right={0} bottom={0}>
-      <Client key={'hit-' + key} module="../hit.tsx" width="100%" height="100%" />
+      {rows ? <Client key={'hit-' + key} module="../rowhit.tsx" props={{ rows, ...(hover ? { hover } : {}) }} width="100%" height="100%" />
+        : <Client key={'hit-' + key} module="../hit.tsx" width="100%" height="100%" />}
     </Box>
   )
+}
+
+// Each row of a block, top down, with the key of the cut line on it: '' for a row that is none. Every block has its rows,
+// even with none cut: the layer's Client keeps its module while it lives, so a card must not swap it when a line starts to fit
+function cutRows(placed: Placed[], rows: number): HitRow[] {
+  const out: HitRow[] = Array.from({ length: rows }, () => ({ title: '' }))
+  for (const p of placed) {
+    const key = String(p.node.props?.key ?? '')
+    if (key.startsWith(CUT)) for (let y = p.top; y < p.top + p.height && y < rows; y++) out[y] = { title: key.slice(CUT.length) }
+  }
+  return out
 }
 
 const lifted = (n: Node) => n.type === 'Button' || n.type === 'Client'
@@ -38,18 +53,22 @@ function emptied(n: Node): RenderElement {
   return h(el.Box, { ...n.props }, ...(n.children || []).map((k) => (typeof k === 'string' ? k : emptied(k)))) as RenderElement
 }
 
+// The line of the card `key` the pointer is on, if it is (context.ts)
+const hovering = (key: string) => (drawing().hover?.card === key ? drawing().hover?.line : undefined)
+
 // A card or a line on the board, `width` wide: what it draws, its hit layer over it, and over that what takes its
 // own clicks, each where its room is
 function block(key: string, width: number, grow: boolean, content: RenderElement) {
   const { Box } = drawing().el
-  const over = placeAll(asNode(content), width).filter((p) => lifted(p.node)).map((p) =>
+  const placed = placeAll(asNode(content), width)
+  const over = placed.filter((p) => lifted(p.node)).map((p) =>
     <Box key={(p.node.type === 'Button' ? 'tb-' : 'tg-') + String(p.node.props?.key)} position="absolute" top={p.top} left={p.left}>
       {p.node as RenderElement}
     </Box>)
   return (
     <Box key={'w-' + key} flexDirection="column" width={width} flexGrow={grow ? 1 : undefined}>
       {over.length ? emptied(asNode(content)) : content}
-      <HitLayer key={key} />
+      <HitLayer key={key} rows={cutRows(placed, height(asNode(content)))} hover={hovering(key)} />
       {over}
     </Box>
   )

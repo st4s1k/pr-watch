@@ -118,7 +118,7 @@ export function Board(p: BoardProps) {
       <Waiting data={d} width={cols} />
       <Sessions data={d} width={cols} wide={cols >= WIDE} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} onPress={on.sessions} />
       {view.toggles.log ? <Log data={d} width={cols} /> : null}
-      <Released data={d} width={cols} {...list('released', parts)} />
+      <Released data={d} width={cols} {...list('released', parts)} hover={p.view.hovers?.released} />
       {lanes(parts)}
     </Stack>
   )

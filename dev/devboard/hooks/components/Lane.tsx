@@ -18,6 +18,7 @@ import { BoardCard } from '../ui/layers.tsx'
 import type { ListProps, PickProps } from '../ui/List.tsx'
 import { drawing } from '../ui/context.ts'
 import { NOT_READ, spinner } from '../ui/segs.ts'
+import { CutLine } from './rowhover.tsx'
 import { After, Journey, meta, OwnPause, pauseButton, sessionButton, StageCard, StageLine, Unstuck, value } from './Flight.tsx'
 import { LaneQueue } from './QueueList.tsx'
 import { Watch } from './Watch.tsx'
@@ -70,7 +71,7 @@ export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSes
       <OwnPause key={k + '-paused'} d={d} lane={lane.pause} width={iw} />
       {lines(s.notes || [], k, iw)}
       {f ? [
-        <Line key={k + '-title'} width={iw} segs={[{ t: f.item, b: true }]} />,
+        <CutLine key={k + '-title'} width={iw} text={{ t: f.item, b: true }} />,
         <Line key={k + '-meta'} width={iw} segs={[...meta(f, d.usage, s.web), ...(s.status || [])]} />,
         <Gap key={k + '-gap'} />,
         ...(now != null ? [<Line key={k + '-now'} width={iw} segs={[{ t: nowWord(now, iw), d: true }]} />] : []),

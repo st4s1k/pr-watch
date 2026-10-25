@@ -68,3 +68,13 @@ test('at every offset, back and forth, each layer starts where it does on the bo
     expect([offset, topOf(asNode(await ui.drawn()), 'bg-root')]).toEqual([offset, layerTop(offset, 0, rows)])
   }
 })
+
+test('a layer that holds its rows is told how many are above the window: its Client gets skip as its top', () => {
+  const rows = [{ title: 'a' }, { title: 'b' }, { title: 'c' }]
+  const holds: Node = { type: 'Box', props: { key: 'hl-held', position: 'absolute', top: 0 },
+    children: [{ type: 'Client', props: { key: 'hit-held', module: '../rowhit.tsx', props: { rows } } }] }
+  const col: Node = { type: 'Box', props: { key: 'held', flexDirection: 'column' }, children: [holds, ...lines('held', 6)] }
+  const client = (tree: Node) => must(must(tree, 'hl-held'), 'hit-held').props?.props
+  expect(client(scrolled(col, 2))).toEqual({ rows, skip: 2 })
+  expect(must(scrolled(col, 2), 'hl-held').props?.top).toBe(2)
+})

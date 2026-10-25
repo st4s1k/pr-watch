@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Stages on a teammate's PR row's second line
+
+- **Changed** **Stages** now sits at the right end of a teammate's PR row's second line, right under **⋯**. The title line holds the title and **⋯**.
+
 ## v1.259.11 · 2026-10-25
 
 ### Fixed a failing test of the unit tests' temp folder

@@ -468,15 +468,20 @@ class Components(ReadOnly):
         self.assertEqual(page.errors(), [])
 
     def test_a_teammate_s_row_has_stages_on_its_title_line_and_no_chevron_when_the_card_is_empty(self):
-        """A teammate's PR row (ui/prrow/): Stages at the right end of its title line, after the title and before the
-        menu; a card with nothing else in it draws its row with no chevron, no button and nothing to open; a card that
-        holds something keeps both."""
+        """A teammate's PR row (ui/prrow/): Stages at the right end of its second line, right under "…"; "…" stays at
+        the right end of the title line; a card with nothing else in it draws its row with no chevron, no button and
+        nothing to open; a card that holds something keeps both."""
         page = self.page("/gallery?only=repos", "typeof prRow === 'object'")
         row = page.js("(pr => prRow.row(pr, {kind: 'idle', words: 'Quiet', stages: '<button class=\"stages\">Stages</button>',"
                       " menu: '<span class=\"cbmore\"></span>'}))({repo: 'api', number: 7, title: 'T', url: 'u'})")
-        title, stages, menu = row.index('class="title"'), row.index('class="stages"'), row.index('class="cbmore"')
-        self.assertLess(title, stages)
-        self.assertLess(stages, menu)
+        title, menu, stages = row.index('class="title"'), row.index('class="cbmore"'), row.index('class="stages"')
+        self.assertLess(title, menu)
+        self.assertLess(menu, stages)
+        gl1 = row[row.index('class="gl1"'):row.index('class="byline"')]
+        byline = row[row.index('class="byline"'):]
+        self.assertIn('class="cbmore"', gl1)
+        self.assertIn('<span class="gmeta">', byline)
+        self.assertIn('class="stages"', byline)
         line = page.js("(pr => (box => [prRow.bare(box), prRow.line(pr, box)])(%s))({repo: 'api', number: 7, title: 'T', url: 'u'})"
                        % json.dumps('<div class="row" id="pr-api-7">' + row + '</div>'))
         self.assertEqual(line[0], True)
@@ -489,6 +494,31 @@ class Components(ReadOnly):
         self.assertEqual(kept[0], False)
         self.assertIn('class="caret"', kept[1])
         self.assertIn("data-oneline", kept[1])
+        _run = lambda code: page.js(f"JSON.parse(JSON.stringify((() => {{\n{code}\n}})()))")
+        box = _run(
+            "const pr = {repo: 'o/r', number: 4, title: 'Fix login redirect loop when session expires', url: 'https://x/4',"
+            " author: 'al', authorName: 'A Very Long Author Display Name'};"
+            "const stages = stateMap.reviewLink(pr);"
+            "const menu = cardBar.menu('o/r#4', [{act: 'x', label: 'X'}], 'PR #4');"
+            "document.body.innerHTML = `<div style='width:620px'>`"
+            " + prRow.row(pr, {kind: 'turn', words: 'your comment is open — waiting for author to reply', time: '2h ago', stages, menu})"
+            " + prRow.row({...pr, number: 5, title: 'Short'}, {kind: 'wait', words: 'in review', time: '1h ago', stages})"
+            " + `</div>`;"
+            "const [r1, r2] = [...document.querySelectorAll('.grow')].map(r => ({"
+            "  gl1: r.querySelector('.gl1').getBoundingClientRect(),"
+            "  by: r.querySelector('.byline').getBoundingClientRect(),"
+            "  meta: r.querySelector('.gmeta')?.getBoundingClientRect(),"
+            "  st: r.querySelector('.stages').getBoundingClientRect(),"
+            "  more: r.querySelector('.cbmore')?.getBoundingClientRect()"
+            "}));"
+            "return {r1, r2, metaStyle: r1.meta ? getComputedStyle(document.querySelector('.gmeta')).textOverflow : ''};"
+        )
+        self.assertGreaterEqual(box["r1"]["st"]["top"], box["r1"]["by"]["top"] - 2)
+        self.assertGreaterEqual(box["r1"]["st"]["top"], box["r1"]["gl1"]["bottom"] - 2)
+        self.assertAlmostEqual(box["r1"]["st"]["right"], box["r1"]["more"]["right"], delta=1.5)
+        self.assertAlmostEqual(box["r1"]["st"]["right"], box["r2"]["st"]["right"], delta=1.5)
+        self.assertLessEqual(box["r1"]["meta"]["right"], box["r1"]["st"]["left"] + 1)
+        self.assertEqual(box["metaStyle"], "ellipsis")
         self.assertEqual(page.errors(), [])
 
     def test_a_row_s_mark_and_reviewing_now_s_bar(self):

@@ -168,6 +168,14 @@ def _unrecorded(moves: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
              "notRecorded": True} for one in before]
 
 
+def _unrecorded_taken(earlier: List[Dict[str, Any]], moves: List[Dict[str, Any]]) -> List[str]:
+    """The moves between the unrecorded steps and into the first one kept ("step:a>b"); none when nothing was unrecorded."""
+    if not earlier:
+        return []
+    chain = [one["state"] for one in earlier]
+    return [f"step:{before}>{to}" for before, to in zip(chain, chain[1:] + [moves[0]["to"]])]
+
+
 def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
     """GET map?ticket=: (200, the map of the story or ticket `key`: its steps only), or (404, why) when no step is kept."""
     steps = states.steps(state_dir)
@@ -180,12 +188,10 @@ def ticket(state_dir: str, key: str) -> Tuple[int, Dict[str, Any]]:
     state, moves = entry["state"], entry.get("moves") or []
     prs = files.read_json(prkeep.path(state_dir)).get(prstates.PR.name) or {}
     earlier = _unrecorded(moves)
-    chain = [one["state"] for one in earlier]
     return 200, {"ok": True, "ticket": key, "title": _title(state_dir, key),
                  "done": [*earlier, *statemachine.rows([(states.STEP, entry)], (states.STEP.name, state))],
                  "now": _now(states.STEP, entry, states.STEP.owners[state][0]),
-                 "taken": sorted({*statemachine.taken([(states.STEP, entry)]),
-                                  *(f"step:{before}>{to}" for before, to in zip(chain, chain[1:] + [moves[0]["to"]]) if earlier)}),
+                 "taken": sorted({*statemachine.taken([(states.STEP, entry)]), *_unrecorded_taken(earlier, moves)}),
                  "toGo": [{"part": states.STEP.name, "state": one, "label": statemachine.label(states.STEP, one),
                            "who": states.STEP.owners[one][0]}
                           for one in _to_done(state)],

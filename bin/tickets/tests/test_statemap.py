@@ -82,6 +82,15 @@ class Map(unittest.TestCase):
         got = statemap.ticket(self.state, "ABC-1")[1]
         self.assertEqual((got["now"]["label"], got["now"]["running"], got["toGo"]), ("Done", False, []))
 
+    def test_a_ticket_kept_with_a_state_and_no_moves_still_has_a_map(self):
+        kit = self.kit().plug(api)
+        files.write_json(states.path(self.state), {states.STEP.name: {"ABC-1": {"state": "done"}}})
+        status, got = statemap.ticket(self.state, "ABC-1")
+        self.assertEqual((status, got["now"]["state"], got["toGo"], got["partial"], got["keptFrom"]),
+                         (200, "done", [], False, None))
+        table = api.routes(kit, lambda config: {}, FakeActs())
+        self.assertEqual(table["GET", statemap.MAP]({"ticket": ["ABC-1"]}, self.state)[0], 200)
+
     def test_a_ticket_with_nothing_kept_is_a_404(self):
         self.kit()
         self.assertEqual(statemap.ticket(self.state, "ABC-1"), (404, {"ok": False, "message": "No states kept for ABC-1"}))

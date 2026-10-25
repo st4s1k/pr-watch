@@ -26,15 +26,15 @@ test('their In flight card says what went live last, like the build lane\'s last
 test('their Done, under their Queue: the new items newest first, each its time, its title and its commit', () => {
   for (const cols of [140, 95, 60]) {
     const b = board(BUILDING, cols, { tools: true })
-    expect(blocks(must(b, 'group-tools')).map((c) => [keyOf(c), c.props?.width]))
-      .toEqual([['group-tools-head', cols], ['group-tools-rule', undefined], ['tools-flight', cols], ['tools', cols], ['done', cols]])
+    expect(blocks(must(b, 'group-tools-in')).map((c) => [keyOf(c), c.props?.width]))
+      .toEqual([['tools-flight', cols - 4], ['tools', cols - 4], ['done', cols - 4]])      // inside the lane's box
   }
   const card = must(board(BUILDING, 140, { tools: true }), 'done')
   expect([said(must(card, 'done-h')).trim(), find(card, 'done-about')]).toEqual(['▾ DONE  3 today', undefined])   // once, on the title line
   expect(said(must(card, 'dn0'))).toMatch(/^15:30  The queues' pause line says when builds go on +fabd493$/)
   expect([1, 2].map((k) => said(must(card, 'dn' + k)).slice(0, 7))).toEqual(['14:48  ', '13:57  '])
   expect(said(must(board(BUILDING, 95, { tools: true }), 'dn1'))).toMatch(/…  +5f87349$/)      // a long title cut, the commit kept
-  expect(said(must(board(BUILDING, 140), 'group-tools-h'))).toMatch(/6 waiting · 3 done · 0 parked$/)       // folded: the heading counts them
+  expect(said(must(board(BUILDING, 140), 'group-tools-h'))).toMatch(/6 waiting · 3 done · 0 parked ─*$/)       // folded: the heading counts them
 })
 
 test('its title line has Mark all seen, open and folded; folded it says how many are new', () => {

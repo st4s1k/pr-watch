@@ -14,8 +14,8 @@ test('the board sits two columns in from each side, a line below the top and abo
   const ui = await opened($, 100)
   const pad = await ui.find({ key: 'pad' })
   expect([pad?.props.marginX, pad?.props.marginY]).toEqual([2, 1])
-  expect((await ui.find({ key: 'w-flight' }))?.props.width).toBe(96)
-  expect((await ui.find({ key: 'flight' }))?.props.width).toBe(96)
+  expect((await ui.find({ key: 'w-flight' }))?.props.width).toBe(92)       // inside the lane's box: 4 less
+  expect((await ui.find({ key: 'flight' }))?.props.width).toBe(92)
 })
 
 test('/devboard reads the runners\' state in this session, no Python, and draws the cards, in both apps', async ($, on) => {

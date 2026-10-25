@@ -146,10 +146,26 @@ test('each lane heading has one empty row above it; the top group, with no headi
       const gap = place(b, cols, g.key + '-gap')!
       const head = place(b, cols, g.key + '-head')!
       expect([gap.height, gap.top + 1, head.top]).toEqual([1, group.top, group.top])         // one empty row, the group right under it
-      expect(place(b, cols, g.key + '-rule')!.top).toBe(head.top + head.height)           // the rule keeps its place under the heading
+      expect(place(b, cols, g.key + '-box')!.top).toBe(head.top + head.height)           // its box starts under its top border
     }
     const released = place(b, cols, 'released')!
     expect(place(b, cols, GROUPS[0]!.key + '-gap')!.top).toBe(released.top + released.height)   // the gap follows the card, then the heading
     expect(blocks(b).map(keyOf).filter((k) => k.endsWith('-gap') && k.startsWith('group-'))).toEqual(GROUPS.map((g) => g.key + '-gap'))
+  }
+})
+
+test('a lane is one round box: its words in the top border, its cards between the sides; folded, the two border lines', () => {
+  for (const cols of [80, 140]) {
+    const b = board(ALL, cols, { tools: true, folded: ['group-bugs'] })
+    const head = place(b, cols, 'group-features-head')!
+    expect(said(must(b, 'group-features-head')).startsWith('╭─ ▾ FEATURES')).toBe(true)
+    expect(said(must(b, 'group-features-head')).endsWith('─╮')).toBe(true)
+    expect(said(must(b, 'group-features-foot'))).toBe('╰' + '─'.repeat(cols - 2) + '╯')
+    const box = place(b, cols, 'group-features-box')!
+    const sides = (k: string) => findAll(must(b, k), 'Text').map(said)
+    expect([box.top, sides('group-features-l-bar').length]).toEqual([head.top + head.height, box.height])   // a │ for each row
+    expect(new Set(sides('group-features-l-bar'))).toEqual(new Set(['│ ']))
+    expect(place(b, cols, 'group-features-in')!.width).toBe(cols - 4)                                       // 2 columns each side
+    expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head', 'group-bugs-foot'])      // folded: two lines
   }
 })

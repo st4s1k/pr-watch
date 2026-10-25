@@ -17,12 +17,12 @@ const DONE: BoardData = { ...SHIPPING, done: { queue: FEATURES, bugs: [item('A b
 test('each lane holds its Done under its Queue; an empty one is not drawn', () => {
   for (const cols of [140, 95, 60]) {
     const b = board(DONE, cols)
-    expect(blocks(must(b, 'group-features')).map(keyOf).slice(-2)).toEqual(['queue', 'queueDone'])
-    expect(blocks(must(b, 'group-bugs')).map(keyOf).slice(-2)).toEqual(['bugs', 'bugsDone'])
-    expect(blocks(must(b, 'group-tests')).map(keyOf).slice(-2)).toEqual(['testfix', 'testfixDone'])
+    expect(blocks(must(b, 'group-features-in')).map(keyOf).slice(-2)).toEqual(['queue', 'queueDone'])
+    expect(blocks(must(b, 'group-bugs-in')).map(keyOf).slice(-2)).toEqual(['bugs', 'bugsDone'])
+    expect(blocks(must(b, 'group-tests-in')).map(keyOf).slice(-2)).toEqual(['testfix', 'testfixDone'])
   }
   const empty = board({ ...DONE, done: { queue: [] } }, 95)
-  expect(blocks(must(empty, 'group-features')).map(keyOf).at(-1)).toBe('queue')
+  expect(blocks(must(empty, 'group-features-in')).map(keyOf).at(-1)).toBe('queue')
 })
 
 test('its rows: day and time, title, commit at the right end, newest first', () => {
@@ -40,10 +40,10 @@ test('its title line has Mark all seen, open and folded; it says how many since 
 
 test('every heading says how many are done, 0 too', () => {
   const b = board(DONE, 140)
-  expect(said(must(b, 'group-features-h'))).toMatch(/^▾ FEATURES  ● building · 3 waiting · 2 done · 0 parked$/)
-  expect(said(must(b, 'group-bugs-h'))).toMatch(/ · 1 done · 0 parked$/)
-  expect(said(must(b, 'group-tests-h'))).toMatch(/ · 1 done · 0 parked$/)
-  expect(said(must(board(SHIPPING, 140), 'group-features-h'))).toMatch(/ · 0 done · 0 parked$/)
+  expect(said(must(b, 'group-features-h'))).toMatch(/^▾ FEATURES  ● building · 3 waiting · 2 done · 0 parked ─*$/)
+  expect(said(must(b, 'group-bugs-h'))).toMatch(/ · 1 done · 0 parked ─*$/)
+  expect(said(must(b, 'group-tests-h'))).toMatch(/ · 1 done · 0 parked ─*$/)
+  expect(said(must(board(SHIPPING, 140), 'group-features-h'))).toMatch(/ · 0 done · 0 parked ─*$/)
 })
 
 test('Mark all seen on Features: the time pressed and the newest release kept in its own file; its Done goes at once', async ($, on) => {

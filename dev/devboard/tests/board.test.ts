@@ -17,15 +17,16 @@ test('one column at 95 and 140 columns: the top group first with no heading, the
     const top = keys.filter((k) => ['runners', 'usage', 'waiting', 'sessions', 'released', ...GROUPS.map((g) => g.key)].includes(k))
     expect(top).toEqual(['runners', 'usage', 'waiting', 'sessions', 'released', 'group-features', 'group-bugs', 'group-tests', 'group-tools'])
     expect(keys.indexOf('released')).toBeLessThan(keys.indexOf('group-features'))
-    const inside = (g: string) => blocks(must(b, g)).map(keyOf)
-    expect(inside('group-features')).toEqual(['group-features-head', 'group-features-rule', 'flight', 'queue'])
-    expect(inside('group-bugs')).toEqual(['group-bugs-head', 'group-bugs-rule', 'bug-flight', 'bugs'])
-    expect(inside('group-tests')).toEqual(['group-tests-head', 'group-tests-rule', 'test-flight', 'testfix'])
-    expect(inside('group-tools')).toEqual(['group-tools-head', 'group-tools-rule', 'tools-flight', 'tools'])   // no Done: none gone live
+    const inside = (g: string) => blocks(must(b, g + '-in')).map(keyOf)                                          // the cards in the lane's box
+    expect(inside('group-features')).toEqual(['flight', 'queue'])
+    expect(inside('group-bugs')).toEqual(['bug-flight', 'bugs'])
+    expect(inside('group-tests')).toEqual(['test-flight', 'testfix'])
+    expect(inside('group-tools')).toEqual(['tools-flight', 'tools'])   // no Done: none gone live
+    expect(blocks(must(b, 'group-features')).map(keyOf)).toEqual(['group-features-head', 'group-features-box', 'group-features-foot'])   // head, sides, foot
     for (const g of GROUPS) expect(must(b, g.key).props?.width).toBe(cols)
     if (cols >= WIDE) expect(blocks(must(b, 'f-stages')).map(keyOf)).toEqual(['st-Build', 'st-Check', 'st-Push', 'st-Release'])   // cards where wide
     else expect(find(b, 'f-stages')).toBeUndefined()                                                                              // lines where narrow
-    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting · 0 done · 0 parked$/], ['group-tests-h', /^▾ TESTS  testing v1\.72\.3/]] as const) {
+    for (const [heading, words] of [['group-features-h', /^▾ FEATURES  ● building · 3 waiting · 0 done · 0 parked ─*$/], ['group-tests-h', /^▾ TESTS  testing v1\.72\.3/]] as const) {
       expect(said(must(b, heading))).toMatch(words)
     }
     expect(texts(b).join('')).not.toMatch(/SHARED|LOG\b/)
@@ -47,12 +48,12 @@ test('narrow: a stage per line and the calm week in one line', () => {
 })
 
 test('the Tests heading says the last run of the tests job, where its card was', () => {
-  expect(said(must(board(FAILING, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · last run v1\.72\.3 · 1 failing · 1 queued · 0 done · 0 parked$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB }, 95), 'group-tests-h'))).toMatch(/last run v1\.72\.2 · passed · 0 done · 0 parked$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  testing v1\.72\.3 · 0 done · 0 parked$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: JOB_OFF }, 95), 'group-tests-h'))).toMatch(/not running · 0 done · 0 parked$/)
-  expect(said(must(board({ ...SHIPPING, tests_job: null }, 95), 'group-tests-h'))).toBe('▾ TESTS  idle · 0 done · 0 parked')
-  expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/job paused · 0 done · 0 parked$/)
+  expect(said(must(board(FAILING, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · last run v1\.72\.3 · 1 failing · 1 queued · 0 d/)   // cut: its buttons take room
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB }, 95), 'group-tests-h'))).toMatch(/last run v1\.72\.2 · passed · 0 done · 0 parked ─*$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB_RUNNING }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  testing v1\.72\.3 · 0 done · 0 parked ─*$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: JOB_OFF }, 95), 'group-tests-h'))).toMatch(/not running · 0 done · 0 parked ─*$/)
+  expect(said(must(board({ ...SHIPPING, tests_job: null }, 95), 'group-tests-h'))).toMatch(/^▾ TESTS  idle · 0 done · 0 parked ─*$/)
+  expect(said(must(board({ ...SHIPPING, lane_pauses: { tests: '03:18' } }, 95), 'group-tests-h'))).toMatch(/job paused · 0 done · 0 parked ─*$/)
 })
 
 test('the Tests heading says the SonarQube scan after the run, amber when skipped', () => {
@@ -74,7 +75,7 @@ test('a heading says when its runner is stopped, not running or paused by you, n
 test('a folded lane keeps its heading and makes none of its cards; the Tools lane is folded at first', () => {
   const b = board(SHIPPING, 95, { folded: ['group-bugs'] })
   expect(said(must(b, 'group-bugs-h'))).toMatch(/^▸ BUGS/)
-  expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head', 'group-bugs-rule'])
+  expect(blocks(must(b, 'group-bugs')).map(keyOf)).toEqual(['group-bugs-head', 'group-bugs-foot'])
   expect(said(must(board(SHIPPING, 95), 'group-tools-h'))).toMatch(/^▸ TOOLS/)
 })
 
@@ -246,10 +247,10 @@ test('NOW says "paused by you" with an amber dot for each runner you paused; sto
 
 test('each Watch under its own In flight card, then that card\'s queue, at every width', () => {
   for (const cols of [95, 140]) {
-    const order = blocks(must(board(WATCHED, cols, { watch: true, watchBugs: true }), 'group-features')).map(keyOf)
-    expect(order).toEqual(['group-features-head', 'group-features-rule', 'flight', 'watch-card', 'queue'])
-    const bugs = blocks(must(board(WATCHED, cols, { watch: true, watchBugs: true }), 'group-bugs')).map(keyOf)
-    expect(bugs).toEqual(['group-bugs-head', 'group-bugs-rule', 'bug-flight', 'watch-card-bugs', 'bugs'])
+    const order = blocks(must(board(WATCHED, cols, { watch: true, watchBugs: true }), 'group-features-in')).map(keyOf)
+    expect(order).toEqual(['flight', 'watch-card', 'queue'])
+    const bugs = blocks(must(board(WATCHED, cols, { watch: true, watchBugs: true }), 'group-bugs-in')).map(keyOf)
+    expect(bugs).toEqual(['bug-flight', 'watch-card-bugs', 'bugs'])
   }
 })
 

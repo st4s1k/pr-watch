@@ -16,6 +16,7 @@ export function shipKit() {
     steps: [], said: [], slept: [], tasks: [], written: {},
     holds: [],                                       // each step the ship lock was held for ({ what, then })
     files: {},                                       // sha → { path: text }; a path with null: the item removed it
+    tests: {},
     slow: {},                                        // path → how many of its parses time out
     moved: false,                                    // main moved since the item's base: no sha is on top of it
     rebases: [],                                     // git's rebase at each try, true when none left
@@ -97,6 +98,8 @@ export function shipKit() {
       return tests.filter((t) => w.failingTests.includes(t))
     },
     itemsLog: (sha) => `/t/sessions/items-${sha.slice(0, 7)}.log`,
+    changedTests: (sha) => w.tests[sha] ? (w.noTree ? null : w.tests[sha]) : [],
+    testsLog: (sha) => `/t/sessions/tests-${sha.slice(0, 7)}.log`,
     docsLog: (sha) => `/t/sessions/docs-${sha.slice(0, 7)}.log`,
     write: (path, text) => {
       w.written[path] = text

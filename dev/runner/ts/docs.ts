@@ -4,15 +4,20 @@
 // test_docs failed only on the tests job, after the release. An item that changes no doc runs nothing. No time limit,
 // as the tests job's suite: a run that hangs is the watchdog's. Pure: the runner's world comes in as a DocsWorld, the
 // real one in shipworld.mjs.
+import { isPageTest } from './bugitems.ts'
 import { short } from './names.ts'
 
 export const DOCS = /^(README\.md$|docs\/)/         // the files that start it
 
 export type DocsWorld = {
+  lane?: string                                     // 'testfix' runs its own item's tests in shipEach
   changed(sha: string): string[]                    // the files <sha> changed since its fork from main
+  changedTests?(sha: string, files: string[]): string[] | null   // tests/changed.py per file in the fix folder
   fixTree(sha: string): boolean                     // the fix folder, clean, at <sha>; false: it could not
   testDocs(log: string): boolean                    // tests/run.sh test_docs in the fix folder, into <log>; true: passed
+  itemTests?(tests: string[], log: string): string[] | null   // tests/run.sh in the fix folder; the ones failing
   docsLog(sha: string): string                      // sessions/docs-<sha>.log
+  testsLog?(sha: string): string                    // sessions/tests-<sha>.log
   say(line: string): void                           // a queue.log line
 }
 
@@ -32,3 +37,31 @@ export function docsCheck(w: DocsWorld, sha: string): string | null {
   w.say(`  ${short(sha)} fails test_docs`)
   return log
 }
+
+// The changed files' non-page tests on <sha>: the failing ones and their log; none when they pass or none apply;
+// null when the fix folder could not be put at <sha>
+export function changedTestsCheck(w: DocsWorld, sha: string): { bad: string[]; log: string } | null {
+  if (w.lane === 'testfix' || !w.changedTests || !w.itemTests) return { bad: [], log: '' }
+  const files = w.changed(sha)
+  if (!files.length) return { bad: [], log: '' }
+  const raw = w.changedTests(sha, files)
+  if (raw === null) {
+    w.say(`  the fix folder could not be put at ${short(sha)} for its tests: stopping`)
+    return null
+  }
+  const tests = raw.filter((t) => t !== 'ALL' && t !== 'test_docs' && !isPageTest(t))
+  if (!tests.length) return { bad: [], log: '' }
+  if (!w.fixTree(sha)) {
+    w.say(`  the fix folder could not be put at ${short(sha)} for its tests: stopping`)
+    return null
+  }
+  const log = w.testsLog ? w.testsLog(sha) : `sessions/tests-${short(sha)}.log`
+  const bad = w.itemTests(tests, log) ?? tests
+  if (!bad.length) {
+    w.say(`  ${short(sha)} passes its changed files' tests (${tests.join(' ')})`)
+    return { bad: [], log: '' }
+  }
+  w.say(`  ${short(sha)} fails its changed files' tests: ${bad.join(' ')}`)
+  return { bad, log }
+}
+

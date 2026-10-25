@@ -8,7 +8,7 @@
 // tried again once the limit resets (limitwait.ts), never parked. A ticket session that waits for the Mac holds each
 // check (macwait.ts). Pure: the runner's world comes in as a ShipWorld,
 // the real one in shipworld.mjs.
-import { docsCheck, type DocsWorld } from './docs.ts'
+import { changedTestsCheck, docsCheck, type DocsWorld } from './docs.ts'
 import { holdWhile } from './macwait.ts'
 import { shown } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
@@ -31,7 +31,7 @@ export type Shipped = 'shipped' | 'parked' | 'unpushed' | 'stopping'
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
-export type Wrong = { check: 'parse' | 'docs'; said: string; todo: string; still: string; log: string }
+export type Wrong = { check: 'parse' | 'docs' | 'tests'; said: string; todo: string; still: string; log: string }
 
 // The parse check's, word for word as the bash said it
 export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'parse',
@@ -45,6 +45,13 @@ export const docsFailing = (sha: string, log: string): Wrong => ({ check: 'docs'
   todo: 'fix the README or the docs there (the README stays short: the details go in docs/) and amend the commit ' +
     'there; run tests/run.sh test_docs there and no other test (the tests job tests each release)',
   still: `test_docs still fails after a fix session (log ${log})`, log })
+
+// The changed files' tests check's
+export const testsFailing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'tests',
+  said: `Tests of commit ${sha}'s changed files fail (${bad.slice(0, NAMED).join(' ')}; log: ${log}).`,
+  todo: `fix the code or the test there and amend the commit there; run \`TEST_JOBS=4 tests/run.sh ${bad.join(' ')}\` ` +
+    'there and no other test (the tests job tests each release)',
+  still: `its changed files' tests still fail after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
 
 // The fix session's task; <fix> and <dev>: the folders as the session names them (names.ts's shown)
 export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.said} You are a fresh pr-watch session ` +
@@ -67,7 +74,11 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     }
     const docs = check.bad.length ? '' : docsCheck(w, sha)
     if (docs === null) return 'stopping'
-    const wrong = check.bad.length ? notParsing(sha, check.bad, check.log) : docs ? docsFailing(sha, docs) : null
+    const tested = check.bad.length || docs ? { bad: [], log: '' } : changedTestsCheck(w, sha)
+    if (tested === null) return 'stopping'
+    const wrong = check.bad.length ? notParsing(sha, check.bad, check.log)
+      : docs ? docsFailing(sha, docs)
+      : tested.bad.length ? testsFailing(sha, tested.bad, tested.log) : null
     if (!wrong) break
     const tried = fixed.get(wrong.check)
     if (tried) {

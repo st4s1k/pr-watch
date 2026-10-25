@@ -12,7 +12,12 @@ never build what a runner is building, and never push while one ships.
 2. `CLAUDE.md`, then `WORK.md`: "Resume here", "In progress", "Waiting for the maintainer", "Rules for building".
 3. `DECISIONS.md`: the settled choices. List them with `grep -n '^- \*\*' DECISIONS.md`, read in full the ones your
    item touches. Never reopen one; a new decision needs the maintainer's words.
-4. `dev/README.md` for anything under `dev/`; `docs/` for what users see.
+4. `dev/memory/MEMORY.md`, then the notes it lists that touch your item: how the maintainer wants the work done,
+   learned over many sessions (one note per file, a Why and a How to apply in each). They were written for Claude
+   Code: where a note names a Claude-only tool (agents, SendMessage, skills, /commands), follow its intent with
+   what you have. A note can be out of date: when it and `DECISIONS.md` disagree, `DECISIONS.md` wins. Read them,
+   do not edit them.
+5. `dev/README.md` for anything under `dev/`; `docs/` for what users see.
 
 ## When you may take an item
 

@@ -25,6 +25,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync,
   unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { cutWhy, isReplaced, parkedText, titleOf, unparkedText } from './queuedir.ts'
 import { laneOf } from './queuefile.ts'
@@ -235,6 +236,22 @@ export function park(lane, name, why, at = new Date()) {
   writeParked(lane, name, text, why, at)
 }
 
+// The inbox file (dev/inbox/, inbox/bugs/, inbox/tests/) whose title is <title> kept in parked/<lane>/ with <why>, the
+// file out of the inbox (the board's Park on a row the runner has not yet put in a queue). The title; null when no file
+export function parkInbox(title, why, at = new Date()) {
+  const want = stripDots(title)
+  for (const [dir, lane] of [['', 'app'], ['bugs', 'bugs'], ['tests', 'tests']]) {
+    const where = join(f.t, 'inbox', dir)
+    const file = itemsIn(where).find((i) => stripDots(inboxTitle(i.text)) === want || stripDots(titleOf(i.text)) === want)
+    if (!file) continue
+    const text = file.text.replace(/\s+$/, '')
+    writeParked(lane, slug(titleOf(text) || title), text, why, at)
+    unlinkSync(join(where, file.name + '.item'))
+    return titleOf(text) || title
+  }
+  return null
+}
+
 // The parked file back in <lane>/ with no Parked line (its name there)
 export function unpark(lane, name) {
   const from = join(ROOT, 'parked', lane, name + '.item')
@@ -309,6 +326,7 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
                                                       word cuts it as drop does; <word> starts the commit's line
   run-queue.sh queuedir replace <lane> <name> <file>  the file's whole text replaced by <file>'s (a part built)
   run-queue.sh queuedir park <lane> <name> <why>      the file to parked/<lane>/ with its time and why
+  run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to parked/<lane>/ with its time and why
   run-queue.sh queuedir unpark <lane> <name>          a parked file back in the lane, the Parked line off
 <lane>: ${LANES.join(', ')}`
 
@@ -321,6 +339,13 @@ export function run(args) {
   const wrong = (said) => {
     console.error(said)
     process.exit(1)
+  }
+  if (args[0] === 'parkinbox' && args.length === 3) {
+    const went = locked(() => {
+      const title = parkInbox(args[1], args[2])
+      return title === null ? `queuedir parkinbox: no inbox item '${args[1]}'` : save(`parked: ${title}`)
+    })
+    return typeof went === 'string' ? wrong(went) : went
   }
   const unparking = args[0] === 'unpark'
   if (args.length !== (unparking ? 3 : 4) || !LANES.includes(args[1]) ||

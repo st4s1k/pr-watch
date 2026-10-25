@@ -1,13 +1,14 @@
 // The SonarWorld of runner/ts/sonar.ts, read and written for real: origin/main's commit, state/sonar-seen.json, the scan
 // (sonar-rescan.sh --quiet) and the issues, asked of the server through the sonar CLI (~/.local/share/sonarqube-cli/bin/
-// sonar, logged in), the Tests heading's line in tests-job.json. A server that cannot be asked
+// sonar, logged in), the commit messages since the last scan, an issue marked false positive on the server, the Tests
+// heading's line in tests-job.json. A server that cannot be asked
 // throws: the look says so in queue.log and queues nothing.
 import { spawnSync } from 'node:child_process'
 import { renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { issuesOf } from './sonar.ts'
-import { firstLine, gitOut, readJson, sonarState } from './world.mjs'
+import { firstLine, git, gitOut, readJson, sonarState } from './world.mjs'
 
 export const SONAR = join(homedir(), '.local/share/sonarqube-cli/bin/sonar')
 export const PAGE = 500                              // the issues API's largest page
@@ -20,11 +21,21 @@ export const totalOf = (text) => {                   // the "total" of a page of
   return total
 }
 
+const refuseIfFailed = (ran) => {                   // a CLI call that failed: its first word is the error
+  if (ran.status !== 0) throw new Error(firstLine(ran.stderr ?? '') || firstLine(ran.stdout ?? '') || 'sonar api failed')
+}
+
 // The API's answer for <project>, a page of JSON (after the CLI's banner)
 export const askIssues = (project, query) => {
   const ran = spawnSync(SONAR, ['api', 'get', `/api/issues/search?componentKeys=${project}&${query}`], { encoding: 'utf8' })
-  if (ran.status !== 0) throw new Error(firstLine(ran.stderr ?? '') || firstLine(ran.stdout ?? '') || 'sonar api failed')
+  refuseIfFailed(ran)
   return ran.stdout ?? ''
+}
+
+// A POST to the server through the CLI; a refusal throws
+const postApi = (path, body) => {
+  const ran = spawnSync(SONAR, ['api', 'post', path, '--data', JSON.stringify(body)], { encoding: 'utf8' })
+  refuseIfFailed(ran)
 }
 
 export function sonarWorld(f) {
@@ -57,6 +68,15 @@ export function sonarWorld(f) {
     },
     maintainability: () => {
       return totalOf(askIssues('pr-watch', `impactSoftwareQualities=MAINTAINABILITY&${open}&ps=1`))
+    },
+    messages: (from, to) => {                        // from gone from main: none
+      if (!from) return []
+      const ran = git(f.repo, 'log', '--format=%B%x00', `${from}..${to}`)
+      return ran.status === 0 ? (ran.stdout ?? '').split('\0').filter((m) => m.trim()) : []
+    },
+    markFalse: (key, why) => {                       // the comment first: a refused mark then leaves only a comment
+      postApi('/api/issues/add_comment', { issue: key, text: why })
+      postApi('/api/issues/do_transition', { issue: key, transition: 'falsepositive' })
     },
     sonarLine: (text) => sonarState(join(f.s, 'tests-job.json'), text),
   }

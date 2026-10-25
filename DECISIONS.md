@@ -4338,6 +4338,11 @@ shipped is in `CHANGELOG.md`.
   cards; the popup's title says "Stages" too. It replaces "Map ›" and the "Steps" of the jump buttons' decision.
   Why: the maintainer, "its not only steps its a whole state diagram", "how about simply Stage, instead of Map, like
   what stage is this PR", "or stages", "ok".
+  Then (2026-10-25) on a teammate's PR row, in every band, Stages sits at the right end of the title line, one right
+  edge for all rows, never inside the card; a row whose card would hold nothing but Stages has no chevron and never
+  opens (its chevron column kept, so titles line up), as on My tickets. Why: the maintainer, on a Quiet card holding
+  only Stages: "should stages be hidden in quiet? or in title", picked "Title line, no chevron", then "Queue as drawn"
+  on dev/mockups/others-stages/others-stages-*.png.
 - **My tickets starts the work, My PRs runs it (2026-10-23).** Starting controls live on My tickets: Start, Resume,
   Build it, Start in my session (a ticket nobody started has no My PRs card). Once a session runs, its controls live
   only on its My PRs card: a running ticket's card on My tickets has no switch, Open terminal or Stop, only Comments

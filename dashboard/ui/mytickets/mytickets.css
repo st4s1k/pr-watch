@@ -2,7 +2,7 @@
    heading and one row per ticket, or a fold under a thin line (bin/tickets/view.py makes them). A row, two lines on a
    grid of three columns, caret 18 | key 82 | the rest: the caret, the key, the title and at the right its button, ⋯ menu
    and a move's Move and Not now; then the owner line (.tkown: a dot, its label, the words). The line between two rows as My PRs' (extra.css .tkrow + .tkrow::before).
-   The key, "API-7 ↗", is the row's one link to Jira. Any click elsewhere on a row opens its card under it
+   The key, "API-7 ↗", is the row's one link to Jira. Any click elsewhere on a row picks it for the side column and, when its card holds something, opens that under it
    (ui/ticketcard/): the opened row (.tkrow.open) and the card are one rounded surface, the well's background, 12 px at
    the corners, the row's caret and title where they were closed. A container query on the band: a phone or a narrow
    window keeps caret, key, title and the owner line; Build it moves into the row's card. A read that failed greys the
@@ -25,14 +25,16 @@
   .band.tickets > .flowbox { margin: 6px var(--pad) 8px; }   /* the flow: ui/mineflow/ (.tkflow) */
   .tkrow { position: relative; display: grid; grid-template-columns: 18px 82px minmax(0, 1fr); column-gap: var(--fold-gap);
     row-gap: 3px; align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: var(--size-small); }
-  .tkrow + .tkrow::before { content: ""; position: absolute; left: var(--pad); right: var(--pad);
+  .tkrow + .tkrow::before { content: ""; position: absolute; left: calc(var(--pad) - var(--wash-in)); right: calc(var(--pad) - var(--wash-in));
     top: 0; height: 1px; background: var(--line); opacity: .6; }
   .tkrow.open::before { content: none; }   /* an opened row is the top of its card's surface */
-  .tkrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .tkrow:not(.open) { margin: 0 var(--wash-in); padding-inline: calc(var(--pad) - var(--wash-in)); border-radius: var(--radius-l); }   /* the wash and the picked tint sit in from the surface's sides */
+  .tkrow:not(.open):hover { background: var(--wash); }
+  .tkrow.chosen:not(.open), .tkrow.chosen:not(.open):hover { background: var(--picked); }   /* picked for the side column: a tint, no edge */
   .tkrow.open { margin: 0 8px; padding-left: calc(var(--pad) - 8px); padding-right: calc(var(--pad) - 8px);
     background: var(--well); border-radius: 12px 12px 0 0; }   /* the card under it is the rest of the surface */
   .tkc { display: flex; color: var(--muted); }          /* the one caret, 14 px in its 18 px (ui/caret/) */
-  .tkrow:hover .tkc { color: var(--text); }
+  .tkc.none { visibility: hidden; }                     /* nothing in its card: no chevron, its column stays so keys and titles line up */
   .tkey { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
     overflow: hidden; text-decoration: none; justify-self: start; max-width: 100%; }   /* the row's one link to Jira */
   .tkey:hover { color: var(--text); }
@@ -70,8 +72,8 @@
   /* the fold's grid owns the left gap (ui/foldpiece/foldindent.css): the root fold takes the band's --pad once, bars and rows none */
   .band.tickets > .fp { padding-left: var(--pad); }
   .tgroup.fold { padding-left: 0; }
-  .tgbody .tkrow { padding-left: 0; }
-  .tgbody .tkrow + .tkrow::before { left: 0; }
+  .tgbody .tkrow:not(.open) { margin-left: calc(-1 * var(--wash-in)); padding-left: var(--wash-in); }   /* its wash reaches out, its words stay on the fold's edge */
+  .tgbody .tkrow + .tkrow::before { left: var(--wash-in); }
   .tgbody .tkrow.open, .tgbody .tkcard { margin-left: -8px; }   /* an opened row and its card are one surface, its caret where it was */
   .tgbody .tkrow.open { padding-left: 8px; }
   .tgroup.fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

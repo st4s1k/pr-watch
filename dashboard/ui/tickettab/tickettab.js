@@ -15,7 +15,7 @@
 // fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press. Each group
 // has the placeholder of its chat (ui/ticketchat/): mineCards() has them filled once the page set the html.
 // #my-tickets/<KEY> (owns(), from the page's address; My PRs' "My tickets") opens that ticket's card, or its story's, scrolls
-// it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Stages" once.
+// it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Stages" once, a subtask's too, through the side column.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
@@ -32,7 +32,7 @@ const ticketTab = (() => {
       return;
     }
     const target = wanted || landing, holder = target && cardOf(target);
-    if (holder && target !== holder) ticketSubs.expand(target);   // a subtask: its line shows its link
+    if (holder) ticketSide.pick(target, target !== holder && target === wanted);   // the target is picked; a subtask's Stages opens from the side column
     myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
       onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
     const link = wanted && box.querySelector(`[data-map="${stateMap.ticketKey(wanted)}"]`);

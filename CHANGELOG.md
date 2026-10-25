@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### On My tickets nothing opens that has nothing in it
+- **Changed** A subtask on My tickets no longer opens. A click picks it for the side column and tints its row light
+  blue. A ticket opens its card only when the card holds something; with an empty card it has no chevron, and a
+  click picks it.
+- **Changed** A Jira move asked of you shows **Move** and **Not now** right after its words. **My PRs** and
+  **Stages** moved to the top of the side column.
+
 ## v1.257.12 · 2026-10-25
 
 ### Fixed Stages not opening for a ticket kept with no moves

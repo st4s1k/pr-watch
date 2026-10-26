@@ -1596,3 +1596,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   runner in the middle of an item finishes it first; one that was stopped stays stopped. Live at the runners' restart.
   Sonar false positive: typescript:S8786 buildloop.ts:104,119 and toolsloop.ts:58,71, old regexes my change did not
   touch (their lines moved). Sonar: skipped, 4 old regex findings not from this change
+- **The watchdog times a ship's changed-file tests as its Push.** *(S · bug)* cf7607c: The ship now says one line before
+  its changed files' tests start. The watchdog and the board read it as a Tests stage, timed against earlier test runs,
+  and a run whose report file keeps growing counts as alive. Push starts when the tests end. Live at the runners'
+  restart; the board reloads by itself. Sonar: clean

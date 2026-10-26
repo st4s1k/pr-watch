@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { untestedLines } from './coverworld.mjs'
+import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { macWaits } from './macworld.mjs'
@@ -67,6 +68,7 @@ export function shipWorld(f, end = '', queueLane = '') {
   }
   let held = f.held                                  // the lock this node holds, else its caller's (HELD)
   return {
+    ...bugsWorld(f),
     fix: f.fix,
     dev: f.dev,
     lane: f.lane,

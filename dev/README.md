@@ -579,6 +579,17 @@ week · $40.10 since on · Billing ↗" (`hooks/creditweek.ts`, `creditchart.ts`
 a CREDIT row under USAGE: one block a day, Monday to Sunday, then the same words. With the switch off and nothing spent
 this week: no bars, no lines. No cloud bars: a cloud session reports no cost back. % and $ are never on one axis.
 
+## The feature runner waits for Bugs (2026-10-26)
+
+The maintainer, 2026-10-26: "bugs are more important than new features btw", then "no release and new feature untill bug
+queue is empty". At each pass, before docs, plan and build, the feature runner counts the item files in `bugs/` on
+origin/queue (fetched fresh: `runner/ts/bugswait.mjs`, the rule in `bugswait.ts`). Any: no item starts, queue.log says
+"waits: N bugs queued" once, it looks again in 5 min, and says "goes on: no bugs queued" once when none are left. A ship
+that meets a bug just before its push (`runner/ts/ship.ts`) pushes and releases nothing: "<sha> not pushed: N bugs
+queued", the answer `held`, the item neither shipped nor parked, its branch kept and the item built again when Bugs are
+empty (an item built on top of it is kept too). The runner writes the count to `state/.queue-bugs-wait` and the Features
+heading says "waits: N bugs queued" from it. The bug, tests and tools runners never look; bug fixes still release.
+
 ## The tests runner (2026-10-22)
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate

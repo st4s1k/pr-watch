@@ -94,9 +94,17 @@ export function inTestsFolder(test: string, missing: string[]): string | null {
 
 // The batch rechecked on <sha>: an item whose tests all pass is dropped (queue.log says it); one that still fails is kept
 // with those tests in `failing`; a flaky one, one with no tests, or a run that ran no test, is kept as it is. The items left
-export function recheck(w: RecheckWorld, batch: BatchItem[], sha: string): BatchItem[] {
+// <stopped>: looked at between two items; on STOP the items not yet run are kept as they are
+export function recheck(w: RecheckWorld, batch: BatchItem[], sha: string, stopped = () => false): BatchItem[] {
   const left: BatchItem[] = []
-  for (const item of batch) {
+  const runs = batch.filter((i) => i.tests.length && !flaky(i.text)).length
+  if (runs > 3) w.say(`rechecking ${runs} queued tests on main ${short(sha)}; a STOP ends it after the test running now`)
+  for (const [n, item] of batch.entries()) {
+    if (n > 0 && stopped()) {
+      w.say('STOP file: the recheck ends')
+      left.push(...batch.slice(n))
+      break
+    }
     if (!item.tests.length || flaky(item.text)) {
       left.push(item)
       continue

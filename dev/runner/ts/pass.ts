@@ -62,7 +62,21 @@ export function gateWait(w: PassWorld) {
   const { seconds, at } = gateSleep(w.room(), w.now())
   w.say(`paused by the usage gate; looking again ${at ? 'about ' + at : 'in 30 min'}, or as soon as the gate changes`)
   const was = w.gateFile()
-  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(w.stop) && w.gateFile() === was; n--) w.sleep(LOOK)
+  let now = was
+  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(w.stop) && now === was; n--) {
+    w.sleep(LOOK)
+    now = w.gateFile()
+  }
+  if (w.came(w.stop)) w.say(STOP_WAIT)
+  else if (now !== was) w.say('gate changed: going on')
+}
+
+export const STOP_WAIT = 'STOP file: the wait ends'
+
+// A wait of <seconds> that its STOP file ends within LOOK seconds, saying so (the lock's and the empty list's wait)
+export function napStop(w: PassWorld, seconds: number) {
+  nap(w, seconds, w.stop)
+  if (w.came(w.stop)) w.say(STOP_WAIT)
 }
 
 // The lock on origin before each build: take() is false while another Mac holds it or origin is not reached, said
@@ -77,7 +91,7 @@ export function lockGate() {
       said = why
       return !why
     },
-    wait: (w: PassWorld) => nap(w, LOCK_WAIT, w.stop),
+    wait: (w: PassWorld) => napStop(w, LOCK_WAIT),
   }
 }
 
@@ -94,7 +108,7 @@ export function newCode(w: PassWorld, code: string): boolean {
 export function idleWait(w: PassWorld, words: string, code: string): boolean {
   if (!w.idle()) w.say(words)
   w.setIdle(true)
-  nap(w, IDLE_WAIT, w.stop)
+  napStop(w, IDLE_WAIT)
   return newCode(w, code)
 }
 

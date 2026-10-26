@@ -93,3 +93,4 @@
 - [API credit runners](api-credit-runners.md) — runners on the $200 Console API credit from 2026-10-24 until spent (expires 2026-11-25); the 10-22 "used up" was false
 - [No assumed balances](no-assumed-balances.md) — never state a credit total or balance not read this turn; say unknown, point to its page
 - [Other agents by AGENTS.md](other-agents-agents-md.md) — Gemini/Antigravity builds by the root AGENTS.md; check its overnight work; update AGENTS.md when rules change
+- [Picture links](picture-links.md) — every picture or file shown also gets its full clickable path in the reply

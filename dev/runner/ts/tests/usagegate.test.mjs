@@ -50,7 +50,7 @@ test('three runners at the line, each with a small build: one starts, the others
   assert.deepEqual(await c.gate('--cost', '0.2', '--running', '0'), [0, ''])
   let [rc, said] = await c.gate('--cost', '0.2', '--running', '0.2')      // the second counts the first one's build
   assert.equal(rc, 2)
-  assert.ok(said.includes('Build waits for room: 49.7 % of the week is used, the calendar is at 50.0 % (0.3 % behind).'), said)
+  assert.ok(said.includes('Build waits for room: 49.7 % of the week is used, the calendar is at 50.0 % (0.3 % to spare).'), said)
   assert.ok(said.includes('The builds running still need about 0.2 % and this one about 0.2 %.'), said)
   assert.ok(said.includes(`Room about ${room(start + (7 * DAY * 50.1) / 100, c.now)}, no pause from`), said)
   ;[rc, said] = await c.gate('--cost', '0.2', '--running', '0.4')         // the third: both builds running

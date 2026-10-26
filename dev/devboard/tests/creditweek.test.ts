@@ -43,15 +43,24 @@ test('switch off and nothing spent this week: no bars, no lines; off with spendi
 })
 
 test('the one-row bar: a CREDIT row with one block a day, the same words after it; it fits from 60 to 140 columns', () => {
-  const d = board({ ...RUNNING, usage: CALM, api_credit: true, credit: CREDIT }, 80)
+  const d = board({ ...RUNNING, usage: CALM, api_credit: true, credit: CREDIT }, 80, { folded: ['usage-calm'] })   // Usage folded: its credit row under it
   const row = said(must(d, 'credit'))
   expect(row.startsWith('CREDIT')).toBe(true)
   expect(row.match(/[▁▂▃▄▅▆▇█]/g)).toHaveLength(7)
   expect(row).toMatch(/█▁▁▁▁▁▁ +API credit/)
   expect(dayBlocks([0, 0, 0, 0, 0, 0, 0])).toBe('▁▁▁▁▁▁▁')
   for (const usage of [USAGE, CALM]) {
-    for (const cols of [60, 80, 100, 140]) fits(board({ ...RUNNING, usage, api_credit: true, credit: CREDIT }, cols, { pictures: true }), cols)
+    for (const cols of [60, 80, 100, 140]) fits(board({ ...RUNNING, usage, api_credit: true, credit: CREDIT }, cols, { pictures: true, folded: ['usage-calm'] }), cols)
   }
+})
+
+test('the credit row lies under the folded calm card only, never twice; the open card fits from 60 to 140 columns', () => {
+  const d = { ...RUNNING, usage: CALM, api_credit: true, credit: CREDIT }
+  for (const cols of [80, 140]) {
+    expect([cols, !!find(board(d, cols, { folded: ['usage-calm'] }), 'credit')]).toEqual([cols, true])
+    expect([cols, !!find(board(d, cols), 'credit')]).toEqual([cols, false])
+  }
+  for (const cols of [60, 80, 140]) fits(board(d, cols, { pictures: true }), cols)
 })
 
 test('the week starts where the hours say, else a week before the calendar ends; a session at the edges counts only inside', () => {

@@ -71,7 +71,10 @@ function noteOf(mode: GateMode, u: Usage): string {
   return notes[mode]
 }
 
-// The dropdown, its open list one row a choice: its name and its effect now (also the calm board's gate line)
+// The choice in a word: "auto", "up to the calendar"
+export const modeWord = (u: Usage) => LABELS[modeNow(u)]
+
+// The dropdown, its open list one row a choice: its name and its effect now 
 export function modeDrop(u: Usage, onMode?: (mode: string) => void): ElementSeg {
   const shut = { options: MODES.map((m) => ({ value: m, label: LABELS[m], note: noteOf(m, u) })), value: modeNow(u) }
   return { element: <Dropdown key="u-gate-mode" {...shut} onPick={(v) => onMode?.(v)} />, columns: textWidth(face(shut)) }

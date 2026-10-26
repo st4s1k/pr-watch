@@ -44,7 +44,7 @@ const shown = async (ui: Ui, card: string) => said(await cardOf(ui, card))
 // The board open with every card on it: Notifications (the toasts' timer, of Stuck's rows), the log, the three Watch cards,
 // the Tools lane
 async function everyCard($: Engine, on: On) {
-  const { clock } = stubs(on, [ALL], { still: true })                            // no motion: the 30 s go fast
+  const { clock } = stubs(on, [ALL], { still: true, ownStore: true })                            // no motion: the 30 s go fast
   const ui = await opened($, 140)
   await clock.advance(30000)
   for (const key of ['log', 'watch', 'watch-bugs', 'watch-testfix']) await ui.press({ key })
@@ -65,7 +65,9 @@ async function foldEach(ui: Ui, cards: string[]) {
   }
 }
 
-const CARDS = FOLDS.filter((c) => !c.startsWith('group-'))      // the lanes have a test of their own, but are cards too (the last test)
+// the lanes have a test of their own, but are cards too (the last test); ALL's week is calm: Usage is "usage-calm" here
+// (the other, "usage", has a test in usagefold.test.ts)
+const CARDS = FOLDS.filter((c) => !c.startsWith('group-') && c !== 'usage')
 
 test('a click on the title line of each lane\'s card folds it to that line, its words kept; another opens it', async ($, on) => {
   const ui = await everyCard($, on)
@@ -94,7 +96,7 @@ test('a click on the title line of every other card folds it, or opens it when i
 })
 
 test('a card\'s top border folds it too; a click lower on it, or on a button, never does', async ($, on) => {
-  stubs(on, [ALL])
+  stubs(on, [ALL], { ownStore: true })
   const ui = await opened($, 140)
   await click(ui, 'flight', 0)                                                   // its top border
   expect(await rowsUnder(ui, 'flight')).toBe(0)
@@ -111,7 +113,7 @@ test('a card\'s top border folds it too; a click lower on it, or on a button, ne
 
 test('the folds are kept in the board\'s store at each click, and read back as a session starts', async ($, on) => {
   const kept = store(on, { folds: { flight: true, errors: false, banner: true, usage: 'yes' } })
-  stubs(on, [ALL])
+  stubs(on, [ALL], { ownStore: true })
   const ui = await opened($, 140)
   expect([await rowsUnder(ui, 'flight'), (await rowsUnder(ui, 'errors')) > 0]).toEqual([0, true])   // kept; the rest as at first
   expect(await rowsUnder(ui, 'sessions')).toBe(0)
@@ -125,7 +127,7 @@ test('the folds are kept in the board\'s store at each click, and read back as a
 })
 
 test('Log shows the runner log open, even after it was folded; with no store a click still folds', async ($, on) => {
-  stubs(on, [ALL])                                                               // no store: every write fails
+  stubs(on, [ALL], { ownStore: true })                                           // no store: every write fails
   const ui = await opened($, 140)
   await ui.press({ key: 'log' })
   await clickTitle(ui, 'log')
@@ -136,8 +138,8 @@ test('Log shows the runner log open, even after it was folded; with no store a c
 })
 
 test('the pane scrolled: a click on the first row of a card whose border is above the window folds it', async ($, on) => {
-  const top = place(board(ALL, 140), 140, 'w-flight')!.top + 1 + 1              // the pane's room above, its border
-  stubs(on, [ALL])
+  const top = place(board(ALL, 140, { folded: ['usage-calm'] }), 140, 'w-flight')!.top + 1 + 1              // the pane's room above, its border
+  stubs(on, [ALL], { ownStore: true })
   await start($)
   await $.command.run({ command: 'devboard', args: '' } as never)
   const p = pane(140)
@@ -151,8 +153,8 @@ test('the pane scrolled: a click on the first row of a card whose border is abov
 test('the folds: which cards fold, folded at first, a flip, what is kept', () => {
   expect(FOLDS).toEqual(['group-features', 'group-bugs', 'group-tests', 'group-tools', 'flight', 'queue', 'queueDone', 'queueParked', 'bug-flight', 'bugs',
     'bugsDone', 'bugsParked', 'test-flight', 'testfix', 'testfixDone', 'testfixParked', 'tools-flight', 'tools', 'done', 'toolsParked', 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'runners',
-    'now', 'settings', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log'])
-  expect(FOLDS.filter((c) => folded({}, c))).toEqual(['group-tools', 'errors', 'notify', 'sessions'])
+    'now', 'settings', 'usage', 'usage-calm', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log'])
+  expect(FOLDS.filter((c) => folded({}, c))).toEqual(['group-tools', 'usage-calm', 'errors', 'notify', 'sessions'])
   expect([folded({ errors: false }, 'errors'), folded({ flight: true }, 'flight'), folded({ banner: true }, 'banner')]).toEqual([false, true, false])
   expect([flip({}, 'errors'), flip({}, 'flight'), flip({ flight: true }, 'flight')]).toEqual([{ errors: false }, { flight: true }, { flight: false }])
   expect([foldsOf(null), foldsOf([true]), foldsOf('x'), foldsOf({ flight: true, usage: 1, banner: false, queue: false })])
@@ -172,8 +174,8 @@ test('which card a click folds: its top border and title line, wherever the pane
   expect([headAt(b, 'group-tools-title', 0, 0), headAt(b, 'group-tools-edge', 0, 0)]).toEqual(['group-tools', 'group-tools'])   // a lane is a card: its edge layer folds it too
   expect([headAt(b, 'released-title', 0, 0), headAt(b, 'done-title', 0, 0), headAt(b, 'watch-card', 1, 0)]).toEqual(['released', 'done', 'watch-card'])
   for (const layer of ['head', 'states', 'banner', 'released', 'bg-main', 'bg-root', 'nothing']) expect([layer, headAt(b, layer, 1, 0)]).toEqual([layer, null])
-  const calm = board({ ...ALL, stuck: [] }, 95)                                 // narrow and calm: Usage and Stuck are lines
-  expect([headAt(calm, 'usage', 0, 0), headAt(calm, 'stuck', 0, 0)]).toEqual([null, null])
+  const calm = board({ ...ALL, stuck: [] }, 95)                                 // narrow and calm: Stuck is a line; Usage a card
+  expect([headAt(calm, 'usage-calm', 0, 0), headAt(calm, 'stuck', 0, 0)]).toEqual(['usage-calm', null])
 })
 
 test('folded: the title line alone, its dropdown kept, no ▲ ▼; nothing in it moves; every line fits', () => {

@@ -60,7 +60,7 @@ const chatMessage = (() => {
   // finger down and finger up (say and ask)
   const Message = ({m, last, chat, live, settled, run, onCard, onUndo, onQuote, onStop, onStart, onMenuDown, onMenu, onHold, onRelease}) => {
     if (m.kind === "status") return html`<div class="cht-sys">${m.text}${m.fields.action ? html` <button class="cht-link"
-      onClick=${onStart}>Start the session and send</button>` : ""}</div>`;
+      onClick=${onStart}>${m.fields.action === "send-again" ? "Send again" : "Start the session and send"}</button>` : ""}</div>`;
     if (m.kind === "changed") return html`<${Changed} m=${m} onUndo=${onUndo}/>`;
     if (m.kind === "working") return last ? html`<${Working} m=${m} live=${live} onStop=${chat.borrowed ? null : onStop}/>` : null;
     const says = m.kind === "say" || m.kind === "ask", theirs = says && m.who === "session", waits = m.kind === "ask" && last;

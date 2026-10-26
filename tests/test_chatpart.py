@@ -54,7 +54,7 @@ class ChatPart(ReadOnly):
     def test_each_state_draws_what_its_kind_says(self):
         page = self.page()
         self.assertEqual(page.js("[...document.querySelectorAll('.gstate')].map(f => f.dataset.state)"),
-                         ["empty", "thread", "working", "a long answer", "waits for usage", "not sent", "no answer", "ended"])
+                         ["empty", "thread", "working", "a long answer", "waits for usage", "not sent", "busy", "no answer", "ended"])
         thread = self.state(page, "thread")
         find = lambda selector: page.js(f"[...{thread}.querySelectorAll({json.dumps(selector)})].map(e => e.textContent.trim().replace(/\\s+/g, ' '))")
         self.assertEqual(find(".cht-n em"), ["Waits for you"], "an ask, the last message, waits for you")
@@ -74,6 +74,7 @@ class ChatPart(ReadOnly):
                          [1, "Reading StockRepository · 12 sStop"])
         self.assertEqual(self.text(page, f".gstate[data-state='waits for usage'] .cht-sys"), ["Waits: week budget · Tue 23:30"])
         self.assertEqual(self.text(page, ".gstate[data-state='not sent'] .cht-sys"), ["Not sent: its session is gone. Start the session and send"])
+        self.assertEqual(self.text(page, ".gstate[data-state='busy'] .cht-sys"), ["Claude's servers were busy; not sent. Send again"])
         self.assertEqual(self.text(page, ".gstate[data-state='no answer'] .cht-sys"), ["No answer after 10 minutes."])
         self.assertEqual(page.js("document.querySelectorAll('.gstate[data-state=ended] .cht-in').length"), 0, "an ended chat has no box")
         self.assertEqual(page.errors(), [])

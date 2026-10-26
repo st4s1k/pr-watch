@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the live line of a fix session on a My PRs card
+
+- **Fixed** A fix session's card shows what it does again, such as "running tests" or "waits for a build slot". It had
+  none since sessions got `pr-watch+` names. A session of your own, `pr-watch+mine-`, still gets no line.
+
 ## v1.259.14 · 2026-10-26
 
 ### Queues migrated to item files on queue branch

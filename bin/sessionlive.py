@@ -183,7 +183,7 @@ def of(state_dir: str, session: Optional[str], name: Optional[str], found: Any,
        now: datetime) -> Optional[Dict[str, Any]]:
     """{text, title} of the PR Watch session with this id, None for one of your own or one not running."""
     row = health.newest(session, found)
-    if not row or not row.get("pr_watch"):
+    if not row or not row.get("by_pr_watch"):
         return None
     log = health.transcript(str(session))
     return words(row, name, kept_line(state_dir, session, read(log)[1]), runs(log, row["started"]), now,

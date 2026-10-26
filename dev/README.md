@@ -531,14 +531,15 @@ change would conflict.
   is its own container. That name needs `127.0.0.1 host.docker.internal` in /etc/hosts, a sudo step you run:
   `echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts`. Then `sonar auth login --server
   http://host.docker.internal:9000` and `sonar integrate claude --non-interactive`.
-- **`sonar-rescan.sh`** scans origin/main and prints the open counts and the quality gate. `--quiet` only scans (what the
+- **`sonar-rescan.sh`** scans origin/main and prints the open counts and the quality gate. The scanner runs on the Mac
+  (`@sonar/scan` 5.0.2 through npx, with the node the runner finds, 22.18+; it fetches its own Java once): the Docker
+  image is amd64 only and its emulated Node died in the JavaScript/TypeScript part. `--quiet` only scans (what the
   tests job runs); exit 3 means Docker or the server is down, 1 that the scan failed. A failed scan prints its first
-  ERROR line, then its last 5 lines; queue.log keeps the first ERROR line (`sonar: failed, …`). The scan's copy gets the
-  devboard's plugin types, which its tsconfig needs, and the JavaScript/TypeScript part is given 4 GB
-  (`sonar.javascript.node.maxspace=4096`). On this Mac the scan still dies in that part (the scanner image is amd64
-  only, emulated): the open fix is queued.
+  ERROR line, then its last 5 lines (20 when there is no ERROR line); queue.log keeps the first ERROR line
+  (`sonar: failed, …`). The scan's copy gets the plugin types its tsconfig files need, and the JavaScript/TypeScript part
+  is given 4 GB (`sonar.javascript.node.maxspace=4096`). A full scan takes about 3 minutes.
   Its options for a build's check: `--project <key>` (default `pr-watch`), `--dir <path>` (scan that folder, no fetch) and
-  `--only <a,b>` (just those files). A killed scan stops its container and revokes its token at once.
+  `--only <a,b>` (just those files). A killed scan stops at once and revokes its token at once.
 - **`run-queue.sh sonar-check <worktree>`** is a build's own look before its commit (the maintainer, 2026-10-24: "would be
   nice to ship releases without sonar issues"; `runner/ts/sonarcheck.ts`). It scans only the changed code files (.py .js
   .mjs .ts .tsx .html) into a throwaway project `pr-watch-build-<branch>`, deleted after, within 3 minutes. An issue is

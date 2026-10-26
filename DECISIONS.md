@@ -4134,6 +4134,14 @@ shipped is in `CHANGELOG.md`.
   token per theme (`--surface-ticket`, from that theme's tokens only): strongest at the top-left, a third of that at the
   right edge, every text on it 4.5:1 or more; a PR card keeps the plain surface. The maintainer: "a special tint for
   stories that are not pure prs", "no teal", "theme dependent colors", then "yes" to dev/mockups/ticket-wash/.
+  Then (2026-10-26) a started ticket with no PR yet lives on My tickets, not My PRs: its row opens (a caret) to the step bar
+  and the plan under its text; the bottom line has the key at the left and Stop · Open terminal · Chat at the right, Chat at
+  the edge (the main one), Stop furthest in, red, and it asks first. The row's "working" line goes while it is open (each
+  thing once). My PRs shows the ticket from its first PR on; until then its row has no "My PRs" button and My PRs has no
+  card for it (no "My tickets ›" jump). The chat opens in the side column beside the open row. Why: the maintainer,
+  2026-10-26: "I think this doesn't belong in my prs afterall", yes to "My tickets until its first PR", "will I be able to
+  chat with it and ask about how the process is going?", then "B, inside the row" (A was the top of the side column: it
+  hides on a phone and the chat would cover it); mockup `dev/mockups/preprs-ticket-card/b.png`, `narrow.png`.
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one

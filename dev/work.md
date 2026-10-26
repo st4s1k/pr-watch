@@ -1574,3 +1574,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   are, so plans, grooms, triages and docs sweeps finish as before 10-25; a build's made-up sha is still refused. Live at
   the runners' restart. Sonar: the one new issue (typescript:S8786 session.ts:140) is in resultOf's old regex, not in
   this change; left for the release's scan. Sonar: clean
+- **Runner prompts point at the queue folders, not the old WORK.md lists.** *(M · bug)* 69038c4: The build, plan, groom,
+  errors triage and docs sweep prompts now name dev/queue/<lane>/ (and parked/, done/) instead of WORK.md's lists and
+  dev/tests-work.md. A build that ends WAITING with a question is parked by the runner with that question and the lane
+  goes on, so the same item is no longer built twice; it does not count toward the two parks in a row. App and bug
+  builds are told to write an item built in parts to a file the runner names, so the item stays queued until its last
+  part (an old file is cleared before each build). A groom fold is queue-add for the merged item and groom drop for each
+  part. Live at the runners' restart. Sonar: the 9 issues listed are in lines this change did not add (the
+  prompt.replace regexes, the await in conditions, names.ts slugOf, buildworld/toolsworld `then` and PATH), left as they
+  were. Sonar: skipped, only old lines named

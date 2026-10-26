@@ -101,7 +101,7 @@ const PART_NOTE = (part: string) => ' Its file in dev/queue/<lane>/ is read only
 
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,
-  item: string, part = '') => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
+  item: string, part = '') => `${prompt.trimEnd()}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
   `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${LANE_NOTE[lane] ?? ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
@@ -116,7 +116,7 @@ const PLAN_NOTE: Record<string, string> = {
 // The plan session's task: runner/prompt-plan.md, then the runner's note (the base to read the code at, the plan's file,
 // the build's words when it found the last plan wrong)
 export const planPrompt = (prompt: string, base: string, dev: string, lane: string, file: string, wrong: string,
-  item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: read the code at commit ${base}, not origin/main: ` +
+  item: string) => `${prompt.trimEnd()}\n\nRUNNER NOTE: read the code at commit ${base}, not origin/main: ` +
   `\`git -C ${shown(dev)} checkout --detach ${base}\` (a checkout to read in; edit and commit nothing there). ` +
   `${PLAN_NOTE[lane] ?? ''}Read WORK.md and DECISIONS.md from ` +
   `${shown(dev)} after the checkout. Write the plan to ${file}.` +

@@ -39,7 +39,7 @@ the word runs bare. Code makes three things from that one table:
 |---|---|
 | every chat | `chat <id> <kind> "<text>"` (its own thread), `sessions <id> list`, `sessions <id> read <who>`, `sessions <id> tell <who> "<text>"` |
 | New ticket | and `ticket-draft`, `code`, `board`, `prs`, `pr-checks`, `refs` |
-| Ticket | and `code`, `board`, `prs`, `pr-checks`, `refs` |
+| Ticket | and `ticket-draft` (only `edit` of its own ticket and its subtasks), `code`, `board`, `prs`, `pr-checks`, `refs` |
 
 Tools: `Read`, the spec's skill and `writing-std`. Nothing else: no free Bash, Grep, Glob, Edit, Write, Agent, Monitor
 or SendMessage. The guard keeps writes in the chat's folder and the temp folders, and refuses every Jira write.
@@ -84,7 +84,7 @@ context.
 A chat's session never:
 - starts, stops, resumes or ends any session but its own: only the table's move makes the app resume one;
 - pushes, commits or merges, or writes a file outside its chat folder;
-- writes to Jira: no create, edit, comment or move;
+- writes to Jira: no create, edit, comment or move (a draft waits for your Update press);
 - changes another session's work: no `change`, `step`, `ask`, `claim`, `wait` or `reply`, so it asks the owner;
 - messages a review, your own sessions, or another card's sessions.
 
@@ -127,7 +127,10 @@ A new chat spec is covered the day it joins `USES`.
    "change asked" with sender "you via chat". A fix session hears only about its own findings and comments.
 5. **The Ticket chat gets its own session.** *(M · behaviour)* Waits: state machine step 3. Remove `Spec.borrow`,
    `Borrow` and `told()`. The Ticket spec launches like New ticket's: its own context, no pr-implement, the "Chat"
-   row, the idle end, End chat session, × hides. The card's answer stays a spec hook run first (rule 3.9).
+   row, the idle end, End chat session, × hides. The card's answer stays a spec hook run first (rule 3.9). It gets
+   `ticket-draft`, limited to `edit` of its own ticket and its subtasks; another key is refused. Only your press of
+   "Update <KEY>" writes Jira (DECISIONS 2026-10-21). The preview's highlight of body changes is not in this item.
+   Waits: the ticket-edit-diff mockup.
 
 Order: 1, 2 and 3 now, as they change no state. 4 and 5 wait for state machine step 3; 5 needs 4.
 

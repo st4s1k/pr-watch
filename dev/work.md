@@ -1506,3 +1506,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   `DECISIONS.md`, `CLAUDE.md`, and prompts updated. Live at the runners' restart. Sonar: passed (0 issues)
 - **SonarQube javascript:S4036 at dev/runner/ts/tools/queue-migrate.mjs:45 on v1.259.13.** *(S · bug)* 18d099e: `workText` uses
   the absolute path `/usr/bin/git` instead of resolving relative `git` from PATH. Sonar: passed (0 issues)
+- **An item leaves the queue when it ships, also after a doctor's push or a watchdog restart.** *(M · bug)* 33c6a02: A
+  ship now records its item (state/shipping-<lane>.json: title, commit, subject) and marks it on main before the release
+  starts. `run-queue.sh push <sha>` and a restart with FIRST take that title (a rebased commit still matches by its
+  subject) instead of guessing from the commit subject; the match is the whole title, never a start, and no match or
+  several are said in queue.log. A mark that fails writes "could not mark <title> done: <why>", and the next ship tries
+  it once more. Live at the runners' restart. Sonar: the six issues listed are old code in queuedir.mjs and commands.mjs
+  that the check counts as new because their lines moved; not added by this change. Sonar: skipped, 6 listed are old
+  code at moved lines

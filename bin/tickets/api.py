@@ -31,7 +31,7 @@ from tickets import (answer as answers, architectask, autobuild, automode, autop
                      decisions, dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow,
                      flowtables, groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move,
                      mysession, own, parts, pick, plan, prkeep, prs, prstates, questions, read, repomove, reviewers,
-                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, view,
+                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, testing, view,
                      who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder

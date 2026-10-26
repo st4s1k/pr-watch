@@ -28,6 +28,7 @@ and never start anything with run_in_background.
    a mockup into {TOOLS}/mockups/, put the question under "Waiting for the maintainer", move the
    item one place down in the queue, commit WORK.md in ../pr-watch-work/dev, and end with WAITING.
 3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item).
+   A feature item (the feature runner): the runner note's "TESTS FOR A FEATURE" replaces the test words of this step.
    Tests, that fail without the change, only for PR Watch's pushes, merges, replies and state; none for looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one. Test narrowly while building: only the test classes or
    single tests you touched (`TEST_JOBS=4 tests/run.sh test_x.Class.test_y`, seconds); at the end run the tests you
    added or changed once more, by class, and the modules of the source files you changed only when they are small;

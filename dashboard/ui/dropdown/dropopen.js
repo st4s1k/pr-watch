@@ -137,8 +137,8 @@ const dropOpen = (() => {
   });
   document.addEventListener("focusout", e => { if (open && e.target === open.control) close(); });
   document.addEventListener("choices", e => { if (open && e.target === open.control) draw(); }, true);   // relabelled while open
-  document.addEventListener("scroll", e => {           // what holds the control scrolled: the list would stay behind
-    if (open && (e.target === document || e.target.contains && e.target.contains(open.control))) close();
+  document.addEventListener("scroll", e => {           // what holds the control scrolled: the list would stay behind (not the typed text of a field, scrolling in itself)
+    if (open && e.target !== open.control && (e.target === document || e.target.contains && e.target.contains(open.control))) close();
   }, true);
   addEventListener("resize", close);
   floatMenu.outside(e => { if (open && !host.contains(e.target) && !open.control.contains(e.target)) close(); });

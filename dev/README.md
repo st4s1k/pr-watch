@@ -370,7 +370,12 @@ killed after 60 s, `runner/ts/parsefile.mjs`: a file that timed out is checked o
 ship with "the parse check timed out on <file>" and no fix session); when the item changed README.md or docs/, PR
 Watch's own `tests/run.sh test_docs` runs on it in the fix folder too (`runner/ts/docs.ts`, seconds: the README stays
 short, every link lands; "<sha> passes test_docs" or "fails test_docs", its log `sessions/docs-<sha>.log`; found
-2026-10-09: three builds each added a README line and test_docs failed only after the release); each check that
+2026-10-09: three builds each added a README line and test_docs failed only after the release); a feature build (lane app) is
+also checked to be fully covered by its own tests (`runner/ts/covered.ts`, `coverworld.mjs`; the maintainer, 2026-10-26: "no
+feature build goes untested (fully)"): a commit that changes code in `bin/` or `dashboard/` must change or add a test file,
+run each changed Python line in those tests (Python's own `trace`, a recorder in each test process; code a test runs in a
+sandbox's own process is not seen) and have each changed `dashboard/ui/` component named by a changed test; "<sha> is not
+covered by its own tests: <path:lines>" starts a fix session, bug and tools builds are not checked; each check that
 fails gets one fix session, then the item parks; it pushes; a Queue or Bugs item is released at once ("released vX.Y.Z" under its "pushed" line; the maintainer, 2026-10-23: "tests go along but don't decide the release"), no suite runs first; a tests-runner push only pushes and goes out with the next release, or the watchdog's cut once a tag is 3 h old (`cutDue` in `release.ts`; `run-queue.sh release` cuts at once); a README picture that fails is logged and the release goes on; a failed release tagged on origin since starts no doctor ("since released") (minor with an **Added**, else patch; a cut
 that another push moved main under is cut again at the new head, 3 times at most, "main moved during the cut: cut
 again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-failed-<HHMM>.log`, named in its "failed"
@@ -393,7 +398,7 @@ pictures in it: on a new release, or on the newest one when none came (`state/.n
 ("tests vX: no checkout, trying again: <what git said>"); an index.lock there that no git holds, older than 10 min, is
 removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`, with each run's kind: changed or nightly); the last tag tested: `state/.tested-tag`; `stop-tests`
-ends it. While `state/.test-later` exists the build prompt says to write tests and run none; since 2026-10-26 a feature build (lane app) ships fully covered by its own tests: one test per "What you'll see" and "Expected" line (DECISIONS "Shipping never waits for tests"; queued in tools).
+ends it. While `state/.test-later` exists the build prompt says to write tests and run none; since 2026-10-26 a feature build (lane app) ships fully covered by its own tests: its prompt (`runner/ts/featuretests.ts`) asks for one test per "What you'll see" and "Expected" line, whatever `.test-later` says (DECISIONS "Shipping never waits for tests").
 After each run, passed or failed, the tests job scans origin/main with SonarQube once (the maintainer, 2026-10-24: "run
 sonar before every release"; `runner/ts/sonar.ts`, `sonarworld.mjs`), after the release is counted, so a scan never holds a
 release; the same main is not scanned twice, and a ticket session that waits for the Mac skips it. Docker or the server

@@ -393,7 +393,7 @@ test('a commit to ship first: said, and the first item builds on it', async () =
 })
 
 test('the build prompt: runner/prompt.md, then the runner note; the bug note and TEST FIRST when they hold', () => {
-  const plain = buildPrompt('PROMPT\n\n', 'base1', DEV, '', false, 'An item.')
+  const plain = buildPrompt('PROMPT\n\n', 'base1', DEV, 'tools', false, 'An item.')
   assert.equal(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C " +
     '../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and ' +
     'pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the ' +
@@ -406,6 +406,18 @@ test('the build prompt: runner/prompt.md, then the runner note; the bug note and
   assert.match(both, /a move-out \(its title starts "Move-out:"\) runs every test module that covers the code it moves, after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there the same way was broken before \(the maintainer, 2026-10-13 and 2026-10-15\)/)
   assert.doesNotMatch(both, /before and after/)
   assert.match(both, /runs in under 15 min" runs tests, as its spec says\.\n\nYour item: X\.$/)
+})
+
+test("the feature runner's prompt asks for one test per What you'll see / Expected line, whatever the setting", () => {
+  for (const later of [false, true]) {
+    const p = buildPrompt('PROMPT\n', 'base1', DEV, '', later, 'An item.')
+    assert.match(p, /\n\nTESTS FOR A FEATURE, overrides steps 3 and 5 on tests, and the "tests may wait" and "write no page test" words /)
+    assert.match(p, /"What you'll see" and "Expected" lines each get a test that fails without your change, written first/)
+    assert.match(p, /refuses the commit \(a fix session follows\) when it changes no test file/)
+    assert.doesNotMatch(p, /TEST FIRST/)
+  }
+  for (const lane of ['bugs', 'tools']) assert.doesNotMatch(buildPrompt('P', 'b', DEV, lane, true, 'X.'), /TESTS FOR A FEATURE/)
+  assert.doesNotMatch(buildPrompt('P', 'b', DEV, 'testfix', true, 'X.'), /TESTS FOR A FEATURE/)
 })
 
 test('cut off by the usage limit: the next try builds on the queue change the first one pushed, pushed once', async () => {
@@ -479,7 +491,7 @@ test('an M item: a plan session first (the base to read at, the plan file), then
   assert.deepEqual(w.steps.slice(4, 7), ['session plan', 'session build', 'ship sha1'])
   assert.equal(w.tasks[0], planPrompt('PLANPROMPT\n', 'main0', DEV, '', file, '', 'First.'))
   assert.match(w.tasks[0], /git -C \.\.\/pr-watch-work\/dev checkout --detach main0.* Write the plan to \/t\/state\/plans\/runner-first\.md\./)
-  assert.equal(w.tasks[1], buildPrompt('PROMPT\n', 'main0', DEV, false, false, 'First.') +
+  assert.equal(w.tasks[1], buildPrompt('PROMPT\n', 'main0', DEV, '', false, 'First.') +
     planNote('THE PLAN', 'FAILED <your item\'s title> · '))
   assert.deepEqual(w.opts.map((o) => o.size), ['M', 'M'])
   assert.deepEqual(w.opts[1].plans, ['a.txt'])                    // the plan's answer file, for the build's cost

@@ -1529,3 +1529,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   Unpark of a bugs item now goes back to dev/queue/bugs/, as a tests item already went to tests. The board reloads by
   itself; the runners pick up the change at their restart. Sonar false positive: javascript:S2189
   dev/runner/ts/commands.mjs:54, an old loop this change does not touch (the runner's own endless loop). Sonar: clean
+- **One stuck queue push cannot freeze all four runners; a cut item is parked, not deleted.** *(S · bug)* 9932b95: A
+  queue git call that hangs is killed after 60 s (QUEUE_GIT_TIMEOUT_MS), with one queue.log line "queue git timed out:
+  <args>", so the lock is let go. The before-push tests step now skips a change that maps to more than 12 test modules
+  (a bin/core change: 231) and says so in queue.log; the tests job runs the full suite on every release. A cut reason
+  "not fixed" or "never shipped" now shows in Parked: "fixed" counts only as the first word. Live at the runners'
+  restart. Sonar false positive: javascript:S4036 dev/runner/ts/queuedir.mjs:74,89,91, git is looked up in PATH as
+  before, this change added no new call. Sonar: 5 new are old lines (S4036 x3 git by name, S8786 x2 regexes at :195/:213
+  not touched here). Sonar: skipped, 5 old findings left for the release's scan

@@ -1496,3 +1496,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   `park.ts`, and `shipdocs.ts` now pick the next item from `dev/queue/<lane>/` without `WORK.md: queued` commits on `main`,
   move shipped items to `dev/queue/done/<lane>/`, and park failing items in `dev/queue/parked/<lane>/`. Live at the
   runners' restart. Sonar: passed (0 issues)
+- **The queue is a folder of item files, part 3c: dev board readers (landed, requeued, errors, lanedone, building, asks)
+  switch to dev/queue/<lane>/.** *(M · behaviour)* 33f2379: `landed.ts`, `shipping.ts`, `queuefolder.ts`, `requeued.ts`,
+  and `queue.ts` now read `dev/queue/<lane>/`, `dev/queue/parked/<lane>/`, and `migrated-<lane>.txt`. Board 1.74.1; live
+  at `/reload-plugins`. Sonar: passed (0 issues)

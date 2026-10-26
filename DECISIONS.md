@@ -4757,4 +4757,8 @@ shipped is in `CHANGELOG.md`.
   fix sessions keep only findings and comments, and the move goes through the table's door
   (`dev/specs/state-machine.md`, "Chat with the ticket session"). Then the Ticket chat gets `ticket-draft`, as New ticket
   has, limited to editing its own ticket and its subtasks; only your "Update <KEY>" press writes Jira (the 2026-10-21
-  press rule stays). The preview's highlight of body changes waits for the ticket-edit-diff mockup.
+  press rule stays). The preview shows an edit's body as a diff, variant A (the maintainer picked "A, lines in place", 2026-10-27, dev/mockups/ticket-edit-diff/): a count line, changed lines red and green with the changed words marked, unchanged runs folded.
+- **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
+  top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
+  Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press
+  on the global pause again, the one unpaused runner will pause, the rest will stay paused".

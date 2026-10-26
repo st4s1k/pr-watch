@@ -48,7 +48,7 @@ never build what a runner is building, and never push while one ships.
 - Mark the item done in the same commit, or a runner builds it again:
   - move its file from `dev/queue/<lane>/` to `dev/queue/done/<lane>/` on the `queue` branch (`./dev/run-queue.sh queuedir done <lane> <name> <sha7>`);
   - app feature or bug: add its lines to `CHANGELOG.md`, as `git show 363cae195` does;
-  - dev tools: add its Done line under "Done" in `dev/work.md` with the commit's short hash.
+  - test fix or dev tools (`dev/`, `tests/`): no CHANGELOG line; a tools item adds its Done line under "Done" in `dev/work.md` with the commit's short hash.
 - No Co-Authored-By or AI attribution lines in commits. The pre-commit check refuses personal or company names in
   shipped files (`tests/strings.sh`): write "the maintainer", never a name.
 - Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
@@ -56,11 +56,12 @@ never build what a runner is building, and never push while one ships.
 
 ## Release
 
-- Every item that changes what ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md` (`### Added`,
-  `### Changed` or `### Fixed`, as the last releases do). Without that section nothing is released: the cut says
+- Every item that changes what the app ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md` (`### Added`,
+  `### Changed` or `### Fixed`, as the last releases do). A test fix or a dev tool adds none and never cuts a release
+  by itself; the hourly cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
   "nothing to release" and the commit waits for the next item that has one.
 - The watchdog cuts a release within the hour by itself. To release at once: `./dev/run-queue.sh release`. It is the
-  runners' own cut: it picks the version (minor with `### Added`, else patch), cuts it in the clean copy
+  runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
   `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
 - Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without
   `RELEASE_TESTS=true` it runs the full suite and loads the Mac.

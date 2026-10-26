@@ -2526,7 +2526,8 @@ class Pages(unittest.TestCase):
         text = lambda selector: page.js(f"[...document.querySelectorAll('#checkSteps {selector}')].map(e => e.textContent)")
         self.assertEqual(text(".cs-rw .cs-tn"), ["api", "web"], "a row per repo")
         self.assertIn("4 at once", page.js("document.querySelector('#checkSteps .cs-what').textContent"))
-        self.assertEqual((text(".cs-blk"), text(".cs-axis em")), ([], ["0 s", "3 s", "6 s", "9 s"]), "every repo shut; a scale")
+        labels = text(".cs-axis em")
+        self.assertEqual((text(".cs-blk"), labels[0], labels[-1][-2:]), ([], "0", " s"), "every repo shut; a scale with its unit last")
         self.assertEqual(text(".cs-rw > .cs-tc"), ["#12 · pushed abc1234", "#13 · test failed"], "a changed PR shows under its shut row")
         self.assertEqual(page.js("document.querySelectorAll('#checkSteps .cs-gw .cs-bar.slow').length"), 1, "the retried call is amber")
         page.click("#checkSteps [data-repo=api] .cs-gw")
@@ -2558,6 +2559,44 @@ class Pages(unittest.TestCase):
         self.assertIn("Check now", page.js("document.querySelector('#checkSteps .cs-foot').textContent"))
         page.js("document.body.click()")
         self.assertTrue(page.js("$('checkSteps').hidden"), "a click outside closes it")
+
+    def test_check_steps_scale_fits_its_width(self):
+        """The Read GitHub scale takes its step from the axis's width (1, 2, 5, 10, 15, 20, 30, 60 s, then minutes): no two
+        labels closer than a label's width plus a gap, the unit "s" on the last label only, the last inside the axis. A
+        45 s pass of 9 repos has 10, 6 and 4 labels at a 580, 318 and 178 px axis; a pass under one step shows 0 and one."""
+        page = self.page()
+        stamp = lambda s: f"2026-10-20T14:58:{2 + s:06.3f}+00:00".replace("14:58:60", "14:59:00")
+        def check(ends):
+            repos = [{"name": f"r{i}", "start": stamp(0), "end": stamp(e), "error": None, "slow": False, "calls": []}
+                     for i, e in enumerate(ends)]
+            return json.dumps({"startedAt": "2026-10-20T14:58:02Z", "endedAt": None, "prs": [], "steps": [
+                {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 45, "summary": "", "atOnce": 4,
+                 "startedAt": "2026-10-20T14:58:02Z", "lines": [], "repos": repos},
+                {"key": "cards", "name": "Write the cards", "state": "running", "seconds": 0, "summary": "", "lines": []}],
+                "last": {"startedAt": "2026-10-20T14:50:00Z", "endedAt": "2026-10-20T14:50:38Z", "steps": [], "prs": []}})
+        given = check([5 * i for i in range(1, 9)] + [43])
+        page.js("(given => { state.fetchedAt = new Date().toISOString(); state.health = {level: 'green', kind: 'ok', text: 'OK',"
+                " since: new Date(Date.now() - 600000).toISOString()}; Object.assign(state.watcher, {running: true, paused: null,"
+                " interval: 300, asked: false, afterHours: null, checking: true, lastEnd: new Date(Date.now() - 60000).toISOString(),"
+                " steps: given}); renderChip(); })("
+                + given + ")")
+        page.click("#chip")
+        axis = lambda: page.js("(() => { const t = document.querySelector('#checkSteps .cs-track'), a = t.getBoundingClientRect();"
+                               " return {w: t.clientWidth, labels: [...t.querySelectorAll('em')].map(e => { const r = e.getBoundingClientRect();"
+                               " return [e.textContent, r.left - a.left, r.right - a.left]; })}; })()")
+        for want, count in ((580, 10), (318, 6), (178, 4)):
+            page.js("(w => { const g = document.querySelector('#checkSteps .cs-gantt'), t = g.querySelector('.cs-track');"
+                    " g.style.width = (g.clientWidth + w - t.clientWidth) + 'px'; })(" + str(want) + ")")
+            page.wait(f"document.querySelector('#checkSteps .cs-track').clientWidth === {want} && "
+                      f"document.querySelectorAll('#checkSteps .cs-axis em').length === {count}")
+            got = axis()
+            names = [name for name, _, _ in got["labels"]]
+            self.assertEqual([n.endswith(" s") for n in names], [False] * (count - 1) + [True], "the unit on the last only")
+            self.assertLessEqual(got["labels"][-1][2], got["w"] + 0.5, "the last ends inside the axis")
+            for (_, _, before), (_, after, _) in zip(got["labels"], got["labels"][1:]):
+                self.assertGreaterEqual(after - before, 8, f"labels apart at {want} px")
+        page.js("state.watcher.steps = " + check([0.5]) + "; renderChip()")
+        self.assertEqual(page.js("[...document.querySelectorAll('#checkSteps .cs-axis em')].map(e => e.textContent)"), ["0", "1 s"])
 
     def test_manual_from_the_pill_and_a_hand_in_the_chip(self):
         """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual", at once (no holds to

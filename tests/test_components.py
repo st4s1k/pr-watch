@@ -1002,23 +1002,23 @@ class Components(ReadOnly):
             window.setMine = () => {
               const review = problems => ({head: one.head, reviewedAt: at(9), summary: 'One gap left.', fixed: [], findings: problems.map((p, i) =>
                 ({id: 'f' + i, file: 'src/a.py', line: 3, problem: p, fix: '', mark: '', since: 'earlier', link: one.url}))});
-              const pr = (number, hours, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null,
+              const pr = (number, hours, extra) => Object.assign({}, one, {number, ready: null, current: true, queued: null, background: null,
                 behindMain: null, startsByItself: false, review: review([]), activeAt: at(hours)}, extra);
               state.myPrs = [pr(11, 4, {}), pr(12, 1, {}), pr(13, 2, {review: null, current: false}),
                 pr(14, 6, {review: review(['The retry never stops.'])}), pr(15, 1.5, {review: review(['The limit is off by one.'])})];
               renderPrs(); return 0; };
             return 0; })()""")
         bands = ("Object.fromEntries([...document.querySelectorAll('#prs .band')].map(b => [b.dataset.band,"
-                 " [...b.querySelectorAll('.card, .row')].map(c => c.id.replace('pr-', ''))]))")
+                 " [...b.querySelectorAll('.card, .row, .onerow')].map(c => c.id.replace('pr-', ''))]))")
         self.assertEqual(page.js(f"tab = 'all', setBands(), {bands}"),
                          {"me": ["api-2", "web-5", "api-1", "web-8"], "author": ["web-6", "api-3"],
                           "done": ["api-4", "web-7"]}, "newest first in every band, the repos mixed, unknown last")
-        self.assertEqual(page.js("setBands(), [document.querySelector('#pr-api-2 .ptime .age').textContent,"
-                                 " document.querySelector('#pr-api-2 .ptime .age').dataset.age"
+        self.assertEqual(page.js("setBands(), [document.querySelector('#pr-api-2 .gmeta .age').textContent,"
+                                 " document.querySelector('#pr-api-2 .gmeta .age').dataset.age"
                                  " === state.repos.find(r => r.name === 'api').prs[1].activeAt,"
-                                 " document.querySelector('#pr-api-3 .ptime .age').classList.contains('old'),"
-                                 " !document.querySelector('#pr-web-8 .ptime .age')]"),
-                         ["1 h", True, True, True], "the row's time is its last activity, in its own column; none when not known")
+                                 " document.querySelector('#pr-api-3 .gmeta .age').classList.contains('old'),"
+                                 " !document.querySelector('#pr-web-8 .gmeta .age')]"),
+                         ["1 h", True, True, True], "the row's time is its last activity, on its second line; none when not known")
         self.assertEqual(page.js(f"setBands({{1: 0}}), {bands}")["me"], ["api-1", "api-2", "web-5", "web-8"],
                          "a push moves a card to the top of its band")
         self.assertEqual(page.js(f"tab = 'web', setBands(), {bands}"),
@@ -1407,13 +1407,13 @@ class Components(ReadOnly):
     def test_a_folded_row_of_mine_lights_up_a_little_under_the_mouse_an_opened_one_does_not(self):
         """Item: "A folded row lights up a little under the mouse" (mockups/rowhover, look B; the maintainer 2026-10-09:
         "go with your pick"). Under the mouse a folded My PRs row gets a faint wash, the text at 5 %, 6 px in from the
-        surface's sides with 8 px corners; its caret turns from grey to the text's colour; the faint lines over and under it
+        surface's sides with 6 px corners (--radius-m); its caret turns from grey to the text's colour; the faint lines over and under it
         fade. A row whose review runs keeps the line under its bar, and its bar under the mouse lights nothing. An
         opened card does not change, and a lit one (a link's) keeps its own look."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js(self.QUIET + """window.setMine = () => { const one = state.myPrs[0];
-            const pr = (number, problems, background = null) => Object.assign({}, one, {number, ci: null, behindMain: null, current: true,
+            const pr = (number, problems, background = null) => Object.assign({}, one, {number, ready: null, ci: null, behindMain: null, current: true,
               queued: null, background, startsByItself: false, conflict: null, rebase: null, follows: null, review: {head: one.head,
               reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: problems.map((p, i) => ({id: 'f' + i, file: 'a.py', line: 1, problem: p}))}});
             state.myPrs = [pr(1, ['P.']), pr(2, []), pr(3, []), pr(4, []),
@@ -1434,7 +1434,7 @@ class Components(ReadOnly):
         self.assertEqual(page.js(row.format(folded)), [wash, text, "0", "0", "6px"],
                          "the wash, the caret in the text's colour, the lines over and under it gone")
         self.assertEqual(page.js(f"(s => [s.top, s.right, s.bottom, s.borderTopLeftRadius])(getComputedStyle(document.querySelector('#{folded} .caret')))"),
-                         ["1px", "6px", "1px", "8px"], "6 px in from the surface's sides, round")
+                         ["1px", "6px", "1px", "6px"], "6 px in from the surface's sides, round")
         page.hover(f"#{running} > .top")
         page.wait(look(running, wash, text))
         self.assertEqual(page.js(row.format(running))[2:4], ["0", "1"], "the line over the row fades; the one under its bar stays")
@@ -2022,6 +2022,7 @@ class Components(ReadOnly):
         page.js("""window.setMine = more => { const one = state.myPrs[0];
             state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
               startsByItself: false, conflict: null, rebase: null, follows: null,
+              ready: {ready: false, approval: false, missing: [{point: 2, kind: 'comments', say: '1 comment open \\u00b7 you', owner: 'you'}, {point: 7, kind: 'calls', say: '1 needs your call', owner: 'you'}]},
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py', line: 1, problem: 'P.', mark: 'done'}]}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         team = {"fromReviewers": {"threads": [fixed, call], "changesRequested": []}}
@@ -2048,7 +2049,7 @@ class Components(ReadOnly):
         self.assertEqual(page.js("posted"), [["/api/teamcomments/post", {"repo": repo, "pr": number, "id": "T1"}]])
         self.assertTrue(page.js("document.querySelector('.minecard [data-teampost]').disabled"), "one click, one post")
         posted = dict(pushed, answered=True, said=dict(pushed["said"], posted="2026-10-07T15:20:00Z"))
-        replied = f"setMine({json.dumps({'fromReviewers': {'threads': [posted], 'changesRequested': []}})})"
+        replied = f"setMine({json.dumps({'fromReviewers': {'threads': [posted], 'changesRequested': []}, 'ready': {'ready': True, 'approval': False, 'missing': []}})})"
         card = "(c => [c.className.replace('card minecard ', ''), c.querySelector('.state').textContent])(document.querySelector('.minecard'))"
         self.assertEqual(page.js(f"{replied}, {card}"), ["s-green", "Nothing open"], "nothing left open: the card turns green and folds")
         opened = ("mineFold[state.myPrs[0].repo + '#' + state.myPrs[0].number] = {kind: foldKind(mineState(state.myPrs[0])),"
@@ -2306,14 +2307,14 @@ class Components(ReadOnly):
         2026-10-08: "the PR I have is not showing the CI status, all looks green and auto merge is on, but not
         merged"). A required check that runs on a PR with nothing open: the row says "Waits for test" with a still blue
         mark and "running since 17:24" under it, then "then Merge merges it" when that is all Merge waits for, else
-        "approved" when approved; two: "Waits for 2 checks", both named. Opened: the sentence and Ready's Checks row,
-        "test running" since when (since "A My PRs card opens in four calm parts": no Checks part, no Merge line
+        "approved" when approved; two: "Waits for 2 checks", both named. Opened: the sentence and the Not ready fold's row
+        "test running", GitHub on it (since "A My PRs card opens in four calm parts": no Checks part, no Merge line
         for a wait). One GitHub does not require changes nothing; a failed one, or something that needs you, shows as today."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("load = async () => {}; 0")               # no more reads: the PRs stay as set here
         head = page.js("state.myPrs[0].head")
-        base = {"current": True, "calls": [], "thread": None, "reviewDecision": "APPROVED", "draft": False, "behindMain": None,
+        base = {"ready": None, "current": True, "calls": [], "thread": None, "reviewDecision": "APPROVED", "draft": False, "behindMain": None,
                 "queued": None, "background": None, "conflict": None, "startsByItself": False, "rebase": None,
                 "fromReviewers": None, "merge": None, "review": {"head": head, "reviewedAt": "2026-10-08T14:59:00Z", "findings": []}}
         since = "2026-10-08T15:24:00Z"
@@ -2346,7 +2347,7 @@ class Components(ReadOnly):
         self.assertEqual(say({"ci": ci(run("test")), "review": dict(base["review"], findings=[{"id": "f1"}])})[0], "findings",
                          "something open: its own words, the check only in its sentence")
         failed = dict(ci(run("test")), failing=[{"name": "labeler", "required": False}])
-        self.assertEqual(say({"ci": failed})[:3], ["clean", "Nothing found", "amber"], "one not required failed: amber as today")
+        self.assertEqual(say({"ci": failed})[:3], ["clean", "Nothing found", "green"], "one not required failed: the card keeps its word")
         self.assertEqual(say({"ci": ci(run("test")), "calls": [{"id": "f1"}]})[0], "clean", "a call of yours: as today")
 
         named = {"kind": "waits", "text": f"waits for test (running since {at})"}   # Merge waits for labeler too
@@ -2357,14 +2358,14 @@ class Components(ReadOnly):
                       " document.querySelector('.band.mine .bandnote .counts').textContent])(document.querySelector('.minecard'))")
         blue = page.js("(d => { d.style.color = 'var(--blue)'; document.body.append(d); const c = getComputedStyle(d).color;"
                        " d.remove(); return c; })(document.createElement('i'))")
-        self.assertEqual(row, [False, "pstate m-chk", "Waits for test", f"running since {at} · approved", [blue, "none"], "1 clean"],
+        self.assertEqual(row, [False, "pstate m-chk", "Waits for test", "Not ready · 1 left before merge", [blue, "none"], "1 clean"],
                          "folded, nobody acts: a still blue mark; counted with the clean ones")
         page.js("document.querySelector('.minecard > .top').click(); 0")
         opened = page.js("(c => [c.querySelectorAll('.cirun').length, !!c.querySelector('.mpart[data-part=checks]'), !!c.querySelector('.mpart[data-part=merge]'),"
-                         " (n => [n.nextElementSibling.nextElementSibling.textContent, n.nextElementSibling.nextElementSibling.nextElementSibling.textContent])"
-                         "([...c.querySelectorAll('.mready .mrname')].find(e => e.textContent === 'Checks'))])(document.querySelector('.minecard.open'))")
-        self.assertEqual(opened, [0, False, False, ["test running", f"since {at}"]],
-                         "no Checks part and no line for a wait; Ready's Checks row names the check and since when")
+                         " [...c.querySelectorAll('.rfold .moitem')].map(i => [i.querySelector('.motitle').textContent, i.querySelector('.mostate').textContent])])"
+                         "(document.querySelector('.minecard.open'))")
+        self.assertEqual(opened, [0, False, False, [["test running", "GitHub"]]],
+                         "no Checks part and no line for a wait; the Not ready fold's one row names the check, GitHub on it")
         self.assertEqual(page.errors(), [])
 
     def test_a_story_that_waits_for_someone_is_amber_on_its_card_and_clear_or_the_form_change_it(self):

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.installed import APP, REPO_DIR  # noqa: E402
@@ -61,3 +61,15 @@ def old_state(config: str) -> Optional[str]:
         return named or defaults[here]
     old = old_config()
     return named if old and os.path.realpath(old) == here else None
+
+
+def old_states(tickets_dir: Optional[str], current: str) -> List[str]:
+    """The old state folders still on disk, but `current`: the state folder of each old config file that is there, the
+    app's own Application Support/PR Watch/state and <tickets_dir>/.pr-watch (where state_dir pointed before the
+    move). Real paths, sorted."""
+    named = [old_state(path) for path in (os.path.join(APP_SUPPORT, "config.json"), os.path.join(REPO_DIR, "config.json"))
+             if os.path.isfile(path)]
+    named += [os.path.join(APP_SUPPORT, "state"), os.path.join(os.path.expanduser(tickets_dir), ".pr-watch")
+              if tickets_dir else None]
+    folders = {os.path.realpath(folder) for folder in named if folder and os.path.isdir(folder)}
+    return sorted(folders - {os.path.realpath(current)})

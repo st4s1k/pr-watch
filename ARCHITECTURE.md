@@ -14,7 +14,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
     watch-prs)         components)          setup, the ctl)
         \                  |                  /
          ---------------- features ---------------
-   errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
+   errors · merged · teamcomments · automerge · mainred · oldstate · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
              · checksteps · chat · cards · devsession · skills · activity · terminal · (the rest)
                            |
@@ -56,7 +56,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `tools.py` | where tmux and Claude Code are (`find`): `$PR_WATCH_TMUX` / `$PR_WATCH_CLAUDE`, PATH, Homebrew's places, `~/.local/bin` | none: a test sets `PR_WATCH_CLAUDE`, or patches `tools.find` |
 | `tmux.py` | tmux on pr-watch's own server (`-L pr-watch`), from your home folder: one call (`run`), the server a session runs on, how it ended, alive, kill (also on the default server an older version used), the attach command | `fakes.Tmux`, in place of `tmux.run` |
 | `sessionenv.py` | a background session's environment: tmux's `-e` pairs (its name, the config file the top gives, its PATH, no bytecode, gh opening no page), and a spawned process's without a session's marks | none: plain values |
-| `dockerenv.py` | a session's own Docker config in the state folder: yours without `credsStore: desktop` (macOS asks "tmux would like to access data from other apps"), saved logins read from the keychain, a stand-in `docker-credential-desktop` first on the PATH forwarding to osxkeychain (Jib reads ~/.docker whatever DOCKER_CONFIG says), DOCKER_HOST from your current context | none: files in a temporary folder |
+| `dockerenv.py` | a session's own Docker config in the state folder: yours without `credsStore: desktop` (macOS asks "tmux would like to access data from other apps"), saved logins read from the keychain, a stand-in `docker-credential-desktop` first on the PATH forwarding to osxkeychain (Jib reads ~/.docker whatever DOCKER_CONFIG says), DOCKER_HOST from your current context; your Docker config is given back to what a session spawns or opens (`open` stand-in, `sessionenv.outside`) | none: files in a temporary folder |
 | `paneinput.py` | a message typed into a Claude Code window and seen sent: one bracketed paste, Enter once it shows, sent once the input line no longer holds it or the session's log got it | `fakes.Tmux`; a test patches `paneinput.screen` |
 | `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list, the model's flags and the told session's permission mode come in as arguments (`reviews.send` wires them) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
 | `ownmodes.py` | the permission mode each session PR Watch started runs in, kept at its launch (`<state_dir>/sessionmodes/<id>`), so the messenger runs in it and Claude Code holds no message to it | none: a test gives its own state folder |
@@ -180,7 +180,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `bin/prwatch.py` is the old shared module, being taken apart. It keeps every name that moved (`prwatch.gh`,
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
-there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
+there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `oldstate`, `tickets`, `settings`, `waits`,
 `updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). `chat` (a reusable chat that any use drives by a `Spec` in code: `bin/chat/README.md`) is registered by the watcher with what it
 reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,

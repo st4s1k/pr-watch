@@ -3863,10 +3863,14 @@ shipped is in `CHANGELOG.md`.
   `cli-plugins` still found. With saved logins (an `auths` entry or a `credHelpers`) it uses `osxkeychain`, which
   reads the same keychain items without Docker Desktop's app data. No `~/.docker`: nothing changes. `~/.docker` is
   never changed. Jib reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says, so sessions also get a stand-in
-  helper on PATH (`<state_dir>/docker-bin`) that forwards to `osxkeychain`. Code: `bin/core/dockerenv.py`.
+  helper on PATH (`<state_dir>/docker-bin`) that forwards to `osxkeychain`. What a session spawns or opens gets your
+  Docker config back (`PR_WATCH_DOCKER_FROM` names it; `sessionenv.outside()` and the stand-in `open` undo the swap),
+  so Docker Desktop and a tmux server it starts never keep a state folder. Code: `bin/core/dockerenv.py`.
   Why: the maintainer, 2026-10-13: "I don't want to see that", "I am thinking big picture for app users", and "I'm
   fucking tired of pressing allow every few seconds" (Allow does not stick for tmux). 2026-10-22: "yes, swap it" (the
-  stand-in helper), after the popups came back from Jib.
+  stand-in helper), after the popups came back from Jib. 2026-10-26: "why do we still have tickets/.pr-watch?" (Docker
+  Desktop, opened from a session, kept the old folder as its Docker config); the Errors panel names an old folder
+  still in use, then the line that removes it (`bin/oldstate/`).
 
 - **After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true, the QA
   note in the story's one status comment, and the ticket moved in Jira.** PR Watch tells the session "merged" as it

@@ -9,6 +9,7 @@ import sys
 from typing import Dict, List, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import dockerenv  # noqa: E402
 
 NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
 DEFAULT_HOST = "github.com"                           # gh goes there with no GH_HOST
@@ -32,6 +33,7 @@ def pairs(name: str, path: str, config_file: Optional[str], host: Optional[str] 
 
 
 def outside(environ: Mapping[str, str]) -> Dict[str, str]:
-    """`environ` without MARKS. A start spawned from a session's command gives a tmux server it starts again its own
-    environment: with them, every session on it would be that ended session's child."""
-    return {name: value for name, value in environ.items() if name not in MARKS}
+    """`environ` without MARKS, and with your Docker config back (dockerenv.restored). A start spawned from a session's
+    command gives a tmux server it starts again its own environment: with the marks, every session on it would be that
+    ended session's child; with the session's DOCKER_CONFIG, it would keep that state folder as your Docker config."""
+    return dockerenv.restored({name: value for name, value in environ.items() if name not in MARKS})

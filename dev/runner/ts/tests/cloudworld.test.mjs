@@ -84,6 +84,7 @@ test('claude --cloud wants a terminal and stays open: it gets one, its link is r
     }
     assert.ok(Date.now() - started < 30000)
     const pid = readFileSync(join(home, 'pid'), 'utf8').trim()
+    for (let i = 0; i < 50 && spawnSync('kill', ['-0', pid]).status === 0; i++) spawnSync('sleep', ['0.1'])   // the hangup arrives a moment later on a busy machine
     assert.notEqual(spawnSync('kill', ['-0', pid]).status, 0)   // its window closed with it
   })
 

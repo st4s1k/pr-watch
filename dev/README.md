@@ -177,7 +177,7 @@ Layout:
   done", 0 too (`hooks/components/Done.tsx`). Every lane's last part is its Parked ("10-24 09:12  <title>  <why>", newest
   first, the same dropdown): the lane's parks, the features, bugs and tests ones from WORK.md's Waiting for the
   maintainer, the tools' from `dev/queue/parked/tools/` (`hooks/reader/lanepark.ts`); the row under the pointer ends
-  with [ Unpark ] (`run-queue.sh unpark`), a queue row with [ Park ] (`run-queue.sh park - "parked by you" <title>`;
+  with [ Unpark ] (`run-queue.sh unpark`), a queue row with [ Park ] (`run-queue.sh park - "parked by you" <title> <lane>`;
   tools: `queuedir park`), each moving the row at once (`hooks/parkio.ts`); an empty Parked is not drawn; every
   heading says "N parked", 0 too. Waiting has no Parked row. The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one

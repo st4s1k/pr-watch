@@ -92,7 +92,8 @@ export const COMMANDS = {
     if (end) writeFileSync(end, how + '\n')
     return EXIT[how]
   } },
-  park: { args: '<sha|-> <why> [title]', run: ([sha, why, title = '']) => (park(shipWorld(f), sha, why, title) ? 0 : 1) },
+  park: { args: '<sha|-> <why> [title] [app|bugs|tests|tools]',   // the lane: the queue folder of the board's row
+    run: ([sha, why, title = '', lane = '']) => (park(shipWorld(f, '', lane), sha, why, title) ? 0 : 1) },
   push: { args: '<sha>', run: async ([sha]) => {   // the doctor's push: the item in flight leaves the queue too
     const w = shipWorld(f)
     if (!(await pushAndRelease(w, sha))) return 1

@@ -31,9 +31,10 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
   '-c', `merge.ratchet.driver=${t}/run-queue.sh ratchet-merge %O %A %B`]
 
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
-// started (after its waits) writes its answer file's path there, so node failing after does not run it again
-export function shipWorld(f, end = '') {
-  const fl = f.lane === 'bugs' ? 'bugs' : f.lane === 'testfix' ? 'tests' : 'app'
+// started (after its waits) writes its answer file's path there, so node failing after does not run it again.
+// <queueLane>: the queue folder (app, bugs, tests, tools) a park looks in, when the board's park names a row's ('': the runner's own)
+export function shipWorld(f, end = '', queueLane = '') {
+  const fl = queueLane || (f.lane === 'bugs' ? 'bugs' : f.lane === 'testfix' ? 'tests' : 'app')
   const inFolder = () => existsSync(join(f.t, 'queue', `migrated-${fl}.txt`)) || existsSync(join(f.t, 'queue', fl))
   const ship = f.work('ship')
   const rel = f.work('release')

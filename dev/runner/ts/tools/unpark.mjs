@@ -32,7 +32,7 @@ export function main(args) {
   const text = readFileSync(file, 'utf8')
   const plain = join(folders().s, `unpark-${name}.item`)                   // its text without the Parked line
   if (cutFile) writeFileSync(plain, unparkedText(text).trim() + '\n')
-  const added = queueAdd([name, cutFile ? plain : file, '--force', ...(lane === 'tests' ? ['--lane', 'tests'] : [])])
+  const added = queueAdd([name, cutFile ? plain : file, '--force', ...(lane === 'tests' || lane === 'bugs' ? ['--lane', lane] : [])])
   rmSync(plain, { force: true })
   if (added) return added
   if (cutFile) {

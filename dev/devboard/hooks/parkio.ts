@@ -66,6 +66,9 @@ async function runQueue($: EngineInterface, what: string, args: string[]) {
   if (failed) $.ui.toast('Could not ' + what + ': ' + failureLine(failed))
 }
 
+// The queue folder a Queue list is in
+const queueLane = (list: QueueKey) => (list === 'queue' ? 'app' : list === 'testfix' ? 'tests' : list)
+
 // A click on [ Park ] of queue <list>'s row titled <title>. A row that is still a file in an inbox goes to Parked by
 // queuedir (no runner needed); else the runner's own park
 export async function parkHere($: EngineInterface, list: QueueKey, title: string) {
@@ -75,7 +78,7 @@ export async function parkHere($: EngineInterface, list: QueueKey, title: string
   $.ui.invalidate('ui.render')
   if (list === 'tools') return runQueue($, 'park it', ['queuedir', 'park', 'tools', title, BY_YOU])
   if (!(await tryQueue($, ['queuedir', 'parkinbox', title, BY_YOU]))) return
-  await runQueue($, 'park it', ['park', '-', BY_YOU, title])
+  await runQueue($, 'park it', ['park', '-', BY_YOU, title, queueLane(list)])
 }
 
 // A click on [ Unpark ] of Parked list <list>'s row titled <title>: its text kept where the row says
@@ -87,5 +90,5 @@ export async function unparkHere($: EngineInterface, list: ParkKey, title: strin
   changedByPress()
   $.ui.invalidate('ui.render')
   const lane = laneOf(list)
-  await runQueue($, 'put it back', ['unpark', lane === 'queue' ? 'app' : lane === 'testfix' ? 'tests' : lane, title, ...(lane === 'tools' ? [] : [row.file])])
+  await runQueue($, 'put it back', ['unpark', queueLane(lane as QueueKey), title, ...(lane === 'tools' ? [] : [row.file])])
 }

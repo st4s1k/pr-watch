@@ -25,7 +25,7 @@ def allowed_tools(config, own, here, spelled):
             + [f"Bash({start} *)" for path in jobfiles.scripts(here) + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
             + jobfiles.script_tools(jobfiles.libfile(here), spelled, "libfile")
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"] + jobfiles.ctl_tools(here, spelled, "report")
-            + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
+            + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills", *real_skill_folders(skills))]
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
             + [f"Bash(mkdir {flag}{start}/*)" for start in spelled(config["tickets_dir"]) for flag in ("", "-p ")]
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"]      # "//path": an absolute path
@@ -52,6 +52,18 @@ def linked_folders(skills):
         return []
     return [os.path.dirname(os.path.realpath(path)) for path in sorted(os.path.join(skills, name) for name in os.listdir(skills))
             if os.path.islink(path) and os.path.isdir(path)]
+
+
+def real_skill_folders(skills):
+    """The folders the skill links point into (linked_folders()), as an absolute path and as ~/... under the home."""
+    home = os.path.expanduser("~")
+    spellings = []
+    for folder in linked_folders(skills):
+        spellings.append(folder)
+        for base in dict.fromkeys((home, os.path.realpath(home))):
+            if folder.startswith(base + os.sep):
+                spellings.append("~" + folder[len(base):])
+    return spellings
 
 
 def records_folder(config):

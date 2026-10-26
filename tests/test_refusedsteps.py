@@ -273,6 +273,19 @@ class FullReview(unittest.TestCase):
                                           APP, background.spelled)
         return permrules.runs(command, rules, reviewtools.denied_tools())
 
+    def test_the_ticket_read_by_the_real_path_of_a_skill_link_runs(self):
+        """Seen 2026-10-26 (v1.259.17): `~/.pr-watch/skills/jira-ticket/jira-fetch.sh API-5138`, the folder the
+        ~/.claude/skills link points into, was refused: only the ~/.claude/skills spellings were on the list."""
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            real = os.path.realpath(os.path.join(home, ".pr-watch", "skills"))
+            os.makedirs(os.path.join(real, "jira-ticket"))
+            skills = os.path.join(home, ".claude", "skills")
+            os.makedirs(skills)
+            os.symlink(os.path.join(real, "jira-ticket"), os.path.join(skills, "jira-ticket"))
+            for path in (real, "~/.pr-watch/skills"):
+                with self.subTest(path=path):
+                    self.assertTrue(self.runs(f"{path}/jira-ticket/jira-fetch.sh API-1"))
+
     def test_a_review_makes_the_ticket_folder_in_tickets_dir_and_no_other_folder(self):
         """Seen 2026-10-21: a background review's `mkdir -p <tickets_dir>/<service>/<epic>/<ticket>` was refused,
         though it may write there (Edit) and the jira-ticket skill lists Bash(mkdir *)."""

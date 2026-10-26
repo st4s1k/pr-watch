@@ -24,8 +24,8 @@ never build what a runner is building, and never push while one ships.
 - Only while the runners are stopped: `dev/state/STOP` exists and `dev/state/.ship.lock` does not. Check before each
   item and before each push. If `STOP` is gone, finish or drop your commit and stop.
 - Or an item the maintainer names to you.
-- One item at a time, the first by the queue's order unless named. Queues: app features in `WORK.md` "Queue", app
-  bugs in `WORK.md` "Bugs", failing tests in `dev/tests-work.md`, dev tools as files in `dev/queue/tools/`.
+- One item at a time, the first by the queue's order unless named. Queues: files in `dev/queue/{app,bugs,tests,tools}/`
+  on the `queue` branch.
 - Never an item a runner has in flight (the dev board's In flight cards, `dev/state/*flight*.json`).
 
 ## How to build
@@ -46,15 +46,13 @@ never build what a runner is building, and never push while one ships.
 - One commit per item. Title: the item's title, shortened if long. Look at the last runner commit of the same queue
   (`git log`) and copy its shape: the CHANGELOG lines, the item moved to Done, a version bump where the board has one.
 - Mark the item done in the same commit, or a runner builds it again:
-  - app feature or bug: take its block out of `WORK.md` ("Queue" or "Bugs") and add its lines to `CHANGELOG.md`, as
-    `git show 363cae195` does;
-  - failing test: take its block out of `dev/tests-work.md`;
-  - dev tools: move its file from `dev/queue/tools/` to `dev/queue/done/tools/` on the `queue` branch, and add its
-    Done line under "Done" in `dev/work.md` with the commit's short hash.
+  - move its file from `dev/queue/<lane>/` to `dev/queue/done/<lane>/` on the `queue` branch (`./dev/run-queue.sh queuedir done <lane> <name> <sha7>`);
+  - app feature or bug: add its lines to `CHANGELOG.md`, as `git show 363cae195` does;
+  - dev tools: add its Done line under "Done" in `dev/work.md` with the commit's short hash.
 - No Co-Authored-By or AI attribution lines in commits. The pre-commit check refuses personal or company names in
   shipped files (`tests/strings.sh`): write "the maintainer", never a name.
 - Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
-- `dev/queue/` is the worktree of the `queue` branch: a tools item's file changes are committed and pushed there.
+- `dev/queue/` is the worktree of the `queue` branch: every lane's item file changes are committed and pushed there.
 - Do not cut releases (`bin/release.sh`): the watchdog releases unreleased commits on main by itself.
 
 ## Never

@@ -3370,13 +3370,21 @@ shipped is in `CHANGELOG.md`.
 - **Each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature >
   docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after
   the pinned ones.** A size with no item passes its turn to the next; XL takes L's turn. Each item carries its size and
-  kind after its title and a "Queued:" line (inbox-apply.py writes it); a new item goes in by the rule, not on top
-  (runner/groom.py). The turn of each list (queue, bugs, the tools' work.md) is kept in state/queue-turns.json and moves
-  on when a runner starts an item. The maintainer's "not important" makes it polish. Bugs follow the same turns.
+  kind after its title and a "Queued:" line; a new item goes in by the rule, not on top (runner/groom.py). The turn of
+  each list (queue, bugs, tools, testfix) is kept in state/queue-turns.json and moves on when a runner starts an item.
+  The maintainer's "not important" makes it polish. Bugs follow the same turns.
   Why: the maintainer, 2026-10-21: "I want a weighted round robin on the queues, to avoid item starvation", then "yes,
   build it". History: before, "ORDER (queue) BY size, importance", then "size asc, importance desc"; then
   (2026-10-15) "behavior feature and polish first, ordered by size S first, then everything else", with the move-outs
   at the bottom because "they eat too much usage, I want actual useful features".
+- **The queues are folders of item files on the queue branch.** Each lane (`app`, `bugs`, `tests`, `tools`) holds one
+  `<name>.item` file per queued item in `dev/queue/<lane>/` on the orphan branch `queue` (`dev/queue/` is its worktree,
+  ignored by `main`); `dev/queue/done/<lane>/` holds shipped items with `Shipped: <sha>`, and `dev/queue/parked/<lane>/`
+  holds parked or cut items with `Parked: <time> · <why>`. Adding, dropping, parking or finishing an item commits and
+  pushes on `queue` only (`run-queue.sh queue-add`, `queuedir`), so `main` never moves for a queue change and two
+  runners or sessions never clash on `WORK.md`.
+  Why: the maintainer (2026-10-21): "queue as a folder, ok"; then (2026-10-26): "why are you using work.md queue
+  instead of folder queues?", "yes" to finishing the migration of all four lanes to `dev/queue/<lane>/`.
 - **A foundation item may go ahead of its size**, when the items after it would otherwise be built the old way and
   moved again.
   Why: the components foundation (2026-10-03), an L ahead of S and M items: "just do your best to keep a neat

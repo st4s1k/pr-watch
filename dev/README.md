@@ -273,12 +273,12 @@ Layout:
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
 - `run-queue.sh queue-add <name> <item file> [--lane app|bugs|tools|tests]` (`runner/ts/tools/queue-add.mjs`): puts a new item in its queue at the place the
-  queue rule gives it (`--dry-run` prints the place only). `--lane tools`: a file in `dev/queue/tools/`, committed and pushed
+  queue rule gives it (`--dry-run` prints the place only). Every lane (`app`, `bugs`, `tools`, `tests`) writes a `<name>.item` file in `dev/queue/<lane>/`, committed and pushed
   on the `queue` branch at once (the size tag needed, `Queued:` written, an item with the same title refused as "already
   queued"); another lane than the four is refused (exit 2). A file left in `inbox/tools/` (sessions still write there) is taken
   through it by the tools runner at each pass, before the groom, and moved to `inbox/tools/done/` (`<name>.failed` when refused,
-  its why in queue.log). The app's lanes still use the inbox until part 3: there the
-  place is counted on the queue the runner sees at its next look. An item file the runner's apply cannot
+  its why in queue.log). All four lanes now live in `dev/queue/<lane>/` (2026-10-26, parts 3 and 4): the
+  place is counted on the lane's item files in `dev/queue/<lane>/`. An item file the runner's apply cannot
   read (a number before its bold title, no bold title first) is refused with why; a "- " before its bold title, as a
   queue line begins, is dropped. A bold title ends at a `**` that follows no space, as in Markdown, so a title may hold
   "- **" (the runners and the board read it the same: `queuefile.BOLD`, `reader/text.ts` BOLD).
@@ -714,11 +714,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   <title> goes next", said once). An item of PR Watch's WORK.md with no `Queued:` line gets one at the sort, the
   time its title first came into the file in git (`runner/ts/groomsort.ts`' stamped; the maintainer, 2026-10-21: "Items already
   queued get their stamp once, from git"; "  groomed: stamped from git: <title>", the commit's "Queued stamps from
-  git: N"). The board and /progress read the same order from the item files of `dev/queue/<lane>/` once a lane has them (the lists until then; the tools lane has its folder since part 2 of "The queue is a folder of item files", the other lanes get theirs in part 3): `devboard/hooks/reader/order.ts`, the same order. A runner that starts an item moves its list's turn on (`groom turn`). At every apply (each pass of each runner's loop) the runner puts its
-  list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
-  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>", then "  groomed: turn M, 4 moved"); an item written as a bullet ("- **title** …") is
-  numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
-  (its queue is the folder `dev/queue/tools/`: nothing to apply, the runner takes the first file by the same order).
+  git: N"). The board, `/progress`, and all four runners read the same order from the item files of `dev/queue/<lane>/` (migrated across `tools`, `app`, `bugs`, and `tests`): `devboard/hooks/reader/order.ts`, the same order. A runner that starts an item moves its list's turn on (`groom turn`). Each runner syncs `dev/queue/` at the start of its pass and takes the first item file by that order, without a queue commit on `main`.
   `queue-add` places a new item by the same order. Each time a pass adds an item (the maintainer, 2026-10-19: "groom the queues every time a new item is
   added, build and bugs go together, tools are another thing, groom it only when a tool item is added to the queue"),
   one short `groom` session starts, once the change is on main. Two scopes: the Queue, the Bugs and Waiting for the

@@ -25,8 +25,9 @@ and never start anything with run_in_background.
    FAILED and say so.
 2. If {TOOLS}/specs/ has a spec for the item, follow it; else the item's text at the end of this task is the
    spec. Look changes: build only what an approved mockup or the item's words fix; if a look is not settled, render
-   a mockup into {TOOLS}/mockups/, put the question under "Waiting for the maintainer", move the
-   item one place down in the queue, commit WORK.md in ../pr-watch-work/dev, and end with WAITING.
+   a mockup into {TOOLS}/mockups/, commit nothing for it, and end with
+   `WAITING <item title> · <the question, naming the mockup>`: the runner parks the item in dev/queue/parked/<lane>/
+   with that question and goes on.
 3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item).
    A feature item (the feature runner): the runner note's "TESTS FOR A FEATURE" replaces the test words of this step.
    Tests, that fail without the change, only for PR Watch's pushes, merges, replies and state; none for looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one. Test narrowly while building: only the test classes or
@@ -75,9 +76,9 @@ and never start anything with run_in_background.
    Run `{TOOLS}/run-queue.sh ship-docs ../pr-watch-work/dev --changelog <file> --remove "<item title>." --in-progress
    "<one line: the next item>"`; it sets only your runner's line of "## In progress" ("Next:", or "Next bug:" for
    the bug runner) and keeps the other. It refuses a section with an untagged line or a sentence over 25 words (the
-   skill's check.py), and names the lines. Fix the file and run it again. An item built in parts stays in its list
-   until its last part: no `--remove`. The build that splits it writes "Built in <N> parts" in its text. Each part
-   writes "Part N built <date>: <what>" there, its commit's subject is "<title before its colon>, part N: <what>",
+   skill's check.py), and names the lines. Fix the file and run it again. An item built in parts stays queued
+   until its last part: no `--remove`; its text changes only through the file the RUNNER NOTE names. The build that
+   splits it writes "Built in <N> parts" in its text. Each part writes "Part N built <date>: <what>" there, its commit's subject is "<title before its colon>, part N: <what>",
    and `--in-progress` names the next part the same way: "<title before its colon>, part N+1: <what>". The dev board
    reads these words. The runner counts an item's builds by its text and that line: when neither changes, it stops as
    "no progress". Add a DECISIONS.md rule if one was settled. Then the SonarQube check (the maintainer, 2026-10-24:
@@ -100,8 +101,8 @@ and never start anything with run_in_background.
    never edits, judges, reviews or builds.
 7. The rules in WORK.md ("Rules for building"), DECISIONS.md, CLAUDE.md and the project memory apply: tests only
    with the fake gh in sandboxes, no company or personal strings in tracked files.
-8. A decision only the maintainer can make and that blocks the item: write it under "Waiting for the maintainer"
-   (one short question), move the item one place down, commit WORK.md, end with WAITING.
+8. A decision only the maintainer can make and that blocks the item: end with `WAITING <item title> · <one short
+   question>`; the runner parks the item with that question.
 
 Clean code is part of done (the maintainer, 2026-10-03: "it would be your responsibility to keep everything modular and
 clean, and SOLID"). For every change:

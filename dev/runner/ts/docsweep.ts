@@ -48,7 +48,7 @@ export const sweepPrompt = (t: string, repo: string, all: boolean, r: Releases) 
   'few words>" <the release that changed it, vX.Y.Z>; <page> is the path of the file that holds the words, from ' +
   'the repo root. A picture that shows an old look while its page\'s words still match: ' +
   `${t}/run-queue.sh docsweep picture <page> <the picture's path from the repo root> <vX.Y.Z>; the pictures of a ` +
-  "page with a drift are listed by themselves. Skip what an item in WORK.md's Queue already fixes. Change nothing " +
+  "page with a drift are listed by themselves. Skip what a queued item (${t}/queue/app/*.item) already fixes. Change nothing " +
   'yourself: never edit a file, commit, push or queue; the runner queues one item per page from what you found, ' +
   'after you end. Never end your reply while something of yours runs. End with exactly one last line: READY docs, ' +
   'or FAILED docs · <why>.'

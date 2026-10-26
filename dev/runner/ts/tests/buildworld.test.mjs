@@ -4,13 +4,14 @@
 //   node --test runner/ts/tests/buildworld.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { envOf, git, item, queueClone } from './queuekit.mjs'
 
 const BUILDWORLD = new URL('../buildworld.mjs', import.meta.url).href
 const WORLD = new URL('../world.mjs', import.meta.url).href
+const SHIPWORLD = new URL('../shipworld.mjs', import.meta.url).href
 
 // A fake cli.mjs for the ship: it answers "shipped" at once
 const SHIP_CLI = "import { writeFileSync } from 'node:fs'\nwriteFileSync(process.argv[4], 'shipped\\n')\n"
@@ -19,6 +20,7 @@ const SHIP_CLI = "import { writeFileSync } from 'node:fs'\nwriteFileSync(process
 function inWorld(k, code) {
   const cli = k.write('ship-cli.mjs', SHIP_CLI)
   const ran = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `
+import { existsSync, writeFileSync } from 'node:fs'
 import { buildWorld } from '${BUILDWORLD}'
 import { folders } from '${WORLD}'
 const f = folders()
@@ -61,4 +63,21 @@ test("a pass in folder mode applies the lane's inbox: a hand-dropped item comes 
   writeFileSync(join(k.tools, 'inbox', 'remove-old.txt'), 'Old one\n')
   inWorld(k, 'console.log(JSON.stringify(w.applyInbox()))')
   assert.deepEqual(k.folder('app'), ['a-new-one.item'])
+})
+
+test("a part built: the ship puts the new text in the item's file and it stays queued", (it) => {
+  const k = appClone(it)
+  k.node(`q.add('app', 'a', ${JSON.stringify(item('A part item.'))}); q.save('add')`)
+  const out = inWorld(k, `
+const { shipWorld } = await import('${SHIPWORLD}')
+const part = w.partPath('A part item.')
+writeFileSync(part, 'left by an earlier build\\n')
+w.partPath('A part item.')
+if (existsSync(part)) throw new Error('an old part file was kept')
+writeFileSync(part, 'New text of the item. Part 1 built 2026-10-26: the first half.\\n')
+const error = shipWorld(f).queueDone('A part item.', 'abc1234def')
+console.log(JSON.stringify([error, existsSync(part)]))`)
+  assert.deepEqual(JSON.parse(out), ['', false])
+  assert.match(k.read(k.tools, 'queue', 'app', 'a.item'), /Part 1 built/)
+  assert.ok(!existsSync(join(k.tools, 'queue', 'done', 'app', 'a.item')))
 })

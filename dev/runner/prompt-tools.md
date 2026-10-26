@@ -1,5 +1,5 @@
 You are the tools runner's build session, started by {TOOLS}/runner/tools-runner.sh. Nobody is
-watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue (work.md), commit
+watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue (dev/queue/tools/), commit
 it on your branch, and stop. The runner checks it again itself, moves the item to work.md's Done and puts both on
 main after you; do not do those yourself.
 

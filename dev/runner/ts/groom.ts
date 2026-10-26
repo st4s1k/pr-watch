@@ -41,17 +41,15 @@ const END = 'Never end your reply while something of yours runs. End with exactl
 
 // The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what
 // we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved, one ask. How a
-// fold is done differs by scope: the queues' through their inbox and queue-add, the tools' through queue-add
-// --lane tools and groom drop (their queue is the folder dev/queue/tools/)
+// fold is done the same in both scopes: queue-add for the merged item, groom drop for each part (their queues are the
+// folders dev/queue/<lane>/)
 function foldRules(t: string, scope: Scope): string {
-  const how = scope === 'tools'
-    ? 'To fold: put the merged item in a file and run ' +
-      `${t}/run-queue.sh queue-add <name> <file> --lane tools --force, then for each part ${t}/run-queue.sh groom drop ` +
-      'tools "<part title start>" "folded into <the merged title>".'
-    : `To fold: write ${t}/inbox/remove-<name>.txt for each part still in the Queue (Bugs: ${t}/inbox/bugs/remove-<name>.txt; ` +
-      'its first line the exact bold title without its final period, its second line "Why: folded into <the merged ' +
-      'title>", for its Parked line; a part still pending in the inbox: delete its ' +
-      `file instead), then put the merged item in a file and run ${t}/run-queue.sh queue-add <name> <file> --force.`
+  const lane = scope === 'tools' ? '--lane tools' : '[--lane bugs for a Bugs item]'
+  const drop = scope === 'tools' ? 'tools' : '<queue|bugs>'
+  const how = 'To fold: put the merged item in a file and run ' +
+    `${t}/run-queue.sh queue-add <name> <file> ${lane} --force, then for each part still queued ${t}/run-queue.sh groom ` +
+    `drop ${drop} "<part title start>" "folded into <the merged title>"` +
+    (scope === 'tools' ? '.' : ' (a part still pending in the inbox: delete its file instead).')
   const ask = scope === 'tools' ? 'tools' : '<queue|bugs|waiting>'
   return 'Then carry out these rules yourself. ' +
     '(a) two or more S · docs items fold into one docs item. ' +
@@ -88,15 +86,16 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
       `other item, in a few words>"; the maintainer answers it. ${folds} ${keep} ${END}`
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
-    `started by the runner; nobody is watching. ${news} The lists: WORK.md's "## Queue (in order)", "## Bugs (in ` +
-    'order)" and "## Waiting for the maintainer" on origin/main (git -C ' + repo + ' fetch -q origin, then git -C ' +
-    `${repo} show origin/main:WORK.md) and the inbox's pending items (${t}/inbox/*.item, ${t}/inbox/bugs/*.item). ` +
+    `started by the runner; nobody is watching. ${news} The lists: the item files of the app queue (${t}/queue/app/), ` +
+    `the Bugs (${t}/queue/bugs/) and the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
+    `${t}/queue/parked/bugs/; ask about one, never drop it), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
+    `${t}/inbox/bugs/*.item). ` +
     'Read the new items first. Check every item against DECISIONS.md (git -C ' + repo + ' show ' +
     'origin/main:DECISIONS.md, its lines starting "- **") and the newest decisions (git -C ' + repo + ' log -5 -p ' +
     'origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main ' +
     'already: its code and tests, CHANGELOG.md, a release; git -C ' + repo + ' log --oneline -300, grep the code) ' +
     "or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and " +
-    `proven: ${t}/run-queue.sh groom drop <queue|bugs|waiting> "<title start>" "<the proof in a few words: the commit, ` +
+    `proven: ${t}/run-queue.sh groom drop <queue|bugs> "<title start>" "<the proof in a few words: the commit, ` +
     'the release or the other item>". Against a decision, or two items to merge: ' +
     `${t}/run-queue.sh groom ask <queue|bugs|waiting> "<title start>" "<the decision or the other item, in a few ` +
     `words>"; the maintainer answers it. ${folds} ${keep} ${END}`

@@ -19,7 +19,7 @@ import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
-import { slugOf } from './names.ts'
+import { partFile, slugOf } from './names.ts'
 import * as queuedir from './queuedir.mjs'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
@@ -191,7 +191,7 @@ export function shipWorld(f, end = '', queueLane = '') {
         say(`  could not mark ${item} done: ${names.length ? `${names.length} queued items have that title` : 'no queued item has that title'}`)
         return ''
       }
-      const part = join(f.s, 'items', `${fl}-${slugOf(item)}.item`)
+      const part = partFile(f.s, fl, item)
       if (existsSync(part)) {
         toolLogged(f.log, 'queuedir', 'replace', fl, names[0], part)
         rmSync(part, { force: true })

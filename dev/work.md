@@ -1616,3 +1616,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   ended with exit 0; the server still runs in Docker. A failed scan prints the last 20 lines when it has no ERROR line,
   and the error reader knows the npm scanner's "[ERROR]" lines. The ticket board's types are copied into the scan's copy
   too. Live at the next scan. Sonar: clean
+- **A release is cut only when the app changed: bug fixes bump the patch, features the minor, test and dev work wait.**
+  *(M · behaviour)* a1ff16e: A release is cut only when a file the app ships changed since the newest tag
+  (releasefiles.py `shipped`: not tests/, dev/, plugins/, .github/ or the development docs); else queue.log says
+  "nothing to release: no file the app ships changed", and the watchdog starts no cut for it. The bump comes from the
+  lane: a bugs push gives the patch, a queue push the minor, both in one cut the minor (kept in state/.release-kind
+  until a cut lands); an **Added** line decides only a cut made by hand. ship-docs refuses a CHANGELOG section from a
+  tests or tools build, and their prompts say so. Live at the runners' restart. Sonar false positive: typescript:S7739
+  dev/runner/ts/push.ts:81,93,110, `then` is the Doing field of the ship lock's note (hold.ts), not a promise; the lines
+  only moved. Sonar: 1 fixed

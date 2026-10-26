@@ -49,6 +49,15 @@ class Moves(unittest.TestCase):
         self.assertEqual(statemachine.way(PR, "Fixing", "Merged", prstates.SIDE)[-3:], ["Waits for GitHub", "Merging",
                                                                                          "Merged"])
 
+    def test_a_check_sees_the_moves_the_log_showed_missing(self):
+        pairs = [("Pushing", "Waits for GitHub"), ("Pushing", "Fixing"), ("Held", "Behind main"),
+                 ("Held", "Conflicts with main"), ("Held", "Check failing"), ("Behind main", "Held"),
+                 ("Conflicts with main", "Held"), ("Check failing", "Held")]
+        drawn = {(frm, to) for frm, to, _ in statemachine.moves(PR)}
+        for frm, to in pairs:
+            self.assertIsNotNone(statemachine.allowed(PR, frm, to, "check"), f"{frm} to {to}")
+            self.assertIn((frm, to), drawn)
+
     def test_other_moves_by_a_check_are_still_refused(self):
         self.assertIsNone(statemachine.allowed(PR, "Fixing", "Merging", "check"))
 

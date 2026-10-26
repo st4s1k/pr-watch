@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The PR table has a row for every move PR Watch really makes
+
+- **Changed** Nothing changes for you except the log. The PR table now has the rows for Pushing to Waits for GitHub
+  and Pushing to Fixing. It also has rows from Held to Behind main, Conflicts with main and Check failing, and back.
+  The state log no longer says "would refuse" for these moves.
+
 ## v1.259.21 · 2026-10-26
 
 ### A background review reads the ticket by the skill's real path

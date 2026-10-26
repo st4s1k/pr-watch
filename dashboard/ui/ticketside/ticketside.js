@@ -98,7 +98,6 @@ const ticketSide = (() => {
   const pick = (key, map) => { chosen = key; mapFor = map ? key : ""; };   // no draw: the tab's next draw shows it (ui/tickettab/)
   const ask = value => { asking = value; draw(); again(); };
 
-  window.addEventListener("scroll", () => sideChat.fitTo(pane()), {passive: true});
   window.addEventListener("resize", () => sideChat.fitTo(pane()));
 
   // the gallery: a ticket (with two decisions), a subtask, nothing chosen

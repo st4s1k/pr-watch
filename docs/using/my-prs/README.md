@@ -45,22 +45,23 @@ or title names.
 
 A ticket whose PR Watch session runs and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
 card; with a story's PRs, the title line, each subtask's line and its PRs' cards under them, full width, no **PRs** label.
-Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards.
+Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards. It is drawn with the
+parts of a PR's card, so its text sizes are the same.
 
-![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows Plan and the buttons](my-prs-tickets.png)
+![A ticket in progress on My PRs: its title and state, the Read, Plan, Build, Test and PR steps, the Plan line and the buttons](my-prs-tickets.png)
 
-- The title line has the ticket's key with **My tickets** right after it (it opens the ticket's row there and lights it),
-  the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
-  **Waits for you** (amber) while its session works on a message of yours; no word otherwise. Under it, one line says who acts: when a PR row under
-  it is amber, it says so, *"Yours: 2 findings"* or *"Waits for Lena."*.
-- With no PR yet, a rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the rail
-  goes: on the PR's card **Built** is its first step. A step done is green with *"done"* under it
-  (**Plan** says how many criteria its plan has); the current one is amber with *"yours"* or blue with *"working"*.
-- The rows, each name a small heading over its content: **Plan** lists its
-  criteria with their status (with no PR yet). When Claude Code asks in its own window, **In its window** shows the
-  question; answer it there.
-- At the bottom: **Chat** (the ticket's chat, below), **Open terminal** (on the Mac) and **Stop**, which asks first. On a one-PR card
-  **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the session and keeps its branch, worktree and plan; **Resume** is on My tickets.
+- The title is *"[KEY] its title"* on one line, cut with *"…"* when long. Beside it, who is up, with a line under it: when a
+  PR row under the card is amber, it says so, *"You"* and *"2 findings"* or *"Nothing for you now"* and *"Waits for Lena."*.
+- Under the title, one line of plain links and words: the repo, the ticket's key (opens Jira), how many PRs it holds,
+  *"fully automatic"* when that is on, and **My tickets ›**, a link to the ticket's row there (it lights it).
+- With no PR yet, five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the steps go: on the PR's
+  card **Built** is its first step. A step done is green with *"done"* under it (**Plan** says how many criteria its
+  plan has); the current one is amber with *"yours"* or blue with *"working"*.
+- **Plan** is a line like a PR card's **Review**: with no PR yet it lists its criteria with their status. When Claude
+  Code asks in its own window, **In its window** shows the question; answer it there.
+- At the bottom: **Chat** (the ticket's chat, below) and **Open terminal** (on the Mac) in blue, and **Stop** in red, which
+  asks first. On a one-PR card **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the
+  session and keeps its branch, worktree and plan; **Resume** is on My tickets.
 - My tickets keeps the switches and the Jira comments; its row has **My PRs**.
 
 ### A ticket's chat

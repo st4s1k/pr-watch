@@ -310,15 +310,14 @@ class MyTickets(unittest.TestCase):
                          ["API-8", "tkrow open", "You: answer its question before it plans the build.",
                           "#my-prs/ticket/API-8", "On My PRs ›", 0, ["Open in Jira"]])
         g = self.on_my_prs(page)
-        self.assertEqual(page.js(f"[document.querySelector('{g} .tgsay').textContent.trim(), document.querySelector('{g} .tgmeta b').textContent,"
-                                 f" [...document.querySelectorAll('{g} .tgrow')].filter(r => r.querySelector(':scope > b').textContent === 'Plan')"
-                                 f".map(r => [...r.querySelectorAll(':scope > div > div')].map(d => d.textContent)),"
-                                 f" [...document.querySelectorAll('{g} .tgrail li')].map(li => [li.firstChild.nextSibling.textContent, li.className]),"
-                                 f" [...document.querySelectorAll('{g} .tgbot > *')].map(b => b.textContent)]"),
-                         ["You: answer its question before it plans the build.", "api",
-                          [["1. The export is named by its date · done", "2. A second export that day gets a number"]],
-                          [["Read", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["PR", ""]],
-                          ["Open terminal", "Open in Jira", "Stop"]])
+        self.assertEqual(page.js(f"[[...document.querySelectorAll('{g} .pstate > *')].map(e => e.textContent.trim()), document.querySelector('{g} .byline .repo').textContent,"
+                                 f" [...document.querySelectorAll('{g} .mrbody > div')].map(d => d.textContent),"
+                                 f" [...document.querySelectorAll('{g} .mstage')].map(e => [e.querySelector('b').textContent, e.classList[1] || '']),"
+                                 f" [...document.querySelectorAll('{g} .cardbar button:not(.cbchat)')].map(b => b.textContent)]"),
+                         [["You", "answer its question before it plans the build."], "api",
+                          ["1. The export is named by its date · done", "2. A second export that day gets a number"],
+                          [["Read", "done"], ["Plan", "you"], ["Build", "wait"], ["Test", "wait"], ["PR", "wait"]],
+                          ["Open terminal", "Stop"]])
         page.click(g + " [data-tgstop]")
         page.wait(f"!document.querySelector('{g}.tgcard')")
         self.assertNotEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
@@ -420,8 +419,8 @@ class MyTickets(unittest.TestCase):
                          ["Open in Jira"])
         self.assertEqual(page.js("document.querySelector('.tkcard .tkonprs').getAttribute('href')"), "#my-prs/ticket/API-8")
         g = self.on_my_prs(page)
-        self.assertEqual(page.js(f"[...document.querySelectorAll('{g} .tgbot > *')].map(b => b.textContent)"),
-                         ["Open terminal", "Open in Jira", "Stop"])   # 127.0.0.1 counts as the Mac
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{g} .cardbar button:not(.cbchat)')].map(b => b.textContent)"),
+                         ["Open terminal", "Stop"])   # 127.0.0.1 counts as the Mac
         self.assertEqual(page.js(f"!!document.querySelector('{g} .tgchat[data-chat=\"API-8\"]')"), True,
                          "its chat is on the card: Build it comes on the plan's message there")
         self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)

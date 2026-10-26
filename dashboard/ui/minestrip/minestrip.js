@@ -121,5 +121,5 @@ const mineStrip = (() => {
     "a fix session idle": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
       live: [{fix: true, busy: false, now: "", nowSince: ""}]}),
     "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),
-  }}), {stages, html, life, tone});
+  }}), {stages, stage, html, tone});
 })();

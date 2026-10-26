@@ -42,9 +42,9 @@ const prRow = (() => {
 
   // pr: {repo, number, title, url, lines, author, authorName}; notes: the meta line's own words after the author
   // (HTML); state: why()'s, then the facts' HTML under it; time: the time column's HTML; lead: HTML before the title
-  // (My PRs' caret, ui/minerow/)
-  function html(pr, {kind, state, notes = "", time = "", lead = ""}) {
-    return `<div class="prow"><div class="pwhat">${lead}<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${link(pr)}${byline(pr, notes)}</div>`
+  // (My PRs' caret, ui/minerow/); number: the PR's link's HTML, "" on a ticket's card (ui/groupcard/)
+  function html(pr, {kind, state, notes = "", time = "", lead = "", number = link(pr)}) {
+    return `<div class="prow"><div class="pwhat">${lead}<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${number}${byline(pr, notes)}</div>`
       + `<div class="pstate m-${kind}">${state}</div><div class="ptime">${time}</div></div>`;
   }
 

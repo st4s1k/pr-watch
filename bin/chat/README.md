@@ -50,7 +50,9 @@ never launches, stops or closes it: Stop and close are refused (409), it has no 
 Every chat has `say`, `ask`, `changed` and `working`; a spec adds its own kinds (`Spec.tools`), each a card on the page
 with the buttons the spec lists (`Spec.buttons`). Its session may run only the words of its spec (`ctl_words_of`:
 `chat` and the spec's own), in the permission list `bin/chatstart.py` fixes at its launch and in its guard's limits.
-It writes only in its chat's folder and never to Jira.
+It writes only in its chat's folder and never to Jira. Its list has no Grep or Glob (this Claude Code has neither) and no free
+Bash: New ticket reads code, tickets, PRs and checks with the words of `bin/chatreads/` (`code`, `board`, `prs`, `pr-checks`,
+and `refs`), each named in its spec's `ctl_words`. The Ticket chat borrows the ticket's session, which runs every word.
 
 ## The files it owns
 

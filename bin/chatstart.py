@@ -3,8 +3,8 @@
 launch, tell, ended, close, live). The session runs in the chat's folder (<state_dir>/chats/<id>/, where what you
 attach is kept), in a window on PR Watch's tmux server named pr-watch+chat-<id> (no review's, no ticket's), with the
 model of its spec's row in Settings › Reviews › Model. Its list is fixed at the launch, in don't-ask mode (as Auto-fix's,
-bin/fixtools.py): it reads (Read, Grep, Glob), follows its spec's skill and writing-std, and runs PR Watch's own command
-with only the words of its spec (the chat word and the spec's, chat.ctl_words_of()); PR Watch's guard (bin/guard/) keeps
+bin/fixtools.py): it reads (Read, and the reading words of bin/chatreads/ for code, tickets, PRs and checks), follows
+its spec's skill and writing-std, and runs PR Watch's own command with only the words of its spec (the chat word and the spec's, chat.ctl_words_of()); PR Watch's guard (bin/guard/) keeps
 the same words, writes only in the chat's folder and the temp folders, and writes to Jira never. A message you type
 reaches it through the messenger, as a ticket's session's does (bin/ticketsend.py). register(host) gives the watcher's
 check the chat's sweep (idle chats and ended windows).
@@ -30,7 +30,7 @@ import ticketsend  # noqa: E402
 
 ENDER = "chat"                                         # sessions.log: this module writes its end
 WINDOW = "pr-watch+chat-"                              # its window: not a review's, not a ticket's
-TOOLS = ("Read", "Grep", "Glob")
+TOOLS = ("Read",)                                      # this Claude Code has no Grep or Glob: PR Watch's words search
 SKILLS = ("writing-std",)                              # beside its spec's own
 
 

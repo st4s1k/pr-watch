@@ -24,6 +24,8 @@ default_branch = refs.default_branch
 # the fetch of every repo and what the last one recorded (no network), the files of a list a repo's commit read changed
 # since a commit, and the files a review's session read (kept per session; gone with forget_reads)
 sync, status, changed = refs.sync, refs.status, refs.changed
+# one folder fetched and its record ({sha, branch, error, ...}), for a read of a repo that is not a reference repo
+fetch_one = refs.sync_one
 reads_of, forget_reads = refs.reads_of, refs.forget_reads
 
 

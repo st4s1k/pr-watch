@@ -262,6 +262,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/busyfront.py` | `bin/reviews/` | reviews, the rest |
 | `bin/cardread.py` | `bin/cards/` | wave 2 (cards) |
 | `bin/chatctl.py` | the host | none: it stays (the top of `bin/chat/`'s command) |
+| `bin/chatreadsctl.py` | the host | none: it stays (the top of `bin/chatreads/`'s command: the reading words of a chat's session) |
 | `bin/chatstart.py` | the host | none: it stays (the top of `bin/chat/`: what its session does outside) |
 | `bin/chatuses.py` | the host | none: it stays (the list of the chat's uses and their specs) |
 | `bin/checkpass.py` | `bin/failingchecks/` | failing checks, the rest |

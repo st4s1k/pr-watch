@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The New ticket chat reads tickets, PRs, checks and code
+
+- **Fixed** The New ticket chat can now look things up. It checked nothing before, because this Claude Code has no
+  `Grep` or `Glob` tool and a chat gets no free Bash. It now checks Jira for the same ticket, reads the PR behind a
+  failing check and searches the code at main.
+- **Added** Read-only words of `pr-watch-ctl.sh` for a chat's session: `code <repo> <pattern> [-- <path>...]` and
+  `code <repo> show <path>`, `board open` and `board "<words>"`, `prs all` or `prs <repo>`, `pr-checks <repo> <number>`
+  and `refs` (the reference repos). None of them writes to Jira, GitHub or a work tree.
+- **Changed** The New ticket chat's list no longer holds `Grep` and `Glob`; the other sessions keep theirs.
+
 ## v1.260.3 · 2026-10-26
 
 ### A fix session that runs is no longer counted as ended

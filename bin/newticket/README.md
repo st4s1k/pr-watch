@@ -25,6 +25,9 @@ the guard refuses `jira-create.py` and `jira-description.py` to it. The page sid
 `api.py` gives `SPEC` (the chat's spec), `routes(host, acts, after=None)`, `run_ctl` and `created(state_dir)` (the keys of the tickets
 it made; My tickets' flow never plans one by itself).
 
+The session reads with the words of `bin/chatreads/` (`board`, `prs`, `pr-checks`, `code`, `refs`), named in its spec's
+`ctl_words`; the guard allows only those and `ticket-draft`, `chat`.
+
 The session's command, `pr-watch-ctl.sh ticket-draft <chat> …` (`ctl.py`, run on the app's host by
 `bin/ticketdraftctl.py`; the session check is the chat command's):
 

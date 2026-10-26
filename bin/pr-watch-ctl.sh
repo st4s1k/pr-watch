@@ -110,6 +110,16 @@
 #                   ticket-needed <KEY> --what "<one line>" --why "<one line>"
 #                                        a ticket's session says a ticket is needed (bin/ticketneededctl.py): it shows
 #                                        on My tickets and the session goes on; it never drafts or writes a ticket
+#                   code <repo> <pattern> [-- <path>...] | code <repo> show <path>
+#                                        git grep, or one file, at origin's main of a watched repo, fetched first,
+#                                        never the work tree (bin/chatreads/); a chat's session reads with it
+#                   board [open] | board <words>         the open tickets of the team's Jira project, or a search
+#                                        by words, done ones too: key, summary, state, assignee; reads only
+#                   prs [all|<repo>]                     the open PRs of a watched repo or all, reads only
+#                   pr-checks <repo> <number>            that PR (title, author, branch, state, link) and the checks
+#                                        failing on it, reads only
+#                   refs sync|status|ls|show|grep|diff|permalink ...   the reference repos at their latest main
+#                                        (bin/refs.py, which prints its words with none)
 #                   paths                the config file, then the state folder, one per line (~/.pr-watch, or where
 #                                        $PR_WATCH_CONFIG points), also before they exist (bin/core/home.py)
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
@@ -301,6 +311,8 @@ case "$1" in
   chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   ticket-draft) shift; "$PY" -B "$HERE/ticketdraftctl.py" "$@" ;;
   ticket-needed) shift; "$PY" -B "$HERE/ticketneededctl.py" "$@" ;;
+  code|board|prs|pr-checks) "$PY" -B "$HERE/chatreadsctl.py" "$@" ;;
+  refs)        shift; "$PY" -B "$HERE/refs.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -334,6 +346,8 @@ case "$1" in
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"
                echo "       $me chat <id> <kind> \"<text>\" [options]   a chat's session shows a message (its chat only)"
                echo "       $me ticket-draft <chat> set|body|edit|needs|show   the New ticket chat's session builds its draft"
+               echo "       $me code <repo> <pattern> [-- <path>...] | code <repo> show <path> | board [open] | board <words>   reads for a chat's session"
+               echo "       $me prs [all|<repo>] | pr-checks <repo> <number> | refs <word> ...   open PRs, a PR's failing checks, the reference repos"
                echo "       $me ticket-needed <KEY> --what \"<line>\" --why \"<line>\"   a ticket's session says a ticket is needed"
                exit 2 ;;
 esac

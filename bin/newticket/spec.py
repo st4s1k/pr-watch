@@ -1,11 +1,12 @@
 """New ticket's spec for the chat part (bin/chat/): its skill, its words for the session, what its session may run
-(`ticket-draft`), the card and the one button of its draft, and Undo of a change to the draft. The session drafts; PR
-Watch's server creates or edits the ticket, only on your press."""
+(`ticket-draft` and the reading words of bin/chatreads/), the card and the one button of its draft, and Undo of a change
+to the draft. The session drafts; PR Watch's server creates or edits the ticket, only on your press."""
 import sys
 from typing import Any, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import api as chat  # noqa: E402
+from chatreads import api as chatreads  # noqa: E402
 from newticket import clean, draft, needed  # noqa: E402
 
 NAME = "New ticket"
@@ -35,7 +36,14 @@ A change that makes Jira need more (a Story needs its user story) is done or ask
 
 Before you draft, read: what your user pasted; the open tickets of their board and the story named (Jira, read-only);
 their open PRs and the team's in the configured repos; the code they touch at main; the reference repos at their latest
-main. Jira site: {site}; team: {team}; repos: {repos}; reference repos: {references}.
+main. You have no Grep or Glob tool and no other command: you read only with these, the same script, read-only
+- `board open`: the open tickets of the board (key, summary, state, assignee); `board "<words>"`: tickets with those
+  words, done ones too: search for a duplicate before you draft.
+- `prs all` or `prs <repo>`: the open PRs; `pr-checks <repo> <number>`: that PR and the checks failing on it.
+- `code <repo> "<pattern>" [-- <path>...]`: a search in the repo's code at main; `code <repo> show <path>`: one file there.
+- `refs grep "<pattern>" [<repo>]`, `refs show <repo> <path>`, `refs ls <repo> [<dir>]`: the reference repos at their latest
+  main (`refs sync` fetches them first).
+Jira site: {site}; team: {team}; repos: {repos}; reference repos: {references}.
 Answer in this order: what you read (with `--source` links), possible duplicates first (then `set looks-like=<KEY>`),
 numbered questions for what you are unsure of, then the draft with `body` and `set`, and `show` last."""
 DEFAULTS = """Defaults for the New ticket button: a Task, assignee and sprint empty (planning's choices), the project and the epic
@@ -72,6 +80,6 @@ def undo(config: Mapping[str, Any], record: Mapping[str, Any], token: str) -> Op
     return draft.undo(config["state_dir"], record["id"], token)
 
 
-SPEC = chat.Spec(name=NAME, skill="write-ticket", kind="planning", tools=(), ctl_words=(WORD,), view="ticket-draft",
-                 buttons={"draft": ("Create in Jira…",)}, context=context, first=FIRST, undo=undo, clean=clean.clean,
+SPEC = chat.Spec(name=NAME, skill="write-ticket", kind="planning", tools=(), ctl_words=(WORD, *chatreads.WORDS),
+                 view="ticket-draft", buttons={"draft": ("Create in Jira…",)}, context=context, first=FIRST, undo=undo, clean=clean.clean,
                  keeps_thread=False)

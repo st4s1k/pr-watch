@@ -15,7 +15,8 @@ NAME = "Ticket"
 BORROWED = ("session", "tmux", "name", "where", "model", "effort")      # what the chat takes of the ticket's start
 TOLD = ("PR Watch: your user writes in {key}'s chat on My PRs (chat {id}):\n{text}\nAnswer in that chat: "
         "`{ctl} chat {id} say \"<text>\"` (ask, working too); what you only print is not seen. Then go on with {key} by "
-        "the pr-implement skill.")
+        "the pr-implement skill. To look something up for the answer: "
+        "`{ctl} board open`, `{ctl} prs all`, `{ctl} pr-checks <repo> <number>`, `{ctl} code <repo> \"<pattern>\"`.")
 LONG = "(long, so it is in {path}: read all of it)"
 
 

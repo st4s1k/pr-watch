@@ -21,6 +21,7 @@ import { pushAndRelease, releaseAgain } from './push.ts'
 import { restart, restartWait } from './restart.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
+import { markPushed } from './shipmark.ts'
 import { shipWorld } from './shipworld.mjs'
 import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
@@ -92,7 +93,12 @@ export const COMMANDS = {
     return EXIT[how]
   } },
   park: { args: '<sha|-> <why> [title]', run: ([sha, why, title = '']) => (park(shipWorld(f), sha, why, title) ? 0 : 1) },
-  push: { args: '<sha>', run: async ([sha]) => ((await pushAndRelease(shipWorld(f), sha)) ? 0 : 1) },
+  push: { args: '<sha>', run: async ([sha]) => {   // the doctor's push: the item in flight leaves the queue too
+    const w = shipWorld(f)
+    if (!(await pushAndRelease(w, sha))) return 1
+    markPushed(w, sha)
+    return 0
+  } },
   release: by(() => releaseAgain(shipWorld(f))),   // main's head cut as the next release (the watchdog, after a doctor)
   fix: { args: '<sha> <failing log>', run: ([sha, log]) => fixByHand({ fix: f.fix, fixTree: (s) => shipWorld(f).fixTree(s),
     session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },

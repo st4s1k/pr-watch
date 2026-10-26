@@ -18,20 +18,47 @@ test('main did not move: pushed, its sha the last shipped, then released, all un
 })
 
 test('a queue push and a bugs push each cut at once, also 10 min after the last tag', async () => {
-  for (const lane of ['', 'bugs']) {
+  for (const [lane, version] of [['', 'v1.3.0'], ['bugs', 'v1.2.4']]) {
     const w = shipKit()
     w.lane = lane
     w.tagTime = w.now - 600
     assert.equal(await pushAndRelease(w, 'item'), true)
-    assert.ok(w.steps.includes('cut v1.3.0 at main0'))
-    assert.equal(w.said.at(-1), '  released v1.3.0')
+    assert.ok(w.steps.includes(`cut ${version} at main0`))
+    assert.equal(w.said.at(-1), `  released ${version}`)
   }
+})
+
+test('the lane decides the bump: bugs the patch, the queue the minor, both in one cut the minor', async () => {
+  const bugs = shipKit()
+  bugs.lane = 'bugs'
+  await pushAndRelease(bugs, 'item')
+  assert.equal(bugs.said.at(-1), '  released v1.2.4')   // whatever the changelog says
+  assert.equal(bugs.kind, '')
+  const feature = shipKit()
+  feature.changelog = '## Unreleased\n\n**Fixed**\n\n- A thing.\n\n## v1.2.3\n'
+  await pushAndRelease(feature, 'item')
+  assert.equal(feature.said.at(-1), '  released v1.3.0')
+  const both = shipKit()
+  both.lane = 'bugs'
+  both.kind = 'minor'                               // a feature push whose cut did not land
+  await pushAndRelease(both, 'item')
+  assert.equal(both.said.at(-1), '  released v1.3.0')
+})
+
+test('a bugs push whose cut failed leaves its kind for the next cut', async () => {
+  const w = shipKit()
+  w.lane = 'bugs'
+  w.cuts = [false]
+  await pushAndRelease(w, 'item')
+  assert.equal(w.kind, 'patch')
 })
 
 test('a testfix push cuts nothing and says pushed only', async () => {
   const w = shipKit()
   w.lane = 'testfix'
+  w.kind = 'patch'
   assert.equal(await pushAndRelease(w, 'item'), true)
+  assert.equal(w.kind, 'patch')
   assert.ok(!w.steps.some((s) => s.startsWith('cut')))
   assert.deepEqual(w.said, ['  pushed item to main'])
 })

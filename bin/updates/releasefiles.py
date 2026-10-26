@@ -19,14 +19,25 @@ APP_PATHS = ("dashboard/", "presets/", "app/", "rust/", "docs/", "tests/", ".git
              "ARCHITECTURE.md", "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "DECISIONS.md", "README.md", "WORK.md", "Install PR Watch.command",
              "config.example.json", "install.sh", "uninstall.sh", "support.json",
              "VERSION", "UPSTREAM", "skills.sha256")       # the last three: written into the app by bin/build-app.sh
+NOT_SHIPPED = ("tests/", "dev/", "plugins/", ".github/", "AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "DECISIONS.md",
+               "WORK.md")      # in git, never what a user runs or reads: a change to only these cuts no release (dev/runner/ts/release.ts)
 WORDS = {"jobs": "review machinery (bin/, skills/)", "app": "app"}   # what a release changes, as the dialog says it
+
+
+def _named(path: str, paths: Iterable[str]) -> bool:
+    """Whether a list names the path: the same file, or a folder (ending in "/") it is under."""
+    return any(path == known or known.endswith("/") and path.startswith(known) for known in paths)
 
 
 def group(path: str) -> Optional[str]:
     """"jobs" or "app" for a path of a release (relative, "/" between folders); None for one neither list names."""
-    found = [name for name, paths in (("jobs", JOB_PATHS), ("app", APP_PATHS))
-             if any(path == known or known.endswith("/") and path.startswith(known) for known in paths)]
+    found = [name for name, paths in (("jobs", JOB_PATHS), ("app", APP_PATHS)) if _named(path, paths)]
     return found[0] if len(found) == 1 else None
+
+
+def shipped(path: str) -> bool:
+    """Whether a user gets the path in a release: a path of a release's lists that is not in NOT_SHIPPED."""
+    return group(path) is not None and not _named(path, NOT_SHIPPED)
 
 
 def groups(paths: Iterable[str]) -> List[str]:

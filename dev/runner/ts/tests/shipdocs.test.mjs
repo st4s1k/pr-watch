@@ -97,6 +97,19 @@ test('a 25-word sentence passes and goes under Unreleased; past sections are not
   assert.equal(w.written[`${WT}/CHANGELOG.md`], '# Changelog\n\nThe intro.\n\n## Unreleased\n\n' + section(25).trim() + '\n\n' + OLD)
 })
 
+test('a tests or tools build adds no CHANGELOG section: refused, nothing written; the others write as before', () => {
+  for (const folder of ['/w/testfix', '/w/testfix-fix', '/w/tools']) {
+    const w = world({ folder, files: { '/s/section.md': section(3) } })
+    assert.match(shipDocs(w, folder, ['--changelog', '/s/section.md']), /a tests or tools build adds no CHANGELOG section/)
+    assert.deepEqual(w.written, {})
+  }
+  for (const folder of ['/w/dev', '/w/bugs']) {
+    const w = world({ folder, files: { '/s/section.md': section(3), [`${folder}/CHANGELOG.md`]: CHANGELOG, [`${folder}/skills/writing-std/check.py`]: 'the check' } })
+    assert.equal(shipDocs(w, folder, ['--changelog', '/s/section.md']), '')
+    assert.ok(w.written[`${folder}/CHANGELOG.md`])
+  }
+})
+
 test('a 26-word sentence is refused naming its line, and nothing is written', () => {
   const { w, said } = changelog(section(26))
   assert.match(said, /writing-std/)

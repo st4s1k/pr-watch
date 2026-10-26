@@ -33,6 +33,13 @@ class Groups(unittest.TestCase):
         self.assertEqual(releasefiles.groups(["somewhere/new.py"]), ["jobs"],
                          "a path no list names: a job's, to be safe")
 
+    def test_what_ships(self):
+        for path in ("dashboard/index.html", "bin/prwatch.py", "CHANGELOG.md", "docs/x.md"):
+            self.assertTrue(releasefiles.shipped(path), path)
+        for path in ("tests/test_x.py", "dev/runner/ts/x.ts", ".github/workflows/x.yml", "AGENTS.md", "DECISIONS.md",
+                     "WORK.md", "CLAUDE.md", "ARCHITECTURE.md", "plugins/x", "somewhere/new.py"):
+            self.assertFalse(releasefiles.shipped(path), path)
+
     def test_two_copies_compared_by_their_files(self):
         with tempfile.TemporaryDirectory() as folder:
             old, new = os.path.join(folder, "old"), os.path.join(folder, "new")

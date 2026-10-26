@@ -127,8 +127,8 @@ function running(lane: Lane, k: Look): Stuck[] {
   return [...shipping(lane, k), ...build]
 }
 
-// Its newest sign of life: its lane's newest line, its session's newest step, or a suite's newest report line
-export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step, s.stage === 'suite' ? k.report : null)
+// Its newest sign of life: its lane's newest line, its session's newest step, or a suite's or a ship's tests' newest report line
+export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step, s.stage === 'suite' || s.stage === 'Tests' ? k.report : null)
 
 // The lane's stage or session stuck now, null when none is: a session whose steps go on is not, nor one that only
 // waited for the Mac to wake, nor a lane that holds for a ticket session's wait for the Mac

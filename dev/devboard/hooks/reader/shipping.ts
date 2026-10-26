@@ -123,7 +123,7 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
   return state
 }
 
-// The middle length, in minutes, of the last 10 pushes (check passed to pushed) and releases (pushed to released)
+// The middle length, in minutes, of the last 10 pushes (check or changed-file tests passed, to pushed) and releases (pushed to released)
 export function medians(log: string[]) {
   const push: number[] = []
   const release: number[] = []
@@ -132,7 +132,7 @@ export function medians(log: string[]) {
   for (const l of log) {
     const at = stamp(l)
     if (!at) continue
-    if (/  (suite \w+: ALL CHECKS PASSED|quick checks \w+|flaky: |\w{7} parses)/.test(l)) passed = at
+    if (/  (suite \w+: ALL CHECKS PASSED|quick checks \w+|flaky: |\w{7} parses|\w{7} passes its changed files' tests)/.test(l)) passed = at
     else if (PUSHED.test(l)) {
       if (passed) push.push(secondsBetween(passed, at) / 60)
       passed = null

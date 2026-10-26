@@ -103,12 +103,27 @@ function checkMinutes(lines: string[]) {
   return middle(took, 1)
 }
 
-export type Usual = { Build: number; Check: number; Fix: number; Push: number; Release: number }
+// The usual minutes of a ship's changed-file tests: their "runs" line to their "passes" or "fails" line (5 min when
+// none ran)
+function testsMinutes(lines: string[]) {
+  const began = new Map<string, Date>()
+  const took: number[] = []
+  for (const l of lines) {
+    const at = stamp(l)
+    const m = /  (\w{7}) (runs|passes|fails) its changed files' tests/.exec(l)
+    if (!at || !m) continue
+    if (m[2] === 'runs') began.set(m[1]!, at)
+    else if (began.has(m[1]!)) took.push(secondsBetween(began.get(m[1]!)!, at) / 60)
+  }
+  return middle(took, 5)
+}
+
+export type Usual = { Build: number; Check: number; Tests: number; Fix: number; Push: number; Release: number }
 
 // What each stage of a lane usually takes, in minutes
 export function usuals(lines: string[]): Usual {
   const { push, release } = medians(lines)
-  return { Build: buildMinutes(lines) || 30, Check: checkMinutes(lines), Fix: sessionMinutes(lines, 'fix', 20), Push: push,
+  return { Build: buildMinutes(lines) || 30, Check: checkMinutes(lines), Tests: testsMinutes(lines), Fix: sessionMinutes(lines, 'fix', 20), Push: push,
     Release: release }
 }
 
@@ -116,11 +131,11 @@ export function usuals(lines: string[]): Usual {
 // sessions are held; its steps are its signs of life) and whether it began with the ship itself (its time from ps, a
 // second off at each look)
 export type Running = {
-  stage: 'Check' | 'Push' | 'Release'; since: Date; usual: number; session?: 'fix' | 'rebase'; first?: boolean
+  stage: 'Check' | 'Tests' | 'Push' | 'Release'; since: Date; usual: number; session?: 'fix' | 'rebase'; first?: boolean
 }
 
 // The stage a ship that runs since <start> is in, from its lane's lines since then: its check (a fix session after a
-// check that failed), its push (a rebase session after a clash), its release; null while it waits on purpose (GitHub
+// check that failed), its changed files' tests (the Push starts when they end), its push (a rebase session after a clash), its release; null while it waits on purpose (GitHub
 // not reachable, the usage limit)
 export function shipStage(lines: string[], start: Date, u: Usual): Running | null {
   const from = Math.floor(start.getTime() / 60000) * 60000   // the log's times are whole minutes
@@ -128,10 +143,13 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
   for (const l of lines) {
     const at = stamp(l)
     if (!at || at.getTime() < from) continue
-    if (/  \w{7} (?:does not parse|fails test_docs)/.test(l)) r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
+    if (/  \w{7} (?:does not parse|fails test_docs|fails its changed files' tests)/.test(l)) {
+      r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
+    }
     else if (/  fix session: /.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
-    else if (/  \w{7} parses|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
+    else if (/  \w{7} runs its changed files' tests/.test(l)) r = { stage: 'Tests', since: at, usual: u.Tests }
+    else if (/  \w{7} parses|  \w{7} passes its changed files' tests|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
     else if (PUSHED.test(l)) r = { stage: 'Release', since: at, usual: u.Release }
     else if (/  push failed \(GitHub|the usage limit stopped the fix session/.test(l)) r = null
   }

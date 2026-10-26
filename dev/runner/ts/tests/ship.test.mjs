@@ -232,6 +232,8 @@ test("its changed files' tests fail (leaving out page tests): one fix session in
     'parse python bin/x/api.py', `fix tree ${FIXED}`, 'item tests x.tests.test_api · /t/sessions/tests-fixed00.log'])
   assert.equal(w.tasks[0], fixPrompt(testsFailing(BUILT, ['x.tests.test_api'], '/t/sessions/tests-built00.log'),
     '../pr-watch-work/fix', '../pr-watch-work/dev'))
+  const said = w.said.indexOf("  built00 runs its changed files' tests: x.tests.test_api")
+  assert.ok(said >= 0 && said < w.said.indexOf("  built00 fails its changed files' tests: x.tests.test_api"))   // before they run
   assert.ok(w.said.includes("  built00 fails its changed files' tests: x.tests.test_api"))
   assert.ok(w.said.includes("  fixed00 passes its changed files' tests (x.tests.test_api)"))
   assert.ok(w.steps.includes(`push ${FIXED}`))

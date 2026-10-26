@@ -26,6 +26,14 @@ export type SonarWorld = Pick<World, 'now' | 'say'> & {
 const qualityOf = (impacts: { softwareQuality?: string }[] = []) =>
   impacts.map((x) => x.softwareQuality ?? '').find((q) => q === 'RELIABILITY' || q === 'SECURITY') ?? ''
 
+// What a failed scan said: its first ERROR line, else its first plain line (no stack, WARN or INFO line), else none
+export function scanError(text: string): string {
+  const all = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  return all.find((l) => /(^|\s)ERROR\s/.test(l))
+    ?? all.find((l) => !/^at\s/.test(l) && !/^(\S+\s+)?(WARN|INFO)\b/.test(l))
+    ?? all[0] ?? ''
+}
+
 // The issues of the pages of /api/issues/search; the CLI prints a banner before the JSON
 export function issuesOf(pages: string[]): Issue[] {
   return pages.flatMap((page) => {

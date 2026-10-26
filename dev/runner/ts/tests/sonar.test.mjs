@@ -5,7 +5,7 @@
 // Run alone: node --no-warnings --test runner/ts/tests/sonar.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { falsePositives, issuesOf, laneOf, sonarItem, sonarLook } from '../sonar.ts'
+import { falsePositives, issuesOf, laneOf, scanError, sonarItem, sonarLook } from '../sonar.ts'
 
 const issue = (key, quality = 'SECURITY', file = 'bin/x.py') => ({ key, rule: 'python:S1', file, line: 7, message: 'bad', quality })
 
@@ -166,4 +166,14 @@ test('two issues of the rule in the file and none on the named line: nothing is 
   const w = world({ seen: { keys: [], commit: 'c0', at: '' }, found: [issue('n1'), two], msgs: [fpMessage(9)] })
   await sonarLook(w, 'v1.2.0')
   assert.deepEqual([w.marked, w.added.length], [[], 2])
+})
+
+test("a failed scan's output reports its first ERROR line, not a WARN or a stack line", () => {
+  const text = 'WARN Failed to parse tsconfig x\n\tat org.sonar.Foo.bar(Foo.java:1)\nERROR Failed to get response from analysis\nERROR second\nINFO done'
+  assert.equal(scanError(text), 'ERROR Failed to get response from analysis')
+})
+
+test('a scan with no ERROR line reports its first plain line, a clean scan none', () => {
+  assert.equal(scanError('\tat org.sonar.X(X.java:1)\nboom\n'), 'boom')
+  assert.equal(scanError(''), '')
 })

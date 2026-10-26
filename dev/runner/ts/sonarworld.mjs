@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { issuesOf } from './sonar.ts'
+import { issuesOf, scanError } from './sonar.ts'
 import { firstLine, git, gitOut, readJson, sonarState } from './world.mjs'
 
 export const SONAR = join(homedir(), '.local/share/sonarqube-cli/bin/sonar')
@@ -53,7 +53,7 @@ export function sonarWorld(f) {
     },
     scan: () => {
       const ran = spawnSync(join(f.t, 'sonar-rescan.sh'), ['--quiet'], { encoding: 'utf8', timeout: SCAN_MINUTES * 60000 })
-      const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '') || 'no word'
+      const said = scanError(ran.stdout ?? '') || scanError(ran.stderr ?? '') || String(ran.error ?? '') || 'no word'
       if (ran.status === 0) return {}
       return ran.status === 3 ? { skipped: said } : { failed: said }
     },

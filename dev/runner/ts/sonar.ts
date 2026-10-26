@@ -29,8 +29,8 @@ const qualityOf = (impacts: { softwareQuality?: string }[] = []) =>
 // What a failed scan said: its first ERROR line, else its first plain line (no stack, WARN or INFO line), else none
 export function scanError(text: string): string {
   const all = text.split('\n').map((l) => l.trim()).filter(Boolean)
-  return all.find((l) => /(^|\s)ERROR\s/.test(l))
-    ?? all.find((l) => !/^at\s/.test(l) && !/^(\S+\s+)?(WARN|INFO)\b/.test(l))
+  return all.find((l) => /(^|\s|\[)ERROR(\s|\])/.test(l))
+    ?? all.find((l) => !/^at\s/.test(l) && !/^(\S+\s+)?\[?(WARN|INFO)\b/.test(l))
     ?? all[0] ?? ''
 }
 

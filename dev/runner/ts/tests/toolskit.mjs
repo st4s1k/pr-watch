@@ -95,6 +95,11 @@ export function toolsKit() {
     fetch: () => {},
     mainSha: () => 'main000000',
     idle: () => w.idling,
+    codes: ['a'], restarts: 0,                       // the code stamp at each look (the last stays); restarts asked
+    code: () => (w.codes.length > 1 ? w.codes.shift() : w.codes[0]),
+    restartMe: () => {
+      w.restarts++
+    },
     setIdle: (on) => {
       w.idling = on
     },

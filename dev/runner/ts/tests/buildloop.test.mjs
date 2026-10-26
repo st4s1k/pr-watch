@@ -90,6 +90,11 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       return title ? `${doing}## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n` : ''
     },
     idle: () => w.idling,
+    codes: ['a'], restarts: 0,                       // the code stamp at each look (the last stays); restarts asked
+    code: () => (w.codes.length > 1 ? w.codes.shift() : w.codes[0]),
+    restartMe: () => {
+      w.restarts++
+    },
     setIdle: (on) => {
       w.idling = on
     },
@@ -799,4 +804,30 @@ test('a queue change in the pass after a held ship is not pushed over it', async
   w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
   await buildLoop(w, '')
   assert.ok(!w.steps.some((s) => s.startsWith('push queue q-a')))
+})
+
+test('an idle bug runner whose code changed asks for its restart and ends, said once', async () => {
+  const w = world({ lane: 'bugs', items: ['', 'Never.'] })
+  w.codes = ['a', 'b']
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.said, ['no bugs queued: waiting for one', 'its code changed: it starts again on the new files'])
+  assert.equal(w.restarts, 1)
+  assert.equal(w.slept, IDLE_WAIT)
+})
+
+test('an idle bug runner whose code is the same naps on and asks for no restart', async () => {
+  const w = world({ lane: 'bugs', items: ['', ''] })
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.equal(w.restarts, 0)
+  assert.equal(w.slept, 2 * IDLE_WAIT)
+})
+
+test('an idle bug runner that was stopped stays stopped when its code changed', async () => {
+  const w = world({ lane: 'bugs', items: [''] })
+  w.codes = ['a', 'b']
+  w.sleep = () => {
+    w.stopping = true                                // STOP came during the nap
+  }
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.equal(w.restarts, 0)
 })

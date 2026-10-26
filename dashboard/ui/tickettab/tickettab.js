@@ -19,7 +19,8 @@
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
-  let tickets = null, groupsAt = 0, groupsFor = "", reading = false;   // My PRs' groups: the read, when, for which keys
+  let tickets = null, groupsAt = 0, groupsFor = "", reading = false, missed = {}, hurried = "";   // My PRs' groups: the read, when, for which keys; reads in a row without a story; the jump read at once
+  let groupKeys = [];
   let shown = "";                                      // what the box holds: "note" or "card"
   let wanted = null;                                    // the key whose map the address asks for, until it is opened
   let landing = null, lit = null;                       // the key a jump asks to land on, until it is shown; {key, until}: the one lit now
@@ -68,7 +69,7 @@ const ticketTab = (() => {
     const [name, key, what] = h.split("/");
     if (name !== HASH.slice(1)) return false;
     if (what === "map") wanted = key; else if (key) landing = key;
-    if (key) box = null;                                // a new box: the tab draws afresh, with that card open
+    if (key) { box = null; hurried = ""; }                              // a new box: the tab draws afresh, with that card open
     return true;
   };
 
@@ -141,7 +142,8 @@ const ticketTab = (() => {
     if (reading || (asked === groupsFor && Date.now() - groupsAt < AGAIN)) return;
     reading = true; groupsFor = asked; groupsAt = Date.now();
     api.get("/api/tickets/groups", {keys: asked}).then(got => {
-      const next = got && got.tickets;
+      const kept = groupsKeep.next(tickets, got, missed), next = kept.tickets;   // a card once drawn stays (ui/groupskeep/)
+      missed = kept.misses;
       if (!next || JSON.stringify(next) === JSON.stringify(tickets)) return;
       tickets = next;
       return (Object.keys(next).length ? load() : Promise.resolve()).then(renderPrs);
@@ -149,14 +151,21 @@ const ticketTab = (() => {
   }
 
   function mineCards(shown, card) {                     // My PRs' cards, grouped by ticket once there is a group to show
-    readGroups([...new Set(shown.map(x => x.pr.ticket).filter(Boolean))]);
+    groupKeys = [...new Set(shown.map(x => x.pr.ticket).filter(Boolean))];
+    if (typeof cardWanted !== "undefined" && cardWanted && cardWanted.ticket) hurry(cardWanted.ticket);   // a jump waits for a group
+    readGroups(groupKeys);
     if (typeof ticketGroups === "undefined" || !tickets || !Object.keys(tickets).length) return shown.map(x => card(x)).join("");
     if (typeof ticketChat !== "undefined") queueMicrotask(() => ticketChat.mount(document));   // the page sets this html next
     queueMicrotask(() => ticketGroups.bind(document, stopGroup));
     return ticketGroups.html(shown, tickets, card, LOCAL_PAGE);
   }
 
+  function hurry(key) {                                 // a jump waits for that ticket's card: the groups are read at once, once per jump
+    if (hurried === key) return;
+    hurried = key; groupsAt = 0; readGroups(groupKeys);
+  }
+
   const stale = () => { askedAt = 0; groupsAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again
 
-  return {KEY, HASH, place, stale, mineCards, owns};
+  return {KEY, HASH, place, stale, mineCards, owns, hurry};
 })();

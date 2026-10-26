@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket's card on My PRs stays once drawn
+
+- **Fixed** A ticket's card on My PRs no longer appears, goes and comes back. A running story stays when one read leaves it out. It goes when the next read lacks it too, or says it stopped.
+- **Fixed** A read of the groups that failed or came back empty leaves the cards as they are.
+- **Fixed** A press on "My PRs ›" for a card that is not there yet reads the groups at once, not after up to a minute.
+
 ### Fixed 17 failing page tests and three small page faults they found
 - **Fixed** In the Ocean Breeze theme, the header status now shows a white focus ring when you tab to it. It was blue on the blue band and could not be seen.
 - **Fixed** Typing in a word of a Rules line no longer shuts its list when the typed text scrolls inside the field.

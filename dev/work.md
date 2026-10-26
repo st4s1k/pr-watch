@@ -1600,3 +1600,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   its changed files' tests start. The watchdog and the board read it as a Tests stage, timed against earlier test runs,
   and a run whose report file keeps growing counts as alive. Push starts when the tests end. Live at the runners'
   restart; the board reloads by itself. Sonar: clean
+- **A waiting runner wakes within 30 seconds of a gate change or its STOP, and says it.** *(S · bug)* de037f6: A runner
+  that waits (usage gate, lock on origin, empty list) now says why the wait ended: "gate changed: going on" or "STOP
+  file: the wait ends". The tests runner's recheck looks at STOP between two items, ends after the test running now, and
+  says "rechecking N queued tests" first when N is over 3. Live at the runners' restart. Sonar: 2 left, not mine:
+  typescript:S8786 buildloop.ts:104 and :119, old regexes this change did not touch. Sonar: skipped, 2 old issues only

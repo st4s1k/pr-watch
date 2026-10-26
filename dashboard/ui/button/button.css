@@ -1,4 +1,4 @@
-/* Every button's look: a part picks a variant (none = plain, primary, danger, linkbtn, icon, ghost,
+/* Every button's look: a part picks a variant (none = plain, primary, danger, stages, linkbtn, icon, ghost,
    xmark = the close mark) and a size (normal, small); the values are the --btn-* tokens. A new look is a new variant here. Served right after the tokens, in base
    before the pages' own CSS, so their button rules keep winning until the allow-list in tests/architecture.json is empty. */
 @layer base {
@@ -12,6 +12,9 @@
   button.primary:hover, button.primary.hovered { filter: var(--btn-hover); }
   button.danger { color: var(--btn-danger-ink); background: var(--btn-danger-bg); border-color: var(--btn-danger-ink); }
   button.danger:hover, button.danger.hovered, button.power:hover { filter: var(--btn-hover); }
+  button.stages { color: var(--btn-stages-ink); background: var(--btn-stages-bg); border-color: var(--btn-stages-edge);
+    white-space: nowrap; flex: none; }
+  button.stages:hover, button.stages.hovered { background: var(--btn-stages-hover); }
   button.linkbtn { border: 0; background: none; padding: var(--btn-link-pad); color: var(--btn-link-ink); border-radius: var(--radius-s); }
   button.linkbtn:hover, button.linkbtn.hovered { background: none; text-decoration: underline; }
   button.linkbtn.danger { color: var(--btn-danger-ink); }

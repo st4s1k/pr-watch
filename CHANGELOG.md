@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Stages button is a tinted blue word
+
+- **Added** The **Stages** button is blue on a soft blue fill with a blue edge, so it stands out from the other small buttons. It looks the same on a PR card, a teammate's row and a ticket's row.
+- **Changed** `ui/button` has a new variant `stages`, with the tokens `--btn-stages-ink`, `--btn-stages-bg`, `--btn-stages-edge` and `--btn-stages-hover`. Every theme keeps 4.5:1 for the word.
+
 ## v1.259.22 · 2026-10-26
 
 ### The PR table has a row for every move PR Watch really makes

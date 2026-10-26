@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the release's file groups
+
+- **Fixed** Nothing changes for you, only a test. `test_every_tracked_file_is_in_exactly_one_group` failed since
+  v1.259.11 because `.claude-plugin/marketplace.json` was in no group. `.claude-plugin/` is now an app path.
+
 ## v1.259.12 · 2026-10-26
 
 ### Opened My PRs card body aligned with the title

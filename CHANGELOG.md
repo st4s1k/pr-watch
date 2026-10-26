@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR Watch test run that holds for a ticket session is no build
+
+- **Fixed** A ticket session's wait for a build (`bin/buildwait.py`) no longer waits for a `tests/run.sh` that only holds
+  for it. Before, both waited for each other until the wait gave up after 540 s.
+- **Changed** A held run leaves a mark in the `machold` folder of the state folder while it holds. A run past its hold
+  still counts as a build. The review lock's build line follows the same rule.
+
 ## v1.259.18 · 2026-10-26
 
 ### The ticket card is drawn with the PR card's parts

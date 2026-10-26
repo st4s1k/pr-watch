@@ -71,6 +71,7 @@ no_lock = marker == "-"                                 # a pass without a lock 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guard.api import buildprocs  # noqa: E402
+from guard.api import macwait  # noqa: E402
 import prwatch  # noqa: E402
 from refs import api as refs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
@@ -104,13 +105,21 @@ def reference_sources():
         return []
 
 
+def state_folder():
+    """The state folder, or None without a config."""
+    try:
+        return prwatch.load()["state_dir"]
+    except (SystemExit, OSError, KeyError):
+        return None
+
+
 def heartbeat(running):
     try:
         with open(status + ".interval") as override:
             return int(override.read().strip())
     except (OSError, ValueError):
         pass
-    build = bool(buildprocs.running(buildprocs.listing()))
+    build = bool(buildprocs.running(buildprocs.listing(), held=macwait.holding(state_folder())))
     return min(180, 60 + 10 * running + (30 if build else 0))
 
 

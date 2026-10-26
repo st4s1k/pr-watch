@@ -37,9 +37,10 @@ def listing():
     return commands.outside(LISTING, timeout=20).stdout
 
 
-def running(text, me=None):
+def running(text, me=None, held=()):
     """[(pid, command)] of each build in the ps `text`, not the process `me` (default: this one) and not its callers,
-    up the chain of parents: the shell that runs a wait names the build it waits for."""
+    up the chain of parents: the shell that runs a wait names the build it waits for. Not a pid of `held` either: a
+    test run that holds for a waiting ticket session has not started its build."""
     rows = {}
     for line in text.splitlines():
         parts = line.split(None, 2)
@@ -50,4 +51,4 @@ def running(text, me=None):
     while pid in rows and pid not in own:
         own.add(pid)
         pid = rows[pid][0]
-    return [(pid, command) for pid, (_, command) in rows.items() if pid not in own and is_build(command)]
+    return [(pid, command) for pid, (_, command) in rows.items() if pid not in own and pid not in held and is_build(command)]

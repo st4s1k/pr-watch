@@ -11,6 +11,10 @@ import { short } from './names.ts'
 const BROWSER = ['test_switchhelp', 'test_native']
 const leftOut = (t: string) => isPageTest(t) || BROWSER.some((p) => t.startsWith(p))
 
+// More changed-file tests than this (a change in bin/core maps to 231 modules) are left to the tests job, which runs the
+// full suite on every release; the push does not wait for them while the ship lock is held
+export const MAX_TESTS = 12
+
 export const DOCS = /^(README\.md$|docs\/)/         // the files that start it
 
 export type DocsWorld = {
@@ -56,6 +60,10 @@ export function changedTestsCheck(w: DocsWorld, sha: string): { bad: string[]; l
   }
   const tests = raw.filter((t) => t !== 'ALL' && t !== 'test_docs' && !leftOut(t))
   if (!tests.length) return { bad: [], log: '' }
+  if (tests.length > MAX_TESTS) {
+    w.say(`  ${short(sha)} changes ${tests.length} test modules' worth of files: left to the tests job`)
+    return { bad: [], log: '' }
+  }
   if (!w.fixTree(sha)) {
     w.say(`  the fix folder could not be put at ${short(sha)} for its tests: stopping`)
     return null

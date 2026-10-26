@@ -4,6 +4,7 @@
 //   node --test runner/ts/tests/queuedirgit.test.mjs
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { git, item, queueClone } from './queuekit.mjs'
@@ -215,4 +216,20 @@ test('parkinbox moves an inbox file to parked/<lane>/ with the Parked line, comm
   assert.match(readFileSync(join(k.tools, 'queue', 'parked', 'app', 'a-feature.item'), 'utf8'), /Parked: \d{4}-\d\d-\d\d \d\d:\d\d · parked by you\n$/)
   assert.equal(last(k), 'parked: A bug.')
   assert.equal(k.run('queuedir', ['parkinbox', 'Nothing.', 'x']).status, 1)
+})
+
+test('a git call that hangs ends after the timeout with one queue.log line, and the lock is free', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const bin = join(k.tools, 'fakebin')               // a git that never answers a push
+  mkdirSync(bin, { recursive: true })
+  const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim()
+  writeFileSync(join(bin, 'git'), `#!/bin/bash\ncase " $* " in *" push "*) exec sleep 30;; esac\nexec ${real} "$@"\n`, { mode: 0o755 })
+  const env = `process.env.PATH = ${JSON.stringify(bin)} + ':' + process.env.PATH; process.env.QUEUE_GIT_TIMEOUT_MS = '500'`
+  const began = Date.now()
+  const out = k.node(`${env}\nconst r = q.git(['push', 'origin', 'queue'])\nq.locked(() => {})\nconsole.log(r.status)`)
+  assert.notEqual(out, '0')
+  assert.ok(Date.now() - began < 10000)
+  const log = readFileSync(join(k.tools, 'state', 'queue.log'), 'utf8')
+  assert.equal(log.split('\n').filter((l) => l.includes('queue git timed out: push origin queue')).length, 1)
 })

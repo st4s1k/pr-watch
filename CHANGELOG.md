@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A drafted reply posts after a push the review read again
+
+- **Fixed** Your session is now told to post its replies after a push that the private review had to read again. Before, `post-replies` said "none drafted" and the session posted by hand. The comments the push fixed now count as pushed, only when PR Watch had told the session to push.
+
 ## v1.259.19 · 2026-10-26
 
 ### A PR Watch test run that holds for a ticket session is no build

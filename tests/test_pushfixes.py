@@ -577,6 +577,31 @@ class Comments(Base):
         self.assertEqual(reply["ids"], ["c5"])
         self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["sha"], sha)
 
+    def test_a_push_the_review_did_not_carry_still_marks_the_fixed_comment_pushed_and_its_reply_posts(self):
+        """Seen on team-repo #118: the push had one more change than the review read, so the review queued again,
+        the word stayed unpushed and post-replies said "none drafted"."""
+        self.fix_the_comment()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, one more change\n"))
+        git(self.clone, "add", "src")
+        sha = self.folded()
+        self.assertFalse(self.seen(sha), "the review did not carry this push")
+        self.assertEqual(localreview.news(self.config, self.repo, 199, sha), "pushed")
+        [reply] = [one for one in self.told() if "post-replies" in one["text"]]
+        self.assertEqual(reply["ids"], ["c5"])
+        self.assertEqual(localreview.news(self.config, self.repo, 199, sha), None, "once per head")
+        self.assertEqual(len([one for one in self.told() if "post-replies" in one["text"]]), 1)
+        self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host)[0], 0)
+        self.assertEqual(len(self.posts), 1)
+
+    def test_a_push_not_asked_for_and_not_carried_marks_nothing(self):
+        self.fix_the_comment()
+        self.write("src/db.py", DB.replace("db line 3\n", "db line 3, one more change\n"))
+        git(self.clone, "add", "src")
+        sha = self.folded()
+        self.assertEqual(localreview.news(self.config, self.repo, 199, sha), "pushed")
+        self.assertEqual(self.told(), [])
+
     def test_a_reply_your_session_posted_after_the_message_is_not_posted_twice(self):
         """Item: post-replies trusted the last read, not GitHub: told to post after its push, your session had
         replied on GitHub already. post-replies reads each thread again first, posts nothing and says so."""

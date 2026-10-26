@@ -367,7 +367,11 @@ def news(config, repo, number, head, text=None):
     before it, or a rebase that changed no patch, is no news."""
     if landed(config, repo, number, head) or selfcarry.carried(config, repo, number, head):
         return None
-    return selfnews.news(config, repo, number, head, text)
+    before = selfreview.read(config, repo["name"], number) or {}
+    what = selfnews.news(config, repo, number, head, text)
+    if what == "pushed":                                  # a push the review did not carry: Auto-push's, if it was told
+        pushseen.seen(config, repo["name"], number, before, head, [])
+    return what
 
 
 def main():

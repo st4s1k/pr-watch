@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a full review's folders
+
+- **Fixed** Nothing changes for you, only a test. `test_a_full_review_has_its_record_folder_as_one_of_its_folders` failed since v1.236.4: a review now has more folders than the record folder, and the test left a folder in the test home. It now looks for the record folder among them and uses a home of its own.
+
 ## v1.260.1 · 2026-10-26
 
 ### A New ticket draft keeps the headings of its body

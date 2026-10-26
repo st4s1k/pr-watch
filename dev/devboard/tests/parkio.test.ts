@@ -33,6 +33,15 @@ test('Park on a row that is no inbox file falls through to the runner park', asy
   expect(e.calls.map((c) => c[0] + ' ' + c[1])).toEqual(['queuedir parkinbox', 'park -'])
 })
 
+test("the runner park is told the row's queue folder", async () => {
+  board.tools = '/t'
+  for (const [list, lane] of [['queue', 'app'], ['bugs', 'bugs'], ['testfix', 'tests']] as const) {
+    const e = engine([1, 0])
+    await parkHere(e.$, list, 'Some item.')
+    expect(e.calls[1]).toEqual(['park', '-', 'parked by you', 'Some item.', lane])
+  }
+})
+
 test("a failure's toast is one line, whole characters", async () => {
   board.tools = '/t'
   const log = '2026-10-25 20:18 waits for the runner\'s park of -, then pushes the park of -\n2026-10-25 20:19 park: no queue item matches "' + 'é'.repeat(300)

@@ -1,11 +1,11 @@
 ---
 name: test-later-mode
-description: since 2026-10-06 the runner ships without tests (parse check only); a tests job runs the full suite on each release tag and queues failures as bug items; builders run no tests while .test-later exists
+description: FEATURE builds changed 2026-10-26: every feature ships fully covered by its own tests (a test per behaviour and visible part; no full-suite gate); bug/tools builds ship after a parse check; the tests job stays
 metadata:
   node_type: memory
   type: project
   originSessionId: 91641b9c-ea39-475f-9f89-425e92ea9259
-  modified: 2026-10-05T21:34:22.725Z
+  modified: 2026-10-26T14:09:47.604Z
 ---
 
 Since 2026-10-06 the queue runner (dev/run-queue.sh) releases each item once its changed
@@ -37,3 +37,4 @@ of 133 test files need a Mac. Don't propose it again unless the host or a compan
 the tools runner was paused: TDD live in the build note (tools ea51ee8: TEST FIRST, single-test runs, move-outs run
 their modules); an S item's build skips the review subagent (b73ec0c; the review is a third of a build's cost); the
 tests job queues one item per failing test file, M past 3 tests (10d8328); the 22 queued test bugs were merged to 12.
+2026-10-26, the maintainer: "need a new rule, that will probably also save us some token rate usage, no feature build goes untested (fully)", "it may be slow to deliver, but this will make the building queue go slow, and probably save us some usage rate", then (correcting my "full suite before ship" reading) "I meant fully covered with tests the feature". So every feature (app lane) build writes a test for each behaviour and visible part its item names, each failing without the change, and ships only when they pass; a ship gate refuses untested changed code. No full-suite gate. Replaces, for features, "tests only where a break hurts" and "the maintainer is the page's test". Bug and tools builds unchanged; the tests job stays as their net (changed files per release, the full suite nightly: testpick.ts). Why: an untested feature breaks later and costs a separate fix session (A2 that day: 61 min, 1.59 M). DECISIONS Then lines and the pinned tools item, 2026-10-26.

@@ -258,6 +258,14 @@ test('browser tests the page-test list does not name (test_switchhelp, test_nati
   assert.ok(w.steps.includes('item tests x.tests.test_api · /t/sessions/tests-built00.log'))
 })
 
+test('a change that maps to more than 12 test modules (bin/core) runs none before the push: the tests job has them', async () => {
+  const w = world({ 'bin/x/api.py': 'x = 1\n' })
+  w.tests = { [BUILT]: Array.from({ length: 231 }, (_, i) => `x.tests.test_m${i}`) }
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(!w.steps.some((s) => s.startsWith('item tests')))
+  assert.ok(w.said.some((l) => l.includes('231 test modules') && l.includes('left to the tests job')))
+})
+
 test("its changed files' tests still fail after the fix session: parked with its tests and log, nothing pushed", async () => {
   const w = world({ 'bin/x/api.py': 'x = 1\n' }, { 'bin/x/api.py': 'x = 1\n' })
   w.tests = { [BUILT]: ['x.tests.test_api'], [FIXED]: ['x.tests.test_api'] }

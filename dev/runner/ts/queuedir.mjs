@@ -49,6 +49,8 @@ const isDir = (path) => {
   }
 }
 
+const gitTimeout = () => Number(process.env.QUEUE_GIT_TIMEOUT_MS) || 60000   // one hung git call must not hold the lock for ever
+
 let held = false                                    // this process holds the lock already
 
 // <fn>() with one change of the folder at a time on this Mac: the runner's sync and an agent's queue-add share the
@@ -69,7 +71,9 @@ export function locked(fn) {
 // in the clone around it and commit its files on main
 export function git(args, folder = null) {
   if (folder === null && !existsSync(join(ROOT, '.git'))) return { status: 1, stdout: '', stderr: `${ROOT} is no git worktree` }
-  const ran = spawnSync('git', ['-C', folder ?? ROOT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const ran = spawnSync('git', ['-C', folder ?? ROOT, ...args],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: gitTimeout() })
+  if (ran.error?.code === 'ETIMEDOUT') say(`queue git timed out: ${args.join(' ')}`)   // the kill lets the lock go
   return { status: ran.status ?? 1, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' }
 }
 

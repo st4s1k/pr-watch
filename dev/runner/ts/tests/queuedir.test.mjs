@@ -71,6 +71,13 @@ const whys = (section) => {
   return out
 }
 
+test('isReplaced: "not fixed" and "never shipped" stay cut, a leading "fixed" is replaced', () => {
+  assert.ok(!isReplaced('not fixed'))
+  assert.ok(!isReplaced('never shipped'))
+  assert.ok(!isReplaced('cut: not shipped, not fixed'))
+  assert.ok(isReplaced('fixed in abc1234'))
+})
+
 test('isReplaced sorts the 2026-10-24 list as counted: 54 cut, 74 replaced or merged', () => {
   const cut = whys('Cut')
   const replaced = whys('Replaced')

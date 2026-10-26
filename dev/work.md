@@ -1625,3 +1625,6 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   tests or tools build, and their prompts say so. Live at the runners' restart. Sonar false positive: typescript:S7739
   dev/runner/ts/push.ts:81,93,110, `then` is the Doing field of the ship lock's note (hold.ts), not a promise; the lines
   only moved. Sonar: 1 fixed
+- **SonarQube javascript:S4036 at dev/runner/ts/queuedir.mjs:74 on v1.259.21.** *(S · bug)* 16c5422: The queue folder
+  code now runs git by its fixed path (/usr/bin/git) and not by a search through PATH. The test that fakes a hanging git
+  sets QUEUE_GIT for it. Two regexes on trailing spaces became trimEnd. Live at the runners' restart. Sonar: 1 fixed

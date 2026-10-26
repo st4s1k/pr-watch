@@ -87,7 +87,8 @@ const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
 // No network, VPN off, an outage; "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too")
 // "Failed to authenticate": claude -p's words for a login that expired (2026-10-15 02:35: the build lane stopped and a
 // tools build parked on it, though the login came back at 02:47)
-const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in|failed to authenticate/i
+// Access taken away partway (2026-10-22 17:32: "disabled Claude subscription access"), "Please run /login", "Invalid API key"
+const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in|failed to authenticate|disabled claude subscription access|please run \/login|invalid api key/i
 
 // The API credit is gone (HTTP 400 invalid_request_error, "Your credit balance is too low ..."; claude -p ends with
 // "Credit balance is too low", its message error billing_error: the maintainer, 2026-10-22: "yes, queue the fallback")

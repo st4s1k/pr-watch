@@ -81,6 +81,9 @@ button {
   --btn-danger-ink: var(--red); --btn-danger-bg: var(--red-bg); --btn-link-ink: var(--blue); --btn-link-pad: 4px 2px;
   --btn-small-h: 26px; --btn-small-pad: 0 12px; --btn-small-size: var(--size-small); --btn-small-radius: var(--radius-m);
   --btn-icon: 32px; --btn-ghost-bg: rgba(127,127,127,.22); --btn-ghost-pad: 2px 8px;
+  --btn-stages-ink: color-mix(in srgb, var(--blue) 85%, var(--text));
+  --btn-stages-bg: color-mix(in srgb, var(--blue) 14%, var(--panel));
+  --btn-stages-edge: color-mix(in srgb, var(--blue) 38%, var(--panel)); --btn-stages-hover: color-mix(in srgb, var(--blue) 22%, var(--panel));
 }
 /* these darken under the mouse: 1.08 takes their white under 4.5 */
 :root[data-theme="ocean"] button, :root[data-theme="steampunk"] button, :root[data-theme="githublight"] button,

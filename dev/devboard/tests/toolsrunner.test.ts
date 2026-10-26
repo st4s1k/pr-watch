@@ -83,7 +83,7 @@ test('a version is newer by its numbers; the note lives until the read after the
 
 test('loaded onto a newer version: one toast, the store keeps it, the heading says it until the read after the next', async ($, on) => {
   const kept = store(on, { lastVersion: '1.5.0' })
-  const { calls, clock } = stubs(on, [{ ...SHIPPING, tools: TOOLS_HELD }], { version: '1.6.0' })
+  const { calls, clock } = stubs(on, [{ ...SHIPPING, tools: TOOLS_HELD }], { version: '1.6.0', ownStore: true })
   const ui = await opened($, 140)
   expect(calls.toasts).toEqual(['devboard updated to 1.6.0'])
   expect(kept.lastVersion).toBe('1.6.0')
@@ -96,7 +96,7 @@ test('loaded onto a newer version: one toast, the store keeps it, the heading sa
 
 test('the first run ever, or the same version: no toast, the version noted', async ($, on) => {
   const kept = store(on, {})
-  const { calls } = stubs(on, [RUNNING], { version: '1.6.0' })
+  const { calls } = stubs(on, [RUNNING], { version: '1.6.0', ownStore: true })
   await start($)
   expect(calls.toasts).toEqual([])
   expect(kept.lastVersion).toBe('1.6.0')

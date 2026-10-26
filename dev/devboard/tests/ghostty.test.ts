@@ -26,7 +26,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const SERIES: WeekSeries = { points: [[10, 2], [20, 10], [30, 25], [40, 44]], from: 0, opens: 92.86, days: DAYS }
 // Ahead, the card drawn at every width; the same week behind, in green
 const AHEAD: Usage = { ...SHIPPING.usage!, ...FLAT, week: 44, calendar: 28, pace: '16 % ahead', gate_points: 25, series: SERIES }
-const BEHIND: Usage = { ...AHEAD, calendar: 50, pace: '6 % behind' }
+const BEHIND: Usage = { ...AHEAD, calendar: 50, pace: '6 % to spare' }
 const chars = (cells: { 0: string }[]) => cells.map((c) => c[0]).join('')
 
 test('the terminal: Ghostty draws block bars and pictures, the others not; with no TERM_PROGRAM, block bars alone', () => {

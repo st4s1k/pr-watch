@@ -205,7 +205,7 @@ Layout:
   your idle sessions whose name was not given by hand; a name Claude Code made up, like pr-watch-e0, shows the first
   words of the session's first request; the runners name their sessions by job with `claude --name`: pr-watch-build,
   pr-watch-bugfix, pr-watch-tools, pr-watch-docs, pr-watch-triage, pr-watch-doctor) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
-  a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`; `hooks/terminal.ts`; where Claude Code's daemon runs the session, `GHOSTTY_RESOURCES_DIR`, the block bars alone) the bars are block
+  a stage per line. On a calm week the Usage card is folded to its title line ("USAGE · 42.4 % · 2.4 % to spare · calendar 44.8 %", the gate's choice after it when it fits); a click opens the chart and "Builds may use", and another folds it (own fold "usage-calm"; not calm it opens by itself); under the calendar the week says "to spare", over it "ahead". In Ghostty (`TERM_PROGRAM`; `hooks/terminal.ts`; where Claude Code's daemon runs the session, `GHOSTTY_RESOURCES_DIR`, the block bars alone) the bars are block
   glyphs and the Usage card's week a chart from `run-queue.sh usage --series` (run while the pane is open, kept a minute in
   `state/.progress-series`; `specs/board-ghostty.md`), each day from midnight, a red line where the week runs
   out if builds use all the gate allows and a dotted line from now across to the calendar and up where it catches up (none when that comes after the run-out),

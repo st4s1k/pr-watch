@@ -100,7 +100,7 @@ test('the zig-zag starts flat early in the week where the curve is under the wee
 
 test('behind the calendar the board and usage.py agree: a week under a pause line that is under the calendar waits for nothing', () => {
   const u = (used: number, calendar: number): Usage => ({ ...SHIPPING.usage!, week: used, calendar, gate_points: 0, gate_gap: 0, gate_resume: false,
-    gate_on: true, gate_mode: 'calendar', pace: used >= calendar ? round(used - calendar, 1) + ' % ahead' : round(calendar - used, 1) + ' % behind',
+    gate_on: true, gate_mode: 'calendar', pace: used >= calendar ? round(used - calendar, 1) + ' % ahead' : round(calendar - used, 1) + ' % to spare',
     pace_line: { ...LINE, now: '2026-10-05T11:00:00' } })
   expect([gateOf(u(1, 2)).waits, gateOf(u(2, 2)).waits, gateOf(u(5, 2)).waits]).toEqual([false, true, true])   // the line at 1.87 % with 0 points
 })

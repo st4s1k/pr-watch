@@ -49,7 +49,7 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
 test('a click anywhere but the selected list lets it go: the background, a plain card, a line, another list', async ($, on) => {
   stubs(on, [{ ...LONG, bugs: BUGS_BUILDING }])
   const ui = await opened($, 140)
-  for (const elsewhere of ['bg-root', 'flight', 'usage', 'group-tests-title', 'waiting', 'now', 'settings-edge', 'head', 'bg-board']) {
+  for (const elsewhere of ['bg-root', 'flight', 'usage-calm', 'group-tests-title', 'waiting', 'now', 'settings-edge', 'head', 'bg-board']) {
     await click(ui, 'queue')
     expect(await edge(ui, 'queue')).toBe('#93a5ff')
     await click(ui, elsewhere)
@@ -72,7 +72,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   const ui = await opened($, 140)
   type Kid = { type: string; props: Record<string, unknown>; children: Kid[] }
   const kids = async (key: string) => (await ui.find({ key }))?.children as unknown as Kid[]
-  for (const key of ['flight', 'bug-flight', 'usage', 'waiting', 'sessions', 'head', 'now']) {
+  for (const key of ['flight', 'bug-flight', 'usage-calm', 'waiting', 'sessions', 'head', 'now']) {
     const over = (await kids('w-' + key))[1]
     expect([key, over?.children[0]?.props.key]).toEqual([key, 'hit-' + key])
     expect(over?.props.position).toBe('absolute')
@@ -94,7 +94,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   const runners = await kids('runners-head')                                  // Pause and Stop in their place, no layer over them
   expect([runners.map((k) => k.type), runners.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Button', 'Button'], []])
   expect((await kids('w-head')).filter((k) => k.props.position === 'absolute').map((k) => k.props.key)).toEqual([LAYER + 'head'])   // no buttons
-  const usage = (await ui.find({ key: 'w-usage' }))?.children as { children: { props: Record<string, unknown> }[] }[]
+  const usage = (await ui.find({ key: 'w-usage-calm' }))?.children as { children: { props: Record<string, unknown> }[] }[]
   expect(usage.map((l) => l.children?.[0]?.props.key).filter((k) => /-box$/.test(String(k)))).toEqual(['gate-box', 'gap-box', 'pstart-box', 'corner-box'])
   const root = (await ui.find({ key: 'root' }))?.children as { children: { props: Record<string, unknown> }[] }[]
   expect(root[0]?.children[0]?.props.key).toBe('hit-bg-root')                            // under all

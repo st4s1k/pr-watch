@@ -4,7 +4,7 @@
 // "Builds may use" row and its choices: buildsmay.test.ts.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { gateWords, paceWords, Usage } from '../hooks/components/Usage.tsx'
+import { calm, gateWords, paceWords, Usage } from '../hooks/components/Usage.tsx'
 import { roomOf } from '../hooks/dayroom.ts'
 import { BARE, DOWN, NUMBER } from '../hooks/gatebox.tsx'
 import { inFlow, type Node } from '../hooks/layout.ts'
@@ -143,7 +143,7 @@ test('the gate\'s words: on pace, or how far ahead and when builds go on, and fr
   expect(gateWords(u, 20)).toBe('5.0 % ahead')
   expect(gateWords(u, 5)).toBe('')
   expect(gateWords({ ...u, gate_back: '' }, 99)).toBe('5.0 % ahead · no pause from Sun 20:00')   // the last 12 h come first
-  expect(gateWords({ ...u, week: 38, pace: '2 % behind' }, 99)).toBe('on pace · no pause from Sun 20:00')
+  expect(gateWords({ ...u, week: 38, pace: '2 % to spare' }, 99)).toBe('on pace · no pause from Sun 20:00')
   expect(gateWords({ ...u, week: 42, pace: '2 % ahead', gate_points: 3 }, 99)).toBe('2.0 % ahead (3 % allowed) · no pause from Sun 20:00')
   expect(gateWords({ ...u, gate_free: true }, 99)).toBe("no pause in the week's last 12 h")
   const b = board({ ...SHIPPING, usage: u }, 160)
@@ -180,7 +180,7 @@ test('a high week mid-week still pauses: no off stretch, the pause mark where th
   expect([roles[60], roles[65]]).toEqual(['resumemark', 'gatemark'])               // the resume line 5 under
   expect(roles.filter((r) => !['used', 'tip', 'track', 'resumemark', 'gatemark', 'calendar'].includes(r))).toEqual([])
   const tone = (pace: string, gate_points = 0) => weekTone({ ...u, pace, gate_points })
-  expect([tone('on pace'), tone('1 % ahead'), tone('5.0 % ahead', 5), tone('6 % ahead', 5), tone('2 % behind')])
+  expect([tone('on pace'), tone('1 % ahead'), tone('5.0 % ahead', 5), tone('6 % ahead', 5), tone('2 % to spare')])
     .toEqual(['success', 'error', 'warning', 'error', 'success'])
 })
 
@@ -188,7 +188,7 @@ test('in the share and work-day choices the week is red only at or past where bu
   const u = { ...RUNNING.usage!, week: 96.7, week_used: undefined, calendar: 50, pace: '46 % ahead', gate_points: 5, gate_held: false }
   for (const mode of ['share', 'workdays'] as const) {
     const tone = (week: number, pace: string, keep = 1) => weekTone({ ...u, gate_mode: mode, gate_keep: keep, week, pace })
-    expect([tone(96.7, '46 % ahead'), tone(98.9, '46 % ahead'), tone(99, '46 % ahead'), tone(99.5, '1 % behind'), tone(60, '10 % ahead', 20),
+    expect([tone(96.7, '46 % ahead'), tone(98.9, '46 % ahead'), tone(99, '46 % ahead'), tone(99.5, '1 % to spare'), tone(60, '10 % ahead', 20),
       tone(80, '10 % ahead', 20), tone(50, 'on pace', 20), tone(98.5, 'on pace', 1.5), tone(98.4, 'on pace', 1.5)])
       .toEqual(['warning', 'warning', 'error', 'error', 'warning', 'error', 'success', 'error', 'success'])
   }
@@ -237,7 +237,7 @@ const DRAWN = { ...RUNNING.usage!, window: 44, window_resets: '01:49', week: 44,
   pace: '16 % ahead', gate_points: 25, gate_opens: 'Sun 19:59' }
 // The card's rows as drawn on its own, `cols` wide (the board gives it the whole width): its words, a bar's characters, '' for the gap
 const none = () => {}
-const lines = (u: Usage_, cols: number) => cardRows(drawPart(() => Usage({ usage: u, width: cols, room: roomOf(SHIPPING), chart: 'week', onChart: none, onGateMode: none })), 'usage')
+const lines = (u: Usage_, cols: number) => cardRows(drawPart(() => Usage({ usage: u, width: cols, room: roomOf(SHIPPING), chart: 'week', onChart: none, onGateMode: none })), calm(u) ? 'usage-calm' : 'usage')
 const WEEK_BAR = '─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─┇─┇' + '─'.repeat(15)   // thin, as the window's; resume, pause
 
 test('the card: the 5-hour window, then the week in the same shape, the grey lines under it led by their marks', () => {
@@ -268,7 +268,7 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
   expect(runs(must(b, 'u-win'))).toEqual([['5-hour window ', 'inactive'], ['44 %', undefined], [' · ', 'inactive'], ['resets 01:49', 'inactive']])
   expect(find(must(b, 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 25, on: true, max: 50, bare: true })   // lifted over its line
   expect(find(must(b, 'w-usage'), 'gap-box')?.props?.props).toEqual({ points: 5, on: true, max: 25, bare: true })
-  expect(lines({ ...DRAWN, pace: '3 % behind' }, 39)[5]).toBe('Week          44.0 % · 3.0 % behind')
+  expect(lines({ ...DRAWN, pace: '3 % to spare' }, 39)[5]).toBe('Week        44.0 % · 3.0 % to spare')
   expect(lines({ ...DRAWN, pace: 'on pace' }, 39)[5]).toBe('Week            44.0 % · on pace')
   expect(lines({ ...DRAWN, estimated: true }, 39).slice(2, 6)).toEqual(['5-hour window ≈ 44 % · resets 01:49', '─'.repeat(35),
     '',

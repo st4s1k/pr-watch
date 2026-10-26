@@ -26,7 +26,7 @@ test('/devboard reads the runners\' state in this session, no Python, and draws 
     const ui = await $.ui.mount({ ...pane(140), surface } as never)
     for (const t of ['IN FLIGHT', 'FEATURES', 'BUGS', 'TESTS', 'TOOLS', 'USAGE', 'WAITING ON THE SIDE', 'SESSIONS', 'QUEUE', 'RELEASED', '● ',
       "The tests never show a notification on the Mac's screen", ' 83201e2 ', '8.60 M units', 'release ~11:20', ' Build',
-      '43', ' Check', 'scripts parse', ' of ~4 min', 'v1.72.4', ' Next build: ', 'Testing v1.72.3 · 10 of ~38 min', '20.0 %', '20.0 % behind', 'pause 45 %', 'resets Mon 08:00']) await has(ui, t)
+      '43', ' Check', 'scripts parse', ' of ~4 min', 'v1.72.4', ' Next build: ', 'Testing v1.72.3 · 10 of ~38 min', '20.0 %', '20.0 % to spare', 'pause 45 %', 'resets Mon 08:00']) await has(ui, t)
     await has(ui, /^S · behaviour/)
     await has(ui, /^An update says the app/)
     expect((await ui.find({ key: 'flight' }))?.props.borderStyle).toBe('round')

@@ -14,8 +14,8 @@ test('one column at 95 and 140 columns: the top group first with no heading, the
   for (const cols of [95, 140]) {
     const b = board(SHIPPING, cols, { tools: true })
     const keys = blocks(b).map(keyOf)
-    const top = keys.filter((k) => ['runners', 'usage', 'waiting', 'sessions', 'released', ...GROUPS.map((g) => g.key)].includes(k))
-    expect(top).toEqual(['runners', 'usage', 'waiting', 'sessions', 'released', 'group-features', 'group-bugs', 'group-tests', 'group-tools'])
+    const top = keys.filter((k) => ['runners', 'usage-calm', 'waiting', 'sessions', 'released', ...GROUPS.map((g) => g.key)].includes(k))
+    expect(top).toEqual(['runners', 'usage-calm', 'waiting', 'sessions', 'released', 'group-features', 'group-bugs', 'group-tests', 'group-tools'])
     expect(keys.indexOf('released')).toBeLessThan(keys.indexOf('group-features'))
     const inside = (g: string) => blocks(must(b, g + '-in')).map(keyOf)                                          // the cards in the lane's box
     expect(inside('group-features')).toEqual(['flight', 'queue'])
@@ -34,17 +34,14 @@ test('one column at 95 and 140 columns: the top group first with no heading, the
   expect(WIDE).toBe(110)
 })
 
-test('narrow: a stage per line and the calm week in one line', () => {
+test('narrow: a stage per line, the calm week a card like the others', () => {
   const b = board(SHIPPING, 95)
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')
   expect(said(must(b, 'st-Push'))).toBe('✓ Push    11:16           to main')
   expect(said(must(b, 'st-Release'))).toBe(' Release 2 of ~4 min     v1.72.4 · being cut')   // its spinner is a Raster
-  const week = must(b, 'usage')
-  expect(isCard(week)).toBe(false)
-  expect(must(week, 'week').props?.columns).toBe(30)                     // the words are 51 wide: the bar at its most
-  expect(said(week)).toBe('USAGE     20.0 %  20.0 % behind · calendar 40.0 % · pause at 45 %')
-  expect(isCard(must(board(SHIPPING, 140), 'usage'))).toBe(true)         // wide: always the card
+  expect(isCard(must(b, 'usage-calm'))).toBe(true)
+  expect(isCard(must(board(SHIPPING, 140), 'usage-calm'))).toBe(true)
 })
 
 test('the Tests heading says the last run of the tests job, where its card was', () => {

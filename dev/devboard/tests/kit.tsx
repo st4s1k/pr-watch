@@ -11,6 +11,7 @@ import { optionKey, type Dropdowns, type OpenList } from '../hooks/dropdown.ts'
 import type { SessionRecord } from '../hooks/sessionname.ts'
 import { asNode, frame, inFlow, isRow, natural, textOf, type Node } from '../hooks/layout.ts'
 import type { Folded } from '../hooks/folds.ts'
+import { FOLDS_KEY } from '../hooks/foldsio.ts'
 import { FIRST_PICKS, type Picks } from '../hooks/lists.ts'
 import { PALETTES, type Palette } from '../hooks/palette.ts'
 import { drawn as drawnMoving, drawWith, type Moving } from '../hooks/ui/context.ts'
@@ -41,6 +42,7 @@ export const pane = (columns: number) => ({
 type Options = { ask?: string; ends?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string
   suite?: string | null // the release's suite log as written (null: its commit known, its log gone; unset: no commit)
   world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
+  ownStore?: boolean    // the test makes its own $.store (none is made here)
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
   term?: string         // TERM_PROGRAM: the terminal the session runs in (unset: one that draws no pictures)
   ghostty?: boolean     // GHOSTTY_RESOURCES_DIR set: Ghostty's own variable, kept where TERM_PROGRAM is not
@@ -60,6 +62,14 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     renamed: [], closed: [] }
   const ok = (stdout: string, exitCode = 0, stderr = '') =>
     ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
+  if (!opts.ownStore) {                                   // $.store as a plain object; Usage on a calm week is folded at first on the board, tests meet it open
+    const kept: Record<string, unknown> = { [FOLDS_KEY]: { 'usage-calm': false } }
+    on('store.get', ($, e) => ({ value: kept[e.key] }) as never)
+    on('store.set', ($, e) => {
+      kept[e.key] = e.value
+      return { value: undefined } as never
+    })
+  }
   on('fs.write', ($, e) => {
     calls.writes.push([e.path, String(e.text)])
     return { value: undefined }
@@ -206,7 +216,7 @@ export const rgb = (c: { r: number; g: number; b: number }) => (c.r << 16) | (c.
 
 // The board drawn on its own, as the pane draws it in the terminal: elements made by `h` (what every surface's table
 // makes), the pane's folds, what its buttons opened and its lists as `ui` says: `sessions`, `notify`, `errors` and
-// `tools` open those cards (folded at first), `folded` folds others; `log`, `watch`, `watchBugs` and `watchTests` as their buttons
+// `tools` open those cards (folded at first), `folded` folds others (Usage on a calm week, "usage-calm", is open here, folded at first on the board); `log`, `watch`, `watchBugs` and `watchTests` as their buttons
 const make = (type: string) => (props: Record<string, unknown>) => {
   const { children, ...rest } = props
   return h(type, rest, children) as RenderElement
@@ -233,7 +243,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     chart: ui.chart || 'week', updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }
-  const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, 'group-tools': !ui.tools,
+  const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, 'group-tools': !ui.tools, 'usage-calm': false,
     ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
   const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds, hover: ui.line }
   const tree = asNode(drawWith(context, () => <Board data={d} width={cols} view={view} on={NONE} problem={problem} />))
@@ -243,7 +253,7 @@ export const board = (d: BoardData | null, cols: number, ui: View = {}) => drawB
 
 // One part of the board drawn on its own, as the board draws it
 export const drawPart = (part: () => RenderElement) =>
-  asNode(drawWith({ el: TABLE, terminal: true, palette: PALETTES.dark, frame: 0, moves: true, moving: [], pulsing: false, folds: {} }, part))
+  asNode(drawWith({ el: TABLE, terminal: true, palette: PALETTES.dark, frame: 0, moves: true, moving: [], pulsing: false, folds: { 'usage-calm': false } }, part))
 
 // Reads of a drawn tree: an element by key (cards and lines keep their keys), the text it shows, run by run
 export function find(n: Node, key: string): Node | undefined {

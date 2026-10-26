@@ -63,7 +63,7 @@ class Acts:
         self.closed.append((chat["id"], why))
 
     def live(self, state_dir, chat):
-        return "reading the ticket"
+        return {"text": "reading the ticket", "busy": True, "now": "Reading the ticket", "nowSince": "2026-10-26T10:00:00Z"}
 
 
 class ChatCase(unittest.TestCase):

@@ -176,10 +176,11 @@ class Live(unittest.TestCase):
         self.assertEqual(self.doing(fg_entry("c1", AT, "Grep", {"pattern": "x"}))["now"], "reading the code")
         self.assertEqual(self.doing(fg_entry("c1", AT, "Bash", {"command": "ls"}))["now"], "", "no row matches")
 
-    def test_a_call_answered_by_its_result_says_nothing(self):
+    def test_a_call_answered_by_its_result_is_over_and_a_busy_session_thinks(self):
         found = self.doing(fg_entry("c1", AT, "Edit", {"file_path": "a.txt"}), answered("c1"))
         self.assertIsNone(sessionlive.read_log(self.log)[2])
-        self.assertEqual((found["now"], found["nowSince"]), ("", ""))
+        self.assertEqual((found["now"], found["nowSince"]), ("thinking", AT))
+        self.assertEqual(self.doing(fg_entry("c1", AT, "Edit", {"file_path": "a.txt"}), answered("c1"), busy=False)["now"], "")
 
     def test_an_idle_session_says_nothing_and_is_not_busy(self):
         found = self.doing(fg_entry("c1", AT, "Edit", {"file_path": "a.txt"}), busy=False)
@@ -201,10 +202,20 @@ class Live(unittest.TestCase):
         self.assertEqual(said("cd a\ngit push"), "pushing")
         self.assertEqual(said("JAVA_HOME=/x mvn test"), "running tests")
 
-    def test_a_background_agent_with_a_command_in_its_prompt_says_nothing(self):
-        agent = run_entry("t1", "2026-10-19T13:40:00.100Z", "Fix the test, then git push the branch")
+    def test_a_background_agent_says_it_is_waited_for_by_its_description_not_its_prompt(self):
+        agent = run_entry("t1", "2026-10-19T13:40:00.100Z", "Fix the test, then git push the branch", "reading the Jira setup")
         agent["message"]["content"][0]["name"] = "Agent"
-        self.assertEqual(self.doing(agent)["now"], "")
+        found = self.doing(agent)
+        self.assertEqual((found["now"], found["nowSince"]), ("waiting for a helper: reading the Jira setup", "2026-10-19T13:40:00.100Z"))
+
+    def test_a_busy_session_with_no_call_and_no_run_is_thinking_since_its_status_changed(self):
+        found = self.doing(user_entry(AT))
+        self.assertEqual((found["now"], found["nowSince"], found["busy"]), ("thinking", AT, True))
+        self.assertEqual(self.doing(user_entry(AT), busy=False)["now"], "", "idle: no words")
+
+    def test_a_busy_session_with_only_a_run_that_has_no_words_says_nothing(self):
+        found = self.doing(run_entry("t1", "2026-10-19T13:40:00.100Z", "sleep 600"))
+        self.assertEqual((found["now"], found["busy"]), ("", True))
 
     def test_an_open_call_without_words_does_not_hide_an_older_one_with_words(self):
         message = fg_entry("c1", AT, "Bash", {"command": "mvn test"})

@@ -145,12 +145,10 @@ class Acts:
         devhands.drop_grants(config, record["session"])
 
     def live(self, state_dir, record):
-        """What the session does now, one line (bin/sessionlive.py), None while it shows nothing."""
+        """What the session does now (bin/sessionlive.py): {text, busy, now, nowSince, ...}, None while it shows nothing."""
         import sessionlive                                # here: only a chat whose session runs needs it
         from health import api as health
-        found = sessionlive.of(state_dir, record["session"], label(record),
-                               health.sessions(), prwatch.clock())
-        return found["text"] if found else None
+        return sessionlive.of(state_dir, record["session"], label(record), health.sessions(), prwatch.clock())
 
 
 def window(config, chat_id):

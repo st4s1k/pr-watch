@@ -33,6 +33,8 @@ import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { folders } from './world.mjs'
 
+const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
+
 export const BRANCH = 'queue'
 export const LANES = ['app', 'bugs', 'tools', 'tests']
 const TRIES = 3                                     // a push that lost: pulled and pushed again this many times
@@ -71,7 +73,7 @@ export function locked(fn) {
 // in the clone around it and commit its files on main
 export function git(args, folder = null) {
   if (folder === null && !existsSync(join(ROOT, '.git'))) return { status: 1, stdout: '', stderr: `${ROOT} is no git worktree` }
-  const ran = spawnSync('git', ['-C', folder ?? ROOT, ...args],
+  const ran = spawnSync(gitBin(), ['-C', folder ?? ROOT, ...args],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: gitTimeout() })
   if (ran.error?.code === 'ETIMEDOUT') say(`queue git timed out: ${args.join(' ')}`)   // the kill lets the lock go
   return { status: ran.status ?? 1, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' }
@@ -86,9 +88,9 @@ export { titleOf }
 
 // The `queue` branch, new and empty: one commit on the empty tree, pushed. False when git said no
 function makeBranch() {
-  const tree = (spawnSync('git', ['-C', f.repo, 'hash-object', '-t', 'tree', '-w', '--stdin'], { input: '', encoding: 'utf8' })
+  const tree = (spawnSync(gitBin(), ['-C', f.repo, 'hash-object', '-t', 'tree', '-w', '--stdin'], { input: '', encoding: 'utf8' })
     .stdout ?? '').trim()                            // the empty tree
-  const made = spawnSync('git', ['-C', f.repo, 'commit-tree', tree, '-m', 'queue: the item files'], { encoding: 'utf8' })
+  const made = spawnSync(gitBin(), ['-C', f.repo, 'commit-tree', tree, '-m', 'queue: the item files'], { encoding: 'utf8' })
   if (made.status) {
     say(`no new branch: ${(made.stderr ?? '').trim()}`)
     return false
@@ -192,7 +194,7 @@ export function done(lane, name, line) {
   remove(lane, name)
   let stem = name
   for (let n = 2; existsSync(join(where, stem + '.item')); n++) stem = `${name}-${n}`   // a finished record is never written over
-  writeWhole(join(where, stem + '.item'), text.replace(/\n+$/, '') + '\n' + line)
+  writeWhole(join(where, stem + '.item'), text.trimEnd() + '\n' + line)
 }
 
 export const replace = (lane, name, text) => writeWhole(pathOf(lane, name), text)
@@ -210,7 +212,7 @@ function writeParked(lane, name, text, why, at) {
 // A cut item's <text> kept parked with <why>. The same text parked before is not written again (a removal applied
 // twice). The name it has there
 export function keepParked(lane, name, text, why, at = new Date()) {
-  const body = text.replace(/\s+$/, '')
+  const body = text.trimEnd()
   const had = itemsIn(join(ROOT, 'parked', lane)).find((i) => unparkedText(i.text) === body)
   return had ? had.name : writeParked(lane, name, body, why, at)
 }

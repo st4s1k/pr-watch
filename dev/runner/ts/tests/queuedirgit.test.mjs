@@ -225,7 +225,7 @@ test('a git call that hangs ends after the timeout with one queue.log line, and 
   mkdirSync(bin, { recursive: true })
   const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim()
   writeFileSync(join(bin, 'git'), `#!/bin/bash\ncase " $* " in *" push "*) exec sleep 30;; esac\nexec ${real} "$@"\n`, { mode: 0o755 })
-  const env = `process.env.PATH = ${JSON.stringify(bin)} + ':' + process.env.PATH; process.env.QUEUE_GIT_TIMEOUT_MS = '500'`
+  const env = `process.env.QUEUE_GIT = ${JSON.stringify(join(bin, 'git'))}; process.env.QUEUE_GIT_TIMEOUT_MS = '500'`
   const began = Date.now()
   const out = k.node(`${env}\nconst r = q.git(['push', 'origin', 'queue'])\nq.locked(() => {})\nconsole.log(r.status)`)
   assert.notEqual(out, '0')

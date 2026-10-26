@@ -4369,6 +4369,11 @@ shipped is in `CHANGELOG.md`.
   at the app and giving you feedback no? screenshots and stuff", then "park page tests", "leave those that exists", "park page tests as a hole, only after i'm satisfied mostly with the
   app, and queues are small, changes are small, development becomes maintenance, then we can add them"; 30+ of the 53 queued test bugs were page tests broken
   by planned layout changes.
+  Then (2026-10-26): the tests queue now fixes the old parked page tests like any failing test (the maintainer: "Yes,
+  the tests queue fixes them"). It follows his words of 2026-10-26, "old failing tests should be cleaned up by the test
+  queue, but my hope is that it will empty with time and all features will be green tested and well covered", and the
+  rule "a feature ships fully covered by its own tests". The tests job still queues no new bug for a page test's
+  failure. The queued tools item tests-lane-retries builds it.
 - **A My PRs card says "Not ready · N left before merge" and lists only what is not green (2026-10-22).** Closed,
   the card is its title row and that one line; opened: the title, the step bar (Built, Review, Fix, Push, Merge),
   then the fold. Its rows are the points not green, one each, with who acts in one right column (a session's name

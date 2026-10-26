@@ -12,6 +12,7 @@ export type MarkWorld = {
   queueDone?(title: string, sha: string): void | string   // a why when the mark failed and may work later
   flight?(): Flight | null
   setFlight?(record: Flight | null): void
+  itemText?(title: string): string | null   // the item's file in the queue now; null when it is gone or parked
 }
 
 // Each title marked done; a failed one is said and kept in the record, so the next ship tries it again
@@ -56,3 +57,14 @@ export function notePushed(w: MarkWorld, sha: string) {
 
 // A doctor's push landed <sha>: the item in flight for it (else the commit's subject) leaves the queue
 export const markPushed = (w: MarkWorld, sha: string) => markShipped(w, recordOf(w, sha)?.titles ?? [w.subject(sha)], sha)
+
+// The item's text as the ship began (null: not asked, or no such item)
+export const itemSeen = (w: MarkWorld, title: string) => (title ? w.itemText?.(title) ?? null : null)
+
+// The item was parked, dropped or edited since <seen>: said, and the ship pushes nothing (the maintainer, 2026-10-26,
+// on a paused ship: "Finish it before it ships")
+export function itemChanged(w: MarkWorld, sha: string, title: string, seen: string | null) {
+  if (seen === null || w.itemText?.(title) === seen) return false
+  w.say(`  ${sha.slice(0, 7)} not pushed: its item changed since the build began`)
+  return true
+}

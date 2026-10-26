@@ -303,3 +303,25 @@ test('no Bugs queued at the push: pushed and released as before', async () => {
   assert.equal(await ship(w, BUILT), 'shipped')
   assert.ok(w.steps.includes(`push ${BUILT}`))
 })
+
+// the item's file in the queue as the ship began, and after the build's checks
+const itemWorld = (later) => {
+  const w = world()
+  let calls = 0
+  w.itemText = () => (calls++ === 0 ? 'Item text.' : later)
+  return w
+}
+for (const [what, later] of [['edited (a Next line added)', 'Item text.\nNext: finish it.'], ['parked or removed', null]]) {
+  test(`its item was ${what} after the build began: nothing pushed, one line, held`, async () => {
+    const w = itemWorld(later)
+    assert.equal(await ship(w, BUILT, 'First item.'), 'held')
+    assert.deepEqual(w.said.filter((l) => /not pushed/.test(l)), [`  ${BUILT.slice(0, 7)} not pushed: its item changed since the build began`])
+    assert.ok(!w.steps.some((s) => /^(push|shipped|cut|park)/.test(s)))
+  })
+}
+
+test('its item is unchanged: pushed as before', async () => {
+  const w = itemWorld('Item text.')
+  assert.equal(await ship(w, BUILT, 'First item.'), 'shipped')
+  assert.ok(w.steps.includes(`push ${BUILT}`))
+})

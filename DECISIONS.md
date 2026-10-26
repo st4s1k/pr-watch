@@ -4351,6 +4351,17 @@ shipped is in `CHANGELOG.md`.
   be their content?", "and if a ticket has no subtasks, does it need to be expandable?", picked "No expand" on
   dev/mockups/subtask-rows/noexpand-springnight.png, then "buttons should be next to the ask with a space between",
   "I dont like the selected line on the side, how about a tint", "stronger tint" (noexpand2-springnight.png at 6 %).
+  Then (2026-10-26) a My tickets row's buttons go below all its text, like a dialog's [OK] [Cancel]: the title, the state line and the
+  meta line ("Implementing · idle") start at the row's left edge (the key column is gone); the bottom line holds the key link
+  at its left and the buttons right-aligned, Stages · My PRs › · Start, Start the green primary (the "New ticket" button's
+  style); a row shows only the buttons it has; ⋯ stays at the title's right end. An opened row's bottom line comes after its
+  subtasks; each subtask's key is at its own bottom left. The rule for any row: the main button sits at the right edge, the
+  less important ones further in; buttons go below the text. Why: the maintainer, "start should be green and also on the
+  second line like other buttons", "the order is Stages My PRs > Start", "those closest to the edge are easier to access
+  quickly, those deeper like Stages, are less important", "can we move the buttons even lower? below all the text, those are
+  controls, reminds me of a dialog with buttons [OK] [CANCEL]", "I like b.png B2", "first column consumes a lot of space,
+  what if we put it on the same row as the buttons but left most?", then "C, key on the buttons row"
+  (dev/mockups/mytickets-start-button/c.png). Finding a ticket by its key is slower: no column of keys to scan.
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds land on main one
   by one, and each Queue or Bugs item is released right after its push. Tests never decide a release: no suite runs
   before a cut; the tests job tests each release beside the builds and queues what fails as test bugs. A tests-runner

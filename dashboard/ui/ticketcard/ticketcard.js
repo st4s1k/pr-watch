@@ -84,7 +84,7 @@ const ticketCard = (() => {
         ${primary && html`<button class="small primary rowact" disabled=${busy}
           onClick=${() => onPress()}>${r.button.label}</button>`}
         ${term && html`<button class="small" data-term=${r.key} data-ticket=${r.key}
-          data-title=${`${r.key}: PR Watch's session on it`} onClick=${event => onTerm(event.currentTarget)}>Open terminal</button>`}
+          data-title=${r.session || `${r.key} · Implementing`} onClick=${event => onTerm(event.currentTarget)}>Open terminal</button>`}
       </div>`}
     </div>`;
   }

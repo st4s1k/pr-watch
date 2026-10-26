@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a fix without a commit leaving the PR in Pushing
+
+- **Fixed** A fix that changes no file of the repo, such as a new PR description, no longer leaves the PR on
+  "Fixes not pushed" for ever. Once every finding is settled, those findings are done at once. Your session is told
+  to apply the description on GitHub itself and post its replies with `post-replies`. A fix with a commit is pushed
+  as before.
+
 ### Fixed a failing test of a full review's folders
 
 - **Fixed** Nothing changes for you, only a test. `test_a_full_review_has_its_record_folder_as_one_of_its_folders` failed since v1.236.4: a review now has more folders than the record folder, and the test left a folder in the test home. It now looks for the record folder among them and uses a home of its own.

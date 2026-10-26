@@ -52,7 +52,7 @@ test('a click outside (a card, the gate\'s box), another button, another dropdow
   stubs(on, [TWENTY])
   const ui = await opened($, COLS)
   await ui.press({ key: 'rows-queue' })
-  await click(ui, 'usage')                                                             // a plain card: its hit layer
+  await click(ui, 'usage-calm')                                                             // a plain card: its hit layer
   expect(await isOpen(ui)).toBe(false)
   await ui.press({ key: 'rows-queue' })
   await ui.pointer({ type: 'down', x: UP - NUMBER, y: 0, button: 'left', in: 'gate-box' })   // the gate's box (its ▲): a Client of its own

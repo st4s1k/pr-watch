@@ -39,13 +39,13 @@ const SAYS: Record<string, [string, RegExp | null]> = {
   done: ['DONE', /today/], queueDone: ['DONE', /3 since you last marked/], bugsDone: ['DONE', /3 today/], testfixDone: ['DONE', /\S/],
   queueParked: ['PARKED', /6/], bugsParked: ['PARKED', /6/], testfixParked: ['PARKED', /6/], toolsParked: ['PARKED', /6/],
   runners: ['RUNNERS', null], now: ['NOW', null], settings: ['SETTINGS', null],
-  usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
+  'usage-calm': ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],
   log: ['RUNNER LOG', /\S/],
 }
 
 test('folded, every card\'s title line says its status, and nothing is drawn under it', () => {
-  for (const cols of [140]) {                                                      // wide: every card is a card (narrow, Usage is a line)
+  for (const cols of [140]) {                                                      // every card is a card
     const drawn = cards(board(ALL, cols, SHUT))
     for (const [key, [name, status]] of Object.entries(SAYS)) {
       const card = drawn[key]

@@ -87,10 +87,10 @@ export const when = (at: number, now: number) => strftime(at, localDay(at) === l
 // (the maintainer, 2026-10-20), so what is said adds up
 export const ahead = (used: number, calendar: number) => round(round(used, 1) - round(calendar, 1), 1)
 
-// The week against the line in words: "on pace" (under 0.1 %), "2.3 % ahead" or "3.0 % behind"
+// The week against the line in words: "on pace" (under 0.1 %), "2.3 % ahead" or "3.0 % to spare"
 export function side(used: number, calendar: number): string {
   const gap = ahead(used, calendar)
-  return Math.abs(gap) < 0.1 ? 'on pace' : `${fixed(Math.abs(gap), 1)} % ${gap > 0 ? 'ahead' : 'behind'}`
+  return Math.abs(gap) < 0.1 ? 'on pace' : `${fixed(Math.abs(gap), 1)} % ${gap > 0 ? 'ahead' : 'to spare'}`
 }
 
 // The week's use against the pace line, then the gate's times: "calendar 74 %, 2 % ahead, on pace again about Thu 14:20,

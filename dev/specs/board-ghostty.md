@@ -23,7 +23,7 @@ left today, middle block bars, right block bars and the chart. Build the right o
 - The Usage card's week bar (`thin`, the Bar view's) reads like the 5-hour window's above it: each mark a whole cell
   (█) in its colour, the calendar white, the pause amber, the resume green, so the bar runs on at it with no gap and
   the mark stands over it (the maintainer, 2026-10-14, on the Bar view's bar: "the segment bars are weird thin, but
-  with big space"). The calm one-line week (UsageLine) keeps the thin ▏ marks.
+  with big space"). (The calm one-line week this once covered is gone: a calm week is a folded card, 2026-10-26.)
 - Motion stays as it is (paint.ts / motion.ts: the light along a running stage, 8 frames a second): only the glyphs
   change.
 

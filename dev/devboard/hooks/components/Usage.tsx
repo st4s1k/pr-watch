@@ -5,8 +5,9 @@
 // the calendar and the gate, whose marks a terminal that draws ┃ and ┇ edge to edge (Ghostty) joins into one bar (the
 // maintainer, 2026-10-09: "I think we need a space here"). Under the week's bar, grey lines led by the mark each names: ┃
 // the calendar and when the week resets, ┇ "Builds may use …", the gate's one row, its box and what it does now
-// (BuildsMay.tsx). Any other line that does not fit drops its last part. Narrow and calm (not ahead, not near the gate),
-// two lines: the week's bar and words, then the gate, its dropdown and words. In Ghostty the week's bar is a chart with
+// (BuildsMay.tsx). Any other line that does not fit drops its last part. On a calm week (not ahead, not near the gate)
+// the card is folded at first, its title line saying the week ("42.4 % · 2.4 % to spare · calendar 44.8 %"); it has its
+// own fold, "usage-calm" (the maintainer, 2026-10-26: "Re-queue the folded card"). In Ghostty the week's bar is a chart with
 // the days under it (WeekChart.tsx), and the week's name a dropdown: "Week ▾" picks the week or the day that holds now
 // (DayChart.tsx; the maintainer, 2026-10-12). In budget and rate mode the builds' own line's lines follow the gate
 // (Budget.tsx, mockups/usage-builds-budget "A"); in the calendar's, a line for each mark the week's chart draws
@@ -16,21 +17,22 @@ import { withNext, type Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, allowedOf, behindOf, buildsOf, gateOf, gateParts, keepLine, modeNow, ownMode, stopWords, tenth, usedOf } from '../gate.ts'
-import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
+import { fitParts, pad, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { inside } from '../ui/Card.tsx'
 import { Dropdown, face } from '../ui/Dropdown.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
-import { BoardCard, BoardLine } from '../ui/layers.tsx'
+import { BoardCard } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
 import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
 import { outParts, shareParts, type GoOn } from './Budget.tsx'
-import { buildsMayRows, modeDrop } from './BuildsMay.tsx'
+import { buildsMayRows, modeWord } from './BuildsMay.tsx'
 import type { CreditIn } from './Credit.tsx'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
+const STATUS_AT = 9                                    // "▸ USAGE  ": the title line's words before the status
 
 // When builds go on after the wait that holds now: the zig-zag's time (in budget mode the next build's, budget.ts) and
 // how many hours from now where the week's hours were read (weekmarks.ts), else usage.ts's time while builds wait; null
@@ -55,8 +57,9 @@ export function gateWords(u: Week, room = 99) {
   return [...parts.map((_, i) => parts.slice(0, parts.length - i).join(' · ')), ''].find((w) => textWidth(w) <= room) || ''
 }
 
-// The pace, on the calm line and the card alike: "2 % ahead", "on pace" or "20 % behind"
-export const paceWords = (u: Week) => (aheadOf(u) > 0 ? tenth(aheadOf(u)) + ' % ahead' : behindOf(u) > 0 ? tenth(behindOf(u)) + ' % behind' : 'on pace')
+// The pace, on the title line and the card alike: "2 % ahead", "on pace" or "20 % to spare" (the maintainer, 2026-10-26:
+// "behind" reads as bad news when it means room left)
+export const paceWords = (u: Week) => (aheadOf(u) > 0 ? tenth(aheadOf(u)) + ' % ahead' : behindOf(u) > 0 ? tenth(behindOf(u)) + ' % to spare' : 'on pace')
 
 // The card's: the pace; '' with no pace line
 const weekPace = (u: Week) => (!u.pace ? '' : paceWords(u))
@@ -127,12 +130,14 @@ export function calm(u: Week) {
 type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null
   onGateMode?: (mode: string) => void; credit?: CreditIn }
 
-// Its title line while folded: "44 % · 2 % ahead · pause at 56 %" (the pace in the week's tone)
-export function usageStatus(u: Week | null | undefined): TextSeg[] {
+// Its title line while folded: "42.4 % · 2.4 % to spare · calendar 44.8 % · auto · pause at 56 %" (the pace in the week's
+// tone), the last parts dropped to fit `room`
+export function usageStatus(u: Week | null | undefined, room = 99): Seg[] {
   if (!u) return [{ t: 'no numbers yet', c: 'warning' }]
   const g = gateOf(u)
-  return [{ t: weekPercent(u), b: true }, { t: ' · ', c: 'inactive' }, { t: paceWords(u), c: weekTone(u) },
-    ...(g.pauses ? [{ t: ' · pause at ' + g.pause + ' %', d: true }] : [])]
+  return fitParts([[{ t: weekPercent(u), b: true }], [{ t: paceWords(u), c: weekTone(u) }],
+    u.calendar != null ? [grey('calendar ' + tenth(u.calendar) + ' %')] : [], [grey(modeWord(u))],
+    g.pauses ? [{ t: 'pause at ' + g.pause + ' %', d: true }] : []], room)
 }
 
 export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode, credit }: UsageProps) {
@@ -157,7 +162,7 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
   const own = ownMode(u)
   const marks = !own && modeNow(u) === 'calendar' && shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: the gate row says it
   return (
-    <BoardCard key="usage" width={width} title="Usage" status={usageStatus(u)}>
+    <BoardCard key={calm(u) ? 'usage-calm' : 'usage'} width={width} title="Usage" status={usageStatus(u, iw - STATUS_AT)}>
       {top}
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
@@ -167,21 +172,4 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
       {gapped('free', free)}
     </BoardCard>
   )
-}
-
-// The calm week in one line: its bar, %, pace, the calendar and where builds pause (with points); the words first, the
-// bar the rest
-export function UsageLine({ usage: u, width }: { usage: Week; width: number }) {
-  const g = gateOf(u)
-  const words: TextSeg[] = [{ t: '  ' + tenth(usedOf(u)) + ' %', b: true }, { t: '  ' + paceWords(u), c: weekTone(u) },
-    { t: (u.calendar != null ? ' · calendar ' + tenth(u.calendar) + ' %' : '') + (g.pauses && u.gate_points > 0 ? ' · pause at ' + g.pause + ' %' : ''), c: 'inactive' }]
-  const bar = Math.max(8, Math.min(30, width - 8 - segsWidth(words)))
-  return <BoardLine key="usage" width={width}
-    segs={[{ t: pad('USAGE', 8), d: true, b: true }, { key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words]} />
-}
-
-export function GateLine({ usage: u, width, onGateMode }: { usage: Week; width: number; onGateMode?: (mode: string) => void }) {
-  const mode = modeDrop(u, onGateMode)
-  return <BoardLine key="u-gate" width={width} segs={[{ t: pad('GATE', 8), d: true, b: true }, mode, grey(' '),
-    { t: gateWords(u, width - 8 - mode.columns - 1), c: 'inactive' }]} />
 }

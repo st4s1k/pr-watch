@@ -43,7 +43,7 @@ function gateWords(u: Usage) {
 // (the week only: the 5-hour windows never run out, 2026-10-04)
 function usage(u: Usage) {
   const week = '  ' + [tenth(usedOf(u)) + ' % of the week', ...(u.calendar !== null ? ['calendar ' + tenth(u.calendar) + ' %',
-    u.pace.replace(/ % (ahead|behind)$/, ' points $1')] : [])].filter(Boolean).join(' · ')
+    u.pace.replace(/ % (ahead|behind|to spare)$/, (_, side) => ' points ' + (side === 'behind' ? 'to spare' : side))] : [])].filter(Boolean).join(' · ')
   const gate = u.calendar !== null ? gateWords(u) : ''
   if (!gate) return [week]
   return (week + ' · ' + gate).length <= LINE ? [week + ' · ' + gate] : [week, cut('  ' + gate, LINE)]

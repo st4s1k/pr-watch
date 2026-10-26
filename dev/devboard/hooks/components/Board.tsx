@@ -1,7 +1,7 @@
 // The board: one column, every line fitting its width (cut with …, never wrapped). Under its top line, the RUNNERS card
 // (each runner's state, their session settings, Pause and Stop), the banner, then Stuck, Notifications and Errors. Then
 // the top group, with no heading (the maintainer, 2026-10-21: "there will be no shared heading and no log heading, cause
-// it's on top, the first one"): Usage (a card; narrow and calm, two lines), Waiting ("Waiting on the side"), Sessions,
+// it's on top, the first one"): Usage (a card, folded at first on a calm week), Waiting ("Waiting on the side"), Sessions,
 // the log when opened, Released. Then the four lanes (lanegroups.ts), each under its heading: Features, Bugs, Tests,
 // Tools, its In flight card over its queue, its Done and its Parked, its Watch card under the In flight card when open (the maintainer,
 // 2026-10-09: "a main column with inflight, then queue below, then bugs in flight, then bugs queue"). A click on a
@@ -14,6 +14,7 @@ import type { Lane, Part } from '../settings.ts'
 import type { Note } from '../toasts.ts'
 import { roomOf } from '../dayroom.ts'
 import { Gap, Line } from '../ui/Line.tsx'
+import { shut } from '../ui/Card.tsx'
 import { Stack } from '../ui/layers.tsx'
 import { GROUPS, headWords } from '../lanegroups.ts'
 import type { LaneDef } from '../lanes.ts'
@@ -33,7 +34,7 @@ import { Runners } from './Runners.tsx'
 import { Sessions } from './Sessions.tsx'
 import { Stuck } from './Stuck.tsx'
 import { CreditLine } from './Credit.tsx'
-import { calm, GateLine, Usage, UsageLine } from './Usage.tsx'
+import { calm, Usage } from './Usage.tsx'
 import { Waiting } from './Waiting.tsx'
 
 export const WIDE = 110
@@ -115,8 +116,8 @@ export function Board(p: BoardProps) {
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />
       <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} onClear={on.clearError} />
-      {u && calm(u) && cols < WIDE ? [<UsageLine usage={u} width={cols} />, <CreditLine usage={u} credit={d.credit} on={!!d.api_credit} width={cols} />, <GateLine usage={u} width={cols} onGateMode={on.gateMode} />]
-        : <Usage usage={u} width={cols} room={roomOf(d)} credit={{ on: !!d.api_credit, c: d.credit }} {...usage(parts)} />}
+      <Usage usage={u} width={cols} room={roomOf(d)} credit={{ on: !!d.api_credit, c: d.credit }} {...usage(parts)} />
+      {u && calm(u) && shut('usage-calm') ? <CreditLine usage={u} credit={d.credit} on={!!d.api_credit} width={cols} /> : null}
       <Waiting data={d} width={cols} />
       <Sessions data={d} width={cols} wide={cols >= WIDE} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} onPress={on.sessions} />
       {view.toggles.log ? <Log data={d} width={cols} /> : null}

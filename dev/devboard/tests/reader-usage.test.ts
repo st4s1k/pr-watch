@@ -30,6 +30,15 @@ test("usage's line in numbers, with the gate's points and times; 0 points when g
   expect(await usage(nothing, filesOf(nothing))).toBeNull()
 })
 
+test('the pace under the calendar reads "to spare", and "behind" in an older state file', async () => {
+  const pace = async (said: string) => {
+    const io = fakeIo({ now: NOW, runs: usagePy(LINE.replace('49 points ahead', said)) })
+    return (await usage(io, filesOf(io)))?.pace
+  }
+  expect([await pace('2.4 % to spare'), await pace('3 points to spare'), await pace('2.4 % behind'), await pace('3 points behind'), await pace('on pace')])
+    .toEqual(['2.4 % to spare', '3 points to spare', '2.4 % behind', '3 points behind', 'on pace'])
+})
+
 test("the resume line's gap from gate.json (5 when it says none), and a wait of this week that holds", async () => {
   const at = (gate: string, held?: unknown) => fakeIo({ now: NOW, runs: usagePy(),
     files: { [STATE + '/gate.json']: gate, ...(held ? { [STATE + '/gate-held.json']: JSON.stringify(held) } : {}) } })

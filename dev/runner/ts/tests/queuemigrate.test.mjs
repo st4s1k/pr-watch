@@ -124,3 +124,15 @@ test('app, bugs and tests lanes migrate from WORK.md, dev/tests-work.md and thei
   assert.deepEqual(k.onOrigin('tests'), ['test-x-fails-on-v1-0-0.item'])
 })
 
+
+test('a removal file also takes out the item already in the folder, parked as cut, and its file goes to done/', (t) => {
+  const k = queueClone(t, '## Queue (in order)\n\n1. **Old one.** *(S · bug)* a\n2. **Keep one.** *(S · bug)* b\n')
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 2'])
+  const inbox = join(k.tools, 'inbox', 'tools')
+  mkdirSync(inbox, { recursive: true })
+  writeFileSync(join(inbox, 'remove-old.txt'), 'Old one\n')
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 0'])
+  assert.deepEqual(k.folder(), ['keep-one.item'])
+  assert.deepEqual(k.onOrigin(), ['keep-one.item'])
+  assert.deepEqual(readdirSync(join(inbox, 'done')), ['remove-old.txt'])
+})

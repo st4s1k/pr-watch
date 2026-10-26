@@ -4,7 +4,7 @@
 //   node --test runner/ts/tests/buildworld.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { envOf, git, item, queueClone } from './queuekit.mjs'
@@ -51,4 +51,14 @@ console.log(JSON.stringify([before, during]))`)
   const [before, during] = JSON.parse(out)
   assert.equal(before.length, 2)
   assert.deepEqual(during, ['Other one.'])
+})
+
+test("a pass in folder mode applies the lane's inbox: a hand-dropped item comes in, a remove file takes an item out", (it) => {
+  const k = appClone(it)
+  k.node(`q.add('app', 'old-one', ${JSON.stringify(item('Old one.'))}); q.save('add')`)
+  mkdirSync(join(k.tools, 'inbox'), { recursive: true })
+  writeFileSync(join(k.tools, 'inbox', '01-new.item'), item('A new one.'))
+  writeFileSync(join(k.tools, 'inbox', 'remove-old.txt'), 'Old one\n')
+  inWorld(k, 'console.log(JSON.stringify(w.applyInbox()))')
+  assert.deepEqual(k.folder('app'), ['a-new-one.item'])
 })

@@ -10,7 +10,7 @@
 // shows it at once; the next read shows what happens.
 import type { EngineInterface, On } from 'claude-code'
 import type { BoardData, Stop } from './model.ts'
-import { PAUSE_LANES, type PauseLane } from './reader/watchlanes.ts'
+import { PAUSE_LANES, RUNNER_PAUSES, type PauseLane } from './reader/watchlanes.ts'
 import { board, changedByPress, PANE, paths, statusText } from './state.ts'
 
 export const NOW = 'Stop now'
@@ -100,6 +100,12 @@ async function start($: EngineInterface) {
   show($, board.data && { ...board.data, stop: null })
 }
 
+// A runner's own Start (its row in NOW): run-queue.sh start-<lane>; the next read shows it running
+async function startOne($: EngineInterface, lane: string) {
+  const failed = await runQueue($, ['start-' + lane])
+  if (failed) $.ui.toast('Could not start the ' + lane + ' runner: ' + failed)
+}
+
 export function registerSwitches(on: On) {
   // the RUNNERS card's 'pause', each In flight card's 'pause-<lane>' and its runner's line in NOW the same, 'now-pause-<lane>'
   // (a key is drawn once: components/Now.tsx)
@@ -131,6 +137,13 @@ export function registerSwitches(on: On) {
     if (e.requestId === PANE) await cloudMaster($)
     return done
   })
+  for (const lane of RUNNER_PAUSES) {                // 'now-start-<lane>' (a key is drawn once: components/Now.tsx)
+    on('ui.press', { plugin: 'devboard', element: 'now-start-' + lane }, async ($, e, next) => {
+      const done = await next(e)
+      if (e.requestId === PANE) await startOne($, lane)
+      return done
+    })
+  }
   on('ui.press', { plugin: 'devboard', element: 'start' }, async ($, e, next) => {
     const done = await next(e)
     if (e.requestId === PANE) await start($)

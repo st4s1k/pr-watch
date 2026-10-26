@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { pause, pauseAt, resume, RUNNERS, startAll, startTests, status, stopAfter, turnOff } from '../control.ts'
+import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff } from '../control.ts'
 import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
@@ -314,4 +314,12 @@ test('four builds at once: the runners are the feature, bug, tests and tools run
   const again = w.started.length
   startAll(w, '')                                   // every one runs now: none starts again, no fifth
   assert.equal(w.started.length, again)
+})
+
+test('start-bugs starts the bug runner alone, its STOP file gone', () => {
+  const w = controlWorld({ files: { 'STOP-bugs': '', STOP: '' } })
+  startOne(w, 'start-bugs')
+  assert.deepEqual(w.started, [`pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`])
+  assert.deepEqual(marks(w), ['STOP'])              // the others' files stay
+  assert.deepEqual(w.printed, ['the bug runner runs: tmux attach -t pr-watch-bugs'])
 })

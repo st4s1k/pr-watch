@@ -1,5 +1,5 @@
 // The one line under the prompt (it takes no colour): the same words as the pane, a stop or a pause first. Pure, no $.
-import { finished } from './finished.ts'
+import { byYou, byYouWords, finished } from './finished.ts'
 import { roomWait } from './gate.ts'
 import type { BoardData, Stage } from './model.ts'
 import { cut, plainBar, shortTest } from './text.ts'
@@ -11,6 +11,7 @@ export function statusLine(d: BoardData) {
   if (d.stop) return d.stop.ended ? '■ stopped by you at ' + d.stop.ended + ' · press Start to go on'
     : '■ stopping ' + (d.stop.how === 'now' ? 'now' : 'after the current items') + (d.stop.waits ? ' · waits for ' + cut(d.stop.waits, 60) : '')
   if (!r.running && finished(r.stopped)) return '✓ done: the queue is empty'
+  if (!r.running && byYou(r.stopped)) return '■ ' + byYouWords(r.stopped) + ' · press Start to go on'
   if (!r.running) {
     const s = r.stopped || {}
     const failed = (d.failing || [])[0]

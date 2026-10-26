@@ -18,6 +18,7 @@
 #   run-queue.sh park <sha|-> <why> [title]   an item out of the queue, under Waiting for the maintainer; the queue goes on
 #   run-queue.sh unwatch      end the watchdog (start starts it), e.g. before working on a stopped runner by hand
 #   run-queue.sh watch        the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md)
+#   run-queue.sh start-queue | start-bugs | start-testfix | start-tools   that runner alone runs (the board's Start on its row)
 #   run-queue.sh start-tests  the tests job runs (the board's Start on its card)
 #   run-queue.sh stop-tests   end the tests job (start starts it; the watchdog leaves it off); state/tests-job.json
 #   run-queue.sh pause|resume [queue|bugs|testfix|tools]  Pause and Resume: the Claude sessions stop now, go on at Resume

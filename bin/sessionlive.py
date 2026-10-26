@@ -65,7 +65,8 @@ def open_call(block: Dict[str, Any], at: Any) -> Dict[str, Any]:
 
 def read_log(transcript: str) -> tuple:
     """([the runs of the log not ended, oldest first], when its latest message in came, the open foreground call
-    {tool, command, file, at}: the newest tool_use with no result yet that has words (bin/devsession/sessiondoing.py), or None); ([], None, None) when it cannot be
+    {tool, command, file, at}: the newest tool_use with no result yet that has words (bin/devsession/sessiondoing.py), else the newest
+    without, or None when none is open); ([], None, None) when it cannot be
     read. A run ends with its notification, or with TaskStop (by the id its start result gave)."""
     going: Dict[Any, Dict[str, Any]] = {}
     calls: Dict[Any, Dict[str, Any]] = {}              # {tool_use id: its call}, until its tool_result comes
@@ -102,7 +103,8 @@ def read_log(transcript: str) -> tuple:
                         calls[block.get("id")] = open_call(block, entry.get("timestamp"))
     except OSError:
         return [], None, None
-    return list(going.values()), began, next((one for one in reversed(calls.values()) if sessiondoing.words_of(one)), None)
+    opened = list(reversed(calls.values()))
+    return list(going.values()), began, next((one for one in opened if sessiondoing.words_of(one)), next(iter(opened), None))
 
 
 def read(transcript: Optional[str]) -> tuple:
@@ -174,6 +176,8 @@ def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any
     title += [f"{one['what']}{SEP}{span}: {one['command']}" for one, span in zip(going, spans)]
     busy = state_of(row) == "working" or bool(going)
     said, since = (sessiondoing.newest(call, going) if busy else None) or ("", "")
+    if busy and not said and not going and not call:
+        said, since = sessiondoing.THINKING, str(row.get("since") or "")
     return {"text": SEP.join(part for part in parts if part), "title": "\n".join(title), "name": role(name),
             "doing": str((kept or {}).get("doing") or ""), "waits": str((kept or {}).get("waits") or ""),
             "on": str((kept or {}).get("on") or ""), "busy": busy, "now": said, "nowSince": since}

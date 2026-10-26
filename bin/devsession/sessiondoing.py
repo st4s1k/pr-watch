@@ -49,21 +49,24 @@ ROWS = (
     (("Bash",), lambda call: is_test(call.get("command") or ""), "running tests"),
     (("Edit", "Write", "MultiEdit", "NotebookEdit"), None, "editing {name}"),
     (("Read", "Grep", "Glob"), None, "reading the code"),
+    (("Agent", "Task"), lambda call: bool(call.get("what")), "waiting for a helper: {what}"),
 )
+THINKING = "thinking"                                   # busy with no call and no run: the model is writing
 
 
 def words_of(call: Dict[str, Any]) -> str:
-    """The words of a call {tool, command, file, at}, "" when no row holds."""
+    """The words of a call {tool, command, file, what, at}, "" when no row holds."""
     for tools, holds, words in ROWS:
         if call.get("tool") in tools and (holds is None or holds(call)):
-            return words.format(name=os.path.basename(str(call.get("file") or "")) or "a file")
+            return words.format(name=os.path.basename(str(call.get("file") or "")) or "a file",
+                                what=call.get("what") or "a task")
     return ""
 
 
 def newest(call: Optional[Dict[str, Any]], going: List[Dict[str, Any]]) -> Optional[Tuple[str, str]]:
     """(words, since) of the newest of the open call and the runs ([{tool, command, since}], sessionlive.runs()) that have
     words; None when none has."""
-    kinds = ([call] if call else []) + [{"tool": one["tool"], "command": one["command"], "at": one["since"]} for one in going]
+    kinds = ([call] if call else []) + [{"tool": one["tool"], "command": one["command"], "what": one["what"], "at": one["since"]} for one in going]
     spoken = [(at, said, one["at"]) for one in kinds if (said := words_of(one)) and (at := nowhook.stamp(one["at"]))]
     if not spoken:
         return None

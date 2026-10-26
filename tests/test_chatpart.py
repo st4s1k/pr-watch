@@ -54,7 +54,7 @@ class ChatPart(ReadOnly):
     def test_each_state_draws_what_its_kind_says(self):
         page = self.page()
         self.assertEqual(page.js("[...document.querySelectorAll('.gstate')].map(f => f.dataset.state)"),
-                         ["empty", "thread", "working", "a long answer", "waits for usage", "not sent", "busy", "no answer", "ended"])
+                         ["empty", "thread", "working", "working from its log", "working and ticking", "working, no words", "idle after working", "a run", "a long answer", "waits for usage", "not sent", "busy", "no answer", "ended"])
         thread = self.state(page, "thread")
         find = lambda selector: page.js(f"[...{thread}.querySelectorAll({json.dumps(selector)})].map(e => e.textContent.trim().replace(/\\s+/g, ' '))")
         self.assertEqual(find(".cht-n em"), ["Waits for you"], "an ask, the last message, waits for you")
@@ -69,15 +69,21 @@ class ChatPart(ReadOnly):
         self.assertEqual(page.js(f"{thread}.querySelectorAll('.cht-src a').length"), 1, "only a link that is one is a link")
         self.assertEqual(find(".cht-text strong, .cht-text code"), ["stock_retention_partition", "once"])
         self.assertEqual(find(".cht-text blockquote"), ["50 ms per try, 10 tries"], "a quote of yours")
-        working = self.state(page, "working")
-        self.assertEqual(page.js(f"[{working}.querySelectorAll('.cht-typing').length, {working}.querySelector('.cht-wl').textContent]"),
-                         [1, "Reading StockRepository · 12 sStop"])
         self.assertEqual(self.text(page, f".gstate[data-state='waits for usage'] .cht-sys"), ["Waits: week budget · Tue 23:30"])
         self.assertEqual(self.text(page, ".gstate[data-state='not sent'] .cht-sys"), ["Not sent: its session is gone. Start the session and send"])
         self.assertEqual(self.text(page, ".gstate[data-state='busy'] .cht-sys"), ["Claude's servers were busy; not sent. Send again"])
         self.assertEqual(self.text(page, ".gstate[data-state='no answer'] .cht-sys"), ["No answer after 10 minutes."])
         self.assertEqual(page.js("document.querySelectorAll('.gstate[data-state=ended] .cht-in').length"), 0, "an ended chat has no box")
         self.assertEqual(page.errors(), [])
+
+    def test_the_working_line_follows_whether_the_session_is_busy(self):
+        page = self.page()
+        line = lambda name: page.js(f"(() => {{ const w = {self.state(page, name)}.querySelectorAll('.cht-work'); return [w.length, w.length ? w[0].querySelector('.cht-wl').textContent : null]; }})()")  # noqa: E731
+        self.assertEqual(line("working"), [1, "Reading the ticketStop"], "the session's own words win")
+        self.assertEqual(line("working from its log"), [1, "Waiting for a helper: reading the Jira setupStop"])
+        self.assertRegex(line("working and ticking")[1], r"^Thinking · 2 min \d\d sStop$")
+        self.assertEqual(line("working, no words"), [1, "Stop"], "the dots alone")
+        self.assertEqual(line("idle after working"), [0, None], "an old working message does not show")
 
     def test_return_adds_a_line_and_command_return_sends(self):
         page = self.page()

@@ -5,12 +5,13 @@
 // top edge; a right click or a long press opens the menu (chatmenu.js). An ask has the amber edge and, while it is the last message,
 // "Waits for you" before the time. The time is drawn on the bubble's corner; a hidden spacer of its words ends the last
 // line, so the text never runs under it. A message of the same sender less than 5 minutes after the one before (joins)
-// sits closer. A changed line: old struck, new green, Undo where the session gave a token. A working line (typing
-// dots, what it does now, Stop) shows only as the last message. The app's own lines (kind status) are centred, some
+// sits closer. A changed line: old struck, new green, Undo where the session gave a token. The working line (typing
+// dots, what it does now and for how long, Stop) is drawn by the chat at the list's end while the session is busy; a
+// message of kind working only gives its words (workingWords). The app's own lines (kind status) are centred, some
 // with a button (Start the session and send). Any other kind is the use's: a bubble with its label, title and the
 // buttons its spec lists. The look: mockups/chat-compact (extra.css .mk5f, .mk6-*).
 const chatMessage = (() => {
-  const {html, useState} = htmPreact;
+  const {html, useState, useEffect} = htmPreact;
   const FOLD = 12;                                      // lines: an answer past this folds
   const RUN = 5 * 60e3;                                 // ms: messages of one sender closer than this sit together
   const clock = at => new Date(at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hour12: false});
@@ -45,9 +46,23 @@ const chatMessage = (() => {
       ${undone ? html`<span class="cht-done">Undone</span>` : undo ? html`<button class="cht-link" onClick=${() => onUndo(m)}>Undo</button>` : ""}
       <time>${clock(m.at)}</time></div>`;
   };
-  const Working = ({m, live, onStop}) => html`<div class="cht-work">
-    <div class="cht-typing" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div class="cht-wl">${live || m.text}${onStop ? html`<button class="cht-link stop" onClick=${onStop}>Stop</button>` : ""}</div></div>`;
+  const sinceWords = seconds => {                         // "40 s", "2 min 59 s", "1 h 05 min"
+    const s = Math.max(0, Math.floor(seconds)), m = Math.floor(s / 60), h = Math.floor(m / 60);
+    return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : m ? `${m} min ${String(s % 60).padStart(2, "0")} s` : `${s} s`;
+  };
+  // the session's own words (its last working message, when it is the thread's last), else what its log shows it does (live.now, first letter up)
+  const workingWords = (messages, now) => {
+    const own = messages[messages.length - 1];
+    return own && own.kind === "working" && own.text ? own.text : (now || "").replace(/^./, c => c.toUpperCase());
+  };
+  const Working = ({words, since, onStop}) => {          // words: "" for the dots alone; since: when it began, ticking
+    const [, tick] = useState(0);
+    useEffect(() => { if (!since) return; const timer = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(timer); }, [since]);
+    const began = Date.parse(since), time = words && began ? sinceWords((Date.now() - began) / 1000) : "";
+    return html`<div class="cht-work">
+      <div class="cht-typing" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="cht-wl">${words}${time ? ` \u00b7 ${time}` : ""}${onStop ? html`<button class="cht-link stop" onClick=${onStop}>Stop</button>` : ""}</div></div>`;
+  };
   // the use's own kind: its label, title, text and the buttons its spec lists (the time's spacer ends the buttons, else the text)
   const Card = ({m, buttons, words, onCard}) => html`<div class="cht-k">${m.fields.label || m.kind}</div>
     ${m.fields.title ? html`<div class="cht-t">${m.fields.title}</div>` : ""}
@@ -55,14 +70,14 @@ const chatMessage = (() => {
     ${buttons.length ? html`<div class="cht-acts">${buttons.map((label, i) =>
       html`<button class=${"small" + (i ? "" : " primary")} onClick=${() => onCard(m, label)}>${label}</button>`)}<${Spacer} words=${words}/></div>` : ""}`;
 
-  // m: the message; settled: a card whose wait is over (no buttons); last: it is the thread's last; chat: the record (its buttons); live: what the session does now;
+  // m: the message; settled: a card whose wait is over (no buttons); last: it is the thread's last; chat: the record (its buttons);
   // run: it follows the same sender's message closely; onMenuDown(e), onMenu(e, m), onHold(e, m), onRelease(): the bubble's mouse down, right click,
   // finger down and finger up (say and ask)
-  const Message = ({m, last, chat, live, settled, run, onCard, onUndo, onQuote, onStop, onStart, onMenuDown, onMenu, onHold, onRelease}) => {
+  const Message = ({m, last, chat, settled, run, onCard, onUndo, onQuote, onStop, onStart, onMenuDown, onMenu, onHold, onRelease}) => {
     if (m.kind === "status") return html`<div class="cht-sys">${m.text}${m.fields.action ? html` <button class="cht-link"
       onClick=${onStart}>${m.fields.action === "send-again" ? "Send again" : "Start the session and send"}</button>` : ""}</div>`;
     if (m.kind === "changed") return html`<${Changed} m=${m} onUndo=${onUndo}/>`;
-    if (m.kind === "working") return last ? html`<${Working} m=${m} live=${live} onStop=${chat.borrowed ? null : onStop}/>` : null;
+    if (m.kind === "working") return null;
     const says = m.kind === "say" || m.kind === "ask", theirs = says && m.who === "session", waits = m.kind === "ask" && last;
     const buttons = settled ? [] : (chat.buttons || {})[m.kind] || [], sources = (m.fields.sources || []).filter(() => theirs);
     const words = (waits ? "Waits for you " : "") + clock(m.at);
@@ -77,5 +92,5 @@ const chatMessage = (() => {
       <span class="cht-time">${waits ? html`<em>Waits for you</em> ` : ""}<time>${clock(m.at)}</time></span>
       ${theirs ? html`<${Hover} m=${m} onQuote=${onQuote}/>` : ""}</div>`;
   };
-  return {Message, clock, joins};
+  return {Message, Working, workingWords, clock, joins};
 })();

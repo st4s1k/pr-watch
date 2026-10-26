@@ -1,6 +1,7 @@
 """The chat's addresses on the dashboard (the host's routes point; the top gives the acts, bin/chatstart.py):
     GET  /api/chat?id=&since=   the chat's record, its messages after number `since`, what its session does now
-                                ("live") and "noAnswer" (your last message sat 10 min unanswered)
+                                ("live"), whether it is busy and what it does now with since when ("busy", "now",
+                                "nowSince": empty words when none are known), and "noAnswer" (your last message sat 10 min unanswered)
                                 and "seen" (the last message you have read)
     POST /api/chat/open         {"spec", "args"}: the chat of that use, opened (the one open already when there is one)
     POST /api/chat/send         {"id", "text", "texts": [{"name", "text"}], "files": [{"name", "b64"}], "start"}: your
@@ -51,8 +52,10 @@ def table(host, acts):
         if specs.spec_of(chat["spec"]).borrow:               # its session may have come back since the last look
             chat = session.refresh(config, chat, host.clock())
         running = chat["state"] == "started" and chat.get("session")
+        doing = (acts.live(state_dir, chat) if running else None) or {}
         return 200, {"ok": True, "chat": public(chat), "messages": thread.read(state_dir, chat["id"], since),
-                     "live": acts.live(state_dir, chat) if running else None,
+                     "live": doing.get("text"), "busy": bool(doing.get("busy")), "now": doing.get("now") or "",
+                     "nowSince": doing.get("nowSince") or "",
                      "noAnswer": session.unanswered(config["state_dir"], chat, host.clock()),
                      "seen": chat.get("seen", 0)}
 

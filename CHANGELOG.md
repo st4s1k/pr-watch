@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A busy chat shows a working line
+
+- **Fixed** A chat whose session is busy now ends with a working line. It shows moving dots, then what the session
+  does and for how long. For example "Reading the code · 40 s" or "Waiting for a helper: reading the Jira setup ·
+  2 min 59 s". Before, a busy session that sent no line left the thread silent.
+- **Changed** A busy session with no open call and no run now reads "thinking" on My PRs cards too. A background
+  helper reads "waiting for a helper" with its description. The line is gone while the session is idle.
+
 ## v1.261.1 · 2026-10-26
 
 ### A chat message that fails once is tried again

@@ -341,6 +341,33 @@ class TicketSession(Fixture, unittest.TestCase):
         self.assertEqual(self.card(199)["state"], "telling")
         self.assertNotIn("ended", ticketsession.read(self.config)[TIE])
 
+    def own_window(self):
+        """The ticket's session as PR Watch's own fix session runs: in a "pr-watch+" window."""
+        self.found[0] = dict(self.found[0], tmux="pr-watch+dev-api-199", by_pr_watch=True)
+
+    def test_a_session_in_a_pr_watch_plus_window_that_runs_is_never_ended(self):
+        self.run_once(199)
+        self.own_window()
+        shown = self.chosen(199, T0 + timedelta(minutes=1))
+        self.assertEqual((shown["ended"], [one["name"] for one in shown["sessions"]][:1]), (None, ["API-12"]))
+        self.assertNotIn("ended", self.actions())
+        self.assertEqual([one["name"] for one in ticketsession.told(shown)][:1], ["API-12"], "still told")
+
+    def test_a_record_ended_by_mistake_loses_its_end_while_its_session_runs(self):
+        self.run_once(199)
+        ticketsession.change(self.config, TIE, dict(ticketsession.read(self.config)[TIE], ended="2026-10-07T09:01:00Z"))
+        self.own_window()
+        self.assertIsNone(self.chosen(199, T0 + timedelta(minutes=5))["ended"])
+        self.assertNotIn("ended", ticketsession.read(self.config)[TIE])
+
+    def test_a_ready_for_review_card_of_an_ended_session_carries_the_ask(self):
+        self.run_once(199)
+        self.found = self.found[1:]
+        shown = self.chosen(199, T0 + timedelta(minutes=1))
+        card = tellcard.card(self.config, "api", 199, "feature/ABC-121-retry", shown["sessions"], (), 1, shown["ticket"],
+                             shown["ended"], claimed=shown["claimed"])
+        self.assertEqual((card["state"], card["ended"]["name"]), ("ended", "API-12"))
+
     def test_the_tickets_session_keeps_it_on_another_branch(self):
         self.run_once(199)
         self.found[0] = dict(self.found[0], cwd="/work/api-main")

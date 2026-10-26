@@ -64,8 +64,10 @@ def row(one):
 
 
 def by_id(found):
-    """{session id: the row of its newest process} of yours (yours()): a message goes to that process's socket."""
-    return {one["session"]: health.newest(one["session"], found) for one in yours(found)}
+    """{session id: the row of its newest process} of every session that runs, PR Watch's own fix and dev sessions
+    ("pr-watch+" windows) too: a message goes to that process's socket, and a session counts as ended only when
+    none runs it."""
+    return {one["session"]: health.newest(one["session"], found) for one in running(found)}
 
 
 def elsewhere(config, repo_name, branch, found, look=None):
@@ -92,11 +94,16 @@ def switchable(config, repo_name, found, taken, look=None):
     return sorted(here, key=lambda one: (first.get(one["session"], len(first)), -recent(one)))
 
 
+def running(found):
+    """The sessions of the list that run, each with its folder, never a headless build. found: health.sessions(), or
+    None."""
+    return [one for one in found or [] if not one.get("headless") and one.get("session") and one.get("cwd")]
+
+
 def yours(found):
     """The sessions of the list a person runs: never one pr-watch started (its reviews, its messenger, the runner's
     headless builds), each with its folder. found: health.sessions(), or None."""
-    return [one for one in found or [] if not one.get("by_pr_watch") and not one.get("headless") and one.get("session")
-            and one.get("cwd")]
+    return [one for one in running(found) if not one.get("by_pr_watch")]
 
 
 def prompt_text(entry):

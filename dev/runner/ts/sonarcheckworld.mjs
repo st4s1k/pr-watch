@@ -3,7 +3,7 @@
 // sonar-rescan.sh --project <key> --dir <dir> --only <files> under a time limit, the issues through the issues API.
 import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
-import { issuesOf } from './sonar.ts'
+import { issuesOf, scanError } from './sonar.ts'
 import { askIssues, MOST_PAGES, PAGE, SONAR, totalOf } from './sonarworld.mjs'
 import { firstLine } from './world.mjs'
 
@@ -49,7 +49,7 @@ export function sonarCheckWorld(f, folder) {
         { encoding: 'utf8', timeout: SCAN_MINUTES * 60000 })
       if (ran.error?.code === 'ETIMEDOUT' || ran.signal) return { timedOut: true }
       if (ran.status === 0) return {}
-      return { failed: lines(ran.stdout).pop() || lines(ran.stderr).pop() || String(ran.error ?? '') || 'no word' }   // the log's last line
+      return { failed: scanError(ran.stdout ?? '') || scanError(ran.stderr ?? '') || String(ran.error ?? '') || 'no word' }   // the scan's first ERROR line
     },
     issues: allIssues,
     mainIssues: () => allIssues('pr-watch'),

@@ -1514,3 +1514,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   it once more. Live at the runners' restart. Sonar: the six issues listed are old code in queuedir.mjs and commands.mjs
   that the check counts as new because their lines moved; not added by this change. Sonar: skipped, 6 listed are old
   code at moved lines
+- **On a calm week the Usage card is a folded card, "USAGE · 42.4 % · 2.4 % to spare · calendar 44.8 %": one click opens
+  the chart and "Builds may use"; the week under the calendar reads "to spare", not "behind".** *(M · behaviour)*
+  3078317: On a calm week the board now draws Usage as a folded card, like the others: its title line says the week, the
+  pace, the calendar and the gate's choice, as far as they fit. One click opens the full card (the 5-hour window, the
+  week chart, "Builds may use" with its boxes), another folds it; the choice is kept in its own fold ("usage-calm").
+  When the week is not calm the card opens by itself. The one-line week and gate line are gone; the credit row sits
+  under the folded card. Under the calendar the week now says "to spare" on the board, in /progress and in the usage
+  tool; old state files that say "behind" still read. Live at the next board reload; the usage tool's new word is live
+  at the runners' restart. Sonar false positives (not in lines this change touched): typescript:S6544 gate.ts:235,
+  typescript:S8786 reader/usage.ts:91 and :100, typescript:S7739 tests/fixtures.ts:243. Sonar: clean

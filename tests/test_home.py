@@ -73,6 +73,13 @@ class Home(unittest.TestCase):
         self.write(os.path.join(self.new, "config.json"), {})     # once it is moved, the new place wins
         self.assertEqual(self.prwatch(self.app, "paths"), [os.path.join(self.new, "config.json"), self.new])
 
+    def test_a_checkouts_old_state_dir_is_not_read_once_home_has_a_config(self):
+        old = os.path.join(self.home, "tickets", ".pr-watch")
+        self.write(os.path.join(self.checkout, "config.json"), {"state_dir": old})
+        self.assertEqual(self.prwatch(self.checkout, "paths"), [os.path.join(self.checkout, "config.json"), old])
+        self.write(os.path.join(self.new, "config.json"), {})
+        self.assertEqual(self.prwatch(self.checkout, "paths"), [os.path.join(self.new, "config.json"), self.new])
+
     def test_the_loaded_watchers_config_is_the_old_one(self):
         old, label = os.path.join(self.home, "elsewhere"), "test.watcher"
         config = os.path.join(old, "cfg", "config.json")

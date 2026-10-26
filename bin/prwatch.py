@@ -117,7 +117,7 @@ from settings.api import (ASKED, AT_ONCE_MOST, AT_ONCE_QUEUES, AUTO_DEFAULTS, DE
                           LEVEL_NAMES, RULE_KEYS, RULE_SWITCHES, SETUP_HINT, SWITCH_WORDS, anyone_on, auto_off,
                           config_path, hhmm, hours_moved, hours_of, hours_on, pr_settings, read_raw, repo_entry)
 import settings.api as settings_api  # noqa: E402
-import automerge.api as automerge_api, errors.api as errors_api, mainred.api as mainred_api, tickets.api as tickets_api  # noqa: E402,E401
+import automerge.api as automerge_api, errors.api as errors_api, mainred.api as mainred_api, oldstate.api as oldstate_api, tickets.api as tickets_api  # noqa: E402,E401
 import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api as teamcomments_api  # noqa: E402,E401
 import reviews.api as reviews_api, updates.api as updates_api, waits.api as waits_api, planusage.api as planusage_api, checksteps.api as checksteps_api, heldmine  # noqa: E402,E401
 import rebase.api as rebase_api  # noqa: E402
@@ -1547,7 +1547,7 @@ HOST = Host(clock=lambda: clock(), config=lambda: settings_or_defaults(), notify
 load, last_good, settings_or_defaults, config_broken, expand, reread = (functools.partial(found, HOST) for found in (
     settings_api.load, settings_api.last_good, settings_api.settings_or_defaults, settings_api.config_broken,
     settings_api.expand, settings_api.reread))
-FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api, mainred_api, tickets_api,
+FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_api, mainred_api, oldstate_api, tickets_api,
             settings_api, waits_api, updates_api, planusage_api, checksteps_api, heldmine, rebase_api)   # the plugins
 HOST.plug(*FEATURES)
 

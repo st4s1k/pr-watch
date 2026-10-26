@@ -50,7 +50,8 @@ class DockerConfig(unittest.TestCase):
     def test_no_logins_gives_docker_config_without_creds_store_and_the_context_s_endpoint(self):
         self.install({"auths": {}, "credsStore": "desktop", "currentContext": "desktop-linux"},
                      context=("desktop-linux", SOCKET))
-        self.assertEqual(self.pairs(), ["-e", f"DOCKER_CONFIG={self.state}/docker", "-e", f"DOCKER_HOST={SOCKET}"])
+        self.assertEqual(self.pairs(), ["-e", f"DOCKER_CONFIG={self.state}/docker", "-e", f"DOCKER_HOST={SOCKET}",
+                                        "-e", f"{dockerenv.FROM}={self.source}"])
         config = self.written()
         self.assertNotIn("credsStore", config)
         self.assertNotIn("currentContext", config)
@@ -71,9 +72,10 @@ class DockerConfig(unittest.TestCase):
 
     def test_default_context_and_own_docker_host_set_no_docker_host(self):
         self.install({"credsStore": "desktop"})
-        self.assertEqual(self.pairs(), ["-e", f"DOCKER_CONFIG={self.state}/docker"])
+        self.assertEqual(self.pairs(), ["-e", f"DOCKER_CONFIG={self.state}/docker", "-e", f"{dockerenv.FROM}={self.source}"])
         self.install({"currentContext": "desktop-linux"}, context=("desktop-linux", SOCKET))
-        self.assertEqual(self.pairs({"DOCKER_HOST": "tcp://x"}), ["-e", f"DOCKER_CONFIG={self.state}/docker"])
+        self.assertEqual(self.pairs({"DOCKER_HOST": "tcp://x"}),
+                         ["-e", f"DOCKER_CONFIG={self.state}/docker", "-e", f"{dockerenv.FROM}={self.source}"])
 
     def test_own_docker_config_folder_is_the_source(self):
         own = os.path.join(self.tmp, "own")
@@ -82,11 +84,24 @@ class DockerConfig(unittest.TestCase):
         self.assertEqual(self.written()["auths"], {"quay.io": {}})
         self.assertEqual(self.written()["cliPluginsExtraDirs"], [os.path.join(own, "cli-plugins")])
 
+    def test_a_sessions_own_folder_is_never_the_source(self):
+        old = os.path.join(self.tmp, "old-state", "docker")
+        self.install({"auths": {"quay.io": {}}})
+        self.install({"credsStore": "desktop"}, folder=old)
+        environ = {"DOCKER_CONFIG": old, dockerenv.FROM: self.source}
+        self.assertEqual(self.pairs(environ)[:2], ["-e", f"DOCKER_CONFIG={self.state}/docker"])
+        self.assertEqual(self.written()["auths"], {"quay.io": {}})
+        self.assertNotIn("old-state", json.dumps(self.written()))
+
+    def test_the_session_is_told_where_its_folder_came_from(self):
+        self.install({"credsStore": "desktop"})
+        self.assertIn(f"{dockerenv.FROM}={self.source}", self.pairs())
+
     def test_a_config_that_does_not_read_is_taken_as_empty(self):
         os.makedirs(self.source)
         with open(os.path.join(self.source, "config.json"), "w") as out:
             out.write("{not json")
-        self.assertEqual(self.pairs(), ["-e", f"DOCKER_CONFIG={self.state}/docker"])
+        self.assertEqual(self.pairs()[:2], ["-e", f"DOCKER_CONFIG={self.state}/docker"])
         self.assertNotIn("credsStore", self.written())
 
 
@@ -133,7 +148,7 @@ class StandInHelper(unittest.TestCase):
     def test_credHelpers_names_get_a_stand_in_and_osxkeychain_never(self):
         self.config({"credHelpers": {"a.io": "desktop", "b.io": "osxkeychain", "c.io": "ecr-login"}})
         folder = self.folder()
-        self.assertEqual(os.listdir(folder), ["docker-credential-desktop"])
+        self.assertEqual(sorted(os.listdir(folder)), ["docker-credential-desktop", "open"])
 
     def test_without_osxkeychain_get_finds_nothing_and_list_is_empty(self):
         self.config({"credsStore": "desktop"})
@@ -145,9 +160,34 @@ class StandInHelper(unittest.TestCase):
         self.assertEqual(self.run_helper(folder, "store", stdin="{}").returncode, 0)
         self.assertEqual(self.run_helper(folder, "erase", stdin="x").returncode, 0)
 
-    def test_no_docker_folder_or_no_such_helper_gives_no_folder(self):
-        self.assertEqual(self.folder(), "")
+    def test_no_such_helper_gives_only_open(self):
         self.config({"credsStore": "ecr-login"})
+        self.assertEqual(os.listdir(self.folder()), ["open"])
+
+    def fake_open(self):
+        """A stand-in for /usr/bin/open that prints the Docker marks of its environment and its arguments. Never the
+        real open: it would show a window."""
+        path = os.path.join(self.real, "fake-open")
+        with open(path, "w") as out:
+            out.write('#!/bin/sh\necho "config:${DOCKER_CONFIG-unset} from:${PR_WATCH_DOCKER_FROM-unset} args:$*"\n')
+        os.chmod(path, 0o755)
+        return path
+
+    def run_open(self, folder, environ, *args):
+        import subprocess
+        env = {"PATH": "/usr/bin:/bin", "HOME": self.home, dockerenv.OPEN_FROM: self.fake_open(), **environ}
+        return subprocess.run([os.path.join(folder, "open"), *args], env=env, capture_output=True, text=True).stdout.strip()
+
+    def test_open_runs_without_the_sessions_docker_config(self):
+        self.config({"auths": {}})
+        folder = self.folder()
+        session = {"DOCKER_CONFIG": "/old/docker", dockerenv.FROM: "/x/own"}
+        self.assertEqual(self.run_open(folder, session, "-a", "Docker"), "config:/x/own from:unset args:-a Docker")
+        session[dockerenv.FROM] = os.path.join(self.home, ".docker")
+        self.assertEqual(self.run_open(folder, session, "-a", "Docker"), "config:unset from:unset args:-a Docker")
+        self.assertEqual(self.run_open(folder, {}, "x"), "config:unset from:unset args:x")
+
+    def test_no_docker_folder_gives_no_folder(self):
         self.assertEqual(self.folder(), "")
         self.assertFalse(os.path.exists(self.state))
 
@@ -166,6 +206,19 @@ class StandInHelper(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GivenBack(unittest.TestCase):
+    """What a session spawns (sessionenv.outside) gets your Docker config back, not the session's own."""
+
+    def test_outside_gives_back_your_docker_config(self):
+        from core import sessionenv
+        home = os.path.join(os.path.expanduser("~"), ".docker")
+        given = sessionenv.outside({"DOCKER_CONFIG": "/old/docker", dockerenv.FROM: home, "TMUX": "x", "A": "1"})
+        self.assertEqual(given, {"A": "1"})
+        given = sessionenv.outside({"DOCKER_CONFIG": "/old/docker", dockerenv.FROM: "/x", "A": "1"})
+        self.assertEqual(given, {"DOCKER_CONFIG": "/x", "A": "1"})
+        self.assertEqual(sessionenv.outside({"DOCKER_CONFIG": "/mine", "A": "1"}), {"DOCKER_CONFIG": "/mine", "A": "1"})
 
 
 class DockerOnThePath(unittest.TestCase):

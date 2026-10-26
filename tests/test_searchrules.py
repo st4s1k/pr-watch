@@ -45,6 +45,9 @@ class EverySession(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.mkdtemp()
         self.addCleanup(__import__("shutil").rmtree, self.state, True)
+        home = mock.patch.dict(os.environ, {"HOME": self.state})     # a launch makes its project folder under ~/.claude
+        home.start()
+        self.addCleanup(home.stop)
         self.tickets = os.path.join(self.state, "tickets")
         os.makedirs(self.tickets)
 
@@ -93,10 +96,10 @@ class EverySession(unittest.TestCase):
         """Outside its folders don't-ask mode refuses even a read-only Bash command (DECISIONS "A background
         session's allowed list stays tight"): the start's grep of the review records runs there."""
         args, _ = self.full_review()
-        self.assertEqual(args[args.index("--add-dir") + 1], self.tickets)
-        gone = {"state_dir": self.state, "tickets_dir": os.path.join(self.state, "none")}
-        with mock.patch.dict(os.environ, {"HOME": self.state}):          # no skills folder either
-            self.assertNotIn("--add-dir", reviewtools.launch_flags(gone), "a folder not there is not given")
+        folders = [args[at + 1] for at, arg in enumerate(args) if arg == "--add-dir"]
+        self.assertIn(self.tickets, folders)
+        gone = {"state_dir": os.path.join(self.state, "none"), "tickets_dir": os.path.join(self.state, "none")}
+        self.assertNotIn("--add-dir", reviewtools.launch_flags(gone), "a folder not there is not given (no skills folder either)")
 
 
 class Prompts(unittest.TestCase):

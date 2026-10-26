@@ -12,6 +12,8 @@
 //                                         says "not back" and changes nothing
 //   ... --settle ID…                      after a triage that ended READY: those with an outcome acknowledged in PR Watch
 //                                         (as --ack), those without given back (as --untake); prints the batch in words
+//   ... --lines ID…                       after the settle: the dev chat's line for each of those with an outcome and not
+//                                         told yet (Error: <source>: <what>. Queued: ...), marked told; one line each
 //   ... --ack ID…                         acknowledged in PR Watch's own Errors; prints how many, 0 while it has no command
 //   ... --untake [ID…]                    given back: they come again in the next batch; no ID: every one taken and not
 //                                         settled (a loop stopped mid-batch)
@@ -29,7 +31,7 @@
 import { iso, isoSeconds, secondsBetween } from '../../devboard/hooks/reader/clock.ts'
 import type { Requeue } from '../../devboard/hooks/reader/requeued.ts'
 import { holds, opened, opening, updatesOf, versionOf } from './cameback.ts'
-import { clear, clearShown, decide, gone, giveBack, KINDS, listing, newest, pending, remember, type Entry, type Rec }
+import { clear, clearShown, decide, devLine, gone, giveBack, KINDS, listing, newest, pending, remember, type Entry, type Rec }
   from './errorstore.ts'
 import { pyJson, pyRepr, pyStr, words } from './pyform.ts'
 import { blockOf, cut, title } from './queuefile.ts'
@@ -57,6 +59,7 @@ export type ErrorWatchWorld = {
   queueAdd(name: string, item: string): { code: number; said: string }   // queue-add --force: what it said
   log(): string[]                                   // queue.log's lines
   requeued: Requeue[]                               // the bug runner's removals and what came with them
+  runnerErrors(): Rec[] | null                      // the runners' own red errors now (runnererrors.ts); null when the board cannot be read
   print(line: string): void
   fail(line: string): void                          // on stderr: the run fails (exit 1)
 }
@@ -74,7 +77,9 @@ export function records(w: ErrorWatchWorld): Rec[] | null {
   return Array.isArray(found) ? found.filter((r) => r && typeof r === 'object' && !Array.isArray(r)) : null
 }
 
-const failing = (r: Rec) => (r.failingSince || r.firstSeen) ?? null   // Python's: failingSince or firstSeen
+// Python's: failingSince or firstSeen. A runner's own error is the same one while its key is (its time is only HH:MM:
+// a stop that lasts into the next day is no new failure)
+const failing = (r: Rec) => (r.lane === 'tools' ? r.firstSeen : r.failingSince || r.firstSeen) ?? null
 
 export function isOpen(r: Rec) {
   const since = String(failing(r) || '')
@@ -94,17 +99,28 @@ export function green(h: unknown, now: Date) {
 }
 
 const SHOWN = ['id', 'severity', 'source', 'message', 'detail', 'fixHint', 'link', 'firstSeen', 'failingSince', 'count']
-const shown = (r: Rec): Rec => Object.fromEntries(SHOWN.map((k) => [k, r[k] === undefined || r[k] === null ? null : cut(pyStr(r[k]), 600)]))
+const shown = (r: Rec): Rec => ({
+  ...Object.fromEntries(SHOWN.map((k) => [k, r[k] === undefined || r[k] === null ? null : cut(pyStr(r[k]), 600)])),
+  ...(r.lane ? { lane: r.lane } : {}),              // a runner's own error says its lane
+})
 
 export function take(w: ErrorWatchWorld): Rec[] {
   const state = w.told()
-  let found = records(w)
+  const app = records(w)
   const kept = w.store()
-  if (found !== null && gone(kept, new Set(found.filter(isOpen).map((r) => r.id)), w.now)) w.saveStore(kept)   // given
-  found = (found ?? []).filter((r) => r.id)                     // back, then closed in PR Watch meanwhile: settled
+  const board = w.runnerErrors()
+  const found = [...(app ?? []), ...(board ?? [])].filter((r) => r.id)
+  if (app !== null && board !== null && gone(kept, new Set(found.filter(isOpen).map((r) => r.id)), w.now)) w.saveStore(kept)   // given
+                                                    // back, then closed meanwhile (in PR Watch, or off the board): settled
   if (state === null) {                             // the first run: what is there is known, nothing is said
     w.saveTold({ told: Object.fromEntries(found.map((r) => [r.id, failing(r)])), sent: null })
     return []
+  }
+  if (board !== null) {                             // a runner error off the board is forgotten: it is news if it comes again
+    const open = new Set(board.map((r) => r.id))
+    const old = Object.keys(state.told).filter((i) => i.startsWith('runner-') && !open.has(i))
+    for (const i of old) delete state.told[i]
+    if (old.length) w.saveTold(state)
   }
   if (!green(w.health(), w.now)) return []
   const fresh = found.filter((r) => isOpen(r) && (state.told[r.id as string] ?? null) !== failing(r))
@@ -176,7 +192,8 @@ export function settle(w: ErrorWatchWorld, ids: string[]) {
   const decided = new Map(ids.map((i) => [i, (newest(kept, i)?.outcome ?? null) as Rec | null]))
   const done = ids.filter((i) => decided.get(i))
   const left = ids.filter((i) => !decided.get(i))
-  if (done.length) ack(w, done)
+  const app = done.filter((i) => !i.startsWith('runner-'))   // a runner's own error is not in PR Watch
+  if (app.length) ack(w, app)
   if (left.length) untake(w, left)
   const counts = new Map<string, number>()
   for (const i of done) {
@@ -188,6 +205,20 @@ export function settle(w: ErrorWatchWorld, ids: string[]) {
   return said.join(', ') || 'nothing to settle'
 }
 
+// The dev chat's lines for those records the triage decided, each once (marked told, saved)
+export function lines(w: ErrorWatchWorld, ids: string[]) {
+  const kept = w.store()
+  const out: string[] = []
+  for (const i of ids) {
+    const e = newest(kept, i)
+    if (!e?.outcome || e.toldDev) continue
+    out.push(devLine(e))
+    e.toldDev = isoSeconds(w.now)
+  }
+  if (out.length) w.saveStore(kept)
+  return out
+}
+
 // One call, as its command line says it
 export function errorwatch(w: ErrorWatchWorld, argv: string[]) {
   const [cmd = '', ...args] = argv
@@ -195,6 +226,7 @@ export function errorwatch(w: ErrorWatchWorld, argv: string[]) {
   else if (cmd === '--outcome' && args.length >= 3) outcome(w, args[0]!, args[1]!, args.slice(2).join(' '))
   else if (cmd === '--back' && args.length >= 5) back(w, args[0]!, args[1]!, args[2]!, args[3]!, args.slice(4).join(' '))
   else if (cmd === '--settle') w.print(settle(w, args))
+  else if (cmd === '--lines') for (const l of lines(w, args)) w.print(l)
   else if (cmd === '--ack') w.print(String(args.length ? ack(w, args) : 0))
   else if (cmd === '--untake') untake(w, args)
   else if (cmd === '--list') w.print(pyJson(listing(w.store(), w.log(), w.requeued)))

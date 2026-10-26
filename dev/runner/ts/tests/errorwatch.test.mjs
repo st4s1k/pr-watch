@@ -43,7 +43,7 @@ function kit(it) {
   mkdirSync(prw)
   writeFileSync(join(home, 'Library', 'Application Support', 'PR Watch', 'config.json'), JSON.stringify({ state_dir: prw }))
   const k = { dir, actions: join(prw, 'actions.log'), inbox: join(dir, 'inbox-bugs'), records: [], log: [], calls: [], queued: [],
-    added: { code: 0, said: QUEUED }, requeued: [] }
+    added: { code: 0, said: QUEUED }, requeued: [], runner: [] }
   writeFileSync(k.actions, UPDATES)
   k.world = (minutes = 0, out = []) => errorWatchWorld({ state: join(dir, 'state'), log: join(dir, 'queue.log'), home }, {
     now: new Date(NOW.getTime() + minutes * 60000),
@@ -56,6 +56,7 @@ function kit(it) {
     queueAdd: (name, item) => (k.queued.push([name, readFileSync(item, 'utf8')]), k.added),
     log: () => k.log,
     requeued: k.requeued,
+    runnerErrors: () => k.runner,                   // the runners' own red errors (runnererrors.ts)
     print: (line) => out.push(line),
     fail: (line) => out.push('FAILED ' + line),
   })
@@ -406,3 +407,77 @@ test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and mig
   assert.deepEqual(req, [{ start: 'Old bug title', titles: ['A bug in the folder'] }])
 })
 
+
+const RUNNER = (id = 'runner-aaaaaaaaaaaa', more = {}) => ({ id, severity: 'error', source: 'Tests runner', message: 'inbox not applied: x',
+  detail: null, link: null, failingSince: '2026-10-06T20:00:00', firstSeen: 'k', count: 1, lane: 'tools', ...more })
+
+test('a runner error is taken once, not again on a second read', (it) => {
+  const k = kit(it)
+  k.take(-30)                                       // the first run notes nothing
+  k.runner = [RUNNER()]
+  assert.deepEqual(k.take(), ['runner-aaaaaaaaaaaa'])
+  assert.deepEqual(k.take(11), [])                  // read again 11 min later: told already
+  const [e] = k.store()
+  assert.deepEqual([e.id, e.source, e.lane, e.failingSince], ['runner-aaaaaaaaaaaa', 'Tests runner', 'tools', '2026-10-06T20:00:00'])
+  k.runner = []
+  assert.deepEqual(k.take(22), [])
+})
+
+test('a runner error given back and gone from the board is settled as gone, not left open', (it) => {
+  const k = kit(it)
+  k.take(-30)
+  k.runner = [RUNNER()]
+  k.take()
+  untake(k.world(), ['runner-aaaaaaaaaaaa'])
+  k.runner = []
+  take(k.world(11))
+  assert.equal(k.store()[0].outcome.kind, 'gone')
+})
+
+test('settle acknowledges no runner- id in PR Watch', (it) => {
+  const k = kit(it)
+  k.take(-30)
+  k.records = [record('r1')]
+  k.runner = [RUNNER()]
+  assert.deepEqual(k.take(), ['r1', 'runner-aaaaaaaaaaaa'])
+  k.cli('--outcome', 'r1', 'network', 'x')
+  k.cli('--outcome', 'runner-aaaaaaaaaaaa', 'bug', 'A title.')
+  k.calls.length = 0
+  assert.equal(k.cli('--settle', 'r1', 'runner-aaaaaaaaaaaa'), '1 network, 1 bug queued')
+  assert.deepEqual(k.calls.filter((c) => c[0] === 'errors-ack'), [['errors-ack', 'r1']])
+  k.calls.length = 0
+  k.cli('--settle', 'runner-aaaaaaaaaaaa')
+  assert.deepEqual(k.calls, [])                     // only runner ids: PR Watch is not asked
+})
+
+test('--lines prints a record\'s dev line once', (it) => {
+  const k = kit(it)
+  k.take(-30)
+  k.runner = [RUNNER()]
+  k.take()
+  assert.equal(k.cli('--lines', 'runner-aaaaaaaaaaaa'), '')          // no outcome yet: no line
+  k.cli('--outcome', 'runner-aaaaaaaaaaaa', 'bug', 'The inbox applies a tree.')
+  assert.equal(k.cli('--lines', 'runner-aaaaaaaaaaaa'), 'Error: Tests runner: inbox not applied: x. Queued: tools bug "The inbox applies a tree.".')
+  assert.equal(k.cli('--lines', 'runner-aaaaaaaaaaaa'), '')          // told: not again
+  assert.equal(k.store()[0].toldDev.length > 0, true)
+})
+
+test('a board that cannot be read closes nothing; a stop lasting into the next day is not taken again; one gone and back is news', (it) => {
+  const k = kit(it)
+  k.take(-30)
+  k.runner = [RUNNER()]
+  k.take()
+  untake(k.world(), ['runner-aaaaaaaaaaaa'])
+  k.runner = null                                   // the board's read failed
+  take(k.world(11))
+  assert.equal(k.store()[0].outcome, null)
+  k.runner = [RUNNER('runner-aaaaaaaaaaaa', { failingSince: '2026-10-07T09:15:00' })]   // the same stop, a day later
+  assert.deepEqual(k.take(22), ['runner-aaaaaaaaaaaa'])   // it was given back: it comes again, once
+  assert.deepEqual(k.take(33), [])
+  k.runner = [RUNNER('runner-aaaaaaaaaaaa', { failingSince: '2026-10-08T09:15:00' })]
+  assert.deepEqual(k.take(44), [])                  // the same key, a day later: no new failure
+  k.runner = []
+  k.take(55)
+  k.runner = [RUNNER()]                             // gone, then back
+  assert.deepEqual(k.take(66), ['runner-aaaaaaaaaaaa'])
+})

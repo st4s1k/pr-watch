@@ -460,7 +460,9 @@ The state files it writes are described once, in `devboard/hooks/statefiles.ts`:
 the same types.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
 The errors loop (tmux `pr-watch-errors`, started by `start`, `stop-errors` ends it; the maintainer, 2026-10-06: "why
-isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records: every 2 min, unless
+isn't it auto handled by the main job ... orchestrator") handles PR Watch's new error records and the runners' own red errors (a stop, an inbox file not applied, a Stuck row:
+`runner/ts/runnererrors.ts`, read from the board's `progress.mjs --json --peek`; their bug goes to the tools lane,
+`queue-add --lane tools`): every 2 min, unless
 paused or the health check is red, `run-queue.sh errorwatch --take` (`runner/ts/errorwatch.ts`; through `pr-watch-ctl.sh errors --json`: new or
 failing again, open, at most a batch per 10 min). A batch gets one short `triage` session (`runner/ts/session.ts`,
 so Pause, a network drop and the cost line work as for the others): a PR Watch defect becomes an S · bug item
@@ -473,7 +475,7 @@ PR Watch's actions.log says was installed then), opens the item with "Came back 
 <sha>", queues it and records kind back; an error from before the fix stays "already" or "known". /progress says
 them in one line under Running now, "Errors  1 came back this week, after v1.156.3: <title>".
 After READY the records are acknowledged in PR Watch (`errorwatch --settle`, through `errors-ack`; one with no
-outcome comes again); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
+outcome comes again) and the dev chat hears one line for each (`errorwatch --lines`, `tellSession`); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
 board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,
 shipping, fixed in vX.Y.Z, parked or dropped, from the bug runner's lines). A bug dropped and queued again under a new
 title in the same change (its removal and its item in inbox/bugs/done: the same name, or written in the same moment)

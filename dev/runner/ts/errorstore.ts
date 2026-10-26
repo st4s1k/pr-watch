@@ -8,10 +8,13 @@
 // Each entry: the record as taken (id, severity, source, message, detail, link, failingSince, and the PR Watch version
 // it happened on: cameback.ts), when (taken), when it was given back (untaken: the triage did not finish), and what the
 // triage decided (outcome: {kind, text, title, at}, for "back" also the fix that did not hold: {fix, fixedIn, commit};
-// null until then). A record that fails again is a new entry. Pure: the entries come in and are changed in place.
+// null until then), its lane (a runner's own error: tools) and when the dev chat was told
+// (toldDev). A record that fails again is a new entry. Pure: the entries come in and are changed in place.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { follow, status } from '../../devboard/hooks/reader/errors.ts'
 import type { Requeue } from '../../devboard/hooks/reader/requeued.ts'
+import { words } from './pyform.ts'
+import { cut } from './queuefile.ts'
 
 export type Entry = Record<string, unknown>
 export type Rec = Record<string, unknown>
@@ -38,9 +41,22 @@ export function remember(entries: Entry[], records: Rec[], now: Date) {
       e = { id: r.id }
       entries.push(e)
     }
-    for (const k of ['severity', 'source', 'message', 'detail', 'link', 'version']) e[k] = r[k] ?? null
-    Object.assign(e, { failingSince: since(r), taken: at(now), untaken: null, outcome: null })
+    for (const k of ['severity', 'source', 'message', 'detail', 'link', 'version', 'lane']) e[k] = r[k] ?? null
+    Object.assign(e, { failingSince: since(r), taken: at(now), untaken: null, outcome: null, toldDev: null })
   }
+}
+
+// The one line the dev chat hears about a record once the triage decided it: what failed, what became of it
+export function devLine(e: Entry) {
+  const o = (e.outcome ?? {}) as Record<string, unknown>
+  const title = cut(words(String(o.title ?? o.text ?? '')), 60)
+  const done = {
+    bug: `Queued: ${e.lane === 'tools' ? 'tools bug' : 'bug'} "${title}".`,
+    already: `Already queued: "${title}".`,
+    back: `Came back: "${title}".`,
+    network: 'Network drop, nothing queued.',
+  }[String(o.kind)] ?? `Not queued: ${cut(words(String(o.text ?? o.kind ?? '')), 100)}.`
+  return `Error: ${e.source}: ${cut(words(String(e.message ?? '')), 100)}. ${done}`
 }
 
 export const newest = (entries: Entry[], i: string) => entries.findLast((e) => e.id === i)

@@ -1524,3 +1524,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   tool; old state files that say "behind" still read. Live at the next board reload; the usage tool's new word is live
   at the runners' restart. Sonar false positives (not in lines this change touched): typescript:S6544 gate.ts:235,
   typescript:S8786 reader/usage.ts:91 and :100, typescript:S7739 tests/fixtures.ts:243. Sonar: clean
+- **Park and Unpark on a Bugs or Tests row work.** *(S · bug)* 6b36c0a: The board's Park now tells run-queue.sh park the
+  row's queue folder (app, bugs, tests), so a bug or a tests row is found and parked instead of "no queue item matches".
+  Unpark of a bugs item now goes back to dev/queue/bugs/, as a tests item already went to tests. The board reloads by
+  itself; the runners pick up the change at their restart. Sonar false positive: javascript:S2189
+  dev/runner/ts/commands.mjs:54, an old loop this change does not touch (the runner's own endless loop). Sonar: clean

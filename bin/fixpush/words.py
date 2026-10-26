@@ -19,6 +19,8 @@ OFFER = (YES + " Everything on this PR is settled, and the review read your loca
          + " Any PR comment follows your own rules. What they fix:\n{fixes}\npr-watch checks the push. It counts as "
          "reviewed when its change over the head reviewed is the change the review read. Any other change is reviewed "
          "again.")
+NOTHING_TO_PUSH = ("Nothing to push: apply the new description on GitHub yourself and post your replies with "
+                   "{command}.")                       # a fix with no file of the repo in it (bin/fixpush/nopush.py)
 REPLIES = ("pr-watch saw your push {sha}: it is the change the review read, and it fixes {ids}. Now post the replies "
            "you drafted to {labels}, with one command: {command}. Each one goes up once, in your user's name. Then "
            + SETTLE + ".")
@@ -38,6 +40,11 @@ def few(text):
 def offer(fixes):
     """The words to your session once everything is settled. fixes: [(id, its words)]."""
     return OFFER.format(fixes="\n".join(f"- {one}: {few(words)}" for one, words in fixes))
+
+
+def nothing_to_push(command):
+    """The words to your session when its fix changes no file of the repo: apply it yourself, post the replies."""
+    return NOTHING_TO_PUSH.format(command=command)
 
 
 def replies(sha, ids, labels, command):

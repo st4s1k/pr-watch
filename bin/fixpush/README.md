@@ -32,6 +32,7 @@ and keeps the fixes staged, each PR's own kept for when it is on again.
 | `enabled`, `ENABLE_OFF` | Push in My PRs' flow, Enable Auto-push (on unless turned off), and why a PR's switch does not turn while it is off |
 | `on`, `put` | the PR's Auto-push (on unless turned off), and its switch set with a settings.log line |
 | `offered` | your session is told the push of one work read once (two turns at once tell it once) |
+| `nothing_to_push` | what a fix that changes no file of the repo is told: nothing to push, apply it yourself (`nopush.py`) |
 | `offer`, `replies`, `READY` | the words to your session (push, the switch as your yes; post the replies), the card's line while it pushes |
 | `ONE_COMMIT`, `THREADS` | how a fix is pushed (into the PR's one commit), and what your session does with the threads after the push: every message about a push or a teammate's comment says them (`bin/myprs/findingwords.py`, `bin/devtell.py`) |
 | `pushed`, `held`, `shown` | the card's line: the push seen at the PR's head, or why your session was not told |
@@ -49,3 +50,4 @@ written only for a push your session was told to make. A PR's entry goes when it
 | `api.py` | the names others may use, the switch, the card's line |
 | `record.py` | fixpush.json: the switch, the offer, the push seen and why your session was not told |
 | `words.py` | what it says: the offer, the replies, the card's lines |
+| `nopush.py` | a fix sent as a diff of files outside the repo (a description, a reply): done at once, the session told there is nothing to push |

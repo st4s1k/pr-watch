@@ -26,6 +26,7 @@ import prwatch  # noqa: E402
 import pushready  # noqa: E402
 import selfreview  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from fixpush import nopush  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -81,6 +82,9 @@ def ready(config, repo_name, number, record, now):
     (no look at the checkout, no git at each prompt)."""
     if told_already(config, repo_name, number, record):
         return pushable(config, repo_name, number, record)
+    if localreview.current(record) and nopush.settle(config, repo_name, number, record, now,
+                                                     active(config, repo_name, number)):
+        return []                                         # a fix with no file of the repo: nothing to push
     return checked(config, repo_name, number, record, now)
 
 
@@ -131,10 +135,15 @@ def hint(config, repo_name, number, record, ids):
 
 def offer(config, repo_name, number, now):
     """The threads' turn: once every finding of the PR is settled, your session is told to push them, once per work
-    the review read (its patch id). True when it was told now; never raises (the turn goes on)."""
+    the review read (its patch id); a fix that changes no file of the repo is done instead and needs no push
+    (bin/fixpush/nopush.py). True when it was told now; never raises (the turn goes on)."""
     try:
         record = selfreview.read(config, repo_name, number) or {}
-        if not localreview.current(record) or told_already(config, repo_name, number, record):
+        if not localreview.current(record):
+            return False
+        if nopush.settle(config, repo_name, number, record, now, active(config, repo_name, number)):
+            return True                                   # a fix with no file of the repo: nothing to push
+        if told_already(config, repo_name, number, record):
             return False
         ids = checked(config, repo_name, number, record, now)
         if not ids or not fixpush.offered(config["state_dir"], repo_name, number, record["local"]["patch"]):

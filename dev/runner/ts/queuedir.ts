@@ -52,9 +52,9 @@ export const parkedText = (text: string, why: string, now: Date) =>
 export const unparkedText = (text: string) => text.replace(PARKED, '')
 
 // A why that says the item shipped, is done, its test passes on main, it lives on in another one (a merge, a fold, a
-// remove+add in one commit, the move-outs re-planned) or it was brought back: the file leaves the queue outright, git
+// remove+add in one commit, the move-outs re-planned) or it was brought back ("fixed" counts only as the first word: "not fixed" and "never shipped" stay cut): the file leaves the queue outright, git
 // on `queue` keeps its text
-const REPLACED = /queued in the same commit|merged in the|merged into|folded into|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|\bfixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\()\bshipped\b|^in [0-9a-f]{7,40}\b/i
+const REPLACED = /queued in the same commit|merged in the|merged into|folded into|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b/i
 
 export const isReplaced = (why: string) => REPLACED.test(why)
 

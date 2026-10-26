@@ -1745,6 +1745,8 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-22) no sentence and no named parts: the step bar and one fold (the entry "A My PRs card says Not ready ·
   N left before merge"). The Open part, the whose-move sentence and the Waits, Branch, Sessions and Merge parts are
   gone.
+  Then (2026-10-26) a My PRs card's title gets its own line, two at most, then "…"; the state sentence sits on the
+  next line at the same left edge on every card (see "A PR's number sits in a column", Then 2026-10-26).
 - **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it
@@ -3835,6 +3837,11 @@ shipped is in `CHANGELOG.md`.
   grew 243 bytes, then 454 more: `dashboard_bytes` raised by that much.
   Then (2026-10-24): others' PRs have no number column: "#97" sits in the grey line under the title (see "Others' PRs
   are two-line rows like GitHub's"). My PRs' cards keep the column.
+  Then (2026-10-26) My PRs cards (PR and ticket) drop the state and time columns beside the title: the title has its
+  own line, two at most, then "…"; the state under it at the same left edge; then the meta line; "#162 ↗" sits at the
+  right end of the title line, over the time. The card is about 40 px taller. The 62 px number column goes; numbers
+  now line up at the right edge. Why: the maintainer, 2026-10-26, asked "How much room should a card's title get?":
+  "3: title on its own line" (mockups/card-type-roles/title-room.png, row 3).
 
 - **A session PR Watch starts in tmux gets its own Docker config, `<state_dir>/docker`, never Docker Desktop's helper**:
   yours without `credsStore` and `currentContext`, `DOCKER_HOST` from your current context (unless you set it), your

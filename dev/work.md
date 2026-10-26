@@ -1549,3 +1549,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   beside start-tools: each starts that runner alone, and a stopped runner's row has a Start for it. Live at the runners'
   restart; the board (1.76.0) reloads by itself. Sonar false positive: javascript:S2189 runner/ts/commands.mjs:54, the
   health loop is meant to run for ever (not my line). Sonar: 1 fixed
+- **A feature ships only fully covered by its own tests.** *(M · behaviour)* 70da8e1: A feature build (the feature
+  runner) now ships only when its own tests cover it. Its build prompt asks for one test per "What you'll see" and
+  "Expected" line, written first, whatever .test-later says. At the ship, a commit that changes code in bin/ or
+  dashboard/ must change or add a test file, run each changed Python line in those tests (Python's trace, a recorder in
+  each test process), and have each changed dashboard/ui component named by a changed test; if not, the same fix session
+  as a failing test starts (Opus once, then park), told the lines. Bug and tools builds are unchecked. Live at the
+  runners' restart. WORK.md's Rules for building (root file, outside dev/) still says tests may wait; it waits for a
+  hand edit. Sonar false positive: S8786 dev/runner/ts/buildloop.ts:95 and :110, S6544 :132 and :249, old code that only
+  moved down by my added lines. Sonar: skipped, the 4 shown are old lines moved down

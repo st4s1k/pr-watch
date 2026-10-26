@@ -1583,3 +1583,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   part. Live at the runners' restart. Sonar: the 9 issues listed are in lines this change did not add (the
   prompt.replace regexes, the await in conditions, names.ts slugOf, buildworld/toolsworld `then` and PATH), left as they
   were. Sonar: skipped, only old lines named
+- **The tests job's SonarQube scan stops half way, and queue.log hides why: it keeps a stack line, not the error.** *(M
+  · bug)* 39b3d2c: A failed scan now keeps the scanner's first ERROR line in queue.log (and on the Tests card's log
+  line), never a stack or WARN line; the script prints that line first, then the last 5 lines. The scan's copy gets the
+  devboard's plugin types, so the tsconfig parse warning is gone, and the JavaScript/TypeScript part is set to 4 GB.
+  Still open: the scan by hand still dies in that part on this Mac (the scanner image is amd64 only, emulated); that fix
+  stays queued as a new item. Live at the runners' restart. Sonar: clean

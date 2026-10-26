@@ -434,6 +434,38 @@ class MyTickets(unittest.TestCase):
                            "the title shows")
         self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
+    HOLD = ("const real = window.fetch; window.release = () => {}; window.fetch = (url, ...rest) => /api\\/tickets(\\/read)?(\\?|$)/.test(String(url))"
+            " ? new Promise(go => { window.release = () => go(real(url, ...rest)); }) : real(url, ...rest);")
+    ONE = ("[document.querySelectorAll('.ticketsbox').length, document.querySelector('.ticketsbox').children.length,"
+           " document.querySelectorAll('.band.tickets').length, document.querySelectorAll('.ticketsbox .empty').length,"
+           " [...document.querySelectorAll('.band.tickets .tgroup')].map(g => g.textContent).filter((t, i, all) => all.indexOf(t) !== i).length]")
+
+    def test_a_slow_read_leaves_no_reading_line_beside_the_card(self):
+        page = browser.Browser(self.box)
+        self.addCleanup(page.close)
+        page.open(self.url + "#my-tickets", before=self.HOLD)
+        page.wait("!!document.querySelector('.ticketsbox .empty')")
+        page.js("window.release()")
+        page.wait(READY)
+        self.assertEqual(page.js(self.ONE), [1, 1, 1, 0, 0], "one box, one card, no Reading line")
+        for _ in range(5):                                 # the poll, a switch to My PRs and back
+            page.click('[data-tab="all"]')
+            page.click('[data-tab=":tickets"]')
+            page.wait(READY)
+        self.assertEqual(page.js(self.ONE), [1, 1, 1, 0, 0])
+        self.assertEqual(page.errors(), [])
+
+    def test_a_draw_that_threw_leaves_no_half_card_beside_the_next(self):
+        page = self.page(self.url + "#my-tickets")
+        page.js("window.boom = true; const was = myTickets.draw; myTickets.draw = (...a) => { try { return was(...a); }"
+                " finally { if (window.boom) { window.boom = false; throw new Error('once'); } } };")
+        page.click('[data-tab="all"]')
+        page.js("try { document.querySelector('[data-tab=\":tickets\"]').click(); } catch (e) {}")
+        page.click('[data-tab="all"]')
+        page.click('[data-tab=":tickets"]')
+        page.wait(READY)
+        self.assertEqual(page.js(self.ONE)[:3], [1, 1, 1])
+
     def test_no_login_asks_you_to_connect_jira(self):
         os.remove(self.login)
         page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets > .bandnote button')")

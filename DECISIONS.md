@@ -3089,6 +3089,15 @@ shipped is in `CHANGELOG.md`.
   there, and the same test refuses button styling anywhere else. Primary is its fill only: no outline, no glow, the
   fill stopping 1 px inside so it reads the same size as an outlined button. Why: the maintainer, after Move's outline
   went through five drawings: "make sure that button is a common shared component with different styles configurable".
+  Then (2026-10-26) one size per text role, and the ticket card on the PR card's parts. After the ticket card showed
+  18, 15.5, 14, 13 and 12.5 px where the PR card shows 14, 13 and 12.5 ("wtf is this, I thought we have discussed
+  consistency in fonts and sizes"): the ticket card is drawn with the PR card's title, steps and button row (mstrip,
+  cardbar, byline), picked "Use the PR card's parts" (`dev/mockups/card-type-roles/fixed.png`); and role tokens in
+  tokens.css (--type-card-title, --type-meta, --type-state, --type-step, --type-step-fact, --type-section,
+  --type-body) that card CSS reads instead of --size-*, `tests/test_architecture.py` refusing --size-* in card CSS
+  (groupcard, ticketgroups, ticketcard, minestrip, cardbar, prrow, minerow, minecard) except a small named allow-list,
+  picked "One size per text role". Why: any --size-* token passed the old test, so one role used different tokens on
+  different cards.
 - **Every row of a list is shown, never "and N more".** A fold or a scroll holds the length, in mockups, specs, the
   dashboard and the GitHub lock comment. A cut only where a hard limit forces it (GitHub's comment size), and the list
   says so.

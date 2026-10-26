@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The check panel's time scale fits its width
+- **Fixed** The time scale of **Read GitHub** in the check panel no longer runs its labels into each other. It
+  takes the smallest step that leaves room: 1, 2, 5, 10, 15, 20, 30 or 60 s, then minutes. It draws again when the
+  panel's width changes. Only the last label has the unit, as in "45 s", and it ends inside the scale.
+
 ### Fixed a failing test of the ticket skill's PR rules
 
 - **Fixed** Nothing changes for you, only a test. `test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready` failed since v1.236.1 because the skill now tells its session to run `gh pr ready` on a draft of its own. The test now checks that rule: `--draft` is never used, and `gh pr ready` appears once, for a draft of its own.

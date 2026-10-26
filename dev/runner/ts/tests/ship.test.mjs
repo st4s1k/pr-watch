@@ -286,3 +286,18 @@ test('when a build ships, queueDone marks its item (or each shipped commit of a 
 })
 
 
+
+test('Bugs queued at the push: nothing pushed or released, one line, the item neither shipped nor parked', async () => {
+  const w = world()
+  w.bugs = 2
+  assert.equal(await ship(w, BUILT), 'held')
+  assert.deepEqual(w.said.filter((l) => /bugs queued/.test(l)), [`  ${BUILT.slice(0, 7)} not pushed: 2 bugs queued`])
+  assert.ok(!w.steps.some((s) => /^(push|shipped|cut|park)/.test(s)))
+})
+
+test('no Bugs queued at the push: pushed and released as before', async () => {
+  const w = world()
+  w.bugs = 0
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(w.steps.includes(`push ${BUILT}`))
+})

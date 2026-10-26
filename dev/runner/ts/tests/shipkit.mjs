@@ -38,6 +38,8 @@ export function shipKit() {
     noTree: false,                                   // the fix folder cannot be checked out
     macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
     macWaits: () => asked(w.macs),
+    bugs: 0,                                         // the items in the Bugs queue now
+    bugsQueued: () => w.bugs,
     flightRecord: null,                              // the in-flight record (shipmark.ts): { titles, sha, pushed }
     flight: () => w.flightRecord,
     setFlight: (record) => {

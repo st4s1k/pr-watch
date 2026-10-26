@@ -31,5 +31,5 @@ export async function fixByHand(w: FixWorld, sha: string, log: string): Promise<
     return 1
   }
   const shipped = await w.ship(end.result.split(' ')[1] ?? '')
-  return shipped === 'shipped' ? w.loop() : shipped === 'parked' ? 2 : 1
+  return shipped === 'shipped' || shipped === 'held' ? w.loop() : shipped === 'parked' ? 2 : 1
 }

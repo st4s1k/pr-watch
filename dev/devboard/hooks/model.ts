@@ -88,6 +88,7 @@ export type Runner = {
   unstuck?: string                                 // "unstuck at 02:31 (Check ran 4 h)", for an hour after the watchdog
   waits?: LockWait | null                          // it waits for the ship lock now
   holds?: string                                   // it holds for a ticket session's wait for the Mac: "API-4817 waits for the Mac"
+  bugs_wait?: number                               // the feature runner waits for Bugs: how many are queued (its own count)
 }
 
 // The bug runner's state (the tests runner's too): building, shipping, running, waiting, paused, stopping, stopped, off

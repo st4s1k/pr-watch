@@ -27,6 +27,7 @@ import { keepWork } from './keepwork.mjs'
 import { park } from './park.ts'
 import { planWorld } from './planworld.mjs'
 import { pushQueueChange } from './push.ts'
+import { bugsWorld } from './bugswait.mjs'
 import * as queuedir from './queuedir.mjs'
 import { added as addedFiles, titleOf } from './queuedir.ts'
 import { replay } from './rebase.ts'
@@ -123,6 +124,7 @@ export function buildWorld(f, shipHow = undefined) {
   }
   return {
     ...pass,
+    ...bugsWorld(f),
     ...saveWorld(f),
     ...planWorld(f),
     ...cloudWorld(f, f.repo, f.dev),

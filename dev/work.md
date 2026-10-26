@@ -1537,3 +1537,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   restart. Sonar false positive: javascript:S4036 dev/runner/ts/queuedir.mjs:74,89,91, git is looked up in PATH as
   before, this change added no new call. Sonar: 5 new are old lines (S4036 x3 git by name, S8786 x2 regexes at :195/:213
   not touched here). Sonar: skipped, 5 old findings left for the release's scan
+- **A runner session that loses its login partway waits and tries the item again, and the item is not parked.** *(S ·
+  bug)* de378fe: A session that ends with "disabled Claude subscription access", "Please run /login" or "Invalid API
+  key" now reads as offline, like "not logged in": the runners wait and build the same item again, with no park. Live at
+  the runners' restart. Sonar: one issue (typescript:S8786 session.ts:140, resultOf regex) was there before this change,
+  not mine; left for the release's scan. Sonar: clean

@@ -6,6 +6,28 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed sessions passing PR Watch's old folder on
+
+- **Fixed** A session no longer hands its own Docker folder on. Before, Docker Desktop, opened from a session, kept
+  that session's `DOCKER_CONFIG` for good, so the folder `~/Workspace/tickets/.pr-watch` could not go.
+  A session now gives your Docker config back to what it starts or opens.
+- **Fixed** A tmux server that a session started took the session's Docker folder as yours. PR Watch now remembers
+  your folder in `PR_WATCH_DOCKER_FROM` and reads it from there.
+- **Added** The Errors panel names an old state folder under "state folder". It lists what still uses it, so you
+  can quit and reopen those. When nothing uses it, it shows the `rm -rf` line that removes it.
+
+### Fixed sessions passing PR Watch's old folder on
+
+- **Fixed** A session no longer hands its own Docker folder on. Before, Docker Desktop, opened from a session, kept
+  that session's `DOCKER_CONFIG` for good, so the folder `~/Workspace/tickets/.pr-watch` could not go.
+  A session now gives your Docker config back to what it starts or opens.
+- **Fixed** A tmux server that a session started took the session's Docker folder as yours. PR Watch now remembers
+  your folder in `PR_WATCH_DOCKER_FROM` and reads it from there.
+- **Added** The Errors panel names an old state folder under "state folder". It lists what still uses it, so you
+  can quit and reopen those. When nothing uses it, it shows the `rm -rf` line that removes it.
+
 ## v1.261.5 · 2026-10-26
 
 ### The check panel's time scale fits its width

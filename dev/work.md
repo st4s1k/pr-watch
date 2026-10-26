@@ -1542,3 +1542,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   key" now reads as offline, like "not logged in": the runners wait and build the same item again, with no park. Live at
   the runners' restart. Sonar: one issue (typescript:S8786 session.ts:140, resultOf regex) was there before this change,
   not mine; left for the release's scan. Sonar: clean
+- **A runner you stopped shows amber "stopped by you", never red STUCK, and each runner has its own Start.** *(S · bug)*
+  16d09cf: A runner you stopped with stop, stop-bugs, stop-testfix or stop-tools now shows amber "stopped by you at
+  20:54" on its NOW row, in its card and in the status line; no Stuck row, no toast, no red. It is read from the
+  runner's log line, which stays after the runner ends. run-queue.sh has start-queue, start-bugs and start-testfix
+  beside start-tools: each starts that runner alone, and a stopped runner's row has a Start for it. Live at the runners'
+  restart; the board (1.76.0) reloads by itself. Sonar false positive: javascript:S2189 runner/ts/commands.mjs:54, the
+  health loop is meant to run for ever (not my line). Sonar: 1 fixed

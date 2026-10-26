@@ -285,6 +285,7 @@ class Chat(ChatCase):
         status, read = routes["GET", "/api/chat"]({"id": [chat_id], "since": ["0"]}, kit.state_dir)
         self.assertEqual((status, read["chat"]["state"], [one["text"] for one in read["messages"]], read["live"]),
                          (200, "started", ["Hello"], "reading the ticket"))
+        self.assertEqual((read["busy"], read["now"], read["nowSince"]), (True, "Reading the ticket", "2026-10-26T10:00:00Z"))
         self.assertEqual(read["chat"]["buttons"], {"note": ["Keep it"]})
         self.assertFalse(read["noAnswer"])
         status, sent = routes["POST", "/api/chat/send"]({"id": chat_id, "text": "Hi"}, kit.state_dir)

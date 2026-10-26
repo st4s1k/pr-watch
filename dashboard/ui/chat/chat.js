@@ -5,8 +5,8 @@
 // args}: the chat opens, its session starts); title and letter of the session; slot: a vnode for the use's view;
 // onCard(message, label): a press on a button of its own cards; off: why the box is off, text or chat => text ("" for
 // on: Send and the field are disabled, the text its placeholder); a borrowed chat (its session is the ticket's) has no End chat and no Stop; onTerm(id): Open terminal (the Mac only); read(id), send(id, body) and
-// call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live,
-// noAnswer, seen}, with poll 0. "New" divides what came since you last looked; "↓ new" takes you to the bottom. What you
+// call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live, busy, now,
+// nowSince, noAnswer, seen}, with poll 0. "New" divides what came since you last looked; "↓ new" takes you to the bottom. What you
 // have seen is kept in the chat's folder (POST /api/chat/seen, once the bottom is in view), so a reload, the phone and
 // the ticket's Chat button (ui/ticketchat/) know it. onClose: a × at the head's right closes the pane the chat is in. onEnded: told after End chat was answered ok, so the page can drop the pane. quote ({head, words}) and onUnquote: a row quoted above the box (Ask ›, ui/askrow/); a send carries it and drops it.
 // Phone: the same thread, the box at the bottom. The look: mockups/chat-part2.
@@ -94,11 +94,13 @@ const chatPart = (() => {
         ${onClose ? html`<button class="xmark" aria-label="Close the chat" onClick=${onClose}></button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
         ${messages.map((m, i) => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
-          key=${m.n} m=${m} last=${tail === m} settled=${settledAt(m)} chat=${chat || {}} live=${state.live} run=${fresh !== m && chatMessage.joins(messages[i - 1], m)}
+          key=${m.n} m=${m} last=${tail === m} settled=${settledAt(m)} chat=${chat || {}} run=${fresh !== m && chatMessage.joins(messages[i - 1], m)}
           onMenuDown=${e => { picked.current = chatMenu.grab(e); }} onMenu=${(e, one) => setMenu(chatMenu.place(e, one, picked.current))}
           onHold=${(e, one) => chatMenu.hold(e, at => setMenu(chatMenu.place(at, one, chatMenu.words(at.currentTarget))))} onRelease=${chatMenu.release}
           onCard=${onCard} onUndo=${message => act("/undo", {n: message.n})()} onQuote=${quoted}
           onStop=${act("/stop")} onStart=${startAgain}/>`)}
+        ${state.busy && !ended ? html`<${chatMessage.Working} words=${chatMessage.workingWords(messages, state.now)} since=${state.nowSince}
+          onStop=${chat && !chat.borrowed ? act("/stop") : null}/>` : ""}
         ${state.noAnswer ? html`<div class="cht-sys">No answer after 10 minutes.${onTerm && ONLINE ? html` <button class="cht-link"
           onClick=${() => onTerm(chatId)}>Open terminal</button>` : ""}</div>` : ""}
         ${note ? html`<div class="cht-sys cht-note" role="alert">${note}</div>` : ""}
@@ -118,7 +120,7 @@ const chatPart = (() => {
   const at = hm => `2026-10-20T${hm}:00Z`;
   const msg = (n, hm, who, kind, text, fields = {}) => ({n, at: at(hm), who, kind, text, fields});
   const base = {id: "ab12cd34", spec: "demo", state: "started", hold: "", view: "", buttons: {plan: ["Build it", "Not now"]}};
-  const data = (messages, extra = {}) => ({data: {chat: base, messages, live: null, noAnswer: false, ...extra}, poll: 0, title: "Demo chat",
+  const data = (messages, extra = {}) => ({data: {chat: base, messages, live: null, busy: false, now: "", nowSince: "", noAnswer: false, ...extra}, poll: 0, title: "Demo chat",
     read: async () => ({ok: false})});   // shown as it is: nothing is read
   const thread = [
     msg(1, "01:48", "session", "plan", "1. Partitions older than 90 days are dropped\n2. A locked partition is tried again, 10 tries", {label: "Plan ready · 2 criteria"}),
@@ -133,7 +135,11 @@ const chatPart = (() => {
   return Object.assign(part("chat", {draw, frame: "chat-frame", states: {
     "empty": data([]),
     "thread": data(thread, {seen: 5}),
-    "working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")], {live: "Reading StockRepository · 12 s"}),
+    "working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")], {busy: true, now: "reading the code"}),
+    "working from its log": data(thread.slice(0, 4), {busy: true, now: "waiting for a helper: reading the Jira setup"}),
+    "working and ticking": data(thread.slice(0, 4), {busy: true, now: "thinking", nowSince: new Date(Date.now() - 179e3).toISOString()}),
+    "working, no words": data(thread.slice(0, 4), {busy: true}),
+    "idle after working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")]),
     "a run": data([msg(1, "01:50", "session", "say", "I read the ticket."), msg(2, "01:51", "session", "say", "The job is `RetentionJob`."),
       msg(3, "01:53", "session", "say", "It drops the oldest partition after a lock try."), msg(4, "01:54", "you", "say", "And the tries?"),
       msg(5, "02:10", "session", "say", "Ten tries, 50 ms each.")]),

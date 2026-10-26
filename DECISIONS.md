@@ -516,6 +516,8 @@ shipped is in `CHANGELOG.md`.
   line, "Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions", and "What it did ›" moves into the row of
   links under it (Review now, What it did ›, ⋯). A running review keeps its step lines; My PRs cards keep theirs.
   Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
+  Then (2026-10-26): a running card's byline says only "Reviewing", and its step list's running row says "working"
+  with no count; see "A PR card shows its review's stages".
 - **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
   step. The next check reads GitHub again (not in Manual, while shut down or outside the working hours: those keep
   their own rules).
@@ -2467,6 +2469,14 @@ shipped is in `CHANGELOG.md`.
   11:17 · 3 min, 4 steps, 26 actions" ("comments only" after the result on a Comments only PR), and it is the card's one
   review line: the "✓ Reviewed in …" line merges into it.
   Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
+  Then (2026-10-26): the running review card is look A of `dev/mockups/reviewing-card-calm/` (`a.png`; before it:
+  `current.png`). The stage bar, its labels, the meta line and the step list all start at the title column. Type is
+  title 14 and body 13, and the big step line at `--size-heading` (15.5): two weights, 400 and 600. One meta line,
+  "3 actions · Claude Code's model · by session ef61a63e · Checks running ↗". One control row, "What it did  Stop"
+  (`ui/button` link variants), under it. The byline says just "Reviewing", not "3/6 Code". The bar's labels drop
+  "Code, step 3 of 6" and "6 steps"; the step list's running row says "working", with no count.
+  Why: the maintainer, on the running card: "so many font sizes and the progress bar seems out of place", then chose
+  A of three.
 - **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
   filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
   no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter
@@ -3294,6 +3304,16 @@ shipped is in `CHANGELOG.md`.
   the release from them.** The release section is the GitHub release notes and what the update dialog shows.
   Sections from before releases stay as they are.
   Why: installs update per release, so people read what changed per release, not per commit.
+- **Releases follow the lanes: a bug fix bumps the patch number, a feature the minor; test fixes and dev tools get no
+  release of their own.** The bugs queue is the patch version, the features queue the minor. Test fixes and dev tools
+  (`dev/`, `tests/`) get no CHANGELOG line, never cut a release by themselves, and go out with the next real release;
+  the tests queue just fixes tests until then, and nothing of it shows in the update card. The hourly cut skips when no
+  file the app ships has changed since the last tag (`bin/updates/releasefiles.py` has the app's paths).
+  Why: the maintainer, on What's new for v1.259.14 showing only "Queues migrated to item files on queue branch · Nothing
+  changes for you, only development tooling": "I'm not sure everything should go into release messages ... this
+  should've waited for the next actual app changes, bugs queue are for the patch version, feature queue is for the
+  minor version, tests queue just fixes tests as many as possible until the next release, but shouldn't be visible for
+  the user popup card"; then chose "Lane rule + cut check" (2026-10-26).
 - **One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.** The
   picture scripts live in `docs/development/`. Settings has a folder per section (`docs/configuration/<section>/`),
   the dashboard one per part (`docs/using/<part>/`: what it is for first, then each control); an item that adds or

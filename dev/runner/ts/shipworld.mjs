@@ -44,6 +44,23 @@ export function shipWorld(f, end = '') {
   const at = (dir, sha) => (isDir(dir)
     ? ok(dir, 'checkout', '-q', '-f', '--detach', sha) && ok(dir, 'reset', '-q', '--hard', sha)
     : ok(f.repo, 'worktree', 'add', '-q', '--detach', dir, sha))
+  // the tests runner's batch: an item's tests in the fix folder; the ones still failing, null when no test ran
+  function itemTests(tests, log) {
+    const run = (names) => {
+      const ran = runTests(log, f.fix, names, { TEST_JOBS: '4' })
+      return existsSync(log) ? { lines: logLines(log), status: ran.status } : null
+    }
+    const first = run(tests)
+    if (!first) return null
+    const missing = unimported(first.lines)
+    const fixed = tests.map((t) => inTestsFolder(t, missing))
+    if (!fixed.some(Boolean)) return failingOf(tests, first.lines, first.status)
+    const kept = tests.filter((t, i) => !fixed[i])   // the ones that imported the first time
+    const again = run(fixed.filter(Boolean))          // the rest, under the name that imports
+    const still = again && !unimported(again.lines).length ? failingOf(fixed.filter(Boolean), again.lines, again.status) : null
+    const before = kept.length ? failingOf(kept, first.lines, first.status) : []
+    return still === null && before === null ? null : [...(before ?? []), ...(still ?? [])]   // an import that still fails: not run
+  }
   let held = f.held                                  // the lock this node holds, else its caller's (HELD)
   return {
     fix: f.fix,
@@ -97,23 +114,10 @@ export function shipWorld(f, end = '') {
     },
     // the docs check: test_docs in the fix folder (fixTree put the commit there)
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
-    // the tests runner's batch: an item's tests in the fix folder; the ones still failing, null when no test ran
-    itemTests: (tests, log) => {
-      const run = (names) => {
-        const ran = runTests(log, f.fix, names, { TEST_JOBS: '4' })
-        return existsSync(log) ? { lines: logLines(log), status: ran.status } : null
-      }
-      const first = run(tests)
-      if (!first) return null
-      const missing = unimported(first.lines)
-      const fixed = tests.map((t) => inTestsFolder(t, missing))
-      if (!fixed.some(Boolean)) return failingOf(tests, first.lines, first.status)
-      const kept = tests.filter((t, i) => !fixed[i])   // the ones that imported the first time
-      const again = run(fixed.filter(Boolean))          // the rest, under the name that imports
-      const still = again && !unimported(again.lines).length ? failingOf(fixed.filter(Boolean), again.lines, again.status) : null
-      const before = kept.length ? failingOf(kept, first.lines, first.status) : []
-      return still === null && before === null ? null : [...(before ?? []), ...(still ?? [])]   // an import that still fails: not run
-    },
+    itemTests,
+    // of these failing tests, the ones that fail on origin/main too (the fix folder put there); none when it cannot be
+    failOnMain: (tests, log) => (isDir(f.fix) && at(f.fix, 'origin/main') && ok(f.fix, 'clean', '-fdq')
+      ? itemTests(tests, log) ?? [] : []),
     itemsLog: (sha) => join(f.t, 'sessions', `items-${sha.slice(0, 7)}.log`),
     // the changed files' tests check: tests/changed.py per file in the fix folder, when the repo has it
     changedTests: (sha, files) => {

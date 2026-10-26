@@ -237,6 +237,27 @@ test("its changed files' tests fail (leaving out page tests): one fix session in
   assert.ok(w.steps.includes(`push ${FIXED}`))
 })
 
+test("a changed file's test that fails on origin/main too does not block the push; one that passes there still does", async () => {
+  const w = world({ 'bin/x/api.py': 'x = 1\n' })
+  w.tests = { [BUILT]: ['test_layers', 'x.tests.test_api'] }
+  w.failingTests = ['test_layers']
+  w.failOnMain = (tests) => {
+    w.steps.push(`on main ${tests.join(' ')}`)
+    return tests.filter((t) => t === 'test_layers')
+  }
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(w.steps.includes('on main test_layers'))
+  assert.ok(w.said.includes('  built00 fails on main too, not held against it: test_layers'))
+  assert.ok(w.steps.includes(`push ${BUILT}`))
+})
+
+test('browser tests the page-test list does not name (test_switchhelp, test_native) are left out of the before-push run', async () => {
+  const w = world({ 'bin/x/api.py': 'x = 1\n' })
+  w.tests = { [BUILT]: ['test_switchhelp.Words', 'test_native.Painted', 'x.tests.test_api'] }
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(w.steps.includes('item tests x.tests.test_api · /t/sessions/tests-built00.log'))
+})
+
 test("its changed files' tests still fail after the fix session: parked with its tests and log, nothing pushed", async () => {
   const w = world({ 'bin/x/api.py': 'x = 1\n' }, { 'bin/x/api.py': 'x = 1\n' })
   w.tests = { [BUILT]: ['x.tests.test_api'], [FIXED]: ['x.tests.test_api'] }

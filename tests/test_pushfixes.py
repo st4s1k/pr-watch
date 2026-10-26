@@ -428,6 +428,82 @@ class ThePush(Base):
             self.assertNotIn("__main__", source.read())
 
 
+class NoCommit(Base):
+    """2026-10-26, trading #201: a fix to the PR's description has no commit, so no push ever carried its "fixed
+    locally" mark and the card said "Fixes not pushed" for ever."""
+
+    def setUp(self):
+        super().setUp()
+        self.body = os.path.join(self.tmp, "scratchpad", "pr201-body.md")   # the session's description, on this Mac
+        os.makedirs(os.path.dirname(self.body))
+        with open(self.body, "w") as out:
+            out.write("new description\n")
+
+    def read_work_of(self, path, offered=False):
+        """f1 fixed and read as in settle_all(), but the read diff is sent with the reply and its only file is `path`
+        (a diff names it without its first "/")."""
+        self.settle_all()
+        record = self.record()
+        record["local"].update({"folder": localreview.SENT, "lines": {path.lstrip("/"): [[26, 30]]}})
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        if offered:
+            fixpush.offered(self.config["state_dir"], "api", 199, record["local"]["patch"])
+
+    def words(self):
+        return [one["text"] for one in self.told()]
+
+    def test_a_fix_outside_the_repo_is_done_at_once_and_the_session_is_told_there_is_nothing_to_push(self):
+        self.read_work_of(self.body)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        record = self.record()
+        self.assertEqual([item["mark"] for item in record["findings"] if item["id"] == "f1"], ["done"])
+        self.assertNotIn("local", record, "no work left to push")
+        self.assertEqual(self.words(), [fixpush.nothing_to_push(devtell.ctl("post-replies", "api", 199))])
+        self.assertIn("pr-watch-ctl", self.words()[0], "the whole command, not its name")
+        self.assertEqual(mergefacts.of({"head": self.head}, record, [], None, False, False)["local"], 0)
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "told once")
+        self.assertEqual(len(self.told()), 1)
+
+    def test_the_word_to_push_already_marked_sent_does_not_keep_it_from_settling(self):
+        self.read_work_of(self.body, offered=True)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertNotIn("local", self.record())
+        self.assertEqual(len(self.words()), 1)
+
+    def test_the_prompt_hook_does_not_tell_it_to_push_either(self):
+        self.read_work_of(self.body)
+        self.assertEqual(pushfixes.ready(self.config, "api", 199, self.record(), T0), [])
+        self.assertNotIn("local", self.record())
+
+    def test_a_fix_in_a_file_of_the_repo_is_still_pushed(self):
+        self.read_work_of("src/retry.py")
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual([item["mark"] for item in self.record()["findings"] if item["id"] == "f1"],
+                         [selfreview.LOCALLY])
+        self.assertIn("push", self.words()[0].lower())
+
+    def test_a_new_folder_of_the_repo_in_a_sent_diff_is_still_pushed(self):
+        self.read_work_of("payments/retry.py")
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertIn(selfreview.LOCALLY, [item["mark"] for item in self.record()["findings"]])
+        self.assertNotIn("Nothing to push", self.words()[0])
+
+    def test_a_fix_read_in_a_checkout_is_never_taken_for_one_outside_the_repo(self):
+        self.read_work_of(self.body)
+        record = self.record()
+        record["local"]["folder"] = self.clone
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertIn(selfreview.LOCALLY, [item["mark"] for item in self.record()["findings"]])
+
+    def test_with_auto_push_off_the_findings_are_done_and_nobody_is_told_to_post(self):
+        self.read_work_of(self.body)
+        self.config["auto_push"] = {"on": False}
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertNotIn("local", self.record())
+        self.assertEqual(self.told(), [])
+
+
 class Comments(Base):
     """Item: "A teammate's comment goes through the same flow as a finding: fixed, your call, Auto-push, a reply to
     post." lena's open comment c5 on src/db.py:9, read by the check."""

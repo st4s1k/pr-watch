@@ -291,6 +291,16 @@ def add(config, repo_name, number, path, line, problem, fix=""):
     return True, f"{repo_name} #{number}: {key} added at {path}:{line} (in the local work, not pushed)"
 
 
+def mark_done(findings):
+    """Each finding marked fixed locally is done now (a push carried the work, or it needed none); the ids."""
+    done = []
+    for item in findings or []:
+        if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY:
+            item["mark"] = "done"
+            done.append(str(item.get("id")))
+    return done
+
+
 def pushed_in(config, repo, local, head, fetch):
     """The folder landed() reads the push of `head` in: the one the work was read in; for the diff sent with the reply,
     pr-watch's own clone with both heads fetched (no folder of yours was named); "" when it cannot have them. None when
@@ -338,9 +348,7 @@ def landed(config, repo, number, head, fetch=True):
             for item in kept.get("findings") or []:
                 if isinstance(item, dict):
                     item.pop("local", None)               # raised in the work read: pushed now
-                    if item.get("mark") == selfreview.LOCALLY:
-                        item["mark"] = "done"             # done comes with the push
-                        done.append(str(item.get("id")))
+            done = mark_done(kept.get("findings"))        # done comes with the push
         prwatch.write_json(path, kept)
     pushed = f"{repo['name']} PR {number}: pushed {head[:7]}, the change its review read before the push"
     if carry:

@@ -16,14 +16,14 @@ import { CUT_WAIT } from './toolsland.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
 import { shipEach, type EachWorld } from './shipeach.ts'
+import { markShipped, noteShip, notePushed, settleLeft, titleFor, type MarkWorld } from './shipmark.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
-export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & EachWorld & {
+export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & EachWorld & MarkWorld & {
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
-  queueDone?(title: string, sha: string): void
 }
 
 // How a ship ended: on main and released, parked (the queue goes on), or the runner stops: unpushed (main moved and
@@ -63,7 +63,16 @@ export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.sa
 
 // <sha> checked, fixed once for each check that fails, pushed and released; <title>: its item's title as its build
 // started ('': by its subject)
-export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipped> {
+export async function ship(w: ShipWorld, sha: string, given = ''): Promise<Shipped> {
+  settleLeft(w)                                     // an item an earlier ship put on main but did not mark
+  const title = titleFor(w, sha, given)             // a restart has none: the recorded one
+  noteShip(w, sha, title)
+  const how = await shipChecked(w, sha, title)
+  if (how === 'parked') w.setFlight?.(null)
+  return how
+}
+
+async function shipChecked(w: ShipWorld, sha: string, title: string): Promise<Shipped> {
   const fixed = new Map<Wrong['check'], boolean>() // the checks a fix session was started for: true when none is left
                                                     // to try (it ran on Opus, or it was the Opus retry)
   for (;;) {
@@ -114,8 +123,12 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     return park(w, sha, why, title) ? 'parked' : 'stopping'
   }
   const each = shipEach(w, sha)                     // the tests runner's batch: a commit failing its tests is left out
-  if (each.sha && !(await pushAndRelease(w, each.sha))) return 'unpushed'
-  if (each.sha) for (const t of each.shipped ?? [title || w.subject(each.sha)]) if (t) w.queueDone?.(t, each.sha)
+  const landing = { ...w, shipped: (s: string) => {   // on main: the record says so before the release starts
+    w.shipped(s)
+    notePushed(w, s)
+  } }
+  if (each.sha && !(await pushAndRelease(landing, each.sha))) return 'unpushed'
+  if (each.sha) markShipped(w, (each.shipped ?? [title || w.subject(each.sha)]).filter(Boolean), each.sha)
   for (const p of each.parks) if (!park(w, p.sha, p.why, p.title)) return 'stopping'
   return each.sha ? 'shipped' : 'parked'
 }

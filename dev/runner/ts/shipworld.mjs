@@ -3,7 +3,7 @@
 // park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, parkitem.mjs,
 // bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
@@ -39,6 +39,8 @@ export function shipWorld(f, end = '') {
   const rel = f.work('release')
   const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))
   const lock = join(f.s, '.ship.lock')
+  const flightFile = join(f.s, `shipping-${fl}.json`)   // the item in flight (shipmark.ts)
+  const say = sayer(f)
   const cl = drivers(f.t)
   // <dir> a clean worktree of ../pr-watch at <sha>; what was left changed there dropped (the runner's own folder)
   const at = (dir, sha) => (isDir(dir)
@@ -68,7 +70,7 @@ export function shipWorld(f, end = '') {
     lane: f.lane,
     ship,
     park,
-    say: sayer(f),
+    say,
     sleep,
     macWaits,                                        // the ticket sessions that wait for the Mac (macwait.ts)
     session: (task, label, opts) =>
@@ -175,15 +177,32 @@ export function shipWorld(f, end = '') {
       && quietGit(park, 'push', '-q', 'origin', 'HEAD:main'),
     queueAt: () => !inFolder() ? '' : '## Queue (in order)\n\n' +
       queuedir.items(fl).map((i, n) => `${n + 1}. ${i.text.trim().replaceAll('\n', '\n   ')}`).join('\n') + '\n',
-    queueDone: (item, sha) => {
-      if (!inFolder()) return
-      const name = queuedir.find(fl, item)
-      if (!name) return
+    queueDone: (item, sha) => {                      // '' when marked or nothing more to try; else why it failed
+      if (!inFolder()) return ''
+      const names = queuedir.exact(fl, item)
+      if (names.length !== 1) {                      // a try again cannot help: said, settled
+        say(`  could not mark ${item} done: ${names.length ? `${names.length} queued items have that title` : 'no queued item has that title'}`)
+        return ''
+      }
       const part = join(f.s, 'items', `${fl}-${slugOf(item)}.item`)
       if (existsSync(part)) {
-        toolLogged(f.log, 'queuedir', 'replace', fl, name, part)
+        toolLogged(f.log, 'queuedir', 'replace', fl, names[0], part)
         rmSync(part, { force: true })
-      } else toolLogged(f.log, 'queuedir', 'done', fl, name, sha.slice(0, 7))
+        return ''
+      }
+      const done = toolLogged(f.log, 'queuedir', 'done', fl, names[0], sha.slice(0, 7))
+      return done.ok ? '' : 'the queue folder did not take it (see queue.log)'
+    },
+    flight: () => {
+      try {
+        return JSON.parse(readFileSync(flightFile, 'utf8'))
+      } catch {
+        return null
+      }
+    },
+    setFlight: (record) => {
+      if (record) writeFileSync(flightFile, JSON.stringify(record) + '\n')
+      else rmSync(flightFile, { force: true })
     },
     ...(inFolder() ? {
       queueParked: (names, why, build) => {

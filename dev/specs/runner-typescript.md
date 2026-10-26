@@ -75,7 +75,8 @@ state with the board.
 6. **Shipping:** `syntax_check`, `push_only`, `release_cut`, `ship`, `park`, `fix_tree`, `rebase_fix`. Done
    2026-10-07: `ts ship <sha>`, `ts park <sha|-> <why> <title>`, `ts push <sha>` (the doctor's push and release),
    `ts replay <folder> <sha> <onto> <from>`, `ts fix-tree <sha>` (`runner/ts/ship.ts`, `syntax.ts`, `push.ts`,
-   `release.ts`, `rebase.ts`, `park.ts`, and since 2026-10-09 `docs.ts`: test_docs when the docs changed; git, the
+   `release.ts`, `rebase.ts`, `park.ts`, since 2026-10-26 `shipmark.ts` (the item in flight is recorded in
+   state/shipping-<lane>.json; a doctor's push and a restart mark it done, a failed mark is tried again), and since 2026-10-09 `docs.ts`: test_docs when the docs changed; git, the
    merge drivers, the parsers, park.py, bin/release.sh and the ship lock in `runner/ts/shipworld.mjs`). Each writes
    its one-line answer in a file named last, which run-queue.sh's `answer` reads into ANSWER (`ship`: shipped, parked
    or stopping, still 0, 2 or 1 for the loop); node runs the fix and rebase sessions itself (session.ts's session,

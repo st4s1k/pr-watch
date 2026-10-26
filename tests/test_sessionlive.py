@@ -60,9 +60,9 @@ def stop(task):
         "type": "tool_use", "id": "t9", "name": "TaskStop", "input": {"task_id": task}}]}}
 
 
-def row(busy=False, waiting="", pr_watch=True):
+def row(busy=False, waiting="", pr_watch=True, by_pr_watch=None):
     return {"pid": 1, "session": "s1", "name": "ABC-1 · Implementing", "busy": busy, "waiting": waiting,
-            "pr_watch": pr_watch, "started": STARTED, "updated": STARTED, "since": AT}
+            "pr_watch": pr_watch, "by_pr_watch": pr_watch if by_pr_watch is None else by_pr_watch, "started": STARTED, "updated": STARTED, "since": AT}
 
 
 class Live(unittest.TestCase):
@@ -239,6 +239,11 @@ class Live(unittest.TestCase):
     def test_your_own_session_gets_no_line(self):
         self.assertIsNone(sessionlive.of(self.tmp, "s1", "mine", [row(pr_watch=False)], NOW))
         self.assertIsNone(sessionlive.of(self.tmp, "s1", "mine", [], NOW))
+
+    def test_a_pr_watch_plus_session_gets_a_line_but_one_of_your_own_does_not(self):
+        started = row(pr_watch=False, by_pr_watch=True)       # "pr-watch+dev-orders-162": not the old "pr-watch-"
+        self.assertIsNotNone(sessionlive.of(self.tmp, "s1", "dev", [started], NOW))
+        self.assertIsNone(sessionlive.of(self.tmp, "s1", "mine", [row(pr_watch=False, by_pr_watch=False)], NOW))
 
     def test_a_card_has_the_fix_session_then_its_review(self):
         rows = [row(), dict(row(busy=True), session="s2", pid=2)]

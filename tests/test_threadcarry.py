@@ -47,8 +47,10 @@ WINDOW = "pr-watch-api-199"
 
 
 def session(name, cwd="/work/api", messaging=True, **more):
-    return dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False, "tmux": "",
-                 "pr_watch": False, "headless": False, "messaging": messaging, "since": "2026-10-06T08:00:00Z"}, **more)
+    row = dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False, "tmux": "",
+                "pr_watch": False, "headless": False, "messaging": messaging, "since": "2026-10-06T08:00:00Z"}, **more)
+    row.setdefault("by_pr_watch", row["pr_watch"])
+    return row
 
 
 class Carry(unittest.TestCase):

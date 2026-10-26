@@ -95,7 +95,7 @@ def switchable(config, repo_name, found, taken, look=None):
 def yours(found):
     """The sessions of the list a person runs: never one pr-watch started (its reviews, its messenger, the runner's
     headless builds), each with its folder. found: health.sessions(), or None."""
-    return [one for one in found or [] if not one.get("pr_watch") and not one.get("headless") and one.get("session")
+    return [one for one in found or [] if not one.get("by_pr_watch") and not one.get("headless") and one.get("session")
             and one.get("cwd")]
 
 

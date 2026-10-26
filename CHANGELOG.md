@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the ticket skill's PR rules
+
+- **Fixed** Nothing changes for you, only a test. `test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready` failed since v1.236.1 because the skill now tells its session to run `gh pr ready` on a draft of its own. The test now checks that rule: `--draft` is never used, and `gh pr ready` appears once, for a draft of its own.
+
 ## v1.261.4 · 2026-10-26
 
 ### A ticket's card on My PRs stays once drawn

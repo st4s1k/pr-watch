@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A background review reads the ticket by the skill's real path
+
+- **Fixed** A background review no longer gets refused when it reads a ticket through the folder the skill link points
+  into, such as `~/.pr-watch/skills/jira-ticket/jira-fetch.sh`. The review's list now allows that folder, as an
+  absolute path and as `~/...`.
+
 ## v1.259.20 · 2026-10-26
 
 ### A drafted reply posts after a push the review read again

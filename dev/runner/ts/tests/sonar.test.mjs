@@ -171,6 +171,9 @@ test('two issues of the rule in the file and none on the named line: nothing is 
 test("a failed scan's output reports its first ERROR line, not a WARN or a stack line", () => {
   const text = 'WARN Failed to parse tsconfig x\n\tat org.sonar.Foo.bar(Foo.java:1)\nERROR Failed to get response from analysis\nERROR second\nINFO done'
   assert.equal(scanError(text), 'ERROR Failed to get response from analysis')
+  const npm = '[INFO]  Bootstrapper: Platform: darwin arm64\n[WARN]  ScannerEngine: x\n[ERROR] ScannerEngine: Failed to get response\n[INFO]  done'
+  assert.equal(scanError(npm), '[ERROR] ScannerEngine: Failed to get response')
+  assert.equal(scanError('[WARN]  a\n[INFO]  b\nboom'), 'boom')
 })
 
 test('a scan with no ERROR line reports its first plain line, a clean scan none', () => {

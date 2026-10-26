@@ -36,7 +36,7 @@ export const CUT = 'pr-watch-release-again'          // the tmux session that cu
 
 export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
   tagged(version: string): boolean                 // that release is tagged on origin
-  unreleased(): boolean                             // main has commits after the newest tag
+  unreleased(): boolean                             // main has app changes and an Unreleased section after the newest tag
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red

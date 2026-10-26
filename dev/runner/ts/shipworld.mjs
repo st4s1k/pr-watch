@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
@@ -42,6 +41,7 @@ export function shipWorld(f, end = '', queueLane = '') {
   const rel = f.work('release')
   const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))
   const lock = join(f.s, '.ship.lock')
+  const kindFile = join(f.s, '.release-kind')   // the bump the pushes since the newest tag asked for (release.ts)
   const flightFile = join(f.s, `shipping-${fl}.json`)   // the item in flight (shipmark.ts)
   const say = sayer(f)
   const cl = drivers(f.t)
@@ -151,8 +151,8 @@ export function shipWorld(f, end = '', queueLane = '') {
     shipped: (sha) => writeFileSync(f.shipped, sha + '\n'),
     mainHead: () => out(f.repo, 'rev-parse', 'origin/main'),
     ...releaseClock(f.repo),
-    newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
-    changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
+    kindLeft: () => (existsSync(kindFile) ? readFileSync(kindFile, 'utf8').trim() : ''),   // the bump the pushes asked for
+    keepKind: (kind) => (kind ? writeFileSync(kindFile, kind + '\n') : rmSync(kindFile, { force: true })),
     cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha> (RELEASE_TESTS)
       if (held === lock) lockWorld(f).note(lock, noteOf({ who: f.who, what: `release ${version}` }))   // its step now
       if (!isDir(rel)) ok(f.repo, 'worktree', 'add', '-q', '--detach', rel, sha)   // made at its first use (a new Mac's)

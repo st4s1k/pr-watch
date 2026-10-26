@@ -123,6 +123,13 @@ export function shipKit() {
     seconds: () => w.now,
     tagAt: () => w.tagTime,
     changelogAt: () => w.changelog,
+    shippedFiles: ['dashboard/x.js'],                // the files the app ships that changed since the newest tag
+    shippedSince: () => w.shippedFiles,
+    kind: '',                                        // state/.release-kind: '', minor or patch
+    kindLeft: () => w.kind,
+    keepKind: (kind) => {
+      w.kind = kind
+    },
     cut: (version, sha) => {
       step(`cut ${version} at ${sha}`)
       return w.cuts.shift() ?? true

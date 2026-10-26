@@ -7,7 +7,7 @@
 import type { Doing } from './hold.ts'
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
-import { releaseCut, type ReleaseWorld } from './release.ts'
+import { bigger, LANE_KIND, releaseCut, type ReleaseWorld } from './release.ts'
 
 export const MAIN = 'origin/main'
 const RELEASING = ['', 'bugs']                        // the lanes whose push is released at once (the maintainer, 2026-10-23)
@@ -94,7 +94,10 @@ export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean
   try {
     const pushed = await pushOnly(w, sha)
     if (!pushed) return false
-    if (RELEASING.includes(w.lane)) releaseCut(w)     // a test fix goes out with the next release (or the watchdog's cut)
+    if (RELEASING.includes(w.lane)) {                 // a test fix goes out with the next release (or the watchdog's cut)
+      w.keepKind(bigger(w.kindLeft(), LANE_KIND[w.lane] ?? ''))   // the lane's bump, kept until a cut lands
+      releaseCut(w)
+    }
     return true
   } finally {
     w.letGo()

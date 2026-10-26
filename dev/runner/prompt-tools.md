@@ -56,7 +56,8 @@ ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as thi
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
    runners' restart"; the board reloads by itself). That paragraph becomes the item's line under work.md's Done, with
    the commit: do not edit work.md for your item yourself (the runner moves it after the merge), unless your item is
-   about work.md itself. An item built in parts, or whose title changes: its file stays in the queue with new words, so
+   about work.md itself. Add no CHANGELOG.md line and no `## Unreleased` section: tools work never cuts a release.
+   An item built in parts, or whose title changes: its file stays in the queue with new words, so
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;
    the runner puts it in the queue after the merge. A finished item: write no such file.
 7. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):

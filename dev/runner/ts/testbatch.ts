@@ -13,7 +13,8 @@ import { BOLD } from './queuefile.ts'
 export const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the ' +
   'steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is ' +
   'the first of the tests queue (dev/queue/tests/), not the app queue: the runner moves it to dev/queue/done/tests/ when ' +
-  'it ships, so use no `--remove` and no `--in-progress` in `run-queue.sh ship-docs`. A test of the app is yours to ' +
+  'it ships, so use no `--changelog`, no `--remove` and no `--in-progress` in `run-queue.sh ship-docs`, and write no ' +
+  'CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to ' +
   'fix; dev/ is otherwise not.'
 
 // What the tests runner does instead of TEST_LATER: its item is one failing test (or one test file), so it runs that file

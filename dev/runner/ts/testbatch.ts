@@ -12,10 +12,9 @@ import { BOLD } from './queuefile.ts'
 // The tests runner's notes in the build and plan prompts (moved out of buildloop.ts)
 export const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the ' +
   'steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is ' +
-  'the first of dev/tests-work.md\'s "## Queue (in order)", not WORK.md\'s: take it out with `run-queue.sh ship-docs ' +
-  '../pr-watch-work/testfix --changelog <file> --remove "<item title>"` as the steps say (it finds the item in ' +
-  'dev/tests-work.md); no `--in-progress` (that file has no In progress). A test of the app is yours to fix; dev/ is ' +
-  'otherwise not.'
+  'the first of the tests queue (dev/queue/tests/), not the app queue: the runner moves it to dev/queue/done/tests/ when ' +
+  'it ships, so use no `--remove` and no `--in-progress` in `run-queue.sh ship-docs`. A test of the app is yours to ' +
+  'fix; dev/ is otherwise not.'
 
 // What the tests runner does instead of TEST_LATER: its item is one failing test (or one test file), so it runs that file
 // and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a fix, never the full
@@ -28,7 +27,7 @@ export const TESTS_NOTE = '\n\nRUN ONE FILE, overrides steps 3 and 5 on running 
   'Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.'
 
 export const TESTS_PLAN_NOTE = 'You are the TESTS runner: your folder is ../pr-watch-work/testfix wherever the steps say ' +
-  '../pr-watch-work/dev, and your item is the first of dev/tests-work.md\'s "## Queue (in order)": a failing test, ' +
+  '../pr-watch-work/dev, and your item is the first of the tests queue (dev/queue/tests/): a failing test, ' +
   'to be run alone (`tests/run.sh <module>.<Class>.<test>`), never the full suite. '
 
 export const MOST_BATCH = 5                         // items in one session, unless they share the first one's test file

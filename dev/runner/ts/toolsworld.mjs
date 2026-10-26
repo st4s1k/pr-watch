@@ -19,7 +19,7 @@ import { tellSession } from './flowworld.mjs'
 import { hold } from './hold.ts'
 import { liveWaitWorld } from './livewait.mjs'
 import { lockWorld } from './lockworld.mjs'
-import { slugOf } from './names.ts'
+import { partFile } from './names.ts'
 import { notesToMain } from './notesworld.mjs'
 import { planWorld } from './planworld.mjs'
 import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
@@ -88,7 +88,7 @@ export function toolsWorld(f) {
   const turnNow = () => Number(json(join(f.s, 'queue-turns.json'), {}).tools) || 0   // the lane's slot of the six
   const partPath = (item) => {                      // where a build writes its item's new text (a part built)
     mkdirSync(join(f.s, 'items'), { recursive: true })
-    return join(f.s, 'items', `tools-${slugOf(item)}.item`)
+    return partFile(f.s, 'tools', item)
   }
   return {
     ...pass,

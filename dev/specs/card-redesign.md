@@ -260,7 +260,7 @@ opens to details.
 Builds after part 1 of the bug "Your scroll stays yours: redraws update cards in place." That part moves the card
 render out of `dashboard/index.html` (mineCard, renderPrs) into a module under `dashboard/ui/` and makes redraws
 update cards in place, keyed by repo#number. This redesign builds on that module, so the render is rebuilt once. If
-that part is not on main when this item comes up, move this item one place down and say so in queue.log; never
+that part is not on main when this item comes up, end WAITING · waits for that part (the runner parks the item); never
 rebuild the render in index.html.
 
 ### Part 1: the layout

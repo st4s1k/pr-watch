@@ -57,11 +57,11 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
                                                     // its subject)
   lastShipped(): string                             // state/.shipped (.shipped-bugs): the sha this runner put on main
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
-  park(sha: string, why: string, title: string): boolean   // park.ts's: under Waiting for the maintainer, the queue
+  park(sha: string, why: string, title: string): boolean   // park.ts's: to dev/queue/parked/<lane>/, the queue
                                                     // goes on; the item found by <title>, as the build started
   pushQueueChange(sha: string, from: string): Promise<string>   // push.ts's: the queue change, <sha> on <from>, on
                                                     // main alone; its sha there, '' when it could not
-  pushQueue(): boolean                              // the build folder's HEAD (its item moved down) pushed to main
+  partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
   itemSpec?(item: string): string
@@ -69,7 +69,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
 
 const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work/bugs wherever the steps say ' +
   '../pr-watch-work/dev (never touch ../pr-watch-work/dev: the feature runner builds there), and your item is the first of ' +
-  'WORK.md\'s "## Bugs (in order)" list, not the Queue: remove it from that list when you commit, as the steps say for the Queue.'
+  'the Bugs queue (dev/queue/bugs/), not the app queue (dev/queue/app/).'
 
 // The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
 const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
@@ -93,17 +93,23 @@ const testNote = (lane: string, testLater: boolean) => {
   return testLater ? TEST_LATER : ''
 }
 
+// Where a build writes its item's new text: its file in the lane's queue folder is read only (a part built)
+const PART_NOTE = (part: string) => ' Its file in dev/queue/<lane>/ is read only. A part built: write the ' +
+  'item\'s whole new text (title, tag, body, its "Built in <N> parts" and each "Part N built <date>: <what>" line, ' +
+  `Pinned and Queued lines) to ${part}; the runner puts it in the item's file when your commit ships, and the item ` +
+  'stays queued. The last part writes no file: the item goes to dev/queue/done/ when it ships.'
+
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,
-  item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
+  item: string, part = '') => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
   `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${LANE_NOTE[lane] ?? ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
-  `${testNote(lane, testLater)}\n\nYour item: ${item}`
+  `${testNote(lane, testLater)}\n\nYour item: ${item}${part ? PART_NOTE(part) : ''}`
 
 const PLAN_NOTE: Record<string, string> = {
   bugs: 'You are the BUG runner: your folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev, ' +
-    'and your item is the first of WORK.md\'s "## Bugs (in order)" list. ',
+    'and your item is the first of the Bugs queue (dev/queue/bugs/). ',
   testfix: TESTS_PLAN_NOTE,
 }
 
@@ -288,7 +294,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
         slug: slugOf(item), size: batch.length > 1 ? 'M' : tagOf(work, item)?.size ?? '',
         planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
-        buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, w.lane, w.testLater(), spec) +
+        buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, w.lane, w.testLater(), spec,
+          w.lane === 'testfix' ? '' : w.partPath(item)) +
           batchNote(batch, w.mainHead()) +
           (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),
         fresh: (first) => {                           // what an earlier session left uncommitted goes on a branch
@@ -302,7 +309,12 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item))) return 'stopping'
       } else if (end.result.startsWith('WAITING')) {
         if (!(await finish())) return 'stopping'
-        if (w.pushQueue()) w.say('  pushed the queue change')
+        // the maintainer's question: the item to dev/queue/parked/<lane>/ with it, the lane goes on
+        const why = end.result.split(' · ').slice(1).join(' · ').trim() || 'no question given'
+        if (!w.park('-', `waits for the maintainer: ${why}`, item)) {
+          w.say(`stopping: could not park ${item}`)
+          return 'stopping'
+        }
         base = ''
       } else if (cannotCheck(end.result)) {         // no commit, no retry: parked with its words, the lane goes on
         if (!(await finish())) return 'stopping'

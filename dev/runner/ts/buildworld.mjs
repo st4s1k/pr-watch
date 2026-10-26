@@ -22,7 +22,7 @@ import { docsWorld } from './docsweepworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { nowNamed } from './inbox.ts'
-import { slugOf } from './names.ts'
+import { partFile, slugOf } from './names.ts'
 import { keepWork } from './keepwork.mjs'
 import { park } from './park.ts'
 import { planWorld } from './planworld.mjs'
@@ -240,7 +240,12 @@ export function buildWorld(f, shipHow = undefined) {
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
     park: (sha, why, title) => park(shipping, sha, why, title),
     pushQueueChange: (sha, from) => pushQueueChange(shipping, sha, from),
-    pushQueue: () => quietGit(f.dev, 'push', '-q', 'origin', 'HEAD:main'),
+    partPath: (item) => {                           // where a build writes its item's new text (a part built)
+      mkdirSync(join(f.s, 'items'), { recursive: true })
+      const part = partFile(f.s, fl, item)
+      rmSync(part, { force: true })                 // an earlier build's file must not mark this one's ship
+      return part
+    },
     keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

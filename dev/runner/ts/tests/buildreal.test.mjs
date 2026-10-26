@@ -58,7 +58,7 @@ test('an item built on the inbox\'s queue change, pushed alone before; shipped b
     assert.match(log, new RegExp(SAID + '  groomed: 1 → 3 A new polish.\n'))
     const [call] = h.calls()
     assert.ok(call.argv[1].includes(`build on commit ${queued}, not origin/main`))
-    assert.ok(task(call.argv[1]).endsWith('Your item: First item.'))
+    assert.match(task(call.argv[1]), /Your item: First item\. Its file in dev\/queue\/<lane>\/ is read only\..*items\/app-first-item\.item;/)
     assert.equal(call.main, queued)                  // on main as the build began
     assert.deepEqual(call.inbox, ['done'])           // its file in done only then
     assert.match(log, new RegExp(SAID + `  pushed the queue change to main: ${queued.slice(0, 7)}\n`))

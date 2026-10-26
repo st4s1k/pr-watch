@@ -20,21 +20,31 @@ const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
   let tickets = null, groupsAt = 0, groupsFor = "", reading = false;   // My PRs' groups: the read, when, for which keys
+  let shown = "";                                      // what the box holds: "note" or "card"
   let wanted = null;                                    // the key whose map the address asks for, until it is opened
   let landing = null, lit = null;                       // the key a jump asks to land on, until it is shown; {key, until}: the one lit now
 
   const load = () => later("mytickets");
+  const fresh = what => {                               // the box holds one kind of draw (Preact's card, or a note by hand): a change of kind, or a draw that threw, gets a new box
+    if (shown === what) return;
+    const next = Object.assign(document.createElement("div"), {className: "ticketsbox"});
+    box.replaceWith(next); box = next; shown = what;
+  };
 
   function draw() {
     if (!box || !box.isConnected) return;
     if (typeof myTickets === "undefined" || !answer) {
+      fresh("note");
       box.innerHTML = `<div class="empty">${failed ? "My tickets did not load. It tries again in a minute." : "Reading your tickets…"}</div>`;
       return;
     }
     const target = wanted || landing, holder = target && cardOf(target);
     if (holder) ticketSide.pick(target, target !== holder && target === wanted);   // the target is picked; a subtask's Stages opens from the side column
-    myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
-      onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
+    fresh("card");
+    try {
+      myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
+        onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
+    } catch (e) { shown = ""; throw e; }                // half a card may be in the box: the next draw starts a new one
     const link = wanted && box.querySelector(`[data-map="${stateMap.ticketKey(wanted)}"]`);
     wanted = null;                                      // one draw for it, found or not: a closed subtask with no map is not opened again
     if (link) link.click();
@@ -120,7 +130,7 @@ const ticketTab = (() => {
     el.closest(".grid").classList.toggle("wide", on);
     if (!on) { if (typeof ticketSide !== "undefined") ticketSide.hide(); return false; }
     const opened = !box || box.parentNode !== el;
-    if (opened) { box = Object.assign(document.createElement("div"), {className: "ticketsbox"}); el.replaceChildren(box); }
+    if (opened) { box = Object.assign(document.createElement("div"), {className: "ticketsbox"}); shown = ""; el.replaceChildren(box); }
     draw();
     if (opened || Date.now() - askedAt > AGAIN) void ask(opened);
     return true;

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix with nothing left open goes on to wait for GitHub
+
+- **Fixed** A pull request whose session only answered a comment now goes from Fixing back to Waits for GitHub. Before, the
+  flow watch logged "would refuse" for it, and the PR would have stayed in Fixing once the table decides.
+
 ## v1.259.16 · 2026-10-26
 
 ### A ticket's Open terminal names the session it opens

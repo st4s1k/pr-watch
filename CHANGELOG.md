@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's Open terminal names the session it opens
+
+- **Fixed** The sheet of a ticket's Open terminal is now titled with the session's own name, "API-4822 · Implementing", not "PR Watch's session on it". The line under it is unchanged.
+
 ## v1.259.15 · 2026-10-26
 
 ### Fixed the live line of a fix session on a My PRs card

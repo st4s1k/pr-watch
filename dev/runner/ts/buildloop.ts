@@ -22,7 +22,7 @@ import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } fro
 import { FEATURE_TESTS } from './featuretests.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
-import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { batchNote, pickBatch, planBatchNote, recheck, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
   type BatchItem, type RecheckWorld } from './testbatch.ts'
@@ -224,7 +224,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         held = false
         if (bugs) {
           if (!(await finish())) return 'stopping'
-          nap(w, IDLE_WAIT, w.stop)
+          napStop(w, IDLE_WAIT)
           continue
         }
       }
@@ -275,8 +275,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       }
       const picked = w.lane === 'testfix' ? pickBatch(work, w.list) : []
-      const batch = recheck(w, picked, w.mainHead())   // the tests runner: items passing on main leave with no session
-      if (batch.length < picked.length) {           // (their removals are applied and pushed by the next pass)
+      const batch = recheck(w, picked, w.mainHead(), () => w.came(w.stop))   // the tests runner: items passing on main leave with no session
+      if (batch.length < picked.length || (picked.length && w.came(w.stop))) {   // or a STOP: the pass top ends it           // (their removals are applied and pushed by the next pass)
         built.again()                               // a pass that drops an item is no build try of the first one
         if (!(await finish())) return 'stopping'
         continue

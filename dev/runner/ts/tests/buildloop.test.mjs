@@ -392,7 +392,19 @@ test('another Mac holds the lock on origin: no build, said once while it stays, 
 test('the usage gate switched off while it waits: the wait ends at the next look, not after 30 min', async () => {
   const w = world({ items: [''], gates: [false], gateFiles: ['{"points":21,"on":true}', '{"points":21,"on":true}', '{"points":21,"on":false}'] })
   assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(w.slept, 2 * LOOK)
+  assert.ok(w.said.includes('gate changed: going on'))
+})
+
+test('a STOP while the gate waits ends the wait at the next look and says so', async () => {
+  const w = world({ items: [''], gates: [false] })
+  w.sleep = (s) => {
+    w.slept += s
+    w.stopping = true
+  }
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(w.slept, LOOK)
+  assert.ok(w.said.includes('STOP file: the wait ends'))
 })
 
 test('the bug runner: an empty Bugs list waits for a bug, said once, then builds it', async () => {

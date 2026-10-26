@@ -14,6 +14,8 @@ this.
 - Stopped: an amber card, "Stopped by you at 18:03. Press Start to go on.", what Start does and what was kept;
   the RUNNERS card [ Start ]. Never red: no toast, no Stuck row, no "runner stopped" for it. The status line under the
   prompt: "■ stopped by you at 18:03 · press Start to go on".
+- A runner you stopped on its own (stop-bugs, stop-testfix, stop-tools, stop; since 2026-10-26): its NOW row says amber "stopped by you at 20:54"
+  with its own [ Start ] (`run-queue.sh start-queue | start-bugs | start-testfix | start-tools`); no Stuck row, never red.
 - /progress: "Stopped by you at 18:03: nothing runs ... press Start (or run-queue.sh start) to go on".
 - queue.log: "stop: Stop pressed (now) ...", "stop: waits: ...", "stop: kept what pr-watch-dev had uncommitted:
   branch stopped/pr-watch-dev-<time>", "stop: everything ended (stopped by you) ...", "stop: Start pressed ...".

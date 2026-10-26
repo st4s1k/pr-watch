@@ -4,7 +4,7 @@
 // last two 0 too); the Tests one also the last run of the tests job, where the Tests job card was ("last run v1.72.3 ·
 // 2 failing · 1 queued"), then the SonarQube scan ("SonarQube: 3 new queued, 412 maintainability"), before its done; the
 // Tools one what was built first. Pure, no $.
-import { finished } from './finished.ts'
+import { byYou, finished } from './finished.ts'
 import type { BoardData, Tone } from './model.ts'
 import { BUILD_LANE, BUGS_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
 import { TESTS_LANE } from './lanes-tests.ts'
@@ -28,6 +28,7 @@ const joined = (parts: TextSeg[][]) => parts.filter((p) => p.length).flatMap((p,
 // A runner that does not work, by its words: stopped (red), not running (amber), paused by you (amber); none while it runs
 function halted(d: BoardData, g: Group): TextSeg[] {
   const r = g.lane === BUILD_LANE ? d.runner : g.lane === BUGS_LANE ? d.bugs?.runner : g.lane === TESTS_LANE ? d.testfix?.runner : d.tools?.runner
+  if (byYou(r?.stopped)) return word('stopped by you', 'warning')
   if (r?.stopped) return finished(r.stopped) ? word('done', 'inactive') : word('stopped', 'error')
   if (r && !r.running) return word('not running', 'warning')
   return heldByYou(d, g.lane.pause) ? word('paused', 'warning') : []

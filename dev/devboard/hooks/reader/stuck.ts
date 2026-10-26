@@ -1,7 +1,7 @@
 // What waits on nobody in the development flow (Stuck: a runner stopped, a failed test, a lane out of the watchdog's
 // doctors, the watchdog off), and what each item cost (its build and fix sessions, by commit subject).
 import type { BoardData, StuckRow } from '../model.ts'
-import { finished } from '../finished.ts'
+import { calm } from '../finished.ts'
 import { round } from './clock.ts'
 import type { Io } from './io.ts'
 
@@ -56,7 +56,7 @@ const row = (key: string, tone: StuckRow['tone'], what: string, since = ''): Stu
 export function stuck(d: BoardData): StuckRow[] {
   const rows: StuckRow[] = []
   const r = d.runner
-  if (!r.running && r.stopped && !finished(r.stopped)) {
+  if (!r.running && r.stopped && !calm(r.stopped)) {
     const s = r.stopped
     rows.push(row(`stopped:${s.time}:${s.item}`, 'error', 'runner stopped: ' + (s.why || 'see the log'), s.time || ''))
   }
@@ -64,7 +64,7 @@ export function stuck(d: BoardData): StuckRow[] {
     rows.push(row('failed:' + f.test, 'error', f.test.split('.').pop() + ' failed: ' + f.error))
   }
   const b = d.bugs?.runner
-  if (b?.stopped && !finished(b.stopped)) {                                  // red: a runner that stopped (the watchdog's doctor looks at it)
+  if (b?.stopped && !calm(b.stopped)) {                                  // red: a runner that stopped (the watchdog's doctor looks at it)
     const s = b.stopped
     rows.push(row(`bugs-stopped:${s.time}:${s.item}`, 'error', 'bug runner stopped: ' + (s.why || 'see the log'), s.time || ''))
   } else if (b?.state === 'off' && !d.stop && d.bugs?.queue?.count) {
@@ -72,7 +72,7 @@ export function stuck(d: BoardData): StuckRow[] {
     rows.push(row('bugs-off', 'warning', n + ' bug' + (n !== 1 ? 's' : '') + ' wait: the bug runner is not running'))
   }
   const t = d.testfix?.runner
-  if (t?.stopped && !finished(t.stopped)) {                                  // the tests runner: the same
+  if (t?.stopped && !calm(t.stopped)) {                                  // the tests runner: the same
     const s = t.stopped
     rows.push(row(`testfix-stopped:${s.time}:${s.item}`, 'error', 'tests runner stopped: ' + (s.why || 'see the log'), s.time || ''))
   } else if (t?.state === 'off' && !d.stop && d.testfix?.queue?.count) {

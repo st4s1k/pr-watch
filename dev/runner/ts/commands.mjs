@@ -9,7 +9,7 @@ import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
-import { pause, pauseAt, resume, RUNNERS, startAll, startTests, startTools, status, stopAfter, turnOff } from './control.ts'
+import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
@@ -70,7 +70,10 @@ export const COMMANDS = {
   // Stop, or a new Mac's setup: its runner waits for Start)
   boot: by(() => (control().there('STOPPED') ? console.log('stopped by you: nothing started (Start starts it all)')
     : startAll(control(), ''))),
-  'start-tools': by(() => startTools(control())),
+  'start-queue': by(() => startOne(control(), 'start-queue')),   // one runner alone (the board's Start on its row)
+  'start-bugs': by(() => startOne(control(), 'start-bugs')),
+  'start-testfix': by(() => startOne(control(), 'start-testfix')),
+  'start-tools': by(() => startOne(control(), 'start-tools')),
   'start-tests': by(() => startTests(control())),   // the board's Start on the Tests job card
   stop: by(() => stopAfter(control(), 'stop')),
   'stop-bugs': by(() => stopAfter(control(), 'stop-bugs')),

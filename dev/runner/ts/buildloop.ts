@@ -16,6 +16,7 @@ import { sameTitle, tagOf } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
 import type { CloudWorld } from './cloud.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
+import { FEATURE_TESTS } from './featuretests.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
@@ -81,13 +82,21 @@ const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (th
   'base commit: one that fails there the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15); ' +
   'the item "The full suite runs in under 15 min" runs tests, as its spec says.'
 
+// The lane's words on tests: the tests runner's, the feature runner's (always: a feature ships fully covered), else
+// TEST_LATER when the setting holds
+const testNote = (lane: string, testLater: boolean) => {
+  if (lane === 'testfix') return TESTS_NOTE
+  if (lane === '') return FEATURE_TESTS
+  return testLater ? TEST_LATER : ''
+}
+
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,
   item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
   `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${LANE_NOTE[lane] ?? ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
-  `${lane === 'testfix' ? TESTS_NOTE : testLater ? TEST_LATER : ''}\n\nYour item: ${item}`
+  `${testNote(lane, testLater)}\n\nYour item: ${item}`
 
 const PLAN_NOTE: Record<string, string> = {
   bugs: 'You are the BUG runner: your folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev, ' +

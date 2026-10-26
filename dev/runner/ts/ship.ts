@@ -1,6 +1,7 @@
-// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts) and the docs check (docs.ts), one fix
-// session for each check that fails, then the push and the release under the ship lock (push.ts); shipping never
-// waits for the full suite (the tests job tests each release). A check that timed out twice on a file, or a fix folder
+// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), the docs check and the changed files'
+// tests (docs.ts) and, for a feature, the coverage check (covered.ts), one fix session for each check that fails, then
+// the push and the release under the ship lock (push.ts); shipping never waits for the full suite (the tests job tests
+// each release). A check that timed out twice on a file, or a fix folder
 // that could not be checked out, stops the ship with no fix session: the runner stops, the watchdog's doctor looks.
 // A fix session that does not finish or leaves the check failing gets one more, on Opus, high (none when it ran on
 // Opus). Still failing after those, or a fix session that did not finish: the item is parked (park.ts, found by
@@ -8,6 +9,7 @@
 // tried again once the limit resets (limitwait.ts), never parked. A ticket session that waits for the Mac holds each
 // check (macwait.ts). Pure: the runner's world comes in as a ShipWorld,
 // the real one in shipworld.mjs.
+import { coveredCheck, type CoverWorld } from './covered.ts'
 import { changedTestsCheck, docsCheck, type DocsWorld } from './docs.ts'
 import { holdWhile } from './macwait.ts'
 import { shown } from './names.ts'
@@ -21,7 +23,7 @@ import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
-export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & EachWorld & MarkWorld & {
+export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & CoverWorld & EachWorld & MarkWorld & {
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
 }
@@ -32,7 +34,7 @@ export type Shipped = 'shipped' | 'parked' | 'unpushed' | 'stopping'
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
-export type Wrong = { check: 'parse' | 'docs' | 'tests'; said: string; todo: string; still: string; log: string }
+export type Wrong = { check: 'parse' | 'docs' | 'tests' | 'covered'; said: string; todo: string; still: string; log: string }
 
 // The parse check's, word for word as the bash said it
 export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'parse',
@@ -53,6 +55,17 @@ export const testsFailing = (sha: string, bad: string[], log: string): Wrong => 
   todo: `fix the code or the test there and amend the commit there; run \`TEST_JOBS=4 tests/run.sh ${bad.join(' ')}\` ` +
     'there and no other test (the tests job tests each release)',
   still: `its changed files' tests still fail after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
+
+// The coverage check's: a feature commit whose own tests leave code untested
+export const uncovered = (sha: string, missing: string[], log: string): Wrong => ({ check: 'covered',
+  said: `Commit ${sha} is not fully covered by its own tests (${missing.slice(0, NAMED).join(' ')}${missing.length > NAMED ?
+    ' ...' : ''}; log: ${log}).`,
+  todo: `a feature ships fully covered by its own tests: add tests that fail without the change and run these: ` +
+    `${missing.join(' ')} (a Python line is covered when a test you changed or added runs it; a dashboard/ui component ` +
+    'when a changed test names it by its file name; code run only in a process a test starts in its sandbox is not seen: ' +
+    'test its functions directly); amend the commit there; run only the tests you added or changed ' +
+    '(`TEST_JOBS=4 tests/run.sh <module>`) there (the tests job tests each release)',
+  still: `its tests still leave code untested after a fix session (${missing.slice(0, NAMED).join(' ')}; log ${log})`, log })
 
 // The fix session's task; <fix> and <dev>: the folders as the session names them (names.ts's shown)
 export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.said} You are a fresh pr-watch session ` +
@@ -86,9 +99,12 @@ async function shipChecked(w: ShipWorld, sha: string, title: string): Promise<Sh
     if (docs === null) return 'stopping'
     const tested = check.bad.length || docs ? { bad: [], log: '' } : changedTestsCheck(w, sha)
     if (tested === null) return 'stopping'
+    const cover = check.bad.length || docs || tested.bad.length ? { missing: [], log: '' } : coveredCheck(w, sha)
+    if (cover === null) return 'stopping'
     const wrong = check.bad.length ? notParsing(sha, check.bad, check.log)
       : docs ? docsFailing(sha, docs)
-      : tested.bad.length ? testsFailing(sha, tested.bad, tested.log) : null
+      : tested.bad.length ? testsFailing(sha, tested.bad, tested.log)
+      : cover.missing.length ? uncovered(sha, cover.missing, cover.log) : null
     if (!wrong) break
     const tried = fixed.get(wrong.check)
     if (tried) {

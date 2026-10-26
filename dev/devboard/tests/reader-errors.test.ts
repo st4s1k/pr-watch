@@ -191,6 +191,7 @@ test('a queued bug gone from WORK.md and the inboxes with no commit is dropped',
   expect(await land(t, [], {}, {}, BUGS(t))).toEqual(['queued', false])
   expect(await land(t, [], {}, {}, BUGS('A fix session reads its ticket whole\n   when rtk shortens command output.'))).toEqual(['queued', false])
   expect(await land(t, [], {}, { [INBOX + '/03-error-a.item']: `**${t}** *(S · bug)*` }, BUGS())).toEqual(['queued', false])
+  expect(await land(t, [], {}, { [TOOLS + '/queue/bugs/error-a.item']: `**${t}** *(S · bug)*` }, BUGS())).toEqual(['queued', false])
   expect(await land(t, [], {}, {}, BUGS('Its new title.') + `   Error record: ${ID}.\n`, ID)).toEqual(['queued', false])
   expect(await land(t, [], {}, {}, '')).toEqual(['queued', false])                     // main's WORK.md not read: no word
 })

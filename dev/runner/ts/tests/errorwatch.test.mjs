@@ -11,6 +11,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { holds, opened, opening, updatesOf, versionOf } from '../cameback.ts'
 import { follow, status } from '../../../devboard/hooks/reader/errors.ts'
+import { landed } from '../../../devboard/hooks/reader/landed.ts'
+import { sizeKind } from '../../../devboard/hooks/reader/shipping.ts'
+import { folderItems } from '../../../devboard/hooks/reader/queuefolder.ts'
+import { requeues } from '../../../devboard/hooks/reader/requeued.ts'
 import { errorwatch, take, untake, ack, records } from '../errorwatch.ts'
 import { errorWatchWorld, requeuedIn } from '../tools/errorwatch.mjs'
 import { tempDir } from './tempdir.mjs'
@@ -365,3 +369,40 @@ test("the groom's removal comes with no item; a change not yet in done/ is read 
     assert.deepEqual(await followed(dropped(NEW), `2026-10-06 21:35 [bugs] WORK.md: queued dropped ${NEW}; ${last}`, ...ship),
       ['fixed in v1.152.2', true, last.slice(0, -1)])
   })
+
+test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and migrated-<lane>.txt', async () => {
+  const files = {
+    '/t/queue/migrated-app.txt': 'migrated\n',
+    '/t/queue/bugs/01-bug.item': '**A bug in the folder.** *(M · bug)* Error record: 1247a2c96ec2.\n',
+    '/t/inbox/bugs/done/remove-old.txt': 'Old bug title\n',
+  }
+  const mtimes = {
+    '/t/inbox/bugs/done/remove-old.txt': 1000,
+    '/t/queue/bugs/01-bug.item': 1000,
+  }
+  const io = {
+    tools: '/t', state: '/t/state', work: '', home: '/h', now: NOW,
+    read: async (p) => files[p] ?? null,
+    stat: async (p) => (p in files ? { kind: 'file', size: files[p].length, mtimeMs: mtimes[p] ?? 1000 } : null),
+    list: async (dir) => Object.keys(files).filter((k) => k.startsWith(dir + '/') && !k.slice(dir.length + 1).includes('/'))
+      .map((k) => ({ name: k.slice(dir.length + 1), kind: 'file', size: files[k].length, mtimeMs: mtimes[k] ?? 1000 })),
+    run: async (argv) => ({ code: 0, out: argv.includes('show') ? '# WORK\n' : '', stdout: argv.includes('show') ? '# WORK\n' : '', stderr: '' }),
+  }
+  const f = {
+    repo: '/r', queue: '/t/queue', inbox: '/t/inbox', bugsInbox: '/t/inbox/bugs', testsInbox: '/t/inbox/tests',
+    work: '', workMd: '/t/work.md', flaky: '/t/state/flaky.log', at: (n) => `/t/state/${n}`, workDir: (n) => `/w/${n}`,
+  }
+  assert.deepEqual(await folderItems(io, f, 'app'), [])
+  assert.equal(await folderItems(io, f, 'tests'), null)
+  assert.deepEqual(await sizeKind(io, 'A bug in the folder.', '', 'pr-watch-bugs'), ['M', 'bug'])
+  const open = new Map([
+    ['A bug in the folder', { taken: 1000, ids: [], queued: true }],
+    ['Gone bug', { taken: 1000, ids: [], queued: true }],
+  ])
+  const res = await landed(io, open)
+  assert.equal(res.get('A bug in the folder'), undefined)
+  assert.equal(res.get('Gone bug'), 'dropped')
+  const req = await requeues(io, '/t/inbox/bugs')
+  assert.deepEqual(req, [{ start: 'Old bug title', titles: ['A bug in the folder'] }])
+})
+

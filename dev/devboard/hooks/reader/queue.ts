@@ -104,6 +104,13 @@ async function asked(io: Io, f: Files, work: string, titles: string[]) {
   const tools = await io.read(f.workMd)                     // the tools' own work.md
   if (!work || tools === null) return record
   const files = ((await folderItems(io, f, 'tools')) ?? []).map((x) => x.item.title)       // dev/queue/tools/
+  for (const lane of ['app', 'bugs', 'tests', 'tools']) {
+    for (const e of await io.list(f.queue + '/parked/' + lane)) {
+      if (e.name.endsWith('.item') && !e.name.startsWith('.')) {
+        files.push(inboxTitle((await io.read(f.queue + '/parked/' + lane + '/' + e.name)) ?? ''))
+      }
+    }
+  }
   return stillAsked(record, [...titles, ...files, ...titlesIn(section(tools, 'Queue')), ...titlesIn(section(tools, 'Waiting for the maintainer'))])
 }
 

@@ -5,7 +5,7 @@
 // An item dropped by a hand WORK.md commit has "dropped <title start>" in its subject; one still queued but gone from
 // main's WORK.md and the inboxes, by title and by record, was dropped too. One git log and one WORK.md read per read,
 // one tag lookup per fix found.
-import { out, type Io } from './io.ts'
+import { exists, out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { plain, titlePattern } from './text.ts'
 
@@ -51,9 +51,9 @@ async function gone(io: Io, queued: [string, Open][]): Promise<string[]> {
   if (!queued.length) return []
   const f = filesOf(io)
   const work = await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')
-  if (!work) return []
+  if (!work && !(await exists(io, f.queue + '/migrated-bugs.txt'))) return []
   const texts = [work]
-  for (const inbox of [f.inbox, f.bugsInbox]) {
+  for (const inbox of [f.inbox, f.bugsInbox, f.queue + '/app', f.queue + '/bugs']) {
     for (const e of await io.list(inbox)) if (e.kind === 'file' && e.name.endsWith('.item')) texts.push((await io.read(inbox + '/' + e.name)) ?? '')
   }
   const all = texts.join('\n')

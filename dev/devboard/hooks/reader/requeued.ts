@@ -15,7 +15,9 @@ const own = (name: string) => name.replace(/^\d+-/, '').replace(/\.item$/, '')  
 // The files of <inbox> and its done/, each folder in name order
 async function filesOf(io: Io, inbox: string): Promise<File[]> {
   const files: File[] = []
-  for (const folder of [inbox, inbox + '/done']) {
+  const q = inbox.replace(/\/inbox(?:\/bugs)?$/, '/queue')
+  const folders = [inbox, inbox + '/done', ...(q !== inbox ? [q + '/bugs', q + '/done/bugs'] : [])]
+  for (const folder of folders) {
     const here = (await io.list(folder)).filter((e) => e.kind === 'file' && !e.name.startsWith('.'))
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     files.push(...here.map((e) => ({ path: folder + '/' + e.name, name: e.name, at: e.mtimeMs })))

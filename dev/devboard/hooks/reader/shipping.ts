@@ -35,7 +35,15 @@ export const bugBuildMinutes = (bugLines: string[], items: string[]) => buildMin
 // tests runner's file, the same way)
 export async function sizeKind(io: Io, item: string, sha = '', folder = 'pr-watch-dev'): Promise<[string, string]> {
   const f = filesOf(io)
+  const lane = folder === 'pr-watch-bugs' ? 'bugs' : folder === 'pr-watch-testfix' ? 'tests' : 'app'
+  const qdir = f.queue + '/' + lane
   const texts = [
+    async () => {
+      const items = (await io.list(qdir)).filter((e) => e.kind === 'file' && e.name.endsWith('.item'))
+      const parts: string[] = []
+      for (const e of items) parts.push('1. ' + ((await io.read(qdir + '/' + e.name)) ?? '').trim())
+      return parts.join('\n')
+    },
     () => (sha ? out(io, 'git', '-C', f.repo, 'show', sha + '~1:WORK.md') : Promise.resolve('')),   // the build takes it out
     async () => (await io.read(f.workDir(folder) + '/WORK.md')) ?? '',
     () => out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md'),

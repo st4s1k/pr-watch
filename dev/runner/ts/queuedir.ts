@@ -26,6 +26,16 @@ export function firstOf(files: ItemFile[], turn: number, now: Date): First | nul
   return file ? { name: file.name, title: titleOf(file.text), text: words(file.text) } : null
 }
 
+export function noDots(text: string) {              // the full stops at its end off
+  let end = text.length
+  while (end > 0 && text[end - 1] === '.') end--
+  return text.slice(0, end)
+}
+
+// The names of the files whose whole title is <title> (its full stop or not), never one that only starts so
+export const exactNames = (files: ItemFile[], title: string) =>
+  files.filter((f) => noDots(titleOf(f.text)) === noDots(title)).map((f) => f.name)
+
 // The name of the first file whose bold title never closes (the runner cannot read it); '' when each reads
 export const unreadable = (files: ItemFile[]) => files.find((f) => !inboxItem(f.text))?.name ?? ''
 

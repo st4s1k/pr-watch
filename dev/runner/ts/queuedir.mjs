@@ -27,7 +27,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
 import { basename, dirname, join } from 'node:path'
 import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { cutWhy, isReplaced, parkedText, titleOf, unparkedText } from './queuedir.ts'
+import { cutWhy, exactNames, isReplaced, noDots, parkedText, titleOf, unparkedText } from './queuedir.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
@@ -140,21 +140,22 @@ export function itemsIn(where) {
 
 export const items = (lane) => itemsIn(folder(lane))
 
-const stripDots = (text) => text.replace(/\.+$/, '')
-
 // The name of the lane's item whose file name is <start> (with .item or not), else whose whole title is it (its full
 // stop or not), else whose title starts so; null
 export function find(lane, start) {
   start = start.replace(/\.item$/, '')
   const found = items(lane)
-  const want = stripDots(start)
-  for (const same of [(n) => n === start, (n, t) => stripDots(titleOf(t)) === want,
-    (n, t) => stripDots(titleOf(t)).startsWith(want)]) {   // the file's name, the whole title, a start
+  const want = noDots(start)
+  for (const same of [(n) => n === start, (n, t) => noDots(titleOf(t)) === want,
+    (n, t) => noDots(titleOf(t)).startsWith(want)]) {   // the file's name, the whole title, a start
     const hit = found.find((i) => same(i.name, i.text))
     if (hit) return hit.name
   }
   return null
 }
+
+// The names of the lane's items whose whole title is <title>
+export const exact = (lane, title) => exactNames(items(lane), title)
 
 // <text> in <path> in one step: a reader (the runner's pass) never sees half of it
 export function writeWhole(path, text) {
@@ -239,10 +240,10 @@ export function park(lane, name, why, at = new Date()) {
 // The inbox file (dev/inbox/, inbox/bugs/, inbox/tests/) whose title is <title> kept in parked/<lane>/ with <why>, the
 // file out of the inbox (the board's Park on a row the runner has not yet put in a queue). The title; null when no file
 export function parkInbox(title, why, at = new Date()) {
-  const want = stripDots(title)
+  const want = noDots(title)
   for (const [dir, lane] of [['', 'app'], ['bugs', 'bugs'], ['tests', 'tests']]) {
     const where = join(f.t, 'inbox', dir)
-    const file = itemsIn(where).find((i) => stripDots(inboxTitle(i.text)) === want || stripDots(titleOf(i.text)) === want)
+    const file = itemsIn(where).find((i) => noDots(inboxTitle(i.text)) === want || noDots(titleOf(i.text)) === want)
     if (!file) continue
     const text = file.text.replace(/\s+$/, '')
     writeParked(lane, slug(titleOf(text) || title), text, why, at)
@@ -354,7 +355,7 @@ export function run(args) {
   const went = locked(() => {
     if (unparking) {
       const parked = itemsIn(join(ROOT, 'parked', lane)).find((i) => i.name === start.replace(/\.item$/, '') ||
-        stripDots(titleOf(i.text)) === stripDots(start))
+        noDots(titleOf(i.text)) === noDots(start))
       if (!parked) return `queuedir unpark: no parked ${lane} item '${start}'`
       unpark(lane, parked.name)
       return save(`unparked: ${titleOf(parked.text) || parked.name}`)

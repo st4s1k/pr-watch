@@ -42,7 +42,7 @@ const removalFiles = (lane = 'tools') => inbox((n) => n.startsWith('remove-') &&
 // work file as main has it on GitHub, '' when git has none
 const workText = (lane = 'tools') => {
   const c = LANES[lane]
-  return spawnSync('git', ['-C', c.dir(), 'show', `origin/main:${c.file}`], { encoding: 'utf8' }).stdout ?? ''
+  return spawnSync(process.env.GIT ?? '/usr/bin/git', ['-C', c.dir(), 'show', `origin/main:${c.file}`], { encoding: 'utf8' }).stdout ?? ''
 }
 
 // The Queue's items as texts: the number before the title dropped, the rest as written

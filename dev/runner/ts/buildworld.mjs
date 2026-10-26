@@ -217,10 +217,11 @@ export function buildWorld(f) {
     },
     itemSpec: (item) => {
       if (!inFolder()) return item
-      const name = queuedir.find(fl, item)
-      if (!name) return item
-      const text = readText(queuedir.pathOf(fl, name)).trim()
-      return `${item}\n\n${text}`
+      const texts = item.split(' · ').map((t) => {
+        const name = queuedir.find(fl, t)
+        return name ? readText(queuedir.pathOf(fl, name)).trim() : ''
+      }).filter(Boolean)
+      return texts.length ? `${item}\n\n${texts.join('\n\n')}` : item
     },
     // the build and its ship
     prompt: () => readText(runner('prompt.md')),

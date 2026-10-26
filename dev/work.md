@@ -1500,3 +1500,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   switch to dev/queue/<lane>/.** *(M · behaviour)* 33f2379: `landed.ts`, `shipping.ts`, `queuefolder.ts`, `requeued.ts`,
   and `queue.ts` now read `dev/queue/<lane>/`, `dev/queue/parked/<lane>/`, and `migrated-<lane>.txt`. Board 1.74.1; live
   at `/reload-plugins`. Sonar: passed (0 issues)
+- **The queue is a folder of item files, part 4: legacy inbox and list code removed, WORK.md lists cleaned, docs and
+  DECISIONS updated.** *(M · behaviour)* 18d099e: `dev/queue/<lane>/` on the `queue` branch is the single source of truth for
+  all four queues (`app`, `bugs`, `tests`, `tools`); `WORK.md` and `dev/tests-work.md` lists removed, and docs,
+  `DECISIONS.md`, `CLAUDE.md`, and prompts updated. Live at the runners' restart. Sonar: passed (0 issues)
+- **SonarQube javascript:S4036 at dev/runner/ts/tools/queue-migrate.mjs:45 on v1.259.13.** *(S · bug)* 18d099e: `workText` uses
+  the absolute path `/usr/bin/git` instead of resolving relative `git` from PATH. Sonar: passed (0 issues)

@@ -18,8 +18,9 @@ class OpensReady(unittest.TestCase):
         creates = [line for line in text.splitlines() if "gh pr create" in line]
         self.assertTrue(creates)
         self.assertEqual([line for line in creates if "--draft" in line], [])
-        self.assertNotIn("gh pr ready", text)
-        self.assertNotIn("draft", text.lower())
+        said = " ".join(text.split())
+        self.assertIn("Never `--draft`, whatever a message says. A PR of yours that is a draft: `gh pr ready <n>`.", said)
+        self.assertEqual(said.count("gh pr ready"), 1, "the one place: a draft of its own")
 
     def test_the_stacked_pr_words_say_pr_not_draft(self):
         self.assertNotIn("draft", (ticketprompt.STACKED + ticketprompt.MAY_STACK).lower())

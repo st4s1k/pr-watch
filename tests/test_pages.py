@@ -1231,15 +1231,15 @@ class Pages(unittest.TestCase):
                                  "API-6": self.ticket("API-6", "Close the check", running=True, card=card)})
         page.wait("document.querySelectorAll('.tgroup').length === 2")
         self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-6", "API-9"])
-        self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgsay').textContent.trim()"),
-                         "You: answer its question before the build.")
-        self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgcount').textContent"), "No PR yet")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-6 .pstate > *')].map(e => e.textContent.trim())"),
+                         ["You", "answer its question before the build."])
+        self.assertIn("No PR yet", page.js("document.querySelector('#ticket-API-6 .byline').textContent"))
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_running_ticket_is_a_card(self):
-        """A ticket whose PR Watch session runs is a card on My PRs (mockups/ticket-card4): its word, the Read-Plan-Build-
-        Test-PR rail, then the rows PRs (both PRs' cards, only there), Chat and Plan, and Open in Jira and Stop under
-        them; Stop posts the ticket's version to /api/tickets/stop. The maintainer, 2026-10-16: "My PRs should be
+        """A ticket whose PR Watch session runs is a card on My PRs, drawn with the PR card's parts (mockups/card-type-roles):
+        its row with the state beside the title, the Read-Plan-Build-Test-PR steps, the PRs' cards (only there), the Plan
+        line and the bar with Chat, Open terminal and Stop; Stop posts the ticket's version to /api/tickets/stop. The maintainer, 2026-10-16: "My PRs should be
         grouped by ticket", and 2026-10-20: "I want to be able to chat with the ticket card"."""
         steps = [{"name": name, "state": state, "words": words} for name, state, words in
                  [("Read", "done", "done"), ("Plan", "done", "2 criteria"), ("Build", "done", "done"),
@@ -1252,17 +1252,17 @@ class Pages(unittest.TestCase):
                                 {"API-9": self.ticket("API-9", "Void a market", running=True, card=card, version="3.2")},
                                 before="window.posted = []; api.post = (path, body) => { posted.push([path, body]); return Promise.resolve({ok: true}); }")
         page.wait("!!document.querySelector('#ticket-API-9.tgcard')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgtitle > *')].map(e => e.textContent)"),
-                         ["[API-9] Void a market", "API-9 ↗", "PR Watch works"])
-        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgmeta').textContent"), "api · 2 PRs · fully automatic")
-        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Nothing for you now: its PRs are open, on My PRs.")
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgrail li')].map(e => [e.className, e.textContent])"),
-                         [["done", "Readdone"], ["done", "Plan2 criteria"], ["done", "Builddone"], ["done", "Testdone"],
-                          ["now run", "PRworking"]])
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgrow > b')].map(e => e.textContent)"), ["PRs", "Chat", "Plan"])
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .prow .title').textContent"), "[API-9] Void a market")
+        self.assertTrue(page.js("document.querySelector('#ticket-API-9 .byline').textContent.startsWith('api · API-9 ↗ · 2 PRs · fully automatic')"))
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .pstate > *')].map(e => e.textContent.trim())"),
+                         ["Nothing for you now", "its PRs are open, on My PRs."])
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .mstage')].map(e => [e.className, e.querySelector('b').textContent + e.querySelector('.mfact').textContent])"),
+                         [["mstage done", "Readdone"], ["mstage done", "Plan2 criteria"], ["mstage done", "Builddone"], ["mstage done", "Testdone"],
+                          ["mstage run", "PRworking"]])
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .mrhead')].map(e => e.textContent)"), ["Plan"])
         self.assertEqual(page.js("[document.querySelectorAll('#ticket-API-9 .minecard').length, "
                                  "document.querySelectorAll('#ticket-API-9 .tgprs-in .minecard').length]"), [2, 2], "the PRs show once, in the PRs row")
-        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgbot .tglink').getAttribute('href')"), "https://acme.example/browse/API-9")
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .byline .tglink').getAttribute('href')"), "https://acme.example/browse/API-9")
         self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 [data-term]').length"), 1 if page.js("LOCAL_PAGE") else 0)
         page.click("#ticket-API-9 [data-tgstop]")
         page.wait("posted.length === 1")
@@ -1298,10 +1298,10 @@ class Pages(unittest.TestCase):
                                 before="window.posted = []; api.post = (path, body) => { posted.push([path, body]); "
                                        "return Promise.resolve({ok: false, message: 'This ticket changed: reload'}); }")
         page.wait("!!document.querySelector('#ticket-API-9.tgcard')")
-        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 .tgrail').length"), 0, "no steps: no rail")
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgrow > b')].map(e => e.textContent)"), ["In its window", "Chat"])
-        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgrow > div').textContent"), "Which base? Answer it in its window.")
-        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 .tgcard button:not([data-tgstop]), #ticket-API-9 .tchoices').length"), 0)
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 .mstrip').length"), 0, "no steps: no strip")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .mpname')].map(e => e.textContent)"), ["In its window"])
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .mpbody').textContent"), "Which base? Answer it in its window.")
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 button:not([data-tgstop], .cbchat), #ticket-API-9 .tchoices').length"), 0)
         page.click("#ticket-API-9 [data-tgstop]")
         page.wait("document.querySelector('#toast').className.includes('bad')")
         self.assertEqual(page.js("document.querySelector('#toastText').textContent"), "This ticket changed: reload")

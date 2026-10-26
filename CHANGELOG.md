@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The ticket card is drawn with the PR card's parts
+
+- **Changed** A ticket's card on My PRs now looks like a PR's card. Its title is one line, cut with "…" when long, and its text sizes are the PR card's. It keeps its tint.
+- **Changed** The state sits beside the title, with its words under it. The line under the title lists the repo, the key's Jira link, the PR count, "fully automatic" and **My tickets ›**.
+- **Changed** **My tickets** is a plain link there, no longer a pill. **Chat** and **Open terminal** are blue links and **Stop** is red.
+- **Changed** The Read, Plan, Build, Test and PR steps use the PR card's dots and lines. **Plan** is one line like a PR card's **Review**.
+
+### The ticket card is drawn with the PR card's parts
+
+- **Changed** A ticket's card on My PRs now looks like a PR's card. Its title is one line, cut with "…" when long, and its text sizes are the PR card's. It keeps its tint.
+- **Changed** The state sits beside the title, with its words under it. The line under the title lists the repo, the key's Jira link, the PR count, "fully automatic" and **My tickets ›**.
+- **Changed** **My tickets** is a plain link there, no longer a pill. **Chat** and **Open terminal** are blue links and **Stop** is red.
+- **Changed** The Read, Plan, Build, Test and PR steps use the PR card's dots and lines. **Plan** is one line like a PR card's **Review**.
+
 ## v1.259.17 · 2026-10-26
 
 ### A fix with nothing left open goes on to wait for GitHub

@@ -4,9 +4,9 @@
    has no CSS nesting before Safari 16.5 */
 @layer components {
   .ticketchat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
-  :is(.cardbar .acts, .tgbot) .cbchat { display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--space-s); border: 0;
+  .cardbar .acts .cbchat { display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--space-s); border: 0;
     border-radius: var(--radius-s); background: none; font-weight: 400; color: var(--blue); }
-  :is(.cardbar .acts, .tgbot) .cbchat[hidden] { display: none; }
+  .cardbar .acts .cbchat[hidden] { display: none; }
   .cbchat svg { width: 14px; height: 14px; }
   .cbchat[aria-pressed="true"] { background: color-mix(in srgb, var(--blue) 16%, transparent); }
   .cbchat-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }

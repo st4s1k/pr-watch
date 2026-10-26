@@ -126,7 +126,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     park: (sha, why, title) => (step(`park ${sha}: ${why}`), w.titles.push(title), w.parks),
     pushQueueChange: async (sha, from) => (step(`push queue ${sha} from ${from}`), queuePushes.shift() ?? sha),
     takeInbox: (files) => step(`take ${files.join(' ')}`),
-    pushQueue: () => (step('push queue'), true),
+    partPath: () => '',
     setAside: (base) => step(`set aside ${base}`),
     keepWork: (dir, name, why) => (w.kept.push(`${dir} ${name} · ${why}`), left.shift() ?? null),
     // a cloud build
@@ -262,11 +262,22 @@ test('an item that does not replay and cannot be parked: stopping', async () => 
   assert.equal(w.said.at(-1), 'stopping: b123456 does not rebase onto the fixed item before')
 })
 
-test('WAITING: the queue change pushed, the next item built from main', async () => {
-  const w = world({ items: ['A.', 'B.', ''], sessions: [{ result: 'WAITING A. · a question' }, ready('b')] })
+test('WAITING: the item parked with its question, not a park toward two, the next item built', async () => {
+  const w = world({ items: ['A.', 'B.', 'C.', ''],
+    sessions: [{ result: 'WAITING A. · q1' }, { result: 'WAITING B. · q2' }, ready('c')] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.ok(w.said.includes('  pushed the queue change'))
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base main0', 'base b'])
+  assert.ok(w.steps.includes('park -: waits for the maintainer: q1'))
+  assert.ok(w.steps.includes('park -: waits for the maintainer: q2'))
+  assert.ok(!w.steps.includes('push queue'))
+  assert.deepEqual(w.titles.slice(0, 2), ['A.', 'B.'])
+})
+
+test('WAITING without a question or a park that fails: said, the runner stops', async () => {
+  const w = world({ items: ['A.', ''], sessions: [{ result: 'WAITING A.' }] })
+  w.parks = false
+  assert.equal(await buildLoop(w, ''), 'stopping')
+  assert.ok(w.steps.includes('park -: waits for the maintainer: no question given'))
+  assert.equal(w.said.at(-1), 'stopping: could not park A.')
 })
 
 test("the usage limit: the same item once it resets, not a try; the network: in 5 min, then 10; set aside each time", async () => {
@@ -644,8 +655,8 @@ test('a ticket session waits for the Mac: no item starts until it ends, said onc
 test("the tests runner's prompt runs one file, never the suite", () => {
   const p = buildPrompt('PROMPT\n', 'base1', '/w/pr-watch-work/testfix', 'testfix', true, 'x.a.A.test_b fails on v1.')
   assert.match(p, /`git -C \.\.\/pr-watch-work\/testfix checkout -B <branch> base1`\. You are the TESTS runner: /)
-  assert.match(p, /the first of dev\/tests-work\.md's "## Queue \(in order\)"/)
-  assert.match(p, /--remove "<item title>"` as the steps say/)
+  assert.match(p, /first of the tests queue \(dev\/queue\/tests\/\)/)
+  assert.match(p, /no `--remove`/)
   assert.match(p, /no `--in-progress`/)
   assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone'))
   assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>`'))

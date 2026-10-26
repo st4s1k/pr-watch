@@ -594,8 +594,8 @@ heading says "waits: N bugs queued" from it. The bug, tests and tools runners ne
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
 runner to run in parallel, and not pile up". The tests job's failing tests no longer queue as bug items in WORK.md's
-Bugs: they go to the tests runner's own queue, `dev/tests-work.md` (one list, "## Queue (in order)", items as in
-WORK.md; `queue-add --lane tests` puts one in `inbox/tests/`, said as "tests place N of M"). The fourth runner
+Bugs: they go to the tests runner's own queue, the folder `dev/queue/tests/` (one file per item, as in the other
+lanes; `queue-add --lane tests` puts one in `inbox/tests/`, said as "tests place N of M"). The fourth runner
 (tmux `pr-watch-testfix`, `LANE=testfix`, "the tests runner") is the bug runner's loop on that list (`runner/ts/buildloop.ts`,
 the same machinery): its own folders `testfix`, `testfix-fix`, `queue-testfix`, `park-testfix` in `../pr-watch-work/`,
 `STOP-testfix`, `.shipped-testfix`, `.queue-base-testfix`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
@@ -605,9 +605,8 @@ parallel with the feature, bug and tools runners: four builds at once, one full 
 
 Its sessions run only the failing test's file, `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`, never the full suite and
 never a whole other module (the full suite is the tests job's). It starts each item at once, whatever this Mac's load: one
-test file is light (the maintainer, 2026-10-22: "I don't like that load is stopping the tests queue"). An item it ships leaves `dev/tests-work.md` through `ship-docs --remove` (which looks in
-WORK.md first, then in that file); one it parks goes under WORK.md's Waiting for the maintainer (`runner/ts/parkitem.ts` takes it out of
-that file). The tests job's items once in the Bugs moved to the tests queue at its first start (2026-10-21, done; the
+test file is light (the maintainer, 2026-10-22: "I don't like that load is stopping the tests queue"). An item it ships goes to `dev/queue/done/tests/` (the runner moves it, no `ship-docs --remove`); one it parks goes to
+`dev/queue/parked/tests/`. The tests job's items once in the Bugs moved to the tests queue at its first start (2026-10-21, done; the
 mark was `state/.tests-moved`). Nothing is queued twice: `queueBugs`' dedupe reads WORK.md,
 the tests file and all the inboxes. Its items stay "S · bug" (the groom ranks by kind). Live at the runners' restart;
 `setup.sh` makes its four folders. Tests: `runner/ts/tests/buildloop.test.mjs`, `control.test.mjs`,

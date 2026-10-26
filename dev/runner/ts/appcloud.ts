@@ -6,7 +6,7 @@ import { cloudPrompt, inCloud, parkedSays } from './cloud.ts'
 import type { BuildWorld } from './buildloop.ts'
 
 // What the cloud build came to: a sha to ship, a sha to park with its words, or null: the item builds here (why is in
-// queue.log). <base>: the item being shipped, or main; <list>: WORK.md's list of this lane
+// queue.log). <base>: the item being shipped, or main; <list>: the lane's queue name (Queue, Bugs), for the cloud note
 export type AppCloud = { sha: string } | { parked: string; sha: string } | null
 
 export async function appCloud(w: BuildWorld, item: string, base: string, list: string): Promise<AppCloud> {

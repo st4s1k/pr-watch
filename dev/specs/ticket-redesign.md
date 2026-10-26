@@ -177,7 +177,7 @@ redraws while the page stays loaded, as folds do today.
 - No Open in Jira and no Jira part on My tickets' card. The no-path case is the row's owner line (above), the
   statuses Jira offers in its hover; `move.py`'s "Not moved: …" words become it.
 - Builds after part 1 of the path-walk bug ("A Jira move walks the shortest path to its status…") is on main. Not
-  there when this part comes up: move it one place down, say so in queue.log.
+  there when this part comes up: end WAITING · waits for that part (the runner parks the item).
 - Contrast: every text of the tab passes 4.5:1 in every theme, the muted grey and the status line included (the
   gallery's contrast check, each new state in the gallery).
 - Picture: a new `docs/using/my-tickets.png`, made by `docs/development/make-screenshots.sh` from the gallery (a story

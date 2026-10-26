@@ -7,6 +7,9 @@ export const short = (sha: string) => sha.slice(0, 7)
 export const slugOf = (title: string) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
 
+// Where a build writes its item's whole new text (a part built): <state>/items/<lane>-<slug of title>.item
+export const partFile = (state: string, lane: string, title: string) => `${state}/items/${lane}-${slugOf(title)}.item`
+
 // <prefix>/<slug of title>, or -2, -3 … after it while <taken> says that name is taken (a parked item's branch, an
 // earlier cloud try's)
 export function freeName(prefix: string, title: string, taken: (name: string) => boolean) {

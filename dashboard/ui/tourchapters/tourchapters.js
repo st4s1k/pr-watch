@@ -178,7 +178,7 @@ const TOUR = (() => {
         example: {say: "a ticket row's Stages button.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
           const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain button
           box.className = "tkact";
-          if (typeof stateMap === "undefined") box.innerHTML = '<button type="button" class="small tkmap">Stages</button>';
+          if (typeof stateMap === "undefined") box.innerHTML = '<button type="button" class="stages small tkmap">Stages</button>';
           else htmPreact.render(stateMap.link("API-212"), box);
           return box;
         }}},

@@ -4065,6 +4065,16 @@ shipped is in `CHANGELOG.md`.
   the text or a name. An update reads the ticket again first: one changed since it was read is shown again, nothing is
   overwritten unseen. A ticket made here is never started by My tickets' flow (`created.json`): Start is yours. Pasted
   secrets are cut before the session or the thread has them, and the chat says what was cut.
+  Then (2026-10-26): the draft opens in the main view area, beside the chat, and the card is one row. The card in the
+  chat is one compact row ("Create in Jira · Task under API-4657 · title…", Open › and Create it). Open › shows the
+  draft in the main view below the top bar (no sheet, no dimming); the chat stays visible and usable. Fields on the
+  left (title editable), the body in the middle at reading width, rendered as Jira will show it (headings, bold,
+  italic, code, lists, tables); Close ×, Esc and Close close it. A change the session makes while it is open redraws
+  the body at once and shows "Updated <time> · <what> · Undo"; Undo works from the view and the chat. Nothing goes
+  to Jira before Create it. One markdown renderer, the one that matches what `bin/newticket/adf.py` sends. Why: "this
+  is unreadable, I would prefer it open as a popup, like the state diagram, over the whole page that I can inspect",
+  "but can I chat about it if I want changes?", "let it use the main view area, and leave chat visible"; to the
+  mockup (`dev/mockups/ticket-popup/a.png`, `b.png`), "Yes, as drawn".
 - **Only the New ticket session drafts a ticket; a ticket's session only says one is needed (2026-10-21).** pr-implement
   and pr-fix never draft, create or edit a Jira ticket: they run
   `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"` and go on. My tickets shows "A ticket is needed"

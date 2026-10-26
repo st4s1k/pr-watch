@@ -4704,3 +4704,12 @@ shipped is in `CHANGELOG.md`.
   path of the repo, a diff read in a checkout, a comment's or a handed change's fix keep waiting for their push.
   PR Watch writes nothing to GitHub. Why: the maintainer's dev chat, 2026-10-26 ("is this frozen or what"): trading
   #201 sat in Pushing · "Fixes not pushed" for 80 minutes over a description-only fix.
+- **A chat's session reads with PR Watch's own words, never Grep or Glob or free Bash (2026-10-26).** This Claude Code has
+  no Grep or Glob tool, so the New ticket chat (the only chat with its own session that `bin/chatstart.py` launches, besides future ones)
+  got the words of `bin/chatreads/` in its spec's `ctl_words`: `code <repo> <pattern>` and `code <repo> show <path>` (git at origin's
+  main of a watched repo, fetched first, never the work tree), `board open` and `board "<words>"` (the team's open tickets,
+  or a search by words), `prs all|<repo>`, `pr-checks <repo> <number>`, and `refs` (the reference repos). Each only reads;
+  the guard allows only the words a spec names. The Ticket chat borrows the ticket's session, which already runs every
+  word; its message only names these. A rule is `<word> *`, so a word with no argument is not allowed: the
+  session says `board open`, `prs all`. Why: chat d8967421, 2026-10-26: the New ticket session could not check Jira for a
+  duplicate or find the PR behind a failing check; the maintainer, "you're the boss".

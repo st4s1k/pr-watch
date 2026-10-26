@@ -34,8 +34,10 @@ class Rules(unittest.TestCase):
 
     def test_the_session_runs_a_fixed_list_in_dont_ask_mode(self):
         allowed = self.allowed()
-        for rule in ("Read", "Grep", "Glob", "Skill(writing-std)"):
+        for rule in ("Read", "Skill(writing-std)"):
             self.assertIn(rule, allowed)
+        for rule in ("Grep", "Glob"):                       # this Claude Code has neither tool: its reads are PR Watch's words
+            self.assertNotIn(rule, allowed)
         self.assertEqual([rule for rule in allowed if rule.startswith("Skill(")], ["Skill(writing-std)"])
         self.assertNotIn("Write", allowed)
         self.assertFalse([rule for rule in allowed if rule.startswith("Bash(") and "pr-watch-ctl.sh" not in rule])
@@ -49,6 +51,23 @@ class Rules(unittest.TestCase):
                 self.assertTrue(runs(f"{quote}{ctl}{quote} {command}", allowed, []), (quote, command))
             for command in ("shutdown", "auto-merge-on", "report \"x\"", "claim-ticket ABC-1", "errors-ack 3"):
                 self.assertFalse(runs(f"{quote}{ctl}{quote} {command}", allowed, []), (quote, command))
+
+    def test_new_ticket_reads_with_pr_watchs_words(self):
+        ctl, spec = f"{APP}/pr-watch-ctl.sh", chat.spec_of("New ticket")
+        with mock.patch.object(jobfiles, "ctl", return_value=ctl), mock.patch.object(chatstart, "HERE", APP):
+            flags = chatstart.rules_of(spec)
+        allowed = flags[flags.index("--allowedTools") + 1:]
+        self.assertIn("Read", allowed)
+        self.assertFalse({"Grep", "Glob"} & set(allowed))
+        # a rule is `<word> *`: a bare word does not match, so the session says `board open` and `prs all`
+        for command in ('code api "refund"', "code api show src/a.py", "board open", 'board "refund"', "prs all", "prs api",
+                        "pr-checks api 7", "refs grep refund", "refs show architecture docs/a.md"):
+            self.assertTrue(runs(f"'{ctl}' {command}", allowed, []), command)
+        for command in ("shutdown", "merge api 7", "report \"x\"", "reply api 7 all x"):
+            self.assertFalse(runs(f"'{ctl}' {command}", allowed, []), command)
+        limits = guard.limits(["/state/chats/ab12cd34"], jira_site="acme.atlassian.net", ctl_words=chat.ctl_words_of(spec))
+        for word in ("code", "board", "prs", "pr-checks", "refs"):
+            self.assertIn(word, limits["ctl_words"], word)
 
     def test_the_guard_holds_the_same_words(self):
         limits = guard.limits(["/state/chats/ab12cd34"], jira_site="acme.atlassian.net",

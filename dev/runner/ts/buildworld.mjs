@@ -150,6 +150,7 @@ export function buildWorld(f, shipHow = undefined) {
     queueError: () => queueError,
     applyInbox: () => {
       if (inFolder()) {
+        toolLogged(f.log, 'queue-migrate', fl)      // the hand-dropped items and the remove files, into the folder
         toolLogged(f.log, 'queuedir', 'sync')
         const all = queuedir.items(fl)
         let seen = null

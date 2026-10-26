@@ -93,6 +93,19 @@ export function migrate(text, add = queuedir.add, lane = 'tools') {
   return [written, texts.length]
 }
 
+// The folder's items a remove-*.txt file names (its title start), cut with the reason: a removal drops what is in the
+// folder already, not only what would come in. The titles dropped
+function dropRemoved(lane = 'tools') {
+  const dropped = []
+  for (const g of removals(lane)) {
+    const name = queuedir.items(lane).find((i) => noStop(queuedir.titleOf(i.text)).startsWith(g))?.name
+    if (!name) continue
+    dropped.push(name)
+    queuedir.drop(lane, name, 'removed by its remove file in the inbox')
+  }
+  return dropped
+}
+
 // The inbox files used, to <inbox>/done/
 function moveInbox(lane = 'tools') {
   const dir = LANES[lane].inbox()
@@ -121,6 +134,7 @@ export function main(args) {
     return 0
   }
   const said = queuedir.locked(() => {              // the runner's sync waits: no half-made folder is committed
+    dropRemoved(lane)
     const [written, count] = migrate(text, queuedir.add, lane)
     if (!written.length && count) return `queue-migrate: ${count} items planned, the folder did not match: nothing moved`
     moveInbox(lane)

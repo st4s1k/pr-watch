@@ -393,7 +393,7 @@ pictures in it: on a new release, or on the newest one when none came (`state/.n
 ("tests vX: no checkout, trying again: <what git said>"); an index.lock there that no git holds, older than 10 min, is
 removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`, with each run's kind: changed or nightly); the last tag tested: `state/.tested-tag`; `stop-tests`
-ends it. While `state/.test-later` exists the build prompt says to write tests and run none; since 2026-10-26 a feature build (lane app) runs the full suite before it ships (DECISIONS "Shipping never waits for tests"; queued in tools).
+ends it. While `state/.test-later` exists the build prompt says to write tests and run none; since 2026-10-26 a feature build (lane app) ships fully covered by its own tests: one test per "What you'll see" and "Expected" line (DECISIONS "Shipping never waits for tests"; queued in tools).
 After each run, passed or failed, the tests job scans origin/main with SonarQube once (the maintainer, 2026-10-24: "run
 sonar before every release"; `runner/ts/sonar.ts`, `sonarworld.mjs`), after the release is counted, so a scan never holds a
 release; the same main is not scanned twice, and a ticket session that waits for the Mac skips it. Docker or the server

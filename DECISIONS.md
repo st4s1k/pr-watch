@@ -3262,15 +3262,15 @@ shipped is in `CHANGELOG.md`.
   across 130 Tests queue items and 86 builder commits, `tests/run.sh --changed` catches 72 % of all queued test
   failures (94 % of the last 50) at a median cost of 0 s across all commits and 12 s on code-changing commits (2.9 min
   average); the maintainer picked "Run all changed files' tests (`tests/run.sh --changed`) before push".
-  Then (2026-10-26) no feature build goes untested: every build of the feature runner (lane app) runs PR Watch's full
-  suite before it ships and fixes in the same session what it broke; the maintainer: "need a new rule, that will
-  probably also save us some token rate usage, no feature build goes untested (fully)". (1) The gate: no test that
-  passed on main fails after the build; failures already on main (about 20 parked test items) do not block it; the
-  comparison is main's last full run (the tests job's result). (2) The suite runs as suites run here: TEST_JOBS=4,
-  one full suite at a time on the Mac, and it holds for a ticket session waiting for the Mac (tests/run.sh macwait
-  hold). (3) The tests job stays, once per release, as the net for bug and tools builds, which stay as they are.
-  Why: a breakage found later comes back as a "<test> fails on vX" item that a tests-runner session fixes without the
-  build's context, which costs more; the review card build (A2) took 61 min against ~14 and 1.59 M units.
+  Then (2026-10-26) no feature build ships without tests: a feature (lane app, the feature runner) ships fully covered
+  by its own tests. The maintainer: "need a new rule, that will probably also save us some token rate usage, no
+  feature build goes untested (fully)", then "it may be slow to deliver, but this will make the building queue go
+  slow, and probably save us some usage rate", then, correcting a first reading (a full-suite run before every
+  feature ship, dropped): "I meant fully covered with tests the feature". The build writes a test for every behaviour
+  and every visible part its item names (each "What you'll see" and "Expected" line has a test that fails without the
+  change), runs them, and ships only when they pass; the ship check refuses a feature commit whose changed Python
+  lines in bin/ and dashboard/ no test runs. No full-suite gate. Bug and tools builds stay as they are. Why: a
+  feature without tests breaks later and costs a separate fix session; slower builds are accepted.
 - **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the
   maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they have their own queue,
   below); a second runner works it beside the feature runner, in its own folders, and the two take turns to push and
@@ -4355,6 +4355,8 @@ shipped is in `CHANGELOG.md`.
   side is TypeScript"). Why: one queue-folder part took 3.5 hours and 35 files, the README pictures blocked releases
   for 40 minutes, the full port was planned at 27-53 runner hours. The maintainer, 2026-10-22: "is our development
   too 'right', this is a pet project after all, what can be done quick and painless?", then "all three".
+  Then (2026-10-26): rule (2)'s "tests only where a break would hurt" no longer holds for features: a feature ships
+  fully covered by its own tests ("Shipping never waits for tests", its Then of 2026-10-26). Bug and tools builds keep it.
 - **Page tests are parked as a whole until the app is in maintenance; until then the maintainer checks the page by
   looking at it.** They come back when the maintainer is mostly satisfied with the app, the queues are small and the
   changes small. Tests never draw the dashboard or the panel in a
@@ -4468,6 +4470,8 @@ shipped is in `CHANGELOG.md`.
   change is still shown as a mockup before it is queued, every time. The docs pictures stay. Why: the maintainer,
   "I'm your headless chrome remember? we decided to reduce tests in favor of speed and economy, especially headless
   chrome tests", "yes"; "when I ask for UI changes I ALWAYS want to preview the changes before queueing them".
+  Then (2026-10-26): a feature's look is now covered by its own tests too (each "What you'll see" line has a test); "a look's Test
+  line says none" no longer holds for features ("Shipping never waits for tests", its Then of 2026-10-26).
 - **A fold's content starts after its chevron, with a thin line under the chevron (2026-10-24).** One shared fold
   piece: the caret's column, then the title; the content in the same columns, a 1 px line down the caret column's
   middle to the content's end; a fold inside a fold steps in one column with its own line. The same piece opens and

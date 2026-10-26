@@ -59,3 +59,12 @@ test('an ask matches its item by full title or title start, with or without the 
   expect(stillAsked(groom, ['A bug.'])).toEqual({ ...groom, asks: [ask('queue', 'A bug.'), ask('queue', 'A b')] })
   expect(stillAsked(null, ['A bug'])).toBeNull()
 })
+
+test("a Waiting entry whose text file is gone is marked, one whose file is on disk is not", async () => {
+  const entry = (n: string) => `- **Entry ${n}.** Parked by the queue runner on 2026-10-25 10:00: why; nothing was built. Its text: \`dev/parked/${n}.item\`.\n`
+  const main = MAIN.replace('- **A parked one.** Why.\n', entry('kept') + entry('sorted'))
+  const io = fakeIo({ files: { [STATE + '/groom.json']: groomed(), [TOOLS + '/work.md']: WORK, [TOOLS + '/parked/kept.item']: '**Entry kept.**\n' },
+    runs: (argv) => (argv.includes('show') && argv.some((a) => a.endsWith(':WORK.md')) ? main : undefined) })
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.questions?.map((p) => [p.title, !!p.gone])).toEqual([['Entry kept.', false], ['Entry sorted.', true]])
+})

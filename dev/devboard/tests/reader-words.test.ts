@@ -125,6 +125,18 @@ test("a tools item parked as a file in the queue folder is asked about too, its 
   expect(lines.join('\n')).not.toContain('An old entry')
 })
 
+test('a cut tools item and a Waiting entry whose text file is gone are not asked about', () => {
+  const parked = { tools: [{ title: 'A cut file', day: '10-24 09:12', why: 'cut: not needed', file: '/t/queue/parked/tools/c.item' },
+    { title: 'A kept file', day: '10-24 09:12', why: 'the check failed', file: '/t/queue/parked/tools/k.item' }] }
+  const queue = { ...SPEC.queue!, parked: ['Sorted one', 'Open one'], questions: [{ title: 'Sorted one', question: 'Why?', gone: true },
+    { title: 'Open one', question: 'Which?' }] }
+  const joined = text({ ...SPEC, queue, parked }, TODAY).join('\n')
+  expect(joined).not.toContain('A cut file')
+  expect(joined).not.toContain('Sorted one')
+  expect(joined).toContain('A kept file')
+  expect(joined).toContain('Open one')
+})
+
 test("what a parked item asks: its text's last question, else its first sentence", () => {
   const body = '\nWhat waits.\n\n- **Up to 8 workers.** Shipped without it. The app cannot read\n  the window. Read it that way, or leave it'
     + ' out? Say which.\n- **The suite.** *(S · bug)* Builders run no tests. Keep it so.\n1. **Numbered.**\n\nA paragraph.\n  Not its text.\n'

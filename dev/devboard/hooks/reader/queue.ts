@@ -12,6 +12,7 @@ import { after, plain } from './text.ts'
 import { inboxTitle, stillAsked, titlesIn } from './asks.ts'
 import { docsSweep } from './docsweep.ts'
 import { itemsIn } from './parked.ts'
+import { TEXT_FILE } from './lanepark.ts'
 import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
 import { recentFlaky } from './flaky.ts'
@@ -123,7 +124,11 @@ export async function queue(io: Io, f: Files, item: string | null, bug: string |
   const text = f.work ? (await io.read(f.work)) ?? '' : await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')
   const body = section(text, 'Waiting for the maintainer')
   const waiting = body.includes('\n') ? after(body, '\n') : body
-  const questions = itemsIn(waiting)                        // each parked item and what it asks
+  const kept = new Set((await io.list(io.tools + '/parked')).map((e) => e.name))
+  const questions = itemsIn(waiting).map((p) => {           // each parked item and what it asks
+    const name = TEXT_FILE.exec(p.text ?? '')?.[1]
+    return name && !kept.has(name) ? { ...p, gone: true } : p
+  })
   const parked = questions.map((p) => p.title)
   const flaky = recentFlaky((await io.read(f.flaky)) ?? '', io.now)
   return { next: items, count: items.length, parked, bugs, testfix,

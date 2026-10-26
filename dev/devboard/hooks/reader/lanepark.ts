@@ -20,7 +20,7 @@ export type ParkRows = Partial<Record<ParkLane, ParkedRow[]>>
 
 // "Parked by the queue runner on 2026-10-24 23:37: <why>" up to where the entry tells its build or branch
 const PARKED_ENTRY = /Parked by the (?:queue|bug|tests|tools) runner on (\d{4}-\d\d-\d\d \d\d:\d\d): (.*?)(?:; its build is|; nothing was built|\. Its branch|\. Nothing was committed)/
-const TEXT_FILE = /`dev\/parked\/([^`/]+\.item)`/
+export const TEXT_FILE = /`dev\/parked\/([^`/]+\.item)`/
 const TAG = /\*\(\w+ · (\w+)\)\*/
 
 // A runner's entry as a row (no file yet); null for one by hand
@@ -52,7 +52,7 @@ const newest = (rows: ParkedRow[]) => [...rows].sort((a, b) => Number(a.day < b.
 // Each lane's parked rows: <app> the entries under WORK.md's Waiting, <tools> work.md's, <queued> the titles in the three
 // app queues (a row whose item is queued again is a half-done Unpark: left out); each lane's folder of files too
 export async function lanePark(io: Io, f: Files, app: Parked[], tools: Parked[], queued: string[]): Promise<ParkRows> {
-  const back = new Set(queued.map(plain))
+  const back = new Set(queued.map((t) => plain(t)))
   const rows: Record<ParkLane, ParkedRow[]> = { queue: [], bugs: [], testfix: [], tools: [] }
   for (const p of app) {
     const row = entryRow(p)

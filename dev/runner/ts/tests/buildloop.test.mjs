@@ -27,7 +27,7 @@ const DEV = '/w/pr-watch-work/dev'
 // build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
 // said in w.said, slept in w.slept (seconds in all), each keep in w.kept
 function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], rooms = [], lane = '', inbox = [], queuePushes = [],
-  left = [], locks = [], } = {}) {
+  left = [], locks = [], bugs = [], } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
@@ -36,6 +36,10 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     steps: [], said: [], turned: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
     titles: [], kept: [],                            // the title each ship and park was handed; each keep
     cloud: false,                                    // the lane's cloud setting
+    bugCounts: [],                                   // the Bugs queue's size at each look (the last one stays)
+    bugsQueued: () => (w.bugCounts.length > 1 ? w.bugCounts.shift() : w.bugCounts[0] ?? 0),
+    markBugs: (n) => w.marks.push(n),               // what the board is told each look
+    marks: [],
     started: { link: 'https://claude.ai/code/session_01abc', why: '' },   // what claude --cloud said
     remote: {},                                      // origin's branches the cloud session pushes: each its sha
     taken: true,                                     // the cloud's branch taken into the build folder
@@ -722,4 +726,66 @@ test('the tests runner: passes that drop items are no build tries: three in a ro
   assert.equal(w.steps.filter((s) => s.startsWith('drop ')).length, 3)
   assert.ok(w.steps.includes('session build'))
   assert.ok(!w.said.some((l) => l.startsWith('no progress')))
+})
+
+// The feature runner waits for the Bugs queue (the maintainer, 2026-10-26: "no release and new feature untill bug queue is empty")
+test('Bugs queued: no item starts, one line, a look every 5 min; the board is told the count', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1')] })
+  w.bugCounts = [3, 3, 0]
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.said.filter((l) => /^(waits|goes on): .*bugs queued|^start/.test(l)), ['waits: 3 bugs queued', 'goes on: no bugs queued',
+    'start: First.'])
+  assert.deepEqual(w.marks, [3, 3, 0, 0])
+  assert.ok(w.slept >= 2 * IDLE_WAIT)
+})
+
+test('Bugs go from 2 to 0 during a wait: the runner goes on and says so', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1')] })
+  w.bugCounts = [2, 1, 0]
+  await buildLoop(w, '')
+  assert.deepEqual(w.said.filter((l) => /^(waits|goes on): .*bugs queued/.test(l)), ['waits: 2 bugs queued', 'goes on: no bugs queued'])
+})
+
+test('Bugs empty: the item starts, nothing said', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1')] })
+  await buildLoop(w, '')
+  assert.ok(w.steps.includes('session build'))
+  assert.equal(w.said.filter((l) => /^(waits|goes on): .*bugs queued/.test(l)).length, 0)
+})
+
+test('the bug runner ignores the Bugs queue', async () => {
+  const w = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')] })
+  w.bugCounts = [5]
+  await buildLoop(w, '')
+  assert.ok(w.steps.includes('session build'))
+  assert.equal(w.said.filter((l) => /^(waits|goes on): .*bugs queued/.test(l)).length, 0)
+  assert.deepEqual(w.marks, [])
+})
+
+test('a ship held for Bugs keeps its item in the queue: built and shipped again once Bugs are gone', async () => {
+  const w = world({ items: ['First.', 'First.', ''], sessions: [ready('sha1'), ready('sha1b')], ships: ['held', 'shipped'] })
+  w.bugCounts = [0, 2, 0]
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('ship')), ['ship sha1', 'ship sha1b'])
+  assert.deepEqual(w.said.filter((l) => /stopping/.test(l)), [])
+})
+
+test('an item built on a held one is kept too, not shipped over it', async () => {
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')], ships: ['held'] })
+  await buildLoop(w, '')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('ship')), ['ship sha1'])
+  assert.ok(w.said.some((l) => /sha2 kept, not shipped/.test(l)))
+})
+
+test('the last item held for Bugs is built again: the runner never says "queue empty: done" over it', async () => {
+  const w = world({ items: ['First.', '', 'First.', ''], sessions: [ready('sha1'), ready('sha1b')], ships: ['held', 'shipped'] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('ship')), ['ship sha1', 'ship sha1b'])
+})
+
+test('a queue change in the pass after a held ship is not pushed over it', async () => {
+  const w = world({ items: ['A.', 'A.', ''], sessions: [ready('a'), ready('a2')], ships: ['held', 'shipped'] })
+  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
+  await buildLoop(w, '')
+  assert.ok(!w.steps.some((s) => s.startsWith('push queue q-a')))
 })

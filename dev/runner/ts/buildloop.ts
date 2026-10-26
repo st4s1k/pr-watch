@@ -10,16 +10,19 @@
 // shipped or parked; its inbox files move to done only then. Before each build, what its build folder has uncommitted
 // goes on a branch (keep.ts), so a build never meets an earlier one's leftovers. An item of size M or larger has a plan
 // session first and its build follows the plan, a failed build gets one more on Opus (plan.ts). With the lane's cloud setting on,
-// a cloud session builds the item instead and its branch is shipped the same way (appcloud.ts). Pure: the runner's world comes
+// a cloud session builds the item instead and its branch is shipped the same way (appcloud.ts). The feature runner
+// starts nothing and pushes nothing while the Bugs queue has an item (bugswait.ts); a ship that found one is held:
+// its item stays in the queue and is built again once Bugs are empty. Pure: the runner's world comes
 // in as a BuildWorld, the real one in buildworld.mjs.
 import { sameTitle, tagOf } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
+import { bugsLook, type BugsWorld } from './bugswait.ts'
 import type { CloudWorld } from './cloud.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { FEATURE_TESTS } from './featuretests.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
-import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { batchNote, pickBatch, planBatchNote, recheck, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
   type BatchItem, type RecheckWorld } from './testbatch.ts'
@@ -31,7 +34,7 @@ export const MOST_PARKS = 2                         // items parked in a row bef
 
 export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld &
   Pick<PlanWorld, 'read' | 'planFile' | 'session'> &
-  CloudWorld & RecheckWorld & {
+  CloudWorld & RecheckWorld & BugsWorld & {
   lane: string                                      // '' the feature runner, bugs the bug runner, testfix the tests runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (/bugs, /testfix)
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
@@ -122,6 +125,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   let start = ''                                    // a base not built on yet: the next pass starts on it
   let parks = 0
   let shipping: Promise<string> | null = null
+  const bugsLooked = bugsLook()
+  let held = false                                  // the item shipped last was held for Bugs (its branch is kept)
   const parked = () => {                            // false when two in a row: something larger is wrong
     parks++
     if (parks < MOST_PARKS) return true
@@ -133,6 +138,12 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     const shipped = await shipping
     shipping = null
     if (shipped === 'shipped') parks = 0
+    else if (shipped === 'held') {                  // not pushed, not parked: no count; built again when Bugs are empty
+      held = true
+      built.again()
+      base = ''
+      start = ''                                    // a base with the held item in it is no base
+    }
     else if (shipped === 'parked') return parked()
     else {                                          // the push named when it was the push (2026-10-14)
       w.say(`stopping: ${shipped === 'unpushed' ? 'the push could not land' : 'the item being tested failed'}`)
@@ -159,6 +170,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   const shipReady = async (built: string, item: string) => {   // a built commit, shipped beside the next build
     let sha = built                                 // (false: the runner stops)
     if (!(await finish())) return false
+    if (held) {                                     // the item before it waits for Bugs: this one, built on it, waits too
+      held = false
+      w.say(`  ${short(sha)} kept, not shipped: the item before it waits for the Bugs queue`)
+      return true
+    }
     const shipped = w.lastShipped()
     if (base && shipped !== base) {                 // the item before got a fix, or was replayed over a release
       const moved = await w.replay(w.dev, sha, shipped, base)
@@ -196,6 +212,15 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         lock.wait(w)
         continue
       }
+      if (w.lane === '') {                          // the feature runner: no new item and no push while Bugs wait
+        const bugs = bugsLooked(w)
+        held = false
+        if (bugs) {
+          if (!(await finish())) return 'stopping'
+          nap(w, IDLE_WAIT, w.stop)
+          continue
+        }
+      }
       await w.docs()                                // once a day: a page that no longer matches the app is queued
       w.fetch()
       if (base && !start && w.onMain(base)) base = ''   // its item shipped: main's list is the one to read
@@ -206,6 +231,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       if (used !== from) {                          // the queue change on main before the build starts
         w.say(w.subject(used))
         if (!(await finish())) return 'stopping'    // the item being shipped first: the change goes on top of it
+        if (held) continue                          // it was held: nothing of it goes to main; the change waits too
         used = await w.pushQueueChange(used, from)
         if (!used) {
           w.say('stopping: the queue change did not reach main (its inbox files are kept)')
@@ -229,6 +255,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       if (!item || built.stuck(itemState(work, w.list))) {
         if (!(await finish())) return 'stopping'
+        if (held) continue                          // the last item was held: it is built again, the queue is not empty
         w.say(item ? `no progress on "${item}" twice: stopping` : 'the queue is empty: done')
         return item ? 'stopping' : 'done'
       }

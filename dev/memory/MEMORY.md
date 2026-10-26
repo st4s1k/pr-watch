@@ -19,7 +19,7 @@
 - [Ticket board built here](pr-watch-session-only.md) — since 2026-10-13 the pr-watch-dev sessions build plugins/ticketboard; no session of its own
 - [Devboard scope](devboard-scope.md) — the dev board shows only the development pipeline: no PR Watch app sessions, no service work; one board only, the pane
 - [Tools move into the repo](tools-local-only.md) — pr-watch-tools becomes pr-watch/dev with its full history (2026-10-13); app never ships dev/
-- [Tests job](test-later-mode.md) — items ship after a parse check; a tests job runs the full suite on each release and queues failures as bug items
+- [Tests job](test-later-mode.md) — features ship fully covered by their own tests (2026-10-26); bug/tools builds ship after a parse check; the tests job queues failures
 - [Settle before queue](settle-before-queue.md) — UI change: a picture first, always; behaviour: 3 lines; queue only after a yes; never stop a build for wording
 - [Rules model settled](rules-model-settled.md) — most specific wins, higher wins; switches are the lowest rule of their kind (2026-10-08); four review answers
 - [Board depends one way](board-depends-one-way.md) — PR Watch never depends on the dev board; the board uses pr-watch-ctl.sh, whose commands stay general
@@ -85,7 +85,7 @@
 - [Mac stays awake](mac-stays-awake.md) — lid close sleeps despite Amphetamine; pmset -c disablesleep 1 since 2026-10-22 (charger only)
 - [Design tokens](design-tokens.md) — shared tokens/variables for type, colour, spacing; no per-component sizes or greys
 - [Decisions, not memory](decisions-not-memory.md) — a decision goes into DECISIONS.md the same day; new work follows it at once, never old way then rewrite
-- [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts; release per main/bugs item, tests never gate it
+- [Pet project, light process](pet-project-light.md) — short items, smallest build, tests only where a break hurts; release per main/bugs item; features fully covered by tests (2026-10-26)
 - [Check agent claims](check-agent-claims.md) — open the picture or log before relaying an agent's claim about it
 - [Decisions as a quiz](decisions-as-quiz.md) — every decision for the maintainer goes as AskUserQuestion, my pick first; never an open question in prose
 - [Dev agents on Sonnet](dev-agents-sonnet.md) — this chat's agents run Sonnet (general-purpose with model set, never a fork); Opus only for design debates and hard bugs (2026-10-24)

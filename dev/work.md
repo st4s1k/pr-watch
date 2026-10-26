@@ -1633,3 +1633,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   entry whose text file in dev/parked/ is gone. A plain parked file and an entry whose file exists still show. Board
   1.76.3, live at the board's reload. The 22 old WORK.md entries are still there: they need `run-queue.sh groom drop
   waiting` for each, in one batched push, which a build may not run. Sonar: clean
+- **SonarQube Web:S5254 at dev/specs/cardtop-proposal.html:4 on v1.261.3.** *(S · bug)* 63c2da7: The cardtop proposal
+  page now says its language (lang="en" on the html tag), so screen readers read it right. Nothing else changed. Sonar
+  false positive: Web:PageWithoutTitleCheck dev/specs/cardtop-proposal.html:1, the page has a <title>cardtop</title> in
+  its head. Sonar: 1 fixed

@@ -4401,6 +4401,14 @@ shipped is in `CHANGELOG.md`.
   opens (its chevron column kept, so titles line up), as on My tickets. Why: the maintainer, on a Quiet card holding
   only Stages: "should stages be hidden in quiet? or in title", picked "Title line, no chevron", then "Queue as drawn"
   on dev/mockups/others-stages/others-stages-*.png.
+  Then (2026-10-26): the Stages button is a tinted word everywhere it shows (a PR card's control bar, a teammate's
+  row's line two, a ticket's): "Stages" in blue on a soft blue fill with a blue edge, the same height as the other
+  buttons, no glow, no symbol. A new `ui/button` variant `stages`, from new tokens `--btn-stages-ink` (= `--blue`),
+  `--btn-stages-bg` (blue 14 % on panel), `--btn-stages-edge` (blue 38 % on panel) and `--btn-stages-hover` (blue
+  22 % on panel). Pictures: `dev/mockups/stages-button/tint/tint.png`, `dev/mockups/stages-button/symbols/inplace/
+  inplace.png` (top block, "Word-only, tinted"). Why: the maintainer: "I want a special tint or even symbol for stages
+  button", then "tint - yes, but either text or symbol"; after nine drawn symbols
+  (`dev/mockups/stages-button/symbols/sheet/sheet.png`) picked "Tinted word": an icon alone is found only by hovering it.
 - **My tickets starts the work, My PRs runs it (2026-10-23).** Starting controls live on My tickets: Start, Resume,
   Build it, Start in my session (a ticket nobody started has no My PRs card). Once a session runs, its controls live
   only on its My PRs card: a running ticket's card on My tickets has no switch, Open terminal or Stop, only Comments

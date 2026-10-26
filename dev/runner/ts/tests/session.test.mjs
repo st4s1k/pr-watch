@@ -413,3 +413,11 @@ test("a READY sha that is no commit is a failed answer; one whose start is HEAD'
   none.commitOf = () => ''
   assert.equal((await session(none, 'Do it.', 'doctor')).result, 'READY - doctor · nothing')
 })
+
+test('a READY word or path (plan, groom, triage) is not checked as a sha', async () => {
+  for (const [answer, label] of [['READY groom', 'groom'], ['READY triage', 'triage'], ['READY /a/path/plan.md', 'plan']]) {
+    const w = world({ runs: [{ answer: answer + '\n' }] })
+    w.commitOf = () => ''
+    assert.equal((await session(w, 'Do it.', label)).result, answer)
+  }
+})

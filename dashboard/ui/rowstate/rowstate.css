@@ -4,7 +4,7 @@
    Each :hover is written :is(:hover, .hovered): the gallery (ui/rowstate/rowstates.js) shows a state with the class.
    A folded row lights up a little under the mouse (mockups/rowhover, look B, extra.css: .rh-b; the maintainer
    2026-10-09: "go with your pick", then "yes, one-line rows too"): a faint wash under it, the theme's text at 5 %,
-   6 px in from the surface's sides with 8 px corners, and the faint lines over and under it (ui/hairline/) fade.
+   6 px in from the surface's sides with 6 px corners, and the faint lines over and under it (ui/hairline/) fade.
    My PRs' folded rows (ui/minerow/): the wash is the row's button, and the caret turns the text's colour; under the
    mouse means the row, not Reviewing now's bar under it (ui/reviewrail/), which keeps the line under the card.
    A band's closed rows (ui/prrow/'s .onerow, ui/bandfold/) and the Review queue's, Activity's and log's (a.item): the

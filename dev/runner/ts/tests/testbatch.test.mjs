@@ -92,3 +92,14 @@ test('the build prompt\'s part for a batch, and for one item with failing tests'
   assert.match(planBatchNote(items), /Plan these 2 items as one; name each item's cause with file:line/)
   assert.equal(planBatchNote(items.slice(0, 1)), '')
 })
+
+test('more than 3 items: the count is said first; STOP after the first item runs one test only', () => {
+  const w = world([[], [], [], [], []])
+  let stop = false
+  w.recheck = (sha, tests) => (w.calls.push([sha, tests]), (stop = true), [])
+  const batch = pickBatch(list(...[1, 2, 3, 4].map((n) => item(n, 'S', [X(n)]))), 'Queue')
+  const left = recheck(w, batch, 'abcdef0123', () => stop)
+  assert.equal(w.calls.length, 1)
+  assert.equal(left.length, 3)
+  assert.match(w.said[0], /^rechecking 4 queued tests on main abcdef0; a STOP ends it/)
+})

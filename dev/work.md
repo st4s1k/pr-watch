@@ -1558,3 +1558,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   runners' restart. WORK.md's Rules for building (root file, outside dev/) still says tests may wait; it waits for a
   hand edit. Sonar false positive: S8786 dev/runner/ts/buildloop.ts:95 and :110, S6544 :132 and :249, old code that only
   moved down by my added lines. Sonar: skipped, the 4 shown are old lines moved down
+- **The feature runner starts and ships nothing while the Bugs queue has an item.** *(M · behaviour)* 545be11: The
+  feature runner counts the item files in bugs/ on origin/queue (fetched fresh) at each pass, before docs, plan and
+  build. With one or more it starts no item, says "waits: N bugs queued" once, looks again in 5 min and says "goes on:
+  no bugs queued" once when none are left. A ship that meets a bug just before its push pushes and releases nothing
+  ("<sha> not pushed: N bugs queued"): the answer is "held", the item is neither shipped nor parked and is built again
+  once Bugs are empty; an item built on top of it is kept too. The bug, tests and tools runners never look, and bug
+  fixes still release. The runner writes the count to state/.queue-bugs-wait and the Features heading on the dev board
+  says "waits: N bugs queued" from it (board 1.76.1, live at once). The runner side is live at the runners' restart.
+  After it ships, run `dev/run-queue.sh resume queue` to end the hand pause. Sonar: skipped, the 6 it lists are old
+  lines of buildloop.ts, buildworld.mjs and commands.mjs whose numbers moved; none comes from this change

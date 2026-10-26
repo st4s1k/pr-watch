@@ -1,5 +1,4 @@
 // What deserves a toast, each with the key it is told once by, and the tone its notification is shown in. Pure, no $.
-import { calm } from './finished.ts'
 import type { BoardData, Tone } from './model.ts'
 import { partKey } from './reader/parts.ts'
 import { cut, plural, shortTest } from './text.ts'
@@ -12,18 +11,11 @@ const FRESH = 15
 // A toast kept as a notification until dismissed, with when it was said
 export type Note = { key: string; text: string; at: number }
 
-// A stop (either runner), a failed test, a release, a tests job run that failed, an inbox file not applied, a new
-// Stuck row, a costly build
+// Only news: a failed test, a release, a tests job run that failed, a costly build. A runner's red error (a stop, an
+// inbox file not applied, a Stuck row) is an Errors row instead, sorted by the errors loop (runner/ts/runnererrors.ts;
+// the maintainer, 2026-10-26: "Errors, sorted, and I'm told")
 export function toasts(d: BoardData): Toast[] {
   const out: Toast[] = []
-  const r = d.runner
-  if (!r.running && r.stopped && !calm(r.stopped)) {
-    out.push({ key: 'stopped:' + r.stopped.time + ':' + (r.stopped.item || ''), text: 'Runner stopped: ' + (r.stopped.why || 'see /devboard') })
-  }
-  const b = d.bugs && d.bugs.runner
-  if (b && b.stopped && !calm(b.stopped)) {
-    out.push({ key: 'bugs-stopped:' + b.stopped.time + ':' + (b.stopped.item || ''), text: 'Bug runner stopped: ' + (b.stopped.why || 'see /devboard') })
-  }
   for (const f of [...((d.testing && d.testing.failed) || []), ...(d.failing || [])]) {
     out.push({ key: 'failed:' + f.test, text: 'Test failed: ' + shortTest(f.test) + ': ' + cut(f.error, 80) })
   }
@@ -38,15 +30,6 @@ export function toasts(d: BoardData): Toast[] {
     const inQueue = j.failed.filter((f) => f.queued || f.already).length
     out.push({ key: 'tests-failed:' + j.tag,
       text: 'Tests failed on ' + j.tag + (names ? ': ' + names : '') + (inQueue ? ' · ' + plural(inQueue, 'bug item') + ' queued' : '') })
-  }
-  // An inbox file not applied, never silent (2026-10-07: an item failed at the apply and the queue lost one), its
-  // reason whole
-  for (const n of d.not_applied || []) {
-    out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: ({ bugs: 'Bugs inbox: ', testfix: 'Tests inbox: ' }[n.lane] ?? 'Inbox: ') + n.text })
-  }
-  for (const x of d.stuck || []) {                  // a lane out of doctors only when it is down: amber is no alarm
-    if (/^(stopped|bugs-stopped|failed):/.test(x.key) || (x.key.startsWith('doctors:') && x.tone !== 'error')) continue
-    out.push({ key: 'stuck:' + x.key, text: 'Stuck: ' + x.what })
   }
   // A build at twice its usual cost, once per item, or per part of an item built in parts (the maintainer: "yes" to a
   // toast for it, after one cost 29.9 M against a usual 5.4 M and nobody saw it until it was done); the item's title

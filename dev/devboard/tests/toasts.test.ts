@@ -9,22 +9,18 @@ import { noteTone, toasts } from '../hooks/toasts.ts'
 import { BUGS_STOPPED, FAILING, RUNNING, STOPPED, STOPPED_BY_YOU } from './fixtures.ts'
 import { board, clickTitle, find, findAll, fits, has, labels, must, opened, runs, said, start, stubs, texts } from './kit.tsx'
 
-test('toasts: a stop, a failed test, a new release and a Stuck row, each once; releases before the session stay quiet', async ($, on) => {
+test('toasts: a failed test and a new release, each once; releases before the session stay quiet', async ($, on) => {
   const later = { ...STOPPED, releases: [{ tag: 'v1.73.0', when: '11:58', titles: ['The tests never show a notification'], cost: 8.6 }, ...STOPPED.releases!] }
   const { calls, clock } = stubs(on, [STOPPED, STOPPED, STOPPED, later])   // read at 1 s, then every 30 s
   await start($)
   await clock.advance(30000)
-  expect(calls.toasts).toEqual([
-    'Runner stopped: the build session did not finish',
-    'Test failed: test_uninstall_from_settings: AssertionError: 1 != 0 : its server stopped',
-    'Stuck: 1 bug waits: the bug runner is not running',
-  ])
+  expect(calls.toasts).toEqual(['Test failed: test_uninstall_from_settings: AssertionError: 1 != 0 : its server stopped'])
   await clock.advance(30000)
-  expect(calls.toasts.length).toBe(3)
+  expect(calls.toasts.length).toBe(1)
   await clock.advance(30000)
-  expect(calls.toasts.slice(3)).toEqual(['Released v1.73.0: The tests never show a notification'])
+  expect(calls.toasts.slice(1)).toEqual(['Released v1.73.0: The tests never show a notification'])
   await clock.advance(30000)
-  expect(calls.toasts.length).toBe(4)
+  expect(calls.toasts.length).toBe(2)
 })
 
 // still: the pane open without its frames, which took over the mock clock's 10 s of real time on a busy Mac
@@ -51,19 +47,17 @@ test("a board's or the tools' release: a notification each while fresh, by its o
     ['release:aa7342c', "Dev board 1.27.3: Names main's own commits"], ['release:ea51ee8', 'Tools: Builders test first']])
 })
 
-test('a bug runner that stops: one toast, its Stuck row not told twice; End on its build says what follows', () => {
-  const d = { ...RUNNING, bugs: BUGS_STOPPED, stuck: [{ key: 'bugs-stopped:01:40:x', tone: 'error' as const, what: 'bug runner stopped: the build session did not finish', since: '01:40', minutes: null }] }
-  expect(toasts(d).filter((n) => !n.quiet).map((n) => n.text)).toEqual(['Bug runner stopped: the build session did not finish'])
+test('End on a runner build says what follows', () => {
   expect(endQuestion({ label: 'build', pid: '9002', minutes: 2, lane: 'bugs' }))
     .toBe("End the bug runner's build session (pid 9002, 2 min in)? The bug runner stops; the watchdog does not start it again.")
   expect(endQuestion({ label: 'build', pid: '99104', minutes: 15, lane: '' })).toMatch(/^End the runner's build session/)
 })
 
-test('a lane out of doctors toasts only while it is down: amber is no alarm', () => {
-  const row = (tone: 'error' | 'warning') => ({ key: 'doctors:tests:17:09', tone, what: 'tests job: 3 of 3 doctors used, next free at 17:09', since: '', minutes: null })
-  const said = (tone: 'error' | 'warning') => toasts({ ...RUNNING, stuck: [row(tone)] }).filter((n) => n.key.startsWith('stuck:')).map((n) => n.text)
-  expect(said('warning')).toEqual([])
-  expect(said('error')).toEqual(['Stuck: tests job: 3 of 3 doctors used, next free at 17:09'])
+test('toasts hold none of the four kinds: a stop, a bug runner stop, an inbox file not applied, a Stuck row (they are Errors rows)', () => {
+  const d = { ...STOPPED, bugs: BUGS_STOPPED, stuck: [...STOPPED.stuck!, { key: 'doctors:tests:17:09', tone: 'error' as const, what: 'doctors down', since: '', minutes: null }],
+    not_applied: [{ time: '2026-10-07 03:26', lane: 'bugs', text: 'not dropped: remove-x.txt: not found: X' }] }
+  expect(toasts(d).map((n) => n.key).filter((k) => /^(stopped|bugs-stopped|not-queued|stuck):/.test(k))).toEqual([])
+  expect(toasts(d).map((n) => n.key)).toEqual(['failed:test_pages.Pages.test_uninstall_from_settings', 'release:v1.72.3'])
 })
 
 test('a build at twice its usual cost toasts once, for either runner', () => {
@@ -76,20 +70,6 @@ test('a build at twice its usual cost toasts once, for either runner', () => {
   expect(toasts({ ...d, flight: { ...d.flight!, item: title } })[0]?.text).toBe(title + ' has cost 12.0 M, twice a usual build (5.0 M)')   // its title whole
   const both = toasts({ ...d, bugs: { ...d.bugs!, flight: { item: 'Big bug.', units: 11, usual: 5, stages: [] } } }).filter((n) => n.key.startsWith('costly:'))
   expect(both.map((n) => n.text)[1]).toMatch(/^Bug runner: Big bug\./)
-})
-
-test('an inbox file not applied toasts once, red, for either inbox', () => {
-  const d = { ...RUNNING, not_applied: [
-    { time: '2026-10-07 03:26', lane: '', text: 'not queued: 18-card-top.item: its first line starts with a number' },
-    { time: '2026-10-07 03:30', lane: 'bugs', text: 'not dropped: remove-x.txt: not found: X' }] }
-  const said = toasts(d).filter((n) => n.key.startsWith('not-queued:'))
-  expect(said.map((n) => n.text)).toEqual(['Inbox: not queued: 18-card-top.item: its first line starts with a number',
-    'Bugs inbox: not dropped: remove-x.txt: not found: X'])
-  expect(said.map((n) => [noteTone(n.key), n.quiet])).toEqual([['error', undefined], ['error', undefined]])
-  expect(new Set(said.map((n) => n.key)).size).toBe(2)
-  const long = 'not queued: 21-a-long-name.item: ' + 'its title runs on and on '.repeat(5) + 'and its reason is at the end'
-  expect(toasts({ ...RUNNING, not_applied: [{ time: '2026-10-13 09:00', lane: '', text: long }] }).find((n) => n.key.startsWith('not-queued:'))?.text)
-    .toBe('Inbox: ' + long)   // its reason whole
 })
 
 test('notifications: folded to one line; open, newest first, coloured by kind, × on each and Mark all as seen', () => {
@@ -142,16 +122,16 @@ test('wrap: whole words on lines of the width; a word longer than a line broken 
 })
 
 test('notifications: × dismisses that one, Mark all as seen the rest, and the card goes', async ($, on) => {
-  const { clock } = stubs(on, [STOPPED])
+  const { clock } = stubs(on, [{ ...STOPPED, failing: [...STOPPED.failing!, { test: 'test_b.B.test_two', error: 'AssertionError: two' }] }])
   const ui = await opened($, 140)
   await clock.advance(30000)
   await has(ui, 'NOTIFICATIONS')
-  await has(ui, '3 new')                                                          // folded: the title line counts them
+  await has(ui, '2 new')                                                          // folded: the title line counts them
   await clickTitle(ui, 'notify')
   await has(ui, /^Test failed: test_uninstall_from_settings/)
-  await ui.press({ key: 'n-x-1' })                                                // the second newest: the failed test
-  expect(await ui.find({ type: 'Text', text: /^Test failed: test_uninstall_from_settings/ })).toBeUndefined()
-  await has(ui, 'Runner stopped: the build session did not finish')
+  await ui.press({ key: 'n-x-1' })                                                // the second one
+  const left = [await ui.find({ type: 'Text', text: /^Test failed: test_uninstall_from_settings/ }), await ui.find({ type: 'Text', text: /^Test failed: test_two/ })]
+  expect(left.filter(Boolean).length).toBe(1)                                     // one of the two is gone
   await ui.press({ key: 'n-all' })
   expect(await ui.find({ key: 'notify' })).toBeUndefined()
 })

@@ -195,3 +195,17 @@ test('a queued bug gone from WORK.md and the inboxes with no commit is dropped',
   expect(await land(t, [], {}, {}, BUGS('Its new title.') + `   Error record: ${ID}.\n`, ID)).toEqual(['queued', false])
   expect(await land(t, [], {}, {}, '')).toEqual(['queued', false])                     // main's WORK.md not read: no word
 })
+
+test('a tools-lane bug stays queued while its item is in queue/tools or queue/parked/tools', async () => {
+  const t = 'A runner stop is an Errors row.'
+  const item = `**${t}** *(S · bug)*`
+  expect(await land(t, [], {}, { [TOOLS + '/queue/tools/error-a.item']: item }, BUGS())).toEqual(['queued', false])
+  expect(await land(t, [], {}, { [TOOLS + '/queue/parked/tools/error-a.item']: item }, BUGS())).toEqual(['queued', false])
+  expect(await land(t, [], {}, {}, BUGS())).toEqual(['dropped', true])
+})
+
+test('a runner error row has its lane, and its failing time before the taken time', async () => {
+  const [rows] = await read([entry('runner-aaaaaaaaaaaa', { lane: 'tools', failingSince: '2026-10-06T20:30:00', source: 'Tests runner' }),
+    entry('b', { failingSince: null })])
+  expect(rows.map((r) => [r.lane, r.time, r.source])).toEqual([['tools', '20:30', 'Tests runner'], [undefined, '21:00', 'background reviews']])
+})

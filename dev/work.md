@@ -1628,3 +1628,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **SonarQube javascript:S4036 at dev/runner/ts/queuedir.mjs:74 on v1.259.21.** *(S · bug)* 16c5422: The queue folder
   code now runs git by its fixed path (/usr/bin/git) and not by a search through PATH. The test that fakes a hanging git
   sets QUEUE_GIT for it. Two regexes on trailing spaces became trimEnd. Live at the runners' restart. Sonar: 1 fixed
+- **"Needs your answer" lists only what waits for the maintainer: a cut item and an item already sorted never show
+  there.** *(S · bug)* b131ea3: /progress no longer lists a cut tools item (its why starts "cut:") or a WORK.md Waiting
+  entry whose text file in dev/parked/ is gone. A plain parked file and an entry whose file exists still show. Board
+  1.76.3, live at the board's reload. The 22 old WORK.md entries are still there: they need `run-queue.sh groom drop
+  waiting` for each, in one batched push, which a build may not run. Sonar: clean

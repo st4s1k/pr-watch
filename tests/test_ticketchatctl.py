@@ -47,9 +47,15 @@ class ChatActs:
     def launch(self, config, record, prompt, tools):
         raise AssertionError("the Ticket chat launches nothing")
 
-    def tell(self, config, record, text):
-        self.told.append((record["session"], record["name"], record["where"], text))
+    def tell(self, config, record, text, once=""):
+        self.told.append((record["session"], record["name"], record["where"], text[:-len(once) - 1] if once else text))
         return True, ""
+
+    def reachable(self, config, record):
+        return True
+
+    def later(self, chat_id, work):
+        work()
 
     def ended(self, config, record):
         return ""

@@ -15,8 +15,10 @@ with My tickets' parts (`dashboard/pages.py`, `LATER`) until another use needs t
 - From core: `core.files` (every file written whole, under a lock), `core.clock`, `core.usagewait` (the limit's words).
 - From the top, as `acts` (`register(host, acts)`, `routes(host, acts)`; the app's are `bin/chatstart.py`'s `ACTS`):
   `ctl()` the command's path, `launch(config, chat, prompt, tools)` -> the chat's `{session, tmux, model, effort}` (raises
-  `Refused` with why), `tell(config, chat, text)` -> `(sent, why not)`, `ended(config, chat)` -> how its window ended,
-  `close(config, chat, why)`, `live(state_dir, chat)` -> what it does now.
+  `Refused` with why), `tell(config, chat, text, once)` -> `(sent, why not)` (the message carries its mark `once`; sent is
+  `None` for a send that may have arrived: tried again, then typed into the window, its session's log tells), `reachable(config, chat)`
+  (a process of the session has a socket), `later(chat_id, work)` (delivery after the answer, in order), `ended(config, chat)` -> how its
+  window ended, `close(config, chat, why)`, `live(state_dir, chat)` -> what it does now.
 
 ## What it gives
 

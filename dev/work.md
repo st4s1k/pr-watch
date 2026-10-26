@@ -1605,3 +1605,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   file: the wait ends". The tests runner's recheck looks at STOP between two items, ends after the test running now, and
   says "rechecking N queued tests" first when N is over 3. Live at the runners' restart. Sonar: 2 left, not mine:
   typescript:S8786 buildloop.ts:104 and :119, old regexes this change did not touch. Sonar: skipped, 2 old issues only
+- **A ship stops when its item was parked, dropped or changed since the build began.** *(S · bug)* 7819948: A ship now
+  reads its item's file in the queue again just before the push. If the item is parked, gone, or its text differs from
+  what the ship began with, nothing is pushed and queue.log says "not pushed: its item changed since the build began".
+  The branch stays and the item is built again; it is neither shipped nor parked. An unchanged item ships as before.
+  Live at the runners' restart. Sonar: skipped, timed out

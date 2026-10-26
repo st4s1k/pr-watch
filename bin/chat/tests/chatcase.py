@@ -30,6 +30,7 @@ class Acts:
     def __init__(self):
         self.launched, self.told, self.closed, self.gone, self.sends = [], [], [], "", True
         self.refuse_resume = False
+        self.marks, self.replies, self.socketless, self.hold, self.later_work = [], [], False, False, []
 
     def ctl(self):
         return "/pr-watch/bin/pr-watch-ctl.sh"
@@ -40,9 +41,20 @@ class Acts:
             raise api.Refused("Claude no longer has it")
         return {"session": resume or f"s{len(self.launched)}", "tmux": f"pr-watch+chat-{chat['id']}", "model": "m", "effort": "e"}
 
-    def tell(self, config, chat, text):
-        self.told.append((chat["id"], text))
+    def tell(self, config, chat, text, once=""):
+        """`replies`: the (sent, why) of each call in turn, else `sends`; the mark is kept apart from the text."""
+        self.told.append((chat["id"], text[:-len(once) - 1] if once and text.endswith("\n" + once) else text))
+        self.marks.append(once)
+        if self.replies:
+            return self.replies.pop(0)
         return (True, "") if self.sends else (False, "its window is gone")
+
+    def reachable(self, config, chat):
+        return not self.socketless
+
+    def later(self, chat_id, work):
+        """The work now, or kept in later_work while `hold` is set."""
+        self.later_work.append(work) if self.hold else work()
 
     def ended(self, config, chat):
         return self.gone

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Your answer on My tickets to PR Watch's own session on a ticket (bin/tickets/answer.py, through ticketstart's
-Acts.tell with `once`), sent so that it arrives, and arrives once.
+Acts.tell with `once`), and a chat message to its session (bin/chatstart.py), sent so that it arrives, and arrives once.
 
 `once` is a mark the message carries (the answer's id: the same text to the same question has the same one). The
 session's Claude Code log holding it means the session got it: a press of an answer it got already sends nothing, and

@@ -59,8 +59,14 @@ class Acts:
     def launch(self, config, record, prompt, tools):
         return {"session": "s1", "tmux": f"pr-watch+chat-{record['id']}", "model": "m", "effort": "e"}
 
-    def tell(self, config, record, text):
+    def tell(self, config, record, text, once=""):
         return True, ""
+
+    def reachable(self, config, record):
+        return True
+
+    def later(self, chat_id, work):
+        work()
 
     def ended(self, config, record):
         return ""

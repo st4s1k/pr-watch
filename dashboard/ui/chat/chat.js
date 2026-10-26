@@ -140,6 +140,7 @@ const chatPart = (() => {
     "a long answer": data([msg(1, "01:50", "session", "say", long)]),
     "waits for usage": data([msg(1, "01:50", "app", "status", "Waits: week budget · Tue 23:30")]),
     "not sent": data([msg(1, "01:50", "you", "say", "Are you there?", {sent: false}), msg(2, "01:50", "app", "status", "Not sent: its session is gone.", {action: "start-and-send"})]),
+    "busy": data([msg(1, "01:50", "you", "say", "Are you there?", {sent: false}), msg(2, "01:50", "app", "status", "Claude's servers were busy; not sent.", {action: "send-again"})]),
     "no answer": data([msg(1, "01:50", "you", "say", "Are you there?", {sent: true})], {noAnswer: true}),
     "ended": data([msg(1, "01:50", "session", "say", "Done.")], {chat: {...base, state: "ended"}}),
   }}), {Chat});

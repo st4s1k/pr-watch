@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A chat message that fails once is tried again
+- **Fixed** Busy Claude servers or a busy session no longer lose a chat message. It is tried again, then typed into the
+  session's window, and it arrives once. The line says "Claude's servers were busy; not sent." only when every try failed.
+- **Fixed** The line's button says "Send again" while the session runs, and "Start the session and send" only when it is
+  gone. A line no longer ends in two dots.
+- **Fixed** The box and the attachment row clear at once when you send. A pasted text shows as "pasted text" in the
+  bubble. A ticket chat whose session has no process says it waits and sends when the session runs again.
+
 ## v1.261.0 · 2026-10-26
 
 ### The New ticket chat reads tickets, PRs, checks and code

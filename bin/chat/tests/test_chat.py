@@ -128,7 +128,7 @@ class Chat(ChatCase):
         self.assertEqual(mine["fields"]["sent"], False)
         [line] = self.thread(kit, chat, "status")
         self.assertTrue(line["text"].startswith("Not sent"), line["text"])
-        self.assertEqual(line["fields"]["action"], "start-and-send")
+        self.assertEqual(line["fields"]["action"], "send-again", "its session runs: nothing to start")
         self.acts.sends = True
         api.send(kit, kit.config(), chat["id"], self.acts, start=True)
         self.assertEqual(len(self.acts.launched), 1, "its session runs: nothing starts, the unsent one is sent")

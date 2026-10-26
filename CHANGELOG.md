@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.1 · 2026-10-26
 
 ### A chat message that fails once is tried again
 - **Fixed** Busy Claude servers or a busy session no longer lose a chat message. It is tried again, then typed into the

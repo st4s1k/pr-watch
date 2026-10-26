@@ -94,6 +94,8 @@ svg { --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5; --li
 <path class="e" d="M330 904 L330 926 L610 926 L610 904" marker-end="url(#a)" data-part="pr" data-moves="Pushing&gt;Staged"/><text class="lbl" x="470" y="920" text-anchor="middle"><tspan x="470" dy="0">a newer fix to read</tspan></text>
 <path class="e" d="M520 729.5 L440 729.5" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;In review"/><text class="lbl" x="480" y="744.5" text-anchor="middle"><tspan x="480" dy="0">pushed</tspan></text>
 <path class="e" d="M640 761 L640 786 L870 786 L870 754" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;Waits for GitHub"/><text class="lbl" x="755" y="780" text-anchor="middle"><tspan x="755" dy="0">nothing open</tspan></text>
+<path class="e" d="M380 848 L380 812 L930 812 L930 754" marker-end="url(#a)" data-part="pr" data-moves="Pushing&gt;Waits for GitHub"/>
+<path class="e" d="M266 848 L266 794 L530 794 L530 761" marker-end="url(#a)" data-part="pr" data-moves="Pushing&gt;Fixing"/>
 <path class="e" d="M677.7 761 L828.5 848" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;Your call"/>
 <path class="e" d="M814.5 848 L663.7 761" marker-end="url(#a)" data-part="pr" data-moves="Your call&gt;Fixing"/>
 <path class="e" d="M520 879.5 L440 879.5" marker-end="url(#a)" data-part="pr" data-moves="Staged&gt;Pushing"/><text class="lbl" x="480" y="894.5" text-anchor="middle"><tspan x="480" dy="0">push word</tspan></text>
@@ -102,6 +104,12 @@ svg { --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5; --li
 <path class="e" d="M910 698 L910 650 L410 650 L410 696" marker-end="url(#a)" data-part="pr" data-moves="Waits for GitHub&gt;In review"/><text class="lbl" x="660" y="644" text-anchor="middle"><tspan x="660" dy="0">a new head to read</tspan></text>
 <path class="e" d="M600 848 L600 780 L312 780 L312 756" marker-end="url(#a)" data-part="pr" data-moves="Staged&gt;In review"/>
 <path class="e" d="M830 848 L830 826 L280 826 L280 756" marker-end="url(#a)" data-part="pr" data-moves="Your call&gt;In review"/>
+<path class="e" d="M70 911 L70 976 L285 976 L285 998" marker-end="url(#a)" data-part="pr" data-moves="Held&gt;Behind main"/>
+<path class="e" d="M100 911 L100 984 L560 984 L560 998" marker-end="url(#a)" data-part="pr" data-moves="Held&gt;Conflicts with main"/>
+<path class="e" d="M130 911 L130 992 L820 992 L820 998" marker-end="url(#a)" data-part="pr" data-moves="Held&gt;Check failing"/>
+<path class="e" d="M300 1068 L300 1076 L245 1076 L245 896 L200 896" marker-end="url(#a)" data-part="pr" data-moves="Behind main&gt;Held"/>
+<path class="e" d="M600 1068 L600 1092 L251 1092 L251 862 L200 862" marker-end="url(#a)" data-part="pr" data-moves="Conflicts with main&gt;Held"/>
+<path class="e" d="M900 1068 L900 1104 L257 1104 L257 852 L200 852" marker-end="url(#a)" data-part="pr" data-moves="Check failing&gt;Held"/>
 <path class="e" d="M440 1033 L520 1033" marker-end="url(#a)" data-part="pr" data-moves="Behind main&gt;Conflicts with main"/><text class="lbl" x="480" y="1027" text-anchor="middle"><tspan x="480" dy="0">conflict</tspan></text>
 <path class="e" d="M110 1101 L110 1061" marker-end="url(#a)" data-part="pr" data-moves="Chat&gt;Reworking"/><text class="lbl" x="117" y="1085" text-anchor="start"><tspan x="117" dy="0">the PR needs a change</tspan></text>
 <path class="e" d="M200 1018 L238 1018 L238 893 L260 893" marker-end="url(#a)" data-part="pr" data-moves="Reworking&gt;Pushing"/><text class="lbl" x="224" y="955.5" text-anchor="middle" transform="rotate(90 224 955.5)"><tspan x="224" dy="0">staged</tspan></text>

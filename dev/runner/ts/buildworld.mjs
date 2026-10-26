@@ -100,7 +100,7 @@ export function saveWorld(f) {
 }
 
 // The BuildWorld of runner/ts/buildloop.ts
-export function buildWorld(f) {
+export function buildWorld(f, shipHow = undefined) {
   const lane = laneOf(f)
   const pass = passWorld(f, lane.idle)               // the bug and tests runners wait for an item; the feature runner ends
   const shipping = shipWorld(f)
@@ -112,6 +112,7 @@ export function buildWorld(f) {
   const inFolder = () => existsSync(join(f.t, 'queue', `migrated-${fl}.txt`)) || existsSync(join(f.t, 'queue', fl))
   const seenFile = join(f.s, `queue-seen-${fl}.json`)
   let folderAdded = []
+  const shipTitles = new Set()                        // the titles the loop gave to ship, till it answers: hidden from the next pick
   const turnNow = () => {
     try {
       const key = fl === 'app' ? 'queue' : fl === 'tests' ? 'testfix' : fl
@@ -200,7 +201,8 @@ export function buildWorld(f) {
       if (inFolder()) {
         const inFlight = sha !== gitOut(f.repo, 'rev-parse', 'origin/main')
           ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []
-        const files = queuedir.items(fl).filter((i) => !inFlight.some((s) => sameTitle(titleOf(i.text), s)))
+        const files = queuedir.items(fl).filter((i) => !inFlight.some((s) => sameTitle(titleOf(i.text), s)) &&
+          ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)))
         const sorted = order(files.map((i) => i.text.trim().split('\n')), turnNow(), new Date())
         const body = sorted.map((idx, n) => {
           const lines = files[idx].text.trim().split('\n')
@@ -227,7 +229,10 @@ export function buildWorld(f) {
     prompt: () => readText(runner('prompt.md')),
     testLater: () => existsSync(join(f.s, '.test-later')),
     session: sessionIn(f, f.repo, f.stop),
-    ship: (sha, title) => shipBeside(pass.say, sha, title),
+    ship: (sha, title) => {
+      shipTitles.add(title)
+      return shipBeside(pass.say, sha, title, shipHow).finally(() => shipTitles.delete(title))
+    },
     lastShipped: () => readText(f.shipped).trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
     park: (sha, why, title) => park(shipping, sha, why, title),

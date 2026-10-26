@@ -142,10 +142,10 @@ export const resultOf = (answer: string) =>
 
 // Its READY with the sha made sure of (2026-10-25: a build answered a sha with its first 9 characters right and the
 // rest made up; the runner trusted it). A real commit: as it is. Only HEAD starts with it: HEAD, said in queue.log.
-// Neither: a FAILED answer. "-" (no commit) and the words after the sha stay.
+// Neither: a FAILED answer. Not a sha ("-", a word, a path) and the words after the sha stay.
 export function sureOf(w: SessionWorld, result: string, label: string) {
   const [word, sha, ...rest] = result.split(' ')
-  if (word !== 'READY' || !sha || sha === '-') return result
+  if (word !== 'READY' || !sha || !/^[0-9a-f]{7,40}$/i.test(sha)) return result // a word or a path is no sha
   const real = w.commitOf(sha)
   if (real === sha) return result
   if (!real) return `FAILED ${label} · the READY sha ${sha} is not a commit`

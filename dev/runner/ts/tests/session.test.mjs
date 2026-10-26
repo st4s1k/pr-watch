@@ -238,6 +238,14 @@ test("a login that expired is the login down too: claude -p's own words (2026-10
   assert.equal(offline('', 'Failed to authenticate: API Error: 401\n'), true)
 })
 
+test('a login lost partway (2026-10-22 17:32) is the login down: access disabled, "run /login", invalid key', () => {
+  for (const said of ['Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead',
+    'Please run /login', 'Invalid API key']) {
+    assert.equal(offline(said, ''), true, said)
+    assert.equal(offline('', said + '\n'), true, said)
+  }
+})
+
 test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for its caller', () => {
   assert.equal(resultOf('READY a build\nnotes\nFAILED build · tests fail\nREADYish\n'), 'FAILED build · tests fail')
   assert.equal(resultOf('PARKED the look is not settled'), 'PARKED the look is not settled')

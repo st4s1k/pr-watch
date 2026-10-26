@@ -22,6 +22,7 @@ from cards.api import ticketkey  # noqa: E402
 from core import clock, files  # noqa: E402
 
 FOLDER = "macwait"                                     # in the state folder
+HELD = "machold"                                       # in the state folder: the runs that hold, so no build
 POLL, LIMIT = 10, 1200                                 # s: how often a run looks, how long it holds at most
 
 
@@ -57,19 +58,47 @@ def remove(state_dir, pid):
         pass
 
 
+def mark_hold(state_dir, pid):
+    """Keeps the mark of the run `pid`, which holds for a waiting session."""
+    files.write_json(os.path.join(state_dir, HELD, f"{pid}.json"), {"pid": pid, "since": clock.now()})
+
+
+def unmark_hold(state_dir, pid):
+    try:
+        os.remove(os.path.join(state_dir, HELD, f"{pid}.json"))
+    except OSError:
+        pass
+
+
 @contextlib.contextmanager
-def waiting(state_dir, pid, folder):
-    """The mark is there inside the block and gone after it: done, given up, an error or SIGTERM (which ends the
-    process as an exit, so this block's cleanup runs)."""
+def _marked(keep, drop):
+    """`keep()` runs inside the block and `drop()` after it: done, given up, an error or SIGTERM (which ends the
+    process as an exit, so this cleanup runs)."""
     def stop(number, frame):
         raise SystemExit(128 + number)
     before = signal.signal(signal.SIGTERM, stop)
-    leave(state_dir, pid, folder)
+    keep()
     try:
         yield
     finally:
-        remove(state_dir, pid)
+        drop()
         signal.signal(signal.SIGTERM, before)
+
+
+def waiting(state_dir, pid, folder):
+    """The mark of a session that waits: there inside the block, gone after it."""
+    return _marked(lambda: leave(state_dir, pid, folder), lambda: remove(state_dir, pid))
+
+
+def holding(state_dir):
+    """The pids of the runs that hold and still run: not builds yet (bin/guard/buildprocs.py)."""
+    folder = os.path.join(state_dir, HELD) if state_dir else ""
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    marks = [files.read_json(os.path.join(folder, name)) for name in names if name.endswith(".json")]
+    return [mark["pid"] for mark in marks if alive(mark.get("pid"))]
 
 
 def live(state_dir):
@@ -94,18 +123,20 @@ def who(mark):
 
 def hold(state_dir, say=print, sleep=time.sleep, now=lambda: time.clock_gettime(time.CLOCK_MONOTONIC)):
     """Returns once no mark is live, or after LIMIT s (the run then goes on); says once who it waits for. True when no
-    mark was left."""
-    start, said = now(), False
-    while True:
-        marks = live(state_dir)
-        if not marks:
-            return True
-        if not said:
-            say(f"waiting: a ticket session waits for the Mac ({', '.join(who(mark) for mark in marks)})")
-            said = True
-        if now() - start >= LIMIT:
-            return False
-        sleep(POLL)
+    mark was left. While it waits, the run that called it (its parent) is marked as holding."""
+    marks = live(state_dir)
+    if not marks:
+        return True
+    run = os.getppid()
+    with _marked(lambda: mark_hold(state_dir, run), lambda: unmark_hold(state_dir, run)):
+        start = now()
+        say(f"waiting: a ticket session waits for the Mac ({', '.join(who(mark) for mark in marks)})")
+        while True:
+            if now() - start >= LIMIT:
+                return False
+            sleep(POLL)
+            if not live(state_dir):
+                return True
 
 
 def main(argv):

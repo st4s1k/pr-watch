@@ -5,8 +5,8 @@
 // column, the shares right-aligned in the last ("< 1 %" lines up on its "%"); no share read yet, no last column. Where
 // a line is too narrow, the state is cut with …, never the name, the share or the room kept for its buttons (Now.tsx).
 // Pure, no $.
-import { finished } from './finished.ts'
-import type { BoardData, CloneWait, Shares, Tone } from './model.ts'
+import { byYou as youStopped, byYouWords, finished } from './finished.ts'
+import type { BoardData, CloneWait, Shares, Stopped, Tone } from './model.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { cut, pad, padStart, width, type TextSeg } from './text.ts'
 import { toolsState } from './toolsrunner.ts'
@@ -33,6 +33,10 @@ const holding = (holds: string | undefined, s: RowState, down: boolean): RowStat
 const byYou = (d: BoardData, lane: PauseLane, s: RowState, down: boolean, holds?: string): RowState =>
   (!down && heldByYou(d, lane) ? BY_YOU : holding(holds, s, down))
 
+// A runner you stopped (its loop ended on its STOP file): amber, "stopped by you at 20:54"
+const stoppedByYou = (stopped: Stopped | null | undefined, s: RowState): RowState =>
+  (youStopped(stopped) ? { word: byYouWords(stopped), tone: 'warning' } : s)
+
 // The runner (main): stopped, restarts, paused by the gate, stopping or running
 function runner(d: BoardData): RowState {
   const r = d.runner
@@ -41,7 +45,7 @@ function runner(d: BoardData): RowState {
     : r.restarting ? { word: 'restarts after this item', tone: 'inactive' }
     : r.paused ? { word: 'paused', tone: 'warning' }
     : r.stopping ? { word: 'stopping', tone: 'warning' } : { word: 'running' }
-  return byYou(d, 'queue', s, !r.running, r.holds)
+  return byYou(d, 'queue', stoppedByYou(r.stopped, s), !r.running, r.holds)
 }
 
 // A runner's own use of the week, in % (weekshare.ts): "" until it is read
@@ -57,13 +61,13 @@ export function runnerRows(d: BoardData): RunnerRow[] {
   const tr = d.tools?.runner
   const others = share(d, 'others')
   return [row('runner', 'runner', 'queue', runner(d), share(d, 'runner')),
-    ...(b ? [row('bugs', 'bug runner', 'bugs', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state), b.holds), share(d, 'bugs'))] : []),
-    ...(t ? [row('testfix', 'tests runner', 'testfix', byYou(d, 'testfix', bugState(t.state, 'test'), DOWN.includes(t.state), t.holds), share(d, 'testfix'))] : []),
-    ...(tr ? [row('tools', 'tools runner', 'tools', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state), tr.holds), share(d, 'tools'))] : []),
+    ...(b ? [row('bugs', 'bug runner', 'bugs', byYou(d, 'bugs', stoppedByYou(b.stopped, bugState(b.state)), DOWN.includes(b.state), b.holds), share(d, 'bugs'))] : []),
+    ...(t ? [row('testfix', 'tests runner', 'testfix', byYou(d, 'testfix', stoppedByYou(t.stopped, bugState(t.state, 'test')), DOWN.includes(t.state), t.holds), share(d, 'testfix'))] : []),
+    ...(tr ? [row('tools', 'tools runner', 'tools', byYou(d, 'tools', stoppedByYou(tr.stopped, toolsState(tr.state)), DOWN.includes(tr.state), tr.holds), share(d, 'tools'))] : []),
     ...(others ? [{ key: 'others', name: 'others', word: '', share: others }] : [])]
 }
 
-const widest = (words: string[]) => Math.max(0, ...words.map(width))
+const widest = (words: string[]) => Math.max(0, ...words.map((w) => width(w)))
 
 // The rows in columns on lines of `w`, `kept` columns of each left for its buttons: each line its dot (two blanks for
 // none), its name, its state, its share

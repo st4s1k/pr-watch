@@ -3,7 +3,7 @@
 // to know why"). The runner's: stopped and why, the ship lock, a pause by you or by the health check, the usage gate
 // (gateSaid); the line stays only when it has nothing to do. The bug runner's card says its lock waits the same way.
 // The tools' card says in one line why their runner builds nothing. Pure, no $.
-import { finished } from './finished.ts'
+import { byYou, byYouWords, finished } from './finished.ts'
 import type { BoardData, GatePause, LockWait } from './model.ts'
 import type { Said } from './lanes.ts'
 import { toolsState } from './toolsrunner.ts'
@@ -34,6 +34,7 @@ function down(d: BoardData): Said[] {
   if (d.stop) return say('stop', 'Stopped by you.')
   const s = r.stopped
   if (!s) return say('off', 'Not running.')
+  if (byYou(s)) return [{ key: 'stopped', segs: [{ t: byYouWords(s) + '.', c: 'warning' }] }]
   if (finished(s)) return [{ key: 'stopped', segs: [{ t: 'Done' + (s.time ? ' at ' + s.time : '') + ': the queue is empty.', c: 'inactive' }] }]
   return [{ key: 'stopped', segs: [{ t: 'Stopped' + (s.time ? ' at ' + s.time : '') + (s.why ? ': ' + s.why : '') + '.', c: 'error' }] }]
 }
@@ -61,6 +62,7 @@ export function toolsWait(d: BoardData): Said[] {
   if (!r || r.state === 'running' || r.state === 'building') return [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }]
   if (r.state === 'paused') return gateSaid(r.paused ?? { next_look: '' })
   const s = r.state === 'stopped' ? r.stopped : null
+  if (byYou(s)) return [{ key: r.state, segs: [{ t: 'Tools runner ' + byYouWords(s), c: 'warning' }] }]
   const { word, tone } = toolsState(r.state)
   const why = s ? (s.time ? ' at ' + s.time : '') + (s.why ? ': ' + s.why : '') : ''
   return [{ key: r.state, segs: [{ t: 'Tools runner ' + word + why, c: tone ?? 'inactive' }] }]

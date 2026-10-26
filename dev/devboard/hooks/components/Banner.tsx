@@ -1,7 +1,7 @@
 // The runner's state, when it is no plain run: amber when you stopped everything (Stop), red when it stopped, amber
 // when it is paused (by you, or by the health check: no network), stops after this item or the gate holds it; else
 // nothing. Each runner's state is the NOW card's (Now.tsx), right above it
-import { finished } from '../finished.ts'
+import { calm } from '../finished.ts'
 import { roomAbout } from '../gate.ts'
 import type { BoardData } from '../model.ts'
 import { pad, type Seg, type TextSeg } from '../text.ts'
@@ -82,7 +82,7 @@ function held(d: BoardData): TextSeg[] | null {
 
 export function Banner({ data: d, width }: BannerProps) {
   if (d.stop) return <ByYou data={d} width={width} />
-  if (!d.runner.running) return finished(d.runner.stopped) ? null : <Stopped data={d} width={width} />
+  if (!d.runner.running) return calm(d.runner.stopped) ? null : <Stopped data={d} width={width} />
   if (d.pause) return <Paused data={d} width={width} />
   const amber = held(d)
   if (!amber) return null

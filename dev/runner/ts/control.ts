@@ -99,9 +99,18 @@ export function startAll(w: ControlWorld, first: string) {
   w.print(`started: tmux attach -t ${QUEUE} (log: ${w.log})`)
 }
 
-export function startTools(w: ControlWorld) {
-  startRunner(w, TOOLS)
-  w.print(`the tools runner runs: tmux attach -t ${TOOLS}`)
+// run-queue.sh start-queue, start-bugs, start-testfix, start-tools (the board's Start on a runner's row): that runner
+// alone runs, its STOP file gone; the others stay as they are
+export const STARTS: Record<string, { name: string; said: string }> = {
+  'start-queue': { name: QUEUE, said: 'the runner runs' },
+  'start-bugs': { name: BUGS, said: 'the bug runner runs' },
+  'start-testfix': { name: TESTFIX, said: 'the tests runner runs' },
+  'start-tools': { name: TOOLS, said: 'the tools runner runs' },
+}
+export function startOne(w: ControlWorld, command: string) {
+  const how = STARTS[command]!
+  startRunner(w, how.name)
+  w.print(`${how.said}: tmux attach -t ${how.name}`)
 }
 
 // run-queue.sh start-tests (the board's Start on the Tests job card): the tests job runs, whatever turned it off

@@ -124,7 +124,8 @@ test("paused by the usage gate: when its room comes, from its own note, never an
 
 test('gone: off, or stopped with its reason', async () => {
   expect((await runnerOf([])).state).toBe('off')                                                       // never started
-  expect((await runnerOf(['started: x', 'stopped (STOP-tools file)'])).state).toBe('off')              // stop-tools: no red
+  const you = await runnerOf(['started: x', 'stopped (STOP-tools file)'])                              // stop-tools: the board says amber
+  expect([you.state, you.stopped?.why]).toEqual(['stopped', 'stopped (STOP-tools file)'])
   const s = await runnerOf(['started: x', 'start: An item.', 'stopping: no worktree at y'])
   expect([s.state, s.stopped?.why, s.stopped?.item]).toEqual(['stopped', 'no worktree at y', 'An item.'])
   const gone = await runnerOf(['stopping: an old stop', 'started: x', 'start: An item.'])                // gone after a restart

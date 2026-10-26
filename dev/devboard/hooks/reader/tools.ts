@@ -149,7 +149,6 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
     stop = (await stopped(io, lines.slice(began + 1)))
       || { item: '', why: 'it ended with no word of its own (last: ' + last.slice(17) + ')', said: '', time: last.slice(11, 16) }
   }
-  if (stop?.why?.startsWith('stopped (STOP')) stop = null      // stop-tools: the maintainer's, no red
   const by = str(record?.by) || 'runner'
   const gate = paused(lines)                                    // the usage gate's pause, its room time from its note
   let state: string

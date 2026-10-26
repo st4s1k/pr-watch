@@ -16,15 +16,19 @@ import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { pauseButton, sessionButton } from './Flight.tsx'
 
-type NowProps = { data: BoardData; width: number; onPause: () => void; onSession: (s: RunnerSession) => void }
+type NowProps = { data: BoardData; width: number; onPause: () => void; onSession: (s: RunnerSession) => void; onStart: () => void }
+
+// A runner you stopped on its own (run-queue.sh stop-bugs, ...): its row has a Start for it alone; the board's Stop has the card's
+const youStopped = (r: RunnerRow, d: BoardData) => !d.stop && r.word.startsWith('stopped by you')
 
 const room = (buttons: Press[]) => buttonsWidth(buttons.map((b) => b.label))
 const here = (b: Press): Press => ({ ...b, key: 'now-' + b.key })
 
-export function Now({ data: d, width, onPause, onSession }: NowProps) {
+export function Now({ data: d, width, onPause, onSession, onStart }: NowProps) {
   const iw = inside(width)
   const rows = runnerRows(d)
-  const buttons = (r: RunnerRow): Press[] => (r.lane ? [pauseButton(d, r.lane, onPause), ...sessionButton(d, r.lane, onSession)].map(here) : [])
+  const buttons = (r: RunnerRow): Press[] => (r.lane ? [pauseButton(d, r.lane, onPause), ...sessionButton(d, r.lane, onSession),
+    ...(youStopped(r, d) ? [{ key: 'start-' + r.lane, label: 'Start', onPress: onStart }] : [])].map(here) : [])
   const kept = Math.max(0, ...rows.map((r) => room(buttons(r))))
   return (
     <BoardCard key="now" width={width} title={onCredit(d) ? 'now · on the API credit' : 'now'}>

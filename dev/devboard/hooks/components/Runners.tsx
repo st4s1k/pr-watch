@@ -30,7 +30,7 @@ export function Runners({ data: d, width, on }: RunnersProps) {
   const iw = inside(width)
   return (
     <EdgeCard key="runners" width={width} title="runners" buttons={runnerButtons(d, on)}>
-      <Now data={d} width={iw} onPause={on.pause} onSession={on.session} />
+      <Now data={d} width={iw} onPause={on.pause} onSession={on.session} onStart={on.start} />
       <SessionSettings data={d} width={iw} onSet={on.setting} onCredit={on.credit} onCloud={on.cloud} />
     </EdgeCard>
   )

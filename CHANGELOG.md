@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the page scrolling past the end of My PRs with a side pane open
+- **Fixed** With a ticket's chat open on My PRs, the page no longer scrolls below the list. The side pane keeps one
+  height under the header. It covers the chat, the ticket column and the New ticket chat. A short list gives no page scroll.
+
 ## v1.261.6 · 2026-10-26
 
 ### Fixed sessions passing PR Watch's old folder on

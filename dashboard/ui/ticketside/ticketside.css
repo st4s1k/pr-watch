@@ -42,7 +42,7 @@
   .ticketside .tkpanel .cht { flex: 1; min-height: 0; max-height: none; }
   @media (min-width: 821px) {
     .grid > .ticketside { grid-area: side; position: sticky; top: var(--cols-gap); align-self: start;
-      height: var(--chat-h, calc(100vh - 2 * var(--cols-gap))); overflow: auto; }
+      height: var(--chat-h, 70vh); overflow: auto; }
   }
   @media (max-width: 820px) {                           /* only the chat shows, as a sheet over the page */
     .ticketside:not(.asking) { display: none; }

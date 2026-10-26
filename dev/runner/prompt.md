@@ -18,12 +18,12 @@ and never start anything with run_in_background.
    {TOOLS}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read WORK.md's Resume here, In progress, Waiting for the maintainer and Rules for building, and your item's own
-   text; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and read in full only the ones your item touches
-   (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is the
-   first item of the Queue. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
+   text at the end of this task; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and read in full only the ones your item touches
+   (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is from
+   `dev/queue/<lane>/`. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
    (`git -C ../pr-watch-work/dev checkout -B <branch> origin/main`). If ../pr-watch-work/dev has uncommitted changes, stop with
    FAILED and say so.
-2. If {TOOLS}/specs/ has a spec for the item, follow it; else the item's text in WORK.md is the
+2. If {TOOLS}/specs/ has a spec for the item, follow it; else the item's text at the end of this task is the
    spec. Look changes: build only what an approved mockup or the item's words fix; if a look is not settled, render
    a mockup into {TOOLS}/mockups/, put the question under "Waiting for the maintainer", move the
    item one place down in the queue, commit WORK.md in ../pr-watch-work/dev, and end with WAITING.

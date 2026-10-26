@@ -1,6 +1,7 @@
 # Work tracking
 
-The one place to pick up pr-watch development in a new session. It holds only the work in progress and the queue.
+The one place to pick up pr-watch development in a new session. It holds the work in progress, what waits for the
+maintainer, and the rules for building; the queues live in `dev/queue/<lane>/` on the `queue` branch.
 Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` and `git log`.
 
 ## Resume here
@@ -9,7 +10,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
    service repo.
 2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
    `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
-3. Read `DECISIONS.md`, then **In progress** below, then take the first item of **Queue**.
+3. Read `DECISIONS.md`, then **In progress** below, then take the first item of `dev/queue/<lane>/`.
 4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
    releases. This checkout is for development only: never run `install.sh` here and never start its dashboard (its
    `config.json` is unused); the tests run in sandboxes. To deliver: push to `main`, cut a release
@@ -43,18 +44,12 @@ Next bug: An opened My PRs card's body and its folds start at the title column (
 - **test_architecture fails on v1.237.2: 2 tests.** Parked by the queue runner on 2026-10-25 03:42: check.temp-folders fails on v1.236.4.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-architecture-fails-on-v1-237-2-2-tests` (73d9158). Its text: `dev/parked/test-architecture-fails-on-v1-237-2-2-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **updates.test_releasefiles.Groups.test_every_tracked_file_is_in_exactly_one_group fails on v1.237.2.** Parked by the queue runner on 2026-10-25 04:59: updates.test_releasefiles.Groups.test_every_tracked_file_is_in_exactly_one_group fails on v1.237.2.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/updates-test-releasefiles-groups-test-every-trac` (9a2b29b). Its text: `dev/parked/updates-test-releasefiles-groups-test-every-trac.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_devtree.DevTree.test_install_the_release_and_the_update_name_neither_folder fails on v1.239.6.** Parked by the queue runner on 2026-10-25 04:59: updates.test_releasefiles.Groups.test_every_tracked_file_is_in_exactly_one_group fails on v1.237.2.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-devtree-devtree-test-install-the-release-an` (c9754f5). Its text: `dev/parked/test-devtree-devtree-test-install-the-release-an.item` (into `dev/inbox/tests/` with a position puts it back).
-- **rebase.test_api.Contract.test_it_gives_these_functions_each_typed fails on v1.240.1.** Parked by the queue runner on 2026-10-25 07:23: tickets.test_states.Page.test_the_committed_page_and_picture_are_the_ones_the_tables_draw fails on v1.240.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/rebase-test-api-contract-test-it-gives-these-fun` (ce818b8). Its text: `dev/parked/rebase-test-api-contract-test-it-gives-these-fun.item` (into `dev/inbox/tests/` with a position puts it back).
-- **tickets.test_states.Page.test_the_committed_page_and_picture_are_the_ones_the_tables_draw fails on v1.240.1.** Parked by the queue runner on 2026-10-25 07:23: tickets.test_states.Page.test_the_committed_page_and_picture_are_the_ones_the_tables_draw fails on v1.240.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/tickets-test-states-page-test-the-committed-page` (dbc15d4). Its text: `dev/parked/tickets-test-states-page-test-the-committed-page.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_layers.Layers.test_the_code_keeps_the_layers fails on v1.241.6.** Parked by the queue runner on 2026-10-25 07:23: tickets.test_states.Page.test_the_committed_page_and_picture_are_the_ones_the_tables_draw fails on v1.240.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-layers-layers-test-the-code-keeps-the-layer` (3ee9e56). Its text: `dev/parked/test-layers-layers-test-the-code-keeps-the-layer.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_update.AutoUpdate.test_any_request_restarts_the_dashboard_on_new_code_once_the_running_update_ends fails on v1.241.6.** Parked by the queue runner on 2026-10-25 07:24: tickets.test_states.Page.test_the_committed_page_and_picture_are_the_ones_the_tables_draw fails on v1.240.1.: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-update-autoupdate-test-any-request-restarts` (ead8797). Its text: `dev/parked/test-update-autoupdate-test-any-request-restarts.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_pages fails on v1.243.1: 3 tests.** Parked by the queue runner on 2026-10-25 08:31: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-pages-fails-on-v1-243-1-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_ticketrows fails on v1.246.0: 9 tests.** Parked by the queue runner on 2026-10-25 08:55: a page test: page tests are parked as a whole until the app is in maintenance (DECISIONS, 2026-10-23); nothing was built. Its text: `dev/parked/test-ticketrows-fails-on-v1-246-0-9-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_pages fails on v1.244.0: 3 tests.** Parked by the queue runner on 2026-10-25 09:40: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-pages-fails-on-v1-244-0-3-tests.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_chatpart.ChatPart.test_each_state_draws_what_its_kind_says fails on v1.246.0.** Parked by the queue runner on 2026-10-25 09:41: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-each-state-draws-wha.item` (into `dev/inbox/tests/` with a position puts it back).
-- **tickets.test_flow.Follow.test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step fails on v1.248.2.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-flow-follow-test-an-old-config-with.item` (into `dev/inbox/tests/` with a position puts it back).
-- **tickets.test_states.Page.test_every_state_has_its_place_and_nothing_crosses_a_box fails on v1.248.2.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-states-page-test-every-state-has-it.item` (into `dev/inbox/tests/` with a position puts it back).
-- **settings.test_switchhelp fails on v1.248.5: 2 tests.** Parked by the queue runner on 2026-10-25 11:23: its batch build made no commit for it; nothing was built. Its text: `dev/parked/settings-test-switchhelp-fails-on-v1-248-5-2-tes.item` (into `dev/inbox/tests/` with a position puts it back).
-- **tickets.test_statemap.Map.test_a_running_state_is_running_and_the_pushing_switch_names_auto_push fails on v1.251.4.** Parked by the queue runner on 2026-10-25 11:24: its batch build made no commit for it; nothing was built. Its text: `dev/parked/tickets-test-statemap-map-test-a-running-state-i.item` (into `dev/inbox/tests/` with a position puts it back).
 - **reviews.test_api.Contract.test_it_gives_these_names_each_function_typed fails on v1.252.0.** Parked by the queue runner on 2026-10-25 11:24: its batch build made no commit for it; nothing was built. Its text: `dev/parked/reviews-test-api-contract-test-it-gives-these-na.item` (into `dev/inbox/tests/` with a position puts it back).
 - **shortpasses.test_api.Contract.test_it_gives_these_functions_each_typed fails on v1.255.3.** Parked by the queue runner on 2026-10-25 11:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/shortpasses-test-api-contract-test-it-gives-thes.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_chatpart.ChatPart.test_attach_text_names_it_and_sends_it_apart_from_the_message fails on v1.255.11.** Parked by the queue runner on 2026-10-25 12:54: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-chatpart-chatpart-test-attach-text-names-it.item` (into `dev/inbox/tests/` with a position puts it back).
@@ -63,24 +58,6 @@ Next bug: An opened My PRs card's body and its folds start at the title column (
 - **tickets.tests.test_flow.Follow.test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step fails on v1.259.4.** Parked by the queue runner on 2026-10-25 17:14: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/tickets-tests-test-flow-follow-test-an-old-confi` (fdd2735). Its text: `dev/parked/tickets-tests-test-flow-follow-test-an-old-confi.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_ticketrows.TicketRows.test_a_subtask_with_a_jira_move_asked_shows_it_open_with_move_and_not_now fails on v1.259.0.** Parked by the queue runner on 2026-10-25 17:45: its tests still fail and the commit could not be dropped from the batch; its build is `refs/parked/test-ticketrows-ticketrows-test-a-subtask-with-a` (c900c81). Its text: `dev/parked/test-ticketrows-ticketrows-test-a-subtask-with-a.item` (into `dev/inbox/tests/` with a position puts it back).
 - **test_ticketrows.TicketRows.test_the_row_and_card_share_one_surface fails on v1.259.5.** Parked by the queue runner on 2026-10-25 18:13: its batch build made no commit for it; nothing was built. Its text: `dev/parked/test-ticketrows-ticketrows-test-the-row-and-card.item` (into `dev/inbox/tests/` with a position puts it back).
-
-## Bugs (in order)
-
-Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
-reports. Order: size ascending; a new item goes after the ones of its size.
-
-Nothing queued.
-
-## Queue (in order)
-
-One feature per commit, pushed to `main` as soon as its tests pass.
-Order (the maintainer, 2026-10-15: "behavior feature and polish first, ordered by size S first, then everything
-else"): behaviour, feature and polish first, then every other kind (bug, docs), then the move-outs; in each, size
-ascending (S, M, L, XL), then importance descending: bug (wrong things done on GitHub or to PRs) > behaviour (what
-runs by itself) > feature > docs > polish. Each item says its size and kind after its title; a new item goes in by
-the same rule (runner/groom.py).
-
-
 
 ## Later (parked, not in the queue)
 

@@ -1589,3 +1589,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   devboard's plugin types, so the tsconfig parse warning is gone, and the JavaScript/TypeScript part is set to 4 GB.
   Still open: the scan by hand still dies in that part on this Mac (the scanner image is amd64 only, emulated); that fix
   stays queued as a new item. Live at the runners' restart. Sonar: clean
+- **A build runner restarts itself when its own code changed, like the watchdog and the tests job do.** *(S · bug)*
+  b1083b2: The bugs, tests and tools runners take their code stamp at the start. When it changes, an idle runner (after
+  each nap of the empty list) and the tools runner between two items say "its code changed: it starts again on the new
+  files" and ask for their own restart (mark, STOP file, restart-wait), as run-queue.sh restart does for one runner. A
+  runner in the middle of an item finishes it first; one that was stopped stays stopped. Live at the runners' restart.
+  Sonar false positive: typescript:S8786 buildloop.ts:104,119 and toolsloop.ts:58,71, old regexes my change did not
+  touch (their lines moved). Sonar: skipped, 4 old regex findings not from this change

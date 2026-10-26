@@ -3278,6 +3278,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
+  Then (2026-10-26) bugs come before features: while the Bugs queue (origin/queue `bugs/`) has an item, the feature
+  runner starts no item and no build session, and ships and releases nothing; it waits and says why once ("waits: 8
+  bugs queued"), and goes on by itself when Bugs is empty. The bug, tests and tools runners go on as before; bug fixes
+  still release. This reverses "features never wait for bug fixes". Why: the maintainer (2026-10-26): "bugs are more
+  important than new features btw", then "no release and new feature untill bug queue is empty"; asked whether the one
+  feature in its last tests (the tinted Stages button, 4e87457) may still ship: "Let Stages ship, rule from now".
 - **The tests job's failures have their own queue and runner.** Each test that fails in a release and again in its
   rerun, and each flaky test, is queued in `dev/tests-work.md` (`queue-add.py --lane tests`, `inbox/tests/`), not in the
   Bugs; a fourth runner, the tests runner (tmux pr-watch-testfix, LANE=testfix), works it with the bug runner's loop, in

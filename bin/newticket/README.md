@@ -32,7 +32,8 @@ The session's command, `pr-watch-ctl.sh ticket-draft <chat> …` (`ctl.py`, run 
   `sprint`, `labels`, `priority`, `like`, `looks-like`, `customfield_<n>`, `link=<kind> <KEY>`, `unlink=<KEY>`. A value Jira
   knows by an id is `<id> (<words>)`; the words show, the id is sent.
 - `body "<markdown>"` the markdown body, whole, in one quoted argument (a session's permission list allows one plain
-  command: no heredoc, pipe or `$(...)`); one line that is a file works too. It is read through `clean.py` (a secret is
+  command: no heredoc, pipe or `$(...)`). Claude Code refuses a quoted newline before `#`, so a session writes the
+  body on one line with each line break as `\n`; one line that is a file works too. It is read through `clean.py` (a secret is
   cut, and the chat says so).
 - `edit <KEY>` change that ticket: its summary and description as read, for a before and after.
 - `needs` the fields Jira requires that nothing fills, with their allowed values.

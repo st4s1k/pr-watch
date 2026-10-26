@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session that runs is no longer counted as ended
+
+- **Fixed** A fix or dev session that PR Watch started, and that still runs, keeps getting its items. Since v1.259.15 PR Watch took sessions in `pr-watch+` windows for gone, so it stopped telling them and the card said "nothing open".
+- **Fixed** A session whose process runs again loses its "ended" mark at the next check, so the items that waited are told.
+
 ## v1.260.2 · 2026-10-26
 
 ### Fixed a fix without a commit leaving the PR in Pushing

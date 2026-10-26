@@ -7,7 +7,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
-import { gaveUp, hoursMinutes, unstuck, usually } from '../hooks/reader/hang.ts'
+import { gaveUp, hoursMinutes, shipStage, stuck, unstuck, usually, usuals } from '../hooks/reader/hang.ts'
 import { lookOf, stuckIn } from '../hooks/reader/lanehang.ts'
 import { shipping } from '../hooks/reader/shipping.ts'
 import { LANES } from '../hooks/reader/watchlanes.ts'
@@ -69,6 +69,22 @@ test("a fix session after test_docs failed is the Check at the fix's usual time,
   const stages = (await flight(io(), fixing, input({ ship: s })))?.stages
   expect(stages?.some((x) => x.stuck)).toBe(false)
   expect(stages?.[1]).toMatchObject({ name: 'Check', state: 'failed', detail: 'fails test_docs' })
+})
+
+test("a ship 15 min into its changed files' tests, usually 20, is not stuck; its Push is timed from their end", async () => {
+  const earlier = [at('08:00', "  aaaaaaa runs its changed files' tests: x"), at('08:20', "  aaaaaaa passes its changed files' tests (x)"),
+    at('08:22', '  pushed aaaaaaa to main')]
+  const lines = [...earlier, at('11:45', '  3cf1224 parses'), at('11:45', "  3cf1224 runs its changed files' tests: x y")]
+  const u = usuals(lines)
+  expect(u.Tests).toBe(20)
+  expect(u.Push).toBe(2)                              // from the tests' end, not from "parses"
+  const r = shipStage(lines, new Date(2026, 9, 7, 11, 40), u)
+  expect(r).toMatchObject({ stage: 'Tests', usual: 20 })
+  expect(stuck(NOW, r!.since, null, r!.usual)).toBe(false)
+  const done = [...lines, at('11:58', "  3cf1224 passes its changed files' tests (x y)")]
+  expect(shipStage(done, new Date(2026, 9, 7, 11, 40), u)).toMatchObject({ stage: 'Push', usual: 2 })
+  const failed = [...lines, at('11:58', "  3cf1224 fails its changed files' tests: x")]
+  expect(shipStage(failed, new Date(2026, 9, 7, 11, 40), u)).toMatchObject({ stage: 'Check', session: 'fix' })
 })
 
 test('once the watchdog gave up on it, the stuck stage says so', async () => {

@@ -17,6 +17,7 @@ from chat import api as chat  # noqa: E402
 from core import fakes, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 from newticket import adf, api, clean, ctl, draft, jiraplan  # noqa: E402
+from guard import api as guard, bashcall  # noqa: E402
 
 SITE = "https://shop.example.test"
 ISSUE = "/rest/api/3/issue"
@@ -322,6 +323,18 @@ class Ticket(unittest.TestCase):
         self.assertEqual(draft.load(kit.state_dir, record["id"])["body"], "## Context\n\nText")
         self.assertEqual(self.ctl(kit, record["id"], "body", "no such file")[0], 2)
         self.assertEqual(self.ctl(kit, record["id"], "body")[0], 2)
+
+    def test_a_one_line_body_with_backslash_n_keeps_its_headings(self):
+        """Claude Code refuses a quoted newline followed by `#`; the session sends the line breaks as `\\n` instead."""
+        kit = self.kit()
+        record = self.open(kit)
+        line = "Intro.\\n\\n## User story\\nAs a user, I want a heading.\\n\\n## Behaviour\\nIt stays."
+        self.assertNotIn("\n", line)
+        limits = guard.limits([kit.folder], ctl_words=["ticket-draft"])
+        self.assertEqual(bashcall.refusal(f'pr-watch-ctl.sh ticket-draft {record["id"]} body "{line}"', kit.folder, {}, limits), "")
+        self.assertEqual(self.ctl(kit, record["id"], "body", line)[0], 0)
+        self.assertEqual(draft.load(kit.state_dir, record["id"])["body"],
+                         "Intro.\n\n## User story\nAs a user, I want a heading.\n\n## Behaviour\nIt stays.")
 
     def test_jira_400_says_what_it_found_wrong_and_is_not_an_error_record(self):
         kit = self.kit(**{ISSUE: jira.Failed(400, "HTTP 400", "Team: required")})

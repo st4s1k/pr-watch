@@ -104,7 +104,7 @@
 #                                        a chat's session shows a message in its thread (bin/chat/ctl.py): only the
 #                                        kinds of that chat's spec (say, ask, changed, working and its own), any other
 #                                        refused; only the sessions PR Watch starts for a chat run it
-#                   ticket-draft <chat> set <field>=<value>... | body <file> | edit <KEY> | needs | show
+#                   ticket-draft <chat> set <field>=<value>... | body <file or one line with \n breaks> | edit <KEY> | needs | show
 #                                        the New ticket chat's session builds its draft (bin/newticket/ctl.py); only
 #                                        that chat's session runs it, and it never writes to Jira
 #                   ticket-needed <KEY> --what "<one line>" --why "<one line>"

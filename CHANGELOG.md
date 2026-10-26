@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A New ticket draft keeps the headings of its body
+- **Fixed** The New ticket draft now keeps headings such as `## User story`. Claude Code refused a quoted body with a
+  newline before `#`, so the session had to drop the headings. It now sends the body on one line with `\n` for each
+  line break, and `ticket-draft <chat> body` turns them back into line breaks.
+
 ## v1.260.0 · 2026-10-26
 
 ### The Stages button is a tinted blue word

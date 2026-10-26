@@ -22,8 +22,9 @@ Your app tools for the draft (the chat id is the one above): `<the script above>
   ticket whose fields Create copies), looks-like (a ticket that may be the same), any `customfield_<n>`, `link=<kind> <KEY>`
   (for example `link=is blocked by SHOP-12`), `unlink=<KEY>`. A value Jira knows by an id is `<id> (<words>)`, for
   example `"sprint=1234 (Sprint 42)"`; `assignee=me` is your user.
-- `body "<markdown>"`: the draft's body, the whole markdown in one quoted argument, one plain command, nothing
-  piped or substituted (a first line `# <title>` becomes the summary while it has none).
+- `body "<markdown>"`: the draft's body, the whole markdown in one quoted argument on ONE line, with each line break
+  written as `\\n` (a real newline before a `#` heading is refused), one plain command, nothing piped or substituted
+  (a first line `# <title>` becomes the summary while it has none).
 - `edit <KEY>`: change the ticket <KEY> instead of creating one: reads it, so the preview shows its before and after.
 - `needs`: the fields Jira requires on the create screen that nothing fills yet, with their allowed values. Ask your
   user for each one in the chat as a numbered question; never guess.

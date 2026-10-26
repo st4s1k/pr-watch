@@ -1,6 +1,6 @@
 """pr-watch-ctl.sh's ticket-draft: how a New ticket session builds its draft (the only way it does), on the app's host
 (bin/ticketdraftctl.py gives it).
-    ticket-draft <chat> set <field>=<value>... | body "<markdown>" | edit <KEY> | needs | show
+    ticket-draft <chat> set <field>=<value>... | body "<markdown, line breaks as \\n>" | edit <KEY> | needs | show
 `set` and `body` post ONE Changed line per call, with Undo; `show` posts the draft card; `needs` prints the fields Jira
 requires that nothing fills, each with its allowed values. Exit 2 for an unknown field, bad words, a chat that is not
 New ticket's (or not open), or a session that is not the chat's; exit 1 for what Jira answered badly."""
@@ -13,7 +13,7 @@ from chat import api as chat  # noqa: E402
 from core import jira  # noqa: E402
 from newticket import adf, clean, draft, jiraplan, spec  # noqa: E402
 
-USAGE = 'usage: pr-watch-ctl.sh ticket-draft <chat> set <field>=<value>... | body "<markdown>" | edit <KEY> | needs | show'
+USAGE = 'usage: pr-watch-ctl.sh ticket-draft <chat> set <field>=<value>... | body "<markdown, line breaks as \\n>" | edit <KEY> | needs | show'
 MAX_BODY = 1 << 20                                     # bytes of a body file
 
 
@@ -62,12 +62,15 @@ def _needs(host, config: Mapping, found: dict) -> int:
 
 def _body_of(rest: List[str]) -> str:
     """The body the command gives: its one argument as the markdown (a session's list allows one plain command, so the text
-    is in its quotes), or, for a one-line argument that is a file, the file's text. Raises ValueError, with why."""
+    is in its quotes), or, for a one-line argument that is a file, the file's text. A one-line argument may spell its line
+    breaks as a literal `\\n`: Claude Code refuses a quoted newline followed by `#`. Raises ValueError, with why."""
     if len(rest) != 1:
         raise ValueError("body takes the markdown in one quoted argument, or one file")
     if "\n" in rest[0]:
         return rest[0][:MAX_BODY]
     if not os.path.isfile(rest[0]) or os.path.getsize(rest[0]) > MAX_BODY:
+        if "\\n" in rest[0]:
+            return rest[0][:MAX_BODY].replace("\\n", "\n")
         raise ValueError(f"{rest[0][:40]!r} is no file under 1 MB; body takes the markdown in one quoted argument, or one file")
     with open(rest[0], encoding="utf-8", errors="replace") as source:
         return source.read()

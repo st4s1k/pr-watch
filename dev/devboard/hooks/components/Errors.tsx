@@ -25,7 +25,7 @@ function decided(e: ErrorRow) {
   const o = e.outcome
   if (!o) return ''
   switch (o.kind) {
-    case 'bug': return 'bug queued: ' + (e.queuedAs || o.text)
+    case 'bug': return (e.lane === 'tools' ? 'queued: tools bug ' : 'bug queued: ') + (e.queuedAs || o.text)
     case 'already': return 'already queued: ' + o.text
     case 'back': return 'came back after ' + (o.fixedIn || 'its fix') + ': ' + (e.queuedAs || o.text)
     case 'network': return 'network drop, nothing queued'

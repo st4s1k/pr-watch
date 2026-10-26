@@ -13,7 +13,7 @@ const TWO = JSON.stringify([{ id: 'e1', message: '  GitHub\n  said   no ' }, { i
 
 // A made-up world: the batches --take gives one after another (none left: '[]'), the triage's result line, Pause, the
 // health check, Stop pressed after <stopAfter> naps; what it said, the calls to errorwatch, the sessions, the naps
-function world({ batches = [TWO], result = 'READY triage', paused = false, red = null, stopped = false, stopAfter = 1 } = {}) {
+function world({ batches = [TWO], result = 'READY triage', paused = false, red = null, stopped = false, stopAfter = 1, told = [] } = {}) {
   const w = {
     t: '/t', repo: '/r', said: [], calls: [], sessions: [], naps: [],
     stopped: () => stopped,
@@ -23,6 +23,8 @@ function world({ batches = [TWO], result = 'READY triage', paused = false, red =
     take: () => (w.calls.push('take'), batches.shift() ?? '[]'),
     untake: (ids) => w.calls.push(['untake', ...ids].join(' ')),
     settle: (ids) => (w.calls.push(['settle', ...ids].join(' ')), '1 bug queued, 1 network'),
+    lines: (ids) => (w.calls.push(['lines', ...ids].join(' ')), told),   // errorwatch --lines: the dev chat's lines
+    tell: (line) => w.calls.push('tell ' + line),
     session: async (task, label) => {
       w.sessions.push({ task, label })
       return { result, answer: '/t/sessions/x-triage.txt', limited: false, offline: false }
@@ -40,7 +42,7 @@ test('a batch is said, triaged by one session with the records under its task, a
   const w = world()
   assert.equal(await errorsLook(w), true)
   assert.deepEqual(w.said, [`2 new: GitHub said no; ${'x'.repeat(90)}`, '1 bug queued, 1 network'])
-  assert.deepEqual(w.calls, ['take', 'settle e1 e2'])
+  assert.deepEqual(w.calls, ['take', 'settle e1 e2', 'lines e1 e2'])
   assert.equal(w.sessions.length, 1)
   assert.equal(w.sessions[0].label, 'triage')
   assert.equal(w.sessions[0].task, triagePrompt('/t', '/r', TWO))
@@ -105,6 +107,22 @@ test('the loop naps 2 min between looks until Stop', async () => {
   await errorsLoop(w)
   assert.deepEqual(w.naps, [NAP, NAP])
   assert.equal(NAP, 120)
-  assert.deepEqual(w.calls, ['untake', 'take', 'settle e1 e2', 'take'])
+  assert.deepEqual(w.calls, ['untake', 'take', 'settle e1 e2', 'lines e1 e2', 'take'])
   assert.equal(w.said.at(-1), 'stopped by you')
+})
+
+test('triagePrompt sends a tools-lane record to queue-add --lane tools', () => {
+  const task = triagePrompt('/t', '/r', '[]')
+  assert.match(task, /"lane": "tools"/)
+  assert.match(task, /\/t\/queue\/tools\/\*\.item, \/t\/queue\/parked\/tools\/\*\.item, \/t\/inbox\/tools\/\*\.item/)
+  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane tools error-<id> \/t\/sessions\/error-<id>\.item/)
+})
+
+test('after READY each line of --lines is told once; after FAILED none', async () => {
+  const w = world({ told: ['Error: A: x. Queued: tools bug "T".', 'Error: B: y. Network drop, nothing queued.'] })
+  await errorsLook(w)
+  assert.deepEqual(w.calls.slice(2), ['lines e1 e2', 'tell Error: A: x. Queued: tools bug "T".', 'tell Error: B: y. Network drop, nothing queued.'])
+  const failed = world({ result: 'FAILED triage · x', told: ['never'] })
+  await errorsLook(failed)
+  assert.deepEqual(failed.calls, ['take', 'untake e1 e2'])
 })

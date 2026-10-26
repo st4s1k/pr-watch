@@ -171,9 +171,9 @@ export async function errors(io: Io, path: string, log: string[], inbox: string)
     const kb = [str(b.e.taken), str(b.e.failingSince)]
     return ka[0]! !== kb[0]! ? (ka[0]! < kb[0]! ? 1 : -1) : ka[1]! === kb[1]! ? 0 : ka[1]! < kb[1]! ? 1 : -1
   })
-  const shown: ErrorRow[] = rows.map(({ e, status: s, done, now }) => ({ id: String(e.id ?? ''), time: local(e.failingSince || e.taken, io.now),
+  const shown: ErrorRow[] = rows.map(({ e, status: s, done, now }) => ({ id: String(e.id ?? ''), time: local(e.failingSince, io.now) || local(e.taken, io.now),
     severity: str(e.severity), source: str(e.source), message: str(e.message), link: (e.link as string | null | undefined) ?? null,
-    outcome: outcomeOf(e) as ErrorOutcome | null, status: s, done, ...(now ? { queuedAs: now } : {}) }))
+    lane: str(e.lane) || undefined, outcome: outcomeOf(e) as ErrorOutcome | null, status: s, done, ...(now ? { queuedAs: now } : {}) }))
   const today = ymd(io.now)
   const decidedAt = (e: Entry) => str(asRecord(outcomeOf(e)).at)
   const week = (e: Entry) => io.now.getTime() - (iso(decidedAt(e))?.getTime() ?? 0) < WEEK_MS

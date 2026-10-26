@@ -1,9 +1,11 @@
 // The errors loop (run-queue.sh errors, tmux pr-watch-errors; the maintainer, 2026-10-06: "why isn't it auto handled
 // by the main job ... orchestrator"): every 2 min, unless paused or the health check is red, PR Watch's new error
-// records (run-queue.sh errorwatch --take, at most a batch per 10 min); a batch gets one short triage session that
+// records and the runners' own red errors (runnererrors.ts; the maintainer, 2026-10-26: "Errors, sorted, and I'm told")
+// (run-queue.sh errorwatch --take, at most a batch per 10 min); a batch gets one short triage session that
 // queues a PR Watch defect as an S · bug item, one that came back after its fix shipped as one naming that fix
 // (errorwatch --back), or says why nothing is queued, and records each outcome (state/errors.json, the dev board's Errors card).
-// After READY the records are acknowledged in PR Watch (--settle); otherwise they come again in the next batch. Its
+// After READY the records are acknowledged in PR Watch (--settle) and the dev chat hears one line for each (--lines);
+// otherwise they come again in the next batch. Its
 // queue.log lines start "errors: ". Pure: the runner's world comes in as an ErrorsWorld, the real one in errorsworld.mjs.
 import type { SessionEnd } from './session.ts'
 import { NAP, type LoopWorld } from './waits.ts'
@@ -17,6 +19,8 @@ export type ErrorsWorld = LoopWorld & {
   take(): string                                    // errorwatch --take: the records to triage now, as JSON
   untake(ids: string[]): void                       // errorwatch --untake: given back (none: all a stopped loop had)
   settle(ids: string[]): string                     // errorwatch --settle: acknowledged or given back, in words
+  lines(ids: string[]): string[]                    // errorwatch --lines: the dev chat's line for each decided and not yet told
+  tell(line: string): void                          // one line to the dev chat
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   say(line: string): void                           // a queue.log line
 }
@@ -54,6 +58,11 @@ export const triagePrompt = (t: string, repo: string, found: string) => 'PR Watc
   'it says "not back" (the record is from before the fix), nothing is queued: record kind already or known, as ' +
   `before. No such fix: run ${t}/run-queue.sh queue-add --force error-<id> ${t}/sessions/error-<id>.item, and record ` +
   "kind bug with the item's exact bold title.\n" +
+  "- A runner error (a record with \"lane\": \"tools\": the dev tools' own runner stopped, an inbox file not applied, a Stuck row): " +
+  `look for an item in ${t}/queue/tools/*.item, ${t}/queue/parked/tools/*.item, ${t}/inbox/tools/*.item; there already: kind already, with ` +
+  `its exact bold title. Else write ${t}/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; ` +
+  `then what the record says) and run ${t}/run-queue.sh queue-add --force --lane tools error-<id> ${t}/sessions/error-<id>.item, and ` +
+  "record kind bug with the item's exact bold title. No CHANGELOG or --back check: the tools never cut a release.\n" +
   "- A network drop (GitHub, Claude's servers or the login not answering), or a known thing that passes by itself: " +
   'nothing queued; kind network or known, with a few words why.\n' +
   '- Anything else: kind other, with a few words.\n' +
@@ -76,7 +85,10 @@ export async function errorsLook(w: ErrorsWorld): Promise<boolean> {
   if (!batch.ids.length) return true
   w.say(`${batch.ids.length} new: ${batch.said}`)
   const end = await w.session(triagePrompt(w.t, w.repo, found), 'triage')
-  if (end.result.startsWith('READY')) w.say(w.settle(batch.ids))   // acknowledged; one with no outcome comes again
+  if (end.result.startsWith('READY')) {
+    w.say(w.settle(batch.ids))                      // acknowledged; one with no outcome comes again
+    for (const line of w.lines(batch.ids)) w.tell(line)
+  }
   else {
     w.untake(batch.ids)
     w.say(`the triage did not finish (${end.result || 'no result line'}): again in the next batch`)

@@ -95,7 +95,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, waiting at the gate for room and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3, the lane with
    most), its last line (specs/watchdog.md). Each lane that used all 3 is a Stuck line: "tests job: 3 of 3 doctors
-   used, next free at 17:09", amber while that lane runs, red (and a toast) only while it is stopped or stuck, as the
+   used, next free at 17:09", amber while that lane runs, red (and an Errors row) only while it is stopped or stuck, as the
    watchdog sees it (reader/doctors.ts).
    The NOW card holds the runner's, the bug runner's and the tools runner's state, one line each, in columns (the
    maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up"): the names
@@ -251,7 +251,12 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     message" and under it "→ <what the triage decided> · <where it is>" (for a bug: queued, building, shipping, fixed
     in vX.Y.Z, parked, dropped; else done). A bug dropped and queued again under a new title (2026-10-13) is followed
     under that title and says it: "→ bug queued: <new title> · fixed in v1.152.2". × on each finished one
-    (`errorwatch.py --clear <id>`), Clear done (`--clear-done`).
+    (`errorwatch.py --clear <id>`), Clear done (`--clear-done`). A runner's own red error (2026-10-26; the maintainer:
+    "Errors, sorted, and I'm told") is a row too, no longer a red Notification: a stop of the runner or the bug runner,
+    an inbox file not applied, a Stuck row (`runner/ts/runnererrors.ts`; source "Runner", "Bug runner", "Tests runner"
+    or "Stuck"), with "→ queued: tools bug <title>" (or already, network, known, other) under it; the dev chat gets one
+    line for each: "Error: <source>: <what>. Queued: tools bug <title>.". Notifications keep releases, test results
+    and costly builds.
 
 11. **Dev tools** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an in flight at the
     bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool

@@ -215,6 +215,7 @@ export type ErrorOutcome = {
 export type ErrorRow = {
   id: string; time: string; severity: string; source: string; message: string; link?: string | null
   outcome: ErrorOutcome | null; status: string; done: boolean
+  lane?: string                 // a runner's own error: tools (its bug is a tools item)
   queuedAs?: string             // its item dropped and queued again under a new title: that title
 }
 // came_back: how many came back after their fix shipped, decided in the last 7 days

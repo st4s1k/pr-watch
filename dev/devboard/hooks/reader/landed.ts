@@ -53,7 +53,7 @@ async function gone(io: Io, queued: [string, Open][]): Promise<string[]> {
   const work = await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')
   if (!work && !(await exists(io, f.queue + '/migrated-bugs.txt'))) return []
   const texts = [work]
-  for (const inbox of [f.inbox, f.bugsInbox, f.queue + '/app', f.queue + '/bugs']) {
+  for (const inbox of [f.inbox, f.bugsInbox, ...['app', 'bugs', 'tools', 'parked/tools'].map((lane) => f.queue + '/' + lane)]) {
     for (const e of await io.list(inbox)) if (e.kind === 'file' && e.name.endsWith('.item')) texts.push((await io.read(inbox + '/' + e.name)) ?? '')
   }
   const all = texts.join('\n')

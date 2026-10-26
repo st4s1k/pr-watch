@@ -7,6 +7,10 @@
 import { isPageTest } from './bugitems.ts'
 import { short } from './names.ts'
 
+// Browser tests the page-test list does not name; left out of the before-push run like the page tests
+const BROWSER = ['test_switchhelp', 'test_native']
+const leftOut = (t: string) => isPageTest(t) || BROWSER.some((p) => t.startsWith(p))
+
 export const DOCS = /^(README\.md$|docs\/)/         // the files that start it
 
 export type DocsWorld = {
@@ -15,6 +19,7 @@ export type DocsWorld = {
   changedTests?(sha: string, files: string[]): string[] | null   // tests/changed.py per file in the fix folder
   fixTree(sha: string): boolean                     // the fix folder, clean, at <sha>; false: it could not
   testDocs(log: string): boolean                    // tests/run.sh test_docs in the fix folder, into <log>; true: passed
+  failOnMain?(tests: string[], log: string): string[]   // of these failing tests, the ones that fail on origin/main too
   itemTests?(tests: string[], log: string): string[] | null   // tests/run.sh in the fix folder; the ones failing
   docsLog(sha: string): string                      // sessions/docs-<sha>.log
   testsLog?(sha: string): string                    // sessions/tests-<sha>.log
@@ -49,14 +54,19 @@ export function changedTestsCheck(w: DocsWorld, sha: string): { bad: string[]; l
     w.say(`  the fix folder could not be put at ${short(sha)} for its tests: stopping`)
     return null
   }
-  const tests = raw.filter((t) => t !== 'ALL' && t !== 'test_docs' && !isPageTest(t))
+  const tests = raw.filter((t) => t !== 'ALL' && t !== 'test_docs' && !leftOut(t))
   if (!tests.length) return { bad: [], log: '' }
   if (!w.fixTree(sha)) {
     w.say(`  the fix folder could not be put at ${short(sha)} for its tests: stopping`)
     return null
   }
   const log = w.testsLog ? w.testsLog(sha) : `sessions/tests-${short(sha)}.log`
-  const bad = w.itemTests(tests, log) ?? tests
+  let bad = w.itemTests(tests, log) ?? tests
+  const onMain = bad.length && w.failOnMain ? w.failOnMain(bad, log.replace(/\.log$/, '-main.log')) : []
+  if (onMain.length) {                              // red on main already: not this commit's to fix (the tests job queues it)
+    w.say(`  ${short(sha)} fails on main too, not held against it: ${onMain.join(' ')}`)
+    bad = bad.filter((t) => !onMain.includes(t))
+  }
   if (!bad.length) {
     w.say(`  ${short(sha)} passes its changed files' tests (${tests.join(' ')})`)
     return { bad: [], log: '' }

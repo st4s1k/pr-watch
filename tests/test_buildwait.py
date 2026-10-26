@@ -217,6 +217,46 @@ class Marks(unittest.TestCase):
         self.assertRegex(text, r"^API-4817 waits for the Mac since \d\d:\d\d \(pid 75681\)$")
 
 
+class HeldRuns(unittest.TestCase):
+    RUN = (os.getppid(), 1, "/bin/bash tests/run.sh test_x")           # a live pid, as a run's is
+
+    def setUp(self):
+        self.state = tempfile.mkdtemp(prefix="pr-watch-machold-")
+        self.addCleanup(shutil.rmtree, self.state, True)
+
+    def wait(self):
+        feed = listing(self.RUN)
+        with mock.patch.object(buildwait, "listing", side_effect=lambda: feed):
+            return buildwait.wait(limit=0, poll=1, sleep=lambda s: None, now=lambda: 0, me=ME, load=lambda: 0.5,
+                                  cores=8, state_dir=self.state)
+
+    def test_a_run_that_holds_for_a_ticket_session_is_no_build(self):
+        macwait.mark_hold(self.state, self.RUN[0])
+        self.assertEqual(self.wait(), (True, "no build running"))
+
+    def test_the_same_run_without_a_mark_still_counts(self):
+        done, line = self.wait()
+        self.assertFalse(done)
+        self.assertIn(str(self.RUN[0]), line)
+
+    def test_the_mark_of_a_dead_pid_counts_as_none(self):
+        child = subprocess.Popen(["true"])
+        child.wait()
+        macwait.mark_hold(self.state, child.pid)
+        self.assertEqual(macwait.holding(self.state), [])
+
+    def test_hold_leaves_its_runs_mark_while_it_waits_and_removes_it_after(self):
+        macwait.leave(self.state, os.getpid(), "/w/tickets/API-4817/fix")
+        seen = []
+
+        def sleep(seconds):
+            seen.append(macwait.holding(self.state))
+            macwait.remove(self.state, os.getpid())
+        macwait.hold(self.state, say=lambda text: None, sleep=sleep, now=lambda: 0)
+        self.assertEqual(seen, [[os.getppid()]])
+        self.assertEqual(macwait.holding(self.state), [])
+
+
 class Hold(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.mkdtemp(prefix="pr-watch-macwait-")

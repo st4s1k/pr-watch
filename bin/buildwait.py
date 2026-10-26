@@ -44,14 +44,16 @@ def say_now(line):
     print(line, flush=True)
 
 
-def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load, cores=None, say=say_now):
+def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load, cores=None, say=say_now,
+         state_dir=None):
     """(True, "no build running") once none runs and the load is at most twice the cores, else (False, the line naming
-    what still holds the Mac) when `limit` seconds have passed. `say` gets one line each time what holds the Mac changes."""
+    what still holds the Mac) when `limit` seconds have passed.
+    A test run that holds for a waiting session (macwait.holding in `state_dir`) is no build. `say` gets one line each time what holds the Mac changes."""
     start = now()
     cores = cores or os.cpu_count() or 1
     holder = None
     while True:
-        builds = buildprocs.running(listing(), me=me)
+        builds = buildprocs.running(listing(), me=me, held=macwait.holding(state_dir))
         busy = load()
         if not builds and busy <= 2 * cores:
             return True, "no build running"
@@ -68,13 +70,20 @@ def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load
         sleep(min(poll, limit - spent))
 
 
-def marked():
-    """While it waits, the mark of macwait (bin/guard/macwait.py); none when the state folder is not known."""
+def state_folder():
+    """The state folder, or None when it is not known."""
     try:
         import prwatch
-        return macwait.waiting(prwatch.load()["state_dir"], os.getpid(), os.getcwd())
-    except Exception:                                  # a wait must never fail for its mark
+        return prwatch.load()["state_dir"]
+    except Exception:                                  # a wait must never fail for its folder
+        return None
+
+
+def marked(state_dir):
+    """While it waits, the mark of macwait (bin/guard/macwait.py); none when the state folder is not known."""
+    if not state_dir:
         return contextlib.nullcontext()
+    return macwait.waiting(state_dir, os.getpid(), os.getcwd())
 
 
 def main(argv):
@@ -88,8 +97,9 @@ def main(argv):
     except (IndexError, ValueError):
         print(__doc__)
         return 2
-    with marked():
-        done, line = wait(limit=options["--limit"], poll=options["--poll"])
+    state_dir = state_folder()
+    with marked(state_dir):
+        done, line = wait(limit=options["--limit"], poll=options["--poll"], state_dir=state_dir)
     print(line)
     return 0 if done else 1
 

@@ -70,7 +70,10 @@ function inTurn(f, w, run) {
 // The usage gate's answer for the runner of <f>'s lane (world.mjs's folders: f.pauses), <ask>(figures) asking it; <w>: the
 // runner's say and sleep (waitsworld.mjs)
 export function askGate(f, w, ask) {
-  if (modeOf(stateJson(f, 'gate.json')) === 'whole') return settle(f, ask([]), null)
+  if (modeOf(stateJson(f, 'gate.json')) === 'whole') {   // builds never wait: no tool to start (one that failed to start under load parked the bug runner, 2026-10-27)
+    rmSync(join(f.s, 'gate-held.json'), { force: true })   // what the usage tool did for this mode
+    return settle(f, true, null)
+  }
   return inTurn(f, w, () => {
     const d = boardRead(f)
     if (!d) w.say('the usage gate could not read the dev board: it looks at the week alone this time')

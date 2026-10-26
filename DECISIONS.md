@@ -2469,14 +2469,20 @@ shipped is in `CHANGELOG.md`.
   11:17 · 3 min, 4 steps, 26 actions" ("comments only" after the result on a Comments only PR), and it is the card's one
   review line: the "✓ Reviewed in …" line merges into it.
   Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
-  Then (2026-10-26): the running review card is look A of `dev/mockups/reviewing-card-calm/` (`a.png`; before it:
-  `current.png`). The stage bar, its labels, the meta line and the step list all start at the title column. Type is
-  title 14 and body 13, and the big step line at `--size-heading` (15.5): two weights, 400 and 600. One meta line,
-  "3 actions · Claude Code's model · by session ef61a63e · Checks running ↗". One control row, "What it did  Stop"
-  (`ui/button` link variants), under it. The byline says just "Reviewing", not "3/6 Code". The bar's labels drop
-  "Code, step 3 of 6" and "6 steps"; the step list's running row says "working", with no count.
-  Why: the maintainer, on the running card: "so many font sizes and the progress bar seems out of place", then chose
-  A of three.
+  Then (2026-10-26): the running review card is look A2 of `dev/mockups/reviewing-card-calm/` (`a2.png`; before it:
+  `current.png`). The stage bar, its labels, the meta line and the step list all start at the title column. The bar has
+  four equal sections: "Get ready" (Next check, Queue, Get code), "Read" (Lock, Ticket, Code), "Find" (Find, Comments)
+  and "Finish" (Verdict, Result). Each fills in proportion to its done steps: green done, blue the running step, grey
+  to come. One label per section, the current one blue, and no line of facts under the labels: "seen 11:15 · waited
+  0 s · 5baf4e2" join the meta line. A problem in a step shows in the step list, not in the bar. Type is title 14 and
+  body 13, and the big step line at `--size-heading` (15.5): two weights, 400 and 600. One meta line, "3 actions ·
+  Claude Code's model · by session ef61a63e · seen 11:15 · waited 0 s · 5baf4e2 · Checks running ↗". One control row,
+  "What it did  Stop" (`ui/button` link variants), under it. The byline says just "Reviewing", not "3/6 Code". The
+  step list's running row says "working", with no count.
+  Why: a teammate on look A: "the bar should show general progress, not be too granular; if something is wrong at a
+  step, you see it below in that step, not in the bar; split the bar into sections with some steps merged into one"
+  (paraphrased from Russian). The maintainer: "so many font sizes and the progress bar seems out of place", then
+  "maybe review has too many segments", then chose A2 of two (A2 four sections, A3 three).
 - **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
   filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
   no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter

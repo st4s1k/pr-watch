@@ -1568,3 +1568,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   says "waits: N bugs queued" from it (board 1.76.1, live at once). The runner side is live at the runners' restart.
   After it ships, run `dev/run-queue.sh resume queue` to end the hand pause. Sonar: skipped, the 6 it lists are old
   lines of buildloop.ts, buildworld.mjs and commands.mjs whose numbers moved; none comes from this change
+- **A plan, groom, triage or docs sweep that answers READY with a word or a path is not failed: only a READY with a
+  commit id is checked.** *(S · bug)* 42a8f87: The runner now checks a READY answer's second word only when it looks
+  like a commit id (7 to 40 hex characters). "READY groom", "READY triage" and "READY <plan path>" come back as they
+  are, so plans, grooms, triages and docs sweeps finish as before 10-25; a build's made-up sha is still refused. Live at
+  the runners' restart. Sonar: the one new issue (typescript:S8786 session.ts:140) is in resultOf's old regex, not in
+  this change; left for the release's scan. Sonar: clean

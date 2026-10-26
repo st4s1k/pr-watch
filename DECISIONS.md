@@ -4118,6 +4118,19 @@ shipped is in `CHANGELOG.md`.
   nothing moves, the clocks still tick. The "on it" clocks tick from the page's one 1 s loop (`ownerUi.tick()`),
   never by a redraw. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "I don't see anything moving, is it
   doing anything?".
+  Then (2026-10-26): under the stepper one live line at the title column shows what the working step's session does
+  now (pictures: `dev/mockups/step-opens-terminal/live.png`, `live-hover.png`, `open.png`). A blue dot that breathes
+  as the step does (no spinner; still under reduced motion), the newest action's own words and how long ago
+  ("Running the orders tests · 40 s": the newest tool call's `description` from the session's log, else
+  `bin/devsession/sessiondoing.py`'s words), and under it, faint, the session's newest sentence cut at one line
+  with "…", shown only when it adds something to the first row. Read by code from the log, never asked of the model.
+  The line and the step's blue words both open that session's terminal in the page (the `openTerminal` sheet;
+  tooltips "Open its terminal" and "Watch it work; closing leaves it running"), only on the Mac's own page; on the
+  phone they are plain words. No session working, or a step waiting on a person: no line, no link.
+  Why: the maintainer, on orders #162's card: "is it possible to click on the blue text for example and open the tmux
+  window session that's working on it", then "the only thing that moves now is the time; would be nice to see that
+  this card is doing anything right now like under the stepper the last thoughts or actions that the session is
+  doing"; picked "Action + last sentence" and "Line and step words".
 - **The light themes set their own shades; the dark ones keep the mixes.** Light, GitHub Light, Ocean Breeze and
   Spring give each surface (bands, My PRs, Merged, side sections) a 1 px inset edge in the theme's `--edge`, flat, no
   shadow; the opened card's well takes it too (`--well-edge`). The switch is on solid green with a white knob, off an

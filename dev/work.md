@@ -1637,3 +1637,6 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   page now says its language (lang="en" on the html tag), so screen readers read it right. Nothing else changed. Sonar
   false positive: Web:PageWithoutTitleCheck dev/specs/cardtop-proposal.html:1, the page has a <title>cardtop</title> in
   its head. Sonar: 1 fixed
+- **SonarQube typescript:S8786 at dev/runner/ts/buildloop.ts:104 on v1.261.3.** *(S · bug)* a4b263b: The build prompt's
+  trailing blank lines are now cut with trimEnd instead of a backtracking pattern, in both places in buildloop.ts. The
+  prompt text stays the same. Live at the runners' restart. Sonar: clean

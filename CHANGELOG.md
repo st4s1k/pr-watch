@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.5 · 2026-10-26
 
 ### The check panel's time scale fits its width
 - **Fixed** The time scale of **Read GitHub** in the check panel no longer runs its labels into each other. It

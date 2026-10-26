@@ -1,50 +1,23 @@
-/* A running ticket's group on My PRs as a card (ui/groupcard/groupcard.js): on the band's surface, flat: no shadow, no
-   coloured edge, no pill. Values as they are in mockups/ticket-card4 (extra.css: .k-t, .k-sub, .k-say, .k-rail, .k-row,
-   .k-bot). The amber and blue lean toward the text as the groups' own words (ui/ticketgroups/). The reset in .tgcard is
-   for My tickets' .tgroup (its sprint heading: padding, bold, 13px), which this section also carries. Loads with My
-   tickets' part. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* A running ticket's group on My PRs as a card (ui/groupcard/groupcard.js): drawn with the PR card's parts (its row, ui/prrow/,
+   its steps, ui/minestrip/, its Review row's line, ui/mineparts/, its bar, ui/cardbar/), so every text role has the PR card's
+   size (mockups/card-type-roles/fixed.png). Only its own: the tint (--surface-ticket; the maintainer, 2026-10-26: "I liked
+   the tint though"), the card's room and the opened card's margins (as .minecard.open, ui/minerow/). Flat, no shadow, no
+   coloured edge. The reset in .tgcard is for My tickets' .tgroup (its sprint heading: padding, bold, 13px, muted spans),
+   which this section also carries. Loads with My tickets' part. Flat selectors: the app's lowest macOS (13.0) has no CSS
+   nesting before Safari 16.5 */
 @layer components {
-  .tgcard { margin: 6px var(--pad) 0; padding: 0 0 18px; font-size: var(--size-heading); font-weight: 400; color: var(--text); border-radius: var(--radius-l);
+  .tgcard { margin: 6px var(--pad) 0; padding: calc(var(--pad) - 4px) 0 14px; font-size: var(--size-body); font-weight: 400; color: var(--text); border-radius: var(--radius-l);
     background: var(--surface-ticket); container-type: inline-size; }
   .tgcard::before { content: none !important; }
   .band.mine > .tgcard:last-child { margin-bottom: var(--pad); }
-  .tgcard .tghead { padding: 20px 22px 0; }
-  .tgcard .tgtitle { font-size: var(--size-sheet); font-family: var(--font-title, inherit); }
-  .tgcard .tglink { font-size: var(--size-heading); font-weight: 400; }
-  .tgcard .tgsay { margin: 16px 0 0; font-size: var(--size-heading); line-height: 1.5; color: var(--text); }
   .tgcard span { font-weight: inherit; }
-  .tgcard .tgown { color: var(--muted); font-weight: 400; }
-  .tgcard .tgown.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); font-weight: 600; }
-  .tgcard .tgown.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); font-weight: 600; }
-  .tgmeta { margin-top: 2px; font-size: var(--size-title); color: var(--muted); }
-  .tgmeta b { font-weight: 600; color: var(--text); }
-  .tgmeta .tgcount { margin: 0; font-size: inherit; }
-  .tgcard .tgjump { margin-left: 8px; }
-  .tgcard .tgword { margin-left: auto; font-size: var(--size-heading); font-weight: 650; white-space: nowrap; color: var(--muted); }
-  .tgword.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
-  .tgword.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
+  .tgcard .pstate .why .state { color: inherit; }       /* the words in the mark's colour, as the PR card's */
+  .tgcard > .top { padding: 4px 8px 6px 32px; }   /* no caret: the title stands where the parts do */
+  .tgcard .pwhat .byline { white-space: normal; }   /* its meta line wraps, as the mockup's (fixed.png) */
+  .tgcard > :not(.top, .tgprs-in) { margin-left: 32px; margin-right: 14px; }
+  .tgcard > .cardbar { margin-top: 12px; }
+  .tgcard .cardbar [data-tgstop] { margin-left: auto; }
   .tgdim { color: var(--muted); }
   .tgcard span.tgdim { font-weight: 400; }
-  .tgrail { display: grid; grid-template-columns: repeat(5, 1fr); margin: var(--space-m) 22px 0; padding: var(--space-s) 0; list-style: none; }   /* on the card's surface, as the PR card's steps */
-  .tgrail li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 24px; font-size: var(--size-title); font-weight: 650; color: var(--muted); }
-  .tgrail li small { min-height: 1em; font-size: var(--size-body); font-weight: 400; color: var(--muted); }
-  .tgrail li i { position: absolute; top: 0; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; z-index: 1;
-    background: color-mix(in srgb, var(--text) 18%, transparent); }
-  .tgrail li::before { content: ""; position: absolute; top: 7.5px; left: -50%; width: 100%; height: 3px; background: color-mix(in srgb, var(--text) 14%, transparent); }
-  .tgrail li:first-child::before { content: none; }
-  .tgrail li.done::before, .tgrail li.done i { background: var(--green); }
-  .tgrail li.done, .tgrail li.now { color: var(--title); }
-  .tgrail li.now.you i { background: var(--amber); box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 28%, transparent); }
-  .tgrail li.now.run i { background: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 28%, transparent); }
-  .tgrail li.now.you small { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
-  .tgrail li.now.run small { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
-  .tgrow { margin: 0 22px; padding: 12px 0; border-top: 1px solid var(--line); font-size: var(--size-heading); }   /* its name a small heading over the content */
-  .tgrow > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 600; color: var(--muted); }
-  .tgrow > div { min-width: 0; }
   .tgprs-in { margin: 12px calc(22px - var(--pad)); }   /* the cards' own side padding lines their text up with the rows' */
-  .tgbot { display: flex; align-items: center; gap: 22px; margin: 2px 22px 0; }
-  .tgbot button.small { padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--size-heading); font-weight: 400; color: var(--blue); }   /* quiet links */
-  .tgbot button.small:hover { text-decoration: underline; background: none; }
-  .tgbot button.tgstop { margin-left: auto; color: var(--muted); }   /* red only on hover */
-  .tgbot button.tgstop:hover { color: var(--red); }
 }

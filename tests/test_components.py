@@ -5408,25 +5408,46 @@ class Components(ReadOnly):
         self.assertEqual(state("a story and its subtasks", "[...f.querySelectorAll('.tgsub')].map(e => e.textContent.trim())"),
                          ["API-8 ↗ · Settle its bets", "API-9 ↗ · Tell its users"])
         self.assertEqual(state("a session without a PR", "[...f.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-6", "API-7"])
-        self.assertEqual(state("a session without a PR", "f.querySelector('.tgroup .tgcount').textContent"), "No PR yet")
-        self.assertEqual(state("a session without a PR", "getComputedStyle(f.querySelector('.tgown.you')).color"),
-                         page.js("(e => { const x = document.createElement('i'); x.style.color = 'color-mix(in srgb, var(--amber) 62%, var(--text))';"
-                                 " document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })()"))
-        self.assertEqual(state("a story card with a PR that waits for you", "[f.querySelector('.tgown').textContent, f.querySelector('.tgown').className]"),
-                         ["You:", "tgown you"], "a PR row that waits for you speaks for the card, amber")
-        self.assertEqual(state("a story card with a PR that waits for you", "f.querySelector('.tgsay').textContent.trim()"),
-                         "You: 2 findings")
-        self.assertEqual(state("a story with merged PRs", "f.querySelector('.tgcount').textContent"), "1 open \u00b7 2 merged")
+        self.assertEqual(state("a session without a PR", "f.querySelector('.tgcard .byline').textContent.trim()"), "API-6 \u2197 \u00b7 No PR yet")
+        self.assertEqual(state("a session without a PR", "f.querySelectorAll('.tgcard .mstrip').length"), 0, "no steps: no strip")
+        self.assertEqual(state("a story card with a PR that waits for you", "[[...f.querySelectorAll('.tgcard .pstate > *')].map(e => e.textContent.trim()), f.querySelector('.tgcard .pstate').className]"),
+                         [["You", "2 findings"], "pstate m-you"], "a PR row that waits for you speaks for the card, amber")
+        self.assertIn("2 open \u00b7 2 merged", state("a story with merged PRs", "f.querySelector('.tgcard .byline').textContent"))
         self.assertEqual(state("no ticket", "[...f.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-7", "ticket-none"])
         self.assertEqual(state("no ticket", "f.querySelector('#ticket-none .tgsay')"), None, "no sentence: it has no ticket")
-        self.assertEqual(state("a ticket card that asks you", "[f.querySelector('.tgcard .tgword').textContent, f.querySelector('.tgcard .tgcount').textContent, "
-                                "[...f.querySelectorAll('.tgrail li')].map(e => e.textContent), [...f.querySelectorAll('.tgrow > b')].map(e => e.textContent), "
+        self.assertEqual(state("a ticket card that asks you", "[[...f.querySelectorAll('.tgcard .pstate > *')].map(e => e.textContent.trim()), f.querySelector('.tgcard .byline').textContent.trim(), "
+                                "[...f.querySelectorAll('.tgcard .mstage')].map(e => e.querySelector('b').textContent + e.querySelector('.mfact').textContent), "
                                 "f.querySelector('.answerbox'), f.querySelectorAll('.tgcard .tgchat ~ button, .tgcard .tchoices button').length]"),
-                         ["Waits for you", "No PR yet", ["Readdone", "Plan2 criteria", "Buildyours", "Test", "PR"], ["Chat", "Plan"], None, 0])
-        self.assertEqual(state("a ticket card with two PRs", "[f.querySelectorAll('.tgprs-in .minecard').length, f.querySelectorAll('.tgrail li.done').length, "
-                                "[...f.querySelectorAll('.tgrow > b')].map(e => e.textContent), f.querySelector('.unfold').textContent.trim(), "
-                                "[...f.querySelectorAll('.tgbot > *')].map(e => e.textContent)]"),
-                         [2, 5, ["PRs", "Chat", "Plan"], "2 criteria, 1 met · Show", ["Open terminal", "Open in Jira", "Stop"]])
+                         [["You", "answer its question before the build."], "payments \u00b7 API-9 \u2197 \u00b7 No PR yet \u00b7 fully automatic \u00b7 My tickets \u203a",
+                          ["Readdone", "Plan2 criteria", "Buildyours", "Test", "PR"], None, 0])
+        self.assertEqual(state("a ticket card with two PRs", "[f.querySelectorAll('.tgprs-in .minecard').length, f.querySelectorAll('.tgcard .mstrip').length, "
+                                "[...f.querySelectorAll('.tgcard > .cardbar button')].map(e => e.classList.contains('cbchat') ? 'Chat' : e.textContent.trim())]"),
+                         [2, 0, ["Chat", "Open terminal", "Stop"]])
+
+    def test_the_ticket_card_is_drawn_with_the_pr_cards_parts(self):
+        """The maintainer, 2026-10-26: "wtf is this, I thought we have discussed consistency in fonts and sizes". The ticket
+        card (ui/groupcard/) is drawn with the PR card's parts: its row (ui/prrow/), steps (ui/minestrip/) and bar
+        (ui/cardbar/), so every role has the PR card's size; no pill; Chat and Open terminal blue links, Stop red."""
+        page = self.page("/gallery?only=ticketgroups", "document.querySelectorAll('.gstate').length > 0")
+        card = lambda what: page.js(f"(c => {what})(document.querySelector('.gstate[data-state=\"a ticket card that asks you\"] .tgcard'))")
+        token = lambda name: page.js("(x => { x.style.fontSize = 'var(--%s)'; document.body.append(x); const s = getComputedStyle(x).fontSize; x.remove(); return s; })"
+                                     "(document.createElement('i'))" % name)
+        self.assertEqual(card("c.querySelectorAll('.tgrail, .tgrow, .tgbot, .tghead, .tgtitle, .tgmeta, a.tabjump').length"), 0, "no part of its own, no pill")
+        self.assertEqual(card("[c.querySelectorAll(':scope > .top .prow').length, c.querySelectorAll(':scope > .mstrip').length, c.querySelectorAll(':scope > .cardbar').length]"),
+                         [1, 1, 1])
+        for what, name in [(".prow .title", "size-title"), (".byline", "size-small"), (".pstate .why", "size-body"), (".mstage > b", "size-body"),
+                           (".mfact", "size-small"), (".mrhead", "size-title"), (".cardbar .linkbtn", "size-body")]:
+            self.assertEqual(card(f"getComputedStyle(c.querySelector({json.dumps(what)})).fontSize"), token(name), what)
+        self.assertEqual(card("[...c.querySelectorAll('.cardbar .linkbtn')].map(b => [b.classList.contains('cbchat') ? 'Chat' : b.textContent.trim(), b.classList.contains('danger')])"),
+                         [["Chat", False], ["Open terminal", False], ["Stop", True]])
+        self.assertEqual(card("getComputedStyle(c.querySelector('.cardbar .danger')).color"), page.js(
+            "(x => { x.style.color = 'var(--red)'; document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })(document.createElement('i'))"),
+                         "Stop is red")
+        self.assertEqual(card("[c.querySelector('.byline a[href=\"#my-tickets/API-9\"]').textContent, c.querySelector('.byline a[href=\"#my-tickets/API-9\"]').className]"),
+                         ["My tickets \u203a", "tglink"], "a plain link in the meta line")
+        self.assertEqual(card("[getComputedStyle(c.querySelector('.prow .title')).whiteSpace, getComputedStyle(c.querySelector('.prow .title')).textOverflow]"),
+                         ["nowrap", "ellipsis"], "one line, cut with an ellipsis")
+        self.assertEqual(card("getComputedStyle(c.querySelector('.byline')).whiteSpace"), "normal", "the meta line wraps, never cut")
 
     def test_a_clean_row_is_never_amber_with_nothing_open(self):
         """Bug (2026-10-22): a row said amber "Nothing open" beside an open item. A failing check that is not required, or a

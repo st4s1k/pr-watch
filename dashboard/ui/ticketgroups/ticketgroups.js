@@ -14,7 +14,6 @@
 // ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
 // A ticket whose session runs is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
 const ticketGroups = (() => {
-  const TONES = {you: "you", run: "run"};               // card.py's whose move: amber yours, blue its
   const noun = n => `${n} ${n === 1 ? "PR" : "PRs"}`;
   const prs = (count, merged = 0) => !merged ? (count ? noun(count) : "No PR yet") : count ? `${count} open \u00b7 ${merged} merged` : `${noun(merged)} merged`;   // merged ones too: the card's count
   const plain = html => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };
@@ -41,7 +40,7 @@ const ticketGroups = (() => {
     return [...alone.filter(g => tone(g) === "you"), ...order.slice(0, at), ...alone.filter(g => tone(g) !== "you"), ...order.slice(at)];
   }
 
-  // the owner line of a running card: a PR row that is amber says it instead ("You: 2 findings", "Nothing for you now:
+  // the state of a running card, {owner, say, tone}: a PR row that is amber says it instead ("You: 2 findings", "Nothing for you now:
   // Waits for Lena."), the card's own else
   function owner(g, c) {
     const x = g.xs.find(x => x.s.colour === "amber");
@@ -50,13 +49,8 @@ const ticketGroups = (() => {
     return x.s.needs ? {owner: "You:", say: gap ? gap.say : word, tone: "you"} : {owner: "Nothing for you now:", say: `${word}.`, tone: ""};
   }
 
-  // the owner line: the session's own card, else the first card's state word
-  function sentence(g, info) {
-    const c = info.running && info.card;
-    if (c) {
-      const o = owner(g, c);
-      return `<p class="tgsay"><span class="tgown ${TONES[o.tone] || ""}">${esc(o.owner)}</span> ${esc(o.say)}</p>`;
-    }
+  // the owner line of a group whose session does not run: the first card's state word
+  function sentence(g) {
     if (!g.xs.length) return "";
     const first = g.xs[0].s, needs = g.xs.some(x => x.s.needs);
     return `<p class="tgsay">` + (needs ? '<span class="tgown you">You:</span>' : '<span class="tgown">Nothing for you now:</span>')
@@ -79,11 +73,11 @@ const ticketGroups = (() => {
       return `<section class="tgroup tgone" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}">${card(g.xs[0], one)}</section>`;
     }
     const chat = {key: g.key, running: !!info.running};   // the Chat button of its cards: the ticket's (the story's, for a subtask's)
-    if (info.running && info.card) return groupCard.html(g, info, {say: sentence(g, info), prs: body(g, tickets, card, chat),
+    if (info.running && info.card) return groupCard.html(g, info, {state: owner(g, info.card), prs: body(g, tickets, card, chat),
       count: prs(g.xs.length, merged), jira: link(info.url, g.key), local});   // its session runs: a card (ui/groupcard/)
     const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
     return `<section class="tgroup" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}"><div class="tghead"><div class="tgtitle">${
-      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length, merged)}</span></div>${sentence(g, info)}</div>${body(g, tickets, card, chat)}</section>`;
+      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length, merged)}</span></div>${sentence(g)}</div>${body(g, tickets, card, chat)}</section>`;
   }
 
   const noTicket = (g, card) => `<section class="tgroup" id="ticket-none" data-ticket=""><div class="tghead"><div class="tgtitle"><b>No ticket</b><span class="tgcount">${
@@ -104,7 +98,7 @@ const ticketGroups = (() => {
   const ASKS = card("answer its question before the build.", "You:", "you");
   const rail = (at, tone, words) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name, state: n < at ? "done" : n === at ? tone : "",
     words: words[n] || ""}));
-  const running = (more, steps) => info("API-9", "Retention: keep 90 days", {running: true, card: Object.assign({word: "PR Watch works", repo: {name: "payments"},
+  const running = (more, steps) => info("API-9", "Retention: keep 90 days", {running: true, listed: true, card: Object.assign({word: "PR Watch works", repo: {name: "payments"},
     prs: {full: true}, steps, criteria: [{text: "Partitions older than 90 days are dropped", status: "done"},
     {text: "A locked partition is tried again", status: ""}], empty: "", dialog: null, term: true, stop: true}, more)});
   const STATES = {

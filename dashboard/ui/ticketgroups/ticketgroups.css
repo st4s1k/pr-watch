@@ -17,7 +17,6 @@
   .tgsay .state.green { color: color-mix(in srgb, var(--green) 62%, var(--text)); }
   .tgown { color: var(--muted); }
   .tgown.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); font-weight: 600; }
-  .tgown.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); font-weight: 600; }
   .tgsub { padding: 8px var(--pad) 0; font-size: var(--size-body); color: var(--muted); }
   .tgsub .tglink { margin-right: 2px; }
   .tghead:last-child { padding-bottom: 12px; }   /* a ticket with no PR yet: nothing under its line */

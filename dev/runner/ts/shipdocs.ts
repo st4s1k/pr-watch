@@ -2,7 +2,8 @@
 //     run-queue.sh ship-docs <worktree> [--changelog FILE] [--remove "Item title."] [--in-progress TEXT]
 // --changelog  inserts FILE's section at the top of CHANGELOG.md (after the intro); refuses, writing nothing, when the
 //              section or CHANGELOG.md's release sections have a line that is not a tagged bullet (ReleaseNotes test),
-//              or the section has a sentence over 25 words (writingcheck.ts)
+//              or the section has a sentence over 25 words (writingcheck.ts); refuses, writing nothing, from the tests
+//              runner's or the tools runner's folder: that work adds no section and waits for the next app release
 // --remove     drops the item whose bold title is exactly that, from the Bugs, the Queue or Waiting for the maintainer,
 //              and renumbers that list (queuefile.remove; on 2026-10-08 a bug runner's item was in the Bugs, not read
 //              here); a title in the tests runner's queue, dev/tests-work.md, is taken from there, else from WORK.md;
@@ -19,7 +20,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import type { Added } from './builddiff.ts'
 import { handRefusal, PAGES } from './handcheck.ts'
 import { nameRefusal } from './namecheck.ts'
-import { setNext } from './nextline.ts'
+import { lastName, setNext, trimSlashes } from './nextline.ts'
 import { find, NotApplied, remove } from './queuefile.ts'
 import type { Shown } from '../../pictures/realwords.ts'
 import { CHECK, writingRefusal, type Ran } from './writingcheck.ts'
@@ -37,6 +38,7 @@ export type ShipDocsWorld = {
   inQueue?(title: string): boolean
 }
 
+const QUIET = ['testfix', 'testfix-fix', 'tools']   // build folders of the tests runner (world.mjs LANES) and the tools runner
 const TAGGED = /^[-*] \*\*(Added|Changed|Fixed)\*\* /
 export const FORMAT = `ship-docs: under its "### <title>" a changelog section has only bullets that start with a tag, and their
 wrapped lines indented (the rule of tests/test_update.py ReleaseNotes; What's new shows the tag, release.sh bumps a
@@ -105,11 +107,13 @@ export function shipDocs(w: ShipDocsWorld, wt: string, args: string[]): string {
   }
   const sectionFile = opts.get('--changelog')
   let section = ''
-  if (sectionFile !== undefined) {
+  if (sectionFile !== undefined && QUIET.includes(lastName(w.folder))) {
+    refused.push('ship-docs: a tests or tools build adds no CHANGELOG section: it waits for the next app release (nothing was written)')
+  } else if (sectionFile !== undefined) {
     section = w.read(sectionFile).trim()
     const bad = untagged(section)
     refused.push(bad.length ? FORMAT + bad.join('\n  ') : null)
-    const check = `${wt.replace(/\/+$/, '')}/${CHECK}`
+    const check = `${trimSlashes(wt)}/${CHECK}`
     refused.push(writingRefusal(check, w.isFile(check) ? w.writing(check, sectionFile) : null))   // a sentence over 25 words
   }
   const told = refused.filter((r): r is string => !!r)

@@ -9,8 +9,15 @@ export const FEATURE = 'Next:'                      // in this order in the sect
 export const BUG = 'Next bug:'
 const END = /^(?:## |\*\*Live install state)/       // what follows the section's lines
 
+// A folder without the slashes at its end
+export const trimSlashes = (folder: string) => {
+  let end = folder.length
+  while (end > 0 && folder[end - 1] === '/') end--
+  return folder.slice(0, end)
+}
+
 // A folder's last name, as Python's os.path.basename of its absolute path (the caller makes it absolute)
-const lastName = (folder: string) => folder.replace(/\/+$/, '').split('/').pop() ?? ''
+export const lastName = (folder: string) => trimSlashes(folder).split('/').pop() ?? ''
 
 // The line this build folder's runner owns (<folder>: absolute)
 export const label = (folder: string) => (lastName(folder) === BUGS ? BUG : FEATURE)

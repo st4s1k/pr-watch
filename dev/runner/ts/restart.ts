@@ -21,6 +21,18 @@ function testsAgain(w: ControlWorld) {
   if (!w.there(`.off-${TESTS}`)) startLoop(w, TESTS)
 }
 
+// Each of <names> gets its mark and its STOP file, and the wait that starts them again runs (see restart below)
+export function askRestart(w: ControlWorld, names: string[]) {
+  for (const name of names) {
+    w.touch(MARK + name)
+    w.touch(RUNNERS.find((r) => r.name === name)?.stop ?? 'STOP')
+  }
+  if (!names.length) return
+  w.touch('.restarting')
+  if (w.has(RESTART)) w.kill(RESTART)
+  w.start(RESTART, `LANE= ${w.t}/run-queue.sh restart-wait`)
+}
+
 // run-queue.sh restart: the watchdog at once (it never waits for a lane: one may be stuck); each runner that runs gets
 // its mark and its STOP file; the wait for them runs in its own tmux session, pr-watch-restart (the caller never
 // waits), started again when an earlier restart's wait still runs: that one runs the earlier files (2026-10-22: the
@@ -35,15 +47,7 @@ export function restart(w: ControlWorld) {
   if (!found.length) return w.print('no runner runs: run-queue.sh start starts them')
   const stays = found.filter((r) => w.there(r.stop) && !w.there(MARK + r.name))
   const again = found.filter((r) => !stays.includes(r))
-  for (const r of again) {
-    w.touch(MARK + r.name)
-    w.touch(r.stop)
-  }
-  if (again.length) {
-    w.touch('.restarting')
-    if (w.has(RESTART)) w.kill(RESTART)
-    w.start(RESTART, `LANE= ${w.t}/run-queue.sh restart-wait`)
-  }
+  askRestart(w, again.map((r) => r.name))
   const names = (rs: typeof RUNNERS) => rs.map((r) => r.name).join(' ')
   w.print([again.length ? `restarts after its item: ${names(again)}` : '',
     stays.length ? `stays stopped: ${names(stays)}` : ''].filter(Boolean).join(' · '))

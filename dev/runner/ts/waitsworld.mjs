@@ -5,7 +5,10 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
-import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
+import { BUGS, pauseFile, QUEUE, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { codeStamp } from './codestamp.mjs'
+import { controlWorld } from './controlworld.mjs'
+import { askRestart } from './restart.ts'
 import { askGate } from './gateask.mjs'
 import { macWaits } from './macworld.mjs'
 import { take } from './originlock.ts'
@@ -48,8 +51,10 @@ export function loopWorld(f) {
   return { stopped: () => waits.came(stopped), paused: waits.paused, nap: (seconds) => nap(waits, seconds, stopped) }
 }
 
+const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS }   // by lane (world.mjs)
+
 // The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate (room for
-// the next build: gateask.mjs), the lock on origin (originlockworld.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle)
+// the next build: gateask.mjs), the lock on origin (originlockworld.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart
 export function passWorld(f, idle) {
   const mark = join(f.s, idle)
   const waits = waitsWorld(f)
@@ -71,6 +76,8 @@ export function passWorld(f, idle) {
     lock: () => take(originLockWorld(f)),
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
+    code: () => codeStamp(f.t),
+    restartMe: () => askRestart(controlWorld(f), [SESSIONS[f.lane ?? ''] ?? QUEUE]),   // this runner's own session
     pauseHere: (item) => !!f.pauses && pauseHere({ read: (name) => readText(join(f.s, name)),
       write: (name, text) => writeFileSync(join(f.s, name), text), remove: (name) => rmSync(join(f.s, name), { force: true }),
       say: waits.say, now: () => new Date() }, f.pauses, item),

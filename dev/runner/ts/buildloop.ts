@@ -126,6 +126,7 @@ export const planPrompt = (prompt: string, base: string, dev: string, lane: stri
 export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> {
   const built = tries()
   const lock = lockGate()
+  const code = w.code()                             // an idle runner starts again when this changes (pass.ts)
   let netWait = NET_WAIT
   let base = ''                                     // the item being shipped: the next one builds on it
   let start = ''                                    // a base not built on yet: the next pass starts on it
@@ -254,7 +255,9 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (!item) {                                // nothing waits: look again in 5 min, from main
           if (!(await finish())) return 'stopping'
           base = ''
-          idleWait(w, w.lane === 'bugs' ? 'no bugs queued: waiting for one' : 'no tests queued: waiting for one')
+          if (idleWait(w, w.lane === 'bugs' ? 'no bugs queued: waiting for one' : 'no tests queued: waiting for one', code)) {
+            return 'stopped'                        // the restart is asked: STOP is there, the session ends
+          }
           continue
         }
         w.setIdle(false)

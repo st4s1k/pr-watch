@@ -25,7 +25,11 @@ export type PassWorld = WaitsWorld & {
   idle(): boolean                                   // its idle mark (state/.bugs-idle, .tools-idle): the empty list said
   setIdle(on: boolean): void
   pauseHere(item: string): boolean                  // pauseat.ts: <item> is the one marked "pause here": paused before it
+  code(): string                                    // its code as one stamp: it changes when a file does (codestamp.mjs)
+  restartMe(): void                                   // asks for the restart: its mark, its STOP file, the wait that starts it (restart.ts)
 }
+
+export const NEW_CODE = 'its code changed: it starts again on the new files'
 
 // STOP came: said with <words>, the file gone
 export function stopped(w: PassWorld, words: string): LoopEnd {
@@ -77,11 +81,21 @@ export function lockGate() {
   }
 }
 
-// Nothing to build: <words> said once until there is, then 5 min
-export function idleWait(w: PassWorld, words: string) {
+// Its code changed since <code> (the stamp at the loop's start), between two items: said, the restart asked, true.
+// One that was stopped stays stopped (the STOP file there: the loop ends on it); the stamp is looked at, never mid-item
+export function newCode(w: PassWorld, code: string): boolean {
+  if (w.came(w.stop) || w.code() === code) return false
+  w.say(NEW_CODE)
+  w.restartMe()
+  return true
+}
+
+// Nothing to build: <words> said once until there is, then 5 min; true when its code changed meanwhile (restart asked)
+export function idleWait(w: PassWorld, words: string, code: string): boolean {
   if (!w.idle()) w.say(words)
   w.setIdle(true)
   nap(w, IDLE_WAIT, w.stop)
+  return newCode(w, code)
 }
 
 // The builds of one item in a row: stuck once it was built twice and comes a third time; a build cut off is not a try.

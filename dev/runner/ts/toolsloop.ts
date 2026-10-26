@@ -13,7 +13,7 @@
 import { inCloud, cloudPrompt, parkedSays, type CloudWorld } from './cloud.ts'
 import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
-import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, idleWait, lockGate, newCode, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
 import { editWork, land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
@@ -190,6 +190,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const built = tries()
   const lock = lockGate()
   let heard = ''
+  const code = w.code()
   let moved = false                                 // the queue moved out of work.md at this start
   w.say("started: the queue folder, one item at a time")
   for (;;) {
@@ -212,8 +213,8 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     const { name, title: item, text } = w.firstItem()
     heard = unreadSaid(w, heard)
     if (!item) {
-      idleWait(w, heard ? "the tools' queue holds no item it can read: waiting for one" :
-        "the tools' queue is empty: waiting for an item")
+      if (idleWait(w, heard ? "the tools' queue holds no item it can read: waiting for one" :
+        "the tools' queue is empty: waiting for an item", code)) return 'stopped'   // the restart is asked
       continue
     }
     w.setIdle(false)
@@ -226,5 +227,6 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     if (done === 'stopping') return 'stopping'
     if (done === 'again') built.again()
     nap(w, BETWEEN, w.stop)
+    if (newCode(w, code)) return 'stopped'          // between two items
   }
 }

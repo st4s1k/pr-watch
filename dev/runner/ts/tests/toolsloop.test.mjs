@@ -329,3 +329,31 @@ test('an empty old inbox does nothing', async () => {
   await toolsLoop(w)
   assert.deepEqual(w.steps.filter((s) => s.startsWith('take old')), [])
 })
+
+test('an idle tools runner whose code changed asks for its restart and ends, said once', async () => {
+  const w = toolsKit()
+  w.items = ['', '', '']
+  w.codes = ['a', 'b']
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.deepEqual(w.said.slice(1), ["the tools' queue is empty: waiting for an item",
+    'its code changed: it starts again on the new files'])
+  assert.equal(w.restarts, 1)
+})
+
+test('an idle tools runner whose code is the same naps on and asks for no restart', async () => {
+  const w = toolsKit()
+  w.items = ['', '']
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.equal(w.restarts, 0)
+})
+
+test('a stopped tools runner is not restarted when its code changed', async () => {
+  const w = toolsKit()
+  w.items = ['']
+  w.codes = ['a', 'b']
+  w.sleep = () => {
+    w.stopping = true                                // STOP-tools came during the nap
+  }
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.equal(w.restarts, 0)
+})

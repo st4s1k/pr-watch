@@ -78,7 +78,7 @@ test('a read that fails is said, the gate then looks at the week alone; with the
       writeFileSync(join(t, 'state', 'gate.json'), gate)
       let asked = null
       askGate(f, w, (figures) => (asked = figures, true))
-      assert.deepEqual([asked, existsSync(join(t, 'devboard', 'asked'))], [[], false], gate)
+      assert.deepEqual([asked, existsSync(join(t, 'devboard', 'asked'))], [null, false], gate)
     }
   } finally {
     rmSync(t, { recursive: true })
@@ -99,6 +99,19 @@ test('one ask at a time: a lock another runner holds is waited for, one left by 
     utimesSync(lock, old, old)
     assert.equal(askGate(f, { ...w, sleep: () => assert.fail('no wait for a dead lock') }, () => true), true)
     assert.equal(existsSync(lock), false)
+  } finally {
+    rmSync(t, { recursive: true })
+  }
+})
+
+test('the whole week: the gate never asks the usage tool, so a tool that fails to start cannot park a runner', () => {
+  const { t, f, w } = runner(prints(BOARD))
+  try {
+    writeFileSync(join(t, 'state', 'gate.json'), '{"mode": "whole"}')
+    writeFileSync(join(t, 'state', 'gate-held.json'), '{}')
+    let asked = false
+    assert.equal(askGate(f, w, () => (asked = true, false)), true)
+    assert.deepEqual([asked, existsSync(join(t, 'state', 'gate-held.json'))], [false, false])
   } finally {
     rmSync(t, { recursive: true })
   }

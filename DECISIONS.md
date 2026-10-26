@@ -925,6 +925,7 @@ shipped is in `CHANGELOG.md`.
   2026-10-13, on limiting it to pr-fix's words: "I think your picks are reasonable". Never held: Build it waited on a
   click in the ticket's window; the maintainer, 2026-10-13: "consistency and congruency is key, take from ticket
   workflow the inspiration and make it automated".
+  Then (2026-10-27) the own fixer's words gain `chat`, only to reply to a chat that asked it ("A chat has its own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs
@@ -4030,6 +4031,9 @@ shipped is in `CHANGELOG.md`.
   readme ... somewhere in docs"; then "a week is too long dude, this is not production code it's a pet project", "we
   can analyze it as we use it"; and on the first drawing (Mermaid): "the mermaid diagram is ugly, but the diagram in
   artifact is pretty, I want that one"; and for step 2, "step 2 right behind it: the table starts deciding".
+  Then (2026-10-27) a change asked in a chat is the event "change asked", sender "you via chat", through this
+  door; the app resumes the build session for Reworking ("A chat has its own session; it reads its card's sessions
+  and messages them only through PR Watch", 2026-10-27).
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
@@ -4058,6 +4062,8 @@ shipped is in `CHANGELOG.md`.
   specific usecase in the app, not configurable by me, like a template design pattern". 2026-10-20, of the look in
   `mockups/chat-part2`: "it all happens in the chat", "a deterministic list of tools the session can use to display
   the message", then "lgtm for now".
+  Then (2026-10-27) a session a chat asked may post `say` in that chat while its ask is open; every chat's session
+  runs on the new "Chat" model row ("A chat has its own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
 - **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
   them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
   `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create
@@ -4146,6 +4152,8 @@ shipped is in `CHANGELOG.md`.
   2026-10-26: "I think this doesn't belong in my prs afterall", yes to "My tickets until its first PR", "will I be able to
   chat with it and ask about how the process is going?", then "B, inside the row" (A was the top of the side column: it
   hides on a phone and the chat would cover it); mockup `dev/mockups/preprs-ticket-card/b.png`, `narrow.png`.
+  Then (2026-10-27) the Ticket chat has its own session, no borrow (`Spec.borrow` goes); it still never starts or
+  closes the ticket's session, and what you type while its question is open goes as the card's answer ("A chat has its own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one
@@ -4717,3 +4725,34 @@ shipped is in `CHANGELOG.md`.
   word; its message only names these. A rule is `<word> *`, so a word with no argument is not allowed: the
   session says `board open`, `prs all`. Why: chat d8967421, 2026-10-26: the New ticket session could not check Jira for a
   duplicate or find the PR behind a failing check; the maintainer, "you're the boss".
+  Then (2026-10-27) the Ticket chat has its own session and its own word list, made from one table per spec with the
+  guard's words and its first message; a word may run bare only where its table says so ("A chat has its own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
+
+- **A chat has its own session; it reads its card's sessions and messages them only through PR Watch (2026-10-27).**
+  Every chat starts a session of its own; the Ticket chat no longer borrows the ticket's. A chat talks only to PR
+  Watch's own sessions of its card. It reads the history of each, live or ended, read-only (`sessions <id> read`). It
+  messages the story's sessions while they run (`sessions <id> tell`); a running fix session hears only about its own
+  findings and comments, never a new change; never a private review, your own sessions or another card's. A change
+  asked in the chat is the event "change asked", sent through the door (`bin/core/statemachine.py`,
+  `bin/tickets/states.py`), sender "you via chat": "the open PR needs a change" moves to Reworking and the app, never
+  the chat, resumes the build session (the one conversation with the plan), the merge held while it is open; "the
+  plan changes" goes back to Planning; an answer only moves nothing. A question to an ended session is answered from
+  its history. Rework is the build session's job, never the fix session's. These wait for state machine step 3. PR Watch sends each message with its messenger,
+  in the receiving session's own mode, marked, once; a session mid-turn gets it when its turn ends; one held by a
+  prompt gets nothing; a gone one gets nothing, and the chat says "Resume it on My tickets". The chat never uses
+  SendMessage and never waits inside a turn. The told session replies with `chat <id> say` while its ask is open,
+  shown under its name. While the story's session has a question open, what you type is its answer, word for word, as
+  today. A chat never starts, stops or resumes another session, pushes, writes outside its folder, writes Jira or
+  changes another session's work. Each spec lists its words once (`Word(name, forms, says)`): the permission list,
+  the guard's words and the first message come from it, and `tests/test_chatwords.py` runs every word of every spec
+  through the list and the guard, bare and with arguments. A chat's session runs on a new "Chat" row of Settings ›
+  Model, Claude Code's own by default. Spec: `dev/specs/chat-sessions.md`.
+  Why: the maintainer, 2026-10-27: "didn't we agree somewhere that a chat session is a new session? it can interact
+  with card related sessions, albeit PR or ticket, messaging them, reading their histories if they are ended, to avoid
+  interfering with the actual session work (like fix, or other specialized session)"; then "own session but we need to
+  determine a robust set of permissions and communication rules to avoid bugs, like not having a permission for
+  something and stuff". To the spec's four questions, all as proposed: a new "Chat" model row; the story's and fix
+  sessions (a fix session only about its PR's work); what you type is the answer, word for word; live and ended
+  history, read-only. Then, on a change asked of an ended session, the maintainer picked "through the table" (2026-10-27):
+  fix sessions keep only findings and comments, and the move goes through the table's door
+  (`dev/specs/state-machine.md`, "Chat with the ticket session").

@@ -29,7 +29,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: next item of the queue
-Next bug: An opened My PRs card's body and its folds start at the title column (32 px), not 14 px
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.

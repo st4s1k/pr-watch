@@ -53,7 +53,18 @@ never build what a runner is building, and never push while one ships.
   shipped files (`tests/strings.sh`): write "the maintainer", never a name.
 - Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
 - `dev/queue/` is the worktree of the `queue` branch: every lane's item file changes are committed and pushed there.
-- Do not cut releases (`bin/release.sh`): the watchdog releases unreleased commits on main by itself.
+
+## Release
+
+- Every item that changes what ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md` (`### Added`,
+  `### Changed` or `### Fixed`, as the last releases do). Without that section nothing is released: the cut says
+  "nothing to release" and the commit waits for the next item that has one.
+- The watchdog cuts a release within the hour by itself. To release at once: `./dev/run-queue.sh release`. It is the
+  runners' own cut: it picks the version (minor with `### Added`, else patch), cuts it in the clean copy
+  `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
+- Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without
+  `RELEASE_TESTS=true` it runs the full suite and loads the Mac.
+- After a release, `git log -1 --format=%s origin/main` says "Release vX.Y.Z": name that version in your hand-over line.
 
 ## Never
 
@@ -71,5 +82,6 @@ never build what a runner is building, and never push while one ships.
 
 ## When you stop
 
-Add one line to the top block of `dev/notes/resume-here.md`: "Antigravity <date time>: built <item> (<commit>);
-left <what>." Commit and push it as above.
+Add to the top block of `dev/notes/resume-here.md`, so the Claude Code dev session knows what changed: "<agent>
+<date time>:" then one short line per item built (its commit), each release (its version), each decision the
+maintainer made with you (its `DECISIONS.md` title), and what you left unfinished and why. Commit and push it as above.

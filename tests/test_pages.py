@@ -129,11 +129,14 @@ def page_colours(name):
 
 
 def band():
-    """The colours of Ocean Breeze's header band: the gradient in the border-image of the header's own rule."""
-    bodies = [body for names, body in rules(':root[data-theme="ocean"] header')
-              if names == [':root[data-theme="ocean"] header']]
-    assert len(bodies) == 1, bodies
-    return re.findall(r"#[0-9a-fA-F]{6}", re.search(r"border-image:([^;]*)", bodies[0]).group(1))
+    """The colours of Ocean Breeze's header band: its --band-from and --band-to tokens (the header paints them as a
+    gradient in its border-image, common.css)."""
+    with open(TOKENS) as source:
+        text = re.sub(r"/\*.*?\*/", "", source.read(), flags=re.S)
+    found = [body for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text)
+             if [name.strip() for name in selectors.split(",")] == [':root[data-theme="ocean"]'] and "--band-from" in body]
+    assert len(found) == 1, found
+    return [re.search(rf"--band-{end}:\s*(#[0-9a-fA-F]{{6}})", found[0]).group(1) for end in ("from", "to")]
 
 
 def pixel(page, x, y):
@@ -801,7 +804,13 @@ class Pages(unittest.TestCase):
                        " s('#prs .band > h2').textTransform, s('#prs .band > h2 .n').fontWeight, size('#autoSw .track'),"
                        " size('#repoList .switch .track'), s('.switch input:checked + .track').boxShadow.includes('10px'),"
                        " s('.tab.on').backgroundColor, s('.tab.on', '::after').height]; })()")
-        self.assertEqual(look, ['"Noto Sans"', '"Ubuntu Sans"', "none", "400", [28, 16], [28, 16], True, "rgba(0, 0, 0, 0)", "2px"])
+        self.assertEqual(look, ['"Noto Sans"', '"Ubuntu Sans"', "none", "400", [28, 16], [28, 16], False, "rgba(0, 0, 0, 0)", "2px"])
+        glow = "getComputedStyle(document.querySelector('.switch input:checked + .track')).boxShadow.includes('10px')"
+        page.dark(True)                                   # the light themes have no glow (v1.237); the dark ones keep it
+        page.wait("document.documentElement.dataset.theme === 'dark'")
+        self.assertTrue(page.js(glow), "glowing when on, in the dark themes")
+        page.dark(False)
+        page.wait("document.documentElement.dataset.theme === 'light'")
         lifted = ("[...document.querySelectorAll('.card')].filter(c => getComputedStyle(c).boxShadow.split(/,(?![^(]*\\))/)"
                   ".some(x => !x.includes('inset') && /[1-9]\\d*(\\.\\d+)?px/.test(x))).length")
         self.assertEqual(page.js(lifted), 0, "no card casts a shadow")
@@ -1265,6 +1274,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#ticket-API-9 .byline .tglink').getAttribute('href')"), "https://acme.example/browse/API-9")
         self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 [data-term]').length"), 1 if page.js("LOCAL_PAGE") else 0)
         page.click("#ticket-API-9 [data-tgstop]")
+        page.click("#dlgB1")                              # Stop asks first
         page.wait("posted.length === 1")
         self.assertEqual(page.js("posted"), [["/api/tickets/stop", {"key": "API-9", "version": "3.2"}]])
         self.assertEqual(page.errors(), [])
@@ -1303,6 +1313,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#ticket-API-9 .mpbody').textContent"), "Which base? Answer it in its window.")
         self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 button:not([data-tgstop], .cbchat), #ticket-API-9 .tchoices').length"), 0)
         page.click("#ticket-API-9 [data-tgstop]")
+        page.click("#dlgB1")                              # Stop asks first
         page.wait("document.querySelector('#toast').className.includes('bad')")
         self.assertEqual(page.js("document.querySelector('#toastText').textContent"), "This ticket changed: reload")
         page.wait("!!document.querySelector('#ticket-API-9 [data-tgstop]') && !document.querySelector('#ticket-API-9 [data-tgstop]').disabled")
@@ -2841,11 +2852,14 @@ class Pages(unittest.TestCase):
     def test_reviewing_now_writes_its_step_large_over_one_bar(self):
         """Look A: Reviewing now is the one bold place, a faint blue wash on its band; the step the review is at,
         written large in the title font, over one bar of the five stages, the running Review split in its six steps,
-        the current one lit; what it waits for on a line of its own under them."""
+        the current one lit; what it waits for on a line of its own under them. A light theme has a blue line on top of
+        the band instead of the wash."""
         page = self.page()
         page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 214) { p.liveLock = true; p.lock = Object.assign({},"
                 " p.lock, {step: 4, of: 6, name: 'Find', detail: 'looking for problems in 12 files', waiting: 'the verify checks'}); } }));"
                 " renderPrs(); 0")
+        page.click("#pr-api-214 .caret")                  # a closed row first (one row per PR); opened, it shows the step and the bar
+        page.wait("!!document.querySelector('#pr-api-214 .lockbox')")
         drawn = ("(c => [c.querySelector('.bigstep').textContent, getComputedStyle(c.querySelector('.bigstep')).fontFamily.startsWith('\"Ubuntu Sans\"'),"
                  " [...c.querySelectorAll('.rail > li')].map(l => l.className), c.querySelectorAll('.rail .split .bar i').length,"
                  " c.querySelectorAll('.rail .split .bar i.now').length, c.querySelector('.rail .split small').textContent,"
@@ -2853,7 +2867,13 @@ class Pages(unittest.TestCase):
                  " getComputedStyle(c.closest('.band')).backgroundImage.startsWith('radial-gradient')])(document.getElementById('pr-api-214'))")
         self.assertEqual(page.js(drawn), ["Looking for problems in 12 files", True,
                                           ["stg done", "stg done", "stg done", "stg now split", "stg wait"], 6, 1,
-                                          "Find, step 4 of 6", "Waiting for: the verify checks", True])
+                                          "Find, step 4 of 6", "Waiting for: the verify checks", False])
+        wash = "getComputedStyle(document.getElementById('pr-api-214').closest('.band')).backgroundImage.startsWith('radial-gradient')"
+        self.assertEqual(page.js("getComputedStyle(document.getElementById('pr-api-214').closest('.band')).boxShadow.includes('3px')"),
+                         True, "a light theme: a blue line on top of the band, no wash")
+        page.dark(True)
+        page.wait("document.documentElement.dataset.theme === 'dark'")
+        self.assertTrue(page.js(wash), "a dark theme: a faint blue wash on its band")
         self.assertEqual(page.errors(), [])
 
     def test_the_side_column_is_three_surfaces_with_the_count_and_the_pages_on_their_headings(self):
@@ -3338,6 +3358,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(shown["sub"], f"checked again at the next check · last read {hhmm} (3 min ago)")
         page.js("window.checked = 0; window.checkNow = () => { window.checked += 1; }; $('coverRetry').click(); 0")
         self.assertEqual(page.js("window.checked"), 1, "Retry is Check now: the watcher checks again")
+        self.assertEqual(page.js("[$('coverSub').textContent, !$('coverSpin').hidden]"), ["Checking…", True],
+                         "Retry: Checking… until an answer comes")
+        page.js("coverPressedAt = 0; 0")                  # the answer came
         shown = cover(f"d => Object.assign(d, {{watcher: Object.assign(d.watcher, {{checking: false, interval: 0}}), {offline}}})")
         self.assertEqual(shown["sub"], f"press Check now · last read {hhmm} (3 min ago)", "Manual")
         shown = cover(f"d => Object.assign(d, {{watcher: Object.assign(d.watcher, {{checking: true}}), {offline}}})")
@@ -4865,6 +4888,9 @@ class Pages(unittest.TestCase):
                          "Enter picks it, and neither saves nor closes Settings")
         page.key("Tab", 9)
         self.assertTrue(page.js(f"document.activeElement === {level}"), "Tab reaches the next word")
+        page.js("new Promise(done => { let timer; const quiet = () => { clearTimeout(timer); timer = setTimeout(() => { seen.disconnect(); done(0); }, 400); };"
+                " const seen = new MutationObserver(quiet); seen.observe(document.getElementById('ruleRows'), {childList: true, subtree: true,"
+                " attributes: true}); quiet(); })")       # the pick's save drew the rules again: a list opened before that closes with it
 
         page.click("#ruleRows .ruleline [data-q=review_level]")
         labels, choices = page.js(f"[{shown}, dropdown.choices({level}).map(c => c.label)]")
@@ -5744,7 +5770,8 @@ class Pages(unittest.TestCase):
                   " return {title: step.title, place: step.settings ? 'Settings' + (section ? ': ' + step.settings : '') : step.panel ? 'panel: ' + step.panel : 'the page',"
                   " left: Math.min(...lit.map(r => r.left)) + x, right: Math.max(...lit.map(r => r.right)) + x,"
                   " top: Math.min(...lit.map(r => r.top)) + y, bottom: Math.max(...lit.map(r => r.bottom)) + y,"
-                  " exampleTop: (ex => ex ? ex.getBoundingClientRect().top + y : null)(document.querySelector('.tourex'))}; })()")
+                  " exampleTop: (ex => ex ? ex.getBoundingClientRect().top + y : null)(document.querySelector('.tourex')),"
+                  " example: step.example ? step.example.say : null}; })()")
 
     @staticmethod
     def reads_after(before, now):
@@ -5757,10 +5784,14 @@ class Pages(unittest.TestCase):
 
     @staticmethod
     def takes_its_place(before, now):
-        """An example goes when the tour moves on: what follows may take its place, or come below where it began. The
-        same example drawn again in place (the next stop on it) is no move: its parts keep the reading order."""
-        return (before.get("exampleTop") is not None and now.get("exampleTop") != before["exampleTop"]
-                and now["top"] >= before["exampleTop"] - 1)
+        """An example goes when the tour moves on: what follows may take its place (another example drawn where the
+        one before began), or come below where it began. The same example drawn again in place (the next stop on it)
+        is no move: its parts keep the reading order."""
+        if before.get("exampleTop") is None:
+            return False
+        if now.get("example") != before.get("example"):
+            return now["top"] >= before["exampleTop"] - 1
+        return now.get("exampleTop") != before["exampleTop"] and now["top"] >= before["exampleTop"] - 1
 
     def test_each_chapter_of_the_tour_walks_in_reading_order(self):
         """Item: "The tour runs in chapters, …". The maintainer: "it jumps around". Inside a chapter each stop's element
@@ -6755,7 +6786,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("themeChoice()"), "auto", "Plain · Auto: the default")
         page.dark(False)                                  # macOS's switch reaches the page at its next frame
         page.wait("document.documentElement.dataset.theme === 'light'")
-        self.assertEqual(page.js(bg), "rgb(244, 245, 247)")
+        self.assertEqual(page.js(bg), "rgb(238, 240, 243)")
         page.dark(True)
         page.wait("document.documentElement.dataset.theme === 'dark'")
         self.assertEqual(page.js(bg), "rgb(15, 17, 21)")
@@ -6786,7 +6817,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "light")
         self.assertEqual(page.js("document.querySelector('#themeMenu [aria-checked=\"true\"]').dataset.themePick"), "light")
         page.dark(True)
-        self.assertEqual(page.js(bg), "rgb(244, 245, 247)", "Light stays light on a dark Mac")
+        self.assertEqual(page.js(bg), "rgb(238, 240, 243)", "Light stays light on a dark Mac")
         self.assertEqual(self.box.wait_for(lambda: self.ui().get("theme") == "light", timeout=10), True, "kept by pr-watch")
         page.open(self.url)
         page.wait("document.querySelectorAll('.card').length > 0")
@@ -6987,7 +7018,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual({"title", "owner"}, texts)   # the version is a pill and a dot (checked on its own below)
         self.assertLessEqual({"runBtn", "everyBtn", "updBtn", "versionBtn", "coffeeBtn", "themeBtn", "bellBtn", "gearBtn",
                               "Needs you · 1"}, rings)
-        card = "document.querySelector('.card:not(.me)')"   # a row on its band (look A): the band's white, navy text
+        card = "document.querySelector('.card')"   # a row on its band (look A): the band's white, navy text
         self.assertEqual(page.js(f"[{self.SURFACE}({card}), getComputedStyle({card}).color]"),
                          ["rgb(255, 255, 255)", "rgb(11, 37, 64)"])
         page.click("#themeBtn")                           # the menu inside the band stays a white panel, navy text
@@ -8818,7 +8849,8 @@ class Pages(unittest.TestCase):
     def header_page(self):
         """The dashboard with its chip held at a long, everyday text (it changes every second otherwise; the countdown
         is its tail, as renderChip draws it: the first part to go when the header lacks room), version v1.10.0+12 (a
-        copy of main, 12 commits after release v1.10.0: the widest version) with auto-update on and no update waiting,
+        copy of main, 12 commits after release v1.10.0: the widest version) with auto-update on and no update waiting (an
+        offer shows the button with auto-update on when the copy is ahead of its branch: it cannot install by itself),
         nobody watching, and two functions: one sets the release the Update button offers (None: no button), whether
         auto-update is on and the version here, the other the watch owner (a name in OWNERS), as the status would; a
         read of the page keeps both. The second checks the owner line."""
@@ -8829,7 +8861,7 @@ class Pages(unittest.TestCase):
                 " (plain => { renderVersion = function () { state.update = Object.assign({}, state.update,"
                 " {version: window.version, release: window.version.split('+')[0], localShort: 'abc1234',"
                 " localDate: new Date().toISOString(), newVersion: window.offer, behind: window.offer ? 3 : 0,"
-                " autoUpdate: window.auto}); plain(); }; })(renderVersion); renderVersion();"
+                " ahead: window.offer ? 1 : 0, dirty: [], autoUpdate: window.auto}); plain(); }; })(renderVersion); renderVersion();"
                 " window.owner = null; (plain => { renderHeader = function () { state.watchOwner = window.owner; plain(); };"
                 " })(renderHeader); renderHeader();")
 
@@ -8885,31 +8917,32 @@ class Pages(unittest.TestCase):
                        " h.className = had; return room; })(document.querySelector('header'))")
 
     def two_rows(self, page):
-        """At 700 px with the Update button shown the header is two rows, even with every button's icon alone: the
-        title box and the status, then the right-hand group, from the header's left edge to its right. Check now and
-        the interval stay after the status, or lead the second row when the title box is wider (a session watching).
+        """At 700 px with the Update button shown the header wraps, even with every button's icon alone: the title box
+        and the status, then the right-hand group last, from the header's left edge to its right. Check now and the
+        interval (with "between checks" beside it) stay after the status, or lead the right-hand row, or take a row of
+        their own between the two when the group is full (the Update button shown): two rows or three.
         Power is last, at the right edge; from Update to Settings the buttons sit the group's gap apart, packed at the
         right, but for their own margins (look A sets the version and the coffee apart); the thin line before Power is
         left out of those gaps and sits midway between Settings and Power. Returns the rows."""
         height, rows = self.header_at(page, 700)
         names = [list(row) for row in rows]
-        self.assertEqual(len(rows), 2, names)
+        self.assertIn(len(rows), (2, 3), names)
         self.assertEqual(sum(names, []), self.FIRST + ["hright"] + self.RIGHT, "every part, in page order")
         self.assertEqual(names[0][:2], ["titlebox", "chip"], names)
-        self.assertIn("hright", names[1], "the group whole on the second row")
+        self.assertIn("hright", names[-1], "the group whole on the last row")
         header = page.js("(b => [b.left, b.width].map(Math.round))(document.querySelector('header').getBoundingClientRect())")
-        self.assertEqual(min(box[0] for box in rows[1].values()), header[0], "the second row starts at the left edge")
-        power = rows[1]["powerBtn"]
+        self.assertEqual(min(box[0] for box in rows[-1].values()), header[0], "the last row starts at the left edge")
+        power = rows[-1]["powerBtn"]
         self.assertLessEqual(abs(power[0] + power[2] - (header[0] + header[1])), 1, "Power last, at the right edge")
         margins = page.js("Object.fromEntries([...document.querySelectorAll('header .hright > *')].map(e =>"
                           " [e.id || e.className, (s => [s.marginLeft, s.marginRight].map(parseFloat))(getComputedStyle(e))]))")
         # from Update: Needs you, empty, before it takes a gap of its own
         buttons = self.RIGHT[self.RIGHT.index("updBtn"):self.RIGHT.index("sep powsep")]
         gap = page.js("parseFloat(getComputedStyle(document.querySelector('header .hright')).columnGap)")
-        gaps = [rows[1][b][0] - rows[1][a][0] - rows[1][a][2] - margins[a][1] - margins[b][0]
+        gaps = [rows[-1][b][0] - rows[-1][a][0] - rows[-1][a][2] - margins[a][1] - margins[b][0]
                 for a, b in zip(buttons, buttons[1:])]
         self.assertLessEqual(max(abs(g - gap) for g in gaps), 1, f"packed at the right, {gap} px apart: {gaps}")
-        gear, line = rows[1]["gearBtn"], rows[1]["sep powsep"]
+        gear, line = rows[-1]["gearBtn"], rows[-1]["sep powsep"]
         before, after = line[0] - gear[0] - gear[2], power[0] - line[0] - line[2]
         self.assertLessEqual(abs(before - after), 1, f"the line midway between Settings and Power: {before}, {after}")
         return rows
@@ -9020,14 +9053,14 @@ class Pages(unittest.TestCase):
 
     def test_the_header_keeps_to_one_line_with_an_update_waiting(self):
         page, show_update, watched = self.header_page()
-        # a sky theme; with the widest owner line and version one line from 1040 px up, 1100 with an update waiting
-        # (the maintainer's own, narrower header fits at 1000)
+        # a sky theme; with the widest owner line and version one line from 1100 px up, 1240 with an update waiting
+        # (measured 2026-10-26, since "between checks" sits beside the picker; the maintainer's own, narrower header fits)
         page.js("applyTheme('cosmic')")
         for owner in self.OWNERS:                         # the owner line makes the title box wider, or taller
             watched(owner)
             show_update(None)
             before = {}
-            for width in (1040, 1100, 1239, 1240, 1440):
+            for width in (1100, 1239, 1240, 1440):
                 before[width] = self.header_at(page, width)
                 (coffee, _), (fits, _) = page.js(self.WORDS)
                 with self.subTest(owner=owner, width=width):
@@ -9038,14 +9071,14 @@ class Pages(unittest.TestCase):
             self.assertEqual(page.js("document.getElementById('updBtn').getClientRects().length"), 0)
             narrow = self.header_at(page, 700)[1][0]
             show_update()
-            for width in (1100, 1240, 1440):
+            for width in (1240, 1440):
                 height, rows = self.header_at(page, width)
                 words, fits = page.js(self.WORDS)
                 with self.subTest(owner=owner, width=width):
                     self.assertEqual([list(row) for row in rows], [self.FIRST + ["hright"] + self.RIGHT], "one line")
                     self.assertEqual(height, before[width][0], "as tall as without the Update button")
                     self.assertEqual(words, fits, "each button's words whenever they fit, Buy me a coffee's go first")
-                    if width >= 1240:                     # the page's widest: the countdown goes, the words stay
+                    if width >= 1440:                     # room to spare: the countdown goes, the words stay
                         self.assertEqual(words, [True, True], "room for both: the words, also with an update waiting")
             with self.subTest(owner=owner, width=700):  # not one row even with the icons: the icons alone
                 rows = self.two_rows(page)
@@ -9088,8 +9121,8 @@ class Pages(unittest.TestCase):
                   "offline": ("Can't reach GitHub · VPN?", "", "")}
     MANUAL_CHIP = {"manual": ("OK · 14 h ago", "", " manual")}
     # the narrowest window where a status and an update offer fit one line, when not 1100 px: "Can't reach GitHub ·
-    # VPN?" with the Update button needs 1160 (measured 2026-10-09, with one more link in the header then)
-    ONE_LINE_FROM = {("offline", "v1.11.0"): 1160}
+    # VPN?" needs 1120, with the Update button 1170 (measured 2026-10-26, with "between checks" beside the picker)
+    ONE_LINE_FROM = {("30m", "v1.11.0"): 1110, ("offline", None): 1120, ("offline", "v1.11.0"): 1170}
 
     def one_line_with(self, chips):
         """Next to the widest owner line and the widest version (v1.10.0+12), with and without an update waiting:
@@ -9189,9 +9222,9 @@ class Pages(unittest.TestCase):
         """Look A (mockups/redesign-rows; the maintainer, 2026-10-08: "I'd go with A"): the header is one row, the
         title, the status after a thin line, Check now and the picker right after it, then the header's buttons and
         Power last at the far right, after a thin line (the maintainer earlier: "move the poweroff button to the
-        right"). The status, the version and the icons have no box of their own. The picker keeps its fixed width,
-        its words centred and a drawn chevron pinned at its right edge (never the ▾ character). No switch is left
-        there. On a phone Check now and the picker share one line under the status."""
+        right"). The status, the version and the icons have no box of their own. The picker is as wide as its value,
+        its value alone at the left ("between checks" sits beside it) and a drawn chevron pinned at its right edge (never the ▾
+        character). No switch is left there. On a phone Check now and the picker share one line under the status."""
         page = self.page()
         self.assertEqual(page.js("[$('controls').closest('header') !== null, $('powerBtn').closest('header .hright') !== null,"
                                  " $('controls').querySelector('#notifySw, #autoSw, [type=checkbox]:not(#everyMenu *)'),"
@@ -9210,9 +9243,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(flat), ["rgba(0, 0, 0, 0)"] * 3, "no box around the status, the icons or the version; Power keeps its soft red")
         chevron = ("(b => { const r = b.getBoundingClientRect(), c = b.querySelector('svg.pchev').getBoundingClientRect();"
                    " return [Math.round(r.width), Math.round(r.right - c.right), getComputedStyle(b).textAlign]; })($('everyBtn'))")
-        self.assertEqual(page.js(chevron), [120, 11, "center"])
+        self.assertEqual(page.js(chevron), [64, 11, "left"])
         page.js("state.watcher.interval = 3600; renderHeader(); 0")
-        self.assertEqual(page.js(chevron)[:2], [120, 11], "the same width and chevron for another interval")
+        self.assertEqual(page.js(chevron)[:2], [60, 11], "the width of another interval's value, the same chevron")
         rows, _ = self.rows_at(page, 390)
         phone = ("(() => { const b = id => $(id).getBoundingClientRect();"
                  " return [Math.abs((b('runBtn').top + b('runBtn').bottom) / 2 - (b('everyBtn').top + b('everyBtn').bottom) / 2) <= 2,"
@@ -9917,12 +9950,13 @@ class Pages(unittest.TestCase):
         the popup from GET /api/map; Esc shuts it; #my-prs/api/199/map opens it and the address drops "/map"; on a phone
         the sheet is the page's width and nothing scrolls sideways."""
         page = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('#mine-api-199.open .mmap')")
-        page.js("window.asked = []; api.get = async (path, params) => (asked.push([path, params]), " + self.MAP + "); 0")
+        page.js("window.asked = []; const real = api.get.bind(api); api.get = async (path, params) => path === '/api/later'"   # a part of the map loads for real
+                " ? real(path, params) : (asked.push([path, params]), " + self.MAP + "); 0")
         panel = "document.getElementById('stateMap')"
         shut = f"!{panel}.classList.contains('open')"
         self.assertTrue(page.js(shut), "shut at first")
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Stages')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Waits for GitHub')")   # the answer, not the frame
         self.assertEqual(page.js("asked.filter(read => read[0] === '/api/map')"), [["/api/map", {"repo": "api", "number": "199"}]])
         self.assertIn("Waits for GitHub", page.js(f"{panel}.textContent"))
         self.assertEqual(page.js("document.querySelector('.mmap').getAttribute('aria-expanded')"), "true")
@@ -10419,13 +10453,13 @@ class Pages(unittest.TestCase):
         seg = page.js("(s => { const c = getComputedStyle(s), a = $('everyBtn').getBoundingClientRect(), b = $('runBtn').getBoundingClientRect();"
                       " return [c.borderTopLeftRadius, c.overflow, Math.round(a.height), Math.round(b.height), Math.round(a.top) === Math.round(b.top)]; })"
                       "(document.querySelector('#panelTool .seg'))")
-        self.assertEqual(seg, ["7px", "hidden", 24, 24, True], "one rounded outline, both 24 px high")
+        self.assertEqual(seg, ["6px", "hidden", 24, 24, True], "one rounded outline, both 24 px high")
         self.assertEqual(page.js("['everyPick', 'runBtn'].every(id => Math.abs($(id).getBoundingClientRect().top"
                                  " - $('powerBtn').getBoundingClientRect().top) < 4)"), True, "one line")
         self.assertEqual(page.js("[$('runBtn').textContent, $('runBtn').classList.contains('primary'), $('everyBtn').textContent]"),
-                         ["Check now", True, "every 1m"])
+                         ["Check now", True, "1m between"])
         self.assertRegex(page.js("$('chipText').textContent"), r"^(Checking|just now|\d+ (s|min) ago)$")
-        self.assertEqual(page.js("getComputedStyle(document.body).fontSize"), "12px")
+        self.assertEqual(page.js("getComputedStyle(document.body).fontSize"), "12.5px")
         self.assertEqual(page.js("[...document.querySelectorAll('.ptile')].map(t => [t.querySelector('span').textContent, t.getAttribute('aria-selected')])"),
                          [["your turn", "true"], ["reviewing", "false"], ["queued", "false"], ["my PRs", "false"]])
         self.assertEqual(page.js("document.querySelector('[data-tile=me] b').textContent"), "2")
@@ -10710,14 +10744,14 @@ class Pages(unittest.TestCase):
         page.js(typed % ("0.2", f"{during}.querySelector('input')"))
         page.wait(f"{during}.classList.contains('bad') && document.querySelector('#everyMenu .dur-err').textContent === 'at least 30 seconds, or Manual'")
         page.key("Enter", 13)
-        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [False, "every 1m"], "under its rule: nothing saved")
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [False, "1m between"], "under its rule: nothing saved")
         page.js(typed % ("2", f"{during}.querySelector('input')"))
         page.wait(f"!{during}.classList.contains('bad') && !document.querySelector('#everyMenu .dur-err')")
         page.js("$('pmFrom').focus(); 0")
         self.assertEqual(saved()[1], 60, "leaving it saves nothing")
         page.js(f"{during}.querySelector('input').focus(); 0")
         page.key("Enter", 13)
-        page.wait("$('everyMenu').hidden && $('everyBtn').textContent === 'every 2h'")
+        page.wait("$('everyMenu').hidden && $('everyBtn').textContent === '2h between'")
         page.wait("document.getElementById('toastText').textContent.startsWith('checking every 2 h')")
         self.assertEqual(saved()[1], 7200)
         page.click("#everyBtn")
@@ -11046,14 +11080,14 @@ class Pages(unittest.TestCase):
             self.assertEqual(found, [], os.path.relpath(path, REPO))
 
     def test_the_panel_s_chip_has_the_dashboard_s_interval_pill(self):
-        """The panel's line 1 has the dashboard's pill ("every 1m ▾"), not a row of presets, right of Power: its menu
+        """The panel's line 1 has the dashboard's pill ("1m between ▾"), not a row of presets, right of Power: its menu
         opens inside the 300 px popover (the app's panel grows to hold it), a pick saves at once and the pill says it;
         outside the working hours the pill has its moon, and the chip says its state, on one line."""
         page = self.panel()
         page.js("window.sized = []; bridge = message => { sized.push(message); return true; }; $('panelBody').style.display = $('panelFoot').style.display = 'none'; 0")   # a short panel
         self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#panelTool') !== null,"
                                  " $('everyBtn').getBoundingClientRect().left >= $('powerBtn').getBoundingClientRect().right]"),
-                         ["every 1m", True, True])
+                         ["1m between", True, True])
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")
         self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu [role=menuitem]')].map(b => b.textContent)"),
@@ -11069,7 +11103,7 @@ class Pages(unittest.TestCase):
                          "closed: back to the page's height")
         page.js("$('panelBody').style.display = $('panelFoot').style.display = ''; 0")
         self.pick(page, 900)
-        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "every 15m"], "at once")
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "15m between"], "at once")
         page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent === 'checking every 15 min'")
         with open(self.box.config) as saved:
             self.assertEqual(json.load(saved)["check_interval"], 900)
@@ -11080,7 +11114,7 @@ class Pages(unittest.TestCase):
                 " lastFinished: new Date().toISOString(), afterHours: {every: 3600, next: null, from: '08:00'}});"
                 " renderChip(); renderPresets(); 0")
         self.assertEqual(page.js("[$('everyBtn').textContent, !!$('everyBtn').querySelector('svg.moon'), $('chipText').textContent.startsWith('OK')]"),
-                         ["every 1h", True, False], "the picker's moon says after hours (its words: the hover)")
+                         ["1h between", True, False], "the picker's moon says after hours (its words: the hover)")
         self.assertTrue(page.js("$('everyBtn').title.startsWith('After hours')"))
         self.assertRegex(page.js("$('chipText').textContent"), r"^(just now|\d+ (s|min) ago)$", "the chip its state, short")
         page.click("#everyBtn")
@@ -11132,7 +11166,7 @@ class Pages(unittest.TestCase):
         page.js("window.iso = ms => new Date(ms).toISOString(); window.__base = JSON.stringify(state); load = async () => {}; 0")
         page.js("state.autoReview.hours = {on: true, window: '08:00–23:59', from: '08:00', to: '23:59', active: true, afterEvery: 3600};"
                 " renderChip(); renderPresets(); 0")
-        self.assertEqual(page.js("$('everyBtn').textContent"), "every 1m", "the pill: the interval alone")
+        self.assertEqual(page.js("$('everyBtn').textContent"), "1m between", "the pill: the interval alone")
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")
         self.assertEqual(page.js("[$('pmFrom').value, $('pmTo').value]"), ["08:00", "23:59"], "the hours in its menu")

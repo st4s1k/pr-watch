@@ -98,7 +98,9 @@ const TOUR = (() => {
   }, put: el => { const into = document.querySelector(mineBand);
     into.insertBefore(el, into.querySelector(":scope > .minecard, :scope > .tgroup, :scope > .clear, :scope > .mergedlist")); }};
   const asked = {say: "no PR of yours is opened right now.", in: mineBand, empty: () => !real(openCard), put: afterYours, draw() {   // its Review opened, its ticket's chat button shown
-    const card = mineSample({key: "PAY-12", running: true});
+    const loaded = typeof groupCard !== "undefined";    // My tickets' parts load with its tab: before it, a plain Chat button
+    const card = mineSample(loaded ? {key: "PAY-12", running: true} : undefined);
+    if (!loaded) card.querySelector(".cardbar .acts").insertAdjacentHTML("afterbegin", '<button type="button" class="cbchat">Chat</button>');
     card.querySelectorAll(".cbchat").forEach(button => { button.hidden = false; });
     mineParts.bind(card);
     card.querySelector(".mrtoggle").click();
@@ -207,12 +209,12 @@ const TOUR = (() => {
           queued: {why: "auto", place: 2, at: ago(300)}}))),
       band("author", ".author", "Author's turn.", "PRs waiting for their author. Each PR is one line; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
-      // an opened card of others' PRs ends with its review's one line (ui/reviewline/): the result, its head, when, how long
-      {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
-        example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
-          draw: () => openedIn("author", {reason: "Author must update the branch"})}},
+      // an opened card of others' PRs: Stages in its action row, then ends with its review's one line (ui/reviewline/): the result, its head, when, how long
       {at: "#prs .smrev", title: "Review stages.", text: "Stages shows where this review stands, who moves it, and what comes next.",
         example: {say: "no teammate's PR has a review map.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
+          draw: () => openedIn("author", {reason: "Author must update the branch"})}},
+      {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
+        example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => openedIn("author", {reason: "Author must update the branch"})}},
       // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
       {at: ["#prs .card .bgline.gone", "#prs .card .cardbar .approve.again"], title: "Approve again.",

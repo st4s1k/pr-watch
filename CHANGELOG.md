@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed 17 failing page tests and three small page faults they found
+- **Fixed** In the Ocean Breeze theme, the header status now shows a white focus ring when you tab to it. It was blue on the blue band and could not be seen.
+- **Fixed** Typing in a word of a Rules line no longer shuts its list when the typed text scrolls inside the field.
+- **Fixed** The tour's "Ask about it" stop now works before My tickets was opened. It showed no Chat button and no row to ask about.
+- **Changed** The tour shows "Review stages." before "A review's result.", the order they now have on the card.
+- **Fixed** Tests only: 17 `test_pages` tests failed since v1.237.2 because the page moved on. They now expect the interval as "1m between", the light background `rgb(238, 240, 243)` and the header's new widths.
+
 ## v1.261.3 · 2026-10-26
 
 ### My tickets draws once

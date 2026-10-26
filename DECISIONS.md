@@ -4755,4 +4755,6 @@ shipped is in `CHANGELOG.md`.
   sessions (a fix session only about its PR's work); what you type is the answer, word for word; live and ended
   history, read-only. Then, on a change asked of an ended session, the maintainer picked "through the table" (2026-10-27):
   fix sessions keep only findings and comments, and the move goes through the table's door
-  (`dev/specs/state-machine.md`, "Chat with the ticket session").
+  (`dev/specs/state-machine.md`, "Chat with the ticket session"). Then the Ticket chat gets `ticket-draft`, as New ticket
+  has, limited to editing its own ticket and its subtasks; only your "Update <KEY>" press writes Jira (the 2026-10-21
+  press rule stays). The preview's highlight of body changes waits for the ticket-edit-diff mockup.

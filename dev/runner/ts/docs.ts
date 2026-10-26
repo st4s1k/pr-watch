@@ -69,6 +69,7 @@ export function changedTestsCheck(w: DocsWorld, sha: string): { bad: string[]; l
     return null
   }
   const log = w.testsLog ? w.testsLog(sha) : `sessions/tests-${short(sha)}.log`
+  w.say(`  ${short(sha)} runs its changed files' tests: ${tests.join(' ')}`)   // the watchdog times them apart from the Push
   let bad = w.itemTests(tests, log) ?? tests
   const onMain = bad.length && w.failOnMain ? w.failOnMain(bad, log.replace(/\.log$/, '-main.log')) : []
   if (onMain.length) {                              // red on main already: not this commit's to fix (the tests job queues it)

@@ -1610,3 +1610,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   what the ship began with, nothing is pushed and queue.log says "not pushed: its item changed since the build began".
   The branch stays and the item is built again; it is neither shipped nor parked. An unchanged item ships as before.
   Live at the runners' restart. Sonar: skipped, timed out
+- **The tests job's SonarQube scan still dies in its JavaScript/TypeScript part on this Mac.** *(M · bug)* 5806db1: The
+  scan now runs on the Mac (the npm scanner, @sonar/scan 5.0.2, with the runner's node) instead of in the amd64 Docker
+  image, whose emulated Node died in the JavaScript/TypeScript part. A full scan of main took about 2 minutes here and
+  ended with exit 0; the server still runs in Docker. A failed scan prints the last 20 lines when it has no ERROR line,
+  and the error reader knows the npm scanner's "[ERROR]" lines. The ticket board's types are copied into the scan's copy
+  too. Live at the next scan. Sonar: clean

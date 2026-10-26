@@ -35,6 +35,7 @@ PR = Table(
      Row(("Fixing",), "Pushing", words="fixes staged, Auto-push on"),
      Row(("Pushing",), "Staged", words="a newer fix to read"),
      Row(("Fixing",), "In review", words="pushed"),
+     Row(("Fixing",), "Waits for GitHub", words="nothing open"),
      Row(("Fixing",), "Your call"),
      Row(("Your call",), "Fixing"),
      Row(("Staged",), "Pushing", words="push word"),

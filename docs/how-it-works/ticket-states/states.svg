@@ -88,11 +88,12 @@ svg { --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5; --li
 <path class="e" d="M200 726 L260 726" marker-end="url(#a)" data-part="pr" data-moves="Draft&gt;In review"/>
 <path class="e" d="M110 691 L110 634 L940 634 L940 698" marker-end="url(#a)" data-part="pr" data-moves="Draft&gt;Waits for GitHub"/><text class="lbl" x="525" y="628" text-anchor="middle"><tspan x="525" dy="0">marked ready, nothing open</tspan></text>
 <path class="e" d="M440 722.5 L520 722.5" marker-end="url(#a)" data-part="pr" data-moves="In review&gt;Fixing"/><text class="lbl" x="480" y="716.5" text-anchor="middle"><tspan x="480" dy="0">findings</tspan></text>
-<path class="e" d="M780 726 L700 726" marker-end="url(#a)" data-part="pr" data-moves="Waits for GitHub&gt;Fixing"/><text class="lbl" x="740" y="720" text-anchor="middle"><tspan x="740" dy="0">a comment</tspan></text>
+<path class="e" d="M780 729.5 L700 729.5" marker-end="url(#a)" data-part="pr" data-moves="Waits for GitHub&gt;Fixing"/><text class="lbl" x="740" y="744.5" text-anchor="middle"><tspan x="740" dy="0">a comment</tspan></text>
 <path class="e" d="M610 761 L610 848" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;Staged"/><text class="lbl" x="617" y="808.5" text-anchor="start"><tspan x="617" dy="0">fixes staged</tspan></text>
 <path class="e" d="M560 761 L560 828 L410 828 L410 848" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;Pushing"/><text class="lbl" x="485" y="822" text-anchor="middle"><tspan x="485" dy="0">fixes staged, Auto-push on</tspan></text>
 <path class="e" d="M330 904 L330 926 L610 926 L610 904" marker-end="url(#a)" data-part="pr" data-moves="Pushing&gt;Staged"/><text class="lbl" x="470" y="920" text-anchor="middle"><tspan x="470" dy="0">a newer fix to read</tspan></text>
 <path class="e" d="M520 729.5 L440 729.5" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;In review"/><text class="lbl" x="480" y="744.5" text-anchor="middle"><tspan x="480" dy="0">pushed</tspan></text>
+<path class="e" d="M640 761 L640 786 L870 786 L870 754" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;Waits for GitHub"/><text class="lbl" x="755" y="780" text-anchor="middle"><tspan x="755" dy="0">nothing open</tspan></text>
 <path class="e" d="M677.7 761 L828.5 848" marker-end="url(#a)" data-part="pr" data-moves="Fixing&gt;Your call"/>
 <path class="e" d="M814.5 848 L663.7 761" marker-end="url(#a)" data-part="pr" data-moves="Your call&gt;Fixing"/>
 <path class="e" d="M520 879.5 L440 879.5" marker-end="url(#a)" data-part="pr" data-moves="Staged&gt;Pushing"/><text class="lbl" x="480" y="894.5" text-anchor="middle"><tspan x="480" dy="0">push word</tspan></text>

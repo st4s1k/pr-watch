@@ -43,7 +43,7 @@ const END = 'Never end your reply while something of yours runs. End with exactl
 // we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved, one ask. How a
 // fold is done the same in both scopes: queue-add for the merged item, groom drop for each part (their queues are the
 // folders dev/queue/<lane>/)
-function foldRules(t: string, scope: Scope): string {
+function foldRules(t: string, repo: string, scope: Scope): string {
   const lane = scope === 'tools' ? '--lane tools' : '[--lane bugs for a Bugs item]'
   const drop = scope === 'tools' ? 'tools' : '<queue|bugs>'
   const how = 'To fold: put the merged item in a file and run ' +
@@ -57,6 +57,7 @@ function foldRules(t: string, scope: Scope): string {
     'parts, or a new wave; L and XL stay alone. ' +
     '(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain\'s head ' +
     'right after the last such item (Pinned: right after "<title>"). ' +
+    `(d) an item's kind follows the Kinds line in ${repo}/WORK.md's Rules for building; a wrong kind is asked about. ` +
     `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and ` +
     'the oldest ' +
     "part's Queued: line. " +
@@ -72,7 +73,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   const news = `New: ${added.map((a) => `"${a}"`).join('; ')}.`
   const keep = 'Leave everything else as it is: never reorder (the runner does, by the rule), never change an item\'s ' +
     'words, except inside these folds, never touch code, commit or push.'
-  const folds = foldRules(t, scope)
+  const folds = foldRules(t, repo, scope)
   if (scope === 'tools') {
     return 'An item was added to the pr-watch dev tools\' own queue, and the runner grooms it; you are that short ' +
       `session, started by the runner; nobody is watching. ${news} The list: the item files in ${t}/queue/tools/ ` +

@@ -15,7 +15,7 @@ never start, stop, signal or restart a runner or a tmux session; never run a run
 ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
 --peek; never push, never add a remote, never merge into main.
 
-1. Read README.md, work.md (its intro) and specs/ for your item, if it has one. Your item is the first file of the tools'
+1. Read README.md and specs/ for your item, if it has one. Your item is the first file of the tools'
    queue folder (dev/queue/tools/, one file per item); its title and the path of its file are at the end of this task.
    Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
 2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item), with the house rules:
@@ -54,7 +54,7 @@ ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as thi
    line: `Sonar: clean`, `Sonar: N fixed` or `Sonar: skipped, <why>`.
 6. Commit everything as ONE commit on your branch, the worktree left clean: its subject your item's title; after a
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
-   runners' restart"; the board reloads by itself). That paragraph stays the commit's own: write no work.md line for
+   runners' restart"; the board reloads by itself). That paragraph stays the commit's own: write no line in WORK.md for
    your item (the runner moves its file after the merge). Add no CHANGELOG.md line and no `## Unreleased` section: tools work never cuts a release.
    An item built in parts, or whose title changes: its file stays in the queue with new words, so
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;

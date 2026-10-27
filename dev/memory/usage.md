@@ -20,8 +20,8 @@ the week runs low.
   reset, from their real daily use, not per calendar day (weekends need none). The maintainer 2026-10-15: "depends on
   daily usage, 20 % for work days ... decide and apply". It is set on the board ("kept for your own work"), not by an
   hourly cron of mine ("Use the existing controls").
-- A new session every 2-3 queue items: WORK.md carries the state; long sessions reread a big context every reply.
-- Before a limit or a pause, WORK.md's In progress and dev/notes/resume-here.md say exactly where things are.
+- A new session every 2-3 queue items: `dev/notes/resume-here.md` carries the state; long sessions reread a big context every reply.
+- Before a limit or a pause, dev/notes/resume-here.md says exactly where things are.
   `autoContinueAtUsageLimit` is on in ~/.claude/settings.json, so a session that hits a limit continues after the reset.
 - Report each shipped build's cost with `run-queue.sh buildcost <stamp>`; the `get-usage` skill reads the account's
   usage. Claude Code exposes no usage numbers to the agent itself.

@@ -51,7 +51,7 @@ export const freeBranch = (w: Pick<ToolsWorld, 'branchExists'>, title: string) =
 
 // The build session's task: runner/prompt-tools.md, then the runner's note
 export const buildPrompt = (prompt: string, wt: string, branch: string, head: string, item: string, text = '') =>
-  `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from main ` +
+  `${prompt.trimEnd()}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from main ` +
   `at ${short(head)}. Your item: ${item}${text}`
 
 // Where the item's words are: its file in the queue folder (read only); the build changes them (a part built, a new
@@ -64,9 +64,9 @@ export const itemNote = (t: string, name: string, part = '') => !name ? '' :
 // The plan session's task: runner/prompt-plan.md, then the runner's note (its folder, the plan's file, the build's words
 // when it found the last plan wrong)
 export const planPrompt = (prompt: string, wt: string, branch: string, head: string, file: string, wrong: string,
-  item: string, text = '') => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the ` +
+  item: string, text = '') => `${prompt.trimEnd()}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the ` +
   `pr-watch repo's dev/ folder; your folder is ${wt}, on branch ${branch}, made from main at ${short(head)} (read in ` +
-  'it; edit and commit nothing). In place of WORK.md and DECISIONS.md read README.md, work.md (its intro) and specs/ for ' +
+  'it; edit and commit nothing). In place of WORK.md and DECISIONS.md read README.md and specs/ for ' +
   'your item; the item\'s own text is in its file in the queue folder (named below; read it, never change it). Never ' +
   'touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). ' +
   'Write the plan to ' +

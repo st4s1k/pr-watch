@@ -86,7 +86,7 @@ ticket-board session.
 
 ## Clear-session reminder
 
-When a pr-watch session grows big, suggest /clear, but always save progress first: what is in flight and what waits for the maintainer into `dev/notes/resume-here.md`, replacing its one "# Now" block (never append; the file holds only that block), WORK.md's In progress when no build runs, and memory for anything settled. Then one line suggesting /clear and where the notes are.
+When a pr-watch session grows big, suggest /clear, but always save progress first: what is in flight and what waits for the maintainer into `dev/notes/resume-here.md`, replacing its one "# Now" block (never append; the file holds only that block), and memory for anything settled. Then one line suggesting /clear and where the notes are.
 
 **Why:** the maintainer (2026-10-04): "remind me to clear the chat ... from time to time, have a limit of some kind when you start suggesting to clear the session, but before suggesting always save progress somewhere, so that info isn't lost". Long sessions reread their whole transcript at every reply (this one reached 23 MB).
 

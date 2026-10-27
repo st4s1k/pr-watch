@@ -57,8 +57,6 @@ Layout:
   saved in one step, an entry added under a lock, a new file under a free name); `run-queue.sh settings [bugs]` (`ts/settingsline.ts`: a runner's session settings,
   below); `ts.sh` (node for the runner: `find_node`, `run_node`) and `ts/`: the runner in TypeScript, by node
   (below).
-- `work.md`: the tools' own queue (never through PR Watch's queue), built by the tools runner (below), in the dev
-  board's Tools lane.
 - `run-queue.sh progress` (`runner/ts/tools/progress.mjs`), for the progress skill (it lives in pr-watch's
   `.claude/skills/progress`, a link to `skills/progress`, and calls it; `dev/setup.sh` links each folder of `skills/` there as it links the board): it hands its arguments to `devboard/progress.mjs`, the board's own read run
   by node. The readers that were in `board/` (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
@@ -120,7 +118,7 @@ Layout:
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from the item's own "Next, part N:"
-  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/`, never WORK.md or work.md: `hooks/reader/queuefolder.ts`), Bugs under it (the bug
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/`, never WORK.md: `hooks/reader/queuefolder.ts`), Bugs under it (the bug
   runner's item, its stages as In flight's, its state; red stopped, amber not running), the Tests heading, where the Tests job card was (each
   release's changed files' tests, the full suite once a night; the heading says the last run after the lane's count: "last run v1.72.3 ·
   2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 · 10 of ~38 min" while it runs, amber "not running"
@@ -357,7 +355,7 @@ ids the runners write in `sessions/*.txt.sid`, their agents too (`usage/builds.t
 
 ## The queue runner
 
-`run-queue.sh start` works through WORK.md's queue in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
+`run-queue.sh start` works through `dev/queue/<lane>/` in tmux (`tmux attach -t pr-watch-queue`), one item at a time:
 the usage gate; what ../pr-watch-work/dev has uncommitted goes on a branch `stopped/pr-watch-dev-<time>` ("kept what
 pr-watch-dev had uncommitted: branch ..." in queue.log; found 2026-10-09: an earlier build's leftovers stop the next
 one), then a fresh headless session builds and commits the first item there (prompt: `runner/prompt.md`; before its commit it runs `run-queue.sh sonar-check`, see SonarQube
@@ -516,8 +514,7 @@ A real failure gets one short fix session. `run-queue.sh stop` stops the four ru
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
 not run stays as it is, one you stopped after its item stays stopped; the watchdog at once, and the tests job if it is gone; one that runs starts again by itself on new files after its run, as the watchdog does); `start-tests` starts the tests job (the board's Start on its card); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
-session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
-change would conflict.
+session's cost); each session's answer in `sessions/`.
 
 ## SonarQube
 
@@ -802,7 +799,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   that hung shipped first. A lane gone with no word starts again (the tests job too when it was never seen running); one
   turned off by `stop-tests`, `stop-errors` or `unwatch` stays off until `start`. The doctor settles it (rebase, fix,
   ship through `run-queue.sh push`, park, end a process) and fixes the cause where it lies: PR Watch's scripts as an
-  S · bug item, the tools as a tools item in work.md. Every runner session's prompt opens with `runner/charter.md`,
+  S · bug item, the tools as a tools item in `dev/queue/tools/`. Every runner session's prompt opens with `runner/charter.md`,
   who does what. Each step in queue.log: "watchdog: <lane> <what went wrong>: <what the doctor did>". The watchdog
   starts again by itself when its code changes, and `run-queue.sh restart` restarts it at once. The dev board reads
   the ship that runs (a Check with no line yet shows as running), shows a stuck stage amber ("stuck 3 h 52 min

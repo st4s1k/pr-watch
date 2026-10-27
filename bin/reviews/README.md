@@ -149,7 +149,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `story_footer` | the heading and lines of a story's PRs a session sees under every message | `bin/storyfooter.py` |
 | `sample_memory`, `memory_per_review`, `MEMORY_LEAST` | each running pass's peak memory; a queue's average; how many it needs | `bin/background.py`, `dashboard/workerask.py` |
 | `off_since` | since when a switch is off (what it stops leaves the queue at a save: `register`) | `bin/background.py`, `bin/autotakes.py` |
-| `send` | a message to one of your Claude sessions, at the answering model: (status, notice) | `bin/threadcarry.py`, `bin/threadsender.py`, `bin/ticketstart.py`, `bin/skilltalk.py` |
+| `send` | a message to one of your Claude sessions, at the answering model: (status, notice) | `bin/reviews/tell.py` (the one door), the tests |
 | `claude_defaults` | Claude Code's own model in words, each model's version and line, and the effort each runs at, for Settings' model lists and "Default (…)" efforts | `dashboard/settingsread.py` |
 | `register` | Save's two points hooked: the kinds compared as sessions read them, the drop of what a switch turned off stops | `bin/prwatch.py` (the app's host) |
 | `TIMER` | the review timer's window | `bin/background.py`, `rogue.py` |

@@ -22,7 +22,7 @@ import hashlib
 import os
 import sys
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files, log, messenger, paneinput, tmux  # noqa: E402
@@ -49,13 +49,17 @@ UNKNOWN_FOR = 600                                      # s a mark with no answer
 
 
 class Hands:
-    """What a send reaches: the messenger, the session's list row and log, its window, the clock."""
+    """What a send reaches: the messenger, the session's list row and log, its window, the clock. send and found: a
+    caller's (the tests'), else the messenger and Claude Code's list."""
+
+    def __init__(self, send: Optional[Any] = None, found: Optional[List[Dict[str, Any]]] = None) -> None:
+        self.given, self.found = send, found
 
     def send(self, config: Dict[str, Any], target: Record, text: str) -> Result:
-        return messages.send(config, target, text)
+        return (self.given or messages.send)(config, target, text)
 
     def row(self, session: Optional[str]) -> Optional[Dict[str, Any]]:
-        return health.newest(session, health.sessions())
+        return health.newest(session, health.sessions() if self.found is None else self.found)
 
     def log(self, session: Optional[str]) -> Optional[str]:
         return health.transcript(session) if session else None

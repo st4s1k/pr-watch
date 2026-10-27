@@ -40,14 +40,18 @@ def split(to_you, found, tell, target):
 
 
 def give(config, repo_name, number, groups, text_of, taken, send=None):
-    """Each session its answers in one message (text_of(answers, row): devtell.carried(), in the words that session
-    may run), said in actions.log (Errors for one held or failed); the PR's telling stays as it is. taken: a session
-    takes the rest (split()'s target). Returns the answers whose send failed: they go as before."""
+    """Each session its answers in one message (text_of(answers, row): devtell.carried(), in the words that session may
+    run), sent through the one door (bin/reviews/tell.py: one line in actions.log; Errors for one held or failed); the
+    PR's telling stays as it is. taken: a session takes the rest (split()'s target). Returns the answers whose send
+    failed: they go as before."""
     failed = []
     for row, answers in groups:
-        status, notice = (send or reviews.send)(config, row, devcheckouts.with_folder(config, repo_name, number, row,
-                                                                                        text_of(answers, row)))
-        devtell.report_told(config, repo_name, number, row["name"], WHAT, status, notice, FAILED[bool(taken)], "answer")
+        text = devcheckouts.with_folder(config, repo_name, number, row, text_of(answers, row))
+        record = {"name": row["name"], "session": row["session"], "where": row.get("cwd"), "tmux": row.get("tmux"),
+                  "key": f"{repo_name} #{number}", "what": WHAT}
+        status, notice = reviews.tell(config, record, text, "", reviews.TellHands(send, [row]))
+        devtell.report_told(config, repo_name, number, row["name"], WHAT, status, notice, FAILED[bool(taken)], "answer",
+                            logged=False)
         if status in messenger.MISSED:
             failed += answers
         else:

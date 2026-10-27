@@ -289,11 +289,7 @@ def deliver(config, repo_name, number, target, text, marked, send=None, found=No
     marked = (mark, what) for the session's log and actions.log: a send with no answer in time ends as "unknown",
     not sent again (devtell.settle() reads the log later). found: Claude Code's session list, read by the door when not given."""
     mark, what = marked
-    hands = reviews.TellHands()
-    if send:
-        hands.send = send
-    if found is not None:
-        hands.row = lambda session: health.newest(session, found)
+    hands = reviews.TellHands(send, found)
     record = {"name": target.get("name"), "session": target.get("session"), "where": target.get("cwd"),
               "tmux": target.get("tmux"), "key": f"{repo_name} #{number}", "what": what}
     status, notice = reviews.tell(config, record, text, mark, hands)

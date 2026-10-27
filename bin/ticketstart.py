@@ -6,7 +6,7 @@ terminal's on the ticket's card). ACTS' mine is Start in my session's: your own 
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
 or <repo>-<KEY> for a story's subtask that came after another; never your checkout; a Resume takes up the one there),
-in a window on PR Watch's tmux server (pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its PR
+in a window on PR Watch's tmux server (pr-watch+dev-<repo>-<KEY>), named "<KEY> · Implementing", by its own ticket's key, a subtask's too: once its PR
 opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
 It follows PR Watch's skill pr-implement (reads, plans, asks you, waits for Build it), with the model of Settings ›
 Reviews › Model per review's "Planning a ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
@@ -260,7 +260,8 @@ def begin(config, story, held, now, hands, part=None):
         raise devhands.Refused(str(gone)) from None
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story, held))
-    session, name, window = str(uuid.uuid4()), session_name(story, part), window_name(repo["name"], story)
+    own = story if part else held["key"]                   # a subtask's session is named and placed by its own key
+    session, name, window = str(uuid.uuid4()), session_name(own, part), window_name(repo["name"], own)
     subtasks = story_subtasks(config, held["key"], story, hands)
     keys = story_keys(held["key"], story, subtasks)
     limits = limits_of(config, story, held, hands, where, session, subtasks)

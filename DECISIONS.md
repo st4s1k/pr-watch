@@ -886,10 +886,10 @@ shipped is in `CHANGELOG.md`.
   fix session" first, then only live sessions of that ticket's story. Why: the maintainer (2026-10-20): "1 yes", to
   "with Fully automatic on, should a fix session that ended start again by itself when new work comes in?".
   Then (2026-10-27): a fix session that ends (by itself, or by End it on Sessions) while its PR still has work
-  waiting (a staged fix, an open finding or teammate's comment) is started again, once, only while Auto-fix or My
-  tickets' Fully automatic is on; if that one ends
+  waiting (a staged fix, an open finding or teammate's comment) is started again, once, only while its PR's
+  Auto-fix is on (Fully automatic turns it on); if that one ends
   within 30 min too, the ticket asks which session is next, as before. A PR with nothing waiting still asks. The
-  maintainer, after #121 sat still behind the question: "restart if work is waiting, queue it", then "on auto-fix / auto-flow".
+  maintainer, after #121 sat still behind the question: "restart if work is waiting, queue it", then "on auto-fix / auto-flow" and "autofix is a part of auto flow".
 - **In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only
   builds.** While a story builds by itself (My tickets' Build by itself on and PR Watch's own session on the story),
   each PR of it is a ticket of its own for its sessions (kept under "<repo>#<PR>": bin/fixsession.py,

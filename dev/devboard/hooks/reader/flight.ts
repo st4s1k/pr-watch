@@ -141,18 +141,18 @@ export async function flight(io: Io, log: string[], d: FlightInput): Promise<Fli
     d.asleep)
   if (stuck) markStuck(subject.stages, stuck, d.watched === false ? 'off' : d.gaveUp ? 'gaveUp' : 'on')
   const folder = d.folder || 'pr-watch-dev'
-  const [size, kind] = await sizeKind(io, subject.item, subject.commit, folder)
+  const [size, kind] = await sizeKind(io, subject.item, folder)
   const said = isShipping ? { subject: (s || t)!.title, sha: subject.commit } : {}   // a part says which (reader/parts.ts)
-  const item = await partInFlight(io, subject.item, { folder, ...said })
+  const item = await partInFlight(io, subject.item, said)
   let next: Flight['next'] = null
   if (isShipping && b) {
-    next = { state: 'building', item: await partInFlight(io, plain(b.item), { folder }), minutes: b.minutes, expected: b.expected ?? null }
+    next = { state: 'building', item: await partInFlight(io, plain(b.item), {}), minutes: b.minutes, expected: b.expected ?? null }
   } else if (isShipping && d.waiting && !sameCommit(readySha(log, d.waiting), subject.commit)) {   // not the one shipping
     const sha = readySha(log, d.waiting)
-    next = { state: 'built', item: sha ? await partInFlight(io, plain(d.waiting), { folder, sha }) : plain(d.waiting) }
+    next = { state: 'built', item: sha ? await partInFlight(io, plain(d.waiting), { sha }) : plain(d.waiting) }
   } else if (d.runner.stopping || !d.runner.running) {
     const queued = d.queue?.next || []
-    if (queued.length) next = { state: 'held', item: await partInFlight(io, queued[0]!.title, { folder }) }
+    if (queued.length) next = { state: 'held', item: await partInFlight(io, queued[0]!.title, {}) }
   }
   return { ...subject, item, size, kind, stages: subject.stages, next }
 }

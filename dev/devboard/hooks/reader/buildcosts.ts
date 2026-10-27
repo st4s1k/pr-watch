@@ -1,17 +1,15 @@
 // What each build that finished cost on its own, with its item's size and kind: what a queued item is expected to
 // cost (expected.ts). The three runners' build sessions (sessions/<time>-build.txt, the lane on its .how's second
 // line), each one's transcript and its agents' logs in usage.ts's units: usage/buildcost.mjs's way, the same figure
-// queue.log prints per session (run-queue.sh usage --session). The size and kind from WORK.md or work.md as the
-// build found it (git history). A build is read once, when its answer says READY, and kept in state/.build-costs.json
-// with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them. How long each took: from its
+// queue.log prints per session (run-queue.sh usage --session). The size and kind from the item's file in dev/queue/ (or done/).
+// A build is read once, when its answer says READY, and kept in state/.build-costs.json with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them. How long each took: from its
 // answer file's name (when its session started) to the answer's last write (when it said READY). A build that follows
 // plan sessions or took over from failed builds adds their cost: its .how names them (4th line the plan sessions' answer
 // files, 5th the failed builds'; runner/ts/session.ts), so an item's plan and retry are in its cost.
-import { tagOf } from './items.ts'
-import { sizeKind } from './shipping.ts'
+import { itemTag, type Lane } from './queuefolder.ts'
 import { unitsOf } from './cost.ts'
 import { round } from './clock.ts'
-import { asRecord, out, readJson, replace, splitLines, type Io } from './io.ts'
+import { asRecord, readJson, replace, splitLines, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { logsOf } from './transcript.ts'
 
@@ -50,14 +48,11 @@ async function namedCost(io: Io, f: Files, how: string[]): Promise<number | null
   return units / 1e6
 }
 
-// The item's size and kind: pr-watch's builds from WORK.md (shipping.ts), the tools' from work.md, as each was built
-async function tagged(io: Io, f: Files, lane: string, sha: string, item: string): Promise<[string, string]> {
-  if (lane !== 'tools') return sizeKind(io, item, sha, lane === 'bugs' ? 'pr-watch-bugs' : lane === 'testfix' ? 'pr-watch-testfix' : 'pr-watch-dev')
-  for (const text of [await out(io, 'git', '-C', io.tools, 'show', sha + '~1:./work.md'), (await io.read(f.workMd)) ?? '']) {
-    const tag = tagOf(text, item)
-    if (tag) return [tag.size, tag.kind]
-  }
-  return ['', '']
+// The item's size and kind, from its item file in its lane's queue folder (shipping.ts)
+async function tagged(io: Io, f: Files, lane: string, item: string): Promise<[string, string]> {
+  const folder: Lane = lane === 'bugs' ? 'bugs' : lane === 'testfix' ? 'tests' : lane === 'tools' ? 'tools' : 'app'
+  const tag = await itemTag(io, f, item, [folder])
+  return tag ? [tag.size, tag.kind] : ['', '']
 }
 
 // One build session, by its answer file: its cost, size and kind once it said READY; null while it runs
@@ -68,7 +63,7 @@ async function readBuild(io: Io, f: Files, answer: string): Promise<Kept | null>
     const at = (await io.stat(answer)) ?? (await io.stat(answer + '.sid'))
     return said || !at || io.now.getTime() - at.mtimeMs > ENDED_MS ? { units: null } : null
   }
-  const [, sha = '', item = ''] = ready
+  const [, , item = ''] = ready
   const sid = lastLine((await io.read(answer + '.sid')) ?? '')
   const logs = sid ? await logsOf(io, sid, '') : []
   let units = 0
@@ -82,7 +77,7 @@ async function readBuild(io: Io, f: Files, answer: string): Promise<Kept | null>
   const lane = (how[1] ?? '').trim()
   const named = await namedCost(io, f, how)
   if (named === null) return { units: null }
-  const [size, kind] = await tagged(io, f, lane, sha, item)
+  const [size, kind] = await tagged(io, f, lane, item)
   return { units: units / 1e6 + named, size, kind, minutes: await took(io, answer) }
 }
 

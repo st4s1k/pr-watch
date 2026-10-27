@@ -122,7 +122,7 @@ export function toolsKit() {
       w.part = ''
     },
     queueDone: (item, sha) => (step(`queue done ${item} ${sha}`), w.queueSaves),
-    queuePart: (item, file) => (step(`queue part ${item} ${file}`), w.queueSaves),
+    queuePart: (item, file, sha) => (step(`queue part ${item} ${file} ${sha}`), w.queueSaves),
     queueParked: (item, why) => (step(`queue parked ${item} · ${why}`), w.queueSaves),
     // the item's worktree and branch
     branchExists: (branch) => w.branches.includes(branch),

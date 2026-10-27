@@ -16,7 +16,7 @@ const TINT: Record<Tint, Omit<TextSeg, 't'>> = {
 // Its title line while folded, each row with something in it: "Inbox 1 · Flaky 1 · Doctors 1 / 3" (doctors down red, the
 // rest amber); none: "nothing waits"
 export function waitingStatus(d: BoardData): TextSeg[] {
-  const q = d.queue || { parked: [], flaky: [] }
+  const q = d.queue || { flaky: [] }
   const wd = d.watchdog
   const rows: [string, number, boolean][] = [['Inbox', d.inbox.length, false], ['Flaky', q.flaky.length, false],
     ['Doctors', wd.doctors, !!wd.full?.some((l) => l.down)], ['Groom', d.queue?.groom?.asks?.length || 0, false]]
@@ -28,7 +28,7 @@ export function waitingStatus(d: BoardData): TextSeg[] {
 
 export function Waiting({ data: d, width }: { data: BoardData; width: number }) {
   const iw = inside(width)
-  const q = d.queue || { parked: [], flaky: [] }
+  const q = d.queue || { flaky: [] }
   const wd = d.watchdog
   const lastFlaky = q.flaky[q.flaky.length - 1]
   const doctors = wd.doctors + ' / ' + wd.doctors_max

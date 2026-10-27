@@ -13,9 +13,9 @@
 //   done <lane> <name> <sha>        the item's file to done/<lane>/ with its line (tools: "Done: <sha>")
 //   drop <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · cut: <why>"; one that shipped, is done,
 //                                   passes on main, merged or replaced leaves outright, one queue.log line
-//   remove <lane> <name> <word>     <word> starts the commit's line; parked: the file deleted (its text is under
-//                                   work.md's Waiting); any other word cuts it as drop does
-//   replace <lane> <name> <file>    the file's whole text replaced by <file>'s (a part built)
+//   remove <lane> <name> <word>     <word> starts the commit's line; parked: the file deleted;
+//                                   any other word cuts it as drop does
+//   replace <lane> <name> <file> [sha]  the file's whole text replaced by <file>'s (a part built; with its commit)
 //   park <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · <why>" (the board lists it)
 //   unpark <lane> <name>            a parked file back into <lane>/ without that line
 //
@@ -329,9 +329,9 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir drop <lane> <name> <why>      the file to parked/<lane>/ with 'Parked: <time> · cut: <why>'; one that
                                                       shipped, is done, passes on main, merged or was replaced leaves
                                                       outright, one queue.log line
-  run-queue.sh queuedir remove <lane> <name> <word>   parked: the file deleted (its text is under Waiting); another
+  run-queue.sh queuedir remove <lane> <name> <word>   parked: the file deleted; another
                                                       word cuts it as drop does; <word> starts the commit's line
-  run-queue.sh queuedir replace <lane> <name> <file>  the file's whole text replaced by <file>'s (a part built)
+  run-queue.sh queuedir replace <lane> <name> <file> [sha]  the file's whole text replaced by <file>'s (a part built)
   run-queue.sh queuedir park <lane> <name> <why>      the file to parked/<lane>/ with its time and why
   run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to parked/<lane>/ with its time and why
   run-queue.sh queuedir unpark <lane> <name>          a parked file back in the lane, the Parked line off
@@ -355,9 +355,10 @@ export function run(args) {
     return typeof went === 'string' ? wrong(went) : went
   }
   const unparking = args[0] === 'unpark'
-  if (args.length !== (unparking ? 3 : 4) || !LANES.includes(args[1]) ||
+  const wanted = unparking ? 3 : args[0] === 'replace' && args.length === 5 ? 5 : 4   // replace may name its commit
+  if (args.length !== wanted || !LANES.includes(args[1]) ||
     !['done', 'drop', 'remove', 'replace', 'park', 'unpark'].includes(args[0])) wrong(USAGE)
-  const [how, lane, start, last] = args
+  const [how, lane, start, last, sha] = args
   const went = locked(() => {
     if (unparking) {
       const parked = itemsIn(join(ROOT, 'parked', lane)).find((i) => i.name === start.replace(/\.item$/, '') ||
@@ -387,7 +388,7 @@ export function run(args) {
       return save(`${last}: ${title}`)
     }
     replace(lane, name, readFileSync(last, 'utf8'))
-    return save(`part: ${title}`)
+    return save(`part: ${title}${sha ? ` (${sha})` : ''}`)   // the commit lists it in Tools Done (devboard/hooks/reader/toolsdone.ts)
   })
   return typeof went === 'string' ? wrong(went) : went
 }

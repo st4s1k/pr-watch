@@ -37,9 +37,8 @@ test('every heading says how many are parked, 0 too, amber when any', () => {
 })
 
 test('Waiting on the side has no Parked row', () => {
-  const waiting = must(board({ ...WITH, queue: { ...RUNNING.queue!, parked: ['Something waits'] } }, 140), 'waiting')
+  const waiting = must(board({ ...WITH, queue: RUNNING.queue }, 140), 'waiting')
   expect(said(waiting)).not.toContain('Parked')
-  expect(said(waiting)).not.toContain('Something waits')
 })
 
 test('the pointer on a row shows [ Unpark ] on it, if its text is kept; a click there puts it back: run-queue.sh unpark, the row gone at once', async ($, on) => {

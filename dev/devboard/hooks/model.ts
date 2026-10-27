@@ -3,10 +3,10 @@
 import type { Versions } from './models.ts'
 import type { AppLane } from './reader/lanedone.ts'
 import type { ParkRows } from './reader/lanepark.ts'
-import type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem } from './queuemodel.ts'
+import type { DocsSweep, Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
 
-export type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
+export type { DocsSweep, Flaky, Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
@@ -221,7 +221,7 @@ export type ErrorRow = {
 // came_back: how many came back after their fix shipped, decided in the last 7 days
 export type ErrorCounts = { handled_today: number; in_progress: number; done: number; came_back: number }
 
-// The tools' own queue (work.md) and the item in flight there (state/tools-flight.json, which whoever builds writes
+// The tools' own queue (dev/queue/tools/) and the item in flight there (state/tools-flight.json, which whoever builds writes
 // with run-queue.sh tools-flight): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
 // min"; held at Merge or Live, "00:14"), `branch` what it is built on, `by` who builds it (runner: the tools runner;
 // hand); `built`: set while it is paused, the minutes built so far
@@ -234,13 +234,12 @@ export type ToolsRunner = { running: boolean; state: string; last?: string; stop
 // An item that went live: its title, when ("15:30", "yesterday 15:30"), its day and time ("10-24 15:30", a Done row's)
 // and its commit
 export type ToolsDone = { title: string; time: string; sha: string; day?: string; sonar?: string }   // sonar: its commit's "Sonar:" word
-// `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks; `done`:
-// the items gone live since Mark all seen was last pressed (never: today's), newest first; `last`: the newest today,
-// seen or not; `seen`: when it was pressed ("11:42"), '' never
-export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null
-  questions?: Parked[]; done?: ToolsDone[]; last?: ToolsDone; seen?: string }
+// `done`: the items gone live since Mark all seen was last pressed (never: today's), newest first; `last`: the newest
+// today, seen or not; `seen`: when it was pressed ("11:42"), '' never
+export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; runner?: ToolsRunner | null
+  done?: ToolsDone[]; last?: ToolsDone; seen?: string }
 
-// An inbox file a runner could not put in WORK.md: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
+// An inbox file a runner could not put in the queue: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }
 
 // The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
@@ -280,7 +279,7 @@ export type BoardData = {
   stop?: Stop | null
   origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null
-  testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/tests-work.md
+  testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/queue/tests/
   queue?: Queue
   sessions?: Sessions
   log?: string[]

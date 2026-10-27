@@ -72,8 +72,8 @@ since the last look); Running now, a row each for Build, Tests, Tools and Bugs (
 when an error came back after its fix shipped this week), the label
 in a fixed column, a second indented line only when needed (what waits in a runner's list and inbox when it builds
 nothing, a failed test, the watchdog); Needs your answer, numbered: the groom's asks ("Drop bug "…"? Fixed in
-37281a8.") and every parked item of WORK.md and work.md with its question (the last sentence of its text that asks,
-`reader/parked.ts`), said once when the groom asks about it; Usage in one line, the gate's words on a second when
+37281a8.") and every parked file of `dev/queue/parked/<lane>/` with its why as its question (`reader/needs.ts`; a cut item is
+archived, not asked), said once when the groom asks about it; Usage in one line, the gate's words on a second when
 both do not fit. A section with nothing in it is left out; a line is at most 100 columns, a title cut with "…" to the
 room the line leaves.
 
@@ -156,8 +156,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
    "building"), the rest numbered from 1; **Bugs** the same for the bug runner, and **Tests** for the tests runner's queue (below). Each
    reads its lane's folder of item files first (dev/queue/<lane>/: app, bugs, tests; the tools' lane: tools), one file per item, in
-   groom.py's order (`hooks/reader/order.ts`, `hooks/reader/queuefolder.ts`); while a lane's folder has no item file it reads the
-   list (WORK.md, dev/tests-work.md, work.md) as before. How many items each shows
+   groom.py's order (`hooks/reader/order.ts`, `hooks/reader/queuefolder.ts`); WORK.md, dev/tests-work.md and work.md are never read. How many items each shows
    (2026-10-09; the maintainer: "also want a dropdown selection of how many items per queue I see for regular build
    and bug build, but the tool build queue should occupy dev tools height + the same selector"): a dropdown in its
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
@@ -173,8 +172,8 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    Queue) fades what the limits will not reach (2026-10-10; the maintainer: "I'd color the queued items with yellow
    that might not make it into the current claude session limits", "or just fading them", then "yes" to a divider):
    each item is expected to cost the middle own cost of the last 10 builds of its size and kind, else of its size,
-   else of all (each build session and its agents, usage/buildcost.py's way; its size and kind from WORK.md or
-   work.md as it was built), once for each part left of an item built in parts; the item being built what it still
+   else of all (each build session and its agents, usage/buildcost.py's way; its size and kind from its item file in
+   dev/queue/<lane>/ or done/<lane>/), once for each part left of an item built in parts; the item being built what it still
    needs (its cost less what it spent, at least a quarter of it). The runners take their items in turn, the costs
    added up in that order; a runner stopped, off or paused by you (state/PAUSED, state/PAUSED-<lane>) takes none, and
    its list gets no line; Resume gives it its turns again (the maintainer, 2026-10-12: "if I turn on two runners,
@@ -213,7 +212,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    columns: the inbox, flaky tests (flaky.log: the distinct tests
    of the last 7 days, by each line's own date, and the last of them; no row with none; 2026-10-13), and the groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
-   item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
+   item is in no queue folder any more (dev/queue/<lane>/ or parked/<lane>/; say dropped by hand) is
    not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh. Last, the daily docs
    sweep (runner/docsweep.py, state/docsweep.json; reader/docsweep.ts): "Docs  2  queued · last 07:10", the count
    the pages it queued a fix for, grey (the runner builds them; nothing waits for you); "no daily sweep yet" before
@@ -262,13 +261,13 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool
     stuff ... into a spoiler", "tools should be at the bottom, below sessions"): one fold at the very bottom, below
     Sessions and the log, folded at first to one line, "▸ DEV TOOLS  building: <item>     1 parked · 3 waiting"
-    (the items the tools runner parked under work.md's "Waiting for the maintainer", amber; after the board loaded a
+    (the items the tools runner parked in dev/queue/parked/tools/, amber; after the board loaded a
     newer version, "devboard updated to <v>" first, until the read after the next). Open: their lane, as the lanes
     above (2026-10-09; the maintainer: "you can move the queue for dev tools below the in flight dev tools and get rid
-    of the fit option, make it as any other queue"): their **In flight**, "work.md, built by the tools runner" (or
-    "built by hand"), work.md's item being built (its title, size and kind, its stage; never a branch) and its stages
+    of the fit option, make it as any other queue"): their **In flight**, "dev/queue/tools, built by the tools runner" (or
+    "built by hand"), the item being built, from dev/queue/tools/ (its title, size and kind, its stage; never a branch) and its stages
     Build, Check (tests and the type check), Merge (into the live folder), Live (the runners after their restart; the
-    board reloads by itself); under it their **Queue**, dev/queue/tools/'s item files, else work.md's queue (never through PR Watch's queue), its first row
+    board reloads by itself); under it their **Queue**, dev/queue/tools/'s item files (never through PR Watch's queue), its first row
     the item being built, with Queue's dropdown, 4 at first; each as wide as the fold. Whoever builds writes
     `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
     hand with `--by hand`); Merge and Live are held (‖) while they wait. An item whose stage is done is no item in
@@ -280,9 +279,8 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     15:30", the newest today, like the build lane's "Last release", with an item in flight or not (a long title is cut,
     never the time); under their Queue, their **Done** (2026-10-21; the maintainer: "can we have this not time
     erased, but a button [Mark all as seen]"), as every lane's (below, the lane headings); pressed, its time kept in
-    `state/.tools-done-seen` for every session; Last done stays. Read from the tools' main's own "work.md: <title> done (<sha>)" commits since the earlier of the press and
-    midnight, at each commit's time (when it merged, and so went live: the board reloads by itself), so an item merged
-    by hand counts too (`hooks/reader/toolsdone.ts`); an item in flight that waits for the runners' restart to go live
+    `state/.tools-done-seen` for every session; Last done stays. Read from the `queue` branch's "done: <title> (<sha>)" and "part: <title> (<sha>)" commits since the earlier of the press and
+    midnight, at each commit's time (when it merged, and so went live: the board reloads by itself), (`hooks/reader/toolsdone.ts`); an item in flight that waits for the runners' restart to go live
     is left out till then.
 
 Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
@@ -486,20 +484,18 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   (`hooks/reader/lanedone.ts`). A hand commit is in no lane.
 - Parked, in every lane (part 3; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
-  says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`;
-  until 2026-10-27 entries under WORK.md's Waiting for the maintainer), the why as the runner
-  wrote it, "parked by you" for a Park; an entry written by hand is a Features row with its question, no day. The tools'
-  parks are files in `dev/queue/parked/tools/` ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`), then
-  work.md's old Waiting entries (`hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The row
-  under the pointer ends with [ Unpark ] when its text is kept (not an entry by hand, not an old tools entry; the
+  says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`), the why as the runner
+  wrote it, "parked by you" for a Park. The tools'
+  parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`;
+  `hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The row
+  under the pointer ends with [ Unpark ] when its text is kept (the
   maintainer, 2026-10-24: "un park on hover"); a click on its last columns puts it back: a tools item through
   `run-queue.sh unpark tools <title>` (the file back in `dev/queue/tools/`), the others through `run-queue.sh unpark
-  <app|bugs|tests> <title> <file>` (its text queued at the queue rule's place, a removal in the inbox taking its Waiting
-  entry out first). A queue row under the pointer ends with [ Park ] where its size · kind stood (not the item being
+  <app|bugs|tests> <title> <file>` (its text queued at the queue rule's place). A queue row under the pointer ends with [ Park ] where its size · kind stood (not the item being
   built; "park on hover from queue"); a click on its last columns parks it: tools through `run-queue.sh queuedir park
   tools <title> "parked by you"`, the others through `run-queue.sh park - "parked by you" <title>` (nothing built).
   Either way the row moves at once (`hooks/parkio.ts`); an entry whose title is queued again (an Unpark half applied) is
-  left out of Parked. A tools park by the runner now goes to the queue folder, never to work.md or main.
+  left out of Parked. No park goes to WORK.md, work.md or main.
 
 ## The Tests lane (2026-10-22)
 
@@ -511,7 +507,6 @@ stage keys `test-`). It is the bug runner's card in every way but its words: its
 test", "building", "stops after this test"), "No test queued. It looks at main every 5 min." with nothing to do,
 "No failing tests queued." in its queue, its own [ Pause ], [ Session ] and [ Watch ] (a Watch card, "WATCH · TESTS
 RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). The Mac's load never
-holds it (the maintainer, 2026-10-22). Its queue is read from `dev/tests-work.md` (main's, its build folder's, the items
-waiting in `inbox/tests/`), its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
+holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
 `pr-watch-testfix`, `STOP-testfix`, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.

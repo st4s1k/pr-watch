@@ -1,6 +1,6 @@
 // The two PR Watch runners' processes: the build session and its last note, the suites in ../pr-watch-work/test and the
 // release being cut, the tests job's process, a planned restart, and the bug runner and the tests runner each as one
-// block (tmux pr-watch-bugs, LANE=bugs: WORK.md's Bugs list; tmux pr-watch-testfix, LANE=testfix: dev/tests-work.md).
+// block (tmux pr-watch-bugs, LANE=bugs: dev/queue/bugs/; tmux pr-watch-testfix, LANE=testfix: dev/queue/tests/).
 import type { Bugs, Building, FailedTest, Releasing, Rerun, RunnerSession, Testing, TestsJob } from '../model.ts'
 import { hm, plusMinutes, round } from './clock.ts'
 import { failures } from './failedtests.ts'
@@ -116,7 +116,7 @@ export async function laneRunner(io: Io, lines: string[], table: Proc[], tree: S
   const b = await building(io, lines, table, own, tree, true)
   if (b) {
     b.expected = bugBuildMinutes(lines, items)
-    ;[b.size, b.kind] = await sizeKind(io, b.item, '', lane.tmux)
+    ;[b.size, b.kind] = await sizeKind(io, b.item, lane.tmux)
   }
   const rel = releasing(table, tree, true)
   const ship = await shipping(io, lines, '', rel, shipRun(table, tree), lane !== TESTS_FILES)

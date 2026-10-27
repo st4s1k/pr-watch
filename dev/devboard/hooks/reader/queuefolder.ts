@@ -1,8 +1,8 @@
 // The queue as a folder of item files, one file per item in dev/queue/<lane>/ (the maintainer: adding one never clashes
-// with a runner). The board and /progress read it in the groom's order (order.ts); a lane whose folder has no .item file
-// is read from its list (WORK.md, work.md, dev/tests-work.md) until the folders are in use.
+// with a runner). The board and /progress read it in the groom's order (order.ts); dev/queue/done/<lane>/ keeps the
+// finished ones, and an item's size and kind are read from its file.
 import { asRecord, exists, readJson, type Io } from './io.ts'
-import { inboxItem, type Item } from './items.ts'
+import { inboxItem, sameTitle, type Item } from './items.ts'
 import { order } from './order.ts'
 import type { Files } from './paths.ts'
 
@@ -26,4 +26,27 @@ export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]
     if (item) found.push({ item, text: texts[i]! })
   }
   return found
+}
+
+// The text of the item file titled <title>, in dev/queue/<lane>/ then dev/queue/done/<lane>/ of the first lane that has it;
+// null when none does
+export async function folderText(io: Io, f: Files, title: string, lanes: readonly Lane[] = LANES): Promise<string | null> {
+  for (const lane of lanes) {
+    for (const dir of [f.queue + '/' + lane, f.queue + '/done/' + lane]) {
+      for (const e of await io.list(dir)) {
+        if (!e.name.endsWith('.item') || e.name.startsWith('.')) continue
+        const text = (await io.read(dir + '/' + e.name)) ?? ''
+        const item = inboxItem(text)
+        if (item && sameTitle(item.title, title)) return text
+      }
+    }
+  }
+  return null
+}
+
+// An item's size and kind from its file (folderText); null when no file has it, or it has no tag
+export async function itemTag(io: Io, f: Files, title: string, lanes: readonly Lane[] = LANES) {
+  const text = await folderText(io, f, title, lanes)
+  const item = text === null ? null : inboxItem(text)
+  return item?.size ? { size: item.size, kind: item.kind } : null
 }

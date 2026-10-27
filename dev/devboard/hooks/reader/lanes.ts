@@ -94,7 +94,7 @@ export function failing(log: string[]): FailedTest[] {
   return [...found].map(([test, error]) => ({ test, error }))
 }
 
-// What either runner could not put from its inbox in WORK.md in the last day, oldest first. An apply that fails again
+// What either runner could not put from its inbox in the queue in the last day, oldest first. An apply that fails again
 // says so at each look: only its first line counts, so it is told once
 export function notApplied(log: string[], now: Date): NotApplied[] {
   const since = now.getTime() - 24 * 3600000

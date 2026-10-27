@@ -141,7 +141,7 @@ export function toolsWorld(f) {
     partPath,
     dropPart: (item) => rmSync(partPath(item), { force: true }),
     queueDone: (item, sha) => inQueue(item, (name) => runner('queuedir', 'done', 'tools', name, sha)),   // to done/tools/
-    queuePart: (item, file) => inQueue(item, (name) => runner('queuedir', 'replace', 'tools', name, file)),   // new text
+    queuePart: (item, file, sha) => inQueue(item, (name) => runner('queuedir', 'replace', 'tools', name, file, sha)),   // new text
     queueParked: (item, why) => inQueue(item, (name) => runner('queuedir', 'park', 'tools', name, why)),   // to parked/tools/
     // the item's worktree and branch
     branchExists: (branch) => gitOk(repo, 'rev-parse', '-q', '--verify', `refs/heads/${branch}`),

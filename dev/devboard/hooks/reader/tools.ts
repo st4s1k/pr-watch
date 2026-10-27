@@ -1,24 +1,21 @@
-// The dev tools' own queue (the item files of dev/queue/tools/, else work.md's "## Queue (in order)" at the tools root,
-// never through PR Watch's queue; the maintainer, 2026-10-07: "so it's like a queue, let's add a card for it and an in
-// flight at the bottom"), the item in flight (state/tools-flight.json, which whoever builds writes at each stage with run-queue.sh tools-flight: its item,
+// The dev tools' own queue (the item files of dev/queue/tools/, never through PR Watch's queue; the maintainer,
+// 2026-10-07: "so it's like a queue, let's add a card for it and an in flight at the bottom"), the item in flight
+// (state/tools-flight.json, which whoever builds writes at each stage with run-queue.sh tools-flight: its item,
 // size, kind, stage, since when, a note, the branch and who builds it) and the tools runner (tmux
-// pr-watch-tools-runner). Items parked wait under work.md's "## Waiting for the maintainer". The four stages: Build,
+// pr-watch-tools-runner). Items parked wait in dev/queue/parked/tools/. The four stages: Build,
 // Check (tests and the type check), Merge (onto main, pushed), Live (the clone took it, the runners after their
 // restart; the board reloads by itself), as ../stages.ts lists them. Build and Check run; Merge and Live are held while they wait.
 import type { QueueItem, Stage, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
 import { hm, iso } from './clock.ts'
-import { asRecord, exists, out, readJson, str, type Io } from './io.ts'
+import { asRecord, exists, readJson, str, type Io } from './io.ts'
 import { holds, paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
 import { pauseFile } from './watchlanes.ts'
 import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
-import { itemsIn } from './parked.ts'
-import { listed } from './items.ts'
 import { folderItems, type Found } from './queuefolder.ts'
-import { section } from './queue.ts'
 import { specsFound, withSpec } from './spec.ts'
-import { BOLD, plain } from './text.ts'
+import { plain } from './text.ts'
 import { TOOLS_STAGES, waiting as before } from '../stages.ts'
 import { toolsDone } from './toolsdone.ts'
 
@@ -30,34 +27,12 @@ async function readFlight(io: Io, f: Files): Promise<Record_ | null> {
   return r && typeof r === 'object' && !Array.isArray(r) && str((r as Record_).item) ? (r as Record_) : null
 }
 
-// work.md in the live folder, or as a build's branch has it (that branch is cut when the build starts: items queued
-// since are only in the live file); ./ is the tools root's own path in the repo (dev/)
-async function workText(io: Io, f: Files, branch = '') {
-  if (branch) {
-    const text = await out(io, 'git', '-C', io.tools, 'show', branch + ':./work.md')
-    if (text) return text
-  }
-  return (await io.read(f.workMd)) ?? ''
-}
-
-// The items under work.md's "## Waiting for the maintainer", the tools runner parked them: each with what it asks
-const parkedTools = (text: string) => itemsIn(section(text, 'Waiting for the maintainer'))
-const titles = (parked: { title: string }[]) => parked.map((p) => plain(p.title))
-export const waiting = (text: string) => titles(parkedTools(text))
-
-// The titles a build's branch moved under Done: no queue item any more, though the live file lists them till it merges
-const DONE_LINE = new RegExp('^- ' + BOLD, 'gm')
-export const doneOn = (text: string) => [...section(text, 'Done').matchAll(DONE_LINE)].map((m) => plain(m[1]!))
-
-// The items of work.md's Queue section, each with the file's text (its own text, as a folder's item files have theirs)
-export const inList = (text: string): Found[] => listed(section(text, 'Queue (in order)')).map((item) => ({ item, text }))
-
 // The queue's items, in order (the maintainer, 2026-10-10: "tools queue shows only one item": the list was read from
 // the build's branch, cut before four items were queued; so it is the live one's): the item in flight first and marked
 // while it is built or checked; once it waits to merge or go live it is no queue item any more, wherever it is still
-// listed; nor is one in `gone` (doneOn the build's branch). Each with its spec, in the tools' folder `root`
-export function toolsQueue(items: Found[], flight: Record_ | null, gone: string[] = [], root = ''): Tools['queue'] {
-  let found = items.filter((x) => !gone.includes(plain(x.item.title)))
+// listed. Each with its spec, in the tools' folder `root`
+export function toolsQueue(items: Found[], flight: Record_ | null, root = ''): Tools['queue'] {
+  let found = items
   const item = str(flight?.item)
   const own = items.find((x) => plain(x.item.title) === plain(item))?.text ?? ''     // the item in flight's own text, for its spec
   if (item) found = found.filter((x) => plain(x.item.title) !== plain(item))
@@ -192,11 +167,7 @@ async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
 // The dev board's Tools lane and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
-  const live = await workText(io, f)
-  const branch = str(record?.branch)
-  const parked = parkedTools(live)
-  const q = toolsQueue((await folderItems(io, f, 'tools')) ?? inList(live), record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
-  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: await flightOf(io, record, await heldSince(io, f)), waiting: titles(parked),
-    questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record),
+  const q = toolsQueue((await folderItems(io, f, 'tools')) ?? [], record, io.tools)
+  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record),
     ...(await toolsDone(io, f, str(record?.stage) === 'live' ? plain(str(record?.item)) : '')) }
 }

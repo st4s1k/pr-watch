@@ -1,6 +1,6 @@
-// What the tools runner delivered since you last pressed Mark all seen: the tools' main's own "work.md: <title> done
-// (<sha>)" commits, each at its commit's time, newest first; other commits and older ones left out. Never pressed: since
-// midnight. Nothing real is read: made-up git log lines.
+// What the tools runner delivered since you last pressed Mark all seen: the `queue` branch's "done: <title> (<sha>)"
+// and "part: <title> (<sha>)" commits, each at its commit's time, newest first; other commits and older ones left out.
+// Never pressed: since midnight. Nothing real is read: made-up git log lines.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { hm, isoSeconds } from '../hooks/reader/clock.ts'
@@ -13,13 +13,13 @@ const NOW = new Date(2026, 9, 12, 16, 0)
 const MIDNIGHT = new Date(2026, 9, 12)
 const at = (day: number, h: number, m: number) => isoSeconds(new Date(2026, 9, day, h, m, 45))
 const LOG = [
-  at(12, 15, 30) + "\twork.md: The queues' pause line says when builds go on. done (fabd493)",
-  at(12, 14, 48) + '\twork.md: groomed by the runner (the queue rule)',
-  at(12, 14, 48) + '\twork.md: A runner that waits says what for, in queue.log and on its In flight card. done (5f87349)',
+  at(12, 15, 30) + "\tdone: The queues' pause line says when builds go on. (fabd493)",
+  at(12, 14, 48) + '\tqueue: groomed by the runner (the queue rule)',
+  at(12, 14, 48) + '\tdone: A runner that waits says what for, in queue.log and on its In flight card. (5f87349)',
   at(12, 14, 40) + '\tA runner that waits says what for, in queue.log and on its In flight card.',   // the item's own commit
-  at(12, 14, 10) + '\twork.md: Mark done (by hand) items. done (abc1234)',                         // " done (" in its title
-  at(12, 13, 57) + '\twork.md: The In flight bar is one unbroken bar. done (fe251d2)',              // merged by hand: the same
-  at(11, 23, 50) + "\twork.md: Yesterday's item. done (1234567)",
+  at(12, 14, 10) + '\tdone: Mark done (by hand) items. (abc1234)',                         // " done (" in its title
+  at(12, 13, 57) + '\tdone: The In flight bar is one unbroken bar. (fe251d2)',              // merged by hand: the same
+  at(11, 23, 50) + "\tdone: Yesterday's item. (1234567)",
 ].join('\n')
 const isLog = (argv: string[]) => argv[0] === 'git' && argv.includes('log')
 const seenAt = (iso: string) => ({ [STATE + '/' + SEEN]: iso + '\n' })
@@ -39,7 +39,7 @@ test('one from an earlier day says its day too, as Released does', () => {
 })
 
 test("a time with its zone, as git writes it, is said in the Mac's own", () => {
-  expect(doneSince('2026-10-12T12:30:00+00:00\twork.md: An item. done (abc1234)', new Date(2026, 9, 11), NOW)[0]?.time)
+  expect(doneSince('2026-10-12T12:30:00+00:00\tdone: An item. (abc1234)', new Date(2026, 9, 11), NOW)[0]?.time)
     .toBe(hm(new Date(Date.UTC(2026, 9, 12, 12, 30))))
 })
 
@@ -48,12 +48,12 @@ test('nothing since: none', () => {
   expect(doneSince(LOG, new Date(2026, 9, 13), new Date(2026, 9, 13, 9, 0))).toEqual([])
 })
 
-test("never pressed: read from the tools' main in their live folder, since the day began", async () => {
+test("never pressed: read from the queue branch in their live folder, since the day began", async () => {
   const io = fakeIo({ now: NOW, runs: (argv) => (isLog(argv) ? LOG : undefined) })
   expect(await toolsDone(io, filesOf(io))).toEqual({ done: expect.any(Array), last: expect.objectContaining({ sha: 'fabd493' }), seen: '' })
   expect((await toolsDone(io, filesOf(io))).done.map((x) => x.sha)).toEqual(['fabd493', '5f87349', 'abc1234', 'fe251d2'])
-  expect(io.ran.find(isLog)).toEqual(['git', '-C', TOOLS, 'log', '--branches=main', '--remotes=origin/main',
-    '--since=2026-10-12T00:00:00', '--format=%cI%x09%s'])
+  expect(io.ran.find(isLog)).toEqual(['git', '-C', TOOLS, 'log', '--branches=queue', '--remotes=origin/queue',
+    '--since=2026-10-12T00:00:00', '--format=%cI%x09%s', '--', ':(top)done/tools', ':(top)tools'])   // not the other lanes' done: commits
   expect((await tools(io, filesOf(io), [], [])).done?.map((x) => x.time)).toEqual(['15:30', '14:48', '14:10', '13:57'])
   const none = fakeIo({ now: NOW })                                          // git said nothing, or failed
   expect((await tools(none, filesOf(none), [], [])).done).toEqual([])
@@ -87,12 +87,11 @@ test('an item merged that waits for the runners\' restart is not done yet: it sh
   expect(await doneWith('done')).toEqual([['fabd493', '5f87349', 'abc1234', 'fe251d2'], 'fabd493'])
 })
 
-test("the queue branch's done: commits show too, each sha once, none from before the press", async () => {
-  const q = [at(12, 19, 23) + '\tdone: A title (c0ffee1)', at(12, 15, 30) + '\tdone: Twice (fabd493)',
-    at(12, 10, 0) + '\tdone: Early (aaaaaaa)'].join('\n')
-  const runs = (argv: string[]) => (isLog(argv) ? (argv.includes('--branches=queue') ? q : LOG) : undefined)
-  const io = fakeIo({ now: new Date(2026, 9, 12, 20, 0), runs, files: seenAt('2026-10-12T14:30:00') })
-  const read = await toolsDone(io, filesOf(io))
-  expect(read.done.map((x) => [x.time, x.title, x.sha])).toEqual([['19:23', 'A title', 'c0ffee1'],
-    ['15:30', "The queues' pause line says when builds go on", 'fabd493'], ['14:48', 'A runner that waits says what for, in queue.log and on its In flight card', '5f87349']])
+test("a part built lists in Done too, with its sha; the same sha twice shows once", () => {
+  const log = [at(12, 19, 23) + '\tpart: A big item, part 2 (c0ffee1)', at(12, 15, 30) + '\tdone: Twice (fabd493)',
+    at(12, 15, 29) + '\tdone: Twice (fabd493)', at(12, 10, 0) + '\tqueue: something else (aaaaaaa)'].join('\n')
+  const io = fakeIo({ now: new Date(2026, 9, 12, 20, 0), runs: (argv) => (isLog(argv) ? log : undefined) })
+  return toolsDone(io, filesOf(io)).then((read) => {
+    expect(read.done.map((x) => [x.time, x.title, x.sha])).toEqual([['19:23', 'A big item, part 2', 'c0ffee1'], ['15:30', 'Twice', 'fabd493']])
+  })
 })

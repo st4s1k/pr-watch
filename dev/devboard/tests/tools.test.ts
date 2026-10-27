@@ -38,10 +38,10 @@ test('their Queue: its first row the item being built, in the running blue, the 
   expect(findAll(must(card, 'tools0'), 'Raster').map((r) => r.props?.key)).toEqual(['spin-tools', 'shine-tools'])
   expect(moving.find((m) => m.key === 'shine-tools')?.draw).toMatchObject({ kind: 'shimmer', live: true })
   expect(said(must(card, 'tools1'))).toMatch(/^ 1  Tools item 2 +S · polish *$/)
-  expect(texts(must(board(SHIPPING, 95, { tools: true }), 'tools')).join('|')).toBe("▾ |QUEUE|work.md's queue is empty.")
+  expect(texts(must(board(SHIPPING, 95, { tools: true }), 'tools')).join('|')).toBe("▾ |QUEUE|dev/queue/tools/ is empty.")
 })
 
-test('their In flight names the work.md item, its size and kind and its stage, never a branch; a line per stage narrow', () => {
+test('their In flight names the queue folder item, its size and kind and its stage, never a branch; a line per stage narrow', () => {
   const { tree, moving } = drawBoard(WITH, 95, { tools: true })
   const card = must(tree, 'tools-flight')
   expect(isCard(card)).toBe(true)
@@ -88,7 +88,7 @@ test('a stage that waits for the maintainer is held: its mark, its words, now at
 test('nothing in flight: their In flight card says so, their Queue under it', () => {
   const b = board(SHIPPING, 140, { tools: true })
   expect(isCard(must(b, 'tools-flight'))).toBe(true)
-  expect(texts(must(b, 'tools-flight')).join('|')).toBe('▾ |IN FLIGHT|work.md|Nothing builds now.')
+  expect(texts(must(b, 'tools-flight')).join('|')).toBe('▾ |IN FLIGHT|dev/queue/tools|Nothing builds now.')
   expect(blocks(must(b, 'group-tools-in')).map(keyOf)).toEqual(['tools-flight', 'tools'])
 })
 
@@ -97,7 +97,7 @@ test('a click on its line opens it, another folds it; its list scrolls with its 
   const ui = await opened($, 140)
   expect(await ui.find({ key: 'tools-flight' })).toBeUndefined()
   await clickTitle(ui, 'group-tools-title')
-  await has(ui, 'work.md, built by the tools runner')
+  await has(ui, 'dev/queue/tools, built by the tools runner')
   expect(await ui.find({ type: 'Text', text: 'Tools item 5' })).toBeUndefined()   // 4 of 7 show, as on any queue
   await ui.press({ key: 't-down' })
   await has(ui, 'Tools item 5')

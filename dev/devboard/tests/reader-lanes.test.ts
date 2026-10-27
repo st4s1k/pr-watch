@@ -19,9 +19,11 @@ import { BUGS_BUILDING } from './fixtures.ts'
 import { at, fakeIo, STATE, TOOLS as TOOLS_DIR } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
-const WORK_MD = '/check/WORK.md'                       // another WORK.md, as --work gives it
-const WORK = '# Work\n\n## Bugs (in order)\n\n1. **A bug.** *(S · bug)* Text.\n2. **Another bug.** *(S · bug)* Text.\n\n'
-  + '## Queue (in order)\n\n1. **A feature.** *(M · feature)* Text.\n\n## Later\n'
+const ITEMS = {                                         // the queue folders' item files: two bugs, one feature
+  [TOOLS_DIR + '/queue/bugs/a-bug.item']: '**A bug.** *(S · bug)* Text.\n',
+  [TOOLS_DIR + '/queue/bugs/another-bug.item']: '**Another bug.** *(S · bug)* Text.\n',
+  [TOOLS_DIR + '/queue/app/a-feature.item']: '**A feature.** *(M · feature)* Text.\n',
+}
 const LOG = [
   '2026-10-06 01:00 start: A feature. (while the item before is tested)',
   '2026-10-06 01:00 [bugs] start: A bug.',
@@ -117,7 +119,7 @@ test("the errors loop's lines are neither runner's", async () => {
 })
 
 test('the bug runner waits, builds, stops, is off or waits at the ship lock', async () => {
-  const io = fakeIo({ files: { [WORK_MD]: WORK } })
+  const io = fakeIo({ files: ITEMS })
   const { items, bugs } = split(LOG)
   const tree = new Set(['9001', '9002'])
   const state = async (table: Proc[], lines: string[]) => (await laneRunner(io, lines, table, tree, [], items)).runner.state
@@ -126,13 +128,13 @@ test('the bug runner waits, builds, stops, is off or waits at the ship lock', as
   expect(await state([FEATURE_LOOP], [...bugs, '2026-10-06 01:50 stopping: the build session did not finish'])).toBe('stopped')
   expect(await state([FEATURE_LOOP], [])).toBe('off')
   const lock = '2026-10-06 01:52   waits for the runner\'s queue change, then pushes the queue change'
-  const idle = fakeIo({ files: { [WORK_MD]: WORK, [STATE + '/.bugs-idle']: '' } })   // left from its last look
+  const idle = fakeIo({ files: { ...ITEMS, [STATE + '/.bugs-idle']: '' } })   // left from its last look
   expect((await laneRunner(idle, bugs, [FEATURE_LOOP, LOOP], tree, [], items)).runner.state).toBe('waiting')
   const atLock = await laneRunner(idle, [...bugs, lock], [FEATURE_LOOP, LOOP], tree, [], items)
   expect([atLock.runner.state, atLock.runner.waits?.holder]).toEqual(['running', "the runner's queue change"])   // not "waiting for a bug"
   const b = await laneRunner(io, [...bugs, ANOTHER], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
   expect(b.building?.item).toBe('Another bug.')
-  const q = await queue(io, filesOf(io, { work: WORK_MD }), null, b.building!.item)
+  const q = await queue(io, filesOf(io), null, b.building!.item)
   expect(q.bugs.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])   // the item being built first
   expect(q.next.map((i) => [i.title, i.building])).toEqual([['A feature', false]])
 })
@@ -142,17 +144,17 @@ const PS = ['    1     0   01:00:00 /sbin/launchd', ' 8001     1      15:00 /bin
   ' 9001     1      15:00 /bin/bash /x/run-queue.sh loop',
   ' 9002  9001      02:00 claude -p You are a fresh pr-watch build session']
 
-// One whole read of another log and WORK.md, the bug runner building since 01:40 yesterday; <files>: more files,
+// One whole read of another log and the queue folders, the bug runner building since 01:40 yesterday; <files>: more files,
 // <procs>: ps's lines
 async function wholeRead(files: Record<string, string> = {}, procs = PS) {
   const log = '/check/queue.log'
   const ps = procs.join('\n') + '\n'
-  const io = fakeIo({ files: { [log]: [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.'].join('\n') + '\n', [WORK_MD]: WORK,
+  const io = fakeIo({ files: { [log]: [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.'].join('\n') + '\n', ...ITEMS,
     ...files }, runs: (argv) => (argv[0] === '/bin/ps' ? ps : argv[0] === 'tmux' && argv.includes('pr-watch-bugs') ? '9001\n' : undefined) })
-  return (await read(io, { json: true, peek: true, given: { log, work: WORK_MD } })).data
+  return (await read(io, { json: true, peek: true, given: { log } })).data
 }
 
-test('one whole read of another log and WORK.md: the bug runner builds, its item first in its list', async () => {
+test('one whole read of another log and the queue folders: the bug runner builds, its item first in its list', async () => {
   const data = await wholeRead()
   expect([data.runner.running, data.bugs?.runner.state, data.bugs?.building?.item]).toEqual([true, 'building', 'Another bug.'])
   expect(data.bugs?.queue?.next.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])
@@ -165,8 +167,7 @@ test("the bug build's usual time is the middle of past builds of its size and ki
     '20261005-1100-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 50 },
     '20261005-1200-build.txt': { units: 9, size: 'M', kind: 'feature', minutes: 90 } }
   const sids = Object.fromEntries(Object.keys(past).map((n) => [TOOLS_DIR + '/sessions/' + n + '.sid', 's\n']))
-  const bugsWork = filesOf(fakeIo()).workDir('pr-watch-bugs') + '/WORK.md'   // the bug build's WORK.md: its size and kind
-  const data = await wholeRead({ ...sids, [STATE + '/.build-costs.json']: JSON.stringify(past), [bugsWork]: WORK })
+  const data = await wholeRead({ ...sids, [STATE + '/.build-costs.json']: JSON.stringify(past) })
   expect(data.bugs?.building?.expected).toBe(45)                            // its S bugs' 40 and 50
   expect((await wholeRead()).bugs?.building?.expected).toBe(15)             // none: the bug runner's builds
 })
@@ -277,7 +278,7 @@ test("the Bugs row says the bug runner's state, and what waits when it builds no
 test('Needs your answer says what the daily groom asks you, the question first and then its proof', () => {
   const groom = { when: 'Mon 03:10', dropped: 1, asks: [{ list: 'queue', title: 'Maybe shipped.', why: 'v1.89.0 has it?' },
     { list: 'bugs', title: 'Old bug', why: 'fixed in 37281a8' }] }
-  expect(said({ queue: { next: [], count: 0, parked: [], flaky: [], groom } }, 'Needs your answer'))
+  expect(said({ queue: { next: [], count: 0, flaky: [], groom } }, 'Needs your answer'))
     .toBe('Needs your answer\n  1. Drop item "Maybe shipped"? v1.89.0 has it?\n  2. Drop bug "Old bug"? Fixed in 37281a8.')
 })
 

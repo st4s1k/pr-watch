@@ -1,8 +1,8 @@
 // /progress outside the board: the same read (hooks/reader/), by node, for what is no Claude Code session (the
 // progress skill through run-queue.sh progress, a check by hand):
-//   node progress.mjs [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--work PATH] [--gate PATH]
+//   node progress.mjs [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]
 // Prints /progress's lines, or with --json what the board draws. Remembers the time of this look in
-// state/.progress-seen; --peek leaves it as it was. --tests-job, --log, --work and --gate read other files.
+// state/.progress-seen; --peek leaves it as it was. --tests-job, --log and --gate read other files.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -15,10 +15,10 @@ import { text } from './hooks/reader/words.ts'
 const args = process.argv.slice(2)
 const arg = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 const FLAGS = ['--peek', '--json', '--all']
-const VALUED = ['--since', '--tests-job', '--log', '--work', '--gate']
+const VALUED = ['--since', '--tests-job', '--log', '--gate']
 const unknown = args.filter((a, i) => a.startsWith('-') ? !FLAGS.includes(a) && !VALUED.includes(a) : !VALUED.includes(args[i - 1]))
 if (unknown.length) {                                // --help, a typo: say how, read nothing
-  console.error('usage: node progress.mjs [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--work PATH] [--gate PATH]')
+  console.error('usage: node progress.mjs [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]')
   process.exit(2)
 }
 const tools = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -70,7 +70,7 @@ const io = memo({
   env: async (name) => process.env[name] || '',
 })
 
-const given = { log: arg('--log'), work: arg('--work'), testsJob: arg('--tests-job'), gate: arg('--gate') }
+const given = { log: arg('--log'), testsJob: arg('--tests-job'), gate: arg('--gate') }
 const { data, from } = await read(io, { json: args.includes('--json'), peek: args.includes('--peek'), since: arg('--since'),
   all: args.includes('--all'), given })
 console.log(args.includes('--json') ? JSON.stringify(data) : text(data, from).join('\n'))

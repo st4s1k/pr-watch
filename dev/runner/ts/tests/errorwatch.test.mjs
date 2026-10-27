@@ -374,6 +374,7 @@ test("the groom's removal comes with no item; a change not yet in done/ is read 
 test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and migrated-<lane>.txt', async () => {
   const files = {
     '/t/queue/migrated-app.txt': 'migrated\n',
+    '/t/queue/migrated-bugs.txt': 'migrated\n',
     '/t/queue/bugs/01-bug.item': '**A bug in the folder.** *(M · bug)* Error record: 1247a2c96ec2.\n',
     '/t/inbox/bugs/done/remove-old.txt': 'Old bug title\n',
   }
@@ -395,7 +396,7 @@ test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and mig
   }
   assert.deepEqual(await folderItems(io, f, 'app'), [])
   assert.equal(await folderItems(io, f, 'tests'), null)
-  assert.deepEqual(await sizeKind(io, 'A bug in the folder.', '', 'pr-watch-bugs'), ['M', 'bug'])
+  assert.deepEqual(await sizeKind(io, 'A bug in the folder.', 'pr-watch-bugs'), ['M', 'bug'])
   const open = new Map([
     ['A bug in the folder', { taken: 1000, ids: [], queued: true }],
     ['Gone bug', { taken: 1000, ids: [], queued: true }],

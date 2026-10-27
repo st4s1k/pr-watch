@@ -73,6 +73,16 @@ test('remove and replace commit on the branch with the words given', (t) => {
   assert.ok(k.read(k.tools, 'queue', 'tools', 'one.item').includes('One thing, new title.'))
 })
 
+test('replace with a sha saves "part: <title> (<sha>)", which Tools Done lists', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  const fresh = k.write('new.item', item('One thing, new title.'))
+  ok(k.run('queuedir', ['replace', 'tools', 'one.item', fresh, 'abc1234']))
+  assert.equal(last(k), 'part: One thing. (abc1234)')
+  assert.deepEqual(k.folder(), ['one.item'])
+})
+
 test('park moves a tools item to parked/tools with its Parked line; unpark puts it back without it', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])

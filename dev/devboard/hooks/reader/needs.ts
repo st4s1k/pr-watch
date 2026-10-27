@@ -1,11 +1,15 @@
-// /progress's "Needs your answer" (specs/progress-format.txt): the groom's questions, then what is parked in PR
-// Watch's WORK.md and in the tools' work.md and queue folder; each its question, then its proof.
-import type { BoardData, Parked } from '../model.ts'
+// /progress's "Needs your answer" (specs/progress-format.txt): the groom's questions, then what is parked in each
+// lane's folder dev/queue/parked/<lane>/ (reader/lanepark.ts); each its question, then its proof.
+import type { BoardData } from '../model.ts'
+import type { ParkLane, ParkedRow } from './lanepark.ts'
 import { plain, short } from './text.ts'
 
 export type Need = { ask: string; proof: string }
 
 const NOUN: Record<string, string> = { queue: 'item', bugs: 'bug', waiting: 'parked item', tools: 'tools item' }
+const PARKED: Record<ParkLane, { noun: string; list: string; folder: string }> = {   // each lane: its word, its groom list, its folder
+  queue: { noun: 'item', list: 'waiting', folder: 'app' }, bugs: { noun: 'bug', list: 'waiting', folder: 'bugs' },
+  testfix: { noun: 'test', list: 'waiting', folder: 'tests' }, tools: { noun: 'tools item', list: 'tools', folder: 'tools' } }
 
 // A sentence: a first word of small letters made big, a full stop at the end unless it has one
 function sentence(s: string) {
@@ -14,21 +18,15 @@ function sentence(s: string) {
   return (/^[a-z]+\b/.test(t) ? t[0]!.toUpperCase() + t.slice(1) : t) + (/[.?!]$/.test(t) ? '' : '.')
 }
 
-// A list's parked items with their questions; their titles alone from a read that has no questions
-const parked = (titles: string[], questions: Parked[] | undefined): Parked[] => questions ?? titles.map((title) => ({ title, question: '' }))
-
-// The tools' parks kept as files (reader/lanepark.ts), each with its why as its question
-// (a cut item is archived, not a question)
-const folderParks = (d: BoardData): Parked[] => (d.parked?.tools ?? []).filter((r) => r.file && !r.why.startsWith('cut:')).map((r) => ({ title: r.title, question: r.why }))
+// A lane's parked files with their why (a cut item is archived, not a question)
+const filesOf = (d: BoardData, lane: ParkLane): ParkedRow[] => (d.parked?.[lane] ?? []).filter((r) => r.file && !r.why.startsWith('cut:'))
 
 // The groom's asks first; a parked item it asks about is said once, as its ask
 export function needs(d: BoardData): Need[] {
   const asks = d.queue?.groom?.asks || []
   const groom = asks.map((a) => ({ ask: 'Drop ' + (NOUN[a.list] ?? a.list) + ' "' + short(a.title) + '"?', proof: sentence(a.why) }))
-  const asked = (list: string) => (p: Parked) => !asks.some((a) => a.list === list && !!plain(a.title) && plain(p.title).startsWith(plain(a.title)))
-  const said = (what: string, file: string) => (p: Parked) => ({ ask: what + ' "' + short(p.title) + '":',
-    proof: sentence(p.question) || 'See ' + file + '.' })
-  return [...groom, ...parked(d.queue?.parked || [], d.queue?.questions).filter((p) => !p.gone).filter(asked('waiting')).map(said('Parked', 'WORK.md')),
-    ...parked(d.tools?.waiting || [], d.tools?.questions).filter(asked('tools')).map(said('Parked tools item', 'work.md')),
-    ...folderParks(d).filter(asked('tools')).map(said('Parked tools item', 'dev/queue/parked/tools/'))]
+  const asked = (list: string) => (r: ParkedRow) => !asks.some((a) => a.list === list && !!plain(a.title) && plain(r.title).startsWith(plain(a.title)))
+  const said = (lane: ParkLane) => (r: ParkedRow) => ({ ask: 'Parked ' + PARKED[lane].noun + ' "' + short(r.title) + '":',
+    proof: sentence(r.why) || 'See dev/queue/parked/' + PARKED[lane].folder + '/.' })
+  return [...groom, ...(Object.keys(PARKED) as ParkLane[]).flatMap((lane) => filesOf(d, lane).filter(asked(PARKED[lane].list)).map(said(lane)))]
 }

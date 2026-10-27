@@ -64,7 +64,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   dropPart(item: string): void                      // that file removed
   queueDone(item: string, sha: string): boolean     // the item's file moved to done/ on the `queue` branch; false when
                                                     // it could not (said in queue.log)
-  queuePart(item: string, file: string): boolean    // the item's file replaced by <file>'s text: a part built
+  queuePart(item: string, file: string, sha: string): boolean    // the item's file replaced by <file>'s text: a part built, with its commit
   queueParked(item: string, why: string): boolean   // the item's file kept in parked/tools/ with <why> on the `queue` branch
   changedSince(sha: string): string[] | null        // the tools' files the worktree's HEAD changes from <sha>, a file
                                                     // moved: both its names; null when git fails
@@ -172,7 +172,7 @@ export function landMain(w: LandWorld): string {
 export function queueAfter(w: LandWorld, item: string, sha: string) {
   const part = w.partPath(item)
   const replaced = !!w.read(part)
-  const ok = replaced ? w.queuePart(item, part) : w.queueDone(item, sha)
+  const ok = replaced ? w.queuePart(item, part, sha) : w.queueDone(item, sha)
   w.dropPart(item)
   if (!ok) w.say(`  the queue folder did not take "${item}" (see queue.log): it stays queued`)
 }

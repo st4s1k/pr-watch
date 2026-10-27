@@ -151,9 +151,9 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     data.done_release = done.release
   }
   ;[data.errors, data.errors_counts] = await errors(io, f.errors, log, f.bugsInbox)   // /progress too: one that came back
-  data.tools = await tools(io, f, log, table)               // the tools' own queue (work.md), its item in flight, its runner
+  data.tools = await tools(io, f, log, table)               // the tools' own queue (dev/queue/tools/), its item in flight, its runner
   const queued = [data.queue?.next, data.bugs?.queue?.next, data.testfix?.queue?.next].flatMap((q) => (q ?? []).map((i) => i.title))
-  data.parked = await lanePark(io, f, data.queue?.questions ?? [], data.tools?.questions ?? [], queued)   // each lane's Parked part
+  data.parked = await lanePark(io, f, queued)   // each lane's Parked part
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm
   data.origin_lock = await originLock(io, f.at('origin-lock.json'))   // another Mac runs the builds

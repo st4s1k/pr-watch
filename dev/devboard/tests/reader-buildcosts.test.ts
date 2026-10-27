@@ -1,5 +1,5 @@
-// What each build that finished cost on its own: its transcript and its agents' logs, its size and kind from WORK.md
-// or work.md as it was built, read once when its answer says READY and kept; parked or gone ones kept as no build;
+// What each build that finished cost on its own: its transcript and its agents' logs, its size and kind from its item
+// file in dev/queue/<lane>/ (or done/<lane>/), read once when its answer says READY and kept; parked or gone ones kept as no build;
 // one still running read again later; a few new ones a read. How long each took: from its answer file's name (when it
 // started) to the answer's last write (when it said READY).
 import { expect } from 'claude-code/testing'
@@ -28,17 +28,12 @@ const FILES = {
   ...build('20261007-1100-build.txt', 'READY ccc3333 A tools item.', 'tools', 's4', [300000]),
   ...build('20261007-1130-build.txt', '', 'runner', 's5', [100000]),            // still running
   [PROJECTS + '/s3/subagents/agent-1.jsonl']: reply('x', 100000),               // the bug build's agent
+  [TOOLS + '/queue/done/app/an-old-feature.item']: '**An old feature.** *(M · feature)*\n',   // the item files: size and kind
+  [TOOLS + '/queue/done/bugs/a-bug-fix.item']: '**A bug fix** *(S · bug)*\n',
+  [TOOLS + '/queue/done/tools/a-tools-item.item']: '**A tools item.** *(S · feature)*\n',
 }
 
-const world = (files: Record<string, string>, mtimes: Record<string, number> = {}) => fakeIo({ files, mtimes, runs: (argv) => {
-  const logs = logRuns(files)(argv)
-  if (logs !== undefined) return logs
-  const shown = argv.join(' ')
-  if (shown.endsWith('aaa1111~1:WORK.md')) return '## Queue\n\n1. **An old feature.** *(M · feature)*\n'
-  if (shown.endsWith('bbb2222~1:WORK.md')) return '## Bugs\n\n1. **A bug fix** *(S · bug)*\n'
-  if (shown === `git -C ${TOOLS} show ccc3333~1:./work.md`) return '1. **A tools item.** *(S · feature)*\n'
-  return ''
-} })
+const world = (files: Record<string, string>, mtimes: Record<string, number> = {}) => fakeIo({ files, mtimes, runs: logRuns(files) })
 
 test("each finished build's own cost (its agents' too), size and kind; a parked one is no build; a running one waits", async () => {
   const io = world({ ...FILES })

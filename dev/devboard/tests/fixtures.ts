@@ -69,7 +69,7 @@ export const BUGS_STOPPED: Bugs = {
 }
 export const BUGS_OFF: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, running: false, state: 'off' } }
 
-// The tests runner (reader/building.ts's laneRunner on dev/tests-work.md): waiting for a failing test; one in its queue; building one
+// The tests runner (reader/building.ts's laneRunner on dev/queue/tests/): waiting for a failing test; one in its queue; building one
 export const TESTS_IDLE: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, last: '01:00 no tests queued: waiting for one' } }
 export const TEST_ITEMS = Array.from({ length: 3 }, (_, i) => ({ n: i + 1, title: 'test_x.A.test_' + 'abc'[i] + ' fails on v1.72.' + (i + 3) + '.',
   size: 'S', kind: 'bug', building: i === 0 }))
@@ -105,7 +105,6 @@ export const RUNNING: BoardData = {
       { n: 3, title: 'A failing test check gets a short pass', size: 'S', kind: 'bug', building: false },
     ],
     count: 52,
-    parked: [],
     flaky: [{ time: '2026-10-04 22:25', commit: '6a23dd5', test: 'test_pages.Pages.test_my_prs_auto_rebase_switch' }],
   },
   releases: [
@@ -174,7 +173,7 @@ export const GATED: BoardData = { ...RUNNING, runner: { ...RUNNING.runner, pause
 export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',
   steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }], other: [], elsewhere: 0 } }
 
-// The tools' own queue (work.md) and its item in flight (progress.py's tools): one being built, and one that waits to
+// The tools' own queue (dev/queue/tools/) and its item in flight (progress.py's tools): one being built, and one that waits to
 // be merged into the live folder
 const TOOL_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 2, title: 'Tools item ' + (i + 2), size: 'S', kind: 'polish', building: false }))
 const toolStages = (build: Partial<Stage>, check: Partial<Stage>, merge: Partial<Stage>): Stage[] => [
@@ -195,7 +194,7 @@ export const TOOLS_HELD: Tools = {
 
 // The tools runner (progress.py's tools.runner): building the item in flight; stopped with its reason, two items parked
 export const TOOLS_RUNNER: Tools = { ...TOOLS_BUILDING, runner: { running: true, state: 'building', last: '00:14 start: Tools card', item: TOOLS_BUILDING.flight!.item } }
-export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null, waiting: ['A parked tools item', 'Another parked one'],
+export const TOOLS_STOPPED: Tools = { ...TOOLS_HELD, flight: null,
   runner: { running: false, state: 'stopped', last: '02:10 stopping: no worktree', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } } }
 
 // What a lane has parked (reader/lanepark.ts), newest first: the runner's own parks with their why, one by you, one by

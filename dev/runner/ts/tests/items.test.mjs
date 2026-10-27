@@ -5,7 +5,7 @@
 //   node --test runner/ts/tests/items.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { listed } from '../../../devboard/hooks/reader/items.ts'
+import { blocks, itemOf, NUMBERED } from '../../../devboard/hooks/reader/items.ts'
 import { bounds, read, TAG, title } from '../queuefile.ts'
 
 const WORK = `# Tools queue
@@ -29,7 +29,7 @@ const WORK = `# Tools queue
 test("the board counts the runner's items with their titles and tags", () => {
   const { items } = read(WORK, 'queue')
   const [start, end] = bounds(WORK, 'queue')
-  const board = listed(WORK.slice(start, end))
+  const board = blocks(WORK.slice(start, end), NUMBERED).map(itemOf).filter((i) => i !== null)
   assert.equal(board.length, items.length)
   assert.deepEqual(board.map((i) => i.title), items.map((b) => title(b).replace(/\.+$/, '')))
   assert.deepEqual(board.map((i) => [i.size, i.kind]), items.map((b) => {

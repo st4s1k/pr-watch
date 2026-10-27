@@ -1,5 +1,5 @@
 // The queue as a folder of item files (reader/queuefolder.ts): the board and /progress read dev/queue/<lane>/ in
-// the groom's order, each lane from its own folder, the lists (WORK.md, work.md) while a lane's folder has no item file.
+// the groom's order, each lane from its own folder; WORK.md and work.md are never listed.
 // A made-up world (world.ts); nothing real is read.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
@@ -12,7 +12,7 @@ const file = (lane: string, name: string, title: string, tag: string, more = '')
   [TOOLS + '/queue/' + lane + '/' + name + '.item', `**${title}.** *(${tag})* Text.\n${more}\n`] as const
 const titles = (items: { title: string }[]) => items.map((i) => i.title)
 const WORK = '# Work\n\n## Queue (in order)\n\n1. **From the list.** *(S · bug)* Text.\n\n## Bugs (in order)\n\n## Done\n'
-const runs = (argv: string[]) => (argv.includes('show') && argv.some((a) => a.endsWith(':WORK.md')) ? WORK : undefined)
+const LISTS = { [TOOLS + '/work.md']: WORK, [TOOLS + '/WORK.md']: WORK, [TOOLS + '/tests-work.md']: WORK, [TOOLS + '/../WORK.md']: WORK }
 
 const MIXED = Object.fromEntries([
   ...[1, 2, 3, 4].map((n) => file('app', 's' + n, 'S' + n, 'S · feature')),
@@ -23,27 +23,28 @@ const MIXED = Object.fromEntries([
 ])
 
 test('the app lane reads its folder: the pinned one first, the 3-day one next, then the turns over size', async () => {
-  const io = fakeIo({ files: MIXED, runs })
+  const io = fakeIo({ files: MIXED })
   const q = await queue(io, filesOf(io), null, null)
   expect(titles(q.next)).toEqual(['Pinned one', 'L old', 'S1', 'S2', 'S3', 'M1', 'M2', 'L1', 'S4', 'M3'])
   expect(q.next.map((i) => i.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   expect(q.count).toBe(10)
 })
 
-test('a folder with no item file, or none, reads the list and its inbox as before', async () => {
+test('a lane reads only its folder: WORK.md and work.md in the world are never listed', async () => {
   const inbox = { [TOOLS + '/inbox/01-from-inbox.item']: '**From the inbox.** *(M · bug)* New.\n' }
-  const io = fakeIo({ files: { ...inbox, [TOOLS + '/queue/app/.keep']: '', [TOOLS + '/queue/app/notes.txt']: 'x' }, runs })
-  expect(titles((await queue(io, filesOf(io), null, null)).next)).toEqual(['From the inbox', 'From the list'])
-  const bare = fakeIo({ files: inbox, runs })
-  expect(titles((await queue(bare, filesOf(bare), null, null)).next)).toEqual(['From the inbox', 'From the list'])
+  const io = fakeIo({ files: { ...inbox, ...LISTS, [TOOLS + '/queue/app/.keep']: '', [TOOLS + '/queue/app/notes.txt']: 'x' } })
+  const q = await queue(io, filesOf(io), null, null)
+  expect([q.next, q.bugs, q.testfix].map(titles)).toEqual([[], [], []])
+  expect(io.seen.filter((p) => /work\.md$/i.test(p))).toEqual([])                  // no list read, in a file or from git
+  expect(io.ran.filter((argv) => argv.some((a) => /(WORK|work)\.md$/.test(a)))).toEqual([])
 })
 
 test("each lane has its own folder: a bugs file shows in the bugs, a tests file in the tests runner's list, neither in the app lane", async () => {
-  const io = fakeIo({ files: Object.fromEntries([file('bugs', 'b1', 'A bug', 'S · bug'), file('tests', 't1', 'A test', 'M · bug')]), runs })
+  const io = fakeIo({ files: Object.fromEntries([file('bugs', 'b1', 'A bug', 'S · bug'), file('tests', 't1', 'A test', 'M · bug')]) })
   const q = await queue(io, filesOf(io), null, null)
   expect(titles(q.bugs)).toEqual(['A bug'])
   expect(titles(q.testfix)).toEqual(['A test'])
-  expect(titles(q.next)).toEqual(['From the list'])
+  expect(titles(q.next)).toEqual([])
 })
 
 test('a new file shows at its place on the next read, a deleted one is gone', async () => {
@@ -71,7 +72,7 @@ test("state/queue-turns.json says where each lane's turns start", async () => {
   expect(titles((await queue(io, filesOf(io), null, null)).next)).toEqual(['M1', 'L1', 'S1'])
 })
 
-test("the tools' queue reads dev/queue/tools/ and ignores work.md's Queue while the folder has files", async () => {
+test("the tools' queue reads dev/queue/tools/ and ignores work.md", async () => {
   const work = '# Tools\n\n## Queue (in order)\n\n1. **From work.md.** *(S · bug)* Text.\n\n## Waiting for the maintainer\n\n## Done\n'
   const files = Object.fromEntries([file('tools', 'a', 'Big one', 'L · feature'), file('tools', 'b', 'Small one', 'S · bug', 'Spec: specs/small.md')])
   const specs = { [TOOLS + '/specs/small.md']: '# small' }
@@ -80,5 +81,12 @@ test("the tools' queue reads dev/queue/tools/ and ignores work.md's Queue while 
   expect(q.next.map((i) => [i.n, i.title, i.spec])).toEqual([[1, 'Small one', TOOLS + '/specs/small.md'], [2, 'Big one', undefined]])
   expect(q.count).toBe(2)
   const none = fakeIo({ files: { [TOOLS + '/work.md']: work } })
-  expect(titles((await tools(none, filesOf(none), [], [])).queue.next)).toEqual(['From work.md'])
+  expect(titles((await tools(none, filesOf(none), [], [])).queue.next)).toEqual([])
+})
+
+test("the building item's tag is read from its file, which may be in done/<lane>/ already", async () => {
+  const [path, text] = file('app', 'x', 'Built one', 'M · behaviour')
+  const done = { [path.replace('/queue/app/', '/queue/done/app/')]: text }
+  const io = fakeIo({ files: done })
+  expect((await queue(io, filesOf(io), 'Built one.', null)).next[0]).toMatchObject({ title: 'Built one', size: 'M', kind: 'behaviour', building: true })
 })

@@ -14,7 +14,7 @@ check that fails now ("check:<name>"). Its owner, the first of OWNERS that holds
 A finding marked or gone to you says where its debate stands instead (bin/settle/); a check judged flaky also says
 PR Watch's re-run (bin/checktell.py, on the check itself). The first item of a kind that asks something carries the
 card's moves ("acts"): "approval" (Open terminal), "stuck" (Open its window, and where to switch the session: the
-session's name on the card is the one place), "not mine" (Send … there), "waits" (Give #N to it, Start a new one),
+session's name on the card is the one place), "not mine" (Send … there), "waits" (Start a fix session, Give #N to it),
 with the ids they move. A teammate's comment told to the session that waits for its word ("c14701",
 bin/teamcomments/) has only the session's answer, "on it" or "not mine", and none of the moves. The page words each
 kind (dashboard/ui/owner/).

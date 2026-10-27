@@ -39,8 +39,8 @@ const mineGroups = (() => {
     return `<span class="momk ${i.mark}" tabindex="0" role="img" aria-label="${words}" title="${words}" data-tip="${words}"></span>`;
   };
 
-  // your call, and Start a new one (ui/owner/: nobody claimed it), have no other place on the card: open at first
-  const startsOpen = i => i.call || !!i.owner && i.owner.acts === "nobody";
+  // your call has no other place on the card: open at first
+  const startsOpen = i => i.call;
   function row(pr, i, bodies, v, right) {               // its line, then what it opens to; right (HTML) takes the place of the state
     const id = `${keyOf(pr)} ${i.id}`, open = opened.has(id) ? opened.get(id) : startsOpen(i), body = bodies[i.kind];
     const title = (i.who ? `<span class="mowho">${esc(i.who)}:</span> ` : "") + `<span class="motitle">${esc(i.who ? i.words : i.title)}</span>`;

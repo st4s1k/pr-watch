@@ -25,8 +25,7 @@ def lines(found: Mapping[str, Any]) -> list:
     given, plan = found["fields"], found.get("plan")
     if found["mode"] == "edit":
         return [f"Changing {found['key']}", "Its summary and description change; nothing else does."]
-    first = given["type"] + (f" in {given['project']}" if given["project"] else "") + (f", under {given['parent']}" if given["parent"] else "") \
-        + "".join(f" · {one['kind']} {one['key']}" for one in given["links"])
+    first = given["type"] + (f" in {given['project']}" if given["project"] else "") + (f", under {given['parent']}" if given["parent"] else "")
     copied = ", ".join(plan["copied"]) if plan and plan["copied"] else "nothing"
     second = f"Copied from {given['like']}: {copied}." if given["like"] else "Nothing is copied from another ticket."
     own = [f"{name} {draft.shown(found, name)}" for name in ("assignee", "sprint", "labels", "priority") if given[name]]
@@ -92,6 +91,15 @@ def table(host, acts, after=None):
         mine = chat_id(request, state_dir)
         return create.update(host, host.config(), acts, mine, seen(request)) if mine else NOT_THERE
 
+    def unlinked(request, state_dir):
+        """The link to ticket `key` comes off the draft (the preview's remove); Undo of the change is not offered here."""
+        mine = chat_id(request, state_dir)
+        if not mine:
+            return NOT_THERE
+        key = str(request.get("key") or "")
+        found, parts = draft.update(state_dir, mine, lambda one: draft.set_fields(one, [("unlink", key)]) if draft.KEY.fullmatch(key) else [])
+        return (200, {"ok": True, "version": found["version"]}) if parts else (404, {"ok": False, "message": "That link is not there."})
+
     def asks(request, state_dir):
         return 200, {"asks": [words(one) for one in needed.listed(state_dir)]}
 
@@ -114,5 +122,6 @@ def table(host, acts, after=None):
     def dismissed(request, state_dir):
         return (200, {"ok": True}) if needed.dismiss(state_dir, str(request.get("id") or "")) else NO_ASK
 
-    return {("GET", PATH + "/draft"): read, ("POST", PATH + "/create"): made, ("POST", PATH + "/update"): changed,
+    return {("GET", PATH + "/draft"): read, ("POST", PATH + "/create"): made, ("POST", PATH + "/update"): changed, ("POST", PATH + "/unlink"): unlinked,
+           
             ("GET", PATH + "/needed"): asks, ("POST", PATH + "/needed/open"): opened, ("POST", PATH + "/needed/dismiss"): dismissed}

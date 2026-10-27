@@ -7,6 +7,7 @@
     font-size: var(--size-body); color: var(--text); }
   .tkh { color: var(--title); font-weight: 650; font-family: var(--font-title); font-size: var(--size-heading); }
   .tkl1 { color: var(--title); font-weight: 650; }
+  .tklinks { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--title); font-size: var(--size-small); }
   .tkl2 { color: var(--muted); font-size: var(--size-small); }
   .tksum, .tkdiff { padding: 8px 10px; background: var(--well); border-radius: var(--radius-m); }
   .tksum { color: var(--title); font-weight: 600; }

@@ -94,3 +94,6 @@
 - [No assumed balances](no-assumed-balances.md) — never state a credit total or balance not read this turn; say unknown, point to its page
 - [Other agents by AGENTS.md](other-agents-agents-md.md) — Gemini/Antigravity builds by the root AGENTS.md; check its overnight work; update AGENTS.md when rules change
 - [Picture links](picture-links.md) — every picture or file shown also gets its full clickable path in the reply
+- [Parked in the queue only](parked-in-queue-only.md) — set-aside items live in dev/queue/parked/<lane>/, never as WORK.md lists (2026-10-27)
+- [Order, right hand](order-right-hand.md) — consistency, single responsibility, one source per fact; spot tangles unasked, three sharpest
+- [Challenge, not yes](challenge-not-yes.md) — push back on their assumptions and my own picks; simpler version first; lead with disagreement

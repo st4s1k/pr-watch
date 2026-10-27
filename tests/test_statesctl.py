@@ -44,7 +44,7 @@ class States(unittest.TestCase):
         tables = {one["name"]: one for one in said["tables"]}
         self.assertEqual(list(tables), TABLES)
         self.assertEqual(tables["pr"]["limits"], {"Conflicts with main": 3})
-        self.assertEqual(tables["pr"]["expects"], {"Merged": [["step", "finishing", 10], ["jira", "merge", 10]]})
+        self.assertEqual(tables["pr"]["expects"], {"Merged": [["step", "finishing", 10], ["jira", "merge|story|asked", 10]]})
         self.assertEqual(tables["step"]["limits"], {"finishing": 120})
         self.assertEqual(tables["pr"]["labels"]["Merged"], "Merged")
         self.assertEqual(tables["pass"]["limits"], {"waits": 5})
@@ -57,7 +57,7 @@ class States(unittest.TestCase):
         self.assertEqual([line.split(":")[0] for line in lines], TABLES)
         pr = next(line for line in lines if line.startswith("pr:"))
         self.assertIn("limits: Conflicts with main 3 min", pr)
-        self.assertIn("expects: Merged → step finishing 10 min, jira merge 10 min", pr)
+        self.assertIn("expects: Merged → step finishing 10 min, jira merge|story|asked 10 min", pr)
 
 
 if __name__ == "__main__":

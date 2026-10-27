@@ -88,12 +88,11 @@ more. Off a PNG, give the cards' boxes: `- 'box:x,y,w,h;x,y,w,h<>box:…'`. `--s
 
 ## Fits with the house rules
 
-The check runs first. Then the rules in `dev/memory/` still hold:
+The check runs first. Then the rules in `DECISIONS.md` and `dev/memory/` still hold:
 - calm-cards: each thing once, one click opens one thing;
 - card-structure: the state sentence first, blue › folds;
 - no-pills, design-tokens, look-direction (look A);
-- preview-before-visual-builds: a mockup before a build;
-- settle-before-queue: the table and the mockup go in the reply, the item is queued after a yes;
+- queuing (memory): a mockup before a build; the table and the mockup go in the reply, the item is queued after a yes;
 - tour-follows-features: a moved control moves its tour stop.
 
 When a law and a house rule disagree, the house rule wins and the table says so.

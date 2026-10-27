@@ -98,6 +98,8 @@ count text alike; Haiku 5.5 counts about 30 % more than Haiku 4.5 did.
 
 ## In pr-watch
 
+Numbers decide which model a job gets, not distrust: the 2026-09-29 "I don't trust sonnet ... prove it's worth the hallucination risk" ended with "keep opus" only because small items cost about 0.1 % of a week on Opus; the 2026-10-15 tree moved builds to Sonnet on the maintainer's word that "those lower models can be good with a good plan". The plan/build split is judged once, by cost in %, time and parks against the week before (no week-long watch: pet project); or not at all.
+
 The maintainer's own settings, not defaults for every install: a new install runs what that Mac's Claude Code runs.
 
 | Session | The tree says | Today |

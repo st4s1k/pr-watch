@@ -14,6 +14,9 @@ now and what is open.
 - `./check.sh` in `ticketboard/` runs every check and must end with ALL CHECKS PASSED. Then fast-forward main, bump
   `version` in `ticketboard/.claude-plugin/plugin.json`, and add the version's entry to DECISIONS.md.
 - Never reinstall `ticketboard@ticket-tools` from the marketplace: it takes the name, and the linked copy stops loading.
+- Ticket board work is queued in the tools lane (`dev/queue/tools/`): the tools runner builds items for
+  `plugins/ticketboard` with its own `check.sh` and version bump (the maintainer, 2026-10-13: "yes", once the board
+  installs from Setup's Extras). A small change you already understand may still be built by hand as below.
 - Commit each finished change on pr-watch's main: pull first, push right after. The runners push main too, so a
   commit left unpushed collides with theirs.
 - The tests press buttons by key, so they never prove a click lands. For hover and clicks, run the worktree's copy in

@@ -59,8 +59,8 @@ person? A "Next" mode? Density: a switch, or automatic folding? Keyboard navigat
 **Scope settled (the maintainer, 2026-10-03):** "no team lead view, it's a tool to help a dev review multiple PRs
 including his own". Out: load per person, other reviewers' queues, a lead's standup sweep, the new data they need.
 (Later the same night: "although I'm intrigued by your question about the team lead view and am willing to discuss
-its purpose further in another session": out of this item's scope, open for a later discussion: see the memory note
-open-questions.)
+its purpose further in another session": out of this item's scope, open for a later discussion: see DECISIONS,
+"PR Watch is one developer's tool".)
 
 ## Round 2 (scope: one developer's tool, their own PRs included)
 

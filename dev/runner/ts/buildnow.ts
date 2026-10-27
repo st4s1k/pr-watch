@@ -1,21 +1,22 @@
 // "Build now" (the maintainer, 2026-10-27, by hand): one queue item built next, once, past the usage gate, the lane's Pause
 // and the Bugs wait. `run-queue.sh build-now <lane> <item name or title start>` writes state/build-now-<lane>.json (the
-// item's file, who, when) and one queue.log line. The lane's loop (buildloop.ts) takes that item before its order; one build
+// item's file, who, when) and one queue.log line. The lane's loop (buildloop.ts; toolsloop.ts for tools) takes that item before its order; one build
 // per lane still, so a building lane takes it after that build. While it builds, the lane's Pause does not hold its
 // sessions (waitsworld.mjs reads `started`) and its ship is not held for Bugs (env BUILD_NOW in the ship's node). After the
 // build ends (shipped, parked or failed) the request is gone and the lane is as it was; so it is when the item leaves the
 // queue. A build cut off (usage limit, network) is the same build again: the request stays. Pure: the world comes in.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS, QUEUE, TESTFIX } from '../../devboard/hooks/reader/watchlanes.ts'
+import { BUGS, QUEUE, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 import { noDots, titleOf } from './queuedir.ts'
 
 export type NowRequest = { item: string; title: string; who: string; at: string; started?: boolean }
 
-// The lanes that have a build loop: the queue folder, the tmux session, the queue.log tag, who runs it
+// The lanes that have a build loop (queue, bugs, testfix and tools): the queue folder, the tmux session, the queue.log tag, who runs it
 export const NOW_LANES: Record<string, { folder: string; session: string; tag: string; runner: string }> = {
   queue: { folder: 'app', session: QUEUE, tag: '', runner: 'the runner' },
   bugs: { folder: 'bugs', session: BUGS, tag: '[bugs] ', runner: 'the bug runner' },
   testfix: { folder: 'tests', session: TESTFIX, tag: '[testfix] ', runner: 'the tests runner' },
+  tools: { folder: 'tools', session: TOOLS, tag: '[tools] ', runner: 'the tools runner' },
 }
 const ALIAS: Record<string, string> = { app: 'queue', features: 'queue', tests: 'testfix' }
 
@@ -49,7 +50,7 @@ export function buildNow(w: NowWorld, laneWord: string, start: string): number {
   const lane = ALIAS[laneWord] ?? laneWord
   const def = NOW_LANES[lane]
   if (!def) {
-    w.print(`no build loop ${laneWord}: queue, bugs or testfix`)
+    w.print(`no build loop ${laneWord}: ${Object.keys(NOW_LANES).join(', ')}`)
     return 2
   }
   if (!w.running(def.session)) {

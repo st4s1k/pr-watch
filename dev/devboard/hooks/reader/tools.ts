@@ -13,6 +13,7 @@ import type { Files } from './paths.ts'
 import { pauseFile } from './watchlanes.ts'
 import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
+import { requested, withNext } from './buildnow.ts'
 import { folderItems, type Found } from './queuefolder.ts'
 import { specsFound, withSpec } from './spec.ts'
 import { plain } from './text.ts'
@@ -168,6 +169,6 @@ async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
   const q = toolsQueue((await folderItems(io, f, 'tools')) ?? [], record, io.tools)
-  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record),
+  return { queue: { ...q, next: withNext(await specsFound(io, q.next), await requested(io, f, 'tools')) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record),
     ...(await toolsDone(io, f, str(record?.stage) === 'live' ? plain(str(record?.item)) : '')) }
 }

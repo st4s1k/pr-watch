@@ -19,7 +19,7 @@ export function toolsKit() {
     plan: 'THE PLAN',                                // what a plan file holds when read
     items: [],                                       // the first item at each look, its title or { title, text, name } (a
                                                      // title alone: its text too); none left: STOP comes
-    req: null,                                       // a build-now request ({ name, title, text }) until its build ends
+    req: null,                                       // the first VIP mark's item ({ name, title, text }) until its build ends
     unread: [],                                      // the file it cannot read at each look; none left: none
     news: [],                                        // the titles of the files added at each look; none left: none
     part: '',                                        // the new text a build left in its part file ('' none)
@@ -107,10 +107,9 @@ export function toolsKit() {
       return typeof item === 'object' ? { name: 'x.item', ...item }
         : { name: item ? 'x.item' : '', title: item ?? '', text: item ? `**${item}** *(S · bug)*` : '' }
     },
-    nowItem: () => w.req,
-    nowStart: () => step('now start'),
-    nowClear: () => {
-      step('now clear')
+    vipItem: () => w.req,
+    vipDone: (name) => {
+      step(`vip done ${name}`)
       w.req = null
     },
     unreadLine: () => w.unread.shift() ?? '',

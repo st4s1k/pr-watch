@@ -104,7 +104,7 @@ test('another Mac holds the lock on origin: no queue change and no build while i
 
 const ASKED = { name: 'b.item', title: 'Asked.', text: '**Asked.** *(S · bug)*' }
 
-test('a build-now request: its item built first under a closed gate, no gate pause said, the request started then cleared', async () => {
+test('VIP: its item built first under a closed gate, no gate pause said, then its mark dropped', async () => {
   const w = toolsKit()
   w.gates = [false]
   w.req = ASKED
@@ -115,26 +115,26 @@ test('a build-now request: its item built first under a closed gate, no gate pau
   assert.ok(asked >= 0 && asked < w.said.indexOf('start: First item.'))
   assert.ok(!w.said.slice(0, asked).some((line) => line.startsWith('paused by the usage gate')))
   const at = (s) => w.steps.findIndex((x) => x.startsWith(s))
-  assert.ok(at('now start') < at('session build') && at('session build') < at('now clear'))
+  assert.ok(at('session build') >= 0 && at('session build') < at('vip done b.item'))
   assert.equal(w.req, null)
 })
 
-test('a build-now build cut off by the usage limit keeps its request', async () => {
+test('VIP: a build cut off by the usage limit keeps its mark', async () => {
   const w = toolsKit()
   w.req = ASKED
   w.sessions = [{ limited: true, stop: true }]
   await toolsLoop(w)
-  assert.ok(w.steps.includes('now start'))
-  assert.ok(!w.steps.includes('now clear'))
+  assert.ok(!w.steps.some((s) => s.startsWith('vip done')))
+  assert.equal(w.req, ASKED)
 })
 
-test('its "pause here" does not hold a build-now item', async () => {
+test('VIP: its "pause here" holds it (a VIP skips only the automatic waits)', async () => {
   const w = toolsKit()
-  w.pauseHereAt = 'Asked.'
+  w.pauseHere = (item) => item === 'Asked.' && (w.stopping = true)   // as the real one it becomes a Pause; here STOP ends the run
   w.req = ASKED
-  w.sessions = [{ result: 'READY abc Asked.' }]
   await toolsLoop(w)
-  assert.ok(w.said.includes('start: Asked.'))
+  assert.ok(!w.said.includes('start: Asked.'))
+  assert.equal(w.req, ASKED)
 })
 
 test('no worktree: stopping, said', async () => {

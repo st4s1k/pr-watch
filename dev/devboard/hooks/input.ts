@@ -18,7 +18,7 @@ import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
 import { keepPicks } from './listsio.ts'
 import { isDone, isParked, isQueue, listOf, type ListKey, type QueueKey } from './lists.ts'
-import { askNow, buildNowHere } from './nowio.ts'
+import { markHere } from './vipio.ts'
 import { parkHere, unparkHere } from './parkio.ts'
 import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, pickDay, shown, statusText, view, wheelTo } from './state.ts'
 
@@ -158,7 +158,7 @@ async function dayPicked($: EngineInterface, ms: number) {
 }
 
 type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown; hoverAt?: unknown; parkAt?: unknown
-  unparkAt?: unknown; nowAt?: unknown; nowYes?: unknown; nowNo?: unknown; dayAt?: unknown; dayPick?: unknown }
+  unparkAt?: unknown; vipAt?: unknown; unvipAt?: unknown; dayAt?: unknown; dayPick?: unknown }
 
 async function hit($: EngineInterface, key: string, d: Posted) {
   if (key === 'week' && typeof d.dayAt === 'number') return dayHere($, d.dayAt)
@@ -166,9 +166,8 @@ async function hit($: EngineInterface, key: string, d: Posted) {
   const list = listOf(key)
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
   if (typeof d.parkAt === 'string' && list && isQueue(list)) return parkHere($, list, d.parkAt)
-  if (typeof d.nowAt === 'string' && list && isQueue(list)) return askNow($, list, d.nowAt)
-  if (typeof d.nowNo === 'string' && list && isQueue(list)) return askNow($, list, '')
-  if (typeof d.nowYes === 'string' && list && isQueue(list)) return buildNowHere($, list, d.nowYes)
+  if (typeof d.vipAt === 'string' && list && isQueue(list)) return markHere($, list, d.vipAt, true)
+  if (typeof d.unvipAt === 'string' && list && isQueue(list)) return markHere($, list, d.unvipAt, false)
   if (typeof d.unparkAt === 'string' && list && isParked(list)) return unparkHere($, list, d.unparkAt)
   if (typeof d.hoverAt === 'string' && list && (isParked(list) || isDone(list) || list === 'released')) return hoverHere($, list, d.hoverAt)
   if (typeof d.hoverAt === 'string' && list && isQueue(list)) {

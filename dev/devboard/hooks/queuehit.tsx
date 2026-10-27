@@ -11,18 +11,19 @@
 // pause"): a click there posts { pauseAt: '' }. With the pointer on an item's title it posts { hoverAt: <title> } (the
 // maintainer, 2026-10-19: "I want to see the full text on hover for an item in the queue"): the queue draws that row
 // with its whole title, one row here per line it takes, and the pointer anywhere on them keeps it. That row ends with
-// [ Park ] (the maintainer, 2026-10-24: "park on hover from queue"): a click on its last columns posts { parkAt: <title> }.
+// [ Park ] [ VIP ] (the maintainer, 2026-10-24: "park on hover from queue"): a click on the last columns posts { parkAt:
+// <title> }, on the last button { vipAt: <title> } ({ unvipAt: <title> } on a VIP row's [ un-VIP ]).
 // The item being built (`building`) opens the same, but has no pause here and no [ Park ]: it has started.
 // Draws nothing: the rows show through.
 import type { ClientPointerEvent, ClientSurface } from 'claude-code'
-import { BOTH_CLICK, CLICK, NO, NOW_CLICK, YES } from './parkwords.ts'
+import { bothClick, vipClick } from './parkwords.ts'
 
 // Each row shown, top down: an item (its number and title), the pause line, the pause here under the pointer (the
 // title it stands before), or another line (none of them); `more`: a line after an item's first, its title drawn whole; `building`: the item the runner builds now
 export type QueueRow = { item?: { n: number; title: string }; more?: true; pause?: true; preview?: string; building?: true
-  next?: true; ask?: { yes: number; no: number } }   // next: asked for with Build now; ask: the question is on the row, [ Yes ] and [ No ] from those columns
+  vip?: true }                                       // vip: marked VIP (its last button is [ un-VIP ])
 // paused: the title its pause here is before; hover: the item drawn whole; skip: its rows scrolled above the window (scrolled.ts)
-type Props = { rows: QueueRow[]; paused?: string; preview?: string; hover?: string; asking?: string; skip?: number }
+type Props = { rows: QueueRow[]; paused?: string; preview?: string; hover?: string; skip?: number }
 
 export const NUMBERS = 4                               // " 3  ": the numbers column
 
@@ -53,14 +54,9 @@ export default function QueueHit(props: Partial<Props> | null, surface: ClientSu
       if (e.button && e.button !== 'left') return
       const row = at(e.y)
       const cols = surface.columns || 0
-      if (row?.ask && row.item) {                                   // the question on the row: [ Yes ], [ No ], else nothing
-        if (e.x >= row.ask.yes && e.x < row.ask.yes + YES.length) return surface.post({ nowYes: row.item.title })
-        if (e.x >= row.ask.no && e.x < row.ask.no + NO.length) return surface.post({ nowNo: '' })
-        return
-      }
       const here = row?.item && !row.more && !row.building && row.item.title === props?.hover
-      if (here && !row!.next && e.x >= cols - NOW_CLICK) return surface.post({ nowAt: row!.item!.title })
-      if (here && e.x >= cols - (row!.next ? CLICK : BOTH_CLICK)) return surface.post({ parkAt: row!.item!.title })
+      if (here && e.x >= cols - vipClick(!!row!.vip)) return surface.post(row!.vip ? { unvipAt: row!.item!.title } : { vipAt: row!.item!.title })
+      if (here && e.x >= cols - bothClick(!!row!.vip)) return surface.post({ parkAt: row!.item!.title })
       const title = wanted(e.x, e.y)
       if (title) return surface.post({ pauseAt: title === props?.paused ? '' : title })
       return surface.post({ down: true, y: e.y })

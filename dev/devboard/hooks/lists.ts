@@ -110,14 +110,14 @@ export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
 // off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
 // runners, there should be more faded in one runner")
 export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts =>
-  underNext(withPauses(withHeld(onSubscription(cuts(turnLists(d), d?.usage), d), d), d, previews), d)
+  underVips(withPauses(withHeld(onSubscription(cuts(turnLists(d), d?.usage), d), d), d, previews), d)
 
-// The item asked for with Build now (reader/buildnow.ts) builds past the gate, the window and the week: the lines that stood
-// before it stand after it (the maintainer, 2026-10-27: "above the builds pause here line")
-function underNext(all: Cuts, d: BoardData | null): Cuts {
+// VIP items (reader/vip.ts) build past the gate, the window and the week: the lines that stood over or among them stand just
+// under the last one (the maintainer, 2026-10-27: "above the builds pause here line")
+function underVips(all: Cuts, d: BoardData | null): Cuts {
   for (const key of QUEUES) {
-    const at = LISTS[key].items(d).findIndex((i) => i.next)
-    if (at >= 0 && all[key]) all[key] = all[key].map((c) => (c.at === at && !c.pause && !c.preview ? { ...c, at: at + 1 } : c))
+    const last = LISTS[key].items(d).findLastIndex((i) => i.vip)
+    if (last >= 0 && all[key]) all[key] = all[key].map((c) => (c.at <= last && !c.pause && !c.preview ? { ...c, at: last + 1 } : c)).sort((a, b) => a.at - b.at)   // the list draws them in order
   }
   return all
 }

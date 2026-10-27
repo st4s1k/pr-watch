@@ -1,0 +1,6 @@
+### A stuck watcher restarts by itself and says where it was stuck
+
+- **Added** When no check finishes for 10 minutes while the Mac is awake and PR Watch is not paused, the watcher saves
+  where it is stuck to `watcher-stuck-<time>.txt` in the state folder, then restarts. Actions.log gets one line and you
+  get one notice: "Watcher restarted: no check finished for 10 min; stuck in <place>".
+- **Changed** A slow check that finishes within 10 minutes is left alone.

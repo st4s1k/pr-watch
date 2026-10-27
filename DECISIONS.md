@@ -182,6 +182,11 @@ shipped is in `CHANGELOG.md`.
   record.** It names the repos that met it and closes once the host answers.
   Why: the chip said "GitHub down" all night while the VPN was off, and the log held one record per repo for one
   cause.
+- **A check that runs 10 minutes awake, unpaused, is saved and restarted by the watcher itself.** It writes where it is
+  stuck (every thread's stack, the commands it started) to `watcher-stuck-<time>.txt` in the state folder, one
+  actions.log line and one notice ("Watcher restarted: no check finished for 10 min; stuck in <place>"), ends the
+  commands and the process; the next start of the tick checks again. A slow check that ends inside 10 minutes is left
+  alone. The maintainer, 2026-10-27: "queue both, and the watcher hang" (bin/stuckwatch/).
 - **A check gives up on a host at its first network failure; the chip says "Stopped" only when the watcher is not
   loaded or no check started 5 min after one was due.** The first call of a check to each host waits 10 s at most;
   after a call that cannot reach it, the check's other calls to it fail at once with that error; the next check tries

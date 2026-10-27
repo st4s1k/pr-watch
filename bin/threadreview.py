@@ -19,6 +19,7 @@ import devtell  # noqa: E402
 import firstprompt  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
+import newerreview  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
@@ -109,13 +110,13 @@ def busy(config, repo_name, number):
 
 def window(config, repo_name, number):
     """(tmux name, its record) of a window where a session of the PR's review runs and takes a message: its pass's,
-    finished and open for questions, else a reopened one; None when there is none."""
+    finished and open for questions, else a reopened one that no newer review replaced; None when there is none."""
     own, reopened = background.session_name(repo_name, number), reviews.reopened_name(repo_name, number)
     candidates = ((own, review_pass(config, repo_name, number)),
                   (reopened, background.load(background.home(config, "reopened.json"), {}).get(reopened)))
     for name, record in candidates:
         if isinstance(record, dict) and not record.get("pending") and (name != own or record.get("passEndedAt")) \
-                and tmux.alive(name):
+                and tmux.alive(name) and not (name != own and newerreview.replaced(config, record)):
             return name, record
     return None
 

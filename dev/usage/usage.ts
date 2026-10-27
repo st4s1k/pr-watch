@@ -41,9 +41,10 @@ import type { Walk } from './budget.ts'
 import { parts, type Row, share } from './builds.ts'
 import { DAY, fixed, HOUR, isOSError, isoformat, isValueError, key, KeyError, localMidnight, pyFloat, pyMax, round, seconds,
   strftime } from './py.ts'
-import { jsonOf, loadAll, moment, need, parseOr, sessionRows, sum, type UsageWorld, WEEK, who } from './logs.ts'
+import { jsonOf, loadAll, moment, need, parseOr, sessionRows, sum, type UsageWorld, WEEK } from './logs.ts'
 import { fromAnchor, lineStart, live, liveWeek, saidTenths, weekNow, weekRead, windows } from './reading.ts'
 import { AUTOS, course, FREE_HOURS, gate, gateArgs, gatePoints, hold, runnerIds, watch } from './watch.ts'
+import { sessionLines } from './sessions.ts'
 import { looked, needsWords, side, waitBudget, waitKept, when } from './words.ts'
 
 export { live, when }
@@ -209,15 +210,8 @@ export async function report(w: UsageWorld, now: number) {
   }
   const byDate = [...days].sort((a, b) => (a[0].slice(-2) < b[0].slice(-2) ? -1 : a[0].slice(-2) > b[0].slice(-2) ? 1 : 0))
   w.out('per day: ' + byDate.map(([d, u]) => `${d} ${fixed(u / 1e6, 1)} M`).join(' · '))
-  const users = new Map<string, number>()
-  for (const r of rows) {
-    const name = who(r.path, w.root, w.home)
-    users.set(name, (users.get(name) ?? 0) + r.units)
-  }
   w.out('biggest this week:')
-  for (const [name, u] of [...users].sort((a, b) => (-a[1] < -b[1] ? -1 : -a[1] > -b[1] ? 1 : 0)).slice(0, 8)) {
-    w.out(`  ${fixed(u / 1e6, 1).padStart(6)} M  ${name}`)
-  }
+  for (const line of sessionLines(w, rows, 8)) w.out(line)
   if (seen) w.out(buildsSaid(w, rows, seen[0], seen[1], now))
 }
 

@@ -4762,3 +4762,8 @@ shipped is in `CHANGELOG.md`.
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press
   on the global pause again, the one unpaused runner will pause, the rest will stay paused".
+- **Items live only in the queue folders; WORK.md keeps only "Resume here" and "Rules for building" (2026-10-27).**
+  Queued, parked and done items are files under `dev/queue/` (the `queue` branch); WORK.md and dev/work.md list
+  none of them, and the runners write neither. Why: the maintainer, "I don't want parked items in work.md, I want them
+  in queues parked", then "should it track items if we have queues as folders with items?" and "Rules only"; 21 stale
+  "Waiting" lines had pointed at files gone since the folder move.

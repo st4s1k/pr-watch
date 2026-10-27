@@ -122,6 +122,10 @@ test("the builds' budget from gate.json, their use from usage's words, their cou
   const other = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"mode": "share"}',
     [TOOLS + '/usage/usage-workday.json']: '{"date": "2026-10-06", "day": 7.6}' } })
   expect((await usage(other, filesOf(other)))?.gate_auto_day).toBe(7.6)               // not in auto: the last one it learned, for the menu
+  const ends = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"mode": "share"}',
+    [TOOLS + '/usage/usage-workday.json']: '{"date": "2026-10-06", "day": 7.6, "end": 18.5}' } })
+  expect((await usage(ends, filesOf(ends)))?.gate_day_end).toBe(18.5)                // your usual end of day, hours
+  expect((await usage(other, filesOf(other)))?.gate_day_end).toBeUndefined()         // none learned: 18:00 where it is read
   const none = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify({ ...series, builds: 'x' }) : usagePy()(argv)) })
   expect((await usage(none, filesOf(none), true))?.series?.builds).toBeUndefined()   // a series from before: no builds
 })

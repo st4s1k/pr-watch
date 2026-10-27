@@ -238,11 +238,16 @@ export const gateSettled = () => gate.want != null && gate.written === gate.seq 
 // a couple of seconds to update the chart when changing budget value")
 export const pressing = () => gate.settling
 
+// Your usual end of day, hours: the learned one, else 18:00
+export const dayEndOf = (u: Pick<Usage, 'gate_day_end'>) => u.gate_day_end ?? DEFAULTS.dayEnd
+
 // The share kept for your own work under the gate's choice, % of the week; null in the others. Work days count from the
-// read to the pace line's end (none with no pace line read); auto (daily)'s work day is the learned one
-export function keptNow(g: GateValue, u: Pick<Usage, 'pace_line' | 'gate_auto_day'>) {
+// read to the pace line's end (none with no pace line read), today until your usual end of day; auto (daily)'s work day
+// is the learned one
+export function keptNow(g: GateValue, u: Pick<Usage, 'pace_line' | 'gate_auto_day' | 'gate_day_end'>) {
   const l = line(u)
-  return keptOf(g.mode, g.keep, g.mode === 'auto-daily' ? u.gate_auto_day ?? DEFAULTS.keepDay : g.keepDay, l ? new Date(l.now) : null, l ? new Date(l.to) : null)
+  return keptOf(g.mode, g.keep, g.mode === 'auto-daily' ? u.gate_auto_day ?? DEFAULTS.keepDay : g.keepDay, l ? new Date(l.now) : null,
+    l ? new Date(l.to) : null, dayEndOf(u))
 }
 
 // The board's data with the box's gate in it

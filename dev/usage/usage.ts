@@ -43,7 +43,7 @@ import { DAY, fixed, HOUR, isOSError, isoformat, isValueError, key, KeyError, lo
   strftime } from './py.ts'
 import { jsonOf, loadAll, moment, need, parseOr, sessionRows, sum, type UsageWorld, WEEK } from './logs.ts'
 import { fromAnchor, lineStart, live, liveWeek, saidTenths, weekNow, weekRead, windows } from './reading.ts'
-import { AUTOS, course, FREE_HOURS, gate, gateArgs, gatePoints, hold, runnerIds, watch } from './watch.ts'
+import { AUTOS, course, FREE_HOURS, gate, gateArgs, gatePoints, hold, runnerIds, watch, workDay } from './watch.ts'
 import { sessionLines } from './sessions.ts'
 import { looked, needsWords, side, waitBudget, waitKept, when } from './words.ts'
 
@@ -103,7 +103,7 @@ export async function gateRun(w: UsageWorld, args: string[], now: number): Promi
   if (mode === 'workdays' || mode === 'share') {     // the maintainer's own share (2026-10-15: "I want at least 20% left
     const [, week] = await weekRead(w, now)          // for my work"), no override and no last-12-h exemption
     hold(w, null, null)
-    return week ? waits(waitKept(week, budgets.kept(rule, now, week[1]), cost, running)) : 0
+    return week ? waits(waitKept(week, budgets.kept(rule, now, week[1], null, mode === 'workdays' ? workDay(w, now).end : undefined), cost, running)) : 0
   }
   if (AUTOS.includes(mode)) {                        // its own line and share (2026-10-15: "yes"): no override and no
     const [rows, week] = await weekRead(w, now)      // last-12-h exemption

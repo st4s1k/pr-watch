@@ -53,8 +53,8 @@ export const text = (reset: number, start: number, pieces: Piece[]) => JSON.stri
   start: isoformat(start), pieces: pieces.map((p) => ({ ...p.raw, at: isoformat(p.at, p.zone ?? 'local') })) })
 
 // The piece for the day that starts at `at`: from the builds' own use, the slope budget.ts autoLine gives
-export function dayPiece(at: number, walk: Walk, weekWalk: Walk, reset: number, day: number): Piece {
-  const line = autoLine(day, walk, weekWalk, at, reset)
+export function dayPiece(at: number, walk: Walk, weekWalk: Walk, reset: number, day: number, end?: number): Piece {
+  const line = autoLine(day, walk, weekWalk, at, reset, end)
   return piece(at, null, line.y0, line.perSec, day)
 }
 
@@ -67,17 +67,17 @@ const nextDay = (at: number, reset: number) => dayStart(dayStart(at, reset) + 36
 // `saved` (load()) with what is new at `now`: a piece at each day's start missed since its last piece, then, when the
 // learned work day `day` is not the last piece's, a piece at `now` from the line's value there, its slope what the week
 // has left less the share kept over the time to the reset. `walk`: the builds' own course, `weekWalk`: the week's
-export function update(saved: Piece[], walk: Walk, weekWalk: Walk, now: number, reset: number, day: number): Piece[] {
+export function update(saved: Piece[], walk: Walk, weekWalk: Walk, now: number, reset: number, day: number, end?: number): Piece[] {
   const pieces = [...saved]
-  if (!pieces.length) pieces.push(dayPiece(dayStart(now, reset), walk, weekWalk, reset, day))
+  if (!pieces.length) pieces.push(dayPiece(dayStart(now, reset), walk, weekWalk, reset, day, end))
   for (;;) {
     const next = nextDay(pieces[pieces.length - 1]!.at, reset)
     if (next > now) break
-    pieces.push(dayPiece(next, walk, weekWalk, reset, day))
+    pieces.push(dayPiece(next, walk, weekWalk, reset, day, end))
   }
   const last = pieces[pieces.length - 1]!
   if (Math.abs(last.day - day) > 1e-9 && last.at < now) {
-    const room = pyMax(0.0, 100 - ownAt(weekWalk, now) - kept({ mode: 'auto-daily' }, now, reset, day))
+    const room = pyMax(0.0, 100 - ownAt(weekWalk, now) - kept({ mode: 'auto-daily' }, now, reset, day, end))
     const left = seconds(reset - now)
     pieces.push(piece(now, 0, valueAt(last, now), left > 0 ? room / left : 0.0, day))
   }

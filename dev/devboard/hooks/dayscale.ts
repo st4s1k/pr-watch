@@ -18,5 +18,5 @@ export function dayScaled(day: Day): Day {
     used: day.builds.used.map(down(day.builds.base)), dot: down(day.builds.base)(day.builds.dot) }
   return { ...day, low: 0, high, used, zig, cross, ring, back: day.back && lower(day.back), builds,
     calendar: [lower(day.calendar[0]), lower(day.calendar[1])], line: day.line && day.line.map(lower), resume: day.resume && day.resume.map(lower),
-    keep: day.keep != null ? day.keep - day.base : null }
+    keep: day.keep && day.keep.map((step) => ({ ...step, y: step.y - day.base })) }
 }

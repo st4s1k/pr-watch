@@ -27,6 +27,7 @@ export type Usage = {
   gate_rate_from?: number                          // the rate's day: the builds' own use at its start, % of the week (usage.ts)
   gate_allowed?: number                            // the rate's line now, % of the week from that start (usage.ts)
   gate_auto_day?: number                           // auto (daily): your learned work day, % of the week (usage.ts, workday.ts)
+  gate_day_end?: number                            // your usual end of day, hours (workday.ts)
   gate_auto_rate?: number                          // auto (daily): the builds' rate now, % a day: what is left over the time to the reset
   gate_start?: number                              // the curves' numbers (gate.json, curve.ts): the builds' start, % a day (5)
   gate_under?: number                              // the builds' line under the calendar, % (5)

@@ -1652,3 +1652,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   found there. A scan's new reliability and security issues become one item per lane ("SonarQube: N new findings on
   vX"), grouped by file, a line each with rule, line and message, instead of one item per issue. Keys are still kept
   once in sonar-seen.json; no new finding, no item. Live at the runners' restart. Sonar: skipped, SonarQube not running
+- **A day on the week chart lights up on hover, and a click opens the Day view on that day, with its hours split by who;
+  ‹ › walk the days.** *(M · feature)* d372834: On the Usage card's week chart (Ghostty), the pointer on a day lights
+  its column and shows a box with that day's numbers (use against the share the week allows, builds, your sessions, PR
+  Watch); a click opens the Day view on it. The Day view now counts any day's own use from 0 at its first hour (today
+  too), as three bands (builds, PR Watch, your sessions), with an hour strip, a legend and the day's table; ‹ › walk the
+  days and "back to the week" returns. Day from the dropdown still opens today; the open day is kept across reloads.
+  Live at the board's reload (version 1.78.0). Sonar: clean

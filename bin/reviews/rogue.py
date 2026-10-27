@@ -149,7 +149,7 @@ def overdue(top: Top, config: Dict[str, Any], record: Dict[str, Any], now: datet
 def rogues(top: Top, config: Dict[str, Any], found: Found, now: datetime) -> List[Row]:
     """[{"tmux" or "pid", "why", "since", "repo", "pr", "session"}] of `found` (scan())."""
     shown: List[Row] = []
-    dev = found.get("dev") or []                       # the sessions Auto-fix and My tickets started, restarts included
+    dev = found.get("dev") or []                       # the sessions Auto-fix, My tickets and chats started, restarts included
     held = set(found["sessions"]) | {name for name in found["reopened"] if not name.endswith(".next")} \
         | {record.get("tmux") for record in dev}
     making = {name[:-len(".next")] for name in found["reopened"] if name.endswith(".next")}   # reopen() makes it now

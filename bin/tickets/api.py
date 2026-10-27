@@ -17,8 +17,8 @@ extra() writes them for a start and gives the sentence its first prompt adds (ex
 picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
 not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
 kept start, starts.py, its subtasks from Jira, and which of them are not yours).
-shadow.py logs the state moves (states.py); door.py has the table decide the session's step words and asks, and
-checks the version a click carries."""
+shadow.py logs the state moves (states.py); door.py has the table decide the session's step words, asks and clicks
+(Start, Resume, Stop, Build it), and checks the version a click carries."""
 from __future__ import annotations
 
 import sys
@@ -108,9 +108,9 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
     """The handler of a press, Start, Build it, Send, a choice, Stop or Start in my session (PRESSES): the request's
-    {"key"} ("text" for Send; "id", "question", "choice" for a choice); its answer {"ok", "message" when not,
-    "answer": the tab's answer after it}. A click of CLICKS that carries a "version" other than the ticket's now
-    is refused with door.STALE (409), the answer drawn again."""
+    {"key"} ("text" for Send; "id", "question", "choice" for a choice); its answer {"ok", "message" when not, "answer":
+    the tab's answer after it}. A press of CLICKS (the answer) with a "version" other than the ticket's now is refused
+    with door.STALE (409), the answer drawn again; Start, Build it and Stop check it in their own move."""
     def handle(request: dict, state_dir: str) -> tuple:
         asked = request or {}
         if which in CLICKS and door.stale(state_dir, str(asked.get("key") or ""), asked.get("version"), which):
@@ -120,15 +120,18 @@ def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Call
     return handle
 
 
-CLICKS = (START, BUILD, ANSWER, STOP)                  # the presses that carry the page's version (Resume is START)
+CLICKS = (ANSWER,)                                     # the press that is a message: checked for the page's version only
 PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (status, {"ok", "message" when not})
-    START: lambda host, state_dir, on, acts, key, asked: _start(host, state_dir, on, acts, key, asked.get("full")),
+    START: lambda host, state_dir, on, acts, key, asked: storystart.start(   # "full": the dialog's choice (automode.py)
+        host, state_dir, on, acts, key, full=asked["full"] if isinstance(asked.get("full"), bool) else None,
+        version=asked.get("version")),
     AUTO: lambda host, state_dir, on, acts, key, asked: autoswitch.flip(host, state_dir, acts, key,
                                                                        asked.get("on") is True),
-    BUILD: lambda host, state_dir, on, acts, key, asked: start.build(host, state_dir, acts, key),
+    BUILD: lambda host, state_dir, on, acts, key, asked: start.build(host, state_dir, acts, key,
+                                                                     version=asked.get("version"), clicked=True),
     ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
                                                                         str(asked.get("text") or "")),
-    STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key),
+    STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key, asked.get("version")),
     QUESTION: lambda host, state_dir, on, acts, key, asked: questions.answer(
         host, state_dir, acts, key, str(asked.get("id") or ""), str(asked.get("text") or ""), str(asked.get("link") or "")),
     DECISION: lambda host, state_dir, on, acts, key, asked: decisions.press(
@@ -138,11 +141,6 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
     jiramoves.MOVE: lambda host, state_dir, on, acts, key, asked: move.answer(
         host, state_dir, key, str(asked.get("point") or ""), asked.get("yes") is True),
 }
-
-
-def _start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, full: object) -> tuple:
-    """Start with the dialog's choice ("full": true or false; none: the record's own, else the switch, automode.py)."""
-    return storystart.start(host, state_dir, on, acts, key, full=full if isinstance(full, bool) else None)
 
 
 def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:

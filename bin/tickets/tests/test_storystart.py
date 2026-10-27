@@ -45,6 +45,12 @@ class StartAStory(Setup):
         self.assertEqual(self.go(kit, "ABC-1", full=True), (200, {"ok": True}))
         self.assertTrue(starts.kept(self.state)["ABC-1"]["full"], "the story's record keeps Fully automatic")
 
+    def test_a_story_start_with_an_old_version_starts_no_subtask(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        status, said = storystart.start(kit, self.state, lambda config: {}, self.acts, "ABC-1", version="9.9")
+        self.assertEqual((status, said["message"]), (409, "This ticket changed: reload"))
+        self.assertEqual((self.acts.launched, starts.kept(self.state)), ([], {}))
+
     def test_its_session_starts_on_the_first_subtask_by_blockers_then_rank_and_the_others_wait(self):
         kit = self.kit([story(), sub("ABC-11", blockedBy=["ABC-12"]), sub("ABC-12"), sub("ABC-13")], repos=REPOS[:1])
         self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))

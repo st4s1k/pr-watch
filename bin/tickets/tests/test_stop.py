@@ -70,7 +70,8 @@ class Stop(Setup):
         self.assertEqual(stop.stop(kit, self.state, self.acts, "ABC-8"), (409, {
             "ok": False, "message": "PR Watch's session is not on ABC-8"}))
         self.started(kit, state="ended", error="exit 1")
-        self.assertEqual(stop.stop(kit, self.state, self.acts, "ABC-8")[0], 409, "ended already")
+        self.assertEqual(stop.stop(kit, self.state, self.acts, "ABC-8"), (409, {
+            "ok": False, "message": "ABC-8's session has ended: there is nothing to stop"}))
         self.assertEqual((self.acts.closed, kit.lines), ([], []))
 
     def test_the_route_answers_with_the_tab_drawn_again(self):
@@ -90,11 +91,14 @@ class Stop(Setup):
         api.step(self.state, "ABC-8", "pr", kit.clock())         # the ticket moved since the page showed it
         self.assertNotEqual(shown(), old)
         press = api.routes(kit, lambda config: {}, self.acts)["POST", api.STOP]
+        before = len(self.log())
         status, got = press({"key": "ABC-8", "version": old}, self.state)
         self.assertEqual((status, got["ok"], got["message"]), (409, False, door.STALE))
         self.assertIn("groups", got["answer"], "the page draws it again")
         self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "started")
-        self.assertTrue(any("refused click stop on ABC-8" in line for line in self.log()), self.log())
+        added = self.log()[before:]
+        self.assertEqual(len(added), 1, added)
+        self.assertIn("refused click Stop on ABC-8", added[0])
         self.assertEqual(press({"key": "ABC-8", "version": shown()}, self.state)[0], 200)
         self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "ended")
 

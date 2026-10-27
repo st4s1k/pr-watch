@@ -72,7 +72,7 @@ class Start(Setup):
         kit = self.kit([row("ABC-11", parent="ABC-1", subtask=True), row("ABC-12", parent="ABC-1", subtask=True)])
         self.assertEqual(self.start(kit, "ABC-11")[0], 200)
         self.assertEqual(list(starts.kept(self.state)), ["ABC-1"], "kept under its story")
-        self.assertEqual(self.start(kit, "ABC-11"), (409, {"ok": False, "message": "PR Watch's session is on ABC-1 already"}))
+        self.assertEqual(self.start(kit, "ABC-11"), (409, {"ok": False, "message": "ABC-11's session runs: Stop it first"}))
         self.assertEqual(self.start(kit, "ABC-12"), (200, {"ok": True}))
         kept = starts.kept(self.state)["ABC-1"]
         self.assertEqual((kept["key"], kept["waiting"]), ("ABC-11", ["ABC-12"]), "it waits in the story's record")

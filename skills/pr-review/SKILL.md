@@ -612,7 +612,8 @@ a cache with `libfile`, never a raw `find` or `grep` there: it is refused. Then,
 "$PRW/bin/prw" libfile <jar|folder> META-INF/        # the entries under a folder
 "$PRW/bin/prw" libfile <jar|folder> <entry>          # one entry's text
 "$PRW/bin/prw" libfile <file>                        # a file's text
-"$PRW/bin/prw" libfile <cache|folder> --find <name>   # packages or files whose name holds <name>
+"$PRW/bin/prw" libfile --find <name>                  # folders, files and jar entries whose name holds <name>, in every known cache
+"$PRW/bin/prw" libfile <cache|folder> --find <name>   # the same under one cache or folder
 "$PRW/bin/prw" libfile <cache|folder> --grep <text> [--include <glob>]   # files whose text holds <text>
 ```
 

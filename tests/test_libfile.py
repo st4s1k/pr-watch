@@ -199,9 +199,42 @@ class Searches(Base):
         self.assertEqual(done.stdout.splitlines(), [IMPORTS])
         done = self.run_it(jar, "--grep", "EventsAutoConfiguration", "--include", "*.imports")
         self.assertEqual(done.stdout.splitlines(), [IMPORTS])
-        self.assertEqual(self.run_it(repo, "--find", "acme").stdout.splitlines(), ["com/acme"])
+        found = self.run_it(repo, "--find", "acme").stdout.splitlines()
+        self.assertEqual(found, ["com/acme/events", f"{LIBRARY}!{CLASS}"])
         done = self.run_it(repo, "--grep", "EventsAutoConfiguration")
         self.assertEqual(done.stdout.splitlines(), [f"{LIBRARY}!{IMPORTS}"])
+
+    def test_find_looks_in_the_names_of_deep_folders_and_inside_every_jar_of_a_cache(self):
+        """Error d48383cbe6ba: `--find RiskTierCreated.json` in ~/.m2/repository found nothing."""
+        repo = os.path.join(self.home, ".m2", "repository")
+        jar = os.path.join(repo, "acme", "api", "event-schemas-models", "0.1.60", "event-schemas-models-0.1.60.jar")
+        make_jar(jar, {"schemas/x/Foo.json": b"{}", "other.txt": b"x"})
+        shown = "acme/api/event-schemas-models/0.1.60/event-schemas-models-0.1.60.jar"
+        done = self.run_it(repo, "--find", "Foo.json")
+        self.assertEqual((done.returncode, done.stdout.splitlines()), (0, [f"{shown}!schemas/x/Foo.json"]))
+        done = self.run_it(repo, "--find", "event-schemas-models")
+        self.assertEqual(done.stdout.splitlines(), ["acme/api/event-schemas-models/0.1.60",
+                                                    f"{shown}"])
+
+    def test_find_with_no_path_uses_the_default_caches_and_a_folder_of_a_cache_is_accepted(self):
+        repo = os.path.join(self.home, ".m2", "repository")
+        folder = os.path.join(repo, "acme", "models", "0.1.60")
+        make_jar(os.path.join(folder, "models-0.1.60.jar"), {"schemas/x/Foo.json": b"{}"})
+        done = self.run_it("--find", "Foo.json")
+        self.assertEqual((done.returncode, done.stdout.splitlines()),
+                         (0, [f"{repo}/acme/models/0.1.60/models-0.1.60.jar!schemas/x/Foo.json"]))
+        done = self.run_it(folder, "--find", "Foo.json")
+        self.assertEqual(done.stdout.splitlines(), ["models-0.1.60.jar!schemas/x/Foo.json"])
+        done = self.run_it(folder)
+        self.assertEqual((done.returncode, done.stdout.splitlines()), (0, ["models-0.1.60.jar"]))
+        self.assertEqual(self.run_it("--find", "nothing-like-it").returncode, 1)
+
+    def test_help_shows_find(self):
+        for flag in ("--help", "-h"):
+            with self.subTest(flag=flag):
+                done = self.run_it(flag)
+                self.assertEqual(done.returncode, 0)
+                self.assertIn("--find <name>", done.stdout)
 
     def test_the_lines_shown_are_capped(self):
         pkg = os.path.join(self.home, ".nuget", "packages")

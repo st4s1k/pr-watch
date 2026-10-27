@@ -8,7 +8,8 @@
 //!     libfile <jar|folder> <folder>/   what is under that folder
 //!     libfile <jar|folder> <entry>     that entry's text
 //!
-//!     libfile <cache|folder|jar> --find <name>    the folders (jar: entries) whose name holds <name>, any case
+//!     libfile <cache|folder|jar> --find <name>    the folders, files and jar entries whose name holds <name>
+//!     libfile --find <name>      the same in every known cache (Maven's first)
 //!     libfile <cache|folder|jar> --grep <text> [--include <glob>]   the files (jar: entries) that hold <text>
 //!
 //! Exit 1: no such entry or folder, or the entry is not text; 2: no such path, a path not in a cache, or an
@@ -30,6 +31,9 @@ pub struct Failure {
     pub code: u8,
     pub message: String,
 }
+
+pub const USAGE: &str = "usage: prw libfile <path> [<entry>] | libfile [<cache|folder|jar>] --find <name> | \
+libfile <cache|folder|jar> --grep <text> [--include <glob>]";
 
 pub type Reply = Result<String, Failure>;
 
@@ -63,6 +67,12 @@ pub fn run(args: &[String]) -> ExitCode {
 
 fn read(args: &[String]) -> Reply {
     let (shown, entry) = match args {
+        [flag] if flag == "--help" || flag == "-h" => return Ok(format!("{USAGE}\n")),
+        [flag, ..] if flag == "--find" => {
+            let query = search::parse(args)?;
+            let (_, caches) = here()?;
+            return search::run_default(&caches, &query);
+        }
         [path] => (path, ""),
         [path, flag, ..] if flag.starts_with("--") => {
             let query = search::parse(&args[1..])?;
@@ -71,7 +81,7 @@ fn read(args: &[String]) -> Reply {
             return search::run(&caches, &real, path, &query);
         }
         [path, entry] => (path, entry.as_str()),
-        _ => return Err(fail(2, "usage: prw libfile <path> [<entry>]".into())),
+        _ => return Err(fail(2, USAGE.into())),
     };
     let (home, caches) = here()?;
     let real = resolve(shown, &home)?;

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed `prw libfile --find` finding nothing inside a package cache
+
+- **Fixed** A review can now run `prw libfile --find RiskTierCreated.json` and get the jar and the entry that hold it. `--find` searched only two folder levels and never looked inside jars.
+- **Changed** `--find <name>` with no path searches every known cache, Maven's first. It lists matching folders, files and jar entries as `<jar>!<entry>`.
+- **Fixed** A folder inside `~/.m2/repository`, such as a package version, is no longer refused as "not in a package cache".
+- **Changed** `prw libfile --help` and the usage line show `--find` and `--grep`. The review prompts and skills say the same.
+
 ## v1.261.30 · 2026-10-27
 
 ### Start, Resume, Stop and Build it are decided by the table

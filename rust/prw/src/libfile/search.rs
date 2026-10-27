@@ -1,5 +1,6 @@
-//! `prw libfile <cache, folder or jar> --find <name>` and `--grep <text> [--include <glob>]`: which package or file in
-//! a cache holds a name or a text. The read forms need the exact path; these find it. Same caches, same checks.
+//! `prw libfile [<cache, folder or jar>] --find <name>` and `<path> --grep <text> [--include <glob>]`: which package,
+//! file or jar entry in a cache holds a name or a text. The read forms need the exact path; these find it. Same
+//! caches, same checks. `--find` with no path looks in every known cache.
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Read;
@@ -8,7 +9,7 @@ use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
 use super::caches::Caches;
-use super::{fail, lines, Failure, Reply};
+use super::{fail, lines, Failure, Reply, USAGE};
 
 /// At most this many files (entries of a jar count) are read in one `--grep`, and this many names are shown.
 const MAX_READ: usize = 3000;
@@ -23,7 +24,7 @@ pub enum Query {
 
 /// The query in `flags` (what follows the path), or a usage failure.
 pub fn parse(flags: &[String]) -> Result<Query, Failure> {
-    let usage = || fail(2, "usage: prw libfile <path> --find <name> | --grep <text> [--include <glob>]".into());
+    let usage = || fail(2, USAGE.into());
     if flags.get(1).is_some_and(|word| word.is_empty()) {
         return Err(usage());
     }
@@ -35,6 +36,26 @@ pub fn parse(flags: &[String]) -> Result<Query, Failure> {
         }
         _ => Err(usage()),
     }
+}
+
+/// `--find` with no path: each known cache that is there, Maven's first, its hits as absolute paths.
+pub fn run_default(caches: &Caches, query: &Query) -> Reply {
+    let Query::Find(name) = query else { return Err(fail(2, USAGE.into())) };
+    let mut out = String::new();
+    for root in caches.roots() {
+        let mut hits = Hits::default();
+        if let Ok(names) = found(caches, &root, name, &mut hits) {
+            let base = root.to_string_lossy();
+            hits.names = names.iter().map(|hit| format!("{base}/{hit}")).collect();
+        }
+        if let Ok(shown) = hits.said(&root.to_string_lossy(), query) {
+            out.push_str(&shown);
+        }
+    }
+    if out.is_empty() {
+        return Err(fail(1, format!("no folder, file or entry holds {name} in any known cache")));
+    }
+    Ok(out)
 }
 
 pub fn run(caches: &Caches, real: &Path, shown: &str, query: &Query) -> Reply {
@@ -51,7 +72,10 @@ pub fn run(caches: &Caches, real: &Path, shown: &str, query: &Query) -> Reply {
             let needle = name.to_lowercase();
             hits.names.extend(archive.file_names().filter(|entry| entry.to_lowercase().contains(&needle)).map(String::from));
         }
-        Query::Find(name) => hits.names = found(real, name).map_err(|why| unreadable(&why))?,
+        Query::Find(name) => {
+            let names = found(caches, real, name, &mut hits).map_err(|why| unreadable(&why))?;
+            hits.names = names;
+        }
         Query::Grep { text, include } => {
             let grep = Grep { text: text.as_bytes(), include: include.as_deref() };
             if is_jar {
@@ -109,24 +133,46 @@ fn open(jar: &Path) -> Result<ZipArchive<File>, Box<dyn std::error::Error>> {
     Ok(ZipArchive::new(File::open(jar)?)?)
 }
 
-/// The folders up to two levels under `dir` whose name holds `name`, any case, as `<one>` or `<one>/<two>`; the
-/// versions of a package whose own name matches are listed too (`<id>/<version>`).
-fn found(dir: &Path, name: &str) -> std::io::Result<Vec<String>> {
+/// What under `dir` has a name holding `name`, any case, as paths from `dir`: a folder with no folder in it, else the
+/// folders in it (a package's versions); a file where the cache allows it, a jar always; and the entries of every
+/// jar, as `<jar>!<entry>`. Links are not followed. Each jar opened counts as a read (the cap in `Hits`).
+fn found(caches: &Caches, dir: &Path, name: &str, hits: &mut Hits) -> std::io::Result<Vec<String>> {
     let needle = name.to_lowercase();
-    let holds = |folder: &str| folder.to_lowercase().contains(&needle);
-    let mut hits = BTreeSet::new();
-    for (one, one_path) in subfolders(dir)? {
-        let kids = subfolders(&one_path).unwrap_or_default();
-        if holds(&one) && kids.is_empty() {
-            hits.insert(one.clone());
-        }
-        for (two, _) in kids {
-            if holds(&one) || holds(&two) {
-                hits.insert(format!("{one}/{two}"));
+    let mut names = BTreeSet::new();
+    walk(caches, dir, "", &needle, hits, &mut names)?;
+    Ok(names.into_iter().collect())
+}
+
+fn walk(caches: &Caches, dir: &Path, prefix: &str, needle: &str, hits: &mut Hits, names: &mut BTreeSet<String>) -> std::io::Result<()> {
+    let holds = |text: &str| text.to_lowercase().contains(needle);
+    let kids = subfolders(dir)?;
+    for item in fs::read_dir(dir)? {
+        let item = item?;
+        let file = item.file_name().to_string_lossy().into_owned();
+        let shown = format!("{prefix}{file}");
+        let kind = item.file_type()?;
+        if kind.is_dir() {
+            if holds(&file) && subfolders(&item.path()).unwrap_or_default().is_empty() {
+                names.insert(shown.clone());
             }
+            walk(caches, &item.path(), &format!("{shown}/"), needle, hits, names).ok();
+        } else if kind.is_file() && file.ends_with(".jar") {
+            if holds(&file) {
+                names.insert(shown.clone());
+            }
+            if hits.spend() {
+                if let Ok(archive) = open(&item.path()) {
+                    names.extend(archive.file_names().filter(|entry| holds(entry)).map(|entry| format!("{shown}!{entry}")));
+                }
+            }
+        } else if kind.is_file() && caches.reads_plain(dir) && holds(&file) {
+            names.insert(shown);
         }
     }
-    Ok(hits.into_iter().collect())
+    if !prefix.is_empty() && !kids.is_empty() && holds(prefix.trim_end_matches('/').rsplit('/').next().unwrap_or("")) {
+        names.extend(kids.iter().map(|(kid, _)| format!("{prefix}{kid}")));
+    }
+    Ok(())
 }
 
 /// The folders directly in `dir` (a link is not followed), by name.

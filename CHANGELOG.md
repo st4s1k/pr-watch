@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed fix, ticket and chat sessions missing the shared session setup
+
+- **Fixed** A `gh … --web` in a fix, ticket or chat session no longer opens a page on your screen. These sessions now
+  start with `GH_BROWSER=true`.
+- **Fixed** A session on an Enterprise repo now reaches that host with a bare `gh api repos/…`, not github.com. It
+  starts with `GH_HOST`, and with `PR_WATCH_CONFIG` for a test install.
+
 ## v1.261.12 · 2026-10-27
 
 ### Every process check follows one rule

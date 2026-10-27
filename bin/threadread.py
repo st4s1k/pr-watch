@@ -55,6 +55,10 @@ def start(config, repo, number):
     if runs(config, repo, number):
         print("refused: " + RUNS.format(name=name))
         return 3
+    mine = newerreview.reopened_of(config, session, tmux)
+    if mine and newerreview.replaced(config, mine):         # before any gh call: no wait to be told
+        print("refused: " + newerreview.refusal(config, session, tmux))
+        return 3
     code = selfstart.start_info(config, repo, number, who=readsnow.THREAD, more={
         "tmux": tmux, "session": session, "at": background.stamp(prwatch.clock())})
     draft = selfreview.draft_path(config, repo["name"], number, readsnow.THREAD)

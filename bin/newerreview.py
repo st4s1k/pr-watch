@@ -20,21 +20,23 @@ import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 
 
+def reopened_of(config, session, tmux_name=None):
+    """The reopened.json record of the session (by its tmux name or its session id), or None."""
+    import background                                     # here, not at the top: background imports this module
+    return next((record for key, record in background.load(background.home(config, "reopened.json"), {}).items()
+                 if isinstance(record, dict) and (key == tmux_name or (session and record.get("session") == session))),
+                None)
+
+
 def refusal(config, session, tmux_name=None, path=None):
     """The hook's answer to a change from a reopened session (by its tmux name or its session id), `path` the file an
     edit changes (None for a command): what to say, "" when none."""
     import background                                     # here, not at the top: background imports this module
-    reopened = [record for key, record in background.load(background.home(config, "reopened.json"), {}).items()
-                if isinstance(record, dict) and (key == tmux_name or (session and record.get("session") == session))]
-    if not reopened:
+    mine = reopened_of(config, session, tmux_name)
+    if not mine:
         return ""
-    mine = reopened[0]
     key = (mine.get("repo"), str(mine.get("pr")))
-    newer = None
-    for record in background.load(background.home(config, "sessions.json"), {}).values():
-        if isinstance(record, dict) and (record.get("repo"), str(record.get("pr"))) == key \
-                and record.get("session") != mine.get("session") and not shortpass.kind(record):
-            newer = (record.get("head"), record.get("startedAt"), "is running since")
+    newer = running_newer(config, mine)
     if newer is None and not own_reading(config, mine, path):
         waiting = [entry for entry in background.load(background.home(config, "queue.json"), [])
                    if isinstance(entry, dict) and (entry.get("repo"), str(entry.get("pr"))) == key
@@ -42,9 +44,7 @@ def refusal(config, session, tmux_name=None, path=None):
         if waiting:
             newer = (waiting[0].get("head"), waiting[0].get("at"), "is queued since")
     if newer is None:
-        last = reviews.latest(config, mine.get("repo"), mine.get("pr")) if str(mine.get("pr")).isdigit() else None
-        if last and last.get("session") != mine.get("session") and not opened_after(mine, last):
-            newer = (last.get("head"), last.get("passEndedAt") or last.get("startedAt"), "ran at")
+        newer = latest_newer(config, mine)
     if newer is None:
         return ""
     head, since, how = newer
@@ -55,6 +55,33 @@ def refusal(config, session, tmux_name=None, path=None):
     old = (mine.get("head") or "")[:7] or "an older head"
     return (f"A newer review of this PR{f' ({head[:7]})' if head else ''}{since}. This session is about {old}: "
             "nothing it changes now. Close this terminal and reopen it to get the new one.")
+
+
+def running_newer(config, mine):
+    """(head, since, how) of a review of the reopened session `mine`'s PR that runs now, in another session, else
+    None."""
+    import background
+    key, newer = (mine.get("repo"), str(mine.get("pr"))), None
+    for record in background.load(background.home(config, "sessions.json"), {}).values():
+        if isinstance(record, dict) and (record.get("repo"), str(record.get("pr"))) == key \
+                and record.get("session") != mine.get("session") and not shortpass.kind(record):
+            newer = (record.get("head"), record.get("startedAt"), "is running since")
+    return newer
+
+
+def latest_newer(config, mine):
+    """(head, since, how) of the PR's latest recorded review when it is another session's and not older than the
+    fresh window `mine`, else None."""
+    last = reviews.latest(config, mine.get("repo"), mine.get("pr")) if str(mine.get("pr")).isdigit() else None
+    if last and last.get("session") != mine.get("session") and not opened_after(mine, last):
+        return last.get("head"), last.get("passEndedAt") or last.get("startedAt"), "ran at"
+    return None
+
+
+def replaced(config, mine):
+    """True when a newer review of the reopened session `mine`'s PR runs or ran: its window takes no message and its
+    `threadread.py start` is refused at once (a queued one does not count: it waits for the reading)."""
+    return bool(running_newer(config, mine) or latest_newer(config, mine))
 
 
 def opened_after(mine, last):

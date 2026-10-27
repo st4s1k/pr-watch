@@ -1,6 +1,6 @@
 // run-queue.sh tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner]
 // [--if STAGE] [--failed WHAT] [--to FILE]: what a tools build is doing now, for the dev board's Dev tools fold (its In
-// flight). Whoever builds a tools item (work.md: the tools runner, runner/tools-runner.sh, or someone by hand) runs it
+// flight). Whoever builds a tools item (the tools runner, runner/tools-runner.sh, or someone by hand) runs it
 // as each stage begins:
 //
 //   build   the item is being built            check   its tests, the type check, the plugin check
@@ -9,9 +9,10 @@
 //   done    it is live (the board reloads by itself when its files change)
 //   clear   nothing is in flight any more (the item was parked): the record goes
 //
-// --item names a new item by its title, or the start of it: its full title, size and kind come from work.md's queue.
-// Without --item the stage moves on for the item already there. --by says who builds it, the board's "work.md, built by
-// the tools runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at
+// --item names a new item by its title, or the start of it: its full title, size and kind come from the queue
+// folder's item.
+// Without --item the stage moves on for the item already there. --by says who builds it, the board's "built by the tools
+// runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at
 // that stage now (the tools runner's "done" once its restart is over). --link: a web page for the stage, as the note,
 // kept only by the call that names it (a cloud session's, while it builds the item: runner/ts/cloud.ts). --failed: the
 // check failed on WHAT ("tests", "type check") and a fix session is on it; the record keeps the failure's time
@@ -22,7 +23,7 @@
 export const STAGES = ['build', 'check', 'merge', 'live', 'done']
 export const USAGE = 'tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] ' +
   '[--if STAGE]'
-const ITEM = /^\d+\. \*\*(.+?)\*\* \*\((\w+) · (\w+)\)\*/gm
+const ITEM = /^\*\*([^*]+)\*\* \*\((\w+) · (\w+)\)\*/
 
 export type Flight = Record<string, unknown>
 type Found = [title: string, size: string, kind: string]
@@ -34,10 +35,13 @@ export const arg = (args: string[], name: string, fallback = '') =>
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const noDots = (s: string) => s.replace(/\.+$/, '')
 
-// (title, size, kind) of the work.md item whose title starts so; (start, '', '') when none does
-export function findItem(start: string, work: string): Found {
-  for (const m of work.matchAll(ITEM)) if ((m[1] ?? '').startsWith(noDots(start))) return [m[1] ?? '', m[2] ?? '', m[3] ?? '']
-  return [start, '', '']
+// (title, size, kind) of the queue folder's item whose title starts so; (start, '', '') when none does. <texts>: the
+// items' files
+export function findItem(start: string, texts: string[]): Found {
+  const all = texts.map((text) => ITEM.exec(text)).filter((x) => x !== null)   // each file's first line
+  const want = noDots(start)
+  const m = all.find((x) => noDots(x[1] ?? '') === want) ?? all.find((x) => (x[1] ?? '').startsWith(want))   // the whole title first
+  return m ? [m[1] ?? '', m[2] ?? '', m[3] ?? ''] : [start, '', '']
 }
 
 // A time as the record keeps it: local, to the second, with its offset ("2026-10-07T17:32:05+03:00")
@@ -49,7 +53,7 @@ export function zoned(at: Date) {
 }
 
 // The record after <args> (its stage first), from the one there (<old>, {} for none); 'skip' when --if names another
-// stage; an error line when no item is in flight. <find>: an item named by its start, from work.md
+// stage; an error line when no item is in flight. <find>: an item named by its start, from the queue folder
 export function moved(old: Flight, args: string[], find: (start: string) => Found, now: Date): Flight | 'skip' | Error {
   const stage = args[0] ?? ''
   if (arg(args, '--if') && old.stage !== arg(args, '--if')) return 'skip'

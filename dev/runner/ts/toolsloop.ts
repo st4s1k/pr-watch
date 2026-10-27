@@ -1,7 +1,6 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (the item files of
-// dev/queue/tools/, queuedir.mjs) built by itself, one item at a time, beside the feature and bug runners. At its
-// start the queue moves out of work.md once (run-queue.sh queue-migrate). Each pass: the clone takes main when it can
+// dev/queue/tools/, queuedir.mjs) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes main when it can
 // (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the groom after an add (groom.ts: the
 // files that came since the last look); then its first file by the queue rule: a fresh
 // worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
@@ -15,7 +14,7 @@ import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, newCode, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
-import { editWork, land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
+import { land, parkItem, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
@@ -34,9 +33,6 @@ export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & C
                                                     // '' when queued, else the why it was refused (done/<name>.failed)
   unarchive(): string                               // queue-unarchive: the old archive sorted (cut items parked, the rest
                                                     // removed), its counts one per line; 'already sorted' when it is gone
-  migrate(): boolean                                // queue-migrate tools: the items moved out of work.md and the
-                                                    // inbox (true: work.md's Queue is still there to take out), false
-                                                    // when it was all moved already
   branchExists(branch: string): boolean
   freshTree(branch: string): boolean                // a new worktree of the repo at main on <branch>, the board's types
                                                     // copied in (Claude Code writes them where it loads the board)
@@ -76,21 +72,10 @@ export const planPrompt = (prompt: string, wt: string, branch: string, head: str
   'Write the plan to ' +
   `${file}.${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''} Your item: ${item}${text}`
 
-// The old archive is sorted into Parked at a start (a no-op once it is gone). The queue moves out of work.md once (the
-// first start after the switch): its items are files now, and work.md's Queue goes, pushed to main alone. Main moved
-// under the push: made again on it
-export function migrateTools(w: ToolsWorld) {
-  w.fetch()
+// The old archive is sorted into Parked at a start (a no-op once it is gone)
+export function sortArchive(w: ToolsWorld) {
   const sorted = w.unarchive()                      // once: the archive is gone after it (the maintainer, 2026-10-24)
   if (!/^already sorted/.test(sorted)) w.say(sorted.split('\n')[0]!)
-  if (!w.migrate()) return
-  w.say("the tools' queue moved from work.md to dev/queue/tools/")
-  for (let tries = 0; tries < 3; tries++) {
-    if (!w.workTree()) break
-    if (!editWork(w, "work.md: the Queue moved to dev/queue/tools/", ['unqueue'])) break
-    if (pushTools(w)) break
-  }
-  w.dropTree('')
 }
 
 // A file left in the old tools inbox (inbox/tools/: sessions still write there) goes into the queue folder, not unseen
@@ -191,7 +176,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const lock = lockGate()
   let heard = ''
   const code = w.code()
-  let moved = false                                 // the queue moved out of work.md at this start
+  let sorted = false                                // the archive sorted at this start
   w.say("started: the queue folder, one item at a time")
   for (;;) {
     settleLive(w)                                   // first: stopped, this runner settles it no more
@@ -204,9 +189,9 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       lock.wait(w)
       continue
     }
-    if (!moved) {
-      moved = true
-      migrateTools(w)
+    if (!sorted) {
+      sorted = true
+      sortArchive(w)
     }
     takeOldInbox(w)                                 // before the groom, which then looks at what came
     await w.groom(w.newItems())                     // an item added: the groom looks at the queue

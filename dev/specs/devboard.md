@@ -486,8 +486,8 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   (`hooks/reader/lanedone.ts`). A hand commit is in no lane.
 - Parked, in every lane (part 3; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
-  says "0 parked"). The features, bugs and tests parks are the entries under WORK.md's Waiting for the maintainer
-  (`runner/ts/parkitem.ts`; the tests' by the inbox its entry names, a bug by its file's tag), the why as the runner
+  says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`;
+  until 2026-10-27 entries under WORK.md's Waiting for the maintainer), the why as the runner
   wrote it, "parked by you" for a Park; an entry written by hand is a Features row with its question, no day. The tools'
   parks are files in `dev/queue/parked/tools/` ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`), then
   work.md's old Waiting entries (`hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The row

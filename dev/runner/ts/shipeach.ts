@@ -8,14 +8,13 @@
 // the real one in shipworld.mjs.
 import { KEPT, type ParkWorld } from './park.ts'
 import type { PushWorld } from './push.ts'
-import type { CheckWorld } from './syntax.ts'
 import { flaky, testsOf, textOf } from './testbatch.ts'
 
 export type EachWorld = Pick<PushWorld, 'lane' | 'fix' | 'fixTree' | 'rebase' | 'head' | 'abort'> &
-  Pick<ParkWorld, 'baseCommits'> & Pick<CheckWorld, 'fileAt'> & {
+  Pick<ParkWorld, 'baseCommits'> & {
   itemTests(tests: string[], log: string): string[] | null   // the tests that still fail in the fix folder; null: none ran
   itemsLog(sha: string): string                     // where that run's output goes
-  queueAt?(sha: string): string
+  queueAt(sha: string): string                      // the queue folder's items as a list (the folder keeps no history: <sha> is not read)
 }
 
 const relative = (path: string) => path.replace(/^\/(Users|home)\/[^/]+/, '~')   // no home folder in a note (the strings check)
@@ -28,7 +27,7 @@ export function shipEach(w: EachWorld, sha: string): Each {
   if (w.lane !== 'testfix') return same
   const all = w.baseCommits(sha).filter((c) => !KEPT.some((k) => c.subject.startsWith(k)))
   if (all.length < 2) return same
-  const queue = w.queueAt?.(`${all[0]!.sha}^`) || w.fileAt(`${all[0]!.sha}^`, 'dev/tests-work.md') || ''   // the queue as the batch's build started
+  const queue = w.queueAt(`${all[0]!.sha}^`)         // the queue as it is now
   const batch = all.map((c) => ({ ...c, text: textOf(queue, c.subject) }))
   if (batch.filter((c) => c.text).length < 2) return same   // one item, whatever its commits: as it always went
   const wholeBatch = (why: string): Each => ({ sha: '', parks: batch.map((c) => ({ sha: c.sha, title: c.subject, why })) })

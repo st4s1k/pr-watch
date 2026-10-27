@@ -3,6 +3,7 @@
 // ../pr-watch-work/release at origin/main. It was devboard/tests/test_shipping.py's ShipHome.
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { slugOf } from '../names.ts'
 import { home, read, write } from './homekit.mjs'
 
 const QUEUED = `   Queued: ${ymdhm(new Date())}`   // stamped, so the sort asks git for none
@@ -62,6 +63,17 @@ export function shipHome(it) {
     h.git(h.dev, 'add', '-A')
     h.git(h.dev, 'commit', '-q', '-m', subject)
     return h.git(h.dev, 'rev-parse', 'HEAD')
+  }
+  // the app queue as a folder (dev/queue/app/<slug>.item), one item for each title: the items live there, not in WORK.md
+  h.queueItems = async (...titles) => {
+    await h.runQueue(['queuedir', 'ensure'])
+    const root = join(h.t, 'queue')
+    write(join(root, 'migrated-app.txt'), 'migrated\n')
+    for (const title of titles) {
+      write(join(root, 'app', `${slugOf(title)}.item`), `**${title}** *(S · feature)* Build it.\n${QUEUED}\n`)
+    }
+    h.git(root, 'add', '-A')
+    h.git(root, 'commit', '-q', '-m', 'queue: items')
   }
   h.mainMoves = (files) => h.git(h.dev, 'push', '-q', 'origin', h.commit(files, 'Another item. On main.') + ':main')
   h.shipped = () => read(h.state('.shipped')).trim()

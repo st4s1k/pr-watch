@@ -177,8 +177,6 @@ export const exited = (child) => new Promise((done) => {
 export const gitOk = (folder, ...args) => git(folder, ...args).status === 0
 export const gitOut = (folder, ...args) => (git(folder, ...args).stdout ?? '').trim()
 
-const gitShow = (folder, what) => git(folder, 'show', what).stdout ?? ''
-
 export const isDir = (path) => {                     // as bash's [ -d <path> ]
   try {
     return statSync(path).isDirectory()
@@ -274,11 +272,8 @@ export function bugWorld(f) {
   const flakyLog = join(f.s, 'flaky.log')
   return {
     now: () => new Date(),
-    // what is queued: WORK.md as built and on main (the Bugs still have the tests job's old items), the tests runner's
-    // file (its build folder's and main's), and the inbox, the bug runner's and the tests runner's
-    queue: () => [gitShow(f.dev, 'HEAD:WORK.md'), gitShow(f.repo, 'origin/main:WORK.md'),
-      gitShow(f.work('testfix'), 'HEAD:dev/tests-work.md'), gitShow(f.repo, 'origin/main:dev/tests-work.md'),
-      ...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests')),
+    // what is queued: the queue folders' items and the inbox, the bug runner's and the tests runner's
+    queue: () => [...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests')),
       ...items(join(f.t, 'queue', 'app')), ...items(join(f.t, 'queue', 'bugs')), ...items(join(f.t, 'queue', 'tests'))].join('\n'),
     add: (item, lane = 'tests') => {                 // the item file in sessions/, then queue-add on it, in the tests queue
       const file = join(f.t, 'sessions', item.name + '.item')

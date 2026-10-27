@@ -4,13 +4,12 @@
 // after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
-// after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending. A session stopped by the
-// account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
-// took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
-// shipped or parked; its inbox files move to done only then. Before each build, what its build folder has uncommitted
-// goes on a branch (keep.ts), so a build never meets an earlier one's leftovers. An item of size M or larger has a plan
-// session first and its build follows the plan, a failed build gets one more on Opus (plan.ts). With the lane's cloud setting on,
-// a cloud session builds the item instead and its branch is shipped the same way (appcloud.ts). The feature runner
+// after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending. A session
+// stopped by the account's usage limit or the network is built again later on the same base, never parked. The queue
+// is the folder dev/queue/<lane>/, so a pass puts nothing on main before its build. Before each build, what its build
+// folder has uncommitted goes on a branch (keep.ts), so a build never meets an earlier one's leftovers. An item of size
+// M or larger has a plan session first and its build follows the plan, a failed build gets one more on Opus (plan.ts).
+// With the lane's cloud setting on, a cloud session builds the item instead and its branch is shipped the same way (appcloud.ts). The feature runner
 // starts nothing and pushes nothing while the Bugs queue has an item (bugswait.ts); a ship that found one is held:
 // its item stays in the queue and is built again once Bugs are empty. Pure: the runner's world comes
 // in as a BuildWorld, the real one in buildworld.mjs.
@@ -38,7 +37,6 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   lane: string                                      // '' the feature runner, bugs the bug runner, testfix the tests runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (/bugs, /testfix)
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
-  queueFile: string                                 // the first word of its queue commits: WORK.md (tests-work.md)
   onMain(sha: string): boolean                      // the commit is already on origin/main (its item shipped)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (groom.ts)
@@ -47,7 +45,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   subject(sha: string): string
   subjects(from: string, to: string): string[]      // the commit subjects after <from> up to <to>, oldest first
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
-  workAt(sha: string): string                       // WORK.md as of that commit
+  workAt(sha: string): string                       // the queue folder's items as a list, as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
   planPrompt(): string                              // runner/prompt-plan.md
@@ -59,8 +57,6 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
   park(sha: string, why: string, title: string): boolean   // park.ts's: to dev/queue/parked/<lane>/, the queue
                                                     // goes on; the item found by <title>, as the build started
-  pushQueueChange(sha: string, from: string): Promise<string>   // push.ts's: the queue change, <sha> on <from>, on
-                                                    // main alone; its sha there, '' when it could not
   partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
@@ -233,23 +229,10 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       if (base && !start && w.onMain(base)) base = ''   // its item shipped: main's list is the one to read
       const from = start || base || w.mainHead()
       start = ''
-      const taken = applyInbox(w, from, w.queueFile)   // new items, removals, the list's order: in the next item's base
-      let used = taken.commit                       // this pass's base
-      if (used !== from) {                          // the queue change on main before the build starts
-        w.say(w.subject(used))
-        if (!(await finish())) return 'stopping'    // the item being shipped first: the change goes on top of it
-        if (held) continue                          // it was held: nothing of it goes to main; the change waits too
-        used = await w.pushQueueChange(used, from)
-        if (!used) {
-          w.say('stopping: the queue change did not reach main (its inbox files are kept)')
-          return 'stopping'
-        }
-        w.takeInbox(taken.files)
-        base = ''                                   // the item before shipped or parked: main has what it left
-      }
-      await w.groom(w.list, used !== from ? taken.added : [])   // an item added (or one left wanted): the groom looks
-      w.queueBase(used)
-      const work = w.workAt(used)
+      const added = applyInbox(w)                   // new items and removals, put into the queue folder
+      await w.groom(w.list, added)                  // an item added (or one left wanted): the groom looks
+      w.queueBase(from)
+      const work = w.workAt(from)
       const item = firstItem(work, w.list)          // the item being shipped removed itself there
       if (w.lane === 'bugs' || w.lane === 'testfix') {
         if (!item) {                                // nothing waits: look again in 5 min, from main
@@ -271,7 +254,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       w.pull()
       if (w.pauseHere(item) || !ready(w, w.stop, '')) {   // its "pause here", paused, or the health check red: a STOP
         // meanwhile ends it
-        start = used
+        start = from
         continue
       }
       const picked = w.lane === 'testfix' ? pickBatch(work, w.list) : []
@@ -284,7 +267,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
       w.turn(item)
-      const cloud = cloudPass ? await appCloud(w, item, used, w.list) : null
+      const cloud = cloudPass ? await appCloud(w, item, from, w.list) : null
       if (cloud) {                                  // built in the cloud: its commit ships as a READY, or parks
         if ('parked' in cloud) {
           if (!(await finish())) return 'stopping'
@@ -296,8 +279,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       const spec = w.itemSpec?.(item) ?? item
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
         slug: slugOf(item), size: batch.length > 1 ? 'M' : tagOf(work, item)?.size ?? '',
-        planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
-        buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, w.lane, w.testLater(), spec,
+        planTask: (file, wrong) => planPrompt(w.planPrompt(), from, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
+        buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testLater(), spec,
           w.lane === 'testfix' ? '' : w.partPath(item)) +
           batchNote(batch, w.mainHead()) +
           (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),
@@ -308,7 +291,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         stage: () => {},                              // the plan and build sessions say it in queue.log themselves
       }))!
       if (end.result.startsWith('READY')) {
-        if (batch.length > 1 && !(await parkUnbuilt(batch, used, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
+        if (batch.length > 1 && !(await parkUnbuilt(batch, from, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
         if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item))) return 'stopping'
       } else if (end.result.startsWith('WAITING')) {
         if (!(await finish())) return 'stopping'
@@ -323,16 +306,16 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (!(await finish())) return 'stopping'
         if (!parkIt('-', cannotCheck(end.result), item, `stopping: could not park ${item}`)) return 'stopping'
       } else if (end.stopped) {                     // its STOP came while paused: the loop's head ends it
-        w.setAside(used)
-        start = used
+        w.setAside(from)
+        start = from
         built.again()
         continue
       } else if (end.limited || end.offline || end.credit) {      // nothing is lost: the item is built again on the same base
         w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
           : end.credit ? '  the API credit ran out: the same item again'
           : `  the network, the API or the login is down: the same item again in ${netWait / 60} min`)
-        w.setAside(used)
-        start = used
+        w.setAside(from)
+        start = from
         built.again()
         nap(w, end.limited ? end.limitWait.seconds : netWait, w.stop)
         if (!end.limited) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)

@@ -1,7 +1,7 @@
 // ship-docs on real git (runner/ts/shipdocsworld.mjs, builddiff.mjs): what the build adds, not committed yet, staged
 // or not, is read; what the item before committed is not (an item is built on it while it is tested). Odd names and a
 // git setting that changes the diff's names do not hide a line; a form feed is no line end; a font is no text. Then
-// the tool itself (run-queue.sh ship-docs) on a build folder with the repo's own writing-std check. The checks' rules on a
+// the tool itself (run-queue.sh ship-docs, which writes no WORK.md) on a build folder with the repo's own writing-std check. The checks' rules on a
 // made-up folder: shipdocs.test.mjs. Run by node's own test runner:
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -94,7 +94,7 @@ const WORK = '# Work\n\n## In progress\n\nNext: A feature.\nNext bug: A bug.\n\n
   '2. **B bug.** *(S · bug)* Two.\n\n## Queue (in order)\n\n1. **A feature.** *(S · feature)* Stays.\n'
 const CHANGELOG = '# Changelog\n\nThe intro.\n\n## v1.0.0\n\n### Old\n\n- **Fixed** Old.\n'
 
-test('the tool: run-queue.sh ship-docs writes the section and the queue, or refuses with exit 1 and writes nothing', (t) => {
+test('the tool: run-queue.sh ship-docs writes the section only, or refuses with exit 1 and writes nothing', (t) => {
   const { wt, write, git } = built(t, 'bugs')
   write('WORK.md', WORK)
   write('CHANGELOG.md', CHANGELOG)
@@ -104,16 +104,15 @@ test('the tool: run-queue.sh ship-docs writes the section and the queue, or refu
   git('commit', '-qm', 'docs')
   const run = (...args) => spawnSync(process.execPath, ['--no-warnings', CLI, 'ship-docs', wt, ...args], { encoding: 'utf8' })
   write('long.md', '### A fix\n\n- **Fixed** ' + Array(30).fill('word').join(' ') + '.\n')
-  let ran = run('--changelog', join(wt, 'long.md'), '--remove', 'A bug.')
+  let ran = run('--changelog', join(wt, 'long.md'))
   assert.equal(ran.status, 1)
   assert.match(ran.stderr, /^ship-docs: write the changelog section to the writing-std skill/)
   assert.match(ran.stderr, /Split these sentences:/)
   assert.equal(readFileSync(join(wt, 'WORK.md'), 'utf8'), WORK)
   write('section.md', '### A fix\n\n- **Fixed** The count is right again.\n')
-  ran = run('--changelog', join(wt, 'section.md'), '--remove', 'A bug.', '--in-progress', 'B bug.')
+  ran = run('--changelog', join(wt, 'section.md'), '--remove', 'A bug.', '--in-progress', 'B bug.')   // old options: ignored
   assert.equal(ran.status, 0, ran.stderr)
   assert.equal(readFileSync(join(wt, 'CHANGELOG.md'), 'utf8'), CHANGELOG.replace('## v1.0.0',
     '## Unreleased\n\n### A fix\n\n- **Fixed** The count is right again.\n\n## v1.0.0'))
-  assert.equal(readFileSync(join(wt, 'WORK.md'), 'utf8'), WORK.replace('Next bug: A bug.', 'Next bug: B bug.')
-    .replace('1. **A bug.** *(S · bug)* One.\n2. ', '1. '))
+  assert.equal(readFileSync(join(wt, 'WORK.md'), 'utf8'), WORK)   // never written
 })

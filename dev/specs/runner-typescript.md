@@ -108,11 +108,10 @@ state with the board.
    too, since 2026-10-08: specs/watchdog.md), so a half-built item never builds twice. The item being shipped ships beside the next build
    in a node of its own (`node cli.mjs ship`, as bash's `( ship ) &`): a node there failing before it answered is
    said once and started again in 2 min; its node gone (an nvm update): said, and the runner stops for the doctor.
-   Node failing in the loop itself waits for the item being shipped first. The queue change a pass took (the inbox,
-   the order) is never lost: it is pushed to main alone before its build starts (`push.ts`'s `pushQueueChange`, under
-   the ship lock; an item being shipped first, so the change goes on top of it), and its inbox files move to
-   inbox/done/ only then (bash moved them at the apply; 2026-10-07: a build cut by the usage limit took five changes
-   with it). ts hands each part its STOP file (STOP), so bash and node name it once. The groom runs in the loop
+   Node failing in the loop itself waits for the item being shipped first. The queue is a folder
+   (`dev/queue/<lane>/`, queuedir.mjs): a pass puts the inbox's items into it and makes no commit on main, so nothing
+   of the queue goes to main before a build and a build cut by the usage limit loses nothing (until 2026-10-27 a queue
+   change was pushed to main alone, `push.ts`'s `pushQueueChange`). ts hands each part its STOP file (STOP), so bash and node name it once. The groom runs in the loop
    after an add (groom.ts; `ts groom <queues|tools>` runs what is wanted, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
    statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
    `save_queue` keeps its bash name for Stop's end (`ts save-queue`). The tools runner's land lock holds node's own

@@ -1,6 +1,6 @@
 // The shipping's world (runner/ts/ship.ts, syntax.ts, docs.ts, push.ts, release.ts, rebase.ts, park.ts), read and
 // written for real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-work/ship, ../pr-watch-work/release, the
-// park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, parkitem.mjs,
+// park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs,
 // bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,6 @@ import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { macWaits } from './macworld.mjs'
-import { parkItem } from './parkitem.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
@@ -24,11 +23,10 @@ import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
   sayer, toolLogged } from './world.mjs'
 
-// The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
-// merge by themselves, docs pictures keep main's (runner/changelog.attributes)
+// The merge drivers a replay picks with: CHANGELOG.md and the test ratchet merge by themselves, docs pictures keep
+// main's (runner/changelog.attributes)
 const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attributes`,
   '-c', `merge.changelog.driver=${t}/run-queue.sh changelog-merge %O %A %B`, '-c', 'merge.keepmain.driver=true',
-  '-c', `merge.workmd.driver=${t}/run-queue.sh workmd-merge %O %A %B`,
   '-c', `merge.ratchet.driver=${t}/run-queue.sh ratchet-merge %O %A %B`]
 
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
@@ -36,7 +34,6 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
 // <queueLane>: the queue folder (app, bugs, tests, tools) a park looks in, when the board's park names a row's ('': the runner's own)
 export function shipWorld(f, end = '', queueLane = '') {
   const fl = queueLane || (f.lane === 'bugs' ? 'bugs' : f.lane === 'testfix' ? 'tests' : 'app')
-  const inFolder = () => existsSync(join(f.t, 'queue', `migrated-${fl}.txt`)) || existsSync(join(f.t, 'queue', fl))
   const ship = f.work('ship')
   const rel = f.work('release')
   const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))
@@ -163,29 +160,14 @@ export function shipWorld(f, end = '', queueLane = '') {
     keepFailed: (version) => keepFailed(releaseLog(f.t, version)),
     // the park
     subject: (sha) => out(f.repo, 'log', '-1', '--format=%s', sha),
-    parkTree: () => at(park, 'origin/main'),
     baseCommits: (sha) => splitLines(out(f.repo, 'log', '--reverse', '--format=%H %s', `origin/main..${sha}`))
       .map((l) => ({ sha: l.slice(0, l.indexOf(' ')), subject: l.slice(l.indexOf(' ') + 1) })),
-    keep: (sha) => {
-      if (ok(park, ...cl, 'cherry-pick', sha)) return true
-      if (!out(park, 'status', '--porcelain')) {     // there already
-        git(park, 'cherry-pick', '--skip')
-        return true
-      }
-      git(park, 'cherry-pick', '--abort')
-      return false
-    },
-    parkItem: (subject, why, build, anyway) =>
-      parkItem(join(park, 'WORK.md'), subject, why, build, join(f.t, 'parked'), anyway),
     markParked: (slug, sha) => {
       git(f.repo, 'update-ref', `refs/parked/${slug}`, sha)
     },
-    commitParked: (name) => ok(park, 'commit', '-qam', `WORK.md: parked ${name}`)
-      && quietGit(park, 'push', '-q', 'origin', 'HEAD:main'),
-    queueAt: () => !inFolder() ? '' : '## Queue (in order)\n\n' +
+    queueAt: () => '## Queue (in order)\n\n' +
       queuedir.items(fl).map((i, n) => `${n + 1}. ${i.text.trim().replaceAll('\n', '\n   ')}`).join('\n') + '\n',
     queueDone: (item, sha) => {                      // '' when marked or nothing more to try; else why it failed
-      if (!inFolder()) return ''
       const names = queuedir.exact(fl, item)
       if (names.length !== 1) {                      // a try again cannot help: said, settled
         say(`  could not mark ${item} done: ${names.length ? `${names.length} queued items have that title` : 'no queued item has that title'}`)
@@ -201,7 +183,7 @@ export function shipWorld(f, end = '', queueLane = '') {
       return done.ok ? '' : 'the queue folder did not take it (see queue.log)'
     },
     itemText: (item) => {                            // null when no queued item has that title (gone or parked)
-      const names = inFolder() ? queuedir.exact(fl, item) : []
+      const names = queuedir.exact(fl, item)
       return names.length === 1 ? (queuedir.items(fl).find((i) => i.name === names[0])?.text ?? null) : null
     },
     flight: () => {
@@ -215,15 +197,13 @@ export function shipWorld(f, end = '', queueLane = '') {
       if (record) writeFileSync(flightFile, JSON.stringify(record) + '\n')
       else rmSync(flightFile, { force: true })
     },
-    ...(inFolder() ? {
-      queueParked: (names, why, build) => {
-        const name = names.map((n) => queuedir.find(fl, n)).find(Boolean)
-        if (!name) return null
-        const itemTitle = queuedir.titleIn(fl, name)
-        const slug = slugOf(itemTitle)
-        const note = build !== '-' ? `${why}; its build is refs/parked/${slug} (${build})` : why
-        return toolLogged(f.log, 'queuedir', 'park', fl, name, note).ok ? { name: itemTitle, slug } : null
-      },
-    } : {}),
+    queueParked: (names, why, build) => {
+      const name = names.map((n) => queuedir.find(fl, n)).find(Boolean)
+      if (!name) return null
+      const itemTitle = queuedir.titleIn(fl, name)
+      const slug = slugOf(itemTitle)
+      const note = build !== '-' ? `${why}; its build is refs/parked/${slug} (${build})` : why
+      return toolLogged(f.log, 'queuedir', 'park', fl, name, note).ok ? { name: itemTitle, slug } : null
+    },
   }
 }

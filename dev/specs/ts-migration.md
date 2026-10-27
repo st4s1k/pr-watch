@@ -49,7 +49,7 @@ that already does the same job.
 | runner/inbox-apply.py | 117 | Inbox into the lists | 5 | | part 4 deletes |
 | runner/queuefile.py | 263 | WORK.md's lists | py only | reader/items.ts | part 4 deletes |
 | runner/queue-insert.py, queue-remove.py | 36 | Edit the lists | py only | | part 4 deletes |
-| runner/workmd-merge.py | 42 | Merge driver for WORK.md's lists | 1 | | part 4 deletes |
+| runner/workmd-merge.py | 42 | Merge driver for WORK.md's lists | 1 | | gone 2026-10-27 (queue folder part 2) |
 | runner/queue-order.py | 36 | Reorders the Queue by hand | 0 | | part 4 deletes |
 | usage/usage.py (report, logs, live) | ~450 | Usage report, --session, --since, --series, live reading | 24 (all of usage.py) | reader/usage.ts (reads its output) | 5 |
 | usage/builds.py, buildcost.py, tenths.py, limit-alert.py | 189 | Builds' own use, a build's cost, tenths, the limit notice | 3 | | 5 |

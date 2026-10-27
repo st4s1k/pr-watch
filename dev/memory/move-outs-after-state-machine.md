@@ -9,7 +9,7 @@ metadata:
 ---
 
 The move-outs of the dev session, tickets' rest, and wave C (Auto-push, waits, the terminal) are out of the queue since
-2026-10-20: ticket state machine steps 4 to 6 rewrite that code. Texts kept in dev/parked/move-outs/after-state-machine/
+2026-10-20: ticket state machine steps 4 to 6 rewrite that code. Texts kept in dev/queue/parked/app/
 (not in git). DECISIONS.md has the rule (9baec952). After step 6 ships: plan them again from the new code, whole, with
 ARCHITECTURE.md's map; never re-add the old texts; a groom must not put them back (one did at 16:49 that day).
 

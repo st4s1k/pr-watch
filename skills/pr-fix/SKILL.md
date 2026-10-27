@@ -56,7 +56,13 @@ it: the desktop app's folder has a space).
    words: `$CTL wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
    Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
    their own name: "what should I do I DON'T UNDERSTAND".
-8. **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
+8. **A GitHub step that fails on the network is reported, not waited on.** Your push, your reply posts or a description
+   edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `$CTL net-failed <repo> <pr>
+   push|replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once
+   when GitHub answers again; then finish the step. An error that is not the network (GitHub refused it, no access)
+   goes to your user as before. Why: the maintainer, 2026-10-27, after a push that timed out on the VPN set a wait
+   mark and six staged fixes sat unpushed all night.
+9. **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
    `$CTL now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
    go together; leave both out when nothing waits), and `$CTL now <KEY or repo pr> --clear` when it is over. Your
    card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the

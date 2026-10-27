@@ -50,4 +50,5 @@ written only for a push your session was told to make. A PR's entry goes when it
 | `api.py` | the names others may use, the switch, the card's line |
 | `record.py` | fixpush.json: the switch, the offer, the push seen and why your session was not told |
 | `words.py` | what it says: the offer, the replies, the card's lines |
+| `netfail.py` | a step of your session that failed on the network (`net-failed`): the pause begins, and once the health check is green the session is told once to finish it (push, replies, description), its wait mark on you cleared |
 | `nopush.py` | a fix sent as a diff of files outside the repo (a description, a reply): done at once, the session told there is nothing to push |

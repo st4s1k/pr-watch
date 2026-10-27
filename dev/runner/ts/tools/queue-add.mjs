@@ -167,7 +167,7 @@ export function queueAdd(argv) {
   if (count) console.log(said(count))
   if (unconfirmed(text) && !argv.includes('--force')) {
     return fail('not queued: a visible or behavioural item needs the maintainer\'s yes first: show a mockup or three ' +
-      'lines of what they will see, then add a line Confirmed: "<their words>" (memory settle-before-queue; --force ' +
+      'lines of what they will see, then add a line Confirmed: "<their words>" (memory: queuing; --force ' +
       'for a fix with no choice in it)')
   }
   if (name.startsWith('flaky-') && flakesParked()) {

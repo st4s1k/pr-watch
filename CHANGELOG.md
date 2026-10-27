@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review's report, answer and skill question reach a session once
+
+- **Fixed** A review's report, a review's answer to your session's reply and a skill clash question now go to the session once. One that got no answer in time is not sent again.
+- **Changed** Each of these messages writes one line in `actions.log`: what, to whom, how and the result.
+
 ## v1.261.19 · 2026-10-27
 
 ### A subtask's session has its own name and window

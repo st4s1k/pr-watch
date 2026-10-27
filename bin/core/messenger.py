@@ -8,10 +8,11 @@ protocol between review and dev sessions"). A session with no process left is no
 the status "not reached"; any other trouble is "failed". It has SendMessage and nothing else (ToolSearch loads it when
 deferred; no MCP server; safe mode: no CLAUDE.md, hooks or skills of yours); it runs in the state folder, never a
 repo, and ends within SEND_LIMIT s: no session of pr-watch stays open for it. It tells your PR's session
-(bin/devtell.py) and the session whose skill edit clashes with an update (bin/skilltalk.py). What it reads of the top
-comes in as arguments: Claude Code's session list (bin/health/'s api) and the model's flags (the reviews' answering
-model): `reviews.send` wires both. Each run is named by the key it carries to, "PR Watch · to ABC-121" (name_of()), so
-ListAgents and the dev board say what it is (the maintainer, 2026-10-16: "name sessions something explicit").
+(bin/devtell.py) and the session whose skill edit clashes with an update (bin/skilltalk.py), both through the door
+(bin/reviews/tell.py). What it reads of the top comes in as arguments: Claude Code's session list (bin/health/'s api)
+and the model's flags (the reviews' answering model): `reviews.send` wires both. Each run is named by the key it
+carries to, "PR Watch · to ABC-121" (name_of()), so ListAgents and the dev board say what it is (the maintainer,
+2026-10-16: "name sessions something explicit").
 """
 from __future__ import annotations
 

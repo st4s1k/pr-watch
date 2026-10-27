@@ -1,7 +1,8 @@
 """A message to one of your Claude sessions, as PR Watch sends it: core's messenger (core/messenger.py) with Claude
 Code's session list (bin/health/) and the model of a session that answers (models.ANSWERS). The door (tell.py) uses
-send() here, for your PR's session (bin/threadcarry.py), a ticket's (Build it) and a chat's; bin/threadsender.py,
-bin/reporttell.py and bin/skilltalk.py (the session whose skill edit clashes with an update) still call it direct.
+send() here, and is its only caller: for your PR's session (bin/threadcarry.py), a ticket's (Build it), a chat's, a
+review's report and answer (bin/reporttell.py, bin/threadsender.py) and the session whose skill edit clashes with an
+update (bin/skilltalk.py).
 A session PR Watch started is told in the mode it runs in (core/ownmodes.py), so Claude Code does not hold the
 message for a click in its window; one of yours in the messenger's own (don't-ask), so it may still be held."""
 from __future__ import annotations

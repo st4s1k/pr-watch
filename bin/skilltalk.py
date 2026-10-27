@@ -45,14 +45,14 @@ BODY = ("{what}\n\nWhere the update's copy and yours differ (\"-\" the update's 
 
 
 def follow(config, now=None, sessions=None, send=None):
-    """Each clash not settled, one step on (sessions: health.sessions(), send: reviews.send, both for the tests).
+    """Each clash not settled, one step on (sessions: health.sessions(), send: the tests' own).
     Never raises: a clash that fails is one actions.log line, the others go on, and the next start tries it again."""
     now = now or prwatch.clock()
     for key, clash in sorted(skillclash.read(config).items()):
         try:
             if clash.get("status") != SETTLED:
                 keep = functools.partial(skillclash.change, config, key)   # the clash's fields, written
-                fields = step(config, clash, now, sessions, send or reviews.send, keep)
+                fields = step(config, clash, now, sessions, send, keep)
                 if fields:
                     keep(fields)
         except Exception as failure:
@@ -101,11 +101,11 @@ def ask(config, clash, now, sessions, send, keep):
     asked = {"session": target["session"], "name": target["name"], "channel": channel, "sent": stamp(now),
              "from": os.path.getsize(channel)}                # an answer written while the message goes is after it
     keep(dict(asked, status=ASKED))                         # before it goes: no second message after a failure
-    status, notice = send(config, target, text)
+    record = {"name": target["name"], "session": target["session"], "where": target["cwd"], "key": f"skill {skill}",
+              "what": f"the clash in {clash['file']}"}
+    status, notice = reviews.tell(config, record, text, os.path.basename(channel), reviews.TellHands(send, sessions))
     if status in messenger.MISSED:
         return wait(config, clash, f"the message to {target['name']} failed: {notice}", now, **asked)
-    prwatch.log_action(config["state_dir"], f"skill {skill}: the clash in {clash['file']} asked of {target['name']} "
-                                            f"({status}{': ' + notice if notice else ''}); the talk: {channel}")
     return dict(asked, status=ASKED)
 
 

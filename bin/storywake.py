@@ -19,7 +19,7 @@ the next check. A criterion met again leaves the file, so it is told anew if it 
 
     storywake.py run <story> <payload: json {"lines", "gone"}> <state folder>
 
-The send takes up to 2 min (bin/ticketsend.py), so due() starts it in a process of its own, never in the check's.
+The send takes up to 2 min (the door, bin/reviews/tell.py), so due() starts it in a process of its own, never in the check's.
 
 Why: the maintainer, 2026-10-19, after typing "check the review sessions again" into a story's session to learn its
 PRs' state: "I want the impl session to get notified if something meaningful, important to it changes in My PRs", then

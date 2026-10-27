@@ -31,7 +31,6 @@ import selfreview  # noqa: E402
 import tellcard  # noqa: E402
 import fixmove  # noqa: E402
 import threadcarry  # noqa: E402
-import ticketsend  # noqa: E402
 import threadhint  # noqa: E402
 import threadcard  # noqa: E402
 import threadreply  # noqa: E402
@@ -441,7 +440,7 @@ class Carry(unittest.TestCase):
 
     def told_line(self):
         with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
-            return [line for line in log.read().splitlines() if " told " in line][-1]
+            return [line for line in log.read().splitlines() if " (message " in line][-1]
 
     def test_a_rebase_line_keeps_the_new_head_in_actions_log(self):
         """Seen on #110: the 90-character worktree path came first and the cut of the summary dropped "the new head"."""
@@ -588,16 +587,15 @@ class Carry(unittest.TestCase):
             self.run_once(T0 + timedelta(minutes=3), type_into=lambda *args: typed.append(args) or paneinput.SENT)
         self.assertEqual(len(typed), 1, "lifted: it is given")
 
-    def test_a_finding_whose_send_timed_out_is_sent_again_and_only_when_its_log_lacks_it(self):
-        timed_out = ("failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)")
-        answers = [timed_out, ("sent", "")]
+    def test_a_finding_whose_send_timed_out_is_sent_once_and_told_as_unknown(self):
         pauses = []
-        with mock.patch.object(ticketsend.Hands, "pause", lambda hands, seconds: pauses.append(seconds)), \
-                mock.patch.object(ticketsend.Hands, "log", lambda hands, session: None):
-            self.send = lambda config, target, text: self.sent.append((target["name"], text)) or answers.pop(0)
+        with mock.patch.object(reviews.TellHands, "pause", lambda hands, seconds: pauses.append(seconds)), \
+                mock.patch.object(reviews.TellHands, "log", lambda hands, session: None):
+            self.answer = ("failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)")
             self.run_once()
-        self.assertEqual((len(self.sent), pauses), (2, [ticketsend.RETRY_AFTER]), "tried again after the wait")
-        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "sent")
+        self.assertEqual((len(self.sent), len(pauses)), (1, 1), "one send, one wait for its log, never sent again")
+        told = tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]
+        self.assertEqual(told["status"], reviews.UNKNOWN)
         self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], "errors.log")), "no warning")
 
     def test_a_finding_whose_send_timed_out_but_reached_its_log_is_not_sent_again(self):
@@ -609,20 +607,20 @@ class Carry(unittest.TestCase):
                 out.write(text)
             return "failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)"
         self.send = send
-        with mock.patch.object(ticketsend.Hands, "log", lambda hands, session: log):
+        with mock.patch.object(reviews.TellHands, "log", lambda hands, session: log):
             self.run_once()
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "sent")
 
-    def test_a_finding_whose_two_sends_and_window_fail_ends_as_failed(self):
-        self.answer = ("failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)")
-        with mock.patch.object(ticketsend.Hands, "pause"), mock.patch.object(ticketsend.Hands, "log",
-                                                                           lambda hands, session: None), \
-                mock.patch.object(ticketsend.Hands, "type_into", lambda *a: paneinput.NOT_SENT):
+    def test_a_finding_whose_send_and_window_fail_ends_as_failed(self):
+        self.answer = ("failed", "the messenger did not start")
+        with mock.patch.object(reviews.TellHands, "log", lambda hands, session: None), \
+                mock.patch.object(reviews.TellHands, "type_into", lambda *a: paneinput.NOT_SENT), \
+                mock.patch.object(reviews.TellHands, "screen", lambda hands, window: "❯ \n"):
             self.found = [session("API-12", tmux="w-api-12")]
-            with mock.patch.object(ticketsend.Hands, "window_gone", lambda hands, window: ""):
+            with mock.patch.object(reviews.TellHands, "window_gone", lambda hands, window: ""):
                 self.run_once()
-        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(len(self.sent), 1, "one send, then the window once")
         self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "failed")
 
     def test_an_answer_whose_send_failed_waits_for_tell_again(self):
@@ -693,32 +691,35 @@ class Carry(unittest.TestCase):
         self.assertIn("2 open findings", self.sent[1][1], "what did not reach it, the open findings first")
         self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent")
 
-    def test_a_message_that_timed_out_goes_again_once_its_session_is_idle_and_only_once(self):
-        """Seen 2026-10-19: "claude: no answer in 120 s" left three PRs stuck until Tell again. A timeout is no
-        lasting cause: at the next look, a session listed idle gets it again (once); busy, it waits."""
+    def test_a_message_that_timed_out_is_never_sent_again_and_settles_by_the_log(self):
+        """Seen 2026-10-19: "claude: no answer in 120 s" left PRs stuck; 2026-10-27 the resend came twice. A timeout
+        is told as unknown, sent once; two minutes later the session's log says whether it arrived."""
         self.answer = ("failed", "claude: no answer in 120 s")
-        self.found = [session("API-12", busy=True)]
-        self.run_once()
-        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "failed")
-        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "busy: it waits")
-        self.found = [session("API-12")]
-        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)], "idle now: a run")
-        self.answer = ("sent", "")
-        thread.release(self.config["state_dir"], "api", 199)
-        self.run_once(T0 + timedelta(minutes=2))
-        self.assertEqual(len(self.sent), 2)
-        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent", "the stuck line is gone")
+        log = os.path.join(self.tmp, "s.jsonl")
+        open(log, "w").close()
+        with mock.patch.object(reviews.TellHands, "pause"), mock.patch.object(reviews.TellHands, "log",
+                                                                              lambda hands, session: log), \
+                mock.patch.object(devtell.health, "transcript", lambda session: log):
+            self.run_once()
+            self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], reviews.UNKNOWN)
+            self.assertEqual(self.due(T0 + timedelta(minutes=2)), [], "no resend at the next look")
+            devtell.settle(self.config, T0 + timedelta(minutes=3))
+            self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "not delivered")
+            self.assertEqual(len(self.sent), 1, "sent once")
 
-    def test_a_timeout_that_times_out_again_goes_again_and_stops_after_three_resends(self):
-        """Seen 2026-10-19 (team-repo #107): it timed out twice and stayed unsent. One resend was too few."""
+    def test_a_message_that_timed_out_and_landed_later_settles_as_delivered(self):
         self.answer = ("failed", "claude: no answer in 120 s")
-        self.run_once()
-        for minute in (2, 4, 6):
-            self.assertEqual(self.due(T0 + timedelta(minutes=minute)), [("api", 199)], f"resend {minute // 2}")
-            thread.release(self.config["state_dir"], "api", 199)
-            self.run_once(T0 + timedelta(minutes=minute))
-        self.assertEqual(len(self.sent), 4)
-        self.assertEqual(self.due(T0 + timedelta(minutes=8)), [], "three resends, then it waits for Tell again")
+        log = os.path.join(self.tmp, "s.jsonl")
+        open(log, "w").close()
+        with mock.patch.object(reviews.TellHands, "pause"), mock.patch.object(reviews.TellHands, "log",
+                                                                              lambda hands, session: log), \
+                mock.patch.object(devtell.health, "transcript", lambda session: log), \
+                mock.patch.object(devtell, "size", lambda session: None):   # no log size at the send: the mark settles it
+            self.run_once()
+            with open(log, "w") as out:                   # the busy session ended its turn and took it
+                out.write(self.sent[0][1])
+            devtell.settle(self.config, T0 + timedelta(minutes=3))
+        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "delivered")
 
     def test_a_failure_that_is_no_timeout_is_not_sent_again_though_its_session_is_idle(self):
         self.answer = ("failed", "the messenger did not start")

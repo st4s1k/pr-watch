@@ -54,7 +54,7 @@ import ticketsession  # noqa: E402
 from devsession.api import tiekey  # noqa: E402
 from tickets.api import ticketprompt as _ticketprompt  # noqa: E402
 BUILT, WAIT, base_said, part_said = _ticketprompt.BUILT, _ticketprompt.WAIT, _ticketprompt.base_said, _ticketprompt.part_said
-import ticketsend  # noqa: E402
+import sendreport  # noqa: E402
 import storystatus  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
@@ -308,9 +308,9 @@ class Acts:
         spawn(config, story)
 
     def tell(self, config, record, text, once=""):
-        """Build it, through the messenger (core/messenger.py), to the session's own socket; your answer (`once`: its
-        mark) tried again and by its window till it arrives, once (bin/ticketsend.py)."""
-        return ticketsend.tell(config, record, text, once)
+        """Build it and your answer (`once`: its mark), through the one door (bin/reviews/tell.py): the session's own
+        socket, or its window, once; a send that failed or got no answer in time is in Errors."""
+        return sendreport.checked(config, record, reviews.tell(config, record, text, once))
 
     def switch(self, config, record, text, story, hands=None, now=None):
         """Build it where Settings' "Building a ticket" names another model or effort than the session runs on: its

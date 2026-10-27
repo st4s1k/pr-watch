@@ -1,13 +1,13 @@
 """Your answer to the question PR Watch's own session on a ticket asks (the card's Question: the answer box and Send),
-from the Mac or the phone. It goes to the session through the messenger (`acts.tell`, core/messenger.py), as a
+from the Mac or the phone. It goes to the session through the one door (`acts.tell`, bin/reviews/tell.py), as a
 finding's thread tells your PR's session; one longer than INLINE goes in the ticket's folder (FILE) and the message
 names it, as the messenger's model copies a message by hand within its time limit. Then it is kept in the question's
 place (work.answered()), so the row stops asking you. A message Claude Code holds for your approval is kept too, with
 its notice: the card says to approve it in its session, and the row and Errors say so. One press at a time per
 ticket; one line in actions.log. The message carries the answer's mark (MARK: the same words to the same question
-have the same one), so the answer arrives once: tried again till it does (bin/ticketsend.py), never sent again once
-the session's log holds it. One that does not arrive stays in the card's box (work.unsent()); a session that is gone
-says so, and what to do (ticketsend.GONE)."""
+have the same one), so the answer arrives once: sent once, never again once the session's log holds it
+(bin/reviews/tell.py). One that does not arrive stays in the card's box (work.unsent()); a session that is gone
+says so, and what to do (tell.GONE)."""
 from __future__ import annotations
 
 import hashlib

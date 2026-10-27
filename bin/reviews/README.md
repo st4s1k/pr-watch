@@ -41,6 +41,9 @@ job per module:
 - `records.py`: the state folder (`<state_dir>/background/`) and what its records say of a session.
 - `messages.py`: a message to one of your Claude sessions: core's messenger with Claude Code's session list and the
   answering model.
+- `tell.py`: the one door for a message to a session (`tell(config, record, text, mark)`): the messenger when it takes
+  messages, typed into its window when it waits at its prompt and takes none, "not reached" when it is gone; sent once,
+  one line in actions.log.
 - `top.py`: the `Top`, what the plugin needs of the top until it moves (a window's end, the watcher's marks, your
   private review's record, what a review owes your session), with the parts in `topqueue.py`.
 - `topqueue.py`: `QueueTop`, the Top's parts for the queue, the starts and the turn (the settings and the watcher's

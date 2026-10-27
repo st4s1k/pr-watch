@@ -358,6 +358,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/selfticket.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selftools.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
+| `bin/sendreport.py` | `bin/tickets/` | tickets, the rest |
 | `bin/sessiongrants.py` | `bin/devsession/` | the dev session |
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
@@ -399,7 +400,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketneededctl.py` | `bin/newticket/` | New ticket, the rest |
 | `bin/ticketread.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketsend.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketsession.py` | `bin/devsession/` | the dev session |
 | `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |
 | `bin/update.py` | the host | none: it stays |

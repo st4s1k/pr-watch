@@ -142,7 +142,7 @@ class Kind(unittest.TestCase):
         self.assertIsNone(self.kind.still_due(self.config, API, entry), "its switch is off now")
 
     def test_the_prompt_names_the_pr_s_page_and_the_file_in_its_own_folder(self):
-        text = self.kind.prompt(self.config, API, 230, "s1", "pr-watch-api-230", "/own", False, 10, 5, "/bin")
+        text = self.kind.prompt(self.config, API, 230, "s1", "review-api-230", "/own", False, 10, 5, "/bin")
         self.assertIn("PR 230 of acme/api (https://github.com/acme/api/pull/230)", text)
         self.assertIn("Write /own/conflicts.md with the Write tool", text)
 

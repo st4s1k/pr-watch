@@ -29,11 +29,11 @@ import sessionend  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 STARTED, ENDED, NEXT_TURN = "2026-10-04T09:50:00Z", "2026-10-04T10:00:00Z", "2026-10-04T10:01:00Z"
-NAME = "pr-watch-api-215"
-ENDED_CLEAN = "api PR 215: private review session ended: nothing to answer (nothing open at abc1234) (tmux pr-watch-api-215)"
+NAME = "review-api-215"
+ENDED_CLEAN = "api PR 215: private review session ended: nothing to answer (nothing open at abc1234) (tmux review-api-215)"
 ENDED_MARKED = ("api PR 215: private review session ended: nothing to answer (every finding is marked done or not "
-                "relevant at abc1234) (tmux pr-watch-api-215)")
-STAYS = "api PR 215: private review finished; tmux pr-watch-api-215 stays open 30 min for questions"
+                "relevant at abc1234) (tmux review-api-215)")
+STAYS = "api PR 215: private review finished; tmux review-api-215 stays open 30 min for questions"
 
 
 class Finished(unittest.TestCase):
@@ -111,7 +111,7 @@ class Clean(Finished):
         self.review("done", selfreview.LOCALLY)
         self.assertIn("api PR 215: private review session ended: nothing to answer (ready to push: f2 fixed locally "
                       "against abc1234, nothing left open; a push of exactly that change needs no new review) "
-                      "(tmux pr-watch-api-215)", self.turn())
+                      "(tmux review-api-215)", self.turn())
 
     def test_a_window_someone_has_open_ends_once_they_leave(self):
         self.review()
@@ -159,7 +159,7 @@ class OpenFindings(Finished):
         self.turn()
         self.assertEqual(self.turn("2026-10-04T10:31:00Z"),
                          ["api PR 215: private review session ended: its 30 min open for questions are over "
-                          "(tmux pr-watch-api-215)"])
+                          "(tmux review-api-215)"])
         self.assertIsNone(self.card()["ended"], "the card's note is only for nothing to answer")
 
     def test_a_mark_that_leaves_one_open_or_opens_one_again_ends_nothing(self):
@@ -173,7 +173,7 @@ class OpenFindings(Finished):
         self.review("")
         self.assertEqual(background.end(self.config, "api", 215), (True, "api #215: session closed"))
         self.assertIn("api PR 215: private review session ended: closed from the dashboard "
-                      "(tmux pr-watch-api-215)", self.logged())
+                      "(tmux review-api-215)", self.logged())
 
 
 class Kept(Finished):
@@ -202,7 +202,7 @@ class Kept(Finished):
         records[NAME].pop("private")
         self.sessions(records)
         self.review()
-        self.assertEqual(self.turn(), ["api PR 215: background review finished; tmux pr-watch-api-215 stays open 30 min "
+        self.assertEqual(self.turn(), ["api PR 215: background review finished; tmux review-api-215 stays open 30 min "
                                        "for questions"], "a pass ready for your approval may be asked why")
 
     def test_a_window_gone_says_so(self):
@@ -210,11 +210,11 @@ class Kept(Finished):
         self.turn()
         self.server.windows.clear()
         self.assertEqual(self.turn(), ["api PR 215: private review session ended: its window was closed "
-                                       "(tmux pr-watch-api-215)"])
+                                       "(tmux review-api-215)"])
 
 
 CLOSED_FOR_PASS = ("api PR 215: private review window closed: a failing-check pass waits (nothing asked) "
-                   "(tmux pr-watch-api-215)")
+                   "(tmux review-api-215)")
 
 
 class ShortPassWaits(Finished):

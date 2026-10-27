@@ -42,7 +42,7 @@ from thread import api as thread  # noqa: E402
 T0 = datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc)
 BRANCH = "feature/retry"
 REVIEW_SESSION = "5e55-review"
-WINDOW = "pr-watch-api-199"
+WINDOW = "review-api-199"
 
 
 def session(name, cwd="/work/api", messaging=True, **more):
@@ -102,7 +102,7 @@ class Carry(unittest.TestCase):
 
     def test_only_a_session_on_the_prs_branch_counts_for_a_pr_with_no_ticket_the_newest_discussion_first(self):
         found = [session("main", "/work/api-main"), session("web", "/work/web"), session("API-12"),
-                 session("review", tmux="pr-watch-api-199", pr_watch=True), session("runner", headless=True),
+                 session("review", tmux="review-api-199", pr_watch=True), session("runner", headless=True),
                  session("API-7", "/work/api-2"), session("nowhere", "/tmp")]
         logs = os.path.join(self.tmp, "claude", "projects", "work-api")
         os.makedirs(logs)
@@ -509,13 +509,13 @@ class Carry(unittest.TestCase):
 
     def test_a_review_with_no_window_is_reopened_with_its_memory_else_a_new_session_else_nobody_answers(self):
         self.say(thread.YOU, ["f2"], "why does it leak?", who="API-12")
-        with self.window(None), mock.patch.object(background, "reopen", return_value="pr-watch-api-199-reopened") as reopen:
+        with self.window(None), mock.patch.object(background, "reopen", return_value="review-api-199-2") as reopen:
             said = self.run_once()
         self.assertIn("why does it leak?", reopen.call_args.kwargs["first"])
         self.assertIn("api PR 199: the review's session reopened with its memory to answer your session", said[0])
         self.say(thread.YOU, ["f2"], "and f1?", who="API-12")
         with self.window(None), mock.patch.object(background, "reopen", side_effect=background.Nothing("gone")), \
-                mock.patch.object(threadreview, "fresh_session", return_value="pr-watch-api-199-reopened") as fresh:
+                mock.patch.object(threadreview, "fresh_session", return_value="review-api-199-2") as fresh:
             said = self.run_once(T0 + timedelta(minutes=1))
         self.assertIn("the review's own could not be opened again (gone)", fresh.call_args.args[3])
         self.assertIn("a new review session answers your session", said[0])

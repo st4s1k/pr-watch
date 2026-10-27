@@ -189,7 +189,7 @@ class Session(unittest.TestCase):
         self.repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "lena"}
 
     def step3(self, private):
-        text = self.conflicts.prompt({}, self.repo, 230, "s1", "pr-watch-api-230", "/own", private, 10, 5, "/bin")
+        text = self.conflicts.prompt({}, self.repo, 230, "s1", "review-api-230", "/own", private, 10, 5, "/bin")
         return next(line for line in text.splitlines() if line.startswith("3. Run "))
 
     def test_step_3_says_there_is_nothing_to_read_back(self):
@@ -219,7 +219,7 @@ class Session(unittest.TestCase):
         self.assertIn("Bash(git *--ext-diff*)", denied)
 
     def test_the_prompt_says_git_reads_run_in_its_folder_and_no_git_c(self):
-        text = self.conflicts.prompt({}, self.repo, 230, "s1", "pr-watch-api-230", "/own", False, 10, 5, "/bin")
+        text = self.conflicts.prompt({}, self.repo, 230, "s1", "review-api-230", "/own", False, 10, 5, "/bin")
         self.assertIn("git runs in this folder, no git -C", text)
         self.assertIn("git's reading commands (log, show, diff, blame)", text)
 

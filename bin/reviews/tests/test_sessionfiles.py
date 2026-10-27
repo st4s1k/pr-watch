@@ -20,7 +20,7 @@ from reviews import api, jobfiles, sessionend  # noqa: E402
 from kit import Kit  # noqa: E402
 
 NOW = datetime(2026, 10, 15, 9, 0, tzinfo=timezone.utc)
-PASS = {"repo": "api", "pr": 212, "name": "pr-watch-api-212", "session": "s-212", "startedAt": "2026-10-15T08:00:00Z",
+PASS = {"repo": "api", "pr": 212, "name": "review-api-212", "session": "s-212", "startedAt": "2026-10-15T08:00:00Z",
         "limit": 30, "stay": 15}
 
 
@@ -62,7 +62,7 @@ class SessionFiles(unittest.TestCase):
         files.write_json(api.home(self.config, name), data)
 
     def test_a_running_job_is_stopped_through_the_top_and_its_step_read_here(self):
-        self.keep("sessions.json", {"pr-watch-api-212": PASS})
+        self.keep("sessions.json", {"review-api-212": PASS})
         with mock.patch.object(commands, "outside", return_value=SimpleNamespace(stdout="")):
             jobs = api.running_jobs(Top(), self.config)
         self.assertEqual(jobs, [{"pr": "api #212", "kind": "review", "step": None, "stop": ["api", 212],
@@ -95,9 +95,9 @@ class SessionFiles(unittest.TestCase):
 
     def test_the_answering_review_reads_for_the_top_s_time_limit(self):
         start = os.path.join(self.config["state_dir"], "talk.start.json")
-        files.write_json(start, {"at": "2026-10-15T08:50:00Z", "tmux": "pr-watch-api-7", "session": "s-7",
+        files.write_json(start, {"at": "2026-10-15T08:50:00Z", "tmux": "review-api-7", "session": "s-7",
                                  "head": "abc1234"})
-        self.keep("sessions.json", {"pr-watch-api-7": {"session": "s-7"}})
+        self.keep("sessions.json", {"review-api-7": {"session": "s-7"}})
         with mock.patch.object(tmux, "alive", return_value=True):
             self.assertEqual(api.thread_reads(Top(start_path=start, minutes=30), self.config, "api", 7, now=NOW),
                              ("abc1234", None))
@@ -126,7 +126,7 @@ class SessionFiles(unittest.TestCase):
 
     def test_a_clean_review_ends_now_through_the_top_s_turn(self):
         record = dict(PASS, private=True, passEndedAt="2026-10-15T08:30:00Z")
-        self.keep("sessions.json", {"pr-watch-api-212": record})
+        self.keep("sessions.json", {"review-api-212": record})
         top = Top(private_review={"head": "abc1234", "reviewedAt": "2026-10-15T08:20:00Z", "findings": []},
                   settle_one=[("api #212: session ended", None)])
         with mock.patch("reviews.jobwait.ended", return_value=False) as waited:
@@ -143,7 +143,7 @@ class SessionFiles(unittest.TestCase):
         self.assertEqual(api.closing(Top(owed={}), self.config, record, "09:10"), {"closesAt": "09:10"})
 
     def test_a_rogue_check_says_what_it_finds_to_the_top_s_errors(self):
-        found = {"windows": {}, "processes": [], "sessions": {"pr-watch-api-212": PASS}, "reopened": {}}
+        found = {"windows": {}, "processes": [], "sessions": {"review-api-212": PASS}, "reopened": {}}
         top = Top()
         with mock.patch("reviews.rogue.scan", return_value=found):
             api.rogue_check(top, self.config, NOW)

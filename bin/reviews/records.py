@@ -1,5 +1,5 @@
 """The review sessions' state folder, <state_dir>/background/ (home()), and what its records say of a session: its tmux
-name (pr-watch-<repo>-<PR>; a reopened one's ends in REOPENED), a PR's latest pass (past.json), the Claude Code session
+name (review-<repo>-<PR>, from the name table; a reopened one's ends in -2), a PR's latest pass (past.json), the Claude Code session
 in a window (sessions.json, else reopened.json) and the folders reopened sessions work in. Read here; the records are
 written by the top for now (bin/background.py: start(), settle(), save_sessions(), reopen())."""
 from __future__ import annotations
@@ -12,8 +12,6 @@ from typing import Any, Dict, Optional, Set, TypeVar
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from sessions import api as sessions  # noqa: E402
 
-PREFIX = "pr-watch-"                                   # a review window's tmux name starts with it (until the review names move to bin/sessions/)
-REOPENED = "-reopened"                                 # the end of a reopened session's tmux name
 TIMER = sessions.TIMER                                 # the review timer's window: a review's name ends in -<pr>
 Kept = TypeVar("Kept")
 
@@ -35,13 +33,21 @@ def load(path: str, default: Kept) -> Kept:
 
 
 def session_name(repo_name: str, number: int) -> str:
-    """The tmux name of a PR's review session: pr-watch-<repo>-<PR>."""
-    return f"{PREFIX}{repo_name}-{int(number)}"
+    """The tmux name of a PR's review session: review-<repo>-<PR>."""
+    return sessions.make("review", repo_name, int(number))
 
 
 def reopened_name(repo_name: str, number: int) -> str:
-    """The tmux name of a PR's session opened again (Open terminal on a card whose window closed)."""
-    return session_name(repo_name, number) + REOPENED
+    """The tmux name of a PR's session opened again (Open terminal on a card whose window closed): round 2."""
+    return sessions.make("review", repo_name, int(number), round=2)
+
+
+def name_in(found: Dict[str, Any], repo_name: str, number: int, reopened: bool = False) -> str:
+    """The window's name to look for in a record file (`found`, loaded): the new one, or the old
+    `pr-watch-<repo>-<PR>[-reopened]` when the file has only that one (a window that started before the new names)."""
+    new = reopened_name(repo_name, number) if reopened else session_name(repo_name, number)
+    old = f"pr-watch-{repo_name}-{int(number)}" + ("-reopened" if reopened else "")
+    return old if new not in found and old in found else new
 
 
 def latest(config: Dict[str, Any], repo_name: Optional[str], number: Any) -> Optional[Dict[str, Any]]:

@@ -108,10 +108,10 @@ class Report(unittest.TestCase):
     def test_the_caller_is_the_session_its_environment_names(self):
         write_session(self.sessions, 4242, SESSION, "api-fix-74")
         self.ctl("report", "one", CLAUDE_CODE_SESSION_ID=SESSION)
-        self.ctl("report", "two", PR_WATCH_BACKGROUND="pr-watch-api-74")
+        self.ctl("report", "two", PR_WATCH_BACKGROUND="review-api-74")
         self.ctl("report", "three", CLAUDE_CODE_SESSION_ID="a-session-with-no-file")
         self.assertEqual({record["message"]: record["source"] for record in self.records()},
-                         {"one": "reported by api-fix-74", "two": "reported by pr-watch-api-74",
+                         {"one": "reported by api-fix-74", "two": "reported by review-api-74",
                           "three": "reported by a terminal"})
 
     def test_an_unknown_repo_says_the_known_ones_and_writes_nothing(self):
@@ -143,8 +143,8 @@ class Caller(unittest.TestCase):
 
     def test_pr_watch_s_session_first_then_the_claude_session_s_name_else_a_terminal(self):
         write_session(self.folder, 4242, SESSION, "api-fix-74")
-        self.assertEqual(errors_api.caller(errorsctl, {"PR_WATCH_BACKGROUND": "pr-watch-api-74",
-                                                      "CLAUDE_CODE_SESSION_ID": SESSION}), "pr-watch-api-74")
+        self.assertEqual(errors_api.caller(errorsctl, {"PR_WATCH_BACKGROUND": "review-api-74",
+                                                      "CLAUDE_CODE_SESSION_ID": SESSION}), "review-api-74")
         self.assertEqual(errors_api.caller(errorsctl, {"CLAUDE_CODE_SESSION_ID": SESSION}), "api-fix-74")
         self.assertEqual(errors_api.caller(errorsctl, {"CLAUDE_CODE_SESSION_ID": "other"}), "a terminal")
         self.assertEqual(errors_api.caller(errorsctl, {}), "a terminal")
@@ -184,7 +184,7 @@ class Sessions(unittest.TestCase):
 
     def test_each_review_s_prompt_says_report_as_its_list_spells_it(self):
         ctl = shlex.quote(os.path.join(APP, "pr-watch-ctl.sh"))
-        private = " ".join(selfreview.prompt({"state_dir": "/s"}, API, 74, SESSION, "pr-watch-api-74", 30, 30,
+        private = " ".join(selfreview.prompt({"state_dir": "/s"}, API, 74, SESSION, "review-api-74", 30, 30,
                                              APP).split())
         self.assertIn(f'with no question to anyone: {ctl} report "<what went wrong>" --pr api 74', private)
         config = {"tickets_dir": "/t", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}

@@ -42,7 +42,7 @@ Usage:
                                               the lock id, the review level and verdicts, the status file, the
                                               settings a pass needs, the PR's head, base, ticket, reviews and threads;
                                               --full (Review now): a full review, at a head reviewed before too. The
-                                              status file is <state_dir>/background/pr-watch-<repo>-<pr>/status;
+                                              status file is <state_dir>/background/review-<repo>-<pr>/status;
                                               <status>.pass.json keeps the lock and the loop for end-pass.
     watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment|none] [--note <file>]
                                              [--conflicts <file,file>]

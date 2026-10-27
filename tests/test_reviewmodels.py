@@ -100,7 +100,7 @@ class Case(unittest.TestCase):
         self.config = {"state_dir": self.state, "repos": [], "auto_review": {}}
 
     def start(self, session, minutes, kind, model="opus", effort="default", pr=215, name=None):
-        reviews.session_started(self.config, {"name": name or f"pr-watch-api-{pr}", "repo": "api", "pr": pr,
+        reviews.session_started(self.config, {"name": name or f"review-api-{pr}", "repo": "api", "pr": pr,
                                               "session": session, "kind": kind, "model": model, "effort": effort,
                                               "limit": 30, "stay": 30}, T0 + timedelta(minutes=minutes), job="review")
 
@@ -135,7 +135,7 @@ class Found(Case):
 
     def test_a_reopened_session_is_not_a_pass_its_findings_stay_on_the_pass(self):
         self.start("s-1", 0, "mine_recheck", "sonnet")
-        self.start("s-1", 40, "mine_recheck", "sonnet", name="pr-watch-api-215-reopened")   # Open terminal: its id
+        self.start("s-1", 40, "mine_recheck", "sonnet", name="review-api-215-2")   # Open terminal: its id
         reviews.pass_found(self.config, "s-1", "1" * 40, 2, None, None, T0 + timedelta(minutes=50))
         passed, reopened = reviews.session_book(self.config)
         self.assertEqual((passed.get("found"), reopened.get("found")), (2, None))
@@ -184,7 +184,7 @@ class Found(Case):
     def test_only_a_private_pass_s_end_counts_its_findings(self):
         for record, counted in (({"private": True}, True), ({}, False),
                                 ({"private": True, "conflict": {"files": ["a.py"]}}, False)):
-            sessions = {"pr-watch-api-215": dict(record, session="s-1", repo="api", pr=215, startedAt="x")}
+            sessions = {"review-api-215": dict(record, session="s-1", repo="api", pr=215, startedAt="x")}
             prwatch.write_json(background.home(self.config, "sessions.json"), sessions)
             with mock.patch.object(passfound, "record") as noted, \
                     mock.patch.object(startsoon, "freed"), mock.patch.object(jobwait, "ended"):
@@ -205,7 +205,7 @@ class Week(Case):
         self.start("s-2", 10, "mine_recheck", "sonnet", pr=216)
         self.start("s-3", 20, "full", effort="high", pr=217)
         self.start("s-4", 30, "mine_recheck", "opus", pr=218)
-        self.start("s-1", 40, "mine_recheck", "sonnet", name="pr-watch-api-215-reopened")   # its pass's: once
+        self.start("s-1", 40, "mine_recheck", "sonnet", name="review-api-215-2")   # its pass's: once
         reviews.pass_found(self.config, "s-1", "1" * 40, 1, None, None, T0)
         reviews.pass_found(self.config, "s-2", "2" * 40, 2, None, None, T0)
         reviews.pass_found(self.config, "s-4", "4" * 40, 3, 1, "s-1", T0)
@@ -217,7 +217,7 @@ class Week(Case):
                           ("Your private recheck", "Sonnet", 2, 1.5, 1, 200, 40)])
 
     def test_no_session_kept_its_model_no_line(self):
-        reviews.session_started(self.config, {"name": "pr-watch-api-1", "repo": "api", "pr": 1, "session": "s"}, T0,
+        reviews.session_started(self.config, {"name": "review-api-1", "repo": "api", "pr": 1, "session": "s"}, T0,
                                 job="review")                    # a start from before: no kind
         self.assertEqual(self.lines({}), [])
 
@@ -230,8 +230,8 @@ class Week(Case):
 class Card(Case):
     def test_a_pass_s_card_says_its_model(self):
         config = prwatch.expand({"state_dir": self.state, "repos": [], "me": "octo-reviewer"})
-        prwatch.write_json(background.home(config, "sessions.json"), {"pr-watch-api-215": {
-            "name": "pr-watch-api-215", "repo": "api", "pr": 215, "session": "s-1", "private": True, "limit": 30,
+        prwatch.write_json(background.home(config, "sessions.json"), {"review-api-215": {
+            "name": "review-api-215", "repo": "api", "pr": 215, "session": "s-1", "private": True, "limit": 30,
             "stay": 30, "startedAt": T0.strftime(prwatch.STAMP), "kind": "mine_recheck", "model": "sonnet",
             "effort": "default"}})
         with mock.patch.object(prwatch, "clock", return_value=T0):

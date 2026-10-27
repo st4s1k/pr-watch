@@ -40,7 +40,7 @@ class PrivatePass(unittest.TestCase):
 
     def test_its_steps_begin_with_lock_comments_and_verdict_skipped_and_no_claim(self):
         status, running, loop = self.begin()
-        self.assertEqual(status, os.path.join(self.folder, "background", "pr-watch-api-199", "status"))
+        self.assertEqual(status, os.path.join(self.folder, "background", "review-api-199", "status"))
         with open(status) as source:
             self.assertEqual(source.read(), "2 reading the ticket\n")
         self.assertEqual(loop[1:], [passloop.SCRIPT, "github.com/acme/api", "199", "-", status], "a loop with no lock")

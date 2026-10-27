@@ -23,7 +23,7 @@ class Turn(unittest.TestCase):
     def test_the_turn_of_the_sessions_samples_them(self):
         """The turn (bin/reviews/turn.py settle()): a cycle's end and the review timer's minute both read it, under the
         sessions' lock."""
-        sessions = {"pr-watch-api-215": {"repo": "api", "pr": 215}}
+        sessions = {"review-api-215": {"repo": "api", "pr": 215}}
         with mock.patch.object(turn, "settle_one", return_value=[]), mock.patch.object(memory, "sample") as sample:
             background.settle({"state_dir": "/nowhere"}, sessions, T0)
         sample.assert_called_once_with(sessions, rogue.windows)

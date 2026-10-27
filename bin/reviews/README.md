@@ -124,7 +124,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | Name | What it gives | Who calls it |
 |---|---|---|
 | `home`, `load`, `session_name` | the state folder `<state_dir>/background/<parts>`; a JSON file read as the kind it should be; a PR's tmux name | `bin/background.py` (keeps them as its own names for its many callers) |
-| `reopened_name`, `REOPENED`, `latest`, `session_at`, `held_copies` | a reopened session's tmux name and its end; a PR's latest pass (`past.json`); the session in a window; the folders reopened sessions hold | `bin/background.py`, `bin/sessionend.py`, `bin/threadreview.py`, `bin/readsnow.py`, `dashboard/server.py`, … |
+| `reopened_name`, `name_in`, `latest`, `session_at`, `held_copies` | a reopened session's tmux name (`review-<repo>-<PR>-2`) and where an older window's is found; a PR's latest pass (`past.json`); the session in a window; the folders reopened sessions hold | `bin/background.py`, `bin/sessionend.py`, `bin/threadreview.py`, `bin/readsnow.py`, `dashboard/server.py`, … |
 | `REVIEW_STEPS`, `PRIVATE_SKIPS` | the six steps; the steps a private review skips | `bin/review-status.py`, `bin/selfstart.py`, `bin/cardread.py` |
 | `begin_status`, `read_status`, `skipped_steps` | a pass's first status; (step, detail, waiting) of its status file; the steps it skips | `bin/review-status.py`, `tests/test_decisions.py` |
 | `status_path`, `status_line`, `session_folder`, `pass_record`, `pass_minutes` | a pass's status file; start-pass's line of it; a session's log folder; what its start kept; how long it has run | `bin/watch-prs.py`, `bin/selfstart.py`, `bin/selfreview.py`, `bin/review-status.py` |
@@ -175,7 +175,7 @@ are these names bound to the app's `Top`, for their callers until they move.
 
 ## The files it owns
 
-In `<state_dir>/background/` (`home()`), per pass `pr-watch-<repo>-<PR>/`: `status` (line 1 "<step> <what is
+In `<state_dir>/background/` (`home()`), per pass `review-<repo>-<PR>/`: `status` (line 1 "<step> <what is
 happening>", line 2 what it waits for), `status.skipped.json` (the steps it skips, with why), `status.steps.json` (the
 loop's step starts, what the lock shows, the finished steps), `status.pass.json` (what its start kept: marker, head,
 the loop's pid, the session's folder, when it began; and its end's open comments), `status.log` (the loop's output),

@@ -133,7 +133,7 @@ class PrivateReview(unittest.TestCase):
                 self.assertTrue(self.runs(command))
 
     def test_its_prompt_names_what_runs_and_the_refs_script_as_the_list_spells_it(self):
-        prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP)
+        prompt = selfreview.prompt(self.config, API, 199, SESSION, "review-api-199", 30, 30, APP)
         refs = shlex.quote(os.path.join(APP, "refs.py"))
         said = " ".join(prompt.split())
         for words in ("gh pr view, diff, checks and list, gh run view and list", "no git -C: git runs here",
@@ -152,7 +152,7 @@ class PrivateReview(unittest.TestCase):
             flags = selftools.launch_flags(self.config, "api", background.spelled)
         for kind in selfreview.KINDS:
             with self.subTest(kind=kind):
-                prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP, kind)
+                prompt = selfreview.prompt(self.config, API, 199, SESSION, "review-api-199", 30, 30, APP, kind)
                 words = [prompt, *self.rules, *flags]
                 self.assertLess(sum(len(word) + 3 for word in words), 12_000)
 
@@ -261,7 +261,7 @@ class ToolResultsFolder(unittest.TestCase):
 class FullReview(unittest.TestCase):
 
     def test_its_prompt_says_git_runs_here_the_reference_repos_through_refs_and_to_quote(self):
-        own = f"{STATE}/background/pr-watch-api-215"
+        own = f"{STATE}/background/review-api-215"
         config = {"tickets_dir": "/Users/me/tickets", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
         said = " ".join(background.prompt_of(config, API, 215, SESSION, own, APP).split())
         refs = shlex.quote(os.path.join(APP, "refs.py"))
@@ -269,7 +269,7 @@ class FullReview(unittest.TestCase):
         self.assertIn("a backslash before a space (quote that argument); git runs in this folder: no git -C", said)
 
     def runs(self, command):
-        rules = reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, f"{STATE}/background/pr-watch-api-215",
+        rules = reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, f"{STATE}/background/review-api-215",
                                           APP, background.spelled)
         return permrules.runs(command, rules, reviewtools.denied_tools())
 
@@ -361,7 +361,7 @@ class FullReview(unittest.TestCase):
 class SpecPages(unittest.TestCase):
     """A review may quote the rule it cites from the public OpenAPI spec pages; the rest of the web stays off."""
     PAGE = "https://swagger.io/docs/specification/v3_0/describing-parameters/"
-    OWN = f"{STATE}/background/pr-watch-auth-225"
+    OWN = f"{STATE}/background/review-auth-225"
     CONFIG = {"tickets_dir": "/Users/me/tickets", "state_dir": STATE,
               "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
 

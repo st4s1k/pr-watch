@@ -212,5 +212,5 @@ under the switches.
 - **End session**, once the review is done (its session stays open for your questions): ends that session early.
   Nothing changes on GitHub. The terminal has it too, next to its Close (which only closes the terminal).
 
-The tooltip of a background review has `tmux -L pr-watch attach -t pr-watch-web-77`, which opens it in a terminal.
+The tooltip of a background review has `tmux -L pr-watch attach -t review-web-77`, which opens it in a terminal.
 More: [Reviews → Background review sessions](../../reviews/README.md#background-review-sessions).

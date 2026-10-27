@@ -95,7 +95,7 @@ class PageLink(unittest.TestCase):
         config = {"state_dir": self.state, "repos": [API]}
         said = [("api PR 209: background review done", "api #209: review done: 1 finding"),
                 ("web PR 77: background review done", "web #77: review done"),   # not watched now: no card
-                ("api PR 209: background review started (tmux pr-watch-api-209)", None)]
+                ("api PR 209: background review started (tmux review-api-209)", None)]
         with mock.patch.object(prwatch, "notifications_on", return_value=True), \
                 mock.patch.object(prwatch, "after_hours", return_value=False), \
                 mock.patch.object(prwatch, "notify") as notify:

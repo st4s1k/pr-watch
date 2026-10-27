@@ -25,10 +25,20 @@ class Records(unittest.TestCase):
         files.write_json(api.home(self.config, name), data)
 
     def test_the_state_folder_and_the_names_of_a_pr_s_sessions(self):
-        self.assertEqual(api.home(self.config, "pr-watch-api-7", "status"),
-                         os.path.join(self.config["state_dir"], "background", "pr-watch-api-7", "status"))
-        self.assertEqual((api.session_name("api", "7"), api.reopened_name("api", 7)),
-                         ("pr-watch-api-7", "pr-watch-api-7" + api.REOPENED))
+        self.assertEqual(api.home(self.config, "review-api-7", "status"),
+                         os.path.join(self.config["state_dir"], "background", "review-api-7", "status"))
+        self.assertEqual((api.session_name("api", "12"), api.reopened_name("api", 12)),
+                         ("review-api-12", "review-api-12-2"))
+
+    def test_an_old_window_is_found_until_it_ends(self):
+        old, new = {"review-api-12": {}}, {"review-api-12": {}}
+        self.assertEqual(api.name_in(old, "api", 12), "review-api-12")
+        self.assertEqual(api.name_in({**old, **new}, "api", 12), "review-api-12", "both: the new one")
+        self.assertEqual(api.name_in({}, "api", 12), "review-api-12", "none: the new one")
+        gone = {"review-api-12-2": {}}
+        self.assertEqual(api.name_in(gone, "api", 12, reopened=True), "review-api-12-2")
+        self.assertEqual(api.name_in({**gone, "review-api-12-2": {}}, "api", 12, reopened=True), "review-api-12-2")
+        self.assertEqual(api.name_in({}, "api", 12, reopened=True), "review-api-12-2")
 
     def test_a_file_is_read_as_the_kind_it_should_be_else_the_default(self):
         self.assertEqual(api.load(api.home(self.config, "queue.json"), []), [], "none")
@@ -47,12 +57,12 @@ class Records(unittest.TestCase):
         self.assertIsNone(api.latest(self.config, "api", 8))
 
     def test_the_session_in_a_window_and_the_folders_reopened_sessions_hold(self):
-        self.keep("sessions.json", {"pr-watch-api-7": {"session": "s-7"}, "pr-watch-api-8": {}})
-        self.keep("reopened.json", {"pr-watch-api-8-reopened": {"session": "s-8", "copy": "/c/api-8"},
-                                    "pr-watch-api-9-reopened.next": {"pending": True, "copy": "/c/api-9"},
-                                    "pr-watch-api-6-reopened": {"session": "s-6"}})
-        self.assertEqual([api.session_at(self.config, name) for name in ("pr-watch-api-7", "pr-watch-api-8-reopened",
-                                                                         "pr-watch-api-8", "pr-watch-api-5")],
+        self.keep("sessions.json", {"review-api-7": {"session": "s-7"}, "review-api-8": {}})
+        self.keep("reopened.json", {"review-api-8-2": {"session": "s-8", "copy": "/c/api-8"},
+                                    "review-api-9-2.next": {"pending": True, "copy": "/c/api-9"},
+                                    "review-api-6-2": {"session": "s-6"}})
+        self.assertEqual([api.session_at(self.config, name) for name in ("review-api-7", "review-api-8-2",
+                                                                         "review-api-8", "review-api-5")],
                          ["s-7", "s-8", None, None])
         self.assertEqual(api.held_copies(self.config), {"/c/api-8", "/c/api-9"}, "one being reopened too")
 

@@ -35,7 +35,7 @@ OLD, NEW = "a" * 40, "b" * 40
 PR = {"number": 199, "title": "Retry the upload", "body": "Bounds the retry.", "state": "OPEN", "author": {"login": "me"},
       "headRefOid": NEW, "headRefName": "feature/retry", "baseRefName": "main", "additions": 9, "deletions": 1,
       "changedFiles": 2, "url": "https://github.com/acme/api/pull/199"}
-WINDOW, SESSION = "pr-watch-api-199-reopened", "s-review"   # the review's window, answering your session
+WINDOW, SESSION = "review-api-199-2", "s-review"   # the review's window, answering your session
 READ_IN = threadread.READ_IN
 FINDINGS = [{"file": "src/retry.py", "line": 42, "problem": "The retry never stops.", "fix": "for _ in range(3):"},
             {"file": "src/db.py", "line": 9, "problem": "The connection leaks.", "fix": "with connect() as db:"}]

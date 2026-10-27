@@ -33,7 +33,7 @@ HEAD, TEXT = "1990000aaaa", "texthash0001"
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 ADR = "docs/adr/0001-use-events.md"
 OTHER = "docs/adr/0002-one-schema-repo.md"
-SESSION = "pr-watch-api-5"
+SESSION = "review-api-5"
 
 
 class Base(unittest.TestCase):

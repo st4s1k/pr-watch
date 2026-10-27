@@ -103,10 +103,10 @@ class Commands(unittest.TestCase):
     def test_a_report_goes_to_the_report_filed_point_with_its_words_and_window(self):
         filed = []
         self.kit.on(ctl.FILED, lambda config, record, text, background: filed.append((record["id"], text, background)))
-        self.run_ctl("report", "refused twice", "--pr", "api", "107", PR_WATCH_BACKGROUND="pr-watch-api-107")
+        self.run_ctl("report", "refused twice", "--pr", "api", "107", PR_WATCH_BACKGROUND="review-api-107")
         self.run_ctl("report", "from a terminal")
         [first, second] = api.read_errors(self.kit.state_dir)
-        self.assertEqual(filed, [(first["id"], "refused twice", "pr-watch-api-107"),
+        self.assertEqual(filed, [(first["id"], "refused twice", "review-api-107"),
                                  (second["id"], "from a terminal", "")])
 
     def test_an_unknown_repo_stops_with_the_known_ones_and_writes_nothing(self):
@@ -136,8 +136,8 @@ class Caller(unittest.TestCase):
 
     def test_pr_watch_s_session_first_then_the_claude_session_s_name_else_a_terminal(self):
         top = Top(None)
-        self.assertEqual(api.caller(top, {"PR_WATCH_BACKGROUND": "pr-watch-api-74", "CLAUDE_CODE_SESSION_ID": "b1-74"}),
-                         "pr-watch-api-74")
+        self.assertEqual(api.caller(top, {"PR_WATCH_BACKGROUND": "review-api-74", "CLAUDE_CODE_SESSION_ID": "b1-74"}),
+                         "review-api-74")
         self.assertEqual(api.caller(top, {"CLAUDE_CODE_SESSION_ID": "b1-74"}), "api-fix-74")
         self.assertEqual(api.caller(top, {"CLAUDE_CODE_SESSION_ID": "other"}), "a terminal")
         self.assertEqual(api.caller(top, {}), "a terminal")

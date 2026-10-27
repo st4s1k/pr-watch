@@ -163,7 +163,7 @@ def start_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int
         try:
             with locked(path):
                 sessions = records.load(path, {})
-                left = sessions.get(records.session_name(repo["name"], entry["pr"]))   # its older window: start()
+                left = sessions.get(records.name_in(sessions, repo["name"], entry["pr"]))   # its older window: start()
                 record = launch.start(top, config, repo, entry, copy or where, now, session)   # closes it
                 if copy:
                     record["copy"] = copy

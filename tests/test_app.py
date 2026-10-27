@@ -1094,7 +1094,7 @@ class Unbuilt(unittest.TestCase, App):
             except (OSError, ValueError):
                 return None
         self.assertEqual(py("pr-watchd.py").returncode, 0, said[-1])
-        self.assertTrue(self.box.wait_for(lambda: ended("pr-watch-api-215"), timeout=20, step=0.1), said[-1])
+        self.assertTrue(self.box.wait_for(lambda: ended("review-api-215"), timeout=20, step=0.1), said[-1])
         proc, base, token = self.box.start_server(env=env, repo=inside)   # its cwd: inside the app, as the app starts it
         client = Client(base, token)
         for page in ("/", "/panel", "/setup", "/api/status", "/api/summary", "/api/config",
@@ -1107,7 +1107,7 @@ class Unbuilt(unittest.TestCase, App):
             said.append(f"{body}: {client.call('/api/action', body)}")
         said.append(f"update check: {client.call('/api/update/check', {})}")
         self.assertEqual(py("pr-watchd.py").returncode, 0, said[-1])   # the private review starts at this check
-        self.assertTrue(self.box.wait_for(lambda: ended("pr-watch-api-199"), timeout=20, step=0.1), "\n".join(said))
+        self.assertTrue(self.box.wait_for(lambda: ended("review-api-199"), timeout=20, step=0.1), "\n".join(said))
         self.box.stop(proc)
         for args in (("prwatch.py", "health"), ("update.py", "check"), ("update.py", "quick-check"),
                      ("update.py", "status"), ("setup.py", "check", "--json")):
@@ -1169,9 +1169,9 @@ class Unbuilt(unittest.TestCase, App):
 
         def pass_over():
             with open(sessions) as source:
-                return json.load(source)["pr-watch-api-215"].get("passEndedAt")
+                return json.load(source)["review-api-215"].get("passEndedAt")
         self.assertTrue(self.box.wait_for(pass_over, timeout=20, step=0.1), self.box.lines("claude.log"))
-        [start] = [args for args in self.box.tmux() if args[0] == "new-session" and "pr-watch-api-215" in args]
+        [start] = [args for args in self.box.tmux() if args[0] == "new-session" and "review-api-215" in args]
         self.assertEqual(start[start.index("-c") + 1], os.path.join(state, "checkouts", "api"))
         [run] = [entry for entry in self.box.lines("claude.log") if "args" in entry]
         session = run["args"][run["args"].index("--session-id") + 1]   # its scripts through its own link (jobfiles)
@@ -1186,7 +1186,7 @@ class Unbuilt(unittest.TestCase, App):
         self.box.wait_for(lambda: len(steps()) >= 6, step=0.1)
         self.assertEqual(steps(), [("head", 0), ("claim", 0), ("lock", 0), ("dismiss", 0), ("mark", 0), ("release", 0)])
         with open(os.path.join(state, "actions.log")) as log:
-            self.assertIn("api PR 215: background review started (tmux pr-watch-api-215)", log.read())
+            self.assertIn("api PR 215: background review started (tmux review-api-215)", log.read())
 
     def test_notifications_come_from_the_app(self):
         env = {"PR_WATCH_NO_SYSTEM_NOTIFIER": ""}

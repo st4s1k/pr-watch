@@ -8,7 +8,7 @@
 Each is a red row on the Sessions sheet with End it, and together one warning in Errors once a check finds it again
 (a window that closes as the check looks, a process that ends a moment after its window, is no warning), marked
 recovered when none is left. PR Watch's own tmux server and the timer are said as such, never rogue: ps shows the
-server as "tmux new-session -s pr-watch-billing-72", the name of the first window it ever made, not a session. The
+server as "tmux new-session -s review-billing-72", the name of the first window it ever made, not a session. The
 count of the last check is kept in background/rogue.json for the dashboard's Sessions link and the panel. A pass's
 Stop, a reopened window's close, the Errors panel and what a review owes are the top's (top.py).
 """

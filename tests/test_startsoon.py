@@ -49,7 +49,7 @@ class State(unittest.TestCase):
             out.write(stamp(minutes))
 
     def running(self, *records):
-        self.put("sessions.json", {f"pr-watch-{r['repo']}-{r['pr']}": dict({"session": f"s-{r['pr']}"}, **r)
+        self.put("sessions.json", {f"review-{r['repo']}-{r['pr']}": dict({"session": f"s-{r['pr']}"}, **r)
                                    for r in records})
 
 

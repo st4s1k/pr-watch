@@ -31,7 +31,7 @@ from netpause import api as netpause, pause  # noqa: E402
 from reviews import jobfiles, queue, ready, startsoon, startstep  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"
-NAME = "pr-watch-api-215"
+NAME = "review-api-215"
 CUT = "⏺ Reading the diff\n  ⎿  API Error: Connection error.\n\n❯ \n"          # Claude Code gave up: no network
 RETRYING = "⏺ Reading the diff\n  ⎿  API Error (Connection error.) · Retrying in 4 seconds… (attempt 2/10)\n"
 

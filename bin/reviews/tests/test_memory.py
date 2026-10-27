@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 from reviews import api, memory  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
-RUNNING, ENDED = "pr-watch-api-215", "pr-watch-web-77"
+RUNNING, ENDED = "review-api-215", "review-web-77"
 PS = "  100     1  51200\n  101   100 102400\n  102   101  10240\n  200     1 999999\n  103   100 abc\n"   # KB
 PRS, MINE = ("full", "recheck"), ("mine_first", "mine_recheck", "description")   # bin/reviews/reviewqueues.py KINDS
 
@@ -54,7 +54,7 @@ class Sample(unittest.TestCase):
         with mock.patch.object(memory.commands, "outside") as outside:
             api.sample_memory(sessions, windows)
         self.assertEqual((windows.call_count, outside.call_count), (0, 0), "no tmux and no ps call")
-        for answer in (None, {}, {"pr-watch-other-1": {"pid": 100}}, {RUNNING: {"pid": None}}):
+        for answer in (None, {}, {"review-other-1": {"pid": 100}}, {RUNNING: {"pid": None}}):
             sessions = self.sessions()
             with self.subTest(answer=answer), mock.patch.object(memory.commands, "outside", return_value=ps()):
                 api.sample_memory(sessions, lambda: answer)
@@ -78,7 +78,7 @@ class History(unittest.TestCase):
         self.config = {"state_dir": self.state, "repos": [], "auto_review": {}, "notifications": False}
 
     def pass_of(self, n, kind, peak, minutes):
-        record = {"name": f"pr-watch-api-{n}", "repo": "api", "pr": n, "session": f"s-{n}", "kind": kind,
+        record = {"name": f"review-api-{n}", "repo": "api", "pr": n, "session": f"s-{n}", "kind": kind,
                   **({"peakMB": peak} if peak is not None else {})}
         api.session_started(self.config, record, T0 + timedelta(minutes=minutes), job="review")
         api.session_ended(self.config, record, "finished", T0 + timedelta(minutes=minutes + 1))

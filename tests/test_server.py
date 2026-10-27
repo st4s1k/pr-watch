@@ -914,7 +914,7 @@ class Changes(unittest.TestCase):
             os.remove(os.path.join(claims, name))
         self.assertEqual(self.api.call("/api/summary")[1]["yourTurn"], len(me))
         repo, number = sorted(me)[0]                      # a background pass just started: no claim, no lock yet
-        name = f"pr-watch-{repo}-{number}"
+        name = f"review-{repo}-{number}"
         os.makedirs(os.path.join(self.box.state, "background", name), exist_ok=True)
         with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:
             json.dump({name: {"name": name, "repo": repo, "pr": number, "session": "s1", "limit": 30, "stay": 30,
@@ -1316,7 +1316,7 @@ class Health(unittest.TestCase):
         folder, now = os.path.join(box.state, "background"), datetime.now(timezone.utc)
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "sessions.json"), "w") as out:
-            json.dump({"pr-watch-api-215": {"name": "pr-watch-api-215", "repo": "api", "pr": 215, "session": "5e55a0b1",
+            json.dump({"review-api-215": {"name": "review-api-215", "repo": "api", "pr": 215, "session": "5e55a0b1",
                                             "startedAt": stamp(now), "limit": 30, "stay": 30}}, out)
         with open(os.path.join(folder, "queue.json"), "w") as out:
             json.dump([{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": stamp(now)}], out)
@@ -2592,8 +2592,8 @@ class BackgroundSessions(unittest.TestCase):
         folder = os.path.join(self.box.state, "background")
         os.makedirs(folder)
         with open(os.path.join(folder, "sessions.json"), "w") as out:
-            json.dump({"pr-watch-api-209": dict(record, name="pr-watch-api-209", repo="api", pr=209),
-                       "pr-watch-web-77": dict(record, name="pr-watch-web-77", repo="web", pr=77, session="s-77",
+            json.dump({"review-api-209": dict(record, name="review-api-209", repo="api", pr=209),
+                       "review-web-77": dict(record, name="review-web-77", repo="web", pr=77, session="s-77",
                                                passEndedAt=self.ended)}, out)
         with open(os.path.join(folder, "queue.json"), "w") as out:
             json.dump([{"repo": "api", "pr": 215, "lines": 2, "why": "hours", "at": self.started}], out)
@@ -2610,9 +2610,9 @@ class BackgroundSessions(unittest.TestCase):
         running = pr(data, "api", 209)
         self.assertEqual((running["turn"], running["reason"]), ("reviewing", "Starting in the background"),
                          "no lock posted yet")
-        self.assertEqual(running["background"], {"name": "pr-watch-api-209", "phase": "reviewing", "startedAt": self.started,
+        self.assertEqual(running["background"], {"name": "review-api-209", "phase": "reviewing", "startedAt": self.started,
                                                  "endedAt": None, "endsAt": stamp(utc(self.started) + timedelta(minutes=30)),
-                                                 "closesAt": None, "asking": None, "attach": "tmux -L pr-watch attach -t pr-watch-api-209",
+                                                 "closesAt": None, "asking": None, "attach": "tmux -L pr-watch attach -t review-api-209",
                                                  "session": "b1b2b3b4-0000-4000-8000-000000000209", "queuedAt": None,
                                                  "progress": None})
         done = pr(data, "web", 77)
@@ -2622,7 +2622,7 @@ class BackgroundSessions(unittest.TestCase):
         path = os.path.join(self.box.state, "background", "sessions.json")
         with open(path) as source:
             sessions = json.load(source)
-        sessions["pr-watch-api-209"]["asking"] = self.ended                # no claim 3 min after its start
+        sessions["review-api-209"]["asking"] = self.ended                # no claim 3 min after its start
         with open(path, "w") as out:
             json.dump(sessions, out)
         running = pr(self.api.status(), "api", 209)
@@ -2656,12 +2656,12 @@ class BackgroundSessions(unittest.TestCase):
         path = os.path.join(self.box.state, "background", "sessions.json")
         with open(path) as source:
             sessions = json.load(source)
-        record = dict(sessions["pr-watch-web-77"], name="pr-watch-api-214", repo="api", pr=214, session="s-214")
+        record = dict(sessions["review-web-77"], name="review-api-214", repo="api", pr=214, session="s-214")
         read = next(repo for repo in first["repos"] if repo["name"] == "api")["readFrom"]
 
         def cards(ended):
             with open(path, "w") as out:
-                json.dump(dict(sessions, **{"pr-watch-api-214": dict(record, passEndedAt=ended) if ended else
+                json.dump(dict(sessions, **{"review-api-214": dict(record, passEndedAt=ended) if ended else
                                             {key: value for key, value in record.items() if key != "passEndedAt"}}), out)
             return self.api.call("/api/status")[1]
 
@@ -2692,7 +2692,7 @@ class BackgroundSessions(unittest.TestCase):
         code, answer = self.api.call("/api/action", {"action": "review-close", "repo": "web", "pr": 77})
         self.assertEqual((code, answer["message"]), (200, "web #77: session closed"))
         self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"],
-                         [["kill-session", "-t", "=pr-watch-api-209"], ["kill-session", "-t", "=pr-watch-web-77"]])
+                         [["kill-session", "-t", "=review-api-209"], ["kill-session", "-t", "=review-web-77"]])
         self.assertEqual(json.loads(self.box.state_file("background/sessions.json")), {})
         code, answer = self.api.call("/api/action", {"action": "review-close", "repo": "web", "pr": 77})
         self.assertEqual((code, answer["message"]), (400, "web #77: no background session"))
@@ -2734,10 +2734,10 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(code, 200, answer)
         self.assertIn("api #209: review stopped", answer["message"])
         self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"],
-                         [["kill-session", "-t", "=pr-watch-api-209"]])
+                         [["kill-session", "-t", "=review-api-209"]])
         self.assertEqual(os.listdir(os.path.join(self.box.state, "claims")), ["api.214.2140000.json"], "its claim released")
         self.assertIn("api PR 209: background review stopped from Shut down", self.box.state_file("actions.log"))
-        self.assertEqual(list(json.loads(self.box.state_file("background/sessions.json"))), ["pr-watch-web-77"])
+        self.assertEqual(list(json.loads(self.box.state_file("background/sessions.json"))), ["review-web-77"])
 
     def quit(self):
         """The app's Quit: pr-watch-ctl.sh quit. Returns the launchctl calls it made (no print)."""
@@ -2762,7 +2762,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(self.quit(), [["disable", target], ["bootout", target]])
         self.assertEqual(json.loads(self.box.state_file(".pr-watchd.off"))["by"], "quit")
         self.assertEqual([args for args in self.box.tmux() if args[0] == "kill-session"],
-                         [["kill-session", "-t", "=pr-watch-api-209"], ["kill-session", "-t", "=pr-watch-web-77"],
+                         [["kill-session", "-t", "=review-api-209"], ["kill-session", "-t", "=review-web-77"],
                           ["kill-session", "-t", "=pr-watch-timer"]])
         self.assertEqual(os.listdir(os.path.join(self.box.state, "claims")), ["api.214.2140000.json"], "its claim released")
         self.assertIn("api PR 209: background review stopped from Quit", self.box.state_file("actions.log"))
@@ -2787,7 +2787,7 @@ class BackgroundSessions(unittest.TestCase):
         done = self.box.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), "quit"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertIn("Watcher off, but launchd still lists it", done.stdout)
-        self.assertIn(["kill-session", "-t", "=pr-watch-api-209"], self.box.tmux(), "the sessions end all the same")
+        self.assertIn(["kill-session", "-t", "=review-api-209"], self.box.tmux(), "the sessions end all the same")
         self.assertTrue(self.box.wait_for(lambda: self.proc.poll() is not None, timeout=10), "the dashboard stopped")
         os.remove(os.path.join(self.box.fake, "launchd", label + ".stuck"))
         self.box.run(["launchctl", "bootout", f"gui/{os.getuid()}/{label}"])
@@ -2810,7 +2810,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual(json.loads(marker)["by"], "shut down")
         self.assertEqual(self.quit(), [], "off already: launchd is left as it is")
         self.assertEqual(self.box.state_file(".pr-watchd.off"), marker)
-        self.assertIn(["kill-session", "-t", "=pr-watch-api-209"], self.box.tmux())
+        self.assertIn(["kill-session", "-t", "=review-api-209"], self.box.tmux())
         self.assertTrue(self.box.wait_for(lambda: self.proc.poll() is not None, timeout=10), "the dashboard stopped")
         self.assertEqual(self.reopen(), (0, "Nothing to do", []))
         self.assertEqual(self.box.state_file(".pr-watchd.off"), marker)
@@ -3019,7 +3019,7 @@ class BackgroundSessions(unittest.TestCase):
                                                        "web #81"))
         started = lambda: [args[args.index("-s") + 1] for args in self.box.tmux()   # noqa: E731
                            if args[0] == "new-session" and "pr-watch-timer" not in args]
-        self.assertEqual(self.box.wait_for(started), ["pr-watch-web-81"], "at once, in press order: web #81 was first")
+        self.assertEqual(self.box.wait_for(started), ["review-web-81"], "at once, in press order: web #81 was first")
         waiting = lambda: sorted(entry["pr"] for entry in json.loads(self.box.state_file("background/queue.json")))  # noqa
         self.assertTrue(self.box.wait_for(lambda: waiting() == [209, 215]), waiting())
         self.assertEqual(review_now("api", 215), (200, "api #215 is 2nd in the queue: it starts at the first check after "
@@ -3151,9 +3151,9 @@ class AtOnceWarning(unittest.TestCase):
         with open(os.path.join(self.box.state, "sessions.log"), "a") as log:
             for n, peak in enumerate(peaks, first):
                 at = stamp(self.moment - timedelta(hours=1))
-                log.write(json.dumps({"at": at, "event": "start", "tmux": f"pr-watch-api-{n}", "session": f"s-{n}",
+                log.write(json.dumps({"at": at, "event": "start", "tmux": f"review-api-{n}", "session": f"s-{n}",
                                       "repo": "api", "pr": n, "kind": "full"}) + "\n")
-                log.write(json.dumps({"at": at, "event": "end", "tmux": f"pr-watch-api-{n}", "why": "finished",
+                log.write(json.dumps({"at": at, "event": "end", "tmux": f"review-api-{n}", "why": "finished",
                                       "peakMB": peak}) + "\n")
 
     def test_past_4_it_asks_every_time_and_says_what_each_review_took_here_up_to_8(self):
@@ -3203,9 +3203,9 @@ class Terminal(unittest.TestCase):
         folder = os.path.join(self.box.state, "background")
         os.makedirs(folder)
         with open(os.path.join(folder, "sessions.json"), "w") as out:
-            json.dump({"pr-watch-api-209": dict(record, name="pr-watch-api-209", repo="api", pr=209),
-                       "pr-watch-web-77": dict(record, name="pr-watch-web-77", repo="web", pr=77)}, out)
-        done = self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", "pr-watch-api-209", "-c", self.box.home,
+            json.dump({"review-api-209": dict(record, name="review-api-209", repo="api", pr=209),
+                       "review-web-77": dict(record, name="review-web-77", repo="web", pr=77)}, out)
+        done = self.box.run(["tmux", "-L", "pr-watch", "new-session", "-d", "-s", "review-api-209", "-c", self.box.home,
                              "sleep", "300"])
         self.assertEqual(done.returncode, 0, done.stderr)   # web #77's session is gone: only its record is left
         proc, self.base, self.token = self.box.start_server()
@@ -3255,37 +3255,37 @@ class Terminal(unittest.TestCase):
 
     def test_the_session_opens_in_the_page_takes_keys_and_its_size_and_close_leaves_it_running(self):
         conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209, "cols": 100, "rows": 30})
-        self.assertEqual((answer.status, answer.getheader("X-Terminal-Session")), (200, "pr-watch-api-209"))
+        self.assertEqual((answer.status, answer.getheader("X-Terminal-Session")), (200, "review-api-209"))
         term = answer.getheader("X-Terminal-Id")
-        seen = self.until(answer, "[fake tmux] attached to pr-watch-api-209 (100x30)", "")
+        seen = self.until(answer, "[fake tmux] attached to review-api-209 (100x30)", "")
         self.assertEqual(self.call("/api/terminal/input", {"id": term, "data": "héllo\r"}), (200, {"ok": True}))
         seen = self.until(answer, "got: héllo", seen)
         self.assertEqual(self.call("/api/terminal/resize", {"id": term, "cols": 120, "rows": 40}), (200, {"ok": True}))
         self.until(answer, "size 120x40", seen)
-        self.assertIn(["-u", "attach-session", "-t", "=pr-watch-api-209"], self.box.tmux())
+        self.assertIn(["-u", "attach-session", "-t", "=review-api-209"], self.box.tmux())
         self.assertEqual(len(self.attached()), 1)
         self.assertEqual(self.call("/api/terminal/close", {"id": term}), (200, {"ok": True}))
         self.assertTrue(self.box.wait_for(lambda: not self.attached(), timeout=10), "the tmux client is gone")
         self.assertEqual(answer.read(), b"", "the stream ends")
         conn.close()
-        self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=pr-watch-api-209"]).returncode, 0,
+        self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=review-api-209"]).returncode, 0,
                          "the session goes on")
         self.assertEqual(self.call("/api/terminal/input", {"id": term, "data": "x"})[0], 404)
 
     def test_a_session_an_older_version_started_on_the_default_tmux_server_opens_too(self):
-        done = self.box.run(["tmux", "new-session", "-d", "-s", "pr-watch-web-77", "-c", self.box.home, "sleep", "300"])
+        done = self.box.run(["tmux", "new-session", "-d", "-s", "review-web-77", "-c", self.box.home, "sleep", "300"])
         self.assertEqual(done.returncode, 0, done.stderr)   # before pr-watch had its own tmux server (-L pr-watch)
         conn, answer = self.request("/api/terminal/open", {"repo": "web", "pr": 77})
         self.assertEqual(answer.status, 200)
-        self.until(answer, "[fake tmux] attached to pr-watch-web-77", "")
-        self.assertIn({"args": ["-u", "attach-session", "-t", "=pr-watch-web-77"], "server": "default"},
+        self.until(answer, "[fake tmux] attached to review-web-77", "")
+        self.assertIn({"args": ["-u", "attach-session", "-t", "=review-web-77"], "server": "default"},
                       [{key: entry[key] for key in ("args", "server")} for entry in self.box.lines("tmux.log")])
         conn.close()
 
     def test_eight_terminals_at_most_and_a_server_that_stops_detaches_them(self):
         opened = [self.request("/api/terminal/open", {"repo": "api", "pr": 209}) for _ in range(8)]
         for conn, answer in opened:
-            self.until(answer, "attached to pr-watch-api-209", "")
+            self.until(answer, "attached to review-api-209", "")
         self.assertEqual(self.call("/api/terminal/open", {"repo": "api", "pr": 209}),
                          (409, {"ok": False, "message": "8 terminals are open already: close one first"}))
         self.assertNotIn('"terminal"', self.box.state_file("errors.log"), "a limit, not an error")
@@ -3300,13 +3300,13 @@ class Terminal(unittest.TestCase):
 
     def test_the_page_going_away_detaches_and_the_session_ending_ends_the_stream(self):
         conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209, "cols": 80, "rows": 24})
-        self.until(answer, "attached to pr-watch-api-209 (80x24)", "")
+        self.until(answer, "attached to review-api-209 (80x24)", "")
         answer.fp.raw._sock.shutdown(2)                   # the page closed or the panel aborted its read
         answer.close()
         self.assertTrue(self.box.wait_for(lambda: not self.attached(), timeout=10), "the tmux client is gone")
         conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209})
         self.until(answer, "(80x24)", "")                 # no size given: 80x24
-        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-209"])
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=review-api-209"])
         self.until(answer, "session ended", "")
         self.assertEqual(answer.read(), b"")
         conn.close()
@@ -3316,13 +3316,13 @@ class Terminal(unittest.TestCase):
 
     def closed(self, transcript=True, head="a" * 40):
         """api #209's pass over and its window closed: only its record in past.json (and its log, unless not)."""
-        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=pr-watch-api-209"])
+        self.box.run(["tmux", "-L", "pr-watch", "kill-session", "-t", "=review-api-209"])
         folder = os.path.join(self.box.state, "background")
         with open(os.path.join(folder, "sessions.json"), "w") as out:
             json.dump({}, out)
         started = stamp(datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=2))
         with open(os.path.join(folder, "past.json"), "w") as out:
-            json.dump({"api#209": [{"session": "s-old", "name": "pr-watch-api-209", "repo": "api", "pr": 209,
+            json.dump({"api#209": [{"session": "s-old", "name": "review-api-209", "repo": "api", "pr": 209,
                                     "where": self.box.home, "head": head, "startedAt": started,
                                     "passEndedAt": started}]}, out)
         with open(os.path.join(self.box.state, "events.log"), "a") as out:
@@ -3351,12 +3351,12 @@ class Terminal(unittest.TestCase):
                          {"head": "aaaaaaa", "open": False, "why": None, "session": "s-old"})
         conn, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209, "cols": 100, "rows": 30})
         self.assertEqual((answer.status, answer.getheader("X-Terminal-Session"), answer.getheader("X-Terminal-Reopened"),
-                          answer.getheader("X-Terminal-Claude")), (200, "pr-watch-api-209-reopened", "1", "s-old"))
+                          answer.getheader("X-Terminal-Claude")), (200, "review-api-209-2", "1", "s-old"))
         self.assertEqual(urllib.parse.unquote(answer.getheader("X-Terminal-Note")),
                          "Review of aaaaaaa · the PR is now at 2090000 (2 pushes since)")
-        self.until(answer, "attached to pr-watch-api-209-reopened (100x30)", "")
+        self.until(answer, "attached to review-api-209-2 (100x30)", "")
         [started] = [entry for entry in self.box.lines("tmux.log") if entry["args"][0] == "new-session"
-                     and "pr-watch-api-209-reopened" in entry["args"]]
+                     and "review-api-209-2" in entry["args"]]
         args = started["args"]
         self.assertEqual(args[args.index("-c") + 1], self.box.home, "in its own folder: Claude Code finds it there")
         self.assertEqual(args[args.index("--resume") + 1], "s-old")
@@ -3364,12 +3364,12 @@ class Terminal(unittest.TestCase):
         self.assertEqual(started["server"], "pr-watch")
         conn.close()
         reopened = json.loads(self.box.state_file("background/reopened.json"))
-        self.assertEqual(reopened["pr-watch-api-209-reopened"]["session"], "s-old")
+        self.assertEqual(reopened["review-api-209-2"]["session"], "s-old")
         again, answer = self.request("/api/terminal/open", {"repo": "api", "pr": 209})
-        self.until(answer, "attached to pr-watch-api-209-reopened", "")
+        self.until(answer, "attached to review-api-209-2", "")
         again.close()
         self.assertEqual(len([entry for entry in self.box.tmux() if entry[0] == "new-session"
-                              and "pr-watch-api-209-reopened" in entry]), 1, "one already open is used as it is")
+                              and "review-api-209-2" in entry]), 1, "one already open is used as it is")
         code, saved = self.call("/api/terminal/export", {"repo": "api", "pr": 209, "session": "s-old"})
         self.assertEqual(code, 200, saved)
         self.assertTrue(saved["message"].startswith("Saved api-209-aaaaaaa-"), saved)
@@ -3388,7 +3388,7 @@ class Terminal(unittest.TestCase):
                          (404, {"ok": False, "message": "api #209: nothing to export: Claude Code no longer has its "
                                                         "session"}))
         self.assertFalse([entry for entry in self.box.tmux() if entry[0] == "new-session"
-                          and "pr-watch-api-209-reopened" in entry])
+                          and "review-api-209-2" in entry])
 
     def test_only_the_page_on_this_mac_opens_it(self):
         body = {"repo": "api", "pr": 209}
@@ -3408,7 +3408,7 @@ class Terminal(unittest.TestCase):
                          (400, {"ok": False, "message": "which PR?"}))
         conn, answer = self.request("/api/terminal/open", body)
         term = answer.getheader("X-Terminal-Id")
-        self.until(answer, "attached to pr-watch-api-209", "")
+        self.until(answer, "attached to review-api-209", "")
         for what, sent in (("input", {"id": term, "data": "rm -rf ~\r"}), ("resize", {"id": term, "cols": 9, "rows": 9}),
                            ("close", {"id": term})):
             self.assertEqual(self.call(f"/api/terminal/{what}", sent, headers={"Origin": "http://evil.example"})[0], 403,

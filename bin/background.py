@@ -93,7 +93,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     the session starts (after the clone, the fetch and the check): one turned off meanwhile starts no pass, and the PR
     leaves the queue with one line ("not started: Auto review is off for web since 17:43"). A PR asked for with Review
     now starts while it is Only when you ask (you asked for it), whichever rule or switch says it. The session:
-        tmux new-session -d -s pr-watch-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
+        tmux new-session -d -s review-<repo>-<pr> -c <folder> -e ... claude "<prompt>" --session-id <uuid>
             --name "review <repo> #<pr>" --permission-mode dontAsk [--model, --effort: its kind's, bin/reviews/models.py]
             --allowedTools <the fixed list: gh, git, reading files, the skill, pr-watch's scripts, the skills' helpers,
             writing only in tickets_dir and the session's own folder, rm only there>
@@ -125,7 +125,7 @@ start failed: "" for every PR, "web#77" for one PR, else per repo), claude-login
 min: bin/health/login.py), and a folder per session for the files of its pass (the status file of review-status.py).
 Each start and end of a session, and why it ended, goes into <state_dir>/sessions.log (bin/reviews/history.py: the
 Sessions sheet); each check looks for rogue sessions (bin/rogue.py). Actions go to actions.log: "web PR 77: background review started (tmux
-pr-watch-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...", "... asked for from the dashboard"
+review-web-77)", "... finished; ...", "... stopped: ...", "... failed: ...", "... asked for from the dashboard"
 (Review now).
 What fails also goes to errors.log (prwatch.report, source "background reviews": the dashboard's Errors panel), with a
 fix hint: tmux, Claude Code or the skill missing while background sessions are wanted, a start that fails (not logged
@@ -304,7 +304,7 @@ def revive_timer(config):
 # Each pass's session is kept per PR in past.json (its Claude Code session id, its folder, the head it read), the last
 # PAST_KEPT of each. Open terminal on a PR whose window has closed starts its latest one again, `claude --resume <id>`
 # in its own folder (a pass's worktree made again at the reviewed head), with the list and the hook it had, in tmux
-# pr-watch-<repo>-<PR>-reopened (reopened.json). It closes stay_open_minutes after its last input. A newer pass is
+# review-<repo>-<PR>-2 (reopened.json). It closes stay_open_minutes after its last input. A newer pass is
 # always a new session: the hook refuses any change from an older one (bin/newerreview.py).
 
 PAST_KEPT = 5
@@ -374,8 +374,8 @@ def reopen(config, repo_name, number, now=None, first=None):
     now, name = now or prwatch.clock(), reviews.reopened_name(repo_name, number)
     path = home(config, "reopened.json")
     record = reviews.latest(config, repo_name, number)
-    live = load(home(config, "sessions.json"), {}).get(session_name(repo_name, number))
-    if isinstance(live, dict) and tmux.alive(session_name(repo_name, number)):
+    own = reviews.name_in(kept := load(home(config, "sessions.json"), {}), repo_name, number)
+    if isinstance(kept.get(own), dict) and tmux.alive(own):
         raise Nothing("its review session runs now: Open terminal opens it")
     with locked(path):
         records = load(path, {})
@@ -546,12 +546,13 @@ def note_of(record, head_now, pushes):
 def end(config, repo_name, number, by="the dashboard"):
     """Stop (a running pass: its session closed, its claim released, its lock dismissed) or End session (a finished
     pass: its window closed now; a recheck running there is ended as by Stop). Returns (ok, message)."""
-    name, path = session_name(repo_name, number), home(config, "sessions.json")
+    path = home(config, "sessions.json")
     with locked(path):
         sessions = load(path, {})
-        record = sessions.pop(name, None)
+        record = sessions.pop(name := reviews.name_in(sessions, repo_name, number), None)
         if record is None:
-            if close_reopened(config, reviews.reopened_name(repo_name, number), f"End session from {by}"):
+            reopened = reviews.name_in(load(home(config, "reopened.json"), {}), repo_name, number, reopened=True)
+            if close_reopened(config, reopened, f"End session from {by}"):
                 reviewowes.left(config, repo_name, number, by)   # what it owed your session then: not asked again
                 return True, f"{repo_name} #{number}: reopened session closed"
             return False, f"{repo_name} #{number}: no background session"

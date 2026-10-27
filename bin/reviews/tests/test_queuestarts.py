@@ -83,7 +83,7 @@ class QueueAndStarts(unittest.TestCase):
         self.addCleanup(shortpasses.TABLE.pop, "stubpass", None)
         files.write_json(api.home(self.config, "queue.json"), [
             {"repo": "api", "pr": 7, "lines": 3, "why": "auto", "at": "2026-10-15T08:00:00Z", "stubpass": {"head": "a"}}])
-        files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})   # a review's window is open
+        files.write_json(api.home(self.config, "sessions.json"), {"review-api-7": {}})   # a review's window is open
         top = self.top(live_claims={}, working_hours={"active": True})
         with mock.patch.object(ready, "active", return_value=(True, True)):
             self.assertIsNone(api.take_next(top, self.config, {}, NOW, said=[]))
@@ -110,7 +110,7 @@ class QueueAndStarts(unittest.TestCase):
         api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
         api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
         self.assertEqual(lines(), ["pass api#7:stubpass: none → queued by app v1 · auto"], "queued once")
-        files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})   # a review's window is open
+        files.write_json(api.home(self.config, "sessions.json"), {"review-api-7": {}})   # a review's window is open
         with mock.patch.object(ready, "active", return_value=(True, True)):
             self.assertIsNone(api.take_next(top, self.config, {}, NOW, said=[]))
         self.assertEqual(lines()[1:], ["pass api#7:stubpass: queued → waits by app v2"])
@@ -120,7 +120,7 @@ class QueueAndStarts(unittest.TestCase):
                 mock.patch.object(startstep.folders, "sweep_copies"), \
                 mock.patch.object(startstep.folders, "own_copy", return_value="/copy"), \
                 mock.patch.object(startstep.startpick, "switched_off", return_value=""), \
-                mock.patch.object(startstep.launch, "start", return_value={"name": "pr-watch-api-7"}), \
+                mock.patch.object(startstep.launch, "start", return_value={"name": "review-api-7"}), \
                 mock.patch.object(startstep.history, "started"):
             startstep.start_next(top, self.config, {}, NOW)
         self.assertEqual(lines()[2:], ["pass api#7:stubpass: waits → running by app v3"])
@@ -132,7 +132,7 @@ class QueueAndStarts(unittest.TestCase):
         self.addCleanup(shortpasses.TABLE.pop, "stubpass", None)
         top = self.top(live_claims={}, working_hours={"active": True})
         api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
-        files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})
+        files.write_json(api.home(self.config, "sessions.json"), {"review-api-7": {}})
         with mock.patch.object(ready, "active", return_value=(True, True)):
             api.take_next(top, self.config, {}, NOW, said=[])
         with open(os.path.join(self.config["state_dir"], statemachine.LOG)) as source:
@@ -172,7 +172,7 @@ class QueueAndStarts(unittest.TestCase):
         self.assertEqual(usagehold.of(self.config, "api#7", NOW), {}, "no limit holds it now: the note goes")
 
     def test_a_stopped_pass_takes_its_lock_off_through_the_top(self):
-        record = {"repo": "api", "pr": 7, "name": "pr-watch-api-7", "session": "s-7"}
+        record = {"repo": "api", "pr": 7, "name": "review-api-7", "session": "s-7"}
         top = self.top(claims_dir=os.path.join(self.config["state_dir"], "claims"), live_claims={},
                        take_off_lock=("", ""), fold_finished=(None, ""))
         self.assertEqual(api.end_pass(top, self.config, record, "stopped"), "")
@@ -187,7 +187,7 @@ class SessionEnvironment(unittest.TestCase):
 
     def test_a_review_session_on_an_enterprise_repo_gets_its_host(self):
         top = Top(gh_path="/opt/gh/gh", config_passed_on="/c/config.json")
-        values = api.session_env(top, "pr-watch-api-7", "/opt/claude/claude", "github.example.com")[1::2]
+        values = api.session_env(top, "review-api-7", "/opt/claude/claude", "github.example.com")[1::2]
         self.assertIn("GH_HOST=github.example.com", values)
-        self.assertFalse([value for value in api.session_env(top, "pr-watch-api-7", "/opt/claude/claude", "github.com")[1::2]
+        self.assertFalse([value for value in api.session_env(top, "review-api-7", "/opt/claude/claude", "github.com")[1::2]
                           if value.startswith("GH_HOST")])

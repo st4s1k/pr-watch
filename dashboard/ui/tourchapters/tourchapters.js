@@ -124,7 +124,7 @@ const TOUR = (() => {
     draw() {                                            // its count line and one row, as the sheet draws them
       const box = document.createElement("div");
       sessionSheet.draw(box, {rows: [{repo: "payments", pr: 123, job: "review", model: "Opus", head: "abc1234", startedAt: ago(600),
-        state: "running", actions: 9, units: 840000, tmux: "pr-watch-payments-123", can: {term: true, end: "review-stop", export: true}}],
+        state: "running", actions: 9, units: 840000, tmux: "review-payments-123", can: {term: true, end: "review-stop", export: true}}],
         page: 1, pages: 1, live: 1, rogue: 0, when, local: LOCAL_PAGE});
       return box;
     }};

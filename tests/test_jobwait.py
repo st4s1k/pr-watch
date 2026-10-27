@@ -51,7 +51,7 @@ class State(unittest.TestCase):
         updates.remember(prwatch.HOST, self.config, autoWait=wait)
 
     def record(self, repo, number):
-        return {"name": f"pr-watch-{repo}-{number}", "repo": repo, "pr": number, "session": f"s-{repo}",
+        return {"name": f"review-{repo}-{number}", "repo": repo, "pr": number, "session": f"s-{repo}",
                 "startedAt": "2030-01-01T10:00:00Z"}
 
     def passes(self, records):
@@ -93,7 +93,7 @@ class Ended(State):
         self.assertEqual(self.started(lambda: jobwait.ended(self.config)), (False, 0), "the pass runs")
         self.assertEqual(self.started(lambda: self.end("api")), (None, 1))
         with open(path) as source:
-            self.assertIn("passEndedAt", json.load(source)["pr-watch-api-212"])
+            self.assertIn("passEndedAt", json.load(source)["review-api-212"])
 
     def test_a_wait_written_after_a_job_ended_tries_again(self):
         """A job that ended between the try's look at the jobs and its write of the wait: the write tries again (the

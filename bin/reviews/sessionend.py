@@ -140,8 +140,8 @@ def behind(record: Record, waiting: Dict[str, List[Record]]) -> str:
 def window_of(sessions: Dict[str, Any], reopened: Dict[str, Any], entry: Record) -> Optional[Tuple[str, Record]]:
     """(tmux name, record) of the window of the entry's PR that another kind of pass has (its review's, a short pass
     of another kind, a reopened one), None when none: a short pass in line starts after that window closes."""
-    for name, group in ((records.session_name(entry["repo"], entry["pr"]), sessions),
-                        (records.reopened_name(entry["repo"], entry["pr"]), reopened)):
+    for group, again in ((sessions, False), (reopened, True)):
+        name = records.name_in(group, entry["repo"], entry["pr"], again)
         found = group.get(name)
         if found is not None and shortpasses.kind(found) != shortpasses.kind(entry):
             return name, found if isinstance(found, dict) else {}
@@ -272,7 +272,7 @@ def past(top: Top, config: Dict[str, Any], reopened: Any, repo_name: str, number
     ended = isinstance(note, dict) and bool(record.get("session")) and note.get("session") == record["session"]
     return {"at": record.get("passEndedAt") or record.get("startedAt"), "startedAt": record.get("startedAt"),
             "queuedAt": record.get("queuedAt"), "head": (record.get("head") or "")[:7] or None,
-            "session": record.get("session"), "open": records.reopened_name(repo_name, number) in reopened,
+            "session": record.get("session"), "open": records.name_in(reopened, repo_name, number, True) in reopened,
             "why": top.reopenable(config, record) or None, "ended": f"session ended: {NOTHING}" if ended else None,
             "reviewed": passcard.reviewed(records.home(config, records.session_name(repo_name, number), "status"),
                                           record)}
@@ -282,8 +282,10 @@ def now(top: Top, config: Dict[str, Any], repo_name: str, number: int) -> List[S
     """A finding marked on its card (dashboard/mine.py): the PR's finished private review that has nothing left to
     answer ends now, not at the timer's next turn. Returns what it said. Never raises: the mark is saved, and the
     timer's turn ends it within a minute."""
-    path, name = records.home(config, "sessions.json"), records.session_name(repo_name, number)
-    record = records.load(path, {}).get(name)
+    path = records.home(config, "sessions.json")
+    kept = records.load(path, {})
+    name = records.name_in(kept, repo_name, number)
+    record = kept.get(name)
     if not isinstance(record, dict) or not record.get("passEndedAt") or not nothing_left(top, config, record):
         return []                                         # the usual answer, without the sessions' lock
     try:

@@ -231,6 +231,7 @@ class Live(unittest.TestCase):
         self.assertEqual(sessionlive.role("ABC-1 · Fixing #107"), "Fixing #107")
         self.assertEqual(sessionlive.role("fix-ABC-1-api-107"), "Fixing #107", "the name table's names")
         self.assertEqual(sessionlive.role("fix-ABC-1-api-107-2"), "Fixing #107")
+        self.assertEqual(sessionlive.role("review-api-12-2"), "Reviewing #12", "a reopened review window")
         self.assertEqual(sessionlive.role("plan-ABC-1-api"), "Planning")
         self.assertEqual(sessionlive.role("build-ABC-1-api-2"), "Implementing")
         self.assertEqual(sessionlive.role("Review"), "Review")

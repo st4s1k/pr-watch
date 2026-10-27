@@ -93,7 +93,7 @@ class AReviewStart(Base):
         claude = run.index(launches.CLAUDE)
         whole = LONG + launch.keepgoing.standing({"kind": "full", "model": "default"})   # on Opus: the paragraph last
         self.assertEqual(run[claude + 1:claude + 4], [whole, "--session-id", "s-1"])
-        self.assertEqual(run[-7:], [";", "set-option", "-w", "-t", "=pr-watch-api-215:", "remain-on-exit", "on"],
+        self.assertEqual(run[-7:], [";", "set-option", "-w", "-t", "=review-api-215:", "remain-on-exit", "on"],
                          "its window still kept for how it ended")
 
     def test_a_public_review_may_read_its_own_folder(self):
@@ -102,7 +102,7 @@ class AReviewStart(Base):
             run = launches.new_session(self.config, repo, {"pr": 215}, self.tmp,
                                        datetime(2026, 10, 9, 22, 47, tzinfo=timezone.utc), "s-1",
                                        os.path.join(self.tmp, "bin"))
-        own = launch.records.home(self.config, "pr-watch-api-215")
+        own = launch.records.home(self.config, "review-api-215")
         added = [run[at + 1] for at, arg in enumerate(run) if arg == "--add-dir"]
         self.assertIn(own, added)
 

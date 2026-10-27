@@ -306,6 +306,7 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
         hands.launch(config, repo, name, where, session, name, text, limits, rules=devhands.pr_rules(config, where, limits))
     except Exception:
         untell(config, repo_name, number, session, ids)
+        sessions.give_back(config["state_dir"], name)  # the start never ran: the next one is not -2
         raise
     takeover.handover(config, ticket, {"session": session, "name": name}, claimed.get("because") or takeover.NOBODY,
                       now)

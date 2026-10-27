@@ -30,10 +30,10 @@ export function shipKit() {
     cuts: [],                                        // each cut's outcome, true when none left
     heads: [],                                       // origin/main at each look, main0 when none left
     base: [],                                        // the item's base commits ({ sha, subject })
-    clashes: [],                                     // the shas of those that clash when picked
-    item: { name: 'First item.', slug: 'first-item' },   // what park.py finds by a name it matches
-    matches: () => true,                             // park.py finds an item by that name
-    parked: true,                                    // the park's commit pushed
+    queues: {},                                      // sha → the queue folder's list as of that commit (shipeach.ts)
+    item: { name: 'First item.', slug: 'first-item' },   // what the queue folder finds by a name it matches
+    matches: () => true,                             // the queue folder has an item by that name
+    parked: true,                                    // the queue folder took the park
     at: {},                                          // the sha checked out in each folder
     noTree: false,                                   // the fix folder cannot be checked out
     macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
@@ -139,27 +139,17 @@ export function shipKit() {
       return `/t/sessions/release-${version}-failed-1146.log`
     },
     subject: () => 'First item. What it does.',
-    parkTree: () => {
-      step('park tree')
-      w.at[PARK] = 'parked0'
-      return true
-    },
     baseCommits: () => w.base,
-    keep: (sha) => {
-      step(`keep ${sha}`)
-      return !w.clashes.includes(sha)
-    },
-    parkItem: (subject, why, build, anyway) => {
-      step(`park.py ${subject} · ${why} · ${build}${anyway ? ' · anyway' : ''}`)
-      const slug = subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-      if (anyway) return { name: subject, slug }
-      return w.matches(subject) ? w.item : null
+    queueAt: (sha) => w.queues[sha] ?? '',
+    queueParked: (names, why, build) => {            // the first name that matches; each one tried is a step
+      if (!w.parked) return null
+      for (const name of names) {
+        step(`park.py ${name} · ${why} · ${build}`)
+        if (w.matches(name)) return w.item
+      }
+      return null
     },
     markParked: (slug, sha) => step(`refs/parked/${slug} ${sha}`),
-    commitParked: (name) => {
-      step(`commit parked ${name}`)
-      return w.parked
-    },
   }
   return w
 }

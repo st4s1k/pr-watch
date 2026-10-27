@@ -2,8 +2,8 @@
 // build, the next one built on it; the queue empty, STOP, the usage gate, an empty Bugs list; two parks in a row, a ship
 // that failed, an item that does not move, one built in parts; the replay onto a fixed item before, a park when it does
 // not replay; WAITING, the usage limit, the network, a build that did not finish; a commit shipped first; the build
-// prompt word for word; the queue change on main before its build, after the item being shipped, its inbox files taken
-// only then; what the build folder has uncommitted kept on a branch before each build.
+// prompt word for word; the inbox's new items named to the groom, nothing pushed to main before a build (the queue is
+// a folder); what the build folder has uncommitted kept on a branch before each build.
 // The bash side: buildreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -21,17 +21,15 @@ import { asked, WAITS } from './mackit.mjs'
 const STOP = '/s/STOP'
 const DEV = '/w/pr-watch-work/dev'
 
-// A made-up runner: the first item of each pass (its title, or [title, body, its Next line]; none left: STOP comes),
-// each session's end, each ship's answer, the gate's answers, the lines the next apply prints (its commit: q-<base>,
-// one WORK.md-only commit), each queue push's sha on main (none left: the sha it was handed), what each keep before a
+// A made-up runner: the first item of each pass (its title, or [title, body]; none left: STOP comes),
+// each session's end, each ship's answer, the gate's answers, the lines the next apply prints, what each keep before a
 // build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
 // said in w.said, slept in w.slept (seconds in all), each keep in w.kept
-function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], rooms = [], lane = '', inbox = [], queuePushes = [],
+function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], rooms = [], lane = '', inbox = [],
   left = [], locks = [], bugs = [], } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
-    queueFile: lane === 'testfix' ? 'tests-work.md' : 'WORK.md', commits: [],   // each queue commit's message
     size: 'S',                                       // every item's size: an S item has no plan session
     steps: [], said: [], turned: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
     titles: [], kept: [],                            // the title each ship and park was handed; each keep
@@ -67,13 +65,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     fetch: () => {},
     onMain: (sha) => (w.onMainShas ?? []).includes(sha),   // the commits already on origin/main
     mainHead: () => w.head ?? 'main0',
-    queueTree: (commit) => {
-      w.tree = commit
-      return true
-    },
     applyInbox: () => ({ ok: true, out: inbox.splice(0).join('\n') }),
-    sortList: () => [],
-    commitQueue: (message) => (w.commits.push(message), `q-${w.tree}`),
     subject: (sha) => (sha === 'cloud1' ? w.cloudSubject : `WORK.md: queued (${sha})`),
     queueBase: (sha) => step(`base ${sha}`),
     rechecks: [],                                    // the tests runner's recheck of each item: the tests still failing
@@ -85,9 +77,8 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       if (w.rawWork) return w.rawWork                // a fixed list: the session's stop ends the run
       const item = items.shift()
       if (item === undefined) w.stopping = true
-      const [title, body, next] = Array.isArray(item) ? item : [item, 'x', '']
-      const doing = next ? `## In progress\n\nNext: ${next}\n\n` : ''
-      return title ? `${doing}## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n` : ''
+      const [title, body] = Array.isArray(item) ? item : [item, 'x']
+      return title ? `## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n` : ''
     },
     idle: () => w.idling,
     codes: ['a'], restarts: 0,                       // the code stamp at each look (the last stays); restarts asked
@@ -129,8 +120,6 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       return w.replays.shift() ?? `${sha}'`
     },
     park: (sha, why, title) => (step(`park ${sha}: ${why}`), w.titles.push(title), w.parks),
-    pushQueueChange: async (sha, from) => (step(`push queue ${sha} from ${from}`), queuePushes.shift() ?? sha),
-    takeInbox: (files) => step(`take ${files.join(' ')}`),
     partPath: () => '',
     setAside: (base) => step(`set aside ${base}`),
     keepWork: (dir, name, why) => (w.kept.push(`${dir} ${name} · ${why}`), left.shift() ?? null),
@@ -216,11 +205,10 @@ test('an item that does not move: built twice, then stopping', async () => {
   assert.equal(w.steps.filter((s) => s === 'session build').length, 2)
 })
 
-test('an item built in parts, its title the same: "Part N built" in it or its next part named: never stops', async () => {
-  const parts = [['A.', 'Five parts.', 'A., part 1'], ['A.', 'Five parts. Part 1 built.', 'A., part 2'],
-    ['A.', 'Five parts. Part 1 built. Part 2 built.', 'A., part 3'],   // parts 3 and 4 name only the next part
-    ['A.', 'Five parts. Part 1 built. Part 2 built.', 'A., part 4'],
-    ['A.', 'Five parts. Part 1 built. Part 2 built.', 'A., part 5']]
+test('an item built in parts, its title the same: each part writes "Part N built" in it, so its text moves: never stops', async () => {
+  const parts = [['A.', 'Five parts.'], ['A.', 'Five parts. Part 1 built.'], ['A.', 'Five parts. Part 1 built. Part 2 built.'],
+    ['A.', 'Five parts. Part 1 built. Part 2 built. Part 3 built.'],
+    ['A.', 'Five parts. Part 1 built. Part 2 built. Part 3 built. Part 4 built.']]
   const w = world({ items: [...parts, ''], sessions: parts.map((_, n) => ready(`a${n}`)) })
   assert.equal(await buildLoop(w, ''), 'done')
   assert.equal(w.steps.filter((s) => s === 'session build').length, 5)
@@ -273,7 +261,6 @@ test('WAITING: the item parked with its question, not a park toward two, the nex
   assert.equal(await buildLoop(w, ''), 'done')
   assert.ok(w.steps.includes('park -: waits for the maintainer: q1'))
   assert.ok(w.steps.includes('park -: waits for the maintainer: q2'))
-  assert.ok(!w.steps.includes('push queue'))
   assert.deepEqual(w.titles.slice(0, 2), ['A.', 'B.'])
 })
 
@@ -300,59 +287,16 @@ test("the usage limit: the same item once it resets, not a try; the network: in 
   assert.equal(w.slept, 1500 + NO_RESET.seconds + NET_WAIT + 2 * NET_WAIT + 30)   // and 30 s after the item that shipped
 })
 
-test('a build that fails, is cut or whose item parks: its queue change and inbox files went to main before it', async () => {
+test("the inbox's new items are named to the groom before the build; nothing is pushed to main for them", async () => {
   for (const [end, ship] of [[{ result: '' }, ''], [{ limited: true }, ''], [ready('a'), 'parked']]) {
     const w = world({ items: ['A.', ''], sessions: [end, ready('a')], ships: [ship || 'shipped'], inbox: ['New.\t01-new.item'] })
     await buildLoop(w, '')
-    assert.deepEqual(w.steps.slice(1, 7), ['docs', 'push queue q-main0 from main0', 'take 01-new.item',
-      'groom Queue New.', 'base q-main0', 'session build'])
+    assert.deepEqual(w.steps.slice(1, 5), ['docs', 'groom Queue New.', 'base main0', 'session build'])
+    assert.ok(!w.steps.some((s) => s.startsWith('push')))
   }
   const failed = world({ items: ['A.'], sessions: [{ result: '' }] })
   assert.equal(await buildLoop(failed, ''), 'stopping')
   assert.equal(failed.said.at(-1), 'stopping: the build session did not finish')
-})
-
-test('a queue change while an item ships: that ship ends first, the change pushed alone on top, then built on', async () => {
-  const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a'), ready('b')], queuePushes: ["q-a'"] })
-  w.ship = (sha) => {
-    w.steps.push(`ship ${sha}`)
-    return new Promise((done) => setTimeout(() => (w.steps.push(`shipped ${sha}`), (w.shipped = `${sha}2`), done('shipped')), 20))
-  }
-  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
-  assert.equal(await buildLoop(w, ''), 'done')
-  const at = (s) => w.steps.indexOf(s)
-  assert.ok(at('shipped a') < at('push queue q-a from a'))
-  assert.ok(at('push queue q-a from a') < at('take 01-new.item'))
-  assert.equal(w.steps[at('take 01-new.item') + 1], 'groom Queue New.')   // after the change is on main
-  assert.equal(w.steps[at('take 01-new.item') + 2], "base q-a'")      // the sha main has: built on it
-  assert.match(w.tasks[1], /build on commit q-a', not origin\/main/)
-  assert.ok(w.said.includes('start: B.'))                             // nothing is being shipped under it
-  assert.ok(!w.steps.some((s) => s.startsWith('replay')))             // a fixed a (a2) is on main under the change
-})
-
-test('a queue change while the item before parks: only the change goes to main, on what the park left', async () => {
-  const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a'), ready('b')], ships: ['parked'] })
-  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
-  assert.equal(await buildLoop(w, ''), 'done')
-  const at = w.steps.indexOf('push queue q-a from a')                 // replayed from a: a itself stays off main
-  assert.deepEqual(w.steps.slice(at, at + 5), ['push queue q-a from a', 'take 01-new.item', 'groom Queue New.',
-    'base q-a', 'session build'])
-  assert.ok(!w.steps.some((s) => s.startsWith('replay')))
-})
-
-test('a queue change while the ship before fails: stopping, nothing pushed, its inbox files kept', async () => {
-  const w = world({ items: ['A.', 'B.'], sessions: [ready('a')], ships: ['stopping'] })
-  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
-  assert.equal(await buildLoop(w, ''), 'stopping')
-  assert.equal(w.said.at(-1), 'stopping: the item being tested failed')
-  assert.ok(!w.steps.some((s) => s.startsWith('push queue') || s.startsWith('take')))
-})
-
-test('a queue change that does not reach main: stopping, its inbox files kept, nothing built', async () => {
-  const w = world({ items: ['A.'], inbox: ['New.\t01-new.item'], queuePushes: [''] })
-  assert.equal(await buildLoop(w, ''), 'stopping')
-  assert.equal(w.said.at(-1), 'stopping: the queue change did not reach main (its inbox files are kept)')
-  assert.ok(!w.steps.some((s) => s.startsWith('take') || s.startsWith('session')))
 })
 
 test('the usage gate: the item being shipped waited for, then 30 min; asked again after', async () => {
@@ -452,34 +396,28 @@ test("the feature runner's prompt asks for one test per What you'll see / Expect
   assert.doesNotMatch(buildPrompt('P', 'b', DEV, 'testfix', true, 'X.'), /TESTS FOR A FEATURE/)
 })
 
-test('cut off by the usage limit: the next try builds on the queue change the first one pushed, pushed once', async () => {
+test('cut off by the usage limit: the next try builds on the same base', async () => {
   const w = world({ items: ['A.', 'A.', ''], sessions: [{ limited: true }, ready('a')], inbox: ['New.'] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base q-main0', 'base q-main0', 'base a'])
-  assert.match(w.tasks[1], /build on commit q-main0, not origin\/main/)
-  assert.equal(w.steps.filter((s) => s.startsWith('push queue')).length, 1)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base main0', 'base a'])
+  assert.match(w.tasks[1], /build on commit main0, not origin\/main/)
 })
 
-test('a STOP while paused before the item: the queue change already on main, then stopped', async () => {
+test('a STOP while paused before the item: stopped, nothing built', async () => {
   const w = world({ items: ['A.'], inbox: ['New.'] })
   w.paused = () => true
   w.sleep = () => {                                  // pressed while it waits for Resume
     w.stopping = true
   }
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.ok(w.steps.indexOf('push queue q-main0 from main0') < w.steps.indexOf('unstop'))
+  assert.ok(w.steps.includes('unstop'))
   assert.deepEqual(w.tasks, [])
 })
 
-test('the queue empty after a removal: the queue change pushed before the end; nothing new: no push', async () => {
+test('the queue empty after a removal: done, the groom told of no new item', async () => {
   const empty = world({ items: [''], inbox: ['dropped A.\tremove-a.txt'] })
   assert.equal(await buildLoop(empty, ''), 'done')
-  assert.deepEqual(empty.steps.slice(2, 5), ['push queue q-main0 from main0', 'take remove-a.txt', 'groom Queue'])   // a
-  // removal adds nothing to look at
-  const stuck = world({ items: ['A.', 'A.', 'A.'], sessions: [ready('a1'), ready('a2')], inbox: [] })
-  stuck.ship = (sha) => (stuck.steps.push(`ship ${sha}`), Promise.resolve('shipped'))
-  assert.equal(await buildLoop(stuck, ''), 'stopping')
-  assert.ok(!stuck.steps.some((s) => s.startsWith('push queue')))
+  assert.deepEqual(empty.steps.slice(2, 3), ['groom Queue'])   // a removal adds nothing to look at
 })
 
 test('node failing midway: the item being shipped ends first, the error goes on', async () => {
@@ -673,8 +611,7 @@ test("the tests runner's prompt runs one file, never the suite", () => {
   const p = buildPrompt('PROMPT\n', 'base1', '/w/pr-watch-work/testfix', 'testfix', true, 'x.a.A.test_b fails on v1.')
   assert.match(p, /`git -C \.\.\/pr-watch-work\/testfix checkout -B <branch> base1`\. You are the TESTS runner: /)
   assert.match(p, /first of the tests queue \(dev\/queue\/tests\/\)/)
-  assert.match(p, /no `--remove`/)
-  assert.match(p, /no `--in-progress`/)
+  assert.match(p, /no `--changelog` in `run-queue\.sh ship-docs`/)
   assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone'))
   assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>`'))
   assert.match(p, /Never the whole suite and never a whole other module/)
@@ -685,13 +622,12 @@ test("the tests runner's prompt runs one file, never the suite", () => {
     /You are the TESTS runner: your folder is \.\.\/pr-watch-work\/testfix .* never the full suite\. Read WORK\.md/)
 })
 
-test('the tests runner: an empty queue waits for a test, its commits say tests-work.md', async () => {
+test('the tests runner: an empty queue waits for a test, then builds the one that came', async () => {
   const w = world({ lane: 'testfix', items: ['', 'A test.', ''], sessions: [{ ...ready('t1'), stop: true }],
     inbox: ['x.a.A.test_b fails on v1.\t01-bug.item'] })
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.said.filter((l) => !l.includes('queued (')),
+  assert.deepEqual(w.said,
     ['no tests queued: waiting for one', 'start: A test.', 'stopped (STOP file)'])
-  assert.equal(w.commits[0], 'tests-work.md: queued x.a.A.test_b fails on v1.')
   assert.equal(w.slept, IDLE_WAIT)
   assert.match(w.tasks[0], / You are the TESTS runner: /)
 })
@@ -809,13 +745,6 @@ test('the last item held for Bugs is built again: the runner never says "queue e
   const w = world({ items: ['First.', '', 'First.', ''], sessions: [ready('sha1'), ready('sha1b')], ships: ['held', 'shipped'] })
   assert.equal(await buildLoop(w, ''), 'done')
   assert.deepEqual(w.steps.filter((s) => s.startsWith('ship')), ['ship sha1', 'ship sha1b'])
-})
-
-test('a queue change in the pass after a held ship is not pushed over it', async () => {
-  const w = world({ items: ['A.', 'A.', ''], sessions: [ready('a'), ready('a2')], ships: ['held', 'shipped'] })
-  w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
-  await buildLoop(w, '')
-  assert.ok(!w.steps.some((s) => s.startsWith('push queue q-a')))
 })
 
 test('an idle bug runner whose code changed asks for its restart and ends, said once', async () => {

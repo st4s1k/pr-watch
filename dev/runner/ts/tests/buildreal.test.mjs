@@ -1,9 +1,8 @@
 // The feature and bug runners' loop, run for real: run-queue.sh loop by node (runner/ts/buildloop.ts and inbox.ts, the
-// real world in buildworld.mjs) in a temp HOME (shiphome.mjs): the inbox applied and the list sorted in one commit the
-// item builds on, pushed to main alone before the build, its inbox files moved to done only then; the item shipped
-// beside the next pass and STOP ending the loop once the ship ended; what ../pr-watch-work/dev has uncommitted kept on
-// a branch stopped/dev-<time> before the build, said; a build that did not finish leaving the queue change on main;
-// the bug runner waiting for a bug. Each test runs the loop for one item: the fake claude presses STOP as it runs. The
+// real world in buildworld.mjs) in a temp HOME (shiphome.mjs): the item read from the queue folder (dev/queue/app/),
+// built on main, shipped beside the next pass and moved to dev/queue/done/app/, no commit made for the queue, STOP
+// ending the loop once the ship ended; what ../pr-watch-work/dev has uncommitted kept on a branch stopped/dev-<time>
+// before the build, said; a build that did not finish leaving its item queued; the bug runner waiting for a bug. Each test runs the loop for one item: the fake claude presses STOP as it runs. The
 // parts on made-up worlds: buildloop.test.mjs and inbox.test.mjs. It was devboard/tests/test_buildloop.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -29,8 +28,9 @@ if (step.startsWith('build ')) {
 }
 `
 
-function loopHome(it) {
+async function loopHome(it) {
   const h = shipHome(it)
+  await h.queueItems('First item.', 'Second item.')
   h.claude(CLAUDE)
   write(h.state('.groom.lock'), String(process.pid))   // a groom lock held: no groom session
   write(h.state('.docswept'), '')                     // swept today: no docs sweep
@@ -46,34 +46,30 @@ function loopHome(it) {
   return h
 }
 
-test('an item built on the inbox\'s queue change, pushed alone before; shipped beside; STOP ends the loop once the ship ended',
-  async (it) => {
-    const h = loopHome(it)
-    write(join(h.inbox, '01-new.item'), '**A new polish.** *(S · polish)* Text.\n')
-    h.plan('build tool.py')
-    const log = await h.loop()
-    const queued = h.git(join(h.work, 'queue'), 'rev-parse', 'HEAD')
-    const subject = 'WORK.md: queued A new polish.; groomed: 1 moved by the queue rule'
-    assert.equal(h.git(h.repo, 'log', '-1', '--format=%s', queued), subject)
-    assert.match(log, new RegExp(SAID + '  groomed: 1 → 3 A new polish.\n'))
-    const [call] = h.calls()
-    assert.ok(call.argv[1].includes(`build on commit ${queued}, not origin/main`))
-    assert.match(task(call.argv[1]), /Your item: First item\. Its file in dev\/queue\/<lane>\/ is read only\..*items\/app-first-item\.item;/)
-    assert.equal(call.main, queued)                  // on main as the build began
-    assert.deepEqual(call.inbox, ['done'])           // its file in done only then
-    assert.match(log, new RegExp(SAID + `  pushed the queue change to main: ${queued.slice(0, 7)}\n`))
-    const built = h.shipped()
-    assert.equal(h.git(h.repo, 'rev-parse', `${built}^`), queued)   // the item on its base
-    assert.equal(h.main(), built)
-    assert.deepEqual(h.released(), ['v1.3.0'])
-    assert.match(log, new RegExp(SAID + `  pushed ${built.slice(0, 7)} to main\n`))
-    assert.ok(log.endsWith('stopped (STOP file)\n'), log)   // after the ship's lines
-    assert.equal(read(h.state('.queue-base')).trim(), queued)
-    assert.ok(!existsSync(h.env.STOP_FILE))
-  })
+test('an item built from the queue folder on main, shipped beside; STOP ends the loop once the ship ended', async (it) => {
+  const h = await loopHome(it)
+  h.plan('build tool.py')
+  const log = await h.loop()
+  const [call] = h.calls()
+  assert.ok(call.argv[1].includes(`build on commit ${h.base}, not origin/main`))
+  assert.match(task(call.argv[1]), /Your item: First item\./)
+  const built = h.shipped()
+  assert.equal(h.git(h.repo, 'rev-parse', `${built}^`), h.base)   // the item on main as it was: no queue commit
+  assert.equal(h.main(), built)
+  assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, built), 'tool.py')   // WORK.md, tests-work.md: untouched
+  assert.deepEqual(h.released(), ['v1.3.0'])
+  assert.match(log, new RegExp(SAID + `  pushed ${built.slice(0, 7)} to main\n`))
+  assert.ok(log.endsWith('stopped (STOP file)\n'), log)   // after the ship's lines
+  assert.equal(read(h.state('.queue-base')).trim(), h.base)
+  assert.ok(!existsSync(h.env.STOP_FILE))
+  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.item'))
+  assert.ok(done.includes(`Shipped: ${built.slice(0, 7)}`), done)
+  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.item')))
+})
 
 test('what the build folder has uncommitted goes on a branch before the build, said', async (it) => {
-  const h = loopHome(it)
+  const h = await loopHome(it)
   write(join(h.dev, 'part5.py'), 'left = 1\n')     // an earlier build's leftovers
   write(join(h.dev, 'README.md'), 'changed\n')
   h.plan('build tool.py')
@@ -87,43 +83,22 @@ test('what the build folder has uncommitted goes on a branch before the build, s
   assert.equal(h.git(h.dev, 'rev-parse', `${branch}^`), h.base)   // made at its HEAD
 })
 
-test('a build that did not finish leaves the queue change on main, then stops', async (it) => {
-  const h = loopHome(it)
-  write(join(h.inbox, '01-new.item'), '**A new polish.** *(S · polish)* Text.\n')
+test('a build that did not finish: stopping, its item still queued, nothing new on main', async (it) => {
+  const h = await loopHome(it)
+  write(join(h.inbox, '01-new.item'), '**A new polish.** *(S · polish)* Text.\n')   // a hand-dropped item
   h.plan('nothing')
   const log = await h.loop(1)
-  assert.ok(h.git(h.repo, 'log', '-1', '--format=%s', h.main()).startsWith('WORK.md: queued A new polish.'))
-  assert.equal(h.calls()[0].main, h.main())       // pushed before the build
+  assert.equal(h.main(), h.base)                  // the queue is a folder: nothing was pushed for it
   assert.ok(log.endsWith('stopping: the build session did not finish\n'), log)
-  assert.deepEqual(readdirSync(join(h.inbox, 'done')), ['01-new.item'])
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'a-new-polish.item')))   // the inbox's item went into the folder
 })
 
 test('the bug runner waits for a bug, said once', async (it) => {
-  const h = loopHome(it)
+  const h = await loopHome(it)
   const log = await h.loop(0, { LANE: 'bugs', GATE_STOP: h.state('STOP-bugs') })
   assert.match(log, new RegExp(SAID + '\\[bugs\\] no bugs queued: waiting for one\n'))
   assert.ok(log.endsWith('[bugs] stopped (STOP file)\n'), log)
   assert.ok(h.there('.bugs-idle'))
   assert.deepEqual(h.calls(), [])
 })
-
-test('in folder mode (dev/queue/app/), loop builds and ships without WORK.md: queued commit on main, and moves item to dev/queue/done/app/', async (it) => {
-  const h = loopHome(it)
-  await h.runQueue(['queuedir', 'ensure'])
-  write(join(h.t, 'queue', 'migrated-app.txt'), 'migrated\n')
-  const itemFile = join(h.t, 'queue', 'app', 'first-item.item')
-  write(itemFile, '**First item.** *(S · feature)* Build it.\n')
-  h.git(join(h.t, 'queue'), 'add', 'app/first-item.item')
-  h.git(join(h.t, 'queue'), 'commit', '-m', 'queue: add first-item')
-  h.plan('build tool.py')
-  const log = await h.loop()
-  const logSubjects = h.git(h.repo, 'log', '--format=%s', `${h.base}..${h.main()}`)
-  assert.ok(!logSubjects.includes('WORK.md: queued'))
-  const shipped = h.shipped()
-  assert.equal(h.main(), shipped)
-  const doneFile = join(h.t, 'queue', 'done', 'app', 'first-item.item')
-  assert.ok(existsSync(doneFile))
-  assert.ok(!existsSync(itemFile))
-  assert.ok(read(doneFile).includes(`Shipped: ${shipped.slice(0, 7)}`))
-})
-

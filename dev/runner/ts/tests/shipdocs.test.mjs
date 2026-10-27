@@ -1,10 +1,9 @@
 // ship-docs (runner/ts/shipdocs.ts and its checks; it was ship.py) on a made-up build folder:
 // --changelog: the section goes under "## Unreleased" only when each line is a tagged bullet and no sentence is over
 // 25 words (the build's own writing-std check); else nothing is written and the lines are named. Past sections are
-// not checked. --remove: the item leaves the Bugs or the Queue, renumbered; one in dev/tests-work.md leaves there; a
-// title in neither is refused with nothing written; a look item needs its side-by-side picture unless nothing is
-// visible yet. --in-progress: only the shipping runner's own line of "## In progress" changes. Each run refuses the
-// hand cursor under dashboard/ and a picture that shows a real word. Real git and the tool itself: shipdocsworld.test.mjs.
+// not checked. It writes nothing to WORK.md or dev/tests-work.md, whatever the options (a build on the old prompt may
+// still pass --remove and --in-progress: ignored). Each run refuses the hand cursor under dashboard/ and a picture that
+// shows a real word. Real git and the tool itself: shipdocsworld.test.mjs.
 // Run by node's own test runner:
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -41,7 +40,6 @@ Worked by the bug runner.
 
 - later
 `
-const IN_PROGRESS = 'Next: A feature.\nNext bug: The first bug.\n'
 const CHECK = `${WT}/skills/writing-std/check.py`
 
 // A section whose bullet's second sentence has this many words
@@ -147,87 +145,32 @@ test('a dated section goes at the top as it is; a line written into CHANGELOG.md
   assert.deepEqual(w.written, {})
 })
 
-test('a title in the Bugs or the Queue is dropped and that list renumbered', () => {
-  let w = world()
-  assert.equal(ship(w, '--remove', 'The first bug.'), '')
-  assert.equal(w.written[`${WT}/WORK.md`], WORK.replace('1. **The first bug.** *(S · bug)* One.\n2. ', '1. '))
-  w = world()
-  assert.equal(ship(w, '--remove', 'A feature.'), '')
-  assert.equal(w.written[`${WT}/WORK.md`], WORK.replace('1. **A feature.** *(S · feature)* Stays.\n2. ', '1. '))
+test('a ship with --changelog writes CHANGELOG.md only; --remove and --in-progress are ignored', () => {
+  const tests = '# Tests\n\n## Queue (in order)\n\n1. **The first bug.** *(S · bug)* One.\n\n'
+  const w = world({ files: { '/s/section.md': section(3), [`${WT}/dev/tests-work.md`]: tests } })
+  const said = ship(w, '--changelog', '/s/section.md', '--remove', 'The first bug.', '--in-progress', 'Nothing.')
+  assert.equal(said, '')
+  assert.deepEqual(Object.keys(w.written), [`${WT}/CHANGELOG.md`])
+  assert.equal(w.read(`${WT}/WORK.md`), WORK)
+  assert.equal(w.read(`${WT}/dev/tests-work.md`), tests)
 })
 
-test('a title in neither list is refused with nothing written', () => {
-  const w = world({ files: { '/s/section.md': section(3) } })
-  const said = ship(w, '--changelog', '/s/section.md', '--remove', 'A third bug.', '--in-progress', 'Nothing.')
-  assert.match(said, /ship-docs --remove: not found: A third bug\./)
-  assert.match(said, /nothing was written/)
+test('a title that is in no list is no refusal: the options for the old lists are ignored', () => {
+  const w = world()
+  assert.equal(ship(w, '--remove', 'A third bug.', '--in-progress', 'Nothing.'), '')
   assert.deepEqual(w.written, {})
 })
-
-test('a whole title drops only its item when a longer title starts the same', () => {
-  const longer = '3. **Another feature. On the tools page.** *(S · feature)* Stays.\n'
-  const w = world({ files: { [`${WT}/WORK.md`]: WORK.replace('\n\n## Later', '\n' + longer + '\n## Later') } })
-  assert.equal(ship(w, '--remove', 'Another feature.'), '')
-  assert.equal(w.written[`${WT}/WORK.md`], WORK.replace('2. **Another feature.** *(S · feature)* Stays too.\n',
-    longer.replace('3. ', '2. ')))
-})
-
-test("a title in the tests runner's queue leaves there first; WORK.md's copy stays", () => {
-  const tests = (title) => `# Tests\n\n## Queue (in order)\n\n1. **${title}** *(S · bug)* One.\n\n`
-  let w = world({ files: { [`${WT}/dev/tests-work.md`]: tests('The first bug.') } })
-  assert.equal(ship(w, '--remove', 'The first bug.'), '')
-  assert.doesNotMatch(w.written[`${WT}/dev/tests-work.md`], /The first bug/)
-  assert.equal(w.written[`${WT}/WORK.md`], undefined)
-  assert.equal(w.read(`${WT}/WORK.md`), WORK)
-  w = world({ files: { [`${WT}/dev/tests-work.md`]: tests('tests.a.A.test_x fails on v1.') } })
-  assert.equal(ship(w, '--remove', 'tests.a.A.test_x fails on v1.'), '')
-  assert.match(w.written[`${WT}/dev/tests-work.md`], /## Queue \(in order\)/)
-  assert.doesNotMatch(w.written[`${WT}/dev/tests-work.md`], /test_x/)
-  assert.match(ship(world({ files: { [`${WT}/dev/tests-work.md`]: w.written[`${WT}/dev/tests-work.md`] } }), '--remove',
-    'tests.a.A.test_x fails on v1.'), /not found/)
-})
-
-const LOOK = '1. **The header takes the mockup\'s look.** *(S · polish)* Copy\n   `dev/mockups/mineheader/mineheader.png`, A.\n'
-const HIDDEN = '1. **A log of what moved.** *(M · feature)* The first part (to dev/mockups/pulse/pulse.png panel B). Nothing\n' +
-  '   visible yet. Tests: each kind once.\n'
-const first = (item) => ({ [`${WT}/WORK.md`]: WORK.replace('1. **A feature.** *(S · feature)* Stays.\n', item) })
-
-test('a look item ships with no tests/looks/ picture (the maintainer checks the look in the app, 2026-10-23)', () => {
-  assert.equal(ship(world({ files: first(LOOK) }), '--remove', "The header takes the mockup's look."), '')
-  const accepted = '1. **The picker.** *(S · polish)* Look: specs/panel-picker-accepted.png.\n'
-  assert.equal(ship(world({ files: first(accepted) }), '--remove', 'The picker.'), '')
-  assert.equal(ship(world({ files: first(HIDDEN) }), '--remove', 'A log of what moved.'), '')
-})
-
-// The same for each runner: <own> its line, <label> its label, <text> the next item it ships
-for (const [runner, folder, own, label, text] of [['feature', WT, 'Next: A feature.', 'Next:', 'Another feature.'],
-  ['bug', '/w/pr-watch-work/bugs', 'Next bug: The first bug.', 'Next bug:', 'The second bug.']]) {
-  const after = (before, given = text, lines = IN_PROGRESS) => {
-    const w = world({ folder, files: { [`${WT}/WORK.md`]: WORK.replace(lines, before) } })
-    assert.equal(ship(w, '--in-progress', given), '')
-    return w.written[`${WT}/WORK.md`]
-  }
-  const shipped = WORK.replace(own, `${label} ${text}`)
-  test(`the ${runner} runner's --in-progress changes only its own line, its label not doubled`, () => {
-    assert.equal(after(IN_PROGRESS), shipped)
-    assert.equal(after(IN_PROGRESS, `${label}  ${text}\n`), shipped)
-  })
-  test(`the ${runner} runner's missing line is added in its place; with neither, above the install state`, () => {
-    assert.equal(after(IN_PROGRESS.replace(own + '\n', '')), shipped)
-    assert.equal(after('', text, IN_PROGRESS + '\n'), WORK.replace(IN_PROGRESS + '\n', `${label} ${text}\n\n`))
-  })
-}
 
 test('the hand cursor under dashboard/ is refused with its lines, in order; vendor/ is aside', () => {
   const w = world({ added: [['dashboard/ui/rows/rows.css', 4, 'button:hover { cursor: pointer; }'],
     ['dashboard/index.html', 2, '.tile { CURSOR : Pointer; }'], ['dashboard/vendor/xterm.css', 1, '.x { cursor: pointer; }'],
     ['dashboard/ui/rows/rows.css', 3, '.grip { cursor: grab; }']] })
-  assert.equal(ship(w, '--remove', 'A feature.'), 'ship-docs: this build sets the hand cursor (`cursor: pointer`). PR Watch ' +
+  assert.equal(ship(w), 'ship-docs: this build sets the hand cursor (`cursor: pointer`). PR Watch ' +
     'feels like a Mac app: a plain control\nhas the arrow (DECISIONS.md), and tests/test_native.py fails on the hand after ' +
     'the release. A link has the hand\nwithout it. Take these lines out, a mockup\'s `cursor: pointer` too, then run ' +
     'ship-docs again:\n  dashboard/index.html:2: .tile { CURSOR : Pointer; }\n  dashboard/ui/rows/rows.css:4: button:hover { cursor: pointer; }')
   assert.deepEqual(w.written, {})
-  assert.equal(ship(world({ added: [['dashboard/vendor/x.css', 1, 'a { cursor: pointer; }']] }), '--remove', 'A feature.'), '')
+  assert.equal(ship(world({ added: [['dashboard/vendor/x.css', 1, 'a { cursor: pointer; }']] })), '')
 })
 
 test('the hand and a bad changelog are named together', () => {
@@ -239,23 +182,13 @@ test('the hand and a bad changelog are named together', () => {
 test("a picture that shows a real word is refused, naming it and its half; one that cannot be read too", () => {
   const pictures = ['tests/looks/a.png', 'tests/looks/b.png']
   let w = world({ pictures, shows: { 'tests/looks/a.png': [['XYZ-4672', 'the built half'], ['Lindqvist', 'the mockup half']] } })
-  const said = ship(w, '--remove', 'A feature.')
+  const said = ship(w)
   assert.ok(said.startsWith("ship-docs: tests/looks/a.png still shows real words, and PR Watch's tracked files keep none:\n" +
     '  XYZ-4672, in the built half\n  Lindqvist, in the mockup half\n\nDraw it again with /t/run-queue.sh side-by-side: ' +
     "--blur-built blurs the built half's words"), said)
   assert.deepEqual(w.written, {})
   w = world({ pictures, shows: { 'tests/looks/b.png': new Failed('readwords: Vision is not there') } })
-  assert.equal(ship(w, '--remove', 'A feature.'), 'ship-docs: the words of tests/looks/b.png could not be read, so real names ' +
+  assert.equal(ship(w), 'ship-docs: the words of tests/looks/b.png could not be read, so real names ' +
     'cannot be ruled out: readwords: Vision is not there')
-  assert.equal(ship(world({ pictures }), '--remove', 'A feature.'), '')
+  assert.equal(ship(world({ pictures })), '')
 })
-
-test('a title in dev/queue/<lane>/ (inQueue) is accepted by --remove without changing WORK.md', () => {
-  const w = world({ files: { '/s/section.md': section(3) } })
-  w.inQueue = (title) => title === 'Folder item.'
-  const said = ship(w, '--changelog', '/s/section.md', '--remove', 'Folder item.')
-  assert.equal(said, '')
-  assert.ok(w.written[`${WT}/CHANGELOG.md`])
-  assert.equal(w.written[`${WT}/WORK.md`], undefined)
-})
-

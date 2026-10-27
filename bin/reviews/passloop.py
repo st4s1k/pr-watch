@@ -13,7 +13,7 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, commands, files  # noqa: E402
+from core import alive, clock, commands, files  # noqa: E402
 from core.log import one_line  # noqa: E402
 from reviews import records, steps  # noqa: E402
 
@@ -70,11 +70,14 @@ def minutes_in(status: str) -> Optional[int]:
 
 
 def running(pid: int, group: bool) -> bool:
-    """True while the process (or, with `group`, any process of its group) is there and not a zombie."""
+    """True while the process (or, with `group`, any process of its group) is there and not on its way out; a process
+    ps cannot name is taken as there."""
+    if not group:
+        return alive.alive_pid(pid) is not False
     listed = commands.outside(["ps", "-axo", "pid=,pgid=,stat="], timeout=20).stdout
     for line in listed.splitlines():
         found = line.split()
-        if len(found) == 3 and int(found[1 if group else 0]) == pid and not found[2].startswith("Z"):
+        if len(found) == 3 and int(found[1]) == pid and not alive.ending(found[2]):
             return True
     return False
 

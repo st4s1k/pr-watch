@@ -19,21 +19,11 @@ import time
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cards.api import ticketkey  # noqa: E402
-from core import clock, files  # noqa: E402
+from core import alive, clock, files  # noqa: E402
 
 FOLDER = "macwait"                                     # in the state folder
 HELD = "machold"                                       # in the state folder: the runs that hold, so no build
 POLL, LIMIT = 10, 1200                                 # s: how often a run looks, how long it holds at most
-
-
-def alive(pid):
-    try:
-        os.kill(int(pid), 0)
-        return True
-    except PermissionError:
-        return True
-    except (OSError, TypeError, ValueError):
-        return False
 
 
 def path(state_dir, pid):
@@ -90,6 +80,12 @@ def waiting(state_dir, pid, folder):
     return _marked(lambda: leave(state_dir, pid, folder), lambda: remove(state_dir, pid))
 
 
+def running(marks):
+    """The marks whose process runs; one whose process is unknown (ps failed) holds, LIMIT still ends the wait."""
+    live = alive.alive_pids({mark.get("pid"): None for mark in marks})
+    return [mark for mark in marks if live[mark.get("pid")] is not False]
+
+
 def holding(state_dir):
     """The pids of the runs that hold and still run: not builds yet (bin/guard/buildprocs.py)."""
     folder = os.path.join(state_dir, HELD) if state_dir else ""
@@ -98,7 +94,7 @@ def holding(state_dir):
     except OSError:
         return []
     marks = [files.read_json(os.path.join(folder, name)) for name in names if name.endswith(".json")]
-    return [mark["pid"] for mark in marks if alive(mark.get("pid"))]
+    return [mark["pid"] for mark in running(marks)]
 
 
 def live(state_dir):
@@ -109,7 +105,7 @@ def live(state_dir):
     except OSError:
         return []
     marks = [files.read_json(os.path.join(folder, name)) for name in names if name.endswith(".json")]
-    return sorted((mark for mark in marks if alive(mark.get("pid"))), key=lambda mark: mark.get("since") or "")
+    return sorted(running(marks), key=lambda mark: mark.get("since") or "")
 
 
 def line(mark):

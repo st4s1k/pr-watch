@@ -1,7 +1,7 @@
 """Which Claude Code sessions run on this Mac, from Claude Code's own list: one file per session,
 ~/.claude/sessions/<pid>.json (its name, folder, session id, busy or idle, its tmux pane), which every Claude Code
 session writes (2.1.28x on). A file whose pid is dead, or now another process (its start differs), is a session that
-ended; so is one whose process is on its way out (ending()). No such folder (another Claude Code version): sessions()
+ended; so is one whose process is on its way out (core/alive.py). No such folder (another Claude Code version): sessions()
 is None and nobody shows a presence.
 One id may run in two processes (a resumed session, its old window still open): sessions() keeps only the one updated
 last (fresher()), so its name is the one a rename gave it and its socket is where a message goes (newest()). Before,
@@ -19,11 +19,11 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.clock import STAMP  # noqa: E402
-from core import clock, commands  # noqa: E402
+from core import alive, clock  # noqa: E402
 
 Session = Dict[str, Any]                               # one row of sessions(): its keys in sessions()' docstring
 FOLDER = os.path.join("~", ".claude", "sessions")
@@ -31,71 +31,6 @@ TMUX_PREFIX = "pr-watch-"                              # every tmux session pr-w
 PLUS_PREFIX = "pr-watch+"                              # its fix, dev and chat windows; "pr-watch+mine-" is yours
 MINE_PREFIX = "pr-watch+mine-"                         # a window of yours that pr-watch opened (bin/ticketmine.py PREFIX)
 LOGS: Dict[tuple, str] = {}                            # {(config folder, session id): its log}: found once
-
-
-def processes(pids: List[int]) -> Optional[Dict[int, Tuple[str, str]]]:
-    """{pid: (its start as ps says it ("Sat Oct  3 16:49:30 2026", spaces folded), its state ("Ss", "?Es", "Z"))} of
-    those that run, in one ps call; None when ps fails."""
-    if not pids:
-        return {}
-    shown = commands.outside(["ps", "-o", "pid=,lstart=,stat=", "-p", ",".join(str(pid) for pid in pids)], timeout=5,
-                             env=dict(os.environ, LC_ALL="C"))
-    if shown.returncode not in (0, 1):                 # 1: none of them runs any more
-        return None
-    found = {}
-    for line in shown.stdout.splitlines():
-        words = line.split()
-        if len(words) > 2 and words[0].isdigit():
-            found[int(words[0])] = (" ".join(words[1:-1]), words[-1])
-    return found
-
-
-def ending(state: str) -> bool:
-    """True for a process on its way out, by its ps state: exiting (an E in it) or a zombie (it starts with Z). Seen
-    2026-10-10: the Claude Code of a closed IntelliJ terminal tab stays "?Es" for days, its parent never reaps it, its
-    socket refuses; kill -0 still answers, so cards named four such sessions "on this ticket too"."""
-    return "E" in state or state.startswith("Z")
-
-
-def alive(data: Dict[str, Any], shown: Optional[Dict[int, Tuple[str, str]]]) -> bool:
-    """True when a session file's process (one kill -0 found) is that session, live: ps shows it, not on its way out
-    (ending()), and the start the file keeps (procStart) is its start. shown: processes(); None (ps failed): it runs."""
-    if shown is None:
-        return True
-    if data["pid"] not in shown:                       # it ended since
-        return False
-    start, state = shown[data["pid"]]
-    if ending(state):
-        return False
-    kept, now = moment(data.get("procStart")), moment(start)
-    return not kept or bool(now and same_start(kept, now))   # else the pid is another process now
-
-
-def moment(text: object) -> Optional[datetime]:
-    """A process start as ps says it in the C locale ("Sat Oct  3 16:49:30 2026"), or None."""
-    try:
-        return datetime.strptime(" ".join(str(text or "").split()), "%a %b %d %H:%M:%S %Y")
-    except ValueError:
-        return None
-
-
-def same_start(kept: datetime, now: datetime) -> bool:
-    """True when the start a session's file keeps is the pid's start now. Claude Code writes it in another time zone
-    than ours (UTC, seen 3 h apart), so two starts a whole number of quarter hours apart, within a day, are one."""
-    apart = abs((kept - now).total_seconds())
-    return apart % 900 == 0 and apart <= 26 * 3600
-
-
-def running(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:                            # another user's process: it runs
-        return True
-    except OSError:
-        return False
-    return True
 
 
 def read(path: str) -> Optional[Dict[str, Any]]:
@@ -138,7 +73,7 @@ def by_pr_watch(tmux: str) -> bool:
 
 def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
     """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, by_pr_watch, headless, messaging, socket, started,
-    updated, since, apart, version}] of the sessions that run now (alive()), one row per session id (one_each())
+    updated, since, apart, version}] of the sessions that run now (core/alive.py), one row per session id (one_each())
     (busy: anything but idle; waiting: what it waits on in its window ("permission prompt"), "" when it waits on
     nothing; tmux: its tmux session's name; pr_watch: one pr-watch started; by_pr_watch: a window pr-watch started for
     its own work, by_pr_watch(); headless: a `claude -p` run, the queue runner's builds and pr-watch's own messenger;
@@ -150,11 +85,11 @@ def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
         entries = sorted(name for name in os.listdir(path) if name.endswith(".json"))
     except OSError:
         return None
-    files = [data for data in (read(os.path.join(path, name)) for name in entries) if data and running(data["pid"])]
-    shown = processes([data["pid"] for data in files])
+    files = [data for data in (read(os.path.join(path, name)) for name in entries) if data]
+    live = alive.alive_pids({data["pid"]: data.get("procStart") for data in files})
     found = []
     for data in files:
-        if not alive(data, shown):
+        if live[data["pid"]] is False:                 # unknown (ps failed): kept
             continue
         tmux = str(data.get("tmux") or "").split(":")[0]
         found.append({"pid": data["pid"], "session": data.get("sessionId"), "name": str(data.get("name") or ""),

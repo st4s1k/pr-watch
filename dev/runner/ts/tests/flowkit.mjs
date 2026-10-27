@@ -25,6 +25,31 @@ export const TABLES = JSON.stringify({
   ],
 })
 
+// The tables of a ticket's merge: a merged PR expects its step and one of three Jira states
+export const TICKET_TABLES = JSON.stringify({
+  log: '/state/state-machine.log',
+  tables: [
+    { name: 'step', rows: [], owners: {}, labels: { finishing: 'Finishing' }, limits: {}, expects: {} },
+    { name: 'jira', rows: [], owners: {}, labels: { merge: 'Merge' }, limits: {}, expects: {} },
+    { name: 'pr', rows: [], owners: {}, labels: { Merged: 'Merged' }, limits: {},
+      expects: { Merged: [['step', 'finishing', 10], ['jira', 'merge|story|asked', 10]] } },
+  ],
+})
+
+// The ticket's checks saw the merge first: its step and Jira moves came before the PR's Merged line
+export const STEP_FIRST = [
+  line(40, 'pr shop#120: Waits for GitHub → Fixing by check v1'),
+  line(14, 'jira ABC-105: none → story by check v1 · Its PR merged'),
+  line(14, 'step ABC-105: pr → finishing by check v2'),
+  line(13, 'step ABC-105: finishing → done by session v3'),
+  line(12, 'would refuse pr shop#120: Fixing → Merged by check v4 · merged by kim · ABC-105'),
+]
+// A ticket's two PRs: the first merge waits for the other, the last one carries the expects
+export const TWO_PRS = [
+  line(30, 'pr shop#158: Waits for GitHub → Merged by check v1 · merged by kim · ABC-106 · waits for shop#118'),
+  line(12, 'pr shop#118: Waits for GitHub → Merged by check v2 · merged by kim · ABC-106'),
+]
+
 // A PR merged, its ticket's step refused a move to done and never at Finishing
 export const MERGED_NO_FINISH = [
   line(12, 'pr shop#108: open → merged by github v4 · ABC-101'),

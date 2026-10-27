@@ -14,7 +14,8 @@ export type Table = {
   owners: Record<string, string[]>                  // state: [words, kind]
   labels: Record<string, string>                    // state: the words for it
   limits: Record<string, number>                    // state: minutes it may stay
-  expects: Record<string, [string, string, number][]>   // state: [[table, state, minutes], ...] that must follow
+  expects: Record<string, [string, string, number][]>   // state: [[table, state, minutes], ...] that must follow; a
+                                                    // table's state may be several split by |, any of them counts
 }
 export type States = { log: string; tables: Table[] }
 
@@ -29,6 +30,7 @@ export type Signal = { id: string; kind: Kind; key: string; table: string; state
 export type Saved = Signal & { first: string; said: boolean }
 
 const MOVE = /^(\S+) (would refuse |refused )?(\S+) (\S+): (.+?) → (.+?) by (\S+) v(\d+)(?: · (.*))?$/
+const WAITS = /(^| · )waits for \S/                 // a merge's why when the ticket's other PR is still open
 const DAY = 24 * 60                                 // minutes: refusals and expected steps are looked at for a day
 
 // The move on a log line; null for a flag line ("<word> in <state>") or anything else
@@ -100,19 +102,34 @@ function lates(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
   })
 }
 
+// The kept moves after the key's previous kept move (same table and key), <i> itself left out: a step logged just
+// before a Merged line counts for it
+function sincePrev(moves: Move[], i: number) {
+  const m = moves[i]!
+  let from = 0
+  for (let j = i - 1; j >= 0; j--) {
+    const n = moves[j]!
+    if (kept(n) && n.table === m.table && n.key === m.key) { from = j + 1; break }
+  }
+  return moves.filter((n, j) => j >= from && j !== i && kept(n))
+}
+
 // Signal 3: a kept move (its key not moved on since) expects a later move (in another table, or its own) that did not come in its time. The one
-// that came: of the same key, or of a key the first move's why names, or one whose why names the first move's key.
+// that came: of the same key, or of a key the first move's why names, or one whose why names the first move's key; in
+// the move's time since its key's last move, and any of the expected state's several. A move whose why says "waits for
+// <key>" expects nothing: the merge of a ticket's last open PR carries the expects.
 function missed(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
   const keys = new Set(moves.map((m) => m.key))
   return moves.flatMap((m, i): Signal[] => {
-    if (!kept(m) || old(m, now)) return []
+    if (!kept(m) || old(m, now) || WAITS.test(m.why)) return []
     const t = tables.find((x) => x.name === m.table)
     const minutesAway = awake(m.at, now, asleep)
-    const later = moves.slice(i + 1).filter(kept)
-    if (later.some((n) => n.table === m.table && n.key === m.key)) return []   // its key moved on: nothing more is expected
+    const counts = sincePrev(moves, i)
+    if (moves.slice(i + 1).some((n) => kept(n) && n.table === m.table && n.key === m.key)) return []   // its key moved on: nothing more is expected
     const names = named(m.why, keys)
     return (t?.expects[m.to] ?? []).flatMap(([table, state, minutes]): Signal[] => {
-      const came = later.some((n) => n.table === table && n.to === state &&
+      const states = state.split('|')
+      const came = counts.some((n) => n.table === table && states.includes(n.to) &&
         (n.key === m.key || names.includes(n.key) || named(n.why, keys).includes(m.key)))
       if (came || minutesAway <= minutes) return []
       const shown = names.find((k) => moves.some((n) => n.table === table && n.key === k)) ?? m.key
@@ -120,7 +137,7 @@ function missed(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
       return [{ id: `missed ${m.table} ${m.key} ${m.to} ${table}:${state} ${since}`, kind: 'missed', key: m.key,
         table: m.table, state: m.to, since,
         line: `Flow: ${shown} ${m.table} ${word(t, m.to)} ${hm(m.at)}, no ${table} ` +
-          `${word(tables.find((x) => x.name === table), state)} after ${minutes} min` }]
+          `${word(tables.find((x) => x.name === table), states[0]!)} after ${minutes} min` }]
     })
   })
 }

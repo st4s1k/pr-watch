@@ -149,6 +149,24 @@ class Merged(unittest.TestCase):
         prkeep.keep(self.state, [card(merge="merged", number=112, ticket="ABC-2")], CHECKED)
         self.assertTrue(self.kept("api#112")["moves"][-1]["why"].endswith(" · ABC-2"))
 
+    def test_a_merged_pr_waits_for_its_tickets_other_open_pr(self):
+        files.write_json(prkeep.path(self.state), {"pr": {
+            KEY: {"state": "Merging", "version": 1, "ticket": "ABC-1"},
+            "api#112": {"state": "Waits for GitHub", "version": 1, "ticket": "ABC-1"},
+            "api#113": {"state": "Merging", "version": 1, "ticket": "ABC-2"}}})
+        prkeep.merged(self.state)
+        self.assertEqual(self.kept(KEY)["moves"][-1]["why"], "merged by kim · ABC-1 · waits for api#112")
+        prkeep.keep(self.state, [card(merge="merged", number=112, ticket="ABC-1")], CHECKED)
+        self.assertEqual(self.kept("api#112")["moves"][-1]["why"], "merged · ABC-1", "the last one waits for none")
+
+    def test_two_prs_of_one_ticket_merged_in_one_pass_do_not_wait_for_each_other(self):
+        files.write_json(prkeep.path(self.state), {"pr": {
+            KEY: {"state": "Merging", "version": 1, "ticket": "ABC-1"},
+            "api#110": {"state": "Merging", "version": 1, "ticket": "ABC-1"}}})
+        prkeep.merged(self.state)
+        self.assertEqual(self.kept(KEY)["moves"][-1]["why"], "merged by kim · ABC-1 · waits for api#110")
+        self.assertEqual(self.kept("api#110")["moves"][-1]["why"], "merged by kim · ABC-1")
+
     def test_one_never_kept_is_not_added(self):
         prkeep.keep(self.state, [card(merge="ready")], CHECKED)
         prkeep.merged(self.state)

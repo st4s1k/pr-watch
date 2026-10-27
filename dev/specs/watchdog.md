@@ -97,6 +97,8 @@ a time limit and an expected next step in its table" must print it): `pr-watch-c
                  "owners": {state: [words, kind]}, "labels": {state: words},
                  "limits": {state: minutes}, "expects": {state: [[table, state, minutes], ...]}}]}
 
+An expected state may be several, split by `|` ("merge|story|asked"): any of them counts, the line names the first.
+
 A log line is "<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · <why>]"; the why names other
 keys in full as logged ("· shop#109 merged", "· ABC-101"). Output that is no JSON with a `tables` list means no tables
 (the command prints its usage today): the log is then `state-machine.log` in PR Watch's state folder.
@@ -108,8 +110,10 @@ Three signals, from the log and the tables only, no rule per case:
 - Late: a key's last move (a refused one did not happen) put it in a state past that state's limit.
   "Flow: shop#110 Conflicts with main 5 min (limit 3), owner you".
 - Missed: a move's state expects a later move in some table and it did not come in its minutes: no move of that key, of
-  a key the first move names, or naming the first move's key. "Flow: ABC-101 pr Merged 09:03, no step finishing after
-  10 min".
+  a key the first move names, or naming the first move's key. A move after its key's previous move counts, not only
+  one after the expecting move (a step logged just before the Merged line). A move whose why says "waits for <key>"
+  expects nothing: the merge of a ticket's last open PR carries the expects. "Flow: ABC-101 pr Merged 09:03, no step
+  finishing after 10 min".
 
 All three look back 24 h; a missed one also closes when its key moves on. The Mac's sleep never counts as time in a
 state (`reader/sleep.ts`, as the stuck rule). A look whose states command failed keeps the last look's late and missed

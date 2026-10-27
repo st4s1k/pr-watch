@@ -30,12 +30,18 @@ const mineStrip = (() => {
 
   const kind = (o, k) => o.find(one => one.kind === k);  // o: the owners of the open items, the checks left out
   const named = pr => (t => t.name ? `with ${mineSay.short(t.name, pr.repo)}` : "Auto-fix")((pr.thread || {}).tell || {});
+  function waiting(pr) {                               // what waits for a session, as the fact says it
+    const left = findingsUi.left(pr), team = teamUi.open(pr).length, n = left + team;
+    if ((pr.review.findings || []).some(f => f.mark === "fixed locally")) return "staged fix waits";
+    return `${mineSay.count(n, left && team ? "item" : team ? "comment" : "finding")} ${n === 1 ? "waits" : "wait"}`;
+  }
   const FIX = [                                         // with something open: who has it, as the sentence says it
     [(pr, o) => o.some(one => ownerUi.STUCK.includes(one.kind)), "stuck", () => "stuck"],
     [pr => needsYouUi.count(pr), "you", () => "your call"],
     [(pr, o) => kind(o, "on it"), "run", (pr, o, v) => `on it ${v.span(v.seconds(kind(o, "on it").since))}`],
     [(pr, o) => kind(o, "sent"), "run", (pr, o, v) => `told ${v.when(kind(o, "sent").at)}`],
     [(pr, o, v) => mineMove.sessionTone(pr, v) === "blue", "run", named],
+    [pr => ownerUi.noSession(pr), "waits", pr => `${waiting(pr)} · no session`],   // the maintainer, 2026-10-27, #121: "so I have to hope and pray"
     [() => true, "you", () => "yours"],
   ];
   function fix(pr, v) {                                 // the review's findings and the teammates' comments

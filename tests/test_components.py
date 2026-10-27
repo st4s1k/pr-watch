@@ -4394,7 +4394,7 @@ class Components(ReadOnly):
                                   ["review", "The review", "red", ["asked 23:10 · no answer"], ["f5"]],
                                   ["you", "You", "amber", [], ["f3"]],
                                   ["s:API-9", "API-9", "amber", ["says not mine, 23:10"], ["f4"]],
-                                  ["nobody", "Nobody yet", "amber", ["waits for a session"], ["f6"]],
+                                  ["nobody", "No session", "amber", ["waits for a session"], ["f6"]],
                                   ["s:API-7", "API-7", "blue", ["on it 3 min"], ["f1"]]],
                          "red first, then amber with You first, then blue; your call is yours whoever else had it")
         row = f"{state}('three owners').querySelector('.moitem')"
@@ -4427,7 +4427,40 @@ class Components(ReadOnly):
         page.js("window.view = {when: () => '23:10', seconds: () => 60, span: () => '1 min', local: true}; 0")
         groups = page.js("""mineOwners.groups({repo: 'api', number: 110, current: true, thread: {tell: null, owners: {}},
             handed: [{id: 'h1', what: 'Move #110 onto #109.'}]}, view).map(g => [g.key, g.who, g.tone, g.items.map(i => i.id)])""")
-        self.assertEqual(groups, [["nobody", "Nobody yet", "amber", ["h1"]]])
+        self.assertEqual(groups, [["nobody", "No session", "amber", ["h1"]]])
+
+    def test_a_pr_with_no_fix_session_says_so_and_offers_to_start_one(self):
+        """Bug: "doesn't look like it's working, or is it hidden under the hood" (2026-10-27, #121): its fix session
+        ended with a comment waiting; the Fix step read "0 of 1 · yours", the row named "You", and nothing offered a
+        session. Now the step says "1 comment waits · no session" (amber), the row names "No session", and one
+        "Start a fix session" button starts the Auto-fix session (a menu of the other sessions beside it)."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.view = {when: () => '10:40', seconds: x => 60, span: () => '1 min', local: true};
+          window.thread = {id: 'T1', label: 'c1', by: 'roman', name: 'Roman', path: 'a.py', line: 3, answered: false, mark: null,
+            comments: [{id: 1, by: 'roman', text: 'Why?'}]};
+          window.mk = (state, more) => Object.assign({repo: 'api', number: 121, current: true, calls: [], ci: {state: 'green'},
+            reviewDecision: null, review: {reviewedAt: new Date().toISOString(), findings: []}, fromReviewers: {threads: [thread], changesRequested: []},
+            thread: {owners: {}, tell: {state, number: 121, ticket: 'API-1', name: null, ended: {name: 'API-1-api'}, menu: [], also: []}}}, more); 0""")
+        for state in ("ended", "none"):
+            self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(mk('{state}'), view)[1])"),
+                             ["waits", "0 of 1 · 1 comment waits · no session"], f"{state}: amber, and it says why nothing moves")
+            self.assertEqual(page.js(f"mineOwners.groups(mk('{state}'), view).map(g => [g.key, g.who])"), [["nobody", "No session"]],
+                             f"{state}: the row is nobody's, not \"You\"")
+        self.assertEqual(page.js("(s => [s.state, s.fact])(mineStrip.stages(mk('ended', {review: {reviewedAt: new Date().toISOString(),"
+                                 " findings: [{id: 'f1', mark: 'fixed locally'}, {id: 'f2'}]}}), view)[1])"),
+                         ["waits", "1 of 3 · staged fix waits · no session"], "a staged fix: said first")
+        self.assertEqual(page.js("(s => s[1].fact)(mineStrip.stages(mk('telling', {thread: {owners: {}, tell: {state: 'telling', number: 121,"
+                                 " name: 'API-1-api', also: [], menu: []}}}), view))"), "0 of 1 · with API-1",
+                         "a session takes it: the step reads as before")
+        page.js("""window.asked = []; window.act = (name, el, body) => asked.push(body);
+          document.body.insertAdjacentHTML('beforeend', '<div id=nos>' + mineMove.under(mk('ended'), view) + '</div>');
+          ownerUi.bind(document, [mk('ended')]); 0""")
+        self.assertEqual(page.js("[...document.querySelectorAll('#nos [data-owner-do=start]')].map(b => b.textContent)"), ["Start a fix session"])
+        page.js("document.querySelector('#nos [data-owner-do=start]').click(); 0")
+        self.assertEqual(page.js("asked"), [{"repo": "api", "pr": 121, "do": "start"}], "the button starts the Auto-fix session")
+        self.assertEqual(page.js("mineMove.under(mk('telling', {thread: {owners: {}, tell: {state: 'telling', name: 'API-1-api', menu: []}}}), view)"
+                                 ".includes('Start a fix session')"), False)
+        self.assertEqual(page.errors(), [])
 
     def test_a_conflict_pr_watch_moves_is_in_its_own_group_and_its_line_says_so(self):
         """Bug: #110 sat in conflict after #109 merged (2026-10-21): the card put the conflict under "You" for the 5 min

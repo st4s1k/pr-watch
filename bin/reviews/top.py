@@ -28,7 +28,7 @@ class Top(QueueTop, Protocol):
         ...
 
     def dev_records(self, config: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """[{"tmux", "session"}] of the sessions Auto-fix and My tickets started that run: PR Watch holds them."""
+        """[{"tmux", "session"}] of the sessions Auto-fix, My tickets and the side chats started that run: PR Watch holds them."""
         ...
 
     def reopenable(self, config: Dict[str, Any], record: Dict[str, Any]) -> str:

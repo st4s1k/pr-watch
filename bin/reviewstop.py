@@ -148,10 +148,12 @@ def left(config, repo_name, number, by):
 
 def dev_records(config):
     import devstart
+    from chat import thread
     from tickets import api as tickets
     return [{"tmux": record.get("tmux"), "session": record.get("session")}
-            for record in [*devstart.read(config).values(), *tickets.started(config["state_dir"]).values()]
-            if isinstance(record, dict) and record.get("state") == "started"]
+            for record in [*devstart.read(config).values(), *tickets.started(config["state_dir"]).values(),
+                           *thread.chats(config["state_dir"])]
+            if isinstance(record, dict) and record.get("state") == "started" and record.get("tmux")]
 
 
 def how_ended(name):

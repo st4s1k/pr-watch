@@ -119,6 +119,26 @@ class Rogue(Case):
         self.assertEqual(sorted(str(one.get("tmux") or one["pid"]) for one in bare), ["4242", "pr-watch+dev-api-121"],
                          "no record: rogue, as before")
 
+    def test_a_live_ticket_fix_or_chat_window_is_held_by_its_record_and_an_ended_one_is_not(self):
+        """2026-10-27: a ticket's and a side chat's windows showed "rogue: no record holds it"."""
+        import reviewstop
+        from chat import thread
+        from tickets import starts
+        state = self.config["state_dir"]
+        prwatch.write_json(starts.path(state), {"API-1": {"key": "API-1", "state": "started", "session": SESSION,
+                                                          "tmux": "pr-watch+dev-api-API-1"}})
+        prwatch.write_json(os.path.join(state, "devstarts.json"), {"api#2": {"state": "started", "session": SESSION,
+                                                                           "tmux": "pr-watch+dev-api-2"}})
+        chat = thread.open_chat(state, "ask", {}, T0)
+        thread.update(state, chat["id"], tmux="pr-watch+chat-" + chat["id"], session=SESSION)
+        gone = thread.open_chat(state, "ask", {"x": 1}, T0)
+        thread.update(state, gone["id"], tmux="pr-watch+chat-" + gone["id"], state=thread.ENDED)
+        names = ["pr-watch+dev-api-API-1", "pr-watch+dev-api-2", "pr-watch+chat-" + chat["id"],
+                 "pr-watch+chat-" + gone["id"]]
+        found = self.found(windows=[(name, at(-1)) for name in names], dev=reviewstop.dev_records(self.config))
+        self.assertEqual([one["tmux"] for one in rogue.rogues(self.config, found, T0)], names[3:],
+                         "only the ended chat's window is rogue")
+
     def test_a_window_with_no_record_is_rogue_and_end_it_closes_it(self):
         found = self.found(windows=[("pr-watch-api-999", at(-5)), (NAME, at())], sessions={NAME: record()})
         self.assertEqual(rogue.rogues(self.config, found, T0),

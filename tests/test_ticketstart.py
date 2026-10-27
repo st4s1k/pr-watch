@@ -101,7 +101,7 @@ class Run(unittest.TestCase):
         launched, where = hands.launched[0], os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-1")
         folder = work.folder(self.config["state_dir"], "ABC-11")
         self.assertEqual((launched["window"], launched["where"], launched["name"], hands.skills),
-                         ("pr-watch+dev-api-ABC-1", where, "ABC-1 · Implementing", ["pr-implement"]))
+                         ("pr-watch+dev-api-ABC-11", where, "ABC-11 · Implementing", ["pr-implement"]))
         self.assertEqual((launched["flags"], launched["resume"]), (["--model", "opus", "--effort", "high"], False),
                          "Settings' Planning a ticket")
         limits = launched["limits"]
@@ -134,7 +134,7 @@ class Run(unittest.TestCase):
         ticketstart.run(self.config, "ABC-1", T0, hands)
         own = ticketsession.read(self.config)["ABC-1 in api"]
         self.assertEqual((own["session"], own["name"], own.get("ended")),
-                         (hands.launched[0]["session"], "ABC-1 · Implementing", None))
+                         (hands.launched[0]["session"], "ABC-11 · Implementing", None))
         self.assertEqual(own["why"], "PR Watch started it on My tickets")
 
     def test_a_session_of_the_ticket_that_runs_is_not_taken_by_the_start(self):
@@ -417,8 +417,8 @@ class Run(unittest.TestCase):
         launched = hands.launched[0]
         self.assertEqual((launched["where"], launched["window"], launched["name"]),
                          (os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-12"),
-                          "pr-watch+dev-api-ABC-1", "ABC-1 · Implementing"),
-                         "the PR before may still be open in the story's worktree; one session per story")
+                          "pr-watch+dev-api-ABC-12", "ABC-12 · Implementing"),
+                         "the PR before may still be open in the story's worktree; a subtask has its own session")
         self.assertIn(ticketstart.PLAN_NOW + ticketprompt.AFTER.format(after="ABC-11"), launched["text"])
         self.assertIn("implement ABC-12", launched["text"])
         self.assertNotIn("--base", launched["text"], "the PR before is no longer open: main")

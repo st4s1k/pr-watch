@@ -25,7 +25,7 @@ import { planWorld } from './planworld.mjs'
 import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
-import { nowWorld, passWorld } from './waitsworld.mjs'
+import { passWorld, vipWorld } from './waitsworld.mjs'
 import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
   from './world.mjs'
 
@@ -88,8 +88,8 @@ export function toolsWorld(f) {
     mkdirSync(join(f.s, 'items'), { recursive: true })
     return partFile(f.s, 'tools', item)
   }
-  // build now (buildnow.ts): the request while its item is queued; a tools item lands inside the loop, so none is shipping
-  const now = nowWorld(f, () => files().map((x) => x.name.replace(/\.item$/, '')), () => false)
+  // VIP (vip.ts): the marks while their items are queued; a tools item lands inside the loop, so none is shipping
+  const vip = vipWorld(f, () => files().map((x) => x.name.replace(/\.item$/, '')), () => false)
   return {
     ...pass,
     ...planWorld(f),
@@ -110,13 +110,12 @@ export function toolsWorld(f) {
       const first = firstOf(files(), turnNow(), new Date())
       return first ?? { name: '', title: '', text: '' }
     },
-    nowItem: () => {                                // the request's file as firstItem gives it, null when none
-      const request = now.nowItem()
-      const file = request && files().find((x) => x.name === request.item + '.item')
+    vipItem: () => {                                // the first mark's file as firstItem gives it, null when none
+      const mark = vip.vipItem()
+      const file = mark && files().find((x) => x.name === mark.item + '.item')
       return file ? firstOf([file], 0, new Date()) : null
     },
-    nowStart: now.nowStart,
-    nowClear: now.nowClear,
+    vipDone: (name) => vip.vipDone(name.replace(/\.item$/, '')),
     unreadLine: () => unreadable(files()),
     groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
     oldInbox: () => {                               // the old tools inbox: files sessions still write there

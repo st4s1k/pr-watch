@@ -28,7 +28,7 @@ import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
-import { nowWorld, passWorld } from './waitsworld.mjs'
+import { passWorld, vipWorld } from './waitsworld.mjs'
 import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readText, runTests, sayer, tool, toolLogged }
   from './world.mjs'
 
@@ -58,7 +58,7 @@ export async function shipBeside(say, sha, title, how = { node: process.execPath
     for (let said = ''; ;) {
       const err = openSync(errs, 'w')               // a file, not a pipe: the loop may sleep while it runs
       const child = spawn(how.node, ['--no-warnings', how.cli, 'ship', sha, end, title],
-        { stdio: ['inherit', 'inherit', err], env: past ? { ...process.env, BUILD_NOW: '1' } : process.env })
+        { stdio: ['inherit', 'inherit', err], env: past ? { ...process.env, VIP: '1' } : process.env })
       closeSync(err)
       const code = await exited(child)
       const answer = readText(end).split('\n')[0]
@@ -190,8 +190,8 @@ export function buildWorld(f, shipHow = undefined) {
       rmSync(part, { force: true })                 // an earlier build's file must not mark this one's ship
       return part
     },
-    // build now (buildnow.ts): the lane's request while its item is queued and not being shipped; started; gone
-    ...nowWorld(f, () => queuedir.items(fl).map((i) => i.name), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
+    // VIP (vip.ts): the lane's first mark while its item is queued and not being shipped; one item's mark gone
+    ...vipWorld(f, () => queuedir.items(fl).map((i) => i.name), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
     keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

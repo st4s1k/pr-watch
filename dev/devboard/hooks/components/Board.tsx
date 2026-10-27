@@ -44,7 +44,7 @@ export const WIDE = 110
 // list (/config's model row), for the runners' model dropdowns, the version the board just updated to, and each queue's
 // pause here and the item whose title is under the pointer
 export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
-  chart: Chart; day?: number | null; dayHover?: number | null; updated?: string; previews?: Previews; hovers?: Previews; asks?: Previews }
+  chart: Chart; day?: number | null; dayHover?: number | null; updated?: string; previews?: Previews; hovers?: Previews }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -87,7 +87,7 @@ const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.
 function placed(l: LaneDef, p: Parts, width: number) {
   const watch = l.watch?.toggle
   return lane({ lane: l, data: p.data, width, wide: width >= WIDE, watching: !!watch && p.view.toggles[watch], onWatch: () => watch && p.on.toggle(watch),
-    onPause: p.on.pause, onSession: p.on.session, list: { ...list(l.queue.list, p), preview: p.view.previews?.[l.queue.list], hover: p.view.hovers?.[l.queue.list], asking: p.view.asks?.[l.queue.list] }, watchHere: true })
+    onPause: p.on.pause, onSession: p.on.session, list: { ...list(l.queue.list, p), preview: p.view.previews?.[l.queue.list], hover: p.view.hovers?.[l.queue.list] }, watchHere: true })
 }
 
 // A lane under its heading, its Done then its Parked last (none while empty); the Tests' heading has the tests job's Start, Pause and Log

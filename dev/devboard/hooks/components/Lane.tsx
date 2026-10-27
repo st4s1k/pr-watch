@@ -49,7 +49,7 @@ export function laneStatus(s: LaneState, stages: Stage[], card = 'lane'): Seg[] 
   return [...lead, { t: f.item, d: true }]
 }
 
-// While a build runs, the item asked for with Build now: "then: <title> · by you" (the maintainer, 2026-10-27)
+// While a build runs, the first VIP item: "then: <title> · by you" (the maintainer, 2026-10-27)
 const THEN = 'then: '
 const BY_YOU = ' · by you'
 const thenLine = (k: string, title: string | undefined, iw: number) => title
@@ -88,7 +88,7 @@ export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSes
           {stages.map((x) => <StageCard stage={x} width={stageWidth} lane={lane.keys.stage} />)}</Box>]
           : stages.map((x) => <StageLine stage={x} width={iw} lane={lane.keys.stage} />)),
         <After key={k + '-next'} next={f.next} width={iw} noun={lane.noun} />,
-        ...thenLine(k, LISTS[lane.queue.list].items(d).find((i) => i.next)?.title, iw),
+        ...thenLine(k, LISTS[lane.queue.list].items(d).find((i) => i.vip)?.title, iw),
       ] : lines(s.idle || [], k, iw)}
       {lines(s.foot || [], k, iw)}
       <Unstuck key={k + '-unstuck'} words={s.unstuck} width={iw} />
@@ -98,7 +98,7 @@ export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSes
 
 // A lane's place on the board: its In flight card, its Watch card under it when open and `watchHere` (narrow), its
 // queue; `list` is its queue's scroll and dropdown, and its pause here under the pointer
-export type LaneProps = FlightProps & { list: Omit<ListProps, 'width'> & PickProps & { preview?: string; hover?: string; asking?: string }; watchHere: boolean }
+export type LaneProps = FlightProps & { list: Omit<ListProps, 'width'> & PickProps & { preview?: string; hover?: string }; watchHere: boolean }
 export function lane({ list, watchHere, ...p }: LaneProps) {
   const w = p.lane.watch
   return [

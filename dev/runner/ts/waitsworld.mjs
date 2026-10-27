@@ -6,7 +6,6 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
 import { BUGS, pauseFile, QUEUE, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
-import { liveRequest, nowFile, parseNow } from './buildnow.ts'
 import { codeStamp } from './codestamp.mjs'
 import { controlWorld } from './controlworld.mjs'
 import { askRestart } from './restart.ts'
@@ -15,6 +14,7 @@ import { macWaits } from './macworld.mjs'
 import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
+import { liveVip, vipDone, vipFile } from './vip.ts'
 import { nap } from './waits.ts'
 import { readText, sayer, tool, toolLogged } from './world.mjs'
 
@@ -29,31 +29,26 @@ const isFile = (path) => {                          // as bash's [ -f <path> ]
   }
 }
 
-// The lane's build-now request as it reads now ('' none): its text, so a new one changes what the gate's wait looks at
-const nowText = (f) => (f.pauses ? readText(join(f.s, nowFile(f.pauses))) : '')
+// The lane's VIP marks as they read now ('' none): their text, so a new mark changes what the gate's wait looks at
+const vipText = (f) => (f.pauses ? readText(join(f.s, vipFile(f.pauses))) : '')
 
-// The build-now calls of a loop's world (buildnow.ts): the lane's request while its item is queued (<names>: the queued
-// item names, read at each call) and not being shipped (<shipping>: its title); started; gone. The one owner of the request's file
-export function nowWorld(f, names, shipping) {
-  const file = () => join(f.s, nowFile(f.pauses))
+// The VIP calls of a loop's world (vip.ts): the lane's first mark while its item is queued (<names>: the queued item
+// names, read at each call) and not being shipped (<shipping>: its title); one item's mark gone. The one owner of the marks' file
+export function vipWorld(f, names, shipping) {
+  const files = { read: (n) => readText(join(f.s, n)), write: (n, t) => writeFileSync(join(f.s, n), t),
+    remove: (n) => rmSync(join(f.s, n), { force: true }) }
   return {
-    nowItem: () => liveRequest({ read: (n) => readText(join(f.s, n)), remove: (n) => rmSync(join(f.s, n), { force: true }) },
-      f.pauses, names(), shipping),
-    nowStart: () => {
-      const r = parseNow(readText(file()))
-      if (r) writeFileSync(file(), JSON.stringify({ ...r, started: true }) + '\n')
-    },
-    nowClear: () => rmSync(file(), { force: true }),
+    vipItem: () => liveVip(files, f.pauses, names(), shipping),
+    vipDone: (item) => vipDone(files, f.pauses, item),
   }
 }
 
-// The WaitsWorld of runner/ts/waits.ts. A build-now request that started (buildnow.ts), or the ship node of one
-// (BUILD_NOW), is past the Pause: the lane's sessions run for that one build; Stop, the health check and the rest hold as ever
+// The WaitsWorld of runner/ts/waits.ts. Your Pause holds a VIP item as any other: the VIP skips the automatic waits only
+// (the usage gate, Bugs first); Stop and the health check hold as ever
 export function waitsWorld(f) {
   return {
     stopped: () => readText(join(f.s, 'STOPPED')),
-    paused: () => process.env.BUILD_NOW !== '1' && !parseNow(nowText(f))?.started &&
-      (existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses))))),
+    paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses)))),
     came: (file) => file !== '' && isFile(file),
     red: () => {                                    // green when health.json is younger than 90 s, else it checks now
       const ran = tool('health-check', '--cached', '90')
@@ -93,7 +88,7 @@ export function passWorld(f, idle) {
       return roomAt(note ?? '')
     },
     now: () => new Date(),
-    gateFile: () => readText(join(f.s, 'gate.json')) + nowText(f),   // the board's Gate box writes it; a build-now request ends the wait too
+    gateFile: () => readText(join(f.s, 'gate.json')) + vipText(f),   // the board's Gate box writes it; a new VIP mark ends the wait too
     lock: () => take(originLockWorld(f)),
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),

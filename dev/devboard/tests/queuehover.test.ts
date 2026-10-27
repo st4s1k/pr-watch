@@ -58,7 +58,7 @@ test('the hovered row ends with [ Park ]; a click on its last columns parks it, 
   expect(await drawn(ui, 'queue')).toContain('[ Park ]')
   await ui.pointer({ type: 'down', x: 20, y: 1, button: 'left', ...IN })
   expect(calls.runs.filter((argv) => argv.includes('park'))).toEqual([])
-  await ui.pointer({ type: 'down', x: 125, y: 1, button: 'left', ...IN })               // [ Park ] stands before [ Build now ] (buildnow.test.ts)
+  await ui.pointer({ type: 'down', x: 132, y: 1, button: 'left', ...IN })               // [ Park ] stands before [ VIP ] (vip.test.ts)
   expect(calls.runs.filter((argv) => argv.includes('parkinbox'))).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'queuedir', 'parkinbox', second, 'parked by you']])
   expect(await drawn(ui, 'queue')).not.toContain(second.slice(0, 20))
 })

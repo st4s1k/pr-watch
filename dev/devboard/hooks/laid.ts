@@ -25,7 +25,7 @@ let kept: { key: Key; laid: Laid } | null = null
 // motion frame
 const keyNow = (width: number, d: Drawing): Key => ({
   data: board.data,
-  rest: JSON.stringify([board.problem, width, view.toggles, view.folds, view.tops, view.selected, view.picks, view.previews, view.hovers, view.asks, view.line, view.chart, view.day, view.dayHover,
+  rest: JSON.stringify([board.problem, width, view.toggles, view.folds, view.tops, view.selected, view.picks, view.previews, view.hovers, view.line, view.chart, view.day, view.dayHover,
     d.dropdowns?.open ?? null, board.notes, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false, d.blocks ?? false,
     d.moves, look.theme, d.frame]),
 })

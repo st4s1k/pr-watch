@@ -45,16 +45,12 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
-    req: null,                                       // a build-now request: { title, started } (buildnow.ts)
+    vips: [],                                        // the VIP marks, in mark order: { item, title } (vip.ts)
     pasts: [],                                       // each ship's "past Bugs" flag
-    nowItem: () => w.req,
-    nowStart: () => {
-      step('now start')
-      w.req.started = true
-    },
-    nowClear: () => {
-      step('now clear')
-      w.req = null
+    vipItem: () => w.vips[0] ?? null,
+    vipDone: (item) => {
+      step('vip done')
+      w.vips = w.vips.filter((m) => m.item !== item)
     },
     red: () => null,
     macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
@@ -89,7 +85,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       const item = items.shift()
       if (item === undefined) w.stopping = true
       const [title, body] = Array.isArray(item) ? item : [item, 'x']
-      const asked = w.req ? `2. **${w.req.title}** *(${w.size} · bug)* x\n` : ''   // a build-now item is in the list too
+      const asked = w.vips.map((m, n) => `${n + 2}. **${m.title}** *(${w.size} · bug)* x\n`).join('')   // the VIP items are in the list too
       return title ? `## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n${asked}` : ''
     },
     idle: () => w.idling,
@@ -786,36 +782,47 @@ test('an idle bug runner that was stopped stays stopped when its code changed', 
   assert.equal(w.restarts, 0)
 })
 
-// Build now (the maintainer, 2026-10-27): one item built next, once, past the gate, the Pause and the Bugs wait
-test('build now, usage gate closed: the requested item builds first, its ship past Bugs; the gate holds the next pass again', async () => {
-  const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'Second.')], gates: [false] })
-  w.req = { title: 'Second.' }
+// VIP (the maintainer, 2026-10-27): marked items build first, in mark order, past the usage gate and the Bugs wait only
+const mark = (title) => ({ item: title, title })
+const vipsDone = (w) => w.steps.filter((s) => s === 'vip done').length
+
+test('VIP, usage gate closed: three marks build in mark order, each ship past Bugs; the gate holds the next pass again', async () => {
+  const w = world({ items: ['First.', 'First.', 'First.', ''], gates: [false],
+    sessions: [ready('sha1', 'C.'), ready('sha2', 'A.'), ready('sha3', 'B.')] })
+  w.vips = [mark('C.'), mark('A.'), mark('B.')]
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.match(w.tasks[0], /Your item: Second\.$/)
-  assert.deepEqual(w.pasts, [true])
+  assert.deepEqual(w.tasks.map((t) => t.match(/Your item: (.*)$/)[1]), ['C.', 'A.', 'B.'])
+  assert.deepEqual(w.pasts, [true, true, true])
   const said = w.said.join('|')
-  assert.ok(said.indexOf('start: Second.') < said.indexOf('paused by the usage gate'))
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('now')), ['now start', 'now clear'])
-  assert.equal(w.req, null)
+  assert.ok(said.indexOf('start: B.') < said.indexOf('paused by the usage gate'))
+  assert.equal(vipsDone(w), 3)
+  assert.deepEqual(w.vips, [])
 })
 
-test('build now, lane paused: only the requested item builds, then the pause holds the next one', async () => {
+test('VIP, lane paused: your Pause holds the marks; no session starts and the mark stays', async () => {
   const w = world({ items: ['First.', 'Third.'], sessions: [ready('sha1', 'Second.')] })
-  w.req = { title: 'Second.' }
-  w.paused = () => !w.req?.started                   // as waitsworld.mjs: a started request lifts the Pause for its build
+  w.vips = [mark('Second.')]
+  w.paused = () => true
   w.sleep = () => {                                  // the pause waits for Resume: Stop ends it
     w.stopping = true
   }
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.equal(w.tasks.length, 1)
-  assert.match(w.tasks[0], /Your item: Second\.$/)
-  assert.ok(w.paused())                              // the pause is as before
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('now')), ['now start', 'now clear'])
+  assert.equal(w.tasks.length, 0)
+  assert.deepEqual(w.vips, [mark('Second.')])
 })
 
-test('build now, Bugs queued: the requested item builds; the next pass waits for Bugs as before', async () => {
+test('VIP, its "pause here" line holds it: nothing starts and the mark stays', async () => {
+  const w = world({ items: ['First.'], sessions: [ready('sha1', 'Second.')] })
+  w.vips = [mark('Second.')]
+  w.pauseHereAt = 'Second.'
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.equal(w.tasks.length, 0)
+  assert.equal(w.vips.length, 1)
+})
+
+test('VIP, Bugs queued: the marked item builds; the next pass waits for Bugs as before', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'Second.')] })
-  w.req = { title: 'Second.' }
+  w.vips = [mark('Second.')]
   w.bugCounts = [3, 0]
   assert.equal(await buildLoop(w, ''), 'done')
   const said = w.said.join('|')
@@ -823,13 +830,13 @@ test('build now, Bugs queued: the requested item builds; the next pass waits for
   assert.equal(w.said.filter((l) => l.startsWith('start')).length, 1)
 })
 
-test('build now while the lane builds: it goes right after that build, before the next item', async () => {
+test('VIP marked while the lane builds: it goes right after that build, before the next item', async () => {
   const w = world({ items: ['First.', 'Third.', ''], sessions: [ready('sha1'), ready('sha2', 'Second.')] })
   const build = w.session
-  w.session = (...a) => {                            // asked while the first item builds
+  w.session = (...a) => {                            // marked while the first item builds
     if (!w.asked) {
       w.asked = true
-      w.req = { title: 'Second.' }
+      w.vips = [mark('Second.')]
     }
     return build(...a)
   }
@@ -838,10 +845,25 @@ test('build now while the lane builds: it goes right after that build, before th
   assert.deepEqual(w.pasts, [false, true])
 })
 
-test('build now: a build cut off by the usage limit keeps the request; the same item builds again, then it is cleared', async () => {
-  const w = world({ items: ['First.', 'First.', ''], sessions: [{ limited: true, limitWait: { seconds: 60, again: 'at 12:00' } }, ready('sha1', 'Second.')] })
-  w.req = { title: 'Second.' }
+test('VIP built on an item that is held for Bugs: its commit is kept and its mark stays; it builds again', async () => {
+  const w = world({ items: ['First.', 'First.', 'First.', ''], ships: ['held'],
+    sessions: [ready('sha1'), ready('sha2', 'Second.'), ready('sha3', 'Second.')] })
+  const build = w.session
+  w.session = (...a) => {                            // marked while the first item builds
+    if (!w.asked) {
+      w.asked = true
+      w.vips = [mark('Second.')]
+    }
+    return build(...a)
+  }
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('now') || s.startsWith('session')),
-    ['now start', 'session build', 'now start', 'session build', 'now clear'])
+  assert.deepEqual(w.tasks.map((t) => t.match(/Your item: (.*)$/)[1]).slice(1), ['Second.', 'Second.'])
+  assert.equal(vipsDone(w), 1)                       // once, when the second build shipped
+})
+
+test('VIP: a build cut off by the usage limit keeps the mark; the same item builds again, then its mark is gone', async () => {
+  const w = world({ items: ['First.', 'First.', ''], sessions: [{ limited: true, limitWait: { seconds: 60, again: 'at 12:00' } }, ready('sha1', 'Second.')] })
+  w.vips = [mark('Second.')]
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.steps.filter((s) => s === 'vip done' || s.startsWith('session')), ['session build', 'session build', 'vip done'])
 })

@@ -65,6 +65,11 @@ def one_each(rows: Iterable[Session]) -> List[Session]:
     return list(kept.values())
 
 
+def is_review(tmux: Optional[str]) -> bool:
+    """True for a review's window ("pr-watch-<repo>-<pr>"), not a fix, ticket or chat window ("pr-watch+…") or none."""
+    return bool(tmux) and tmux.startswith(TMUX_PREFIX)
+
+
 def by_pr_watch(tmux: str) -> bool:
     """True for a window pr-watch started for its own work (a review, a fix, the dev or a chat session), not one that
     it opened for you to work in ("pr-watch+mine-")."""

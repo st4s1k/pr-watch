@@ -22,6 +22,7 @@ import selfreview  # noqa: E402
 from core import files, log, statemachine  # noqa: E402
 from guard import api as guard  # noqa: E402
 from handed import api as handed  # noqa: E402
+from health import api as health  # noqa: E402
 
 SOURCE = "state machine"
 FILE = "clashes.json"
@@ -33,7 +34,7 @@ HAND_NOT_LENT, BASE_KEPT, CARD_YOU = "hand-not-lent", "base-kept", "card-you"   
 def fix_sessions(config):
     """{PR key: the name of its session} of each fix session of PR Watch's that runs on a PR now."""
     return {record["pr"]: record.get("name") or NO_NAME for record in devstart.read(config).values()
-            if record.get("state") == "started" and record.get("pr")}
+            if health.live(record) is not False and record.get("pr")}
 
 
 def _sessions(config, keys):
@@ -41,7 +42,7 @@ def _sessions(config, keys):
     records = list(devstart.read(config).values())
     return {key: [(record.get("name") or NO_NAME, files.read_tables(devhands.grants_path(config, record["session"])))
                   for record in records
-                  if record.get("pr") == key and record.get("state") == "started" and record.get("session")]
+                  if record.get("pr") == key and health.live(record) is not False and record.get("session")]
             for key in keys}
 
 

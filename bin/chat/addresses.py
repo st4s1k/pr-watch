@@ -16,6 +16,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import session, spec as specs, thread  # noqa: E402
+from health import api as health  # noqa: E402
 
 PATH = "/api/chat"
 
@@ -51,7 +52,7 @@ def table(host, acts):
         config = host.config()
         if specs.spec_of(chat["spec"]).borrow:               # its session may have come back since the last look
             chat = session.refresh(config, chat, host.clock())
-        running = chat["state"] == "started" and chat.get("session")
+        running = health.live(chat) is not False and chat.get("session")
         doing = (acts.live(state_dir, chat) if running else None) or {}
         return 200, {"ok": True, "chat": public(chat), "messages": thread.read(state_dir, chat["id"], since),
                      "live": doing.get("text"), "busy": bool(doing.get("busy")), "now": doing.get("now") or "",

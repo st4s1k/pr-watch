@@ -1,8 +1,8 @@
 # health
 
-Can this Mac reach GitHub and Claude, is Claude Code logged in, and which Claude Code sessions run on this Mac. Four
+Can this Mac reach GitHub and Claude, is Claude Code logged in, and which Claude Code sessions run on this Mac. Five
 modules, one job each: `probe.py` (the health check), `login.py` (Claude Code's login check), `sessionlist.py` (Claude
-Code's own session list; whether a session's process runs is `core/alive.py`), `stepfail.py` (the lines of a failing step). DECISIONS.md: "No network is a pause, not
+Code's own session list; whether a session's process runs is `core/alive.py`), `running.py` (does the session a kept "started" record names run), `stepfail.py` (the lines of a failing step). DECISIONS.md: "No network is a pause, not
 errors", "Claude Code is logged out only when it says so".
 
 ## What it takes
@@ -23,6 +23,7 @@ It hooks no point: the top calls its api. Each name is typed.
 | Name | What it gives | Who calls it |
 |---|---|---|
 | `failing(host, config, waiting)` | what does not answer: `["GitHub"]`, `["Claude"]`, both, or `[]` (green) | `bin/pausedstart.py` |
+| `live(record)` | does the session a kept "started" record (a fix session's start, a chat) names run: `True`, `False`, or `None` (unknown); a young record is unknown, not dead | the readers of `devstarts.json` and the chat records |
 | `PROBE_SECONDS` | the longest a probe waits | `bin/pr-watchd.py` (each check's first call) |
 | `ready(host, config, claude, now)` | the login check before a background start, a good answer kept 10 min; logged out while Claude's servers do not answer is the pause | `bin/background.py`, `bin/devhands.py` |
 | `failure_line(failing, previous, key, text, at)` | the actions.log line for a step that fails (again at most every 30 min), and its record in `failing` | `bin/pr-watchd.py` |

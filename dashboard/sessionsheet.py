@@ -131,7 +131,7 @@ def from_starts(config):
     rows = []
     for ticket, kept in devstart.read(config).items():
         repo_name, number = thread.pr_of(kept.get("pr"))
-        if kept.get("state") != "started" or not repo_name or not tmux.alive(kept.get("tmux") or ""):
+        if health.live(kept) is False or not repo_name or not tmux.alive(kept.get("tmux") or ""):
             continue
         rows.append({"tmux": kept["tmux"], "pid": None, "session": kept.get("session"), "repo": repo_name, "pr": number,
                      "job": "fix session", "head": None, "startedAt": kept.get("at"), "endedAt": None, "why": "",

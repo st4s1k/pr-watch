@@ -370,6 +370,25 @@ class AReopenedWindowWritesWhatItReads(Base):
         self.assertFalse(os.path.exists(selfreview.start_path(self.config, "api", 199, readsnow.THREAD)))
         self.assertFalse(os.path.exists(selfreview.draft_path(self.config, "api", 199, readsnow.THREAD)))
 
+    def test_start_of_a_replaced_session_is_refused_before_any_gh_call(self):
+        newer = {"session": "s-newer", "repo": "api", "pr": 199, "head": "d" * 40,
+                 "startedAt": "2026-10-05T13:40:00Z", "passEndedAt": "2026-10-05T13:50:00Z"}
+        prwatch.write_json(background.home(self.config, "past.json"), {"api#199": [newer]})
+        out = io.StringIO()
+        with mock.patch.object(prwatch, "gh", side_effect=AssertionError("gh was called")), redirect_stdout(out):
+            self.assertEqual(threadread.start(self.config, self.repo, 199), 3)
+        self.assertIn("refused: A newer review of this PR", out.getvalue())
+
+    def test_a_message_goes_to_no_reopened_window_whose_review_was_replaced(self):
+        mine = background.load(background.home(self.config, "reopened.json"), {})[WINDOW]
+        with mock.patch.object(tmux, "alive", return_value=True):
+            self.assertEqual(threadreview.window(self.config, "api", 199)[0], WINDOW, "still the newest")
+            newer = {"session": "s-newer", "repo": "api", "pr": 199, "head": "d" * 40,
+                     "startedAt": "2026-10-05T13:40:00Z", "passEndedAt": "2026-10-05T13:50:00Z"}
+            prwatch.write_json(background.home(self.config, "past.json"), {"api#199": [newer]})
+            self.assertTrue(newerreview.replaced(self.config, mine))
+            self.assertIsNone(threadreview.window(self.config, "api", 199))
+
     def test_a_fresh_window_is_newer_than_the_passes_before_it(self):
         """A new session answers when the review's own cannot be opened again (threadreview.fresh_session()): no pass
         that started before it opened is newer than it."""

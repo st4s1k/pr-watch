@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A replaced review session is told at once and gets no more messages
+
+- **Fixed** A message for a PR no longer goes into a reopened review window whose review a newer one replaced. Before,
+  your session's message reached that old session, and its first command waited before it was refused.
+- **Fixed** `threadread.py start` now checks for a newer review before any `gh` call, so a replaced session is
+  refused at once.
+
 ## v1.261.8 · 2026-10-27
 
 ### A review's verdict no longer counts a finding twice

@@ -4766,4 +4766,4 @@ shipped is in `CHANGELOG.md`.
   Queued, parked and done items are files under `dev/queue/` (the `queue` branch); WORK.md and dev/work.md list
   none of them, and the runners write neither. Why: the maintainer, "I don't want parked items in work.md, I want them
   in queues parked", then "should it track items if we have queues as folders with items?" and "Rules only"; 21 stale
-  "Waiting" lines had pointed at files gone since the folder move.
+  "Waiting" lines had pointed at files gone since the folder move. Then (2026-10-27): WORK.md is the one rules file for every builder, Claude or not; AGENTS.md keeps only what is special to non-Claude agents and points to it (the maintainer: "One rules file").

@@ -19,7 +19,7 @@ from chat import api as chat  # noqa: E402
 from guard import api as guard  # noqa: E402
 from core import paneinput  # noqa: E402
 from permrules import runs  # noqa: E402
-from test_ticketsend import Hands as SendHands, TIMED_OUT  # noqa: E402
+from reviews.tests.test_tell import Hands as SendHands, TIMED_OUT, reachable  # noqa: E402
 
 USE = chat.Spec(name="mini", skill="writing-std", kind="planning", tools=("note",), ctl_words=("mini-word",))
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"   # a space: each path in both quotes
@@ -171,8 +171,9 @@ class Terminal(unittest.TestCase):
 
 
 class Delivery(unittest.TestCase):
-    """A chat message goes through ticketsend with its mark: tried again, then typed into the window; a send that timed
-    out and arrived is not sent again (the maintainer, 2026-10-26: a 529 and a busy session lost messages)."""
+    """A chat message goes through the one door (bin/reviews/tell.py) with its mark: a failed send is typed into the
+    window once; a send that timed out is not sent again, and one that arrived is told as sent (the maintainer,
+    2026-10-26: a 529 and a busy session lost messages)."""
 
     BUSY = ("failed", "API Error: 529 Overloaded. This is a server-side issue, usually temporary.")
     MARK = "(chat ab12cd34 · message 3)"
@@ -189,35 +190,31 @@ class Delivery(unittest.TestCase):
     def tell(self, hands):
         return chatstart.Acts(sender=hands).tell(self.config, self.record, f"hello\n{self.MARK}", self.MARK)
 
-    def test_a_busy_send_is_tried_again_and_goes(self):
-        hands = SendHands(self.log, [self.BUSY, ("sent", "")])
+    def test_a_busy_send_is_typed_into_the_window_once(self):
+        hands = SendHands(self.log, [self.BUSY], reachable())
         self.assertEqual(self.tell(hands), (True, ""))
-        self.assertEqual((len(hands.sent), hands.paused, hands.windows), (2, [20], []))
+        self.assertEqual((len(hands.sent), len(hands.windows)), (1, 1))
 
-    def test_timed_out_twice_is_typed_into_the_window(self):
-        hands = SendHands(self.log, [TIMED_OUT, TIMED_OUT])
-        self.assertEqual(self.tell(hands), (True, ""))
-        self.assertEqual(len(hands.windows), 1)
+    def test_a_timed_out_send_is_sent_once_and_maybe_sent(self):
+        hands = SendHands(self.log, [TIMED_OUT], reachable())
+        ok, why = self.tell(hands)
+        self.assertIsNone(ok)
+        self.assertIn("may still arrive", why)
+        self.assertEqual((len(hands.sent), hands.windows), (1, []))
 
     def test_a_timed_out_send_that_arrived_is_not_sent_again(self):
-        hands = SendHands(self.log, [TIMED_OUT], lands={1})
+        hands = SendHands(self.log, [TIMED_OUT], reachable(), lands={1})
         self.assertEqual(self.tell(hands), (True, ""))
         self.assertEqual((len(hands.sent), hands.windows), (1, []))
 
-    def test_timed_out_and_typing_failed_is_maybe_sent(self):
-        hands = SendHands(self.log, [TIMED_OUT, TIMED_OUT], typed=paneinput.NOT_SENT)
-        ok, why = self.tell(hands)
-        self.assertIsNone(ok)
-        self.assertIn("timed out", why)
-
-    def test_a_busy_send_that_never_works_says_why(self):
-        hands = SendHands(self.log, [self.BUSY, self.BUSY], typed=paneinput.NOT_SENT)
+    def test_a_busy_send_that_never_works_says_what_to_do(self):
+        hands = SendHands(self.log, [self.BUSY], reachable(), typed=paneinput.NOT_SENT)
         ok, why = self.tell(hands)
         self.assertIs(ok, False)
-        self.assertIn("529", why)
+        self.assertIn("paste your answer there", why)
 
     def test_a_gone_session_is_not_tried_again(self):
-        hands = SendHands(self.log, [("not reached", "the session is gone")])
+        hands = SendHands(self.log, [("not reached", "the session is gone")], reachable())
         ok, _ = self.tell(hands)
         self.assertIs(ok, False)
         self.assertEqual(len(hands.sent), 1)

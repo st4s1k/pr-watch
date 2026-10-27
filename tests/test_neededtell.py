@@ -16,7 +16,7 @@ from newticket import needed  # noqa: E402
 from tickets import starts  # noqa: E402
 import devstart  # noqa: E402
 import neededtell  # noqa: E402
-import ticketsend  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 STORY = "SHOP-4953"
 WHAT = "Refund in the payments service"
@@ -29,7 +29,7 @@ class Told(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.state, True)
         self.config = {"state_dir": self.state}
         self.sent = []
-        patch = mock.patch.object(ticketsend, "tell", lambda config, record, text, **more: (self.sent.append((record["session"], text)), ("sent", ""))[1])
+        patch = mock.patch.object(reviews, "tell", lambda config, record, text, **more: (self.sent.append((record["session"], text)), ("sent", ""))[1])
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -86,14 +86,14 @@ class Told(unittest.TestCase):
             again.extend(self.sent)
             self.sent.append((record["session"], text))
             return "sent", ""
-        with mock.patch.object(ticketsend, "tell", slow):
+        with mock.patch.object(reviews, "tell", slow):
             neededtell.due(self.config, found)
         self.assertEqual((again, len(self.sent)), ([], 1))
 
     def test_a_send_that_failed_is_tried_again_at_the_next_check(self):
         self.running("s-ticket")
         found = self.created()
-        with mock.patch.object(ticketsend, "tell", lambda *a, **k: ("failed", "no")):
+        with mock.patch.object(reviews, "tell", lambda *a, **k: ("failed", "no")):
             neededtell.due(self.config, found)
         self.assertEqual(len(needed.untold(self.state)), 1)
         neededtell.due(self.config)

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A message to a session arrives once
+
+- **Fixed** A message PR Watch sends a session now arrives once. A send with no answer is no longer sent again or typed in as well.
+  The line says "may still arrive" instead of "failed", and the same message is not sent again for 10 minutes.
+  On My PRs the session's log settles it two minutes later.
+- **Changed** Nothing else changes for you. Every message now goes through one door, `bin/reviews/tell.py`, which writes one line in
+  `actions.log` for it: what, to whom, how and the result.
+
 ## v1.261.15 · 2026-10-27
 
 ### My tickets draws again with a ticket's ask and the side chat open

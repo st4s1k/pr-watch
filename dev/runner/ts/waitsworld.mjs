@@ -6,7 +6,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
 import { BUGS, pauseFile, QUEUE, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
-import { nowFile, parseNow } from './buildnow.ts'
+import { liveRequest, nowFile, parseNow } from './buildnow.ts'
 import { codeStamp } from './codestamp.mjs'
 import { controlWorld } from './controlworld.mjs'
 import { askRestart } from './restart.ts'
@@ -31,6 +31,21 @@ const isFile = (path) => {                          // as bash's [ -f <path> ]
 
 // The lane's build-now request as it reads now ('' none): its text, so a new one changes what the gate's wait looks at
 const nowText = (f) => (f.pauses ? readText(join(f.s, nowFile(f.pauses))) : '')
+
+// The build-now calls of a loop's world (buildnow.ts): the lane's request while its item is queued (<names>: the queued
+// item names, read at each call) and not being shipped (<shipping>: its title); started; gone. The one owner of the request's file
+export function nowWorld(f, names, shipping) {
+  const file = () => join(f.s, nowFile(f.pauses))
+  return {
+    nowItem: () => liveRequest({ read: (n) => readText(join(f.s, n)), remove: (n) => rmSync(join(f.s, n), { force: true }) },
+      f.pauses, names(), shipping),
+    nowStart: () => {
+      const r = parseNow(readText(file()))
+      if (r) writeFileSync(file(), JSON.stringify({ ...r, started: true }) + '\n')
+    },
+    nowClear: () => rmSync(file(), { force: true }),
+  }
+}
 
 // The WaitsWorld of runner/ts/waits.ts. A build-now request that started (buildnow.ts), or the ship node of one
 // (BUILD_NOW), is past the Pause: the lane's sessions run for that one build; Stop, the health check and the rest hold as ever

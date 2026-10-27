@@ -7,7 +7,7 @@
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
 // settings; plan.ts), then toolsland.ts's check, landing or park. With the lane's cloud setting on, a cloud session
 // builds it instead (cloud.ts): its branch taken into the worktree, then the same check, landing or park.
-// An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
+// A build-now request (buildnow.ts) goes first, past the gate and the Pause. An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
 // ToolsWorld, the real one in toolsworld.mjs.
 import { inCloud, cloudPrompt, parkedSays, type CloudWorld } from './cloud.ts'
 import { holdWhile } from './macwait.ts'
@@ -24,6 +24,9 @@ export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & C
   turn(item: string): void                          // groom turn: the queue's turn moves on past the item started
   firstItem(): { name: string; title: string; text: string }   // the first file of the queue folder by the queue rule: its
                                                     // name, bold title and whole text (queuedir.ts); all '' when none
+  nowItem(): { name: string; title: string; text: string } | null   // a build-now request's item (buildnow.ts), else null
+  nowStart(): void                                  // its build starts: the Pause no longer holds its sessions
+  nowClear(): void                                  // its build ended: the request is gone
   unreadLine(): string                              // the first file of the queue it cannot read as an item, ''
                                                     // when none
   newItems(): string[]                              // the titles of the files added since the last look (hand-written
@@ -181,7 +184,8 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   for (;;) {
     settleLive(w)                                   // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
-    if (!w.cloudOn() && !w.gate()) {                // a cloud build spends the cloud credit, not the week
+    const now = w.nowItem()                         // a build-now request: past the gate and the Pause
+    if (!w.cloudOn() && !now && !w.gate()) {        // a cloud build spends the cloud credit, not the week
       gateWait(w)
       continue
     }
@@ -195,7 +199,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     }
     takeOldInbox(w)                                 // before the groom, which then looks at what came
     await w.groom(w.newItems())                     // an item added: the groom looks at the queue
-    const { name, title: item, text } = w.firstItem()
+    const { name, title: item, text } = now ?? w.firstItem()
     heard = unreadSaid(w, heard)
     if (!item) {
       if (idleWait(w, heard ? "the tools' queue holds no item it can read: waiting for one" :
@@ -203,12 +207,15 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       continue
     }
     w.setIdle(false)
-    if (built.stuck(text)) {                        // by its text: an item built in parts moves (pass.ts's tries)
+    if (!now && built.stuck(text)) {              // by its text: an item built in parts moves (pass.ts's tries)
       w.say(`no progress on "${item}" twice: stopping`)
       return 'stopping'
     }
-    if (w.pauseHere(item) || !ready(w, w.stop, '')) continue   // its "pause here", paused, or the health check red
+    if (now) w.nowStart()                           // its sessions run whatever the Pause says (the health check still holds)
+    if ((!now && w.pauseHere(item)) || !ready(w, w.stop, '', false, now ? undefined : () => !!w.nowItem())) continue   // its
+    // "pause here", paused, or the health check red: a STOP, or a build-now request, meanwhile ends it
     const done = await buildItem(w, item, text, name)
+    if (now && done === 'built') w.nowClear()       // cut off ('again') or no worktree: the request stays
     if (done === 'stopping') return 'stopping'
     if (done === 'again') built.again()
     nap(w, BETWEEN, w.stop)

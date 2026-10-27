@@ -6,8 +6,8 @@
 // state/build-now-<lane>.json (reader/buildnow.ts). Run: claude plugin test dev/devboard
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { RUNNING } from './fixtures.ts'
-import { drawn, opened, stubs, TOOLS } from './kit.tsx'
+import { RUNNING, TOOLS_HELD } from './fixtures.ts'
+import { clickTitle, drawn, opened, stubs, TOOLS } from './kit.tsx'
 import { askLine } from '../hooks/components/QueueList.tsx'
 import { queueCuts } from '../hooks/lists.ts'
 import { withNext } from '../hooks/reader/buildnow.ts'
@@ -58,6 +58,21 @@ test('Yes runs build-now; the row reads "next · by you" first in its list, In f
   expect(text.indexOf(SECOND.slice(0, 20))).toBeLessThan(text.indexOf(DATA.queue.next[0]!.title.slice(0, 20)))
   expect(await drawn(ui, 'flight')).toContain('then: ' + SECOND.slice(0, 20))
   expect(await drawn(ui, 'flight')).toContain('· by you')
+})
+
+test('a hovered tools row ends with [ Park ] [ Build now ]; Yes runs build-now tools <title>', async ($, on) => {
+  const row = TOOLS_HELD.queue.next[1]!
+  const { calls } = stubs(on, [{ ...RUNNING, tools: TOOLS_HELD }])
+  const ui = await opened($, 140)
+  await clickTitle(ui, 'group-tools-title')                           // the Tools lane is folded at first
+  const inTools = { in: 'hit-tools' }
+  await ui.pointer({ type: 'move', x: 20, y: 1, ...inTools })
+  expect(await drawn(ui, 'tools')).toContain('[ Park ] [ Build now ]')
+  await ui.pointer({ type: 'down', x: 138, y: 1, button: 'left', ...inTools })
+  await ui.pointer({ type: 'down', x: askLine(row, 200).yes + 2, y: 1, button: 'left', ...inTools })
+  expect(asked(calls)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'build-now', 'tools', row.title]])
+  await ui.pointer({ type: 'leave', x: 20, y: 1, ...inTools })
+  expect(await drawn(ui, 'tools')).toContain('next · by you')
 })
 
 test('a row that is next by you has no [ Build now ]', async ($, on) => {

@@ -89,7 +89,7 @@ export const COMMANDS = {
   resume: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => resume(control(), lane) },
   'pause-at': { args: '<queue|bugs|testfix|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
   // the board's [ Build now ]: that item builds next in its lane, once, past the gate, the Pause and the Bugs wait (buildnow.ts)
-  'build-now': { args: '<queue|bugs|testfix> <item name or title start>', run: ([lane = '', ...start]) =>
+  'build-now': { args: '<queue|bugs|testfix|tools> <item name or title start>', run: ([lane = '', ...start]) =>
     buildNow({ ...control(), running: (session) => tmuxWorld.has(session), items: (folder) => queuedir.items(folder) },
       lane, start.join(' ')) },
   health: by(health),

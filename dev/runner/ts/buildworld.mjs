@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
-import { liveRequest, nowFile, parseNow } from './buildnow.ts'
 import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
@@ -29,7 +28,7 @@ import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
-import { passWorld } from './waitsworld.mjs'
+import { nowWorld, passWorld } from './waitsworld.mjs'
 import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readText, runTests, sayer, tool, toolLogged }
   from './world.mjs'
 
@@ -192,13 +191,7 @@ export function buildWorld(f, shipHow = undefined) {
       return part
     },
     // build now (buildnow.ts): the lane's request while its item is queued and not being shipped; started; gone
-    nowItem: () => liveRequest({ read: (n) => readText(join(f.s, n)), remove: (n) => rmSync(join(f.s, n), { force: true }) },
-      f.pauses, queuedir.items(fl).map((i) => i.name), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
-    nowStart: () => {
-      const r = parseNow(readText(join(f.s, nowFile(f.pauses))))
-      if (r) writeFileSync(join(f.s, nowFile(f.pauses)), JSON.stringify({ ...r, started: true }) + '\n')
-    },
-    nowClear: () => rmSync(join(f.s, nowFile(f.pauses)), { force: true }),
+    ...nowWorld(f, () => queuedir.items(fl).map((i) => i.name), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
     keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

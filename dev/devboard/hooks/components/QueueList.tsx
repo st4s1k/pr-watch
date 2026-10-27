@@ -43,7 +43,7 @@ const RUNNER: Record<QueueKey, string> = { queue: 'the runner', bugs: 'the bug r
 
 
 // A row of the list: an item (its place in the queue) or a line
-type Entry = { item: Shown; at: number } | { line: Cut }
+type Entry = { item: QueueItem; at: number } | { line: Cut }
 
 // "1 building · 29 waiting", "29 waiting", "1 building"; none: nothing (the empty line says so)
 export function counts(items: QueueItem[]) {
@@ -67,11 +67,8 @@ const BUILDING = 'building'
 const NEXT = 'next · by you'
 const tagWords = (i: QueueItem) => (i.next ? NEXT : i.size && i.kind ? i.size + ' · ' + i.kind : '')
 
-// An item as the list draws it: `noNow`, the tools' (their runner has no Build now)
-type Shown = QueueItem & { noNow?: true }
-
 // What the row under the pointer ends with in place of its tag: [ Park ] [ Build now ]; an item that is next by you already, [ Park ]
-const hotWords = (i: Shown) => (i.next || i.noNow ? PARK : PARK + ' ' + NOW)
+const hotWords = (i: QueueItem) => (i.next ? PARK : PARK + ' ' + NOW)
 
 // "5 parts · 1 shipped", "5 parts" before the first ships; "" for an item not built in parts
 export const partsNote = (i: QueueItem) =>
@@ -85,7 +82,7 @@ const titleRoom = (i: QueueItem, iw: number, kindW: number) =>
   Math.max(1, iw - kindW - 2 - 4 - (partsNote(i) ? textWidth(partsNote(i)) + 2 : 0))
 
 // Its title's lines: one, cut with …; the one under the pointer (<hover>) whole, wrapped to its room
-const titleLines = (i: Shown, iw: number, kindW: number, hover?: string) =>
+const titleLines = (i: QueueItem, iw: number, kindW: number, hover?: string) =>
   i.title === hover ? wrap(i.title, titleRoom(i, iw, Math.max(kindW, textWidth(hotWords(i))))) : [cut(i.title, titleRoom(i, iw, kindW))]
 
 // The question that replaces the row once [ Build now ] is pressed (the maintainer, 2026-10-27, pick A), with the item's
@@ -99,7 +96,7 @@ export function askLine(i: QueueItem, iw: number) {
   return { text, yes, no: yes + YES.length + 1 }
 }
 
-function itemLine(list: string, i: Shown, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string, asking?: string) {
+function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string, asking?: string) {
   const fade = faint ? FADE[faint] : null
   if (!i.building && i.title === asking) {                          // asked: one line in place of the row
     const button = (t: string): TextSeg => ({ t, bg: 'permission', c: 'inverseText', b: true })
@@ -162,9 +159,8 @@ function hitLayer(list: QueueKey, rows: QueueRow[], paused?: string, preview?: s
   )
 }
 
-function QueueList({ list, title, items: given, lines = [], paused, preview, hover: pointed, asking, ...card }: QueueListProps) {
+function QueueList({ list, title, items, lines = [], paused, preview, hover: pointed, asking, ...card }: QueueListProps) {
   const iw = inside(card.width)
-  const items: Shown[] = list === 'tools' ? given.map((i) => ({ ...i, noNow: true as const })) : given
   const hover = pointed === asking ? undefined : pointed               // an item asked about is one line, never unfolded
   const entries: Entry[] = items.map((item, at) => ({ item, at }))
   for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c })   // the later first: places stay right
@@ -178,7 +174,7 @@ function QueueList({ list, title, items: given, lines = [], paused, preview, hov
       if ('line' in e) return [e.line.pause ? { pause: true } : e.line.preview ? { preview: items[e.line.at]!.title } : {}]
       const item = { n: numbers[e.at] || 0, title: e.item.title }
       const a = !e.item.building && e.item.title === asking ? askLine(e.item, iw) : null
-      return [{ item, ...(e.item.building ? { building: true as const } : {}), ...(e.item.next || e.item.noNow ? { next: true as const } : {}),
+      return [{ item, ...(e.item.building ? { building: true as const } : {}), ...(e.item.next ? { next: true as const } : {}),
         ...(a ? { ask: { yes: a.yes, no: a.no } } : {}) },
         ...titleLines(e.item, iw, kindW, hover).slice(1).map((): QueueRow => ({ item, more: true }))]
     }), paused, preview, hover, asking)} />

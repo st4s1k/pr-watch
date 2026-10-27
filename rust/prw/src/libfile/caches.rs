@@ -40,18 +40,23 @@ impl Caches {
         Caches { home: PathBuf::from(home), checkout: env::current_dir().ok().and_then(|dir| checkout_of(&dir)) }
     }
 
-    /// Ok when the real path `real` is a file inside a cache (a jar, in a jar cache) or a folder inside one;
+    /// Ok when the real path `real` is a file inside a cache (a jar, in a jar cache) or a folder inside one (below the root);
     /// else exit 2 naming the caches. `shown` is the path as it was written.
     pub fn check(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
             self.root(row).is_some_and(|root| real != root && real.starts_with(&root))
-                && (!row.jars_only || (real.is_file() && real.extension().is_some_and(|ext| ext == "jar")))
+                && (!row.jars_only || real.is_dir() || (real.is_file() && real.extension().is_some_and(|ext| ext == "jar")))
         });
         if inside {
             Ok(())
         } else {
             Err(fail(2, format!("{shown} is not in a package cache: only {}", self.said())))
         }
+    }
+
+    /// The real roots of the caches that are there, Maven's first: where a search with no path looks.
+    pub fn roots(&self) -> Vec<PathBuf> {
+        ROWS.iter().filter_map(|row| self.root(row)).collect()
     }
 
     /// Ok when `real` is a cache's root, a folder in one, or a file in one (a jar, in a jar cache): what a search

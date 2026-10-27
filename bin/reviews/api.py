@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
                      jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
                      passmark, passstates, privaterecord, projectfolder, queue, queueorder, readsnow, ready, records, reviewfacts, reviewmap, rogue, runs, sessionend, startpick, startsoon,
-                     startstep, steps, stepsfile, storyfooter, switchoff, turn, usagehold, workflows)
+                     startstep, steps, stepsfile, storyfooter, switchoff, tell, turn, usagehold, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
     from core.host import Host
@@ -91,7 +91,10 @@ history_lines, history_path, WINDOW_GONE, NO_LONGER_HELD = (history.lines, histo
 sample_memory, memory_per_review, MEMORY_LEAST = memory.sample, memory.per_review, memory.LEAST
 # since when settings.log says a switch is off (what it stops leaves the queue at Save: register())
 off_since = switchoff.since
-# a message to one of your Claude sessions, at the answering model (core/messenger.py)
+# a message to one of your Claude sessions: the one door (tell.py) picks messenger, typing into the window or "not
+# reached"; send is the messenger it uses, at the answering model (core/messenger.py)
+tell, TOLD, UNKNOWN, TellHands, arrived, mark_of = (tell.tell, tell.TOLD, tell.UNKNOWN, tell.Hands, tell.arrived,
+                                                    tell.mark_of)
 send = messages.send
 story_footer = storyfooter.block                       # the heading and lines a story's session sees under a message
 # the jobs that run now and what Update does to them (the top's end() stops a pass), the sessions' links to the

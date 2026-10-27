@@ -4094,7 +4094,7 @@ shipped is in `CHANGELOG.md`.
   - `bin/tickets/buildwait.py` LATE and `dashboard/threadcard.py` LATE: words for a long wait.
   - `bin/tickets/finish.py` LIMIT, STALE: a session's time to say done; a merge from before the switch.
   - `bin/tickets/prs.py` LEEWAY: the Mac's clock against GitHub's.
-  - `bin/ticketsend.py` RETRY_AFTER: the second send of one message to a session.
+  - `bin/reviews/tell.py` CHECK_AFTER: the wait before a session's log is read for a message that got no answer.
   - `bin/updates/state.py` RETRY: PR Watch's own update check, on its own settled interval.
   - `dashboard/stream.py` RETRY_MS: the page connecting to the dashboard again.
 

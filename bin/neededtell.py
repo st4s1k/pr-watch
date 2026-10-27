@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from newticket import api as newticket  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 import devstart  # noqa: E402
-import ticketsend  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 TOLD = ('{new} is created for your ask "{what}": a subtask of {story}, assigned to your user. Put it in the story\'s '
         "status comment under Waiting on; its work starts from My tickets in its own repo. Go on with yours.")
@@ -35,9 +35,9 @@ def tell(config, found):
         return
     status = "failed"
     try:
-        status, _ = ticketsend.tell(config, record, TOLD.format(new=found["created"], what=found["what"], story=found["story"]))
+        status, _ = reviews.tell(config, record, TOLD.format(new=found["created"], what=found["what"], story=found["story"]))
     finally:
-        if status not in ticketsend.TOLD:
+        if status not in reviews.TOLD:
             newticket.told(config["state_dir"], found["id"], False)
 
 

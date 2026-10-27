@@ -30,15 +30,16 @@ sys.path.insert(0, HERE)
 from myprs.api import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
-from core import files, messenger  # noqa: E402
+from core import files, messenger, paneinput  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "tell.json"                                     # in the state folder
 DELIVERY = 120                                         # s for a sent message to reach its session's log
-TOOK = ("sent", "delivered", "held", "prompt")         # told: its hook's line is not needed
+TOOK = ("sent", "delivered", "held", "prompt", reviews.UNKNOWN)   # told: its hook's line is not needed
 CTL = os.path.join(HERE, "pr-watch-ctl.sh")            # the reply command: pr-watch-ctl.sh reply …
 UNNAMED = "an unnamed session"                         # a session Claude Code's list gives no name
 FAILED = "Tell again on its My PRs card sends the open findings once more; Copy as prompt gives them as text."
@@ -330,38 +331,34 @@ def refused(tell, session):
 # ---------- the send ----------
 
 def size(session):
-    path_of = health.transcript(session)
-    try:
-        return os.path.getsize(path_of) if path_of else None
-    except OSError:
-        return None
+    return paneinput.size(health.transcript(session))
 
 
-def remember(config, repo_name, number, target, now, what, status, notice=None, log=None, ids=(), pressed=False):
+def remember(config, repo_name, number, target, now, what, status, notice=None, log=None, ids=(), pressed=False,
+             mark=None):
     """What was told, on the card: the findings it carried (`ids`) wait for an answer. pressed: it carried a Send press
-    (owed again if it missed)."""
+    (owed again if it missed). mark: what the message carried, settle() reads the session's log for it."""
     change(config, repo_name, number, {"told": {"session": target["session"], "name": target["name"],
                                                 "pid": target.get("pid"), "at": now.strftime(prwatch.STAMP),
                                                 "what": what, "status": status, "notice": notice or None, "log": log,
-                                                "ids": list(ids) or None, "pressed": pressed or None}})
-    if status not in messenger.MISSED:
-        change(config, repo_name, number, {"resent": None})   # its timeouts are counted afresh
+                                                "ids": list(ids) or None, "pressed": pressed or None, "mark": mark}})
     if status in TOOK:
         thread.told(config["state_dir"], repo_name, number, ids, now)
 
 
-def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=(), pressed=False):
-    """What was told (remember()), in actions.log and Errors (report_told())."""
-    remember(config, repo_name, number, target, now, what, status, notice, log, ids, pressed)
-    report_told(config, repo_name, number, target["name"], what, status, notice)
+def record_told(config, repo_name, number, target, now, what, status, notice, log, ids=(), pressed=False, mark=None):
+    """What was told (remember()), and in Errors (report_told()): the door (bin/reviews/tell.py) wrote its line."""
+    remember(config, repo_name, number, target, now, what, status, notice, log, ids, pressed, mark)
+    report_told(config, repo_name, number, target["name"], what, status, notice, logged=False)
 
 
-def report_told(config, repo_name, number, name, what, status, notice, failed=FAILED, group="tell"):
-    """A message to a session, in actions.log: a held one is an info in Errors (Claude Code's rule), a failed one a
-    warning whose fix hint is `failed`; one record per PR and `group`."""
+def report_told(config, repo_name, number, name, what, status, notice, failed=FAILED, group="tell", logged=True):
+    """A message to a session, in actions.log (unless `logged` is False: the door wrote it): a held one is an info in
+    Errors (Claude Code's rule), a failed one a warning whose fix hint is `failed`; one record per PR and `group`."""
     name = name or "the session"
-    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
-                                            f"messaging: {status}" + (f": {notice}" if notice else ""))
+    if logged:
+        prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: told {name} ({what}) through Claude Code's "
+                                                f"messaging: {status}" + (f": {notice}" if notice else ""))
     group = f"{group} {repo_name}#{int(number)}"
     if status == "held":
         prwatch.report(SOURCE, "info", f"{repo_name} #{number}: pr-watch's message to {name} waits for your approval "
@@ -373,10 +370,18 @@ def report_told(config, repo_name, number, name, what, status, notice, failed=FA
                        fix_hint=failed, state_dir=config["state_dir"], repo=repo_name, group=group)
 
 
+def arrived(told):
+    """True when the session's log holds the message `told` records: its mark, else (an older record) it grew since."""
+    if told.get("mark"):
+        return reviews.arrived(health.transcript(told["session"]), told["mark"])
+    return (size(told["session"]) or 0) > told["log"]
+
+
 def settle(config, now):
-    """A message sent DELIVERY s ago: "delivered" once its session's log grew since, else "not delivered" (the findings
-    it told wait for no answer: Send is back for them)."""
-    due = lambda told: told.get("status") == "sent" and told.get("log") is not None \
+    """A message sent DELIVERY s ago (sent, or unknown: no answer in time): "delivered" once its session's log holds
+    it, else "not delivered" (the findings it told wait for no answer: Send is back for them)."""
+    due = lambda told: told.get("status") in ("sent", reviews.UNKNOWN) \
+        and (told.get("mark") or told.get("log") is not None) \
         and now >= prwatch.parse_stamp(told["at"]) + timedelta(seconds=DELIVERY)   # noqa: E731
     if not any(due(tell.get("told") or {}) for tell in read(config).values()):
         return
@@ -386,7 +391,7 @@ def settle(config, now):
         for key, tell in data.items():
             told = tell.get("told") or {}
             if due(told):
-                told["status"] = "delivered" if (size(told["session"]) or 0) > told["log"] else "not delivered"
+                told["status"] = "delivered" if arrived(told) else "not delivered"
                 lost += [(key, told.get("ids") or [])] if told["status"] == "not delivered" else []
         prwatch.write_json(path(config), data)
     for key, ids in lost:

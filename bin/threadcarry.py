@@ -25,7 +25,6 @@ for all its PRs in the repo (bin/ticketsession.py); the review's answer to a rep
     threadcarry.py run <repo> <pr>
 """
 import functools
-import hashlib
 import os
 import subprocess
 import sys
@@ -39,7 +38,6 @@ import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
 from tickets.api import ticketauto  # noqa: E402
-import ticketsend  # noqa: E402
 from devsession.api import claimwait  # noqa: E402
 import devcheckouts  # noqa: E402
 import devintro  # noqa: E402
@@ -221,13 +219,10 @@ def held(tell):
     return (tell.get("told") or {}).get("status") in messenger.MISSED
 
 
-RESENDS = 3                                           # a timed-out message goes again this many times
-
-
 def retried(config, repo_name, number, tell, listed):
     """A message that did not go goes again at the next look once its cause is past: the ticket's session is another
     one now (the card's name menu, a claim), or, for one not reached, another process of its session runs (a resumed
-    session), never the one it missed; a send that got no answer in time goes again (up to RESENDS times) when its session is listed idle.
+    session), never the one it missed. A send with no answer in time is never sent again (bin/reviews/tell.py).
     Its telling starts again as Tell again starts it, the open findings first (with the PR's Auto-fix on); a Send press
     it carried is owed again. Else it waits for Tell again: no new try each turn.
     Returns the telling. listed(): Claude Code's session list, read only when needed."""
@@ -239,14 +234,9 @@ def retried(config, repo_name, number, tell, listed):
     if not moved and told.get("status") == messenger.UNREACHED:
         row = health.newest(told.get("session"), listed())
         moved = bool(row) and row["pid"] != told.get("pid")
-    if not moved and (tell.get("resent") or 0) < RESENDS and told.get("status") == "failed" \
-            and ticketsend.no_answer(told.get("notice")):
-        row = health.newest(told.get("session"), listed())
-        moved = bool(row) and not row["busy"]             # a timeout is no lasting cause: up to RESENDS times, when idle
-        tell = dict(tell, resent=(tell.get("resent") or 0) + 1) if moved else tell
     if not moved:
         return tell
-    devtell.change(config, repo_name, number, {"told": None, "resent": tell.get("resent")})
+    devtell.change(config, repo_name, number, {"told": None})
     if told.get("pressed"):                               # a Send press: yours, owed again
         tellcard.owe(config, repo_name, number, told.get("ids") or [])
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: what did not reach "
@@ -287,23 +277,26 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     target, what, text, settles, ids, carries = planned
     if settles != "owed":                                 # not Stop telling's line: PR Watch's own gets its folder
         text = devcheckouts.with_folder(config, repo_name, number, target, text, now)
-    log = devtell.size(target["session"])
-    status, notice = deliver(config, repo_name, number, target, text, send)
-    devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings")
+    log, mark = devtell.size(target["session"]), reviews.mark_of(text)
+    status, notice = deliver(config, repo_name, number, target, text, (mark, what), send, found or None)
+    devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings",
+                        mark)
     return [], carries and status not in messenger.MISSED
 
 
-def deliver(config, repo_name, number, target, text, send=None):
-    """(status, notice) of `text` to the session `target`: a send that timed out is sent again after
-    ticketsend.RETRY_AFTER s unless the session's log holds the message by then, then typed into its window
-    (bin/ticketsend.py); only then does a timeout end as failed. The message carries a mark the log is read for."""
-    mark = f"(message {hashlib.sha1(text.encode()).hexdigest()[:8]})"
-    hands = ticketsend.Hands()
+def deliver(config, repo_name, number, target, text, marked, send=None, found=None):
+    """(status, notice) of `text` to the session `target` through the one door (bin/reviews/tell.py), carrying
+    marked = (mark, what) for the session's log and actions.log: a send with no answer in time ends as "unknown",
+    not sent again (devtell.settle() reads the log later). found: Claude Code's session list, read by the door when not given."""
+    mark, what = marked
+    hands = reviews.TellHands()
     if send:
         hands.send = send
+    if found is not None:
+        hands.row = lambda session: health.newest(session, found)
     record = {"name": target.get("name"), "session": target.get("session"), "where": target.get("cwd"),
-              "tmux": target.get("tmux"), "key": f"{repo_name} #{number}", "quiet": True}
-    status, notice = ticketsend.tell(config, record, f"{text}\n\n{mark}", mark, hands, ticketsend.timed_out)
+              "tmux": target.get("tmux"), "key": f"{repo_name} #{number}", "what": what}
+    status, notice = reviews.tell(config, record, text, mark, hands)
     return (status, messenger.GONE) if status == messenger.UNREACHED else (status, notice)
 
 

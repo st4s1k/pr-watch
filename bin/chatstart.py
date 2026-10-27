@@ -6,8 +6,8 @@ model of its spec's row in Settings › Reviews › Model. Its list is fixed at 
 bin/fixtools.py): it reads (Read, and the reading words of bin/chatreads/ for code, tickets, PRs and checks), follows
 its spec's skill and writing-std, and runs PR Watch's own command with only the words of its spec (the chat word and the spec's, chat.ctl_words_of()); PR Watch's guard (bin/guard/) keeps
 the same words, writes only in the chat's folder and the temp folders, and writes to Jira never. A message you type
-reaches it through the messenger, tried again, then typed into its window (bin/ticketsend.py), as a ticket's answer. register(host) gives the watcher's
-check the chat's sweep (idle chats and ended windows).
+reaches it through the one door (bin/reviews/tell.py), as a ticket's answer. register(host) gives the watcher's check
+the chat's sweep (idle chats and ended windows).
 Why: the maintainer, 2026-10-17: "the app should provide tools for the sessions to act upon user's wishes", and
 2026-10-20: "a deterministic list of tools the session can use to display the message"."""
 import os
@@ -28,7 +28,7 @@ import fixtools  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import ticketsend  # noqa: E402
+import sendreport  # noqa: E402
 
 ENDER = "chat"                                         # sessions.log: this module writes its end
 WINDOW = "pr-watch+chat-"                              # its window: not a review's, not a ticket's
@@ -65,7 +65,7 @@ class Acts:
 
     def __init__(self, hands=None, sender=None):
         self.hands = hands or devhands.Hands()
-        self.sender = sender                               # ticketsend.Hands, a test gives its own
+        self.sender = sender                               # reviews.TellHands, a test gives its own
         self._locks, self._guard = {}, threading.Lock()
 
     def ctl(self):
@@ -98,22 +98,18 @@ class Acts:
         return {"session": session, "tmux": window, "model": model["model"], "effort": model["effort"]}
 
     def tell(self, config, record, text, once=""):
-        """(sent, why not): `text` to the session through ticketsend, which carries `once` (the message's mark): a failed
-        send is tried again, then typed into the session's window, and one whose log holds the mark is not sent again.
-        sent is None for a send that may have arrived (timed out, no answer): the caller looks at the log later. A
+        """(sent, why not): `text` to the session through the one door (bin/reviews/tell.py), which carries `once` (the
+        message's mark): one whose log holds the mark is not sent again, a failed send is typed into the window once.
+        sent is None for a send that may have arrived (no answer in time): the caller looks at the log later. A
         borrowed chat's record names its session's own name and folder."""
         found = dict(record, name=label(record), where=record.get("where") or folder(config, record["id"]),
                      what="your chat message", key=label(record))
-        seen = []
-        status, notice = ticketsend.tell(config, found, text, once, hands=self.sender,
-                                         retry=lambda why: seen.append(why) or True)
-        if status in ticketsend.TOLD:
+        status, notice = sendreport.checked(config, found, reviews.tell(config, found, text, once, hands=self.sender))
+        if status in reviews.TOLD:
             return True, ""
         if status == messenger.UNREACHED:
             return False, messenger.GONE
-        if any(ticketsend.no_answer(why) for why in seen):
-            return None, seen[0]
-        return False, seen[0] if seen else notice
+        return (None if status == reviews.UNKNOWN else False), notice
 
     def reachable(self, config, record):
         """True while a process of the chat's session has a socket to send to."""

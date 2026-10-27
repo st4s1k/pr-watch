@@ -160,8 +160,9 @@ class DevCheckouts(devstart_tests.Setup):
         with mock.patch.object(devhands, "Hands", return_value=self.hands):
             threadsender.give(self.config, "api", 200, [(row, [answer])], lambda answers, row: "review: Fixed?", None,
                               send=lambda config, target, text: self.sent.append(text) or ("sent", ""))
-        self.assertEqual(self.sent, [f"Work on api #200 only in {self.other}, a worktree of its branch {DB} made for "
-                                     "you.\n\nreview: Fixed?"])
+        self.assertEqual([text.split("\n\n(message ")[0] for text in self.sent],
+                         [f"Work on api #200 only in {self.other}, a worktree of its branch {DB} made for "
+                          "you.\n\nreview: Fixed?"], "the door adds the message's mark")
 
     def test_its_first_prompt_and_its_skill_say_to_work_in_the_folder_a_message_names(self):
         self.assertIn("a message about another PR of it names a worktree made for that PR: work on it there",

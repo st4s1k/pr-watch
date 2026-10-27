@@ -325,6 +325,15 @@ class Clash(Skills):
         self.assertEqual(len(self.sent), 1, "never a second channel for the same clash")
         self.assertEqual(self.notes, [])
 
+    def test_the_clash_message_goes_through_the_door(self):
+        self.edited_by("notes")
+        clash = self.follow()
+        with open(os.path.join(self.config["state_dir"], "actions.log")) as source:
+            lines = [line for line in source.read().splitlines() if "by messenger" in line]
+        self.assertEqual(len(lines), 1)
+        self.assertIn(f"skill a: the clash in SKILL.md to notes {os.path.basename(clash['channel'])}: by messenger, "
+                      "sent", lines[0])
+
     def test_no_live_session_waits_for_you_with_one_notification(self):
         self.edited_by("notes")
         clash = self.follow(sessions=self.live(messaging=False))

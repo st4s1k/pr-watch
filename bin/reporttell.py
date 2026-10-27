@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 """A report a private review files (`pr-watch-ctl.sh report`, bin/errors/ctl.py) reaches the PR's story's session
 only (ticketsession.above()), in one line from a fixed template (devtell.reported()): "<KEY> review of #<n> reported:
-<its text> (record <id>)". Nothing further up gets it: the story's session passes on what is PR Watch's. The messenger
-sends it (core/messenger.py), in a process of its own (`reporttell.py run …`), so the review's command does not wait
-for it. A report from any other session (a public review, a session of yours, a terminal), or from a review of a PR
-whose story has no session, stays a record only. The send is said in actions.log; a held or failed one in Errors
-(devtell.report_told()).
+<its text> (record <id>)". Nothing further up gets it: the story's session passes on what is PR Watch's. It is sent
+through the one door (bin/reviews/tell.py), the record its mark, in a process of its own (`reporttell.py run …`), so
+the review's command does not wait for it. A report from any other session (a public review, a session of yours, a
+terminal), or from a review of a PR whose story has no session, stays a record only. The send is said in actions.log;
+a held or failed one in Errors (devtell.report_told()).
 
 Why: the maintainer, 2026-10-16: "issues can arise in review, so if implementation is leader, review sessions should
 communicate it the issues", "and it in return communicates issues to you", "what can be automated should be
@@ -57,20 +57,23 @@ def targets(config, repo_name, number, found):
 
 def tell(config, background, record_id, text, send=None, found=None):
     """The report's line to the story's session (targets()), when `background` is a private review's window.
-    send(config, target, text) -> (status, notice): reviews.send when not given; found: health.sessions() when not
-    given. Returns the names told."""
+    send(config, target, text) -> (status, notice): the one door's messenger when not given; found: health.sessions()
+    when not given. Returns the names told."""
     review = review_of(config, background)
     if not review:
         return []
     repo_name, number = review
     found = health.sessions() if found is None else found
-    send = send or reviews.send
+    hands = reviews.TellHands(send, found)
     ticket = ticketsession.of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))["ticket"]
     told = []
     for target in targets(config, repo_name, number, found or []):
-        status, notice = send(config, target, devtell.reported(ticket or repo_name, number, text, record_id))
+        record = {"name": target.get("name"), "session": target.get("session"), "where": target.get("cwd"),
+                  "tmux": target.get("tmux"), "key": f"{repo_name} #{number}", "what": WHAT}
+        status, notice = reviews.tell(config, record, devtell.reported(ticket or repo_name, number, text, record_id),
+                                      f"(record {record_id})", hands)
         devtell.report_told(config, repo_name, number, target.get("name"), WHAT, status, notice, failed=FAILED,
-                            group="report")
+                            group="report", logged=False)
         told.append(target.get("name"))
     return told
 

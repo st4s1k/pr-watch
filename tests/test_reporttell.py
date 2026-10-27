@@ -69,6 +69,35 @@ class Told(unittest.TestCase):
     def tell(self, background=WINDOW):
         return reporttell.tell(self.config, background, "ea7258966106", TEXT, send=self.send, found=self.found)
 
+    def actions(self):
+        path = os.path.join(self.config["state_dir"], "actions.log")
+        with open(path) as source:
+            return source.read()
+
+    def test_the_report_goes_through_the_door_once(self):
+        self.claim()
+        self.tell()
+        self.assertEqual([text for _, _, text in self.sent],
+                         [f"API-12 review of #107 reported: {TEXT} (record ea7258966106)"], "the record is the mark")
+        lines = [line for line in self.actions().splitlines() if "(record ea7258966106)" in line]
+        self.assertEqual(len(lines), 1, "one line for the message")
+        self.assertIn("(record ea7258966106): by messenger, sent", lines[0])
+
+    def test_a_report_with_no_answer_is_not_sent_again(self):
+        self.claim()
+        self.send = lambda config, target, text: self.sent.append(text) or ("failed", "no answer in 30 s")
+        with mock.patch.object(reviews.TellHands, "pause"):
+            self.tell()
+            self.tell()
+        self.assertEqual(len(self.sent), 1)
+
+    def test_a_gone_story_session_is_not_reached(self):
+        self.claim()
+        self.found = [session("pr-watch-dev", "/work/pr-watch")]
+        self.tell()
+        self.assertEqual(self.sent, [])
+        self.assertIn("by nothing, not reached", self.actions())
+
     def test_a_private_reviews_report_goes_to_its_storys_session_only(self):
         self.claim()
         self.assertEqual(self.tell(), ["API-12"], "pr-watch-dev runs, and is not told")

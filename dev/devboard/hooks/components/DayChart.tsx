@@ -1,19 +1,21 @@
 // The Usage card's Day view under its "Day ▾" line, where the terminal draws pictures (WeekChart.tsx picks it): the
-// day's chart (daychart.ts), the hours every 3 h under it, a blank line, then one line on the zig-zag at this week's
+// line that walks the days, the day's chart (daychart.ts; any day of the week, DayWho.tsx), the day's hours by who and
+// the hours every 3 h under it, the legend, and on today a blank line, then one line on the zig-zag at this week's
 // usual pace (zigzag.ts; first the last 3 h's pace, the maintainer, 2026-10-12, to specs/usage-day-accepted.png: "yes
 // queue it"; the zig-zag since 2026-10-14) and one on the gate's room for the next
 // build (dayroom.ts; the maintainer, 2026-10-13: "the mockup looks fine for now").
 import { HOUR, HOUR_MS, type Day, type Turn } from '../dayview.ts'
 import { CHART_ROWS } from '../chart.ts'
-import { dayPicture } from '../daychart.ts'
+import { dayPicture, hourPicture } from '../daychart.ts'
 import { pressing } from '../gate.ts'
-import type { Tone, Usage } from '../model.ts'
+import type { Tone, Usage, WeekSeries } from '../model.ts'
 import { dayHm, hm } from '../reader/clock.ts'
 import { segsWidth, width as textWidth, type Seg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { aboutHours } from '../zigzag.ts'
 import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
+import { dateSays, legendRow, navRow, whoTable } from './DayWho.tsx'
 
 type Mark = { at: number; t: string; c?: Tone; b?: boolean }
 
@@ -118,15 +120,20 @@ export function roomSays(day: Day, room = 99): Seg[] {
   return ways.find((w) => segsWidth(w) <= room) || head
 }
 
-export function dayRows(u: Usage, day: Day, width: number) {
+// The Day view's rows: the line that walks the days, the chart, the hours' strip under it (with who used what), the hours,
+// the legend; on today a blank line then the zig-zag's and the room's; on any day that day's table
+export function dayRows(u: Usage & { series: WeekSeries }, day: Day, width: number, onDay: (ms: number | null) => void) {
   const { el, palette } = drawing()
   const tone = weekTone(u)
   return [
+    navRow(u.series, day, width, onDay),
     <el.Image key="day-chart" source={dayPicture(day, palette[tone], palette, width, CHART_ROWS, pressing())} columns={width} rows={CHART_ROWS}
-      alt={'Today: ' + u.week + ' % of the week used'} />,
+      alt={(day.today ? 'Today: ' : dateSays(day.start) + ': ') + u.week + ' % of the week used'} />,
+    ...(day.who ? [<el.Image key="day-hours" source={hourPicture(day, palette, width, 2, pressing())} columns={width} rows={2} alt="The day's hours by who" />] : []),
     <Line key="u-hours" width={width} segs={hoursRow(day, width, tone)} />,
-    <Gap key="u-gap-day" />,
-    <Line key="u-day-pace" width={width} segs={paceSays(day, width, tone)} />,
-    ...(day.room ? [<Line key="u-day-room" width={width} segs={roomSays(day, width)} />] : []),
+    ...legendRow(day, width),
+    ...(day.today ? [<Gap key="u-gap-day" />, <Line key="u-day-pace" width={width} segs={paceSays(day, width, tone)} />,
+      ...(day.room ? [<Line key="u-day-room" width={width} segs={roomSays(day, width)} />] : [])] : []),
+    ...whoTable(day, width),
   ]
 }

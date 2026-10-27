@@ -37,7 +37,7 @@ import { forgetLaid, laidFor } from './laid.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
 import { END, KEEP, registerSessions } from './sessionsio.ts'
-import { board, changedByPress, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE,
+import { board, changedByPress, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickDay, pickRows, select, shown, statusText, SUITE,
   toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
 import { toolsOf } from './places.ts'
@@ -290,6 +290,7 @@ function actions($: EngineInterface): BoardActions {
     },
     rows: (list, pick) => picked($, () => pickRows(list, pick)),
     chart: (pick) => picked($, () => pickChart(pick)),
+    day: (ms) => picked($, () => pickDay(ms)),
     gateMode: (mode) => picked($, () => setGateMode($, mode)),
     scroll: async (list, dir) => {
       select(list, await $.clock.now())
@@ -373,7 +374,7 @@ export function register(on: On) {
     const laid = laidFor(width, context, () => drawWith(context, () => asking.held ? <TakeOver held={asking.held} home={asking.home}
       data={board.data} problem={board.problem} width={width} on={{ yes: () => takeOver($), no: () => keepThere($) }} /> : <Board data={board.data} width={width} problem={board.problem}
       on={actions($)} view={{ toggles: view.toggles, tops: view.tops, selected: view.selected, picks: view.picks, previews: view.previews, hovers: view.hovers, notes: board.notes,
-        chart: view.chart, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
+        chart: view.chart, day: view.day, dayHover: view.dayHover, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
     look.moving = laid.moving
     look.pulsing = laid.pulsing
     return drawWith(context, () => <Pane board={laid.board} width={cols} offset={view.paneOffset} list={laid.list}

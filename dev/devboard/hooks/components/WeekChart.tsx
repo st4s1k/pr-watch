@@ -1,15 +1,19 @@
 // The Usage card's week under its Week line. Where the terminal draws pictures (terminal.ts: Ghostty) and the week's
 // hours were read: a chart 6 rows by the card's width (weekchart.ts), its marks' times above it (weekmarks.ts), the
-// days' names under it in the board's font, each where its day starts at midnight;
-// or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx), or Bar. Elsewhere, and with Bar, the
+// days' names under it in the board's font, each where its day starts at midnight; the pointer on a day lights it
+// and gives a box with its numbers under the names, a click opens the Day view on it (dayhit.tsx; the maintainer,
+// 2026-10-21: "I want to be able to hover on a day of the week, and zoom in on day view for that day");
+// or, picked from the line's "Week ▾", the day that holds now or the one picked on the week (DayChart.tsx), or Bar. Elsewhere, and with Bar, the
 // one-row bar, never an empty picture box (specs/board-ghostty.md), under it while builds wait when they go on, and the
 // chart's news in words when the week's hours were read. No name here is `h`: JSX calls `h`, and a local one in its place made a line a bare string
 // ("about NaN h", 2026-10-14), which the box placing (layout.ts) does not count
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
-import { dayOf, type Chart } from '../dayview.ts'
-import { gateOf, ownMode, pressing, resumeOf } from '../gate.ts'
+import { dayOf, offered, type Chart } from '../dayview.ts'
+import { gateOf, ownMode, pressing, resumeOf, tenth } from '../gate.ts'
 import type { Usage, WeekSeries } from '../model.ts'
+import type { HitDay } from '../dayhit.tsx'
+import { hex } from '../palette.ts'
 import { fitParts, pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
@@ -18,6 +22,7 @@ import { weekPicture } from '../weekchart.ts'
 import { daysOf, goesOn, marksOf, timeRows, type Mark } from '../weekmarks.ts'
 import { aboutHours, turnOf, zigzag } from '../zigzag.ts'
 import { creditBarRow, creditBars, creditRows, creditWordsRow, type CreditIn } from './Credit.tsx'
+import { dateSays, usedSays, weekday } from './DayWho.tsx'
 import { dayRows } from './DayChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -101,24 +106,61 @@ function barWait(u: Usage, width: number) {
   return [<Line key="u-bar-wait" width={width} segs={segs} />]
 }
 
+// What the Day view and the week chart's days are picked with: the day open (a day's first hour in ms; none: today), the
+// day the pointer is on, and what a click on a day or on the Day view's ‹ › (none: back to the week) does
+export type DayPick = { day: number | null; hover: number | null; onDay: (ms: number | null) => void }
+
+// The 3 lines of the box under the days' names while the pointer is on a day: "Tue 20 Oct  18.6 % · 3.8 % over the 14.8 %
+// allowed" (over amber, under green), who used how much, "click: zoom in on Tue"
+function dayBox(u: Usage & { series: WeekSeries }, hover: number, room: Room | null, width: number) {
+  const { palette: p } = drawing()
+  const day = dayOf(u.series, u, room, hover)
+  if (!day) return []
+  const { used, against } = usedSays(day)
+  const who = day.who?.total
+  const one = (label: string, c: keyof typeof p, n: number): Seg[] => [{ t: '▌ ', c: hex(p[c]) }, { t: label + ' ' + tenth(n) + ' %' }]
+  const lines: Seg[][] = [[{ t: dateSays(day.start), b: true }, { t: '  ' + tenth(used) + ' % · ' }, ...against],
+    ...(who ? [fitParts([one('builds', 'builds', who.builds), one('your sessions', 'sessions', who.sessions), one('PR Watch', 'prwatch', who.prwatch)], width, '  ')] : []),
+    [grey('click: zoom in on ' + weekday(day.start))]]
+  return lines.map((segs, i) => <Line key={'u-day-box-' + i} width={width} segs={segs} />)
+}
+
+// The week's picture in a box of its own, a hit layer over it (dayhit.tsx) that tells the pointer's day: the columns of
+// each day offered, where its hours are, lit while the pointer is on it
+function weekPic(u: Usage & { series: WeekSeries }, width: number, days: ReturnType<typeof offered>, hover: number | null) {
+  const { el, palette } = drawing()
+  const lit = days.find((d) => d.start === hover)
+  const hit: HitDay[] = days.map((d) => ({ left: Math.round((d.from / 100) * width), right: Math.round((Math.min(100, d.to) / 100) * width), start: d.start }))
+  return (
+    <el.Box key="week-pic" height={CHART_ROWS} width={width}>
+      <el.Box position="absolute">
+        <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS, pressing(), lit ? [lit.from, Math.min(100, lit.to)] : null)}
+          columns={width} rows={CHART_ROWS} alt={'The week: ' + u.week + ' % used'} />
+      </el.Box>
+      <el.Client key="hit-week" module="../dayhit.tsx" props={{ days: hit, ...(hover != null ? { hover } : {}) }} width={width} height={CHART_ROWS} />
+    </el.Box>
+  )
+}
+
 // The rows under the Week line; the day's with the gate's room at now (dayroom.ts); `credit`: the API credit's bars and
 // words under the week, its words under the day, its bar row under the one-row bar (Credit.tsx)
-export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null, credit?: CreditIn) {
+export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null, credit?: CreditIn, sel?: DayPick) {
   const { el, palette } = drawing()
   if (!charted(u) || pick === 'bar') {
     const said = [...barWait(u, width), ...barWords(u, width)]           // a blank row between the bar and its words (the
     return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />,   // maintainer: "too crammed here,
       ...(said.length ? [<Gap key="u-gap-bar" />, ...said] : []), ...creditBarRow(u, credit, width)]   // need some space between the line and text")
   }
-  const day = pick === 'day' ? dayOf(u.series, u, room) : null
-  if (day) return [...dayRows(u, day, width), ...creditWordsRow(u, credit, width)]
+  const day = pick === 'day' ? dayOf(u.series, u, room, sel?.day ?? null) : null
+  if (day) return [...dayRows(u, day, width, (ms) => sel?.onDay(ms)), ...creditWordsRow(u, credit, width)]
   const days = daysOf(u.series)
+  const hover = sel?.hover ?? null
   return [
     ...timeLines(u, width),
-    <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS, pressing())} columns={width} rows={CHART_ROWS}
-      alt={'The week: ' + u.week + ' % used'} />,
+    weekPic(u, width, offered(u.series), hover),
     ...creditBars(u, credit, width),
     <Line key="u-days" width={width} segs={[{ t: days ? dayRow(days.names, width, days.at) : dayRow(u.series.days, width), c: 'inactive' }]} />,
+    ...(hover != null ? dayBox(u, hover, room, width) : []),
     ...creditRows(u, credit, width),
   ]
 }

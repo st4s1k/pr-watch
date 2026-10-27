@@ -540,6 +540,16 @@ class OneHome(unittest.TestCase):
         self.assertEqual(breaks, [], "ask core/home.py (config_path, state_dir, override); old places: core/movehome.py")
 
 
+class OneProcessCheck(unittest.TestCase):
+    """DECISIONS, "A session is live while its process runs, is the one its file names, and is not on its way out":
+    bin/core/alive.py is the one place that asks whether a pid runs; the files of bin/ ask it."""
+    CHECK = re.compile(r"os\.kill\([^,]+,\s*0\)")
+
+    def test_a_process_is_checked_only_in_core(self):
+        found = [path for path in app_code() if not path.startswith("bin/core/") and self.CHECK.search(read(path))]
+        self.assertEqual(found, [], "ask core/alive.py (alive_pid, alive_pids, alive) whether a process runs")
+
+
 class NoCacheInTheApp(unittest.TestCase):
     """macOS refuses an app that changes itself: every script turns Python's cache off before it imports one of ours
     (test_app.Unbuilt runs them all; this names the file and line in a second)."""

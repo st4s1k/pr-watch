@@ -39,6 +39,7 @@ import that goes up, into a feature's insides, or round in a circle.
 |---|---|---|
 | `clock.py` | now, stamps, "yesterday 14:41", "25 min"; `PR_WATCH_NOW` fixes it; the awake clock (`PR_WATCH_AWAKE`) | `fakes.Clock` |
 | `commands.py` | another program's command (launchctl, ps, codesign …), `outside`: never raises for the program; 127 not there, 124 stopped | none yet: a test patches `commands.outside` (`prwatch.outside` for prwatch's callers) |
+| `alive.py` | is a process running, by the live rule (`alive_pid`, `alive_pids`, `alive`): one ps call, its start is the one kept, not on its way out; `None` when ps fails; the one place that calls `os.kill(pid, 0)` | none: tests run real child processes |
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`); a state file read, a broken one kept aside and said (`read_own`) | the kit's own state folder |
 | `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`); one this process holds (`ours`) | a test's own state folder |
 | `log.py` | one line per entry in a log of the state folder; a log line in plain words (`describe`) | the kit keeps the lines |

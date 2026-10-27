@@ -2,7 +2,7 @@
 
 Can this Mac reach GitHub and Claude, is Claude Code logged in, and which Claude Code sessions run on this Mac. Four
 modules, one job each: `probe.py` (the health check), `login.py` (Claude Code's login check), `sessionlist.py` (Claude
-Code's own session list), `stepfail.py` (the lines of a failing step). DECISIONS.md: "No network is a pause, not
+Code's own session list; whether a session's process runs is `core/alive.py`), `stepfail.py` (the lines of a failing step). DECISIONS.md: "No network is a pause, not
 errors", "Claude Code is logged out only when it says so".
 
 ## What it takes

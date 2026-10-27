@@ -24,7 +24,7 @@ import traceback
 from typing import Any, Callable, Dict, List, Set
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import files, git, github, reviewdecision  # noqa: E402
+from core import alive, files, git, github, reviewdecision  # noqa: E402
 from core.clock import STAMP  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.log import one_line  # noqa: E402
@@ -41,18 +41,10 @@ def now_path(config):
     return os.path.join(config["state_dir"], results.FOLDER, NOW)
 
 
-def alive(pid):
-    try:
-        os.kill(int(pid), 0)
-        return True
-    except (OSError, TypeError, ValueError):
-        return False
-
-
 def state(host: Host, config: Dict[str, Any]) -> Dict[str, Any]:
     """{"running": ["api#199", …] (while its process lives), "summary": the last run's, or None}, for the page."""
     data = files.read_own(now_path(config), host.report, state_dir=config["state_dir"])
-    running = data.get("running") if alive(data.get("pid")) else []
+    running = data.get("running") if alive.alive_pid(data.get("pid")) is not False else []
     return {"running": [str(key) for key in running or []], "summary": data.get("summary")}
 
 

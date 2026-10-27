@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every process check follows one rule
+- **Changed** Nothing changes for you on screen. `bin/core/alive.py` now says whether a process runs. It must be listed
+  by `ps`, started when its record says, and not be exiting. If `ps` fails, the answer is "unknown".
+- **Fixed** Five checks answered differently for a zombie, an exiting process, a reused process number and another
+  user's process. They are the session list, the Mac wait, the rebase run, the frozen-pass check and the pass loop.
+  They now answer the same.
+
 ## v1.261.11 · 2026-10-27
 
 ### A ticket's start record no longer says "started" with no process

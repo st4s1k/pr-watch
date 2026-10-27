@@ -14,6 +14,7 @@ import urllib.request
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import updaterestart  # noqa: E402
+from core import alive  # noqa: E402
 
 TURN = float(os.environ.get("PR_WATCH_CODE_TURN") or 15)   # s between two looks at the code on disk
 LOOK = float(os.environ.get("PR_WATCH_CODE_LOOK") or 1)    # s a request's look holds (a checkout's is a git process)
@@ -166,7 +167,8 @@ def handed_over(runfile, old, code, wait=HANDOVER_WAIT):
 def answers(info):
     """Its pid lives and its status answers (the same code: a read starts no restart)."""
     try:
-        os.kill(info["pid"], 0)
+        if alive.alive_pid(info["pid"]) is False:
+            return False
         with urllib.request.urlopen(info["url"].replace("/?t=", "/api/status?t="), timeout=30) as answer:
             return answer.status == 200
     except Exception:

@@ -91,7 +91,7 @@ class MyTickets(unittest.TestCase):
 
     def test_the_tab_after_my_prs_across_both_columns_its_part_loaded_when_it_opens(self):
         page = self.page(self.url, ready="!!document.querySelector('[data-tab=\":tickets\"]')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#tabs .tab')].slice(-2).map(t => t.dataset.tab)"),
+        self.assertEqual(page.js("[...document.querySelectorAll('#ownTabs .tab')].map(t => t.dataset.tab)"),
                          [":mine", ":tickets"])
         self.assertEqual(page.js("document.querySelector('[data-tab=\":tickets\"]').textContent"), "My tickets")
         self.assertEqual(page.js("[typeof myTickets, document.documentElement.outerHTML.includes('const myTickets')]"),

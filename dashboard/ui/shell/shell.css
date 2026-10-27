@@ -56,21 +56,22 @@
      puts the whole group on a second row of its own, full width, and the first row stays as it was */
   .hright { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-s); flex-wrap: wrap; }
 
-  /* the two columns: the tab bar over the PRs, the links over the side (Review queue, Repos, Recent), both on the
-     first row so they line up; one column on a narrow window (the tabs, the links, the PRs, the side), where a wide
+  /* the two columns: the repos on a row of their own, then My PRs · My tickets over the PRs and the links over the side
+     (Review queue, Repos, Recent), both on the second row so they line up; one column on a narrow window (the tabs, the links, the PRs, the side), where a wide
      card never widens the page. The cover sits over the bodies, not the tabs or the links */
-  .grid { --cols-gap: var(--space-l); display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, var(--side-w, 400px), 50%); grid-template-areas: "tabs links" "prs side";
+  .grid { --cols-gap: var(--space-l); display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, var(--side-w, 400px), 50%); grid-template-areas: "repos repos" "tabs links" "prs side";
     gap: 18px var(--cols-gap); position: relative; }
+  .grid > .reporow { grid-area: repos; min-width: 0; }
   .grid > .tabrow { grid-area: tabs; min-width: 0; }
   .grid > .links { grid-area: links; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start;
     gap: var(--space-xs) var(--space-m); min-height: 34px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .grid > .prsbox { grid-area: prs; } .grid > .side { grid-area: side; }
-  .grid > .cover { grid-row: 2; grid-column: 1 / -1; }
+  .grid > .cover { grid-row: 3; grid-column: 1 / -1; }
   .grid.wide > .side { display: none; }   /* My tickets: its own side column (ui/ticketside/) */
   @media (max-width: 1100px) { :root:not([data-side-sized]) .grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
   @media (max-width: 820px) {
-    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tabs" "links" "prs" "side"; }
-    .grid > .cover { grid-row: 3 / -1; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "repos" "tabs" "links" "prs" "side"; }
+    .grid > .cover { grid-row: 4 / -1; }
   }
   /* the tab bar (look A, mockups/redesign-rows): plain words over one line; its tabs and links: ui/tabbar/ */
   .tabs { display: flex; gap: 6px 24px; flex-wrap: wrap; align-items: flex-end; min-width: 0; min-height: 34px;

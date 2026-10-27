@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's own chat windows are never called rogue
+
+- **Fixed** A live side chat window no longer shows as a red row on Sessions or in the rogue session warning in Errors.
+  End it can no longer close it. The check held only fix and ticket windows. It now holds a live chat's too.
+  A chat whose record ended is still rogue.
+
 ## v1.261.26 · 2026-10-27
 
 ### A new ticket's related tickets become real Jira links

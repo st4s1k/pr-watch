@@ -17,7 +17,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
-from core import tmux, tools  # noqa: E402
+from core import home, tmux, tools  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
 from health import sessionlist  # noqa: E402
@@ -74,13 +74,23 @@ class Open(unittest.TestCase):
         self.assertIn(f"DOCKER_CONFIG={own}", self.calls[0])
         self.assertTrue(os.path.exists(os.path.join(own, "config.json")))
 
+    def test_it_gets_the_shared_session_setup_no_page_the_repos_host_and_this_installs_config(self):
+        self.config["repos"][0]["host"] = "ghe.acme.test"
+        with mock.patch.object(home, "explicit", lambda: "/test/config.json"):
+            self.open()
+        for pair in ("GH_BROWSER=true", "GH_HOST=ghe.acme.test", "PR_WATCH_CONFIG=/test/config.json",
+                     "PR_WATCH_BACKGROUND=pr-watch+mine-ABC-8"):
+            self.assertIn(pair, self.calls[0])
+
     def test_it_opens_in_your_folder_named_with_the_key_and_nothing_of_pr_watch_s(self):
         opened = self.open()
         window = "pr-watch+mine-ABC-8"
         self.assertEqual({key: opened[key] for key in ("name", "tmux", "where")},
                          {"name": NAME, "tmux": window, "where": self.folder})
         self.assertEqual([launches.run_as(call) for call in self.calls], [
-            ["new-session", "-d", "-s", window, "-c", self.folder, "-e", "PATH=/bin", "/bin/claude", PROMPT,
+            ["new-session", "-d", "-s", window, "-c", self.folder, "-e",
+             "PR_WATCH_BACKGROUND=pr-watch+mine-ABC-8", "-e", "PATH=/bin", "-e", "PYTHONDONTWRITEBYTECODE=1", "-e",
+             "GH_BROWSER=true", "/bin/claude", PROMPT,
              "--session-id", opened["session"], "--name", NAME, ";", "set-option", "-w", "-t", f"={window}:",
              "remain-on-exit", "on"],
             ["set-option", "-w", "-t", f"={window}:", "remain-on-exit", "off"]], "kept only while it starts")

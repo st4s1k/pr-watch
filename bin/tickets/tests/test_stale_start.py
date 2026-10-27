@@ -33,7 +33,7 @@ class StaleStart(Setup):
         kit = self.kit([row("ABC-8", "In Progress", "indeterminate")])
         self.record(kit, timedelta(seconds=30))
         self.acts.no_process.add("s1")
-        self.assertEqual(self.start(kit, "ABC-8"), (409, {"ok": False, "message": "PR Watch's session is on ABC-8 already"}))
+        self.assertEqual(self.start(kit, "ABC-8"), (409, {"ok": False, "message": "ABC-8's session runs: Stop it first"}))
         self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "started")
 
     def test_a_failed_tmux_read_with_a_live_process_ends_nothing(self):

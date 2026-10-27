@@ -14,7 +14,7 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import family, order, own, read, search, start as single, starts, who, work  # noqa: E402
+from tickets import door, family, order, own, read, search, start as single, starts, who, work  # noqa: E402
 
 AGAIN = {"ended": "Resume", "failed": "Start"}         # the story's session on a subtask still open: its button
 
@@ -59,11 +59,14 @@ def buttons(state_dir: str, kept: dict, found: dict) -> dict:
 
 
 def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.Acts, key: str, auto: str = "",
-          only: list | None = None, full: bool | None = None) -> tuple:
+          only: list | None = None, full: bool | None = None, version: object = None) -> tuple:
     """Start (or Resume) on story `key`: (200, {"ok": True}) once one of its subtasks started or waits, else the first
     refusal, (4xx, {"ok": False, "message"}). A subtask's key stands for its story. auto: as start.start()'s (Plan's
     start resumes nothing); only: the subtasks Plan may take (None: every one of todo()); full: the dialog's
-    choice (start.start()'s), given to each start."""
+    choice (start.start()'s), given to each start. version: the one the page read for the row `key`: checked once, for
+    the press (door.stale()), before any start."""
+    if door.stale(state_dir, key, version, "Start"):
+        return 409, single.no(door.STALE)
     kept = read.kept(state_dir)
     rows = kept.get("rows") or []
     mine = next((row for row in rows if row.get("key") == key), None)

@@ -1,7 +1,7 @@
 """A state machine's parts for any feature: a Table of moves (from, to, who may send it), the door move() that keeps a
 state with a version under its file's lock and logs one line per move, and moves(), the table's moves one by one.
 Step 1 of the ticket state machine is log-only (LOG_ONLY): a move the table has no row for, or one made on a stale
-version, is logged "would refuse" and kept anyway. Step 2 enforces the words of the session (move(enforce=True) and
+version, is logged "would refuse" and kept anyway. Step 2 enforces the words of the session and step 3 the clicks (tickets/door.py click()) (move(enforce=True) and
 flag()): a refused one is logged "refused" and kept nowhere. The kept file is {table name: {key: {"state", "version",
 "at", "moves", and the fields a move was given as `extra`}}} ("state" is missing after a forget, or a flag said with no
 state); "moves" is the entry's last MOVES moves, [{"from" (None: the first, or the first after a forget), "to", "by",

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start, Resume, Stop and Build it are decided by the table
+
+- **Changed** The table now decides Start, Resume, Stop and Build it. A click it has no row for is refused with one
+  line. Nothing starts, stops or is told. Start on a session that runs says "ABC-8's session runs: Stop it first".
+  Build it in Building says "ABC-8 is in build: Build it is not a step from there".
+- **Changed** A session is kept under its own ticket's key. A subtask's Start no longer touches its story's session,
+  and the next subtask gets its own entry.
+- **Changed** A click that read an old version is refused in the same call, as before, with "This ticket changed:
+  reload". Your answer is checked for its version only.
+- **Fixed** A Start or Resume that is refused after the table allowed it, or breaks, goes back to the state it
+  came from. Build it that the session did not get goes back to Plan ready.
+
 ## v1.261.29 · 2026-10-27
 
 ### A fix session or chat that died no longer counts as running

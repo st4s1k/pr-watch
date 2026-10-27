@@ -105,21 +105,29 @@ def holding(state_dir: str, key: str, story: str | None = None) -> tuple:
                  if isinstance(record, dict) and key in (record.get("subtasks") or [])), (story or key, None))
 
 
+def owner(slot: str, record: dict | None) -> str:
+    """The key the state machine keeps a record's SESSION under: a part's slot as it is, else the ticket the record
+    works on (a subtask's own key, a story's own), the slot when the record has none."""
+    return slot if PART in slot else (record or {}).get("key") or slot
+
+
 def claim(state_dir: str, story: str, record: dict) -> dict | None:
     """The story's start, claimed once: `record` kept when none of the story runs (RUNNING), and returned; else None,
-    the record that holds it stays."""
+    the record that holds it stays. The state machine sees it under owner(): a click's own move is kept already by
+    the door (door.click()), so this one is the same state, no move."""
     where = path(state_dir)
     with files.locked(where):
         data = files.read_json(where)
         if (data.get(story) or {}).get("state") in RUNNING:
             return None
         files.write_json(where, {**data, story: record})
-    states.seen(state_dir, states.SESSION, story, states.session_state(record), states.BY_APP)
+    states.seen(state_dir, states.SESSION, owner(story, record), states.session_state(record), states.BY_APP)
     return record
 
 
 def settle(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
-    """The story's record set to `value` (None: none) while it is still `was`; True when it was."""
+    """The story's record set to `value` (None: none) while it is still `was`; True when it was. A value on another
+    ticket than `was` (the story's session goes to its next subtask) ends the session of `was`'s ticket."""
     where = path(state_dir)
     with files.locked(where):
         data = files.read_json(where)
@@ -127,5 +135,11 @@ def settle(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
             return False
         data.pop(story, None)
         files.write_json(where, {**data, **({story: value} if value else {})})
-    states.seen(state_dir, states.SESSION, story, states.session_state(value or {}), states.BY_APP)
+    before, now = owner(story, was), owner(story, value)
+    if value is None:
+        states.seen(state_dir, states.SESSION, before, None, states.BY_APP)
+        return True
+    if before != now and states.session_state(was) in ("starting", "running"):
+        states.seen(state_dir, states.SESSION, before, "ended", states.BY_APP, why=f"the story's session takes {now}")
+    states.seen(state_dir, states.SESSION, now, states.session_state(value), states.BY_APP)
     return True

@@ -104,6 +104,26 @@ class Moves(unittest.TestCase):
         starts.settle(self.state, story, was, dict(was, state="ended"))
         self.assertEqual(self.refused(), [])
 
+    def test_the_next_subtask_gets_its_own_session_entry_and_the_one_before_ends(self):
+        first, second = {"key": "ABC-11", "state": "starting"}, {"key": "ABC-12", "state": "starting"}
+        starts.claim(self.state, "ABC-1", first)
+        running = dict(first, state="started")
+        starts.settle(self.state, "ABC-1", first, running)
+        starts.settle(self.state, "ABC-1", running, second)
+        kept = files.read_json(states.path(self.state))["session"]
+        self.assertEqual((kept["ABC-11"]["state"], kept["ABC-11"]["moves"][-1]["by"]), ("ended", "app"))
+        self.assertEqual(kept["ABC-12"]["state"], "starting")
+        self.assertNotIn("ABC-1", kept)
+        self.assertEqual(self.refused(), [])
+
+    def test_follow_forgets_a_storys_entry_from_before_step_3(self):
+        states.seen(self.state, states.SESSION, "ABC-1", "running", statemachine.CHECK)
+        files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-11", "state": "started"}})
+        shadow.follow(self.kit, self.state)
+        kept = files.read_json(states.path(self.state))["session"]
+        self.assertNotIn("state", kept["ABC-1"])
+        self.assertEqual(kept["ABC-11"]["state"], "running")
+
     def test_a_step_after_a_late_finish_is_not_refused(self):
         self.steps("read", "plan", "planned", "build", "test", "pr")
         files.write_json(finish.path(self.state), {"ABC-11": {"story": "ABC-11", "over": True}})

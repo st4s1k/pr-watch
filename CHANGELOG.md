@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A row names the session that has it, and what it does now
+
+- **Fixed** A conflict handed to a fix session is now one row under that session, not a "You" row plus a "No session"
+  row.
+- **Changed** That session's name on the card says what it does now, such as "rebased · running tests · 6 min".
+
 ## v1.261.17 · 2026-10-27
 
 ### A PR with no fix session says so, and offers to start one

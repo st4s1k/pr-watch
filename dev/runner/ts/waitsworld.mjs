@@ -6,6 +6,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
 import { BUGS, pauseFile, QUEUE, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { nowFile, parseNow } from './buildnow.ts'
 import { codeStamp } from './codestamp.mjs'
 import { controlWorld } from './controlworld.mjs'
 import { askRestart } from './restart.ts'
@@ -28,11 +29,16 @@ const isFile = (path) => {                          // as bash's [ -f <path> ]
   }
 }
 
-// The WaitsWorld of runner/ts/waits.ts
+// The lane's build-now request as it reads now ('' none): its text, so a new one changes what the gate's wait looks at
+const nowText = (f) => (f.pauses ? readText(join(f.s, nowFile(f.pauses))) : '')
+
+// The WaitsWorld of runner/ts/waits.ts. A build-now request that started (buildnow.ts), or the ship node of one
+// (BUILD_NOW), is past the Pause: the lane's sessions run for that one build; Stop, the health check and the rest hold as ever
 export function waitsWorld(f) {
   return {
     stopped: () => readText(join(f.s, 'STOPPED')),
-    paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses)))),
+    paused: () => process.env.BUILD_NOW !== '1' && !parseNow(nowText(f))?.started &&
+      (existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses))))),
     came: (file) => file !== '' && isFile(file),
     red: () => {                                    // green when health.json is younger than 90 s, else it checks now
       const ran = tool('health-check', '--cached', '90')
@@ -72,7 +78,7 @@ export function passWorld(f, idle) {
       return roomAt(note ?? '')
     },
     now: () => new Date(),
-    gateFile: () => readText(join(f.s, 'gate.json')),   // the board's Gate box writes it
+    gateFile: () => readText(join(f.s, 'gate.json')) + nowText(f),   // the board's Gate box writes it; a build-now request ends the wait too
     lock: () => take(originLockWorld(f)),
     idle: () => existsSync(mark),
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),

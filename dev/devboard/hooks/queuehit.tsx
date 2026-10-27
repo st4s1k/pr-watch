@@ -15,13 +15,14 @@
 // The item being built (`building`) opens the same, but has no pause here and no [ Park ]: it has started.
 // Draws nothing: the rows show through.
 import type { ClientPointerEvent, ClientSurface } from 'claude-code'
-import { CLICK } from './parkwords.ts'
+import { BOTH_CLICK, CLICK, NO, NOW_CLICK, YES } from './parkwords.ts'
 
 // Each row shown, top down: an item (its number and title), the pause line, the pause here under the pointer (the
 // title it stands before), or another line (none of them); `more`: a line after an item's first, its title drawn whole; `building`: the item the runner builds now
-export type QueueRow = { item?: { n: number; title: string }; more?: true; pause?: true; preview?: string; building?: true }
+export type QueueRow = { item?: { n: number; title: string }; more?: true; pause?: true; preview?: string; building?: true
+  next?: true; ask?: { yes: number; no: number } }   // next: asked for with Build now; ask: the question is on the row, [ Yes ] and [ No ] from those columns
 // paused: the title its pause here is before; hover: the item drawn whole; skip: its rows scrolled above the window (scrolled.ts)
-type Props = { rows: QueueRow[]; paused?: string; preview?: string; hover?: string; skip?: number }
+type Props = { rows: QueueRow[]; paused?: string; preview?: string; hover?: string; asking?: string; skip?: number }
 
 export const NUMBERS = 4                               // " 3  ": the numbers column
 
@@ -51,7 +52,15 @@ export default function QueueHit(props: Partial<Props> | null, surface: ClientSu
     if (e.type === 'down') {
       if (e.button && e.button !== 'left') return
       const row = at(e.y)
-      if (row?.item && !row.more && !row.building && row.item.title === props?.hover && e.x >= (surface.columns || 0) - CLICK) return surface.post({ parkAt: row.item.title })
+      const cols = surface.columns || 0
+      if (row?.ask && row.item) {                                   // the question on the row: [ Yes ], [ No ], else nothing
+        if (e.x >= row.ask.yes && e.x < row.ask.yes + YES.length) return surface.post({ nowYes: row.item.title })
+        if (e.x >= row.ask.no && e.x < row.ask.no + NO.length) return surface.post({ nowNo: '' })
+        return
+      }
+      const here = row?.item && !row.more && !row.building && row.item.title === props?.hover
+      if (here && !row!.next && e.x >= cols - NOW_CLICK) return surface.post({ nowAt: row!.item!.title })
+      if (here && e.x >= cols - (row!.next ? CLICK : BOTH_CLICK)) return surface.post({ parkAt: row!.item!.title })
       const title = wanted(e.x, e.y)
       if (title) return surface.post({ pauseAt: title === props?.paused ? '' : title })
       return surface.post({ down: true, y: e.y })

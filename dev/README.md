@@ -590,6 +590,22 @@ queued", the answer `held`, the item neither shipped nor parked, its branch kept
 empty (an item built on top of it is kept too). The runner writes the count to `state/.queue-bugs-wait` and the Features
 heading says "waits: N bugs queued" from it. The bug, tests and tools runners never look; bug fixes still release.
 
+## Build now (2026-10-27)
+
+The maintainer, 2026-10-27: build one queue item next, once, past the usage gate, the lane's Pause and the Bugs wait.
+`run-queue.sh build-now <queue|bugs|testfix> <item name or title start>` (`runner/ts/buildnow.ts`) writes
+`state/build-now-<lane>.json` (the item's file, who, when) and one queue.log line "build now: <title> (by you)" (the lane's
+tag first: "[bugs] "). A lane whose loop does not run says so and starts nothing. The loop (`buildloop.ts`) takes that
+item before its order: no gate, no Pause, no Bugs wait for it, and its ship is not held for Bugs (env `BUILD_NOW`). One
+build per lane still: a building lane takes it right after that build. When the build ends (shipped, parked or failed)
+the file is gone and the lane is as before (a paused lane stays paused, the gate counts the usage as usual); a build cut
+off by the usage limit or the network is the same build again, so the request stays. It goes too when the item leaves the
+queue. The health check and Stop still hold. The tools' queue has none. On the dev board a queue row under the pointer
+ends with "[ Build now ]" (after "[ Park ]"); a press asks once on the row ("Build this now, past the gate and Pause?
+About 0.2 % · [ Yes ] [ No ]"); the item then reads "next · by you" first in its list, above the "builds pause here"
+line, and In flight says "then: <title> · by you" while another build runs (`devboard/hooks/nowio.ts`,
+`reader/buildnow.ts`).
+
 ## The tests runner (2026-10-22)
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate

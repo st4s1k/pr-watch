@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
+import { liveRequest, nowFile, parseNow } from './buildnow.ts'
 import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
@@ -51,14 +52,14 @@ const firstError = (text) =>
 // session's answer file when its node died in it). Node failing before: said once, started again in 2 min; a wrong
 // call is not; its node gone (an nvm update): '', the runner stops and the watchdog's doctor settles the item. <how>:
 // node, the part and the wait, for the tests
-export async function shipBeside(say, sha, title, how = { node: process.execPath, cli: CLI, again: AGAIN }) {
+export async function shipBeside(say, sha, title, how = { node: process.execPath, cli: CLI, again: AGAIN }, past = false) {
   const dir = mkdtempSync(join(tmpdir(), 'ship.'))
   const [end, errs] = [join(dir, 'answer'), join(dir, 'err')]
   try {
     for (let said = ''; ;) {
       const err = openSync(errs, 'w')               // a file, not a pipe: the loop may sleep while it runs
       const child = spawn(how.node, ['--no-warnings', how.cli, 'ship', sha, end, title],
-        { stdio: ['inherit', 'inherit', err] })
+        { stdio: ['inherit', 'inherit', err], env: past ? { ...process.env, BUILD_NOW: '1' } : process.env })
       closeSync(err)
       const code = await exited(child)
       const answer = readText(end).split('\n')[0]
@@ -177,9 +178,9 @@ export function buildWorld(f, shipHow = undefined) {
     prompt: () => readText(runner('prompt.md')),
     testLater: () => existsSync(join(f.s, '.test-later')),
     session: sessionIn(f, f.repo, f.stop),
-    ship: (sha, title) => {
+    ship: (sha, title, past = false) => {
       shipTitles.add(title)
-      return shipBeside(pass.say, sha, title, shipHow).finally(() => shipTitles.delete(title))
+      return shipBeside(pass.say, sha, title, shipHow, past).finally(() => shipTitles.delete(title))
     },
     lastShipped: () => readText(f.shipped).trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
@@ -190,6 +191,14 @@ export function buildWorld(f, shipHow = undefined) {
       rmSync(part, { force: true })                 // an earlier build's file must not mark this one's ship
       return part
     },
+    // build now (buildnow.ts): the lane's request while its item is queued and not being shipped; started; gone
+    nowItem: () => liveRequest({ read: (n) => readText(join(f.s, n)), remove: (n) => rmSync(join(f.s, n), { force: true }) },
+      f.pauses, queuedir.items(fl).map((i) => i.name), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
+    nowStart: () => {
+      const r = parseNow(readText(join(f.s, nowFile(f.pauses))))
+      if (r) writeFileSync(join(f.s, nowFile(f.pauses)), JSON.stringify({ ...r, started: true }) + '\n')
+    },
+    nowClear: () => rmSync(join(f.s, nowFile(f.pauses)), { force: true }),
     keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

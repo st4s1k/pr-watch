@@ -10,6 +10,7 @@ import { asRecord, readJson, str, type Io } from './io.ts'
 import { after, plain } from './text.ts'
 import { inboxTitle, stillAsked } from './asks.ts'
 import { docsSweep } from './docsweep.ts'
+import { requested, withNext } from './buildnow.ts'
 import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
 import { recentFlaky } from './flaky.ts'
@@ -38,7 +39,7 @@ async function laneList(io: Io, f: Files, lane: Lane, building: string | null) {
     const parts = await queueParts(io, x.text, x.item.title)            // "5 parts · 1 shipped" (the item's own text)
     list.push(withSpec(io.tools, x.text, { ...x.item, n: n + 1, building: !!building && n === 0, ...(parts ? { parts } : {}) }))
   }
-  return { list: await specsFound(io, list), titles: all.map((x) => x.item.title) }
+  return { list: withNext(await specsFound(io, list), await requested(io, f, lane)), titles: all.map((x) => x.item.title) }
 }
 
 // The groom: when it looked, how many items it dropped, and what it asks the maintainer about; null before

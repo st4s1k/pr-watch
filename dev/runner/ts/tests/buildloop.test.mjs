@@ -45,6 +45,17 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
+    req: null,                                       // a build-now request: { title, started } (buildnow.ts)
+    pasts: [],                                       // each ship's "past Bugs" flag
+    nowItem: () => w.req,
+    nowStart: () => {
+      step('now start')
+      w.req.started = true
+    },
+    nowClear: () => {
+      step('now clear')
+      w.req = null
+    },
     red: () => null,
     macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
     macWaits: () => asked(w.macs),
@@ -78,7 +89,8 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       const item = items.shift()
       if (item === undefined) w.stopping = true
       const [title, body] = Array.isArray(item) ? item : [item, 'x']
-      return title ? `## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n` : ''
+      const asked = w.req ? `2. **${w.req.title}** *(${w.size} · bug)* x\n` : ''   // a build-now item is in the list too
+      return title ? `## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n${asked}` : ''
     },
     idle: () => w.idling,
     codes: ['a'], restarts: 0,                       // the code stamp at each look (the last stays); restarts asked
@@ -107,8 +119,9 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       if (end.stop) w.stopping = true
       return end
     },
-    ship: (sha, title) => {
+    ship: (sha, title, past) => {
       step(`ship ${sha}`)
+      w.pasts.push(!!past)
       w.titles.push(title)
       const answer = ships.shift() ?? 'shipped'
       w.shipped = answer === 'shipped' ? sha : answer === 'parked' ? 'main-after-park' : w.shipped
@@ -771,4 +784,64 @@ test('an idle bug runner that was stopped stays stopped when its code changed', 
   }
   assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(w.restarts, 0)
+})
+
+// Build now (the maintainer, 2026-10-27): one item built next, once, past the gate, the Pause and the Bugs wait
+test('build now, usage gate closed: the requested item builds first, its ship past Bugs; the gate holds the next pass again', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'Second.')], gates: [false] })
+  w.req = { title: 'Second.' }
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.match(w.tasks[0], /Your item: Second\.$/)
+  assert.deepEqual(w.pasts, [true])
+  const said = w.said.join('|')
+  assert.ok(said.indexOf('start: Second.') < said.indexOf('paused by the usage gate'))
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('now')), ['now start', 'now clear'])
+  assert.equal(w.req, null)
+})
+
+test('build now, lane paused: only the requested item builds, then the pause holds the next one', async () => {
+  const w = world({ items: ['First.', 'Third.'], sessions: [ready('sha1', 'Second.')] })
+  w.req = { title: 'Second.' }
+  w.paused = () => !w.req?.started                   // as waitsworld.mjs: a started request lifts the Pause for its build
+  w.sleep = () => {                                  // the pause waits for Resume: Stop ends it
+    w.stopping = true
+  }
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.equal(w.tasks.length, 1)
+  assert.match(w.tasks[0], /Your item: Second\.$/)
+  assert.ok(w.paused())                              // the pause is as before
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('now')), ['now start', 'now clear'])
+})
+
+test('build now, Bugs queued: the requested item builds; the next pass waits for Bugs as before', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'Second.')] })
+  w.req = { title: 'Second.' }
+  w.bugCounts = [3, 0]
+  assert.equal(await buildLoop(w, ''), 'done')
+  const said = w.said.join('|')
+  assert.ok(said.indexOf('start: Second.') < said.indexOf('waits: 3 bugs queued'))
+  assert.equal(w.said.filter((l) => l.startsWith('start')).length, 1)
+})
+
+test('build now while the lane builds: it goes right after that build, before the next item', async () => {
+  const w = world({ items: ['First.', 'Third.', ''], sessions: [ready('sha1'), ready('sha2', 'Second.')] })
+  const build = w.session
+  w.session = (...a) => {                            // asked while the first item builds
+    if (!w.asked) {
+      w.asked = true
+      w.req = { title: 'Second.' }
+    }
+    return build(...a)
+  }
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.said.filter((l) => l.startsWith('start')).map((l) => l.split(' (')[0]), ['start: First.', 'start: Second.'])
+  assert.deepEqual(w.pasts, [false, true])
+})
+
+test('build now: a build cut off by the usage limit keeps the request; the same item builds again, then it is cleared', async () => {
+  const w = world({ items: ['First.', 'First.', ''], sessions: [{ limited: true, limitWait: { seconds: 60, again: 'at 12:00' } }, ready('sha1', 'Second.')] })
+  w.req = { title: 'Second.' }
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('now') || s.startsWith('session')),
+    ['now start', 'session build', 'now start', 'session build', 'now clear'])
 })

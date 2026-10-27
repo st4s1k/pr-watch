@@ -44,12 +44,14 @@ export function whyNot(w: WaitsWorld, held: string) {
 // is said once, and "resumed" once it ends. A ticket session that waits for the Mac holds every start, looked at every
 // 10 s (macwait.ts), so this one change holds each item and each Claude session. <waitOnly>: the file ends a wait only,
 // never a start that has none (a session of an item that goes on when its runner's STOP came)
-export function ready(w: WaitsWorld, file: string, held: string, waitOnly = false): boolean {
+// <stir>: true ends the wait too, as a STOP does (a build-now request: buildloop.ts looks again)
+export function ready(w: WaitsWorld, file: string, held: string, waitOnly = false, stir?: () => boolean): boolean {
   let said = ''
   const h: Hold = { said: '' }
   for (;;) {
     if (w.came(file) && (said || h.said || !waitOnly)) return false
     const why = whyNot(w, held)
+    if (why && stir?.()) return false
     if (!why) {
       if (said) w.say('resumed: nothing paused, the health check is green')
       said = ''

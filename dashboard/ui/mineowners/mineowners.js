@@ -2,11 +2,11 @@
 // The maintainer, 2026-10-10, on #195's card: "hard to read, a lot of text, little structure", then "now looks
 // better" to specs/mycard-owners-accepted.png. Each open item (ui/mineitems/) goes to its owner's group, the first of
 // GROUPS that holds: your call goes to You; a session's answer (bin/owners.py: stuck, approval, not mine, on it,
-// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session; a finding, a comment or a handed change of a PR with no
-// session (never started, ended or lost, ownerUi.noSession()) to No session, not You; a
-// finding, a comment or a handed change with no answer yet to the session told (pr.thread.tell) while it takes them;
-// a handed change with no session to take it to No session; the rest (a failing check nobody has, the conflict) to
-// You; the conflict of a PR whose base PR merged, while the ready row names PR Watch (bin/myprs/ready.py), to PR Watch. A group's tone and head words come from its most urgent owner
+// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session; a
+// finding, a comment, a handed change or the conflict (once Solve handed it) with no answer yet to the session that
+// lives on the PR (pr.live, ownerUi.noSession()), else to No session when none lives; to the session told
+// (pr.thread.tell) while it takes them; a conflict Solve handed to a session not up yet to that session; the rest (a failing check nobody
+// has, a conflict nobody was handed) to You; the conflict of a PR whose base PR merged, while the ready row names PR Watch (bin/myprs/ready.py), to PR Watch. A group's tone and head words come from its most urgent owner
 // (KINDS, in that order): "told 23:10 · no answer" (red), "on it 3 min" (blue); with none, what the session told
 // was last sent. The session told heads its group with what the card's Session part said (how it got the PR, why
 // its message did not reach it; the others on the ticket: tellingUi.also()). A row whose clock differs from its
@@ -32,6 +32,7 @@ const mineOwners = (() => {
   const TAKES = ["telling", "started", "no messaging"];  // the session told takes the open items in these states
   const SESSION = ["stuck", "approval", "not mine", "on it", "sent"];   // a session's answers: in its group, by its name
 
+  const WORK = ["finding", "comment", "change"];       // what a session takes
   const YOU = () => ({key: "you", who: "You", tone: "amber"});
   const session = (who, c) => ({key: `s:${who}`, who, told: who === c.name});
   const GROUPS = [                                      // [holds(item, owner, c), its group(item, owner, c)]: the first that holds
@@ -39,8 +40,10 @@ const mineOwners = (() => {
     [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
     [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "No session"})],
-    [(i, o, c) => !o && c.none && ["finding", "comment", "change"].includes(i.kind), () => ({key: "nobody", who: "No session", tone: "amber"})],
-    [(i, o, c) => !o && c.takes && ["finding", "comment", "change"].includes(i.kind), (i, o, c) => session(c.name, c)],
+    [(i, o, c) => !o && c.live && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), (i, o, c) => session(c.live, c)],
+    [(i, o, c) => !o && c.none && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), () => ({key: "nobody", who: "No session", tone: "amber"})],
+    [(i, o, c) => !o && c.takes && WORK.includes(i.kind), (i, o, c) => session(c.name, c)],
+    [(i, o, c) => !o && i.kind === "conflict" && c.solver, (i, o, c) => session(c.solver, c)],   // handed, its session not up yet
     [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "No session", tone: "amber"})],   // as one that waits
     [(i, o, c) => !o && i.kind === "conflict" && c.watch, () => ({key: "prwatch", who: "PR Watch", tone: "blue"})],   // its base PR merged: PR Watch's move
     [() => true, YOU],
@@ -63,10 +66,14 @@ const mineOwners = (() => {
     return text && text !== lead ? {text, tone: kind.tone, since: i.owner.kind === "on it" ? i.owner.since : null} : null;
   }
 
+  const liveWords = (line, v) => [line.doing, line.busy ? [line.now, line.nowSince && v.span(v.seconds(line.nowSince))].filter(Boolean).join(" · ") : "idle"].filter(Boolean).join(" · ");
+
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
     const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
       watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr)};
+    const line = (pr.live || []).find(l => l.fix);
+    Object.assign(c, {live: line && line.who ? mineSay.short(line.who, pr.repo) : "", solver: pr.solve ? mineSay.short(pr.solve.who, pr.repo) : ""});
     const found = new Map();
     for (const i of mineItems.open(pr).filter(i => !i.soft)) {
       const o = owners[i.id] || null, g = GROUPS.find(([holds]) => holds(i, o, c))[1](i, o, c);
@@ -75,6 +82,7 @@ const mineOwners = (() => {
     }
     const shown = [...found.values()].map(g => {
       const h = head(g, t, view);
+      g.live = g.key === `s:${c.live}` ? liveWords(line, view) : "";
       return Object.assign(g, h, {items: g.items.map(i => Object.assign(i, {clock: clocked(i, h.clock, view)}))});
     });
     const rank = g => [RANK[g.tone] ?? 3, g.key === "you" ? 0 : 1];

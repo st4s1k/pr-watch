@@ -266,8 +266,17 @@ class Live(unittest.TestCase):
             short = sessionlive.card(config, "api", 107, dict(review, conflict=True), lambda: rows, NOW)
             closed = sessionlive.card(config, "api", 107, dict(review, phase="open"), lambda: rows, NOW)
         self.assertEqual([one["text"] for one in got], ["Fixing #107 \u00b7 idle", "Review \u00b7 working"])
+        self.assertEqual(got[0]["who"], "ABC-1 \u00b7 Fixing #107", "the full name heads the session's group")
         self.assertEqual([[one["text"] for one in lines] for lines in (alone, short, closed)],
                          [["Fixing #107 \u00b7 idle"]] * 3, "a short pass or a closed review is no review")
+
+    def test_an_ended_fix_session_has_no_line(self):
+        """Its session is gone from Claude Code's list: no line, so the page says No session."""
+        own = {"session": "s1", "name": "ABC-1 \u00b7 Fixing #107"}
+        with mock.patch.object(ticketsession, "current", return_value=own):
+            got = sessionlive.card({"state_dir": self.tmp}, "api", 107, None,
+                                   lambda: [dict(row(), session="s2", pid=2)], NOW)
+        self.assertEqual(got, [])
 
     def test_a_card_with_no_session_does_not_read_the_list(self):
         with mock.patch.object(ticketsession, "current", return_value=None):

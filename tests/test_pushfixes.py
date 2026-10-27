@@ -464,6 +464,14 @@ class NoCommit(Base):
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "told once")
         self.assertEqual(len(self.told()), 1)
 
+    def test_a_description_file_the_session_has_since_deleted_is_still_outside_the_repo(self):
+        """Trading #201 again: the scratchpad was gone when the turn came, so the file test failed and the push word
+        went out for a fix that is no commit."""
+        self.read_work_of(self.body)
+        os.remove(self.body)
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(self.words(), [fixpush.nothing_to_push(devtell.ctl("post-replies", "api", 199))])
+
     def test_the_word_to_push_already_marked_sent_does_not_keep_it_from_settling(self):
         self.read_work_of(self.body, offered=True)
         self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))

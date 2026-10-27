@@ -18,13 +18,20 @@ from fixpush import api as fixpush  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 
+def on_this_mac(path):
+    """True when a diff's path (its first "/" lost) is a file on this Mac by its absolute path, or was one: its first
+    two folders exist ("/private/tmp"), as the folders of a scratchpad do after the session deleted its file. A path
+    of the repo ("src/a.py", "bin/a.py") has no second folder at the root."""
+    absolute = "/" + path.lstrip("/")
+    return os.path.isfile(absolute) or os.path.isdir("/".join(absolute.split("/")[:3])) and absolute.count("/") > 2
+
+
 def outside_repo(record):
-    """True when the diff your session sent (no folder of the repo was read) names only files that exist on this Mac
-    by their absolute path, as a description written in its scratchpad does; a path of the repo ("src/a.py") does
-    not. The diff's own paths have lost their first "/"."""
+    """True when the diff your session sent (no folder of the repo was read) names only files on this Mac by their
+    absolute path, as a description written in its scratchpad does; a path of the repo does not."""
     local = record["local"]
     return local.get("folder") == localreview.SENT and bool(local.get("lines")) \
-        and all(os.path.isfile("/" + path.lstrip("/")) for path in local["lines"]) \
+        and all(on_this_mac(path) for path in local["lines"]) \
         and not any(isinstance(item, dict) and item.get("local") for item in record.get("findings") or [])
 
 

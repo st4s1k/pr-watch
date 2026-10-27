@@ -82,6 +82,19 @@ class DevCheckouts(devstart_tests.Setup):
         self.assertIn("pr-watch, api #200", sent[0][1], "the message as before, after it")
         self.assertEqual(self.grants(), {"api#200": {"folder": self.other, "branch": DB}})
 
+    def test_a_claim_gives_the_claiming_session_the_prs_worktree_at_once(self):
+        """2026-10-27: a session that claimed #121 was refused `git fetch` in the PR's worktree by its guard."""
+        ticket = {"key": "ABC-130", "repo": "api", "state": "started", "session": "tk1", "where": "/w/api-ABC-130"}
+        with mock.patch.object(devcheckouts.tickets, "started", return_value={"ABC-13": ticket}):
+            for target in ({"session": "tk1", "name": "ABC-130 build"}, self.found[0]):
+                grants = devhands.grants_path(self.config, target["session"])
+                self.assertFalse(os.path.exists(grants))
+                devcheckouts.grant(self.config, "api", 200, target, T0, self.hands)
+                with open(grants) as source:
+                    self.assertEqual(json.load(source), {"api#200": {"folder": self.other, "branch": DB}})
+        devcheckouts.grant(self.config, "api", 200, {"session": "mine"}, T0, self.hands)      # a session of yours
+        self.assertFalse(os.path.exists(devhands.grants_path(self.config, "mine")))
+
     def test_its_message_has_no_line_on_why_the_pr_is_its_own_after_the_one_naming_its_folder(self):
         sent = self.tell_about(200)
         head = sent[0][1].split("\n\n")[1]

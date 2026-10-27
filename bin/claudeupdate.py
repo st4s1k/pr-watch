@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """A session PR Watch started (Auto-fix's fix session, the one on a ticket) that runs an older Claude Code than the
 installed one goes on in a new window on the installed one, its conversation kept (`--resume <its session id>`, the
-same folder, name and limits). After each check of the watcher (register()): only while Claude Code's list shows it
+same folder, name and limits). Its ticket's record waits for the new process (ticketsession.restarting()), so the
+session is neither called ended nor rogue, and what comes meanwhile is told once it is listed again. After each check of the watcher (register()): only while Claude Code's list shows it
 idle and waiting on no prompt, never mid-turn; once per version (its start's "restarted"). Its first message after the
 restart says so. The installed version is the one `claude` on PATH points at (a folder named by its version).
 
@@ -20,6 +21,7 @@ import devhands  # noqa: E402
 import devstart  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import ticketsession  # noqa: E402
 import ticketstart  # noqa: E402
 from core import tools  # noqa: E402
 from health import api as health  # noqa: E402
@@ -64,6 +66,7 @@ def fix_turn(config, listed, version, hands, now):
     for ticket, kept in devstart.read(config).items():
         if kept.get("state") != "started" or not due(kept, listed, version):
             continue
+        ticketsession.restarting(config, kept["session"], now)   # before its window goes: not ended, not rogue
         restart_fix(config, kept, hands, version)
         devstart.change(config, ticket, {**kept, "restarted": version})
         prwatch.log_action(config["state_dir"], f"{kept['pr']}: PR Watch's fix session restarted on Claude Code "
@@ -89,6 +92,7 @@ def ticket_turn(config, listed, version, hands, now):
     for story, record in tickets.started(config["state_dir"]).items():
         if not due(record, listed, version):
             continue
+        ticketsession.restarting(config, record["session"], now)
         restart_ticket(config, story, record, hands, version)
         if not tickets.settle_start(config["state_dir"], story, record, {**record, "restarted": version}):
             continue

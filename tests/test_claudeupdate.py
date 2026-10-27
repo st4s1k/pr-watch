@@ -63,6 +63,11 @@ class Restart(Base):
         self.assertEqual(self.turn(), [])                  # the row still says old until Claude Code lists the new one
         self.assertEqual(len(self.hands.launched), 1)
 
+    def test_the_tickets_record_waits_for_the_new_process_when_the_window_is_restarted(self):
+        with mock.patch("claudeupdate.ticketsession.restarting") as waiting:
+            self.turn()
+        waiting.assert_called_once_with(self.config, "s1", NOW)
+
     def test_a_busy_session_is_left(self):
         self.assertEqual(self.turn(busy=True), [])
         self.assertEqual(self.hands.launched, [])

@@ -132,6 +132,24 @@ class Protocol(Setup):
         self.assertEqual([owners.short(name, "web") for name in ("API-12-web", "API-12-web · web-2", "", "web")],
                          ["API-12", "API-12 · web-2", "your session", "web"])
 
+    def test_a_session_restarted_for_an_update_stays_the_tickets_and_is_told_once_listed_again(self):
+        """2026-10-27: a restart changes the process; while the session was not listed it was marked ended, and the
+        finding raised meanwhile went nowhere."""
+        claims.claim(self.config, "api", 199, who("API-12"), T0 + MIN)
+        ticketsession.restarting(self.config, "id-API-12", T0 + 2 * MIN)
+        gone = [one for one in self.found if one["name"] != "API-12"]
+        chosen = ticketsession.chosen(self.config, "api", 199, self.review, gone, self.look, T0 + 3 * MIN)
+        self.assertEqual((chosen["sessions"], chosen["ended"]), ([], None), "nobody is told meanwhile, none is ended")
+        self.assertNotIn("ended", ticketsession.read(self.config)["api#199"])
+        back = [session("API-12", pid=77, since="2026-10-08T14:40:00Z")] + gone
+        chosen = ticketsession.chosen(self.config, "api", 199, self.review, back, self.look, T0 + 4 * MIN)
+        self.assertEqual(chosen["sessions"][0]["session"], "id-API-12", "the finding goes to it after the restart")
+        kept = ticketsession.read(self.config)["api#199"]
+        self.assertEqual((kept["pid"], "restarting" in kept), (77, False), "the record is on the new process")
+        ticketsession.restarting(self.config, "id-API-12", T0 + 5 * MIN)
+        chosen = ticketsession.chosen(self.config, "api", 199, self.review, gone, self.look, T0 + 20 * MIN)
+        self.assertTrue(chosen["ended"], "a restart that never came back ends it after a while")
+
     # ---------- claim ----------
 
     def test_a_claim_ties_the_pr_by_session_id_and_wins_over_pr_watchs_pick(self):

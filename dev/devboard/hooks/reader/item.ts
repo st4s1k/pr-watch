@@ -47,7 +47,7 @@ const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 
 const isAt = matches(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
 const isTrue = (v: unknown): v is true => v === true
 const isSha = matches(/^[0-9a-f]{7,40}$/)
-const isVersion = matches(/^v\d+\.\d+\.\d+$/)
+export const isVersion = matches(/^v\d+\.\d+\.\d+$/)
 
 type Why = { at: string; why: string }
 const isWhy = (v: unknown): v is Why => isRec(v) && only(v, ['at', 'why']) && isAt(v.at) && isLine(v.why)

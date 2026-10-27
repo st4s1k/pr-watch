@@ -10,7 +10,7 @@
 //   ensure                          the worktree there; made from origin's `queue`, else a new empty branch
 //   sync                            files written by hand committed ("queue: added by hand: <names>"), the branch
 //                                   pulled and pushed
-//   done <lane> <name> <sha>        the item's file to done/<lane>/ with its line (tools: "Done: <sha>")
+//   done <lane> <name> <sha>        the item's file (or pair) to done/<lane>/ with its line (tools: "Done: <sha>")
 //   drop <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · cut: <why>"; one that shipped, is done,
 //                                   passes on main, merged or replaced leaves outright, one queue.log line
 //   remove <lane> <name> <word>     <word> starts the commit's line; parked: the file deleted;
@@ -19,11 +19,12 @@
 //   park <lane> <name> <why>        the file to parked/<lane>/ with "Parked: <time> · <why>" (the board lists it)
 //   unpark <lane> <name>            a parked file back into <lane>/ without that line
 //
-// <name> is the file's name, with .item or not, or the item's title (its start). Every change is one commit on `queue`
+// A pair (<id>.json + items/<id>.md, item.mjs) moves as a file does: its JSON changes folder and field, its .md stays.
+// <name> is the file's name, with .item or .json or not, or the item's title (its start). Every change is one commit on `queue`
 // pushed at once: 3 tries, each failure a line in queue.log.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync,
-  unlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync,
+  unlinkSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
@@ -31,7 +32,8 @@ import { cutWhy, exactNames, isReplaced, noDots, parkedText, titleOf, unparkedTe
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { filesIn } from './item.mjs'
+import { fromText, isRefused, isVersion } from '../../devboard/hooks/reader/item.ts'
+import { deletePair, filesIn, moveItem, onceTo, readItem, relOf, sayTo, writeAtomic, writePair } from './item.mjs'
 import { folders } from './world.mjs'
 
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
@@ -81,7 +83,7 @@ export function git(args, folder = null) {
 }
 
 // One line in queue.log, as the runners write theirs
-export const say = (line) => appendFileSync(f.log, `${ymdhm(new Date())} queue folder: ${line}\n`)
+export const say = sayTo(f.log)
 
 export const slug = (title) => slugOf(title) || 'item'
 
@@ -134,12 +136,7 @@ export function ensure() {
 
 export const folder = (lane) => join(ROOT, lane)
 
-const told = new Set()                              // the faults said already: one queue.log line each per process
-const tellOnce = (line) => {
-  if (told.has(line)) return
-  told.add(line)
-  say(line)
-}
+const tellOnce = onceTo(f.log)                      // the faults said already: one queue.log line each per process
 
 // [{ name, text, file }] of the items of folder <where>, by name: the .item files and, under the queue folder, the
 // pairs (<id>.json + items/<id>.md) as their old text (item.mjs); name has no extension, file is the real one
@@ -147,10 +144,18 @@ export const itemsIn = (where) => filesIn(ROOT, where, tellOnce)
 
 export const items = (lane) => itemsIn(folder(lane))
 
+// The path under ROOT of the pair <name> of <lane> in <state>, when its JSON is there; else null
+function pairAt(state, lane, name) {
+  const rel = relOf(state, lane, name)
+  return existsSync(join(ROOT, rel)) ? rel : null
+}
+
+const titlesOf = (lane) => new Map(items(lane).map((i) => [noDots(titleOf(i.text)), i.name]))   // a title's id, for "Pinned: after"
+
 // The name of the lane's item whose file name is <start> (with .item or not), else whose whole title is it (its full
 // stop or not), else whose title starts so; null
 export function find(lane, start) {
-  start = start.replace(/\.item$/, '')
+  start = start.replace(/\.(item|json)$/, '')
   const found = items(lane)
   const want = noDots(start)
   for (const same of [(n) => n === start, (n, t) => noDots(titleOf(t)) === want,
@@ -166,10 +171,7 @@ export const exact = (lane, title) => exactNames(items(lane), title)
 
 // <text> in <path> in one step: a reader (the runner's pass) never sees half of it
 export function writeWhole(path, text) {
-  mkdirSync(dirname(path), { recursive: true })
-  const tmp = join(dirname(path), '.' + basename(path) + '.tmp')
-  writeFileSync(tmp, text.trim() + '\n')
-  renameSync(tmp, path)
+  writeAtomic(path, text.trim() + '\n')
 }
 
 export const pathOf = (lane, name) => join(folder(lane), name + '.item')
@@ -182,13 +184,21 @@ export function add(lane, name, text) {
   return stem
 }
 
-// The file deleted (git rm when it is tracked)
+// The file (a pair: the JSON and its .md) deleted (git rm when it is tracked)
 export function remove(lane, name) {
+  const pair = pairAt('queued', lane, name)
+  if (pair) return deletePair(ROOT, pair)
   if (git(['rm', '-q', '-f', '--', join(lane, name + '.item')]).status) unlinkSync(pathOf(lane, name))
 }
 
-// The file moved to done/<lane>/ with <line> at its end
-export function done(lane, name, line) {
+// The file moved to done/<lane>/ with its line at its end (<mark>: a sha, or a release's version). A pair: its JSON with
+// done {sha} or {version}; Refused when that is no sha. Else undefined
+export function done(lane, name, mark) {
+  const pair = pairAt('queued', lane, name)
+  if (pair) {
+    return moveItem(ROOT, pair, 'done', (i) => ({ ...i, done: isVersion(mark) ? { version: mark } : { sha: mark } }))
+  }
+  const line = `${DONE_WORD[lane] ?? 'Shipped'}: ${mark}`
   const where = join(ROOT, 'done', lane)
   mkdirSync(where, { recursive: true })
   const text = readFileSync(pathOf(lane, name), 'utf8')
@@ -198,7 +208,17 @@ export function done(lane, name, line) {
   writeWhole(join(where, stem + '.item'), text.trimEnd() + '\n' + line)
 }
 
-export const replace = (lane, name, text) => writeWhole(pathOf(lane, name), text)
+// The item's whole text replaced by <text>. A pair: its fields and .md made from the text again; throws the fault's line
+// when the text makes no item. What a text cannot hold stays: the group, the steps and the .md after the first
+export function replace(lane, name, text) {
+  const pair = pairAt('queued', lane, name)
+  if (!pair) return writeWhole(pathOf(lane, name), text)
+  const old = readItem(ROOT, pair)
+  const got = isRefused(old) ? old : fromText(name, lane, text, titlesOf(lane))
+  const wrote = isRefused(got) ? got : writePair(ROOT, 'queued',
+    { ...got.item, group: old.group, steps: old.steps, content: [...got.item.content, ...old.content.slice(1)] }, got.md)
+  if (isRefused(wrote)) throw new Error(wrote.refused)
+}
 
 // <text> written in parked/<lane>/ as <name>.item, or <name>-2, -3 … when taken, with "Parked: <time> · <why>" at its end;
 // the name it got
@@ -222,9 +242,11 @@ export function keepParked(lane, name, text, why, at = new Date()) {
 // (isReplaced) leaves outright, one queue.log line. Its name in Parked; null when it left
 export function cut(lane, name, text, why) {
   if (!isReplaced(why)) return keepParked(lane, name, text, cutWhy(why))
-  say(`${lane}: ${titleOf(text)} left the queue: ${why}`)
+  leftSaid(lane, titleOf(text), why)
   return null
 }
+
+const leftSaid = (lane, title, why) => say(`${lane}: ${title} left the queue: ${why}`)   // one queue.log line
 
 // An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) cut as a file's text, the
 // number or dash and the list's indent (any width) out; its lane by its tag (bugs, else app) unless named. Its name in
@@ -239,6 +261,8 @@ export function cutListed(block, why, lane = null) {
 
 // The lane's item kept in parked/<lane>/ with <why> (a name taken there gets a number), its file out of the lane
 export function park(lane, name, why, at = new Date()) {
+  const pair = pairAt('queued', lane, name)
+  if (pair) return moveItem(ROOT, pair, 'parked', (i) => ({ ...i, parked: { at: ymdhm(at), why } }))
   const text = readFileSync(pathOf(lane, name), 'utf8')
   remove(lane, name)
   writeParked(lane, name, text, why, at)
@@ -260,8 +284,13 @@ export function parkInbox(title, why, at = new Date()) {
   return null
 }
 
-// The parked file back in <lane>/ with no Parked line (its name there)
+// The parked file back in <lane>/ with no Parked line (its name there); a pair: Refused when its JSON will not be written
 export function unpark(lane, name) {
+  const pair = pairAt('parked', lane, name)
+  if (pair) {
+    const back = moveItem(ROOT, pair, 'queued', ({ parked, cut: gone, ...i }) => i)
+    return isRefused(back) ? back : name
+  }
   const from = join(ROOT, 'parked', lane, name + '.item')
   const text = unparkedText(readFileSync(from, 'utf8'))
   forget(lane, name)
@@ -270,12 +299,22 @@ export function unpark(lane, name) {
 
 // The lane's item cut with <why> (parked, or left outright: cut), then its file out of the lane
 export function drop(lane, name, why) {
+  const pair = pairAt('queued', lane, name)
+  if (pair) {
+    const item = readItem(ROOT, pair)
+    if (isRefused(item)) return item
+    if (!isReplaced(why)) return moveItem(ROOT, pair, 'parked', (i) => ({ ...i, cut: { at: ymdhm(new Date()), why: cutWhy(why).replace(/^cut: /, '') } }))
+    leftSaid(lane, item.title, why)
+    return deletePair(ROOT, pair)
+  }
   cut(lane, name, readFileSync(pathOf(lane, name), 'utf8'), why)
   remove(lane, name)
 }
 
 // A parked file deleted (git rm when it is tracked): the item went back through another door
 export function forget(lane, name) {
+  const pair = pairAt('parked', lane, name)
+  if (pair) return deletePair(ROOT, pair)
   const from = join(ROOT, 'parked', lane, name + '.item')
   if (git(['rm', '-q', '-f', '--', join('parked', lane, name + '.item')]).status) unlinkSync(from)
 }
@@ -321,7 +360,7 @@ export const sync = () => locked(() => {
   return names.length ? save(`queue: added by hand: ${names.join(', ')}`) : pullPush()
 })
 
-export const titleIn = (lane, name) => titleOf(readFileSync(pathOf(lane, name), 'utf8')) || name
+export const titleIn = (lane, name) => titleOf(items(lane).find((i) => i.name === name)?.text ?? '') || name
 
 export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<lane>/<name>.item)
   run-queue.sh queuedir ensure                        the worktree there
@@ -362,33 +401,41 @@ export function run(args) {
   const [how, lane, start, last, sha] = args
   const went = locked(() => {
     if (unparking) {
-      const parked = itemsIn(join(ROOT, 'parked', lane)).find((i) => i.name === start.replace(/\.item$/, '') ||
+      const parked = itemsIn(join(ROOT, 'parked', lane)).find((i) => i.name === start.replace(/\.(item|json)$/, '') ||
         noDots(titleOf(i.text)) === noDots(start))
       if (!parked) return `queuedir unpark: no parked ${lane} item '${start}'`
-      unpark(lane, parked.name)
+      const back = unpark(lane, parked.name)
+      if (isRefused(back)) return back.refused
       return save(`unparked: ${titleOf(parked.text) || parked.name}`)
     }
     const name = find(lane, start)
     if (!name) return `queuedir ${how}: no ${lane} item '${start}'`
     const title = titleIn(lane, name)
     if (how === 'done') {
-      done(lane, name, `${DONE_WORD[lane] ?? 'Shipped'}: ${last}`)
-      return save(`done: ${title} (${last})`)
+      const moved = done(lane, name, last)
+      return isRefused(moved) ? moved.refused : save(`done: ${title} (${last})`)
     }
     if (how === 'park') {
-      park(lane, name, last)
-      return save(`parked: ${title}`)
+      const moved = park(lane, name, last)
+      return isRefused(moved) ? moved.refused : save(`parked: ${title}`)
     }
     if (how === 'drop') {
-      drop(lane, name, last)
-      return save(`cut: ${title}`)
+      const moved = drop(lane, name, last)
+      return isRefused(moved) ? moved.refused : save(`cut: ${title}`)
     }
     if (how === 'remove') {
       if (last === 'parked') remove(lane, name)
-      else drop(lane, name, last)
+      else {
+        const moved = drop(lane, name, last)
+        if (isRefused(moved)) return moved.refused
+      }
       return save(`${last}: ${title}`)
     }
-    replace(lane, name, readFileSync(last, 'utf8'))
+    try {
+      replace(lane, name, readFileSync(last, 'utf8'))
+    } catch (e) {
+      return e.message                              // the new text makes no item: said, nothing committed
+    }
     return save(`part: ${title}${sha ? ` (${sha})` : ''}`)   // the commit lists it in Tools Done (devboard/hooks/reader/toolsdone.ts)
   })
   return typeof went === 'string' ? wrong(went) : went

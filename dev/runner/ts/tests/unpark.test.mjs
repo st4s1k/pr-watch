@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { envOf } from './queuekit.mjs'
+import { writePair } from '../item.mjs'
+import { envOf, git } from './queuekit.mjs'
 import { clone } from './queueaddkit.mjs'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
@@ -72,4 +73,23 @@ test("a cut app item's file in queue/parked/app goes back through queue-add with
   assert.deepEqual(inbox(k), ['01-parked-feature.item'])
   assert.ok(!readFileSync(join(k.tools, 'inbox', '01-parked-feature.item'), 'utf8').includes('Parked:'))
   assert.ok(!existsSync(file))
+})
+
+test('a parked pair of the app lane goes back to app/ through queuedir', (it) => {
+  const k = clone(it)
+  const origin = join(k.tmp, 'origin.git')            // the queue branch is pushed there
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
+  git(k.repo, 'remote', 'add', 'origin', origin)
+  const root = join(k.tools, 'queue')
+  const rel = writePair(root, 'parked', { id: 'parked-feature', title: 'Parked feature.', size: 'S', kind: 'behaviour', lane: 'app',
+    content: ['items/parked-feature.md'], confirmed: [], waits: [], needs: [], steps: [],
+    cut: { at: '2026-10-24 09:12', why: 'not now' } }, 'Words of it.\n')
+  const ran = spawnSync(process.execPath, ['--no-warnings', CLI, 'unpark', 'app', 'Parked feature.', join(root, rel)],
+    { encoding: 'utf8', env: envOf(k.tools, { PR_WATCH_WORK: k.work }) })
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.ok(!existsSync(join(root, rel)))
+  const back = JSON.parse(readFileSync(join(root, 'app', 'parked-feature.json'), 'utf8'))
+  assert.equal(back.cut, undefined)
+  assert.deepEqual(inbox(k), [])                    // not through the inbox
+  assert.equal(git(join(root), 'log', '-1', '--format=%s'), 'unparked: Parked feature.')
 })

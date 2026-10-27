@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { writePair } from '../item.mjs'
 import { git, item, queueClone } from './queuekit.mjs'
 
 const ok = (ran) => assert.equal(ran.status, 0, ran.stderr)
@@ -263,4 +264,126 @@ test('itemsIn reads a pair as its .item twin; a bad .json is skipped and named o
   assert.deepEqual(out, [['a', 'Same title.', 'M', 'behaviour'], ['b', 'Same title.', 'M', 'behaviour']])
   const said = k.log().split('\n').filter((l) => l.includes('tools/c.json'))
   assert.equal(said.length, 1, k.log())
+})
+
+// A pair (<id>.json + items/<id>.md) written by hand into the queue folder and committed by a sync
+function pair(k, id, title, extra = {}) {
+  const root = join(k.tools, 'queue')
+  writePair(root, 'queued', { id, title, size: 'S', kind: 'bug', lane: 'tools', content: [`items/${id}.md`],
+    confirmed: [], waits: [], needs: [], steps: [], ...extra }, `Words of ${title}\n`)
+  ok(k.run('queuedir', ['sync']))
+}
+const json = (k, ...rel) => JSON.parse(k.read(k.tools, 'queue', ...rel))
+const onBranch = (k) => git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').split('\n')
+const pairClone = (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  return k
+}
+
+test('a pair done goes to done/tools/<id>.json with done.sha, the .md untouched', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
+  assert.deepEqual(k.folder(), [])
+  assert.deepEqual(json(k, 'done', 'tools', 'one.json').done, { sha: 'abc1234' })
+  assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'Words of One thing.\n')
+  assert.equal(last(k), 'done: One thing. (abc1234)')
+  assert.deepEqual(onBranch(k), ['done/tools/one.json', 'items/one.md'])
+  pair(k, 'two', 'Two things.')
+  ok(k.run('queuedir', ['done', 'tools', 'Two things.', 'v1.2.3']))      // a release: its version
+  assert.deepEqual(json(k, 'done', 'tools', 'two.json').done, { version: 'v1.2.3' })
+})
+
+test('a done with no sha is refused with one line, nothing moved', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  const before = git(k.origin, 'rev-parse', 'queue')
+  const ran = k.run('queuedir', ['done', 'tools', 'One thing.', 'none'])
+  assert.equal(ran.status, 1)
+  assert.equal(ran.stderr.trim().split('\n').length, 1, ran.stderr)
+  assert.ok(ran.stderr.includes('"none"'), ran.stderr)
+  assert.deepEqual(k.folder(), ['one.json'])
+  assert.ok(!existsSync(join(k.tools, 'queue', 'done')))
+  assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
+})
+
+test('a pair parked has parked {at, why}; unpark puts it back without it', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'a question']))
+  assert.deepEqual(k.folder(), [])
+  const parked = json(k, 'parked', 'tools', 'one.json')
+  assert.match(parked.parked.at, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)
+  assert.equal(parked.parked.why, 'a question')
+  assert.equal(last(k), 'parked: One thing.')
+  ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
+  assert.equal(json(k, 'tools', 'one.json').parked, undefined)
+  assert.equal(json(k, 'tools', 'one.json').title, 'One thing.')
+  assert.deepEqual(onBranch(k), ['items/one.md', 'tools/one.json'])
+  assert.equal(last(k), 'unparked: One thing.')
+})
+
+test('a pair dropped is parked with cut; a merged one leaves outright, its .md too, one queue.log line', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish']))
+  assert.equal(json(k, 'parked', 'tools', 'one.json').cut.why, 'board polish')
+  assert.equal(json(k, 'parked', 'tools', 'one.json').parked, undefined)
+  assert.equal(last(k), 'cut: One thing.')
+  pair(k, 'two', 'Two things.')
+  ok(k.run('queuedir', ['drop', 'tools', 'Two things.', 'folded into "X"']))
+  assert.deepEqual(onBranch(k), ['items/one.md', 'parked/tools/one.json'])
+  const said = k.log().split('\n').filter((l) => l.includes('Two things.'))
+  assert.equal(said.length, 1)
+  assert.ok(said[0].endsWith('queue folder: tools: Two things. left the queue: folded into "X"'), said[0])
+})
+
+test('remove deletes a pair\'s JSON and .md', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  pair(k, 'two', 'Two things.')
+  ok(k.run('queuedir', ['remove', 'tools', 'Two things.', 'parked']))
+  assert.equal(last(k), 'parked: Two things.')
+  assert.deepEqual(onBranch(k), ['items/one.md', 'tools/one.json'])
+  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'why']))
+  const gone = k.node("q.forget('tools', 'one'); console.log(q.save('forgot'))")
+  assert.equal(gone, 'true')
+  assert.deepEqual(onBranch(k), [''])
+})
+
+test('replace on a pair rewrites its .md and fields from the new text', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  const fresh = k.write('new.item', '**One thing, new title.** *(M · behaviour)* New words.\nMore.\n')
+  ok(k.run('queuedir', ['replace', 'tools', 'one', fresh, 'abc1234']))
+  assert.equal(last(k), 'part: One thing. (abc1234)')
+  const got = json(k, 'tools', 'one.json')
+  assert.deepEqual([got.title, got.size, got.kind, got.content], ['One thing, new title.', 'M', 'behaviour', ['items/one.md']])
+  assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'New words.\nMore.\n')
+  const bad = k.write('bad.item', 'no title here\n')
+  const ran = k.run('queuedir', ['replace', 'tools', 'one', bad])
+  assert.equal(ran.status, 1)
+  assert.equal(last(k), 'part: One thing. (abc1234)')
+})
+
+test('replace on a pair keeps its group, steps and later .md; a move onto a record there is refused; a park with a broken why too', (t) => {
+  const k = pairClone(t)
+  const steps = [{ id: 's1', title: 'One', content: ['items/one-s1.md'], done: 'abc1234' }]
+  pair(k, 'one', 'One thing.', { group: 'g', steps, content: ['items/one.md', 'items/one-s1.md'] })
+  const fresh = k.write('new.item', '**One thing.** *(M · behaviour)* New words.\n')
+  ok(k.run('queuedir', ['replace', 'tools', 'one', fresh]))
+  const got = json(k, 'tools', 'one.json')
+  assert.deepEqual([got.group, got.steps, got.content], ['g', steps, ['items/one.md', 'items/one-s1.md']])
+  const before = git(k.origin, 'rev-parse', 'queue')
+  const line = k.run('queuedir', ['park', 'tools', 'One thing.', 'two\nlines'])
+  assert.equal(line.status, 1)
+  assert.deepEqual(k.folder(), ['one.json'])
+  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
+  pair(k, 'one', 'One again.')                       // the same id queued again while its record is in done/
+  const again = k.run('queuedir', ['done', 'tools', 'One again.', 'def5678'])
+  assert.equal(again.status, 1)
+  assert.ok(again.stderr.includes('already there'), again.stderr)
+  assert.equal(json(k, 'done', 'tools', 'one.json').done.sha, 'abc1234')
+  assert.notEqual(git(k.origin, 'rev-parse', 'queue'), before)
 })

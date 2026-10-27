@@ -1,8 +1,10 @@
 // The queue's item files, read and written for real (devboard/hooks/reader/item.ts says what an item is): the JSON of an
 // item in its state's folder under dev/queue (<lane>/<id>.json, parked|later|done/<lane>/<id>.json), its prose in
-// items/<id>.md. The runners read both forms, the old .item too (filesIn); nothing writes a pair yet.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+// items/<id>.md. The runners read both forms, the old .item too (filesIn); the moves take a pair; new items are still
+// .item (part 2b2).
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, relative } from 'node:path'
+import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { checkItem, isRefused, LANES, orphans, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 
 const FOLDERS = ['', 'parked/', 'later/', 'done/']      // the state's folder before the lane: queued has none
@@ -55,13 +57,80 @@ export function filesIn(root, where, refuse = () => {}) {
   return found.sort((a, b) => (a.file < b.file ? -1 : 1))   // by the real name, as before
 }
 
-// The item written to the folder of <state> (queued, parked, later or done); returns its path under <root>
-export function writeItem(root, state, item) {
+// <data> in <path> in one step: a reader never sees half of it
+export function writeAtomic(path, data) {
+  mkdirSync(dirname(path), { recursive: true })
+  const tmp = join(dirname(path), '.' + basename(path) + '.tmp')
+  writeFileSync(tmp, data)
+  renameSync(tmp, path)
+}
+
+// The path under <root> of the item <id> of <lane> in <state> (queued, parked, later or done)
+export function relOf(state, lane, id) {
   if (!['queued', 'parked', 'later', 'done'].includes(state)) throw new Error(`no such state: ${state}`)
-  const rel = `${state === 'queued' ? '' : state + '/'}${item.lane}/${item.id}.json`
-  mkdirSync(dirname(join(root, rel)), { recursive: true })
-  writeFileSync(join(root, rel), toJson(item))
+  return `${state === 'queued' ? '' : state + '/'}${lane}/${id}.json`
+}
+
+// The fault of <item> as it would be written to <state> (one line), or null
+function faultOf(state, item) {
+  const got = checkItem(JSON.parse(toJson(item)), relOf(state, item.lane, item.id))
+  return isRefused(got) ? got : null
+}
+
+// The item written to the folder of <state>; returns its path under <root>, or Refused (nothing written)
+export function writeItem(root, state, item) {
+  const rel = relOf(state, item.lane, item.id)
+  const bad = faultOf(state, item)
+  if (bad) return bad
+  writeAtomic(join(root, rel), toJson(item))
   return rel
+}
+
+// The item and its prose <md> (the first of its content) written; the path of the JSON or Refused (nothing written)
+export function writePair(root, state, item, md) {
+  const bad = faultOf(state, item)
+  if (bad) return bad
+  writeAtomic(join(root, item.content[0]), md)
+  return writeItem(root, state, item)
+}
+
+// The item at <fromRel> moved to the folder of <toState>, <change>(a copy of it) written: the new JSON first, the old one
+// out after (never lost). The .md stays. The new path or Refused (also when another item is there already: never written over)
+export function moveItem(root, fromRel, toState, change = (i) => i) {
+  const item = readItem(root, fromRel)
+  if (isRefused(item)) return item
+  const there = relOf(toState, item.lane, item.id)
+  if (there !== fromRel && existsSync(join(root, there))) return { refused: `${there}: already there` }
+  const to = writeItem(root, toState, change({ ...item }))
+  if (!isRefused(to) && to !== fromRel) unlinkSync(join(root, fromRel))
+  return to
+}
+
+// The JSON at <rel> and every .md it names (its steps' too) deleted; the function that writes them back
+export function deletePair(root, rel) {
+  const item = readItem(root, rel)
+  const named = isRefused(item) ? [] : [...item.content, ...item.steps.flatMap((s) => s.content ?? [])]
+  const had = [rel, ...named].filter((p) => existsSync(join(root, p))).map((p) => [p, readFileSync(join(root, p))])
+  for (const [p] of had) unlinkSync(join(root, p))
+  return () => had.forEach(([p, data]) => writeAtomic(join(root, p), data))
+}
+
+// A function that appends a line to <log> as the queue folder's, queue.log style
+export const sayTo = (log) => (line) => appendFileSync(log, `${ymdhm(new Date())} queue folder: ${line}\n`)
+
+const told = new Map()                              // per log: the lines said already
+
+// The same, each line once per process (any number of calls for one log share it): a fault read again every pass is
+// said once
+export function onceTo(log) {
+  const say = sayTo(log)
+  if (!told.has(log)) told.set(log, new Set())
+  const seen = told.get(log)
+  return (line) => {
+    if (seen.has(line)) return
+    seen.add(line)
+    say(line)
+  }
 }
 
 // Every item of every lane and state, the faults of those it refused, and the orphans: { items: [{ rel, item }], refused,

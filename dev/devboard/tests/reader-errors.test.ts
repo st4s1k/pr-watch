@@ -197,6 +197,16 @@ test('a queued bug gone from the item files with no commit is dropped', async ()
   expect(await land(t, [], {}, {}, [], 'a', false)).toEqual(['queued', false])               // the folder not in use yet: no word
 })
 
+test('a queued bug held by a pair in dev/queue/bugs is not dropped', async () => {
+  const t = 'A fix session reads its ticket whole when rtk shortens command output.'
+  const json = JSON.stringify({ id: 'p', title: t, size: 'S', kind: 'bug', lane: 'bugs', content: ['items/p.md'] })
+  const held = { [TOOLS + '/queue/bugs/p.json']: json, [TOOLS + '/queue/items/p.md']: 'Words of it.\n' }
+  expect(await land(t, [], {}, held, [])).toEqual(['queued', false])
+  expect(await land(t, [], {}, { [TOOLS + '/queue/parked/bugs/p.json']: json, [TOOLS + '/queue/items/p.md']: 'x\n' }, []))
+    .toEqual(['queued', false])                                                    // a parked one too
+  expect(await land(t, [], {}, { [TOOLS + '/queue/bugs/p.json']: json }, [])).toEqual(['queued', false])   // its .md missing: still its title
+})
+
 test('a tools-lane bug stays queued while its item is in queue/tools or queue/parked/tools', async () => {
   const t = 'A runner stop is an Errors row.'
   const item = BUG(t)

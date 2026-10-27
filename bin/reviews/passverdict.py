@@ -23,9 +23,10 @@ def verdict_hint(ready):
 
 def left_open(threads, started, note=None):
     """How many of the review's comments the verdict counts as left open: the open threads, the replies since
-    `started` (the pass's start) in threads the author resolved, and the triage note's (the file at `note`) asks as one."""
+    `started` (the pass's start) in threads the author resolved, and the triage note's (the file at `note`) asks as one only when nothing else is counted: the
+    note normally restates the open threads, so it would count a finding twice."""
     opened = reviewthreads.thread_marks(threads)["open"] + reviewthreads.replies_since(threads, started)
-    if note:
+    if note and not opened:
         with open(note) as source:
             opened += triagenote.has_open_items(source.read())
     return opened

@@ -64,3 +64,21 @@ class Verdict(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LeftOpen(unittest.TestCase):
+    """Error 481659492fb1: a note restating the one open thread made the verdict say "2 comments"."""
+    NOTE = "**Triage — head `36351e1`.**\nOne thing to fix before merge: the build breaks.\n"
+
+    def left_open(self, threads):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".md") as note:
+            note.write(self.NOTE)
+            note.flush()
+            return passverdict.left_open(threads, "2026-10-26T16:00:00Z", note.name)
+
+    def test_a_note_restating_an_open_thread_is_not_counted_again(self):
+        self.assertEqual(self.left_open([{"id": "a", "resolved": False}]), 1)
+
+    def test_a_note_with_asks_and_no_threads_counts_as_one(self):
+        self.assertEqual(self.left_open([]), 1)

@@ -8,7 +8,7 @@ fn main() -> ExitCode {
     match args.split_first() {
         Some((command, rest)) if command == "libfile" => libfile::run(rest),
         _ => {
-            eprintln!("usage: prw libfile <path> [<entry>]");
+            eprintln!("{}", libfile::USAGE);
             ExitCode::from(2)
         }
     }

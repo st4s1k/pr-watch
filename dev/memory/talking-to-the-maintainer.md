@@ -69,6 +69,8 @@ Before relaying what a mockup agent says about its picture ("A sits next to the 
 
 **How to apply:** Read the PNG, describe each option by where it really is, then give the pick. Same for any agent's cause or count: see it in the file or log first.
 
+My own claims too: a place in a queue, a state, "it's running". 2026-10-27 I said the JSON queue item was "first in tools" from its `Pinned: first` line; the board showed it 11th ("first in tools huh?"): the pin reader had taken an earlier "Pinned:" mention. Read what the board or the order code says, not the item's text, before stating a place.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from

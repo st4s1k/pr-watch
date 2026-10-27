@@ -1,5 +1,5 @@
 // A queue item's spec, for the board's link to it: the specs/<name>.md its own text names after "Spec:", in the tools'
-// folder (PR Watch's items keep their specs there too: its WORK.md's intro), when the file is there. The maintainer
+// folder (PR Watch's items keep their specs there too), when the file is there. The maintainer
 // ⌘Clicks the item's title to open it.
 import type { Io } from './io.ts'
 import { itemText } from './parts.ts'

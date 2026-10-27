@@ -1,6 +1,6 @@
-// The reader's tests runner (tmux pr-watch-testfix, LANE=testfix; its queue is dev/tests-work.md): its lines ("[testfix] ")
+// The reader's tests runner (tmux pr-watch-testfix, LANE=testfix; its queue is dev/queue/tests/): its lines ("[testfix] ")
 // read apart from the feature runner's and the bug runner's, its state from made-up log lines and process tables (the bug
-// runner's code, its own files), its queue read from its own file, the item's size and kind found there. Nothing real is read.
+// runner's code, its own files), its queue read from its own folder, the item's size and kind found there. Nothing real is read.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { laneRunner, releasing, TESTS_FILES } from '../hooks/reader/building.ts'
@@ -28,8 +28,11 @@ const LOG = [
 ]
 const split = (log: string[]) => ({ ...lanes(log, parse(log).job), tests: tagged(log, TESTFIX) })
 
-const TESTS_WORK = '# Tests\n\n## Queue (in order)\n\n1. **test_x.A.test_b fails on v1.2.3.** *(M · bug)* Found by the tests job.\n'
-  + '2. **test_y.B.test_c fails on v1.2.3.** *(S · bug)* Found by the tests job.\n\n'
+const Q = TOOLS + '/queue/tests/'
+const TESTS_FILES_ = {                              // its queue folder: two items
+  [Q + '01-test_x.item']: '**test_x.A.test_b fails on v1.2.3.** *(M · bug)* Found by the tests job.\n',
+  [Q + '03-test_y.item']: '**test_y.B.test_c fails on v1.2.3.** *(S · bug)* Found by the tests job.\n',
+}
 
 test("the tests runner's lines are its own, the tag taken off; the other runners' lines do not hold them", () => {
   const { items, bugs, tests } = split(LOG)
@@ -65,17 +68,14 @@ test("a release the tests runner cuts is its own; the feature runner's leaves it
   expect(releasing(cut, new Set(['9001']), false, mine)?.version).toBe('v1.2.5')            // not under the bug runner's or the tests runner's
 })
 
-test("its queue is dev/tests-work.md's: the item it builds first marked, the inbox's items in place, the Bugs untouched", async () => {
-  const files: Record<string, string> = { [TOOLS + '/inbox/tests/02-test_z.item']: '**test_z.C.test_d fails on v1.2.4.** *(S · bug)* New.\n' }
-  const runs = (argv: string[]) => (argv.at(-1) === 'origin/main:dev/tests-work.md' || argv.at(-1) === 'HEAD:dev/tests-work.md' ? TESTS_WORK : undefined)
-  const io = fakeIo({ files, runs })
+test("its queue is dev/queue/tests/: the item it builds first marked, the Bugs untouched", async () => {
+  const io = fakeIo({ files: { ...TESTS_FILES_, [Q + '02-test_z.item']: '**test_z.C.test_d fails on v1.2.4.** *(S · bug)* New.\n' } })
   const q = await queue(io, filesOf(io), null, null, 'test_x.A.test_b fails on v1.2.3.')
   expect(q.testfix.map((i) => [i.title, i.building])).toEqual([['test_x.A.test_b fails on v1.2.3', true], ['test_z.C.test_d fails on v1.2.4', false],
-    ['test_y.B.test_c fails on v1.2.3', false]].map(([t, b]) => [t, b]))
+    ['test_y.B.test_c fails on v1.2.3', false]])
   expect(q.bugs).toEqual([])
 })
 
-test("an item's size and kind are found in the tests runner's file", async () => {
-  const runs = (argv: string[]) => (argv.at(-1) === 'origin/main:dev/tests-work.md' ? TESTS_WORK : undefined)
-  expect(await sizeKind(fakeIo({ runs }), 'test_x.A.test_b fails on v1.2.3.', '', 'pr-watch-testfix')).toEqual(['M', 'bug'])
+test("an item's size and kind are found in the tests runner's folder", async () => {
+  expect(await sizeKind(fakeIo({ files: TESTS_FILES_ }), 'test_x.A.test_b fails on v1.2.3.', 'pr-watch-testfix')).toEqual(['M', 'bug'])
 })

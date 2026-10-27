@@ -39,7 +39,7 @@ const lines = (said: Said[], short: string, iw: number) => said.flatMap((s) => [
 export function laneStatus(s: LaneState, stages: Stage[], card = 'lane'): Seg[] {
   const f = s.flight
   const idle = s.idle?.[0]?.segs.filter(isText).map((x) => x.t).join('') ?? ''
-  if (!f) return s.word && s.word !== 'work.md' ? [{ t: s.word, c: s.tone ?? 'inactive' }] : idle ? [{ t: idle, d: true }] : []
+  if (!f) return s.word && s.word !== 'dev/queue/tools' ? [{ t: s.word, c: s.tone ?? 'inactive' }] : idle ? [{ t: idle, d: true }] : []
   const x = s.halted ? undefined : stages.find((st) => st.stuck) ?? stages.find((st) => st.state === 'running') ?? stages.find((st) => st.state === 'failed')
   const mark: Seg | null = !x ? null : x.stuck ? { t: '◷', c: 'warning' } : x.state === 'running' ? spinner(card + '-status-spin')
     : { t: '✕', c: 'error' }

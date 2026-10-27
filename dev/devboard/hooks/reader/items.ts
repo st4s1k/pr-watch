@@ -1,6 +1,7 @@
-// A WORK.md list's items as runner/ts/queuefile.ts reads them, so the board lists what the runners build (2026-10-13:
-// three tools items whose title ran onto a second line were missing from the board, while the runner read all five).
-// An item begins at a line "N. **" (a waiting list's "- **" too) and goes on to the next one. Its lines are read as
+// An item file's title, size and kind (inboxItem) as runner/ts/queuefile.ts reads them, so the board lists what the
+// runners build (2026-10-13: three tools items whose title ran onto a second line were missing from the board, while
+// the runner read all five). The runner's list readers still read a WORK.md list (blocks, tagOf): an item begins at a
+// line "N. **" (a waiting list's "- **" too) and goes on to the next one. Its lines are read as
 // one: its bold title may run onto the next lines, and its *(size · kind)* tag may sit after any space.
 import { splitLines } from './io.ts'
 import { BOLD, plain } from './text.ts'
@@ -36,9 +37,6 @@ export function itemOf(text: string): Item | null {
   const tag = TAG.exec(text)
   return { title: plain(m[1]!), size: tag?.[1] ?? '', kind: tag?.[2] ?? '' }
 }
-
-// The numbered items of a list's body, the ones the runner can read
-export const listed = (body: string): Item[] => blocks(body, NUMBERED).map(itemOf).filter((i) => i !== null)
 
 // The same title, however its spaces fall
 export const sameTitle = (a: string, b: string) => plain(a).trim().replace(/\s+/g, ' ') === plain(b).trim().replace(/\s+/g, ' ')

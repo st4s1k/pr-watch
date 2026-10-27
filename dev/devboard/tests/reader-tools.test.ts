@@ -1,6 +1,6 @@
-// The reader's dev tools: work.md's queue with the item being built first, the item in flight's four stages from
+// The reader's dev tools: the queue folder's items with the item being built first, the item in flight's four stages from
 // state/tools-flight.json, the tools runner's state from its own queue.log lines and its process, and the plain line.
-// Nothing real is read: made-up work.md texts, records and files.
+// Nothing real is read: made-up item files, records and files.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Tools } from '../hooks/model.ts'
@@ -8,39 +8,32 @@ import { TOOLS_LANE } from '../hooks/lanes.ts'
 import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
-import { doneOn, inList, stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
-import { fakeIo, STATE, TOOLS } from './world.ts'
+import { inboxItem } from '../hooks/reader/items.ts'
+import { stages, tools, toolsFlight, toolsQueue } from '../hooks/reader/tools.ts'
+import { fakeIo, STATE } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
-const WORK = '# Tools queue\n\n## Queue (in order)\n\n1. **The item being built.** *(M · feature)* Text.\n   More text.\n'
-  + '2. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **Done before.** *(S · bug)* abc1234.\n'
+const TEXTS = ['**The item being built.** *(M · feature)* Text.\n   More text.\n', '**A small one.** *(S · polish)* Text.\n']
+const FOUND = TEXTS.map((text) => ({ item: inboxItem(text)!, text }))      // the queue folder's two items
 const FLIGHT = STATE + '/tools-flight.json'
 const ago = (m: number) => isoMinutes(plusMinutes(NOW, -m)) + ':00'
 const next = (q: Tools['queue']) => q.next.map((i) => [i.n, i.title, i.building])
 
 test('the item being built is first and marked', () => {
-  const q = toolsQueue(inList(WORK), { item: 'The item being built.', size: 'M', kind: 'feature', stage: 'check' })
+  const q = toolsQueue(FOUND, { item: 'The item being built.', size: 'M', kind: 'feature', stage: 'check' })
   expect(next(q)).toEqual([[1, 'The item being built', true], [2, 'A small one', false]])
   expect(q.count).toBe(2)
 })
 
-test('once it waits to merge it is no queue item, wherever the file lists it', () => {
-  expect(next(toolsQueue(inList(WORK), { item: 'The item being built', stage: 'merge' }))).toEqual([[1, 'A small one', false]])
+test('once it waits to merge it is no queue item, wherever its file is', () => {
+  expect(next(toolsQueue(FOUND, { item: 'The item being built', stage: 'merge' }))).toEqual([[1, 'A small one', false]])
 })
 
-test('nothing in flight: the queue as written, done items left out', () => {
-  const q = toolsQueue(inList(WORK), null)
+test('nothing in flight: the queue as written', () => {
+  const q = toolsQueue(FOUND, null)
   expect(q.next.map((i) => i.title)).toEqual(['The item being built', 'A small one'])
   expect(q.next[1]!.size).toBe('S')
-  expect(toolsQueue(inList('# no queue here\n'), null)).toEqual({ next: [], count: 0 })
-})
-
-test("the queue is the live file's: items queued after the build's branch was cut show; ones it moved to Done do not", () => {
-  const branch = '## Queue (in order)\n\n1. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **The item being built.** *(M · feature)* abc.\n'
-  expect(doneOn(branch)).toEqual(['The item being built'])
-  const live = WORK.replace('\n\n## Done', '\n\n3. **Queued while it builds.** *(M · behaviour)* Text.\n\n## Done')
-  expect(next(toolsQueue(inList(live), { item: 'Another one.', stage: 'build' }, doneOn(branch))))
-    .toEqual([[1, 'Another one', true], [2, 'A small one', false], [3, 'Queued while it builds', false]])
+  expect(toolsQueue([], null)).toEqual({ next: [], count: 0 })
 })
 
 test('building: Build runs with its minutes, the rest wait', () => {
@@ -130,16 +123,6 @@ test('gone: off, or stopped with its reason', async () => {
   expect([s.state, s.stopped?.why, s.stopped?.item]).toEqual(['stopped', 'no worktree at y', 'An item.'])
   const gone = await runnerOf(['stopping: an old stop', 'started: x', 'start: An item.'])                // gone after a restart
   expect([gone.state, gone.stopped?.why]).toEqual(['stopped', 'it ended with no word of its own (last: start: An item.)'])
-})
-
-test('parked items, and what each asks', async () => {
-  const text = WORK.replace('## Done', '## Waiting for the maintainer\n\n- **Parked one.** *(S · bug)* Parked by the tools runner.\n\n## Done')
-  expect(waiting(text)).toEqual(['Parked one'])
-  expect(waiting(WORK)).toEqual([])
-  const io = fakeIo({ files: { [TOOLS + '/work.md']: text } })
-  const read = await tools(io, filesOf(io), [], NONE)
-  expect(read.waiting).toEqual(['Parked one'])                                                     // the file at the tools root
-  expect(read.questions).toEqual([{ title: 'Parked one.', question: 'Parked by the tools runner.', text: '*(S · bug)* Parked by the tools runner.' }])
 })
 
 test('a paused build stops its clock at the pause; Resume adds only the time since (held)', () => {

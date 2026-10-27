@@ -35,7 +35,7 @@ test('NOW: the tools runner a line under the others, its word and its dot', () =
 })
 
 test('its item says who builds it: the tools runner, or by hand', () => {
-  expect(said(must(board(WITH, 140, { tools: true }), 'tf-word'))).toBe('work.md, built by the tools runner')
+  expect(said(must(board(WITH, 140, { tools: true }), 'tf-word'))).toBe('dev/queue/tools, built by the tools runner')
   const hand = { ...TOOLS_BUILDING, flight: { ...TOOLS_BUILDING.flight!, by: 'hand' } }
   expect(said(must(board({ ...RUNNING, tools: hand }, 140, { tools: true }), 'tf-word'))).toMatch(/built by hand$/)
 })
@@ -63,7 +63,7 @@ test("a runner's row keeps one space before End: its name a link, its state push
 
 test('its sessions: named on the Sessions card, End says what follows, its In flight edge pulses', () => {
   const s = { label: 'build', pid: '4321', minutes: 3, lane: 'tools' }
-  expect(endQuestion(s)).toBe("End the tools runner's build session (pid 4321, 3 min in)? The tools runner parks the item under work.md's Waiting for the maintainer; its branch stays.")
+  expect(endQuestion(s)).toBe("End the tools runner's build session (pid 4321, 3 min in)? The tools runner parks the item in dev/queue/parked/tools/; its branch stays.")
   const d = { ...RUNNING, sessions: { runner: [s], other: [] }, tools: TOOLS_HELD }
   const b = board(d, 140, { sessions: true })
   expect(findAll(b, 'Button').find((n) => n.props?.key === 'open-4321')?.props?.label).toBe('tools build · pid 4321')   // its name opens it

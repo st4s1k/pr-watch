@@ -18,16 +18,17 @@ const PUSHED = '2026-10-07 11:42   pushed abc1234 to main'
 const RELEASED = '2026-10-07 11:47   released v1.80.0'
 
 // git as the reader asks it: the subject, the tags (newest first, or containing a commit), the changelog
-function git(opts: { contains?: string; added?: boolean } = {}) {
+function git(opts: { contains?: string; added?: boolean; subject?: string; files?: string } = {}) {
   return (argv: string[]) => {
-    if (argv.includes('--format=%s')) return 'The item. With its story.'
+    if (argv.includes('--name-only')) return opts.files ?? 'bin/app.py\nWORK.md\n'
+    if (argv.includes('--format=%s')) return opts.subject ?? 'The item. With its story.'
     if (argv.includes('--contains')) return opts.contains ?? ''
     if (argv.includes('--sort=-v:refname')) return 'v1.79.2\nv1.79.1\n'
     if (argv.some((a) => a.endsWith(':CHANGELOG.md'))) return '## Unreleased\n\n' + (opts.added ? '**Added**\n- x\n' : '**Fixed**\n- y\n') + '\n## v1.79.2\n'
     return ''
   }
 }
-const io = (opts: { contains?: string; added?: boolean } = {}) => fakeIo({ now: NOW, runs: git(opts) })
+const io = (opts: { contains?: string; added?: boolean; subject?: string; files?: string } = {}) => fakeIo({ now: NOW, runs: git(opts) })
 const input = (more: Partial<FlightInput>): FlightInput =>
   ({ testing: null, building: null, ship: null, rerunning: null, releasing: null, waiting: null, runner: { running: true }, ...more })
 
@@ -64,6 +65,23 @@ test("a release the other runner's tag took, nothing to release, and a parked it
   const parked = await shipping(io(), [...BUILT, CHECKED, '2026-10-07 11:44   parked "The item": still failing'], '', null)
   expect(parked?.parked).toBe(true)
   expect(await shipping(io(), BUILT, '', null)).toBeNull()                   // nothing handed to its check yet
+})
+
+test('a commit that changed only WORK.md: nothing to release, the Release stage done, no release time', async () => {
+  const NOTHING = '2026-10-07 11:43   nothing to release: no Unreleased section'
+  const log = [...BUILT, CHECKED, PUSHED, NOTHING]
+  const subject = 'Usage tab: already shipped in v1.217.0, its queue entry dropped'
+  const said = await shipping(io({ subject, files: 'WORK.md\n' }), log, '', null)
+  expect(said).toMatchObject({ release: 'done', nothing: true, shipped_in: 'v1.217.0' })
+  const card = await flight(io({ subject, files: 'WORK.md\n' }), log, input({ ship: said }))
+  expect(card?.release_eta).toBe('')
+  expect(card?.stages[3]).toMatchObject({ state: 'done', detail: 'nothing to release · already shipped in v1.217.0' })
+  const bare = await shipping(io({ files: 'WORK.md\n' }), log, '', null)
+  const card2 = await flight(io({ files: 'WORK.md\n' }), log, input({ ship: bare }))
+  expect(card2?.stages[3]).toMatchObject({ state: 'done', detail: 'nothing to release' })
+  const app = await shipping(io(), log, '', null)                    // app files changed: ships with the next release
+  const card3 = await flight(io(), log, input({ ship: app }))
+  expect(card3?.stages[3]).toMatchObject({ state: 'waits', detail: 'with the next release' })
 })
 
 test('a release being cut runs; the next release is minor with an Added, else patch', async () => {

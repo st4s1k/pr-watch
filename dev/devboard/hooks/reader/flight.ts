@@ -97,7 +97,8 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   } else {
     const words: Record<string, string> = { waits: version ? 'next ' + kind + ', ' + version : RELEASE.waits, running: 'being cut',
       done: RELEASE.done, failed: 'see the release log' }
-    stages.push({ name: 'Release', state: r, value: s?.version || '–', unit: '', detail: s?.later ? 'with the next release' : words[r]!, weight: release })
+    const nothing = s?.nothing ? 'nothing to release' + (s.shipped_in ? ' · already shipped in ' + s.shipped_in : '') : ''
+    stages.push({ name: 'Release', state: r, value: s?.version || '–', unit: '', detail: nothing || (s?.later ? 'with the next release' : words[r]!), weight: release })
   }
   let eta = ''
   if (r === 'running' && rel) eta = hm(plusMinutes(now, Math.max(0, release - rel.minutes)))
@@ -133,7 +134,7 @@ const sameCommit = (a?: string | null, b?: string | null) => !!a && !!b && (a.st
 export async function flight(io: Io, log: string[], d: FlightInput): Promise<Flight | null> {
   const { testing: t, building: b, ship: s, rerunning: rerun } = d
   const { push, release } = medians(log)
-  const isShipping = !!((t || s) && (t || rerun || (s && !s.parked && !(s.check === 'done' && s.push === 'done' && s.release === 'done'))))
+  const isShipping = !!((t || s) && (t || rerun || (s && !s.parked && !(s.check === 'done' && s.push === 'done' && s.release === 'done' && !s.nothing))))
   if (!isShipping && !b) return null
   const subject = isShipping ? await shipped(io, log, d, push, release) : building(b!, io.now, push, release)
   const steps = stepsBy(ownSessions(d).map((r) => ({ label: r.label, steps: r.steps || [] })), io.now)   // signs of life

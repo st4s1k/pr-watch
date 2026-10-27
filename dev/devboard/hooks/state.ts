@@ -73,7 +73,6 @@ export const view = {
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then
   picks: { ...FIRST_PICKS } as Picks,
   previews: {} as Previews,           // each queue's pause here under the pointer (queuehit.tsx), as a row of its own
-  asks: {} as Previews,               // each queue's item Build now asks about, once (queuehit.tsx, nowio.ts)
   hovers: {} as Previews,             // each queue's item whose title is under the pointer: drawn whole (queuehit.tsx)
   line: undefined as { card: string; line: string } | undefined,   // a card's cut line under the pointer: drawn whole (rowhit.tsx)
   chart: 'week' as Chart,             // the Usage card's: the week or the day

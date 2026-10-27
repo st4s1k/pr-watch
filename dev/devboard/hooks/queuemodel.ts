@@ -3,7 +3,7 @@
 
 export type QueueItem = {
   n: number; title: string; size: string; kind: string; building: boolean
-  next?: 'you'                                        // asked for with Build now: it builds next, once (reader/buildnow.ts)
+  vip?: true                                          // marked VIP: it builds first, past the automatic waits (reader/vip.ts)
   parts?: { total: number; shipped: number }          // an item built in parts: how many, how many shipped (reader/parts.ts)
   spec?: string                                       // the spec its text names, its full path (reader/spec.ts)
   cost?: number                                       // what it is expected to cost, M units (reader/expected.ts)

@@ -16,8 +16,10 @@
 // With the pointer on an item's title (the maintainer, 2026-10-19: "I want to see the full text on hover for an item in
 // the queue, I see only ... at the end of the line"), its row unfolds to the whole title, wrapped under it, the rows
 // below a line or more down; away, it folds back to one line cut with ….
-// That row ends with [ Park ] where its size · kind stood (the maintainer, 2026-10-24: "park on hover from queue"); a click on
-// it parks the item (queuehit.tsx, parkio.ts). The item being built opens too, with no pause here and no [ Park ]: it has started
+// That row ends with [ Park ] [ VIP ] where its size · kind stood (the maintainer, 2026-10-24: "park on hover from queue"); a
+// click on [ Park ] parks the item (queuehit.tsx, parkio.ts), on [ VIP ] marks it (vipio.ts). A VIP item (reader/vip.ts) starts with a
+// violet bold [VIP] and its button reads [ un-VIP ] (the maintainer, 2026-10-27). The item being built opens too, with no
+// pause here and no buttons: it has started
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
@@ -31,11 +33,11 @@ import { LAYER } from '../ui/layers.tsx'
 import { Line } from '../ui/Line.tsx'
 import type { QueueRow } from '../queuehit.tsx'
 import { List, type ListProps, type PickProps } from '../ui/List.tsx'
-import { NO, NOW, PARK, YES } from '../parkwords.ts'
+import { PARK, UNVIP, VIP } from '../parkwords.ts'
 import { chip, kindSeg, spinner } from '../ui/segs.ts'
 
 type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; items: QueueItem[]; empty: string; lines?: Cut[]
-  paused?: string; preview?: string; hover?: string; asking?: string }
+  paused?: string; preview?: string; hover?: string }
 
 // Whose list: what its pause line says stops
 const RUNNER: Record<QueueKey, string> = { queue: 'the runner', bugs: 'the bug runner', testfix: 'the tests runner',
@@ -63,12 +65,14 @@ export function queueStatus(items: QueueItem[]): TextSeg[] {
 
 const BUILDING = 'building'
 
-// "S · bug"; "" for an item with no tag (the runner builds it all the same); "next · by you" for one asked for with Build now
-const NEXT = 'next · by you'
-const tagWords = (i: QueueItem) => (i.next ? NEXT : i.size && i.kind ? i.size + ' · ' + i.kind : '')
+// "S · bug"; "" for an item with no tag (the runner builds it all the same)
+const tagWords = (i: QueueItem) => (i.size && i.kind ? i.size + ' · ' + i.kind : '')
 
-// What the row under the pointer ends with in place of its tag: [ Park ] [ Build now ]; an item that is next by you already, [ Park ]
-const hotWords = (i: QueueItem) => (i.next ? PARK : PARK + ' ' + NOW)
+// What the row under the pointer ends with in place of its tag: [ Park ] [ VIP ]; a VIP item's, [ Park ] [ un-VIP ]
+const hotWords = (i: QueueItem) => PARK + ' ' + (i.vip ? UNVIP : VIP)
+
+// The tag a VIP item's title starts with, in the one violet of both themes
+const VIP_TAG = '[VIP] '
 
 // "5 parts · 1 shipped", "5 parts" before the first ships; "" for an item not built in parts
 export const partsNote = (i: QueueItem) =>
@@ -79,33 +83,16 @@ const FADE: Record<Cut['faint'], Partial<TextSeg>> = { window: { d: true }, week
 
 // The columns an item's title has: the card's, less its number, its tag and its parts note
 const titleRoom = (i: QueueItem, iw: number, kindW: number) =>
-  Math.max(1, iw - kindW - 2 - 4 - (partsNote(i) ? textWidth(partsNote(i)) + 2 : 0))
+  Math.max(1, iw - kindW - 2 - 4 - (i.vip ? VIP_TAG.length : 0) - (partsNote(i) ? textWidth(partsNote(i)) + 2 : 0))
 
 // Its title's lines: one, cut with …; the one under the pointer (<hover>) whole, wrapped to its room
 const titleLines = (i: QueueItem, iw: number, kindW: number, hover?: string) =>
   i.title === hover ? wrap(i.title, titleRoom(i, iw, Math.max(kindW, textWidth(hotWords(i))))) : [cut(i.title, titleRoom(i, iw, kindW))]
 
-// The question that replaces the row once [ Build now ] is pressed (the maintainer, 2026-10-27, pick A), with the item's
-// estimate when the board has one; cut short where the whole line would not fit. Where [ Yes ] and [ No ] stand (their
-// columns) goes to the hit layer, which takes the press
-export function askLine(i: QueueItem, iw: number) {
-  const pct = i.window_pct != null ? i.window_pct.toFixed(1) + ' %' : ''
-  const long = 'Build this now, past the gate and Pause?' + (pct ? ' About ' + pct : '')
-  const text = 4 + textWidth(long + ' · ' + YES + ' ' + NO) <= iw ? long : 'Build now, past the gate and Pause?' + (pct ? ' ' + pct : '')
-  const yes = 4 + textWidth(text + ' · ')
-  return { text, yes, no: yes + YES.length + 1 }
-}
-
-function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string, asking?: string) {
+function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string) {
   const fade = faint ? FADE[faint] : null
-  if (!i.building && i.title === asking) {                          // asked: one line in place of the row
-    const button = (t: string): TextSeg => ({ t, bg: 'permission', c: 'inverseText', b: true })
-    return <Line key={list + k} width={iw} segs={[{ t: padStart(String(n), 2) + '  ', d: true }, { t: askLine(i, iw).text, b: true }, { t: ' · ' },
-      button(YES), { t: ' ' }, button(NO)]} />
-  }
   const kindSegment: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' }
-    : i.title === hover ? { t: padStart(hotWords(i), Math.max(kindW, textWidth(hotWords(i)))), c: 'permission' }   // under the pointer: [ Park ] [ Build now ] (queuehit.tsx)
-    : i.next ? { t: pad(NEXT, kindW), c: 'success' }
+    : i.title === hover ? { t: padStart(hotWords(i), Math.max(kindW, textWidth(hotWords(i)))), c: 'permission' }   // under the pointer: [ Park ] [ VIP ] (queuehit.tsx)
     : fade ? { t: pad(tagWords(i), kindW), ...fade } : { ...kindSeg(i.size, i.kind), t: pad(tagWords(i), kindW) }
   const note = partsNote(i)
   const right: TextSeg[] = note ? [{ t: note + '  ', d: true }, kindSegment] : [kindSegment]
@@ -117,7 +104,8 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
   const lit = (s: Seg): Seg => (hot && 't' in s ? { t: s.t, b: true, ...(s.href ? { href: s.href } : {}) } : s)
   const { Box } = drawing().el
   const band = (el: JSX.Element, key: string) => (hot ? <Box key={'band-' + key} flexDirection="column" backgroundColor="userMessageBackground">{el}</Box> : el)
-  const first = band(<Line key={list + k} width={iw} segs={[...lead, name].map(lit)} right={right.map(lit) as TextSeg[]} />, list + k)
+  const tag: Seg[] = i.vip ? [{ t: VIP_TAG, c: hex(drawing().palette.vip), b: true }] : []   // violet bold, also on the hover band
+  const first = band(<Line key={list + k} width={iw} segs={[...lead.map(lit), ...tag, lit(name)]} right={right.map(lit) as TextSeg[]} />, list + k)
   return more.length ? [first, ...more.map((t, m) => band(<Line key={list + k + '-' + m} width={iw} segs={[{ t: '    ' }, { t, href: fileLink(i.spec), ...fade }].map(lit)} />, list + k + '-' + m))]
     : first
 }
@@ -149,19 +137,18 @@ const fadedAmber = () => hex(drawing().palette.warningLo)
 
 // The queue's own hit layer over its rows (queuehit.tsx), keyed as the list card's (input.ts knows the list by it), with
 // what each row shown is: its "pause here" lives in it
-function hitLayer(list: QueueKey, rows: QueueRow[], paused?: string, preview?: string, hover?: string, asking?: string) {
+function hitLayer(list: QueueKey, rows: QueueRow[], paused?: string, preview?: string, hover?: string) {
   const { Box, Client } = drawing().el
   return (
     <Box key={LAYER + list} position="absolute" top={0} left={0} right={0} bottom={0}>
-      <Client key={'hit-' + list} module="../queuehit.tsx" props={{ rows, ...(paused ? { paused } : {}), ...(preview ? { preview } : {}), ...(hover ? { hover } : {}), ...(asking ? { asking } : {}) }}
+      <Client key={'hit-' + list} module="../queuehit.tsx" props={{ rows, ...(paused ? { paused } : {}), ...(preview ? { preview } : {}), ...(hover ? { hover } : {}) }}
         width="100%" height="100%" />
     </Box>
   )
 }
 
-function QueueList({ list, title, items, lines = [], paused, preview, hover: pointed, asking, ...card }: QueueListProps) {
+function QueueList({ list, title, items, lines = [], paused, preview, hover, ...card }: QueueListProps) {
   const iw = inside(card.width)
-  const hover = pointed === asking ? undefined : pointed               // an item asked about is one line, never unfolded
   const entries: Entry[] = items.map((item, at) => ({ item, at }))
   for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c })   // the later first: places stay right
   let n = 0
@@ -169,15 +156,13 @@ function QueueList({ list, title, items, lines = [], paused, preview, hover: poi
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : tagWords(i))))   // all: no jump as it scrolls
   return <List list={list} title={title} items={entries} words={() => [counts(items)]} status={queueStatus(items)} lead={counts(items) ? [{ t: counts(items), d: true }] : undefined} {...card}
     row={(e, _, k) => 'line' in e ? cutLine(list, e.line, k, iw, numbers[e.line.at] || 0)
-      : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at), hover, asking)}
+      : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at), hover)}
     hit={(shown) => hitLayer(list, shown.flatMap((e): QueueRow[] => {
       if ('line' in e) return [e.line.pause ? { pause: true } : e.line.preview ? { preview: items[e.line.at]!.title } : {}]
       const item = { n: numbers[e.at] || 0, title: e.item.title }
-      const a = !e.item.building && e.item.title === asking ? askLine(e.item, iw) : null
-      return [{ item, ...(e.item.building ? { building: true as const } : {}), ...(e.item.next ? { next: true as const } : {}),
-        ...(a ? { ask: { yes: a.yes, no: a.no } } : {}) },
+      return [{ item, ...(e.item.building ? { building: true as const } : {}), ...(e.item.vip ? { vip: true as const } : {}) },
         ...titleLines(e.item, iw, kindW, hover).slice(1).map((): QueueRow => ({ item, more: true }))]
-    }), paused, preview, hover, asking)} />
+    }), paused, preview, hover)} />
 }
 
 // A lane's queue: its list, its title, what it says when empty

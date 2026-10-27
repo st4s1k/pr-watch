@@ -595,21 +595,25 @@ queued", the answer `held`, the item neither shipped nor parked, its branch kept
 empty (an item built on top of it is kept too). The runner writes the count to `state/.queue-bugs-wait` and the Features
 heading says "waits: N bugs queued" from it. The bug, tests and tools runners never look; bug fixes still release.
 
-## Build now (2026-10-27)
+## VIP (2026-10-27)
 
-The maintainer, 2026-10-27: build one queue item next, once, past the usage gate, the lane's Pause and the Bugs wait.
-`run-queue.sh build-now <queue|bugs|testfix|tools> <item name or title start>` (`runner/ts/buildnow.ts`) writes
-`state/build-now-<lane>.json` (the item's file, who, when) and one queue.log line "build now: <title> (by you)" (the lane's
-tag first: "[bugs] "). A lane whose loop does not run says so and starts nothing. The loop (`buildloop.ts`; the tools runner's `toolsloop.ts`) takes that
-item before its order: no gate, no Pause, no Bugs wait for it, and its ship is not held for Bugs (env `BUILD_NOW`). One
-build per lane still: a building lane takes it right after that build. When the build ends (shipped, parked or failed)
-the file is gone and the lane is as before (a paused lane stays paused, the gate counts the usage as usual); a build cut
-off by the usage limit or the network is the same build again, so the request stays. It goes too when the item leaves the
-queue. The health check and Stop still hold. The tools runner has no Bugs wait, so only the gate and its Pause are passed. On the dev board a queue row under the pointer
-ends with "[ Build now ]" (after "[ Park ]"); a press asks once on the row ("Build this now, past the gate and Pause?
-About 0.2 % · [ Yes ] [ No ]"); the item then reads "next · by you" first in its list, above the "builds pause here"
-line, and In flight says "then: <title> · by you" while another build runs (`devboard/hooks/nowio.ts`,
-`reader/buildnow.ts`).
+The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
+than one this way". It replaces Build now, which held one item per lane. `run-queue.sh vip <queue|bugs|testfix|tools>
+<item name or title start>` marks an item, `unvip` takes the mark off (`runner/ts/vip.ts`). The marks are a list per lane
+in `state/vip-<lane>.json` (the item's file, title, who, when; mark order), with one queue.log line "VIP: <title> (by you)"
+or "un-VIP: <title> (by you)" (the lane's tag first: "[bugs] "). A second mark of one item changes nothing. A mark waits for
+its loop to run. A pending `build-now-<lane>.json` of the old command becomes the first mark.
+
+The loop (`buildloop.ts`; the tools runner's `toolsloop.ts`) builds the first mark before its order, one build per lane: a
+building lane takes it right after that build. A VIP item skips the automatic waits only: the usage gate and Bugs first
+(its ship is not held for Bugs: env `VIP`). Everything set by hand still holds it: your Pause, your Pause here line, Stop,
+and a red health check. A mark drops when its item ships, parks or leaves the queue; a build cut off by the usage limit or
+the network is the same build again, so the mark stays.
+
+On the dev board a VIP row sits at the top of its list (after the item being built), in mark order, with a violet bold
+"[VIP]" before its title (one violet in both themes); the "builds pause here" line stands under the last of them. A queue row
+under the pointer ends with "[ Park ] [ VIP ]", a VIP row with "[ Park ] [ un-VIP ]"; a press runs the command at once, with
+no question. In flight says "then: <title> · by you" while another build runs (`devboard/hooks/vipio.ts`, `reader/vip.ts`).
 
 ## The tests runner (2026-10-22)
 

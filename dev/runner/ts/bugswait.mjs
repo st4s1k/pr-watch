@@ -17,9 +17,9 @@ export function bugsQueued() {
 }
 
 // What the feature runner's two worlds (build and ship) have of this: its lane only, no other runner asks
-// BUILD_NOW=1: the ship of a build-now item (buildnow.ts) is not held for Bugs
+// VIP=1: the ship of a VIP item (vip.ts) is not held for Bugs
 export const bugsWorld = (f) => (f.lane ? {} : {
-  bugsQueued: () => (process.env.BUILD_NOW === '1' ? 0 : bugsQueued()),
+  bugsQueued: () => (process.env.VIP === '1' ? 0 : bugsQueued()),
   markBugs: (n) => {
     const file = join(f.s, '.queue-bugs-wait')
     if (n) writeFileSync(file, `${n}\n`)

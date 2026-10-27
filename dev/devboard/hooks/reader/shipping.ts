@@ -96,11 +96,21 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
     const tag = (await out(io, 'git', '-C', repo, 'tag', '--contains', pushed, '--sort=v:refname')).split(/\s+/)
       .find((t) => RELEASE.test(t))                                  // (a test-only fix writes no changelog section)
     if (tag) [state.release, state.version] = ['done', tag]
-    else if (!releases || has(/  nothing to release/)) [state.release, state.later] = ['waits', true]
+    else if (has(/  nothing to release/) && await onlyWorkMd(io, repo, pushed)) {   // a build that changed nothing to ship
+      [state.release, state.nothing] = ['done', true]
+      const shipped = /already shipped in (v\d+\.\d+\.\d+)/.exec(await out(io, 'git', '-C', repo, 'log', '-1', '--format=%s', pushed))
+      if (shipped) state.shipped_in = shipped[1]!
+    } else if (!releases || has(/  nothing to release/)) [state.release, state.later] = ['waits', true]
   }
   if (has(/  parked "/)) state.parked = true
   if (run) state.running_secs = run.secs
   return state
+}
+
+// Whether the commit changed WORK.md and nothing else (nothing the app ships)
+async function onlyWorkMd(io: Io, repo: string, sha: string) {
+  const files = (await out(io, 'git', '-C', repo, 'show', '--name-only', '--format=', sha)).split('\n').filter((f) => f.trim())
+  return files.length > 0 && files.every((f) => f === 'WORK.md')
 }
 
 // The middle length, in minutes, of the last 10 pushes (check or changed-file tests passed, to pushed) and releases (pushed to released)

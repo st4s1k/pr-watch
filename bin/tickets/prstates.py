@@ -75,4 +75,4 @@ PR = Table(
      "Closed": ("", "stopped"), "Merge refused": ("you", "stopped"), "Merging": ("app · Auto-merge", "app"),
      "Merged": ("ticket goes to Finishing", "session")},
     limits={"Conflicts with main": 3},
-    expects={"Merged": (("step", "finishing", 10), ("jira", "merge", 10))})
+    expects={"Merged": (("step", "finishing", 10), ("jira", "merge|story|asked", 10))})

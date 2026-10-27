@@ -2,7 +2,8 @@
 one state of the PR table (prstates.PR), kept log-only through the state machine's door in
 <state_dir>/myprs/states.json with its last moves (core/statemachine.py). keep() is the cards' turn, with the time of
 the check that read them (or the fact's own); merged() is a check hook: a PR the merged read has merged moves to
-Merged at its merge time. Never raises: a failure is one line in state-machine.log."""
+Merged at its merge time, with the ticket's other open PRs it waits for. Never raises: a failure is one line in
+state-machine.log."""
 from __future__ import annotations
 
 import os
@@ -45,9 +46,20 @@ def state_of(card: Dict[str, Any]) -> Tuple[str, str]:
     return "Waits for GitHub", "nothing open"
 
 
-def _ticketed(state: str, why: str, ticket: Optional[str]) -> str:
-    """A move to Merged names the PR's ticket, so a watch links the two moves."""
-    return f"{why} · {ticket}" if state == "Merged" and ticket else why
+def _waits(held: Mapping[str, Any], key: str, ticket: Optional[str]) -> List[str]:
+    """The other PRs of the ticket still open (kept, not Merged or Closed): its merge waits for them."""
+    if not ticket:
+        return []
+    return [other for other, one in held.items() if other != key and (one or {}).get("ticket") == ticket
+            and (one or {}).get("state") not in ("Merged", "Closed")]
+
+
+def _ticketed(state: str, why: str, ticket: Optional[str], waits: List[str]) -> str:
+    """A move to Merged names the PR's ticket and the ticket's other open PRs, so a watch links the moves and expects
+    the ticket's next step only at the last PR's merge."""
+    if state != "Merged" or not ticket:
+        return why
+    return f"{why} · {ticket}" + (f" · waits for {', '.join(waits)}" if waits else "")
 
 
 def _reviewed(card: Dict[str, Any], state: Optional[str]) -> Optional[str]:
@@ -85,12 +97,13 @@ def keep(state_dir: str, cards: List[Dict[str, Any]], checked: Mapping[str, Opti
         key = f"{card.get('repo')}#{card.get('number')}"
         try:
             state, why = state_of(card)
-            why = _ticketed(state, why, card.get("ticket"))
+            why = _ticketed(state, why, card.get("ticket"), _waits(held, key, card.get("ticket")))
             if (held.get(key) or {}).get("state") == state:
                 continue
             at, why = _when(state_dir, card, state, held.get(key) or {}, why, checked)
             statemachine.move(state_dir, path(state_dir), prstates.PR, key, state, CHECK, why=why, at=at,
                               extra={"ticket": card.get("ticket")})
+            held[key] = {**(held.get(key) or {}), "state": state, "ticket": card.get("ticket")}   # for the next card
         except Exception as failure:                   # a full disk, a broken file: the check goes on
             log.log_action(state_dir, f"{prstates.PR.name} {key}: could not keep its state: {log.one_line(failure)}",
                            name=statemachine.LOG)
@@ -104,9 +117,11 @@ def merged(state_dir: str) -> None:
         for key, found in merged_read.merged_prs(state_dir).items():
             if found.get("mine") and (held.get(key) or {}).get("state") not in (None, "Merged"):
                 by = found.get("mergedBy")
-                why = _ticketed("Merged", f"merged by {by}" if by else "merged", held[key].get("ticket"))
+                ticket = held[key].get("ticket")
+                why = _ticketed("Merged", f"merged by {by}" if by else "merged", ticket, _waits(held, key, ticket))
                 statemachine.move(state_dir, path(state_dir), prstates.PR, key, "Merged", CHECK, why=why,
                                   at=found.get("mergedAt"))
+                held[key] = {**held[key], "state": "Merged"}   # for the next one of this pass
     except Exception as failure:
         log.log_action(state_dir, f"{prstates.PR.name}: could not keep the merged PRs: {log.one_line(failure)}",
                        name=statemachine.LOG)

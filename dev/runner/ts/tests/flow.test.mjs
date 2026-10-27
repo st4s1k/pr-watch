@@ -11,7 +11,9 @@ import { DEV, movesIn, NO_TABLES, signalsOf, tablesOf } from '../flow.ts'
 import { flowLook } from '../flowlook.ts'
 import { watch } from '../watchdog.ts'
 import { watchWorld } from './watchkit.mjs'
-import { at, CONFLICT, flowWorld, line, MERGED_NO_FINISH, NOW, PASS_WAITS, QUIET, RECHECK, RESETTLE, TABLES } from './flowkit.mjs'
+import {
+  at, CONFLICT, flowWorld, line, MERGED_NO_FINISH, NOW, PASS_WAITS, QUIET, RECHECK, RESETTLE, STEP_FIRST, TABLES, TICKET_TABLES, TWO_PRS,
+} from './flowkit.mjs'
 
 const lines = (sample, tables = TABLES) =>
   signalsOf(movesIn(sample), tablesOf(tables).tables, new Date(NOW * 1000), []).map((s) => s.line)
@@ -30,6 +32,25 @@ test('each sample gives its signal', () => {
   ])
   assert.deepEqual(lines(RECHECK), ['Flow: shop#110@abc123 ended → running by watchdog (review)'])
   assert.deepEqual(lines(RESETTLE), ['Flow: shop#111/f2 settled → asked by session (finding)'])
+})
+
+const missed = (sample) =>
+  signalsOf(movesIn(sample), tablesOf(TICKET_TABLES).tables, new Date(NOW * 1000), []).filter((s) => s.kind === 'missed')
+
+test('a step logged just before the merge line counts', () => {
+  assert.deepEqual(missed(STEP_FIRST).map((s) => s.line), [])
+})
+
+test('a jira move to any of the expected states counts', () => {
+  const merge = STEP_FIRST.filter((l) => !l.includes('step ABC-105'))   // only the jira move to "story" before the merge
+  assert.deepEqual(missed(merge).map((s) => s.line), [`Flow: shop#120 pr Merged ${hmAgo(12)}, no step Finishing after 10 min`])
+})
+
+test('a merge that waits for the ticket\'s other PR expects nothing; the last one does', () => {
+  assert.deepEqual(missed(TWO_PRS).map((s) => s.line), [
+    `Flow: shop#118 pr Merged ${hmAgo(12)}, no step Finishing after 10 min`,
+    `Flow: shop#118 pr Merged ${hmAgo(12)}, no jira Merge after 10 min`,
+  ])
 })
 
 test('a quiet flow gives none', () => {

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.26 · 2026-10-27
 
 ### A new ticket's related tickets become real Jira links
 - **Added** In the New ticket chat, each related ticket the session names is now a Jira link with the right type: "is blocked by", "blocks" or "relates to". The preview lists them, and a `×` takes one off before Create.

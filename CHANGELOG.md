@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix that is only a description edit no longer gets the push word
+- **Fixed** A fix session is no longer told to push a fix that is no commit. Before, it still was when the file it
+  edited had been deleted by the time pr-watch looked, as with the description of a PR. pr-watch now tells it to apply
+  the description and post its replies.
+
+### A fix that is only a description edit no longer gets the push word
+- **Fixed** A fix session is no longer told to push a fix that is no commit. Before, it still was when the file it
+  edited had been deleted by the time pr-watch looked, as with the description of a PR. pr-watch now tells it to apply
+  the description and post its replies.
+
 ## v1.261.9 · 2026-10-27
 
 ### A replaced review session is told at once and gets no more messages

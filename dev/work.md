@@ -1647,3 +1647,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   <what>. Queued: ..."). Notifications keep releases, test results and costly builds. The board reloads by itself (Dev
   board 1.77.0); the loop's new steps are live at the runners' restart. Known gaps: a dev chat line is not sent again if
   no dev session was there; the board's read runs inside errorwatch's lock. Sonar: clean
+- **Sonar skips dev/specs/ and dev/mockups/, and each scan's new findings become one item, grouped by file.** *(S ·
+  behaviour)* ccb8215: The scan already left out dev/specs/ and dev/mockups/; now sonar.ts also never queues an issue
+  found there. A scan's new reliability and security issues become one item per lane ("SonarQube: N new findings on
+  vX"), grouped by file, a line each with rule, line and message, instead of one item per issue. Keys are still kept
+  once in sonar-seen.json; no new finding, no item. Live at the runners' restart. Sonar: skipped, SonarQube not running

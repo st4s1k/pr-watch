@@ -17,7 +17,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import dockerenv, tmux, tools  # noqa: E402
+from core import dockerenv, home, sessionenv, tmux, tools  # noqa: E402
 import devhands  # noqa: E402
 import firstprompt  # noqa: E402
 import prwatch  # noqa: E402
@@ -44,7 +44,8 @@ def open_session(config, key, repo_name, name, prompt):
     {"session", "name", "tmux", "where"}. Raises Refused with why: no folder, no Claude Code or tmux, one opened there
     that still runs."""
     tickets.checked(key)
-    return launch(config, folder_to_open(config, repo_name), window_name(key), name, prompt)
+    host = next((repo["host"] for repo in config["repos"] if repo["name"] == repo_name), None)
+    return launch(config, folder_to_open(config, repo_name), window_name(key), name, prompt, host)
 
 
 def folder_to_open(config, repo_name):
@@ -59,10 +60,10 @@ def folder_to_open(config, repo_name):
     return where
 
 
-def launch(config, where, window, name, prompt):
+def launch(config, where, window, name, prompt, host=None):
     """Your own Claude session `name` in the folder `where`, in the tmux window `window`, `prompt` its first prompt:
     {"session", "name", "tmux", "where"}. Raises Refused with why: no Claude Code or tmux, one opened there that still
-    runs, tmux refusing, or one that ended at once."""
+    runs, tmux refusing, or one that ended at once. `host`: its repo's GitHub host (core/sessionenv.py)."""
     import background                                     # here: its import is heavy, and the tab needs none of it
     claude = tools.find("claude")
     if not claude or not tools.find("tmux"):
@@ -73,7 +74,7 @@ def launch(config, where, window, name, prompt):
         tmux.kill(window)
     session = str(uuid.uuid4())
     done = tmux.run("new-session", "-d", "-s", window, "-c", where,
-                           "-e", f"PATH={background.pane_path(claude, config['state_dir'])}",
+                           *sessionenv.pairs(window, background.pane_path(claude, config['state_dir']), home.explicit(), host),
                            *dockerenv.pairs(config["state_dir"]),
                            *firstprompt.command(config, session, claude, prompt), "--session-id", session,
                            "--name", name,

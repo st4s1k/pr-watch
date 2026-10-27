@@ -1,11 +1,11 @@
 // The queue item as a small JSON file (devboard/hooks/reader/item.ts, runner/ts/item.mjs): the check, the read and write, the orphan check and
 // the conversion of one old .item text. Run: node --no-warnings --test runner/ts/tests/item.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { checkItem, fromText, isRefused, orphans, textOf, toJson, whereOf } from '../../../devboard/hooks/reader/item.ts'
-import { readAll, readItem, writeItem } from '../item.mjs'
+import { deletePair, moveItem, onceTo, readAll, readItem, writeItem, writePair } from '../item.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const simple = { id: 'a-b', title: 'A title', size: 'S', kind: 'bug', lane: 'tools', content: ['items/a-b.md'],
@@ -252,4 +252,57 @@ test('no cast: no file that imports item.ts or item.mjs holds a cast to Item', (
     }
   }
   assert.ok(seen >= 2)
+})
+
+const pairOf = { ...simple, ...lists }
+
+test('moveItem changes only the JSON\'s folder and field; the .md stays', (t) => {
+  const root = tempDir(t, 'item-move')
+  const from = writePair(root, 'queued', pairOf, 'The prose.\n')
+  assert.equal(from, 'tools/a-b.json')
+  const rel = moveItem(root, from, 'parked', (i) => ({ ...i, parked: { at: '2026-10-27 13:00', why: 'a question' } }))
+  assert.equal(rel, 'parked/tools/a-b.json')
+  assert.ok(!existsSync(join(root, from)))
+  assert.deepEqual(readItem(root, rel), { ...pairOf, parked: { at: '2026-10-27 13:00', why: 'a question' } })
+  assert.equal(readFileSync(join(root, 'items/a-b.md'), 'utf8'), 'The prose.\n')
+  assert.equal(moveItem(root, rel, 'parked'), rel)                 // the same folder: rewritten, not lost
+  assert.ok(existsSync(join(root, rel)))
+  assert.deepEqual(readdirSync(join(root, 'parked/tools')), ['a-b.json'])   // no .tmp left
+})
+
+test('moveItem with a change that breaks a field is refused and writes nothing', (t) => {
+  const root = tempDir(t, 'item-move-bad')
+  const from = writePair(root, 'queued', pairOf, 'x\n')
+  const got = moveItem(root, from, 'done', (i) => ({ ...i, done: { sha: 'none' } }))
+  assert.ok(isRefused(got) && got.refused.includes('"none"') && !got.refused.includes('\n'), JSON.stringify(got))
+  assert.ok(existsSync(join(root, from)) && !existsSync(join(root, 'done')))
+  assert.ok(isRefused(moveItem(root, 'tools/nowhere.json', 'done')))
+  writePair(root, 'done', pairOf, 'older\n')                      // a record there already: not written over
+  const taken = moveItem(root, from, 'done')
+  assert.ok(isRefused(taken) && taken.refused.includes('already there'), JSON.stringify(taken))
+  assert.ok(existsSync(join(root, from)))
+  assert.ok(isRefused(writePair(root, 'queued', { ...pairOf, kind: 'nope' }, 'x\n')))
+})
+
+test('deletePair takes both files; its undo puts both back', (t) => {
+  const root = tempDir(t, 'item-delete')
+  const item = { ...pairOf, content: ['items/a-b.md', 'items/a-b-notes.md'],
+    steps: [{ id: 's1', title: 'One', content: ['items/a-b-s1.md'] }] }
+  const rel = writePair(root, 'queued', item, 'The prose.\n')
+  for (const n of ['a-b-notes', 'a-b-s1']) put(root, `items/${n}.md`, `${n}\n`)
+  const undo = deletePair(root, rel)
+  assert.ok(!existsSync(join(root, rel)))
+  assert.deepEqual(readdirSync(join(root, 'items')), [])
+  undo()
+  assert.deepEqual(readItem(root, rel), item)
+  assert.deepEqual(readdirSync(join(root, 'items')).sort(), ['a-b-notes.md', 'a-b-s1.md', 'a-b.md'])
+  assert.equal(readFileSync(join(root, 'items/a-b-s1.md'), 'utf8'), 'a-b-s1\n')
+})
+
+test('onceTo says each line once', (t) => {
+  const log = join(tempDir(t, 'item-once'), 'q.log')
+  const once = onceTo(log)
+  once('one'); once('one'); once('two')
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((l) => l.replace(/^\S+ \S+ /, '')),
+    ['queue folder: one', 'queue folder: two'])
 })

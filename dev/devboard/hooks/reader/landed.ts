@@ -2,10 +2,11 @@
 // queued where?"): a fix landed by hand or from the cloud is a commit on origin/main whose subject is the item's title,
 // or, under another title, whose message names the item's error record ("Error 1247a2c96ec2": the maintainer,
 // 2026-10-19, "are these always here?"): "fixed in <the first release tag holding it>" or "fixed, not released yet".
-// An item still queued but gone from the item files (the inboxes, dev/queue/<lane>/ and parked/), by title and by
+// An item still queued but gone from the item files (the inboxes, dev/queue/<lane>/ and parked/, pairs too), by title and by
 // record, was dropped. One git log and one read of the item files per read, one tag lookup per fix found.
 import { exists, out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
+import { folderFiles } from './queuefolder.ts'
 import { plain, titlePattern } from './text.ts'
 
 // A followed title: when it was taken, the error records it came from, and whether it is still only queued
@@ -44,8 +45,11 @@ async function gone(io: Io, queued: [string, Open][]): Promise<string[]> {
   const f = filesOf(io)
   if (!(await exists(io, f.queue + '/migrated-bugs.txt'))) return []
   const texts: string[] = []
-  for (const inbox of [f.inbox, f.bugsInbox, ...['app', 'bugs', 'tools', 'tests', 'parked/app', 'parked/bugs', 'parked/tools', 'parked/tests'].map((lane) => f.queue + '/' + lane)]) {
+  for (const inbox of [f.inbox, f.bugsInbox]) {
     for (const e of await io.list(inbox)) if (e.kind === 'file' && e.name.endsWith('.item')) texts.push((await io.read(inbox + '/' + e.name)) ?? '')
+  }
+  for (const lane of ['app', 'bugs', 'tools', 'tests', 'parked/app', 'parked/bugs', 'parked/tools', 'parked/tests']) {
+    texts.push(...(await folderFiles(io, f, lane)).map((x) => x.text))      // the .item files and the pairs
   }
   const all = texts.join('\n')
   return queued.filter(([t, o]) => !new RegExp(titlePattern(t)).test(all) && !o.ids.some((id) => names(all, id))).map(([t]) => t)

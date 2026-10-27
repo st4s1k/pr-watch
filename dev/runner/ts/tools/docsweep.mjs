@@ -29,7 +29,7 @@ import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isoSeconds, ymd } from '../../../devboard/hooks/reader/clock.ts'
 import { bullets, isSweep, item, pictureLinks, pngSize, stillQueued, summary, swept, sweepPages } from '../docsitem.ts'
-import { filesIn } from '../item.mjs'
+import { deletePair, filesIn } from '../item.mjs'
 import { titleOf } from '../queuedir.ts'
 import { MARK, read, readable } from '../queuefile.ts'
 import { append, load as loadRecord, save, writeNew } from '../records.mjs'
@@ -133,6 +133,8 @@ function put(text) {
 // The waiting sweep item <old> goes out, the new one holds it: its inbox file deleted, or a removal file (its title
 // without the final period) in the inbox. What undoes it
 function retire(old) {
+  const queue = join(f.t, 'queue')
+  if (old.path.endsWith('.json')) return deletePair(queue, relative(queue, old.path))   // a pair: both files, its undo
   if (old.path) {
     unlinkSync(old.path)
     return () => writeFileSync(old.path, old.text)

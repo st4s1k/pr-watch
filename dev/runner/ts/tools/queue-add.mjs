@@ -103,7 +103,7 @@ function flakesParked() {
   const texts = [show(f.work('dev'), 'HEAD:WORK.md').stdout ?? '', show(f.repo, 'origin/main:WORK.md').stdout ?? '']
   for (const dir of [join(f.t, 'inbox'), join(f.t, 'inbox', 'bugs'), join(f.t, 'inbox', 'tests'),
     join(f.t, 'queue', 'app'), join(f.t, 'queue', 'bugs')]) {
-    texts.push(...named(dir, (n) => n.endsWith('.item')).map((n) => readText(join(dir, n))))
+    texts.push(...queuedir.itemsIn(dir).map((i) => i.text))     // the .item files and the pairs
   }
   return PARK_UNTIL.some((t) => texts.some((x) => x.includes('**' + t)))
 }

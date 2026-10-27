@@ -13,7 +13,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
-import { filesIn } from './item.mjs'
+import { filesIn, onceTo } from './item.mjs'
 import { testsJobNext } from './testsjob.ts'
 
 export const readJson = (path) => {                         // none or bad JSON: undefined
@@ -194,7 +194,7 @@ export const ageOf = (path) => {                     // seconds since <path> was
   }
 }
 
-const queued = (f, lane) => filesIn(join(f.t, 'queue'), join(f.t, 'queue', lane)).map((i) => i.text)   // a queue folder's items, pairs too
+const queued = (f, lane) => filesIn(join(f.t, 'queue'), join(f.t, 'queue', lane), onceTo(f.log)).map((i) => i.text)   // a queue folder's items, pairs too
 
 const items = (folder) => {                          // the inbox's item files, in name order
   try {

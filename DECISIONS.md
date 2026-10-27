@@ -96,6 +96,9 @@ shipped is in `CHANGELOG.md`.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".
+  Also (2026-10-01): pill rows that already exist are replaced when their area is touched; on a phone, sections are a
+  select. The maintainer chose a Settings sidebar over a chip row: "I prefer A, don't want pills everywhere, getting
+  annoying", after also asking to collapse the header's interval preset pills.
 - **A team preset adds; it never removes.** Applying one adds its repos and sets their switches (and its hours and
   interval, when it has them); a repo you watch that it does not list stays, and is only named. Every change is
   shown before anything is saved.
@@ -137,6 +140,7 @@ shipped is in `CHANGELOG.md`.
   workflow is in the team repos since 2026-10-01). Nothing would release a review's own rebase request any more.
   Red, not amber: "why not red? dev ops made this check merge blocking". Main moving: "do we still need this check
   after I've added the github workflow?" (an approved PR sat in Your turn with a Review now that refused).
+  Then (2026-10-27): the auth repo still lacks the required "test" check; ask DevOps if it matters.
 - **A check's pill opens what GitHub's Details opens for that check, nothing else** (Stale main: the next rule).
   Why: the maintainer: "badges reflect CI checks and when I click on them it is the same as if I was clicking
   details in github".
@@ -1629,6 +1633,12 @@ shipped is in `CHANGELOG.md`.
   rules, "also 1 commit per PR, not a new commit per fix", and "queue 123" to: PR Watch follows your rule, shows what
   happened on GitHub, never resolves itself. It replaces "neither your session nor pr-watch resolves
   a teammate's thread" and Auto-push's "your own rules for the commit".
+  Also (2026-10-13), agreed with the api ticket-workflow session: the session rebases only when Auto-rebase is off or
+  PR Watch skipped the PR; otherwise PR Watch rebases and retargets, and the session fixes, pushes on PR Watch's word,
+  posts replies and owns all of Jira. Why: two rebase races on api #197 (2026-10-12 and 2026-10-13), and replies
+  stranded when the session pushed without PR Watch's word (an open "your call" holds that word for the whole PR). The
+  maintainer: "you have the authority over ticket-workflow, pr-watch-dev has the authority over the app, find a way to
+  play along nicely".
 - **My PRs: a colour and a word per state, what needs you first, every card folds.** Amber findings, red behind main
   or conflicts, blue reviewing, grey queued, base moved or not reviewed, green clean, in the mark and the words of
   the card's row (look A: no coloured edge). The ones that need you come first and open; the rest are one row. A
@@ -1970,6 +1980,9 @@ shipped is in `CHANGELOG.md`.
   `Bash(rtk bypass git *)`, `hookrewrites.BYPASSES`), and a private review's ticket read is spelled with it
   (`rtk bypass ~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`), so the criteria reach the pass whole.
   Why: 2026-10-15, rtk cut the ticket's description lines to `...`, and `rtk recall` and `rtk bypass` were on no rule.
+  Then (2026-10-27): rtk was removed on 2026-10-17 (its proxy and hooks are gone), so no hook rewrites Bash commands
+  here now. The rule stays for any hook of your own that puts words in front of a command; the rtk examples above are
+  history.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.
@@ -2298,6 +2311,10 @@ shipped is in `CHANGELOG.md`.
   "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the maintainer: "can we do something beautiful there
   as well?", then "yes, A2 works, queue it" and "a6b". GitHub Enterprise strips SVG and images, but draws inline
   math. Mockups: `mockups/lockstepper` in the maintainer's tools.
+  Also: the questions are written by the review as it goes, never rebuilt after the fact (a reconstruction on #92 was
+  a mockup and was said so). Try GitHub looks by hand on a real PR's lock before queueing (PUT the review body, keep
+  the old one): GitHub comments turn newlines into breaks, mermaid needs its own colours, and <sub> is too small for
+  the time.
 - **A review's commands say why, and pr-watch's own sessions are held to it.** The session's prompt asks for
   "<what it does> — to <why>" on every Bash call, and a hook passed with the session (`--settings`, never your own
   settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the card never
@@ -3074,6 +3091,13 @@ shipped is in `CHANGELOG.md`.
   Why: a colleague who saw PR Watch for the first time, 2026-10-22: the cards feel "crowded". The maintainer: "that's
   a lot of unused space", "this column eats up a lot of horizontal space", "it becomes confusing", "why does it put it
   on me to figure out how statuses work".
+  Also, from the #90 card (2026-10-08, "invisible spoilers, a lot of information, no structure"): nothing grey is
+  clickable; the control that fixes PR Watch's wrong guess (the wrong session picked) is always shown, never hidden. A
+  card mockup shows several cards, opened and closed, not one card alone. On the opened card (2026-10-09): "it is
+  unclear where what starts, a bit of a jumble".
+  Then (2026-10-22): a My PRs card has no sentence any more: the title, the step bar, then one "Not ready · N left before
+  merge" fold of what is not green, each with who acts (specs/card-redesign.md). A My tickets card: the row's owner line
+  first, one click one card, part names as headings, one rounded surface (specs/ticket-redesign.md).
 - **Sizes, colours and spacing come only from shared tokens.** In the dashboard and the dev board: CSS variables per
   theme and one type scale: `--size-title` 14, `--size-body` 13, `--size-small` 12.5, and the named sizes tiny, heading,
   sheet, page, big, hero and dot. A component never sets its own font size or grey. Mockups and queued items name the
@@ -3164,6 +3188,9 @@ shipped is in `CHANGELOG.md`.
   whole app", and "go, queue them" to "the tour opens each one, walks it, then closes it". Then (2026-10-09): "the
   settings tour doesn't cover everything", and "go, queue them" to "every setting gets a stop, in the order shown on
   screen". Then (2026-10-09): "go, queue them" to "Menu-bar panel: its own short walk, shown only in the desktop app".
+  Why, the words (2026-10-09), after builds grew the stops to 15-143 words: "what are you writing romances? did you
+  even use writing-std? ... those are explanation tooltips not manuals". The build prompt had sent only release notes
+  through writing-std; the tour also jumped around and skipped most of Settings.
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed
@@ -3272,6 +3299,13 @@ shipped is in `CHANGELOG.md`.
   change), runs them, and ships only when they pass; the ship check refuses a feature commit whose changed Python
   lines in bin/ and dashboard/ no test runs. No full-suite gate. Bug and tools builds stay as they are. Why: a
   feature without tests breaks later and costs a separate fix session; slower builds are accepted.
+  Then (2026-10-13): the tests job on GitHub was dropped ("forget then"). Actions is off on the company host (0 runs;
+  release-dmg.yml never ran, releases are built and uploaded from this Mac), that host has no GitHub-run machines, a
+  github.com copy gives about two Linux runs a day and moves code off the company host, and 24 of 133 test files need
+  a Mac. Do not propose it again unless the host or a company runner changes. Also: "should we use TDD" got "yes,
+  queue both": builders write each test first and run it alone, red then green; pr-implement goes test-first per
+  criterion. And (2026-10-08), asked whether builders should test again now that the suite takes 13 min (it took 44):
+  "keep testing later".
 - **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the
   maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they have their own queue,
   below); a second runner works it beside the feature runner, in its own folders, and the two take turns to push and
@@ -3302,6 +3336,8 @@ shipped is in `CHANGELOG.md`.
   ARCHITECTURE.md's map, never their old texts as they are (kept in dev/parked/move-outs/after-state-machine/). A
   groom never puts them back. Why: the maintainer, 2026-10-20, "yes" to dropping them, then "note it somewhere, don't
   wanna half-ass the plugin/move-out work"; a groom had re-added them at 16:49 the same day for their imports.
+  Then (2026-10-27): the parked texts now live in dev/queue/parked/app/, not
+  dev/parked/move-outs/after-state-machine/.
 - **Move-outs come last in the queue, and their builders run the tests of the code they move.** A move-out changes
   no visible thing, so its builder runs every test module that covers the moved code after the move, big ones too,
   and runs each test that fails alone on its base commit: one that fails there too was broken before (runner/prompt.md
@@ -3430,6 +3466,11 @@ shipped is in `CHANGELOG.md`.
   build it". History: before, "ORDER (queue) BY size, importance", then "size asc, importance desc"; then
   (2026-10-15) "behavior feature and polish first, ordered by size S first, then everything else", with the move-outs
   at the bottom because "they eat too much usage, I want actual useful features".
+  Also (2026-10-22): no pins to the bottom of any queue. The maintainer: "I'd rather you not pin stuff to the bottom
+  of the queue (any queue) but just move it there, so that if it stays too long our priority algo saves it from
+  starvation". A low item (polish the maintainer wants last) carries "Placed: last": the bottom of the list, where the
+  72 h jump still lifts it (shipped 2026-10-23; an old "Pinned: last" reads the same). Move-outs go after every
+  visible item (2026-10-06, "yes reorder the queue, move-outs last", for colleagues to get the polished product fast).
 - **The queues are folders of item files on the queue branch.** Each lane (`app`, `bugs`, `tests`, `tools`) holds one
   `<name>.item` file per queued item in `dev/queue/<lane>/` on the orphan branch `queue` (`dev/queue/` is its worktree,
   ignored by `main`); `dev/queue/done/<lane>/` holds shipped items with `Shipped: <sha>`, and `dev/queue/parked/<lane>/`
@@ -3456,6 +3497,9 @@ shipped is in `CHANGELOG.md`.
   are sorted once by a script (a title still queued or done: a replaced version; else cut, so parked).
   Why: the maintainer: "move all items that we cut to parked queue when it's there, I wanna see what we cut", "should
   we call parked everywhere instead of archived/archive"; picked "Parked for cut, git for rest".
+  Then (2026-10-27): "never deleted, only archived" is superseded by "Queued, parked, later, deleted": a cut item goes
+  to later if it is valuable, else it is deleted outright (git keeps it); its 2026-10-24 "parked, never archived" Then
+  is superseded the same way.
 - **What repeats becomes code.** A step done by hand twice becomes a script in the tools or a pr-watch command (as
   start-pass and end-pass did).
   Why: the maintainer: "if your doing something multiple times, the same thing with configurable variables, then it
@@ -3480,6 +3524,10 @@ shipped is in `CHANGELOG.md`.
   Why: the app works offline, so the fonts cannot come from the web; an `@font-face` cannot add the token; the files
   are public and say nothing about the Mac. One face per file with a weight range drew every 550 and 650 lighter
   than the picture the maintainer chose.
+  Also (2026-10-08): the maintainer chose mockup A over mockup B (lifted cards, light and shadow: "3d is too
+  oldschool"); a CSS tweak of the old page was "barely changed" and disliked for its panels, cards and headings. Look
+  mockups are built from scratch, not as overrides of the old CSS, and show the other themes too ("there are also
+  other themes"). Flat surfaces, no shadows, no lifted cards, no top lights or bevels; colour only for state.
 - **Settings and the dialogs are look A's surface: flat, a section's corners, titles in Ubuntu Sans.** Settings, the
   other sheets (presets, Errors, the terminal) and every dialog: one flat surface with no shadow, 14 px corners
   (`--r-surface`), an inner edge of 18 px (`--pad`). Their titles and a Settings section's heading are in the title
@@ -3545,6 +3593,14 @@ shipped is in `CHANGELOG.md`.
   retest the whole terminal code to test the dashboard?"; "yes" to the foundation. The name: "is there a better
   terminology than lego? a more proffessional one?", then "yes" to "plugin architecture" (the textbook name; the
   shipped v1.90.0 "Lego foundation" keeps its name in the changelog).
+  Then (2026-10-13): Rust/WASM was asked and is parked, not for speed; "stays Python" reopens only on the maintainer's
+  word. If it comes, the stack is agreed ("y"): Rust core, Tauri, the page in Preact TSX built by Vite, checked by
+  tsgo. Tests (the maintainer: "we can't put a limit on e2e tests, ask uncle bob if 99% coverage is enough"): never a
+  cap or a share target for any kind of test, never fewer checks; a move-out moves a check of plain logic down a level
+  (Humble Object: a thin screen), screen checks stay end-to-end; coverage aims at 100 %. Then (2026-10-15, "yes"):
+  add-ons: a plugin may offer its own hook points; an add-on is a flat plugin with `NEEDS`, off when what it needs is
+  off, two levels at most; reviews splits into reviews, reviewlock and reviewcard, and sessions becomes its own
+  plugin.
 - **A feature's api is typed, and its own tests check the types.** Each move-out types its feature's api as it
   moves: types on each function's arguments and answer, for the Mac's Python 3.9. Its tests fail a function without
   types and run pyright, a fast Python type checker, on its modules (`tests/typecheck.py`; ARCHITECTURE.md, "Typed
@@ -3722,6 +3778,27 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer wanted work "done" while away, usage kept down ("more conservative on the token usage"), no
   Sonnet ("I don't trust sonnet"), and edits from other sessions kept ("pay attention to that in the process").
   4 jobs, not 6, since 2026-10-04 (the maintainer: "yes"): at 6 the load reached 70 and Chrome timed out.
+  Then (2026-10-27): "every session and helper runs on Opus" and the "15 % usage gate" are history: models and efforts
+  come from the model tree (dev/specs/model-effort-tree.md) and the gate is a mode with its points in
+  dev/state/gate.json. Also (2026-10-07): the tools have their own queue and runner; finished items go live at once,
+  not when a batch ends. The maintainer: "so it's like a queue, let's add a card for it and an in flight at the
+  bottom", "I hoped it would be automated", then "I thought the queue would be the first thing to go, the visibility
+  for me of what is happening".
+- **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
+  (2026-09-26; numbers read 2026-10-27).** At most one full `tests/run.sh` at a time, which is the tests job (a
+  release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,
+  tools and tests (the lanes in dev/state/sessions.json); no fifth. Builders run only the test they wrote (features)
+  or none (bug and tools builds). The tests runner runs one test file at most, `TEST_JOBS=4 nice -n 10 tests/run.sh
+  <module>`; its load guard held it idle and was deleted 2026-10-22, and `load: 200` in sessions.json keeps it off.
+  Full runs and module runs use `TEST_JOBS=4`, never the CPU-minus-one default of 9; the runners start under `nice -n
+  10` (dev/runner/ts/control.ts). Ticket sessions go first: the dev runners hold, and the tests job stops its suite,
+  while a ticket session waits for the Mac (`pr-watch-ctl.sh mac-waits`). Tell build and merge agents the same. Check
+  `uptime` before another heavy job. Why: 2026-09-26 four builds and two merge agents each ran the full suite (9 jobs)
+  and the load reached about 290 on 10 cores; the maintainer asked why the MacBook's fan was running. 2026-09-29 the
+  maintainer chose 6 ("faster suite"); 2026-10-04 at 6 jobs the load was 50-70, Chrome timed out, every full run
+  failed and the night shipped nothing; "yes" to 4. `nice -n 10` since 2026-10-03: a suite at full load made the
+  installed dashboard's 20 s GitHub read take 5 min ("I get this often"). 2026-10-21, a fourth runner for the tests
+  job's failing tests: "to run in parallel, and not pile up"; and "ticket flow never waits on the dev pipeline".
 - **Claude Code is logged out only when it says so.** `claude auth status` with `"loggedIn": false`, or a failed check
   with no answer in it, is "not logged in" and its fix; a check that does not answer in 30 s is "did not answer its
   login check", with no login fix, and the PRs wait for the next check. A good answer is kept 10 min
@@ -3935,6 +4012,11 @@ shipped is in `CHANGELOG.md`.
   workflow is relevant only for direct terminal work without PR watch, like asking to wait, app wins if auto", then
   "queue it" to the mockup. The path: the maintainer, 2026-10-22, "queue the fix" (API-4664 sat in Pending, which
   offers no move to Ready to Test, only to Deployed on DEV, which does).
+  Then (2026-10-09 23:40): the one Jira move that exists first (To Do to In Progress when Build it starts, v1.145.0)
+  is confirmed. The maintainer: "it's good to update jira status". Also "ok when ships then we'll integrate":
+  ticket-workflow joined Your instructions when part 4 shipped (v1.150.0, v1.151.0); a skill taken as rules only adds
+  checks ("add extra checks only ok"), and there is no "replace pr-implement" option: Start in my session is the
+  full-workflow path.
 - **PR Watch reads your plan's usage only after you turn the read on (2026-10-19).** The maintainer, 2026-10-13: "I
   want a usage tab, with gate and stuff, useful, to control own usage, especially on lower subscriptions". Settings ›
   Usage (`bin/planusage/`) has the switch "Read my plan's usage from Anthropic" (`usage.read`), off on a new install; the
@@ -4306,6 +4388,10 @@ shipped is in `CHANGELOG.md`.
   under `dev/` is TypeScript but the 9 of `dev/specs/ts-kept.txt` (the pictures that drive PR Watch's own Python, and
   their tests); `devboard/check.sh readers` fails on any other. A tool is `runner/ts/tools/<name>.mjs`, run as
   `run-queue.sh <name>`. The maintainer, 2026-10-23: "fast changes, efficient, then check what breaks, fix, go next".
+  Dev board rules (2026-10-06; the maintainer: "I want best practices, best fitting programming language, components,
+  so that it is easy to read and navigate and improve, even for you", "for short - clean code", "go"): TSX components
+  on the engine's own elements, one file per part of the board, shared pieces written once (`hooks/`, `ui/`), the data
+  typed once (`hooks/model.ts`), no file over 300 lines.
 - **New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.** A feature is
   built in `bin/<feature>/` (its `api.py`, `README.md`, `tests/`) the day it is written, never as a new loose file in
   `bin/` or a new block in `bin/watch-prs.py`, `bin/prwatch.py` or `dashboard/server.py` to be moved out later. A build
@@ -4327,6 +4413,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-05 and 2026-10-06: "why do we track PR Watch (the app) sessions? it is not related to
   the development pipeline", "devdashboard is only about PR watch"; one board, because two means drawing every change
   twice.
+- **PR Watch never depends on the dev board; the board depends on PR Watch (2026-10-06).** The board and the tools
+  call PR Watch through its public command `pr-watch-ctl.sh` (`errors --json`, `errors-ack` since v1.89.0). Such
+  commands are general, worded for a terminal and scripts, and PR Watch's code, docs and commands never name the
+  board. A board feature that needs PR Watch data or an action calls the command; when it lacks one, a general command
+  is queued in PR Watch; the board never imports PR Watch's modules, which a refactor could break silently. Why: the
+  maintainer, 2026-10-06: "I hope we don't need to hard couple PR Watch and devboard", then "you can access the code,
+  it's important that PR Watch doesn't depend on devboard, devboard is for development only", then "so pr-watch-ctl.sh
+  then? for the error ack", "yes".
 - **Each visible item names its docs page and pictures; a daily docs sweep catches drift.** A queued item that adds
   something visible says in Expected where it goes in the docs (docs/using/…, README) and which pictures change; the
   same for the dev board (its README, preview.txt) and plugins. Once a day a short docs sweep queues one S · docs item
@@ -4343,6 +4437,25 @@ shipped is in `CHANGELOG.md`.
   one-time, all used 2026-10-17; the maintainer: not paying for extra usage, keep the code ("maybe someone will be
   willing to spend cloud credits"). Workflows cost about twice as much and were not faster; the maintainer,
   2026-10-07: "ok" to turning them off.
+  Chrome details (2026-10-07): the wrapper is ~/.cache/chrome-headless-shell/current, installed with `npx
+  @puppeteer/browsers install chrome-headless-shell@stable --path ~/.cache/chrome-headless-shell`; to update, install
+  again and point the wrapper's exec line at the new folder. run-queue.sh exports CHROME to it; tests/browser.py and
+  bin/release.sh honour it. Do not symlink the binary: it finds icudtl.dat next to its real path. Why: the branded
+  Chrome, started and killed dozens of times an hour, cut its own GoogleUpdater install short and left an empty
+  GoogleUpdater.app; Google's hourly launchd job kept starting it and macOS showed "GoogleUpdater Not Opened" again
+  and again (the maintainer: "this popup appears multiple times in a row, there's no question, fix it"). If the popup
+  returns, first check that ~/Library/Application
+  Support/Google/GoogleUpdater/Current/GoogleUpdater.app/Contents/MacOS is not empty. Then (2026-10-25): a Sonnet
+  agent wrote its own wk.swift (a visible WKWebView window) and it popped over the maintainer's screen again and
+  again, so every agent brief that drives a page says: headless Chrome only, real input through CDP, never a visible
+  window or app.
+  Why cloud is off (2026-10-10 to 2026-10-17): cloud sessions reach the company's GitHub Enterprise host only on
+  Team/Enterprise plans and the account is a personal one; a session started from an upload cannot push back (a
+  depth-1 copy is 29 MB, the full repo 812 MB, the limit 100 MB). Self-hosted environments are Team/Enterprise only
+  and bill plan usage. Cloud builds ran from 2026-10-15 against the private github.com copy only; the one-time $250
+  cloud credit was all used on 2026-10-17. The maintainer: not paying for extra usage, but keep the cloud code ("maybe
+  someone will be willing to spend cloud credits, we would have controls for that in devboard"). Do not propose cloud
+  builds again unless the plan or the git host changes.
 - **On the dev board, "compact" means narrow.** The board is a sidebar that scrolls: lines stay within about 80
   columns, and values stack under column heads rather than widen a line. A saved row is never a plus; a separator or a
   row of its own that reads better wins.
@@ -4404,6 +4517,9 @@ shipped is in `CHANGELOG.md`.
   too 'right', this is a pet project after all, what can be done quick and painless?", then "all three".
   Then (2026-10-26): rule (2)'s "tests only where a break would hurt" no longer holds for features: a feature ships
   fully covered by its own tests ("Shipping never waits for tests", its Then of 2026-10-26). Bug and tools builds keep it.
+  Also (2026-10-23): short horizons: no week-long plans or trials; compare after a handful of builds or the next day.
+  The maintainer: "a week after? how long do you think I'm planning into the future? please don't make such big
+  plans". Before proposing a process, a check or a guard, ask whether a pet project needs it.
 - **Page tests are parked as a whole until the app is in maintenance; until then the maintainer checks the page by
   looking at it.** They come back when the maintainer is mostly satisfied with the app, the queues are small and the
   changes small. Tests never draw the dashboard or the panel in a
@@ -4585,6 +4701,9 @@ shipped is in `CHANGELOG.md`.
   of search. For example searching through multiple repos to determine the relationships between services and their
   features". Numbers: search and reading is 17 % of the runner's cost, 26 % of it led nowhere; a saving of about 1-3 %
   of a week.
+  Measured 2026-10-24 on the week of 2026-10-19: Haiku sorting error records into bug or noise agreed 68 %, telling a
+  flaky test from a real failure by its log agreed 54 %, so no judging jobs go to Haiku. The bug-runner Haiku build
+  trial (agreed 2026-10-15, never started) is dropped: "Drop it".
 - **The header's interval picker fits its value; "between checks" is readable on a coloured header (2026-10-24).** The
   picker is as wide as its current value plus its padding and chevron, so it and "between checks" shift when the value
   changes; on Ocean's blue header the words take the header's own text colour (--on-band), as the title and version;
@@ -4651,6 +4770,11 @@ shipped is in `CHANGELOG.md`.
   "make sure it works like a radio button", then "lgtm" on dev/mockups/settings-api-credit/settings-api-credit.png.
   And its narrow layout keeps the boxes: under BOX columns each runner stays in its box, model and effort on two
   lines, lines wrap inside, never cut. Why: the maintainer, "narrow layout is bad", then "lgtm" on narrow.png there.
+  Then (2026-10-25): the 2026-10-22 "API credit used up" line in queue.log was false: the sessions got "Credit balance
+  is too low" because the $200 credit (granted 2026-10-22, expires 2026-11-25) was not granted yet. When it really
+  runs out, the runners fall back to the subscription by themselves. Never state a balance that was not read this turn
+  (the maintainer, after "$196.60 left of $200", with the Console showing $132.51: "never assume the credit total
+  balance if you don't know").
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they
@@ -4785,6 +4909,19 @@ shipped is in `CHANGELOG.md`.
   and tell me in one line what moved", "I want a smooth automated pipeline, with robust rules and transparent handling
   of edge-cases and errors".
   "Later", not "archive": the maintainer, "archive ... presumes something saved to history", then "later, with Queue it as the button".
+- **"Groom the queue" means checking every queued item against the latest decisions; order is not grooming
+  (2026-10-13, updated 2026-10-27).** An item that disagrees with a decision is merged into the item it belongs to,
+  moved to later if it is valuable, or deleted (git keeps it), as in "Queued, parked, later, deleted". The order is
+  the groom's own work (`run-queue.sh groom`), by the queue's turns, and the groom runs by itself after each add: the
+  app and bugs lanes together, the tools lane only when a tools item is added. No grooming by hand after an add. Why:
+  the maintainer, 2026-10-13: "grooming the queue means checking that all items agree with the latest decisions, some
+  may be deleted, some may be merged"; a day of decisions leaves older items describing the old behaviour and a
+  builder builds the wrong thing. 2026-10-06: "groom the queue, I'd rather not ask you to do it randomly, but you do
+  it yourself somehow". 2026-10-19: "groom the queues every time a new item is added, build and bugs go together,
+  tools are another thing, groom it only when a tool item is added to the queue". Then (2026-10-23, superseded
+  2026-10-27): "never fully drop items, make sure they're archived or something" (the tools groom had dropped "click a
+  day on the usage chart" and nobody could find it); a cut item now goes to later or is deleted, per the lifecycle
+  entry above.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,

@@ -57,6 +57,10 @@ Nothing waits.
   Two runs at once slow each other down: a server test can drop a connection under load; rerun that module before
   calling it a failure.
 - Do not push this file while a build is running in `../pr-watch-work/dev`: it forces the build to rebase.
+- A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
+  (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
+  branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
+  over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
 - Tests only with the fake gh (`tests/fake-gh`) in temporary HOMEs; nothing may reach real GitHub or the real
   LaunchAgent. Time-based features use the injectable clock, no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS

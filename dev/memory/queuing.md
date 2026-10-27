@@ -1,0 +1,84 @@
+---
+name: queuing
+description: "How work gets queued: show it first (mockup or three lines) and queue after a yes, check the queue for overlap, decisions go to DECISIONS the same day, autonomous queue work"
+metadata:
+  type: feedback
+---
+
+## Show it before it is queued
+
+Every UI change, however small (a gap, a mark's size), gets a rendered mockup shown before it is queued, ALWAYS
+(the maintainer, 2026-10-23: "when I ask for UI changes I ALWAYS want to preview the changes before queueing them").
+Three lines in words are not enough for anything that changes the look. Behaviour with nothing visible gets three short
+lines: "what you'll see / what happens by itself / what stays". Queue it only after a yes (queue-add wants a line
+Confirmed: "<their words>"). Small behaviour fixes with no choice in them need no step. Never stop a running build for a
+wording change; queue a follow-up instead unless the build would ship something the maintainer just ruled out.
+
+**Why:** 2026-10-06 the maintainer agreed ("ok") after I listed the cost: four builds stopped or redone in one evening
+(Connect three times, then "Fix" becoming a per-PR toggle), each 6-30 M units and 20-40 min, because items were queued
+on my first reading of a request. And for looks: "gotta see at least one result before deciding", "I'd like a preview";
+two full theme builds (Vintage, bronze) were thrown away because the palette was only described in words.
+
+**How to apply:** the mockup or the three lines go in the reply that proposes the item; the item file is written in the
+next turn, after the answer. Mockups take ~15 s each and cost far less than a build and its review: offer 2-4 variants
+side by side, name them (A/B/M1...), recommend one.
+- Format the user liked (2026-10-01): one picture with every state side by side, numbered, each with a one-line
+  caption (mockups/panel/panel.png: empty, each tile picked, errors, the question, shut down), rendered at real size
+  (PNG at 144 dpi so Preview shows it 1:1), one file, older variants deleted. They also want that kind of sheet in the
+  docs for finished parts.
+- mock.py loads the dashboard's real CSS: prefix a mockup's own classes (sp-, mk-...); a plain `.row` took the
+  dashboard's raised-box style and the maintainer asked "did it render correctly?" (2026-10-08). Draw on the real
+  card's look (their phone screenshots), not a made-up card; check the PNG's bottom is not cut (--height).
+- Every mockup brief says "run the ux-check skill first" (2026-10-24): two Sonnet mockup agents skipped it and drew chat
+  bubbles whose time line sat as close to the next bubble as to its own (Proximity; ux-check's 2.0 ratio would have
+  caught it). The maintainer answered with https://lawsofux.com/, which ux-check's references/laws.md already cites law
+  by law.
+- Check the shot before showing it (2026-10-14): the maintainer asked "have you seen the mockup?" when legend marks were
+  misaligned (the bar sits at a cell's right edge, the dotted mark in its middle). Before `open`, look at every column
+  of marks and every label against its line; draw marks as CSS bars of one width, not mixed glyphs.
+
+## Check the queue before queuing
+
+On 2026-10-19 the maintainer had to ask "check the queue itself, maybe it is already queued or it can be integrated
+in a queue item that touches the same code": the Decisions item duplicated queue item 10 ("Questions for others"),
+and two fixes belonged in the Ready item. Then "merge Decisions into item 10". The same day "it's not about maven
+even, should be a generalized fix" (I had proposed a Maven-only test queue).
+
+**Why:** duplicates and narrow fixes cost the maintainer rounds and the runner rework; a queue file edited after a
+runner picked it up is silently lost (the ticket-change and architecture items, 2026-10-19).
+
+**How to apply:** before proposing or writing an item, grep the queue folders (`dev/queue/{app,bugs,tests,tools,parked,later}/`; WORK.md lists no items) by its
+words and the files it touches; fold into an item that changes the same code, say which. Propose the general class
+of fix first, the example second. To change a queued item: remove it and `run-queue.sh queue-add` the new text, never
+edit a queue file a runner may already have picked up.
+
+2026-10-22 again ("make sure it isn't covered by other items in the queue first, remember that"): I offered to queue
+the stale "AC 9 partly · you" fix without checking. The overlap check comes before the offer: an offer to queue names
+the item it folds into, or says none covers it.
+
+## Decisions go into DECISIONS.md, not memory
+
+A pivotal decision is written into DECISIONS.md the day it is made, never only into a memory note. From then on, new
+work follows the new way: no building the old way first and rewriting later.
+
+**Why:** the "dev side becomes TypeScript" plan (2026-10-06) lived only in a memory note (plugin-architecture). Groom
+checks queued items only against DECISIONS.md, so for two weeks tools items kept extending Python beside TypeScript
+twins, and the queue-folder part 2 took 138 min and 35 files (2026-10-22). The maintainer: "when I added new items to
+queues I expected them to follow the latest decision"; "instead of doing it the old way and then rewriting it, it
+should've been building the new way from then".
+
+**How to apply:** when the maintainer settles something, add its DECISIONS line at once (or in the queuing agent's
+brief, landed the same day, not when the item builds). When a memory note records a direction ("long run", "from now
+on"), check that DECISIONS.md has it too.
+
+## When told to do the queue
+
+When the maintainer says to implement or work through the queue, keep going item after item without stopping to ask:
+build, review, push, next item, and report the sensible choices afterwards. The runners now do this by themselves, each
+lane one fresh session per item; the rules for a build are in WORK.md "Rules for building" (features ship fully covered
+by their own tests, bug and tools builds after a parse check; DECISIONS "Shipping never waits for tests").
+
+**Why:** the maintainer said "automatically, don't stop for me" (2026-09-26) after being asked several questions in a row.
+
+**How to apply:** run independent items side by side in their own worktrees; keep answers short; still show previews for
+purely visual choices (see "Show it before it is queued"), but don't block on them if told to proceed.

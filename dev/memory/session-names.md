@@ -19,4 +19,4 @@ LC_ALL=C); one row per session id, the one updated last; when live names repeat,
 svc-jobs"), and with the same folder, when each opened. Ticket board 0.31.0/0.31.1 has it; PR Watch's is a
 queued bug.
 
-Related: [[terminals]], [[board-depends-one-way]].
+Related: [[machine-and-tools]] (terminals).

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.25 · 2026-10-27
 
 ### A fix session PR Watch started can give its word on a teammate's comment and post its replies again
 - **Fixed** A fix, ticket or chat session of PR Watch can again say a teammate's comment is fixed and post the replies.

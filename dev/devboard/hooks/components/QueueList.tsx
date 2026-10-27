@@ -92,8 +92,12 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
   const [text = '', ...more] = titleLines(i, iw, kindW, hover)
   const name: Seg = i.building ? { key: 'shine-' + list, columns: textWidth(text), draw: { kind: 'shimmer', text, live: true } }
     : { t: more.length ? text : i.title, href: fileLink(i.spec), ...fade }
-  const first = <Line key={list + k} width={iw} segs={[...lead, name]} right={right} />
-  return more.length ? [first, ...more.map((t, m) => <Line key={list + k + '-' + m} width={iw} segs={[{ t: '    ' }, { t, href: fileLink(i.spec), ...fade }]} />)]
+  const hot = !i.building && i.title === hover               // under the pointer: a faint band, bold text, no fade or kind colour
+  const lit = (s: Seg): Seg => (hot && 't' in s ? { t: s.t, b: true, ...(s.href ? { href: s.href } : {}) } : s)
+  const { Box } = drawing().el
+  const band = (el: JSX.Element, key: string) => (hot ? <Box key={'band-' + key} flexDirection="column" backgroundColor="userMessageBackground">{el}</Box> : el)
+  const first = band(<Line key={list + k} width={iw} segs={[...lead, name].map(lit)} right={right.map(lit) as TextSeg[]} />, list + k)
+  return more.length ? [first, ...more.map((t, m) => band(<Line key={list + k + '-' + m} width={iw} segs={[{ t: '    ' }, { t, href: fileLink(i.spec), ...fade }].map(lit)} />, list + k + '-' + m))]
     : first
 }
 

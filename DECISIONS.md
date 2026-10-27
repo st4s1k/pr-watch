@@ -4775,3 +4775,12 @@ shipped is in `CHANGELOG.md`.
   plugins, modules ... like unix philosophy"; then "Write all".
   Then (2026-10-27): five, not nine: simplicity, order, rules, honest state, undo (restraint, small pieces and one voice
   fold into them; proof is how a change is judged). The maintainer: "five is good, keep undo and honest state".
+- **Queued, parked, archived, deleted: one meaning each, moved by the runner, every move one line (2026-10-27).**
+  Queued: do it, in order. Parked: blocked on a named condition the runner checks ("Waits: item X done", "state
+  machine step N", "maintenance mode", "the maintainer's word"); met, it goes back by itself and the maintainer gets one
+  line of what moved. Archived (`dev/queue/archive/<lane>/`): valuable, not now, with a "Valuable:" line; no timer, no
+  question. Cut items: the groom archives the valuable ones and deletes the rest (git keeps them). A condition that
+  cannot be checked, or a failed move, is shown, never silent. Why: the maintainer sorted about 20 mixed parked items
+  by hand; "having park as a temporary state for the items that can't be queued yet, like a backlog", "by themselves,
+  and tell me in one line what moved", "I want a smooth automated pipeline, with robust rules and transparent handling
+  of edge-cases and errors".

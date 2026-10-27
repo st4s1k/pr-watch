@@ -6,8 +6,8 @@ terminal's on the ticket's card). ACTS' mine is Start in my session's: your own 
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
 or <repo>-<KEY> for a story's subtask that came after another; never your checkout; a Resume takes up the one there),
-in a window on PR Watch's tmux server (pr-watch+dev-<repo>-<KEY>), named "<KEY> · Implementing", by its own ticket's key, a subtask's too: once its PR
-opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
+in a window named by its job, key and repo (bin/sessions/: "plan-<KEY>-<repo>", "build-" from Build it, "-2" for a second
+one), by its own ticket's key, a subtask's too: once its PR opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
 It follows PR Watch's skill pr-implement (reads, plans, asks you, waits for Build it), with the model of Settings ›
 Reviews › Model per review's "Planning a ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
 starts again in the same conversation (`--resume`) on that row's, Build it its first message (Acts.switch()); and
@@ -26,7 +26,7 @@ A session your user named another repo for (`pr-watch-ctl.sh repo`, bin/tickets/
 the old session, removes its worktree when it holds no work of its own, and starts in the named repo, its first prompt
 a Resume that says why and to read the notes first. A ticket whose plan names another watched repo gets a session
 there too, a part (bin/tickets/parts.py: its record "<STORY>@<repo>"): its worktree <repo>-<STORY>, its name
-"<STORY> · Implementing · <repo>", its first prompt its change and the story's session, which plans. register(host) gives the watcher's check that turn
+"plan-<STORY>-<repo>", its first prompt its change and the story's session, which plans. register(host) gives the watcher's check that turn
 (bin/pr-watchd.py), so it comes without the tab open.
 
     ticketstart.py run <STORY or STORY@repo> <state folder>
@@ -45,6 +45,7 @@ import devhands  # noqa: E402
 import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 from tickets.api import ticketauto  # noqa: E402
 import ticketfacts  # noqa: E402
 from tickets.api import ticketflow  # noqa: E402
@@ -93,21 +94,11 @@ class Hands(devhands.Hands):
         return tickets.subtasks_of(prwatch.HOST, config, key)
 
 
-def window_name(repo_name, story):
-    return f"{devhands.PREFIX}{repo_name}-{story}"
-
-
 def worktree_path(config, repo_name, story, held=None):
     """The story's worktree; one of its own for a subtask that came after another (held["after"]): the PR before
     may still be open, its worktree on its branch."""
     unit = held["key"] if held and held.get("after") else story
     return os.path.join(config["state_dir"], "checkouts", devhands.DEV, f"{repo_name}-{unit}")
-
-
-def session_name(story, part=None):
-    """Its name carries the story's key: the ticket's sessions are found by it (bin/ticketsession.py); a part's, its
-    repo too."""
-    return f"{story} · Implementing" + (f" · {part}" if part else "")
 
 
 def first_prompt(config, story, held, where, extra=""):
@@ -261,19 +252,19 @@ def begin(config, story, held, now, hands, part=None):
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story, held))
     own = story if part else held["key"]                   # a subtask's session is named and placed by its own key
-    session, name, window = str(uuid.uuid4()), session_name(own, part), window_name(repo["name"], own)
+    session, name = str(uuid.uuid4()), sessions.new(config["state_dir"], "build" if held.get("build") else "plan", repo["name"], ticket=own)
     subtasks = story_subtasks(config, held["key"], story, hands)
     keys = story_keys(held["key"], story, subtasks)
     limits = limits_of(config, story, held, hands, where, session, subtasks)
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
     prompt = first_prompt(config, story, held, where, extra) + reviews.standing_paragraph(model)   # on Opus: last
-    hands.launch(config, repo, window, where, session, name, prompt, limits, flags, system=system,
+    hands.launch(config, repo, name, where, session, name, prompt, limits, flags, system=system,
                  status=status_of(config, held["key"]))
     known = keys[1:] or (held.get("subtasks") if held["key"] == story else None)   # Jira silent: the ones it had
     subtasks = {"subtasks": known} if known else {}        # their steps and questions are the session's too
     return dict({field: value for field, value in held.items() if field not in ("from", "subtasks")}, state="started",
-                session=session, name=name, tmux=window, where=where, at=now.strftime(prwatch.STAMP), **subtasks,
+                session=session, name=name, tmux=name, where=where, at=now.strftime(prwatch.STAMP), **subtasks,
                 **theirs_at_start(config, held, known), **model)
 
 

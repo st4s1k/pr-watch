@@ -24,5 +24,4 @@ once = sessionlist.once                                # sessions(), read at the
 messaging, named, transcript, claude_dir = (sessionlist.messaging, sessionlist.named, sessionlist.transcript,
                                             sessionlist.claude_dir)
 label = sessionlist.label                              # a session's name as lists say it: with its folder beside a twin
-is_review = sessionlist.is_review                    # a review window's tmux name, not a fix, ticket or chat one
-TMUX_PREFIX = sessionlist.TMUX_PREFIX                  # every tmux session pr-watch starts
+is_review = sessionlist.is_review                    # a review window's tmux name (the name table's job), not a fix, ticket or chat one

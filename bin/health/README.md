@@ -9,6 +9,7 @@ errors", "Claude Code is logged out only when it says so".
 
 - From the host (`core/host.py`): `github` for who gh is logged in as on each host, and what `report(...)` needs for
   the network pause's record (through the netpause api).
+- From the sessions feature's api: `read`, `ours` (the name table: a session's job, and whether PR Watch started it).
 - From core: `core.clock` (stamps), `core.files` (the kept login answer, written whole), `core.log` (one line),
   `core.commands` (ps, for when a session's process started).
 - From the netpause feature's api: `offline` (a probe that got no answer) and `pause_for_claude` (Claude's servers do
@@ -34,7 +35,6 @@ It hooks no point: the top calls its api. Each name is typed.
 | `label(one, unnamed)` | a session's name as every list and line says it: beside another live session of that name, its folder's last part too (and when it opened, in the same folder) | `bin/tellcard.py`, `bin/devsession/devsession.py`, `bin/promptwait.py`, `bin/ticketfacts.py`, the My PRs cards |
 | `files_of`, `newest`, `of_pid`, `messaging`, `named` | one session's files, its newest process, the session a process runs, whether it takes messages, its name | `bin/answers.py` and the other commands that give it to `core/caller.py`, `bin/reviews/messages.py` (for `core/messenger.py`), `bin/errorsctl.py`, … |
 | `transcript(session)`, `claude_dir()` | the log Claude Code keeps of a session, and its config folder | the cards' hover, the model list, refused steps, … |
-| `TMUX_PREFIX` | the start of every tmux session pr-watch starts | `bin/background.py` (`PREFIX`) |
 
 ## The files it owns
 

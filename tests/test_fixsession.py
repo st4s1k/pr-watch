@@ -1,5 +1,5 @@
 """In My tickets' automatic flow each PR gets a fix session of its own (bin/fixsession.py): while a story builds by
-itself, each PR's findings start a fix session of that PR alone, named "<subtask> · Fixing #<PR>"; the story's
+itself, each PR's findings start a fix session of that PR alone, named "fix-<subtask>-<repo>-<PR>"; the story's
 implementing session gets none of them, only one line on each push; a merged PR ends its fix session; with Build by
 itself off, the ticket's session gets the findings as before; a messenger's name says the key it carries to. The
 maintainer, 2026-10-16: "right now they all send prfix to the implementation session, not each own's sessions". No
@@ -51,7 +51,8 @@ class FixSession(devstart_tests.Setup):
         self.addCleanup(spawned.stop)
 
     def look(self, folder):
-        return {"/work/impl": ("api", devstart_tests.RETRY)}.get(folder) or super().look(folder)
+        return {"/work/impl": ("api", devstart_tests.RETRY), "/work/f199": ("api", devstart_tests.RETRY),
+                "/work/f200": ("api", UPLOAD)}.get(folder) or super().look(folder)
 
     def start_both(self):
         """The turn and both starts: {PR: what was launched for it}."""
@@ -74,9 +75,9 @@ class FixSession(devstart_tests.Setup):
             self.assertTrue(devstart.run(self.config, "api", number, T0, hands)[0])
             launched[number] = hands.launched[0]
         self.assertEqual([(one["name"], one["window"], one["where"]) for one in launched.values()],
-                         [("ABC-121 · Fixing #199", "pr-watch+dev-api-199", devstart_tests.devhands.worktree_path(
+                         [("fix-ABC-121-api-199", "fix-ABC-121-api-199", devstart_tests.devhands.worktree_path(
                              self.config, "api", 199)),
-                          ("ABC-122 · Fixing #200", "pr-watch+dev-api-200", devstart_tests.devhands.worktree_path(
+                          ("fix-ABC-122-api-200", "fix-ABC-122-api-200", devstart_tests.devhands.worktree_path(
                               self.config, "api", 200))], "each in the PR's own worktree")
         self.assertIn("From now on you are the fix session of api #199 alone", launched[199]["text"])
         self.assertNotIn("every PR of it", launched[199]["text"])
@@ -108,12 +109,12 @@ class FixSession(devstart_tests.Setup):
             self.due()
             self.assertTrue(devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))[0])
         self.assertEqual(spawned.call_args.args[1:], (self.config["state_dir"], "api", "199", "ABC-120",
-                                                       "ABC-121 · Fixing #199", fixsession.BEGUN))
+                                                       "fix-ABC-121-api-199", fixsession.BEGUN))
         sent = mock.Mock(return_value=("sent", ""))
-        fixsession.tell(self.config, "api", 199, "ABC-120", "ABC-121 · Fixing #199", fixsession.BEGUN, send=sent)
+        fixsession.tell(self.config, "api", 199, "ABC-120", "fix-ABC-121-api-199", fixsession.BEGUN, send=sent)
         record, text = sent.call_args.args[1:]
         self.assertEqual(record["session"], "id-impl")
-        self.assertEqual(text, "ABC-121 · Fixing #199 started for api #199. Hand it that PR's rebase, test run and "
+        self.assertEqual(text, "fix-ABC-121-api-199 started for api #199. Hand it that PR's rebase, test run and "
                                "push with change; do none of them yourself.")
 
     def test_the_implementing_session_is_never_the_prs_session(self):
@@ -129,7 +130,7 @@ class FixSession(devstart_tests.Setup):
     def test_the_implementing_session_hears_one_line_on_each_push_of_a_fix_session(self):
         launched = self.start_both()
         own = launched[199]["session"]
-        self.found += [session("ABC-121 · Fixing #199", self.where, sid=own, busy=True)]
+        self.found += [session("fix-ABC-121-api-199", self.where, sid=own, busy=True)]
         fixpush.change(self.config["state_dir"], "api", 199, {"pushed": {"sha": "2" * 40, "ids": ["f1", "f2"],
                                                                          "own": own}})
         with mock.patch.object(fixsession.devhands, "spawn") as spawned:
@@ -137,12 +138,12 @@ class FixSession(devstart_tests.Setup):
             devend.finished(self.config, T0 + timedelta(minutes=1), lambda: self.found)   # the same push: told once
         self.assertEqual(len(spawned.call_args_list), 1, "a send of its own, never in the turn")
         args = spawned.call_args.args[1:]
-        self.assertEqual(args, (self.config["state_dir"], "api", "199", "ABC-120", "ABC-121 · Fixing #199", "2" * 40))
+        self.assertEqual(args, (self.config["state_dir"], "api", "199", "ABC-120", "fix-ABC-121-api-199", "2" * 40))
         sent = mock.Mock(return_value=("sent", ""))
         fixsession.tell(self.config, "api", 199, *args[3:], send=sent)
         record, text = sent.call_args.args[1:]
         self.assertEqual(record["session"], "id-impl")
-        self.assertEqual(text, "ABC-121 · Fixing #199 pushed 2222222 to api #199 (fixes f1, f2). Nothing for you to "
+        self.assertEqual(text, "fix-ABC-121-api-199 pushed 2222222 to api #199 (fixes f1, f2). Nothing for you to "
                                "do: it fixes that PR on its own, and you go on building.")
 
     def test_a_failing_check_alone_starts_the_prs_fix_session(self):
@@ -158,12 +159,12 @@ class FixSession(devstart_tests.Setup):
         self.found += [session("ABC-121 · Fixing #199", self.where, sid=launched[199]["session"])]
         self.settle(199)
         self.assertEqual(devend.finished(self.config, T0, lambda: self.found), [], "nothing left: it stays, idle")
-        self.assertIn("pr-watch+dev-api-199", self.alive)
+        self.assertIn("fix-ABC-121-api-199", self.alive)
         devstart.drop(self.config, ["api#199"])
         said = devend.finished(self.config, T0, lambda: self.found)
         self.assertEqual(said, ["api#199: the session Auto-fix started for ABC-121 ended: its PR is merged or closed"])
-        self.assertNotIn("pr-watch+dev-api-199", self.alive, "its window closed")
-        self.assertIn("pr-watch+dev-api-200", self.alive, "the other PR's runs on")
+        self.assertNotIn("fix-ABC-121-api-199", self.alive, "its window closed")
+        self.assertIn("fix-ABC-122-api-200", self.alive, "the other PR's runs on")
         self.assertNotIn("api#199", devstart.read(self.config))
 
     def settle(self, number):
@@ -181,7 +182,7 @@ class FixSession(devstart_tests.Setup):
         self.found = listed + [session("ABC-121 · Fixing #199", self.where, sid=launched[199]["session"])]
         self.due(T0 + timedelta(minutes=1))                        # seen running
         self.found = listed
-        self.alive.discard("pr-watch+dev-api-%d" % number)
+        self.alive.discard(f"fix-ABC-{120 + (number - 198)}-api-{number}")
         self.settle(number)
         self.due(T0 + timedelta(minutes=5))
         self.assertEqual(devstart.read(self.config)["api#%d" % number]["state"], "ended")
@@ -203,7 +204,7 @@ class FixSession(devstart_tests.Setup):
         hands = FakeHands(alive=self.alive)
         self.assertEqual(devstart.run(self.config, "api", 199, T0 + timedelta(minutes=8), hands),
                          (True, "started ABC-121's session"))
-        self.assertEqual(hands.launched[0]["name"], "ABC-121 · Fixing #199")
+        self.assertEqual(hands.launched[0]["name"], "fix-ABC-121-api-199-2", "started again: round 2")
 
     def test_an_ended_fix_session_does_not_start_again_for_work_it_was_started_with(self):
         self.end_fix_session()
@@ -236,6 +237,32 @@ class FixSession(devstart_tests.Setup):
         carry(self.found)
         self.assertEqual([name for name, _ in sent], ["ABC-121 · Fixing #199"])
         self.assertIn("h1 · PR Watch hands you a change", sent[0][1])
+
+    def test_a_message_for_a_pr_goes_to_the_session_the_table_names_for_it(self):
+        """2026-10-27: messages for #121 went to #120's session: the record of one PR held the other's."""
+        self.found += [session("fix-ABC-121-api-199", "/work/f199", tmux="fix-ABC-121-api-199", by_pr_watch=True),
+                       session("fix-ABC-122-api-200", "/work/f200", tmux="fix-ABC-122-api-200", by_pr_watch=True)]
+        ticketsession.change(self.config, "api#200", {"session": "id-fix-ABC-121-api-199", "name": "fix-ABC-121-api-199",
+                                                      "pid": 1, "at": "2026-10-07T09:00:00Z", "claimed": "started"})
+        shown = ticketsession.chosen(self.config, "api", 200, selfreview.read(self.config, "api", 200), self.found,
+                                     self.look, T0)
+        self.assertEqual([one["name"] for one in shown["sessions"]], ["fix-ABC-122-api-200"])
+        self.assertEqual(ticketsession.read(self.config)["api#200"]["session"], "id-fix-ABC-122-api-200")
+        self.assertIn("named for another PR", self.actions())
+
+    def test_a_session_you_gave_the_pr_on_the_card_is_kept_whatever_its_window_is_named(self):
+        self.found += [session("fix-ABC-121-api-199", "/work/f199", tmux="fix-ABC-121-api-199", by_pr_watch=True)]
+        ticketsession.change(self.config, "api#200", {"session": "id-fix-ABC-121-api-199", "name": "x", "pid": 1,
+                                                      "at": "2026-10-07T09:00:00Z", "claimed": "card"})
+        shown = ticketsession.chosen(self.config, "api", 200, selfreview.read(self.config, "api", 200), self.found,
+                                     self.look, T0)
+        self.assertEqual([one["session"] for one in shown["sessions"]], ["id-fix-ABC-121-api-199"])
+
+    def test_an_old_named_fix_window_is_still_found_for_its_pr(self):
+        self.found += [session("ABC-121 · Fixing #199", "/work/f199", tmux="pr-watch+dev-api-199", by_pr_watch=True)]
+        shown = ticketsession.chosen(self.config, "api", 199, selfreview.read(self.config, "api", 199), self.found,
+                                     self.look, T0)
+        self.assertEqual([one["name"] for one in shown["sessions"]], ["ABC-121 · Fixing #199"])
 
 
 class MessengerName(unittest.TestCase):

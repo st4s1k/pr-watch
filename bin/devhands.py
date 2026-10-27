@@ -35,7 +35,6 @@ from reviews import api as reviews  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
 GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: grants_path()
-PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
 SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one Auto-fix's session follows
 # the skills the session on a ticket follows and leans on: it implements, then answers its PR's findings
 TICKET_SKILLS = ("pr-implement", SKILL, "check-reference", "writing-std")

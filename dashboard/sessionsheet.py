@@ -7,7 +7,6 @@ Stop or End session, Export (the page's own), End it on a red row. Also the coun
 menu-bar panel (badge()), and Export (export()).
 """
 import os
-import re
 import sys
 import traceback
 from datetime import timedelta
@@ -20,6 +19,7 @@ import devstart  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from sessions import api as names  # noqa: E402
 import rogue  # noqa: E402
 import sessionend  # noqa: E402
 from core import sessionfile, tmux  # noqa: E402
@@ -27,7 +27,6 @@ from thread import api as thread  # noqa: E402
 from activity.api import sessionlog  # noqa: E402
 
 PER_PAGE = 50
-WINDOW = re.compile(r"^pr-watch-(.+)-(\d+)(?:-reopened)?$")   # a review window's name: its repo and PR
 
 
 def plus(text, minutes):
@@ -104,15 +103,15 @@ def from_book(config, found, exportable, flagged):
     return rows
 
 
-def from_scan(flagged, found):
+def from_scan(config, flagged, found):
     """The rogue sessions no row took, and PR Watch's own parts (found: rogue.scan(), None when tmux cannot tell),
-    as rows."""
-    rows = []
+    as rows; a window's repo, PR and job from its name (bin/sessions/)."""
+    rows, repos = [], [one["name"] for one in config.get("repos") or []]
     for mark in flagged.values():
-        named = WINDOW.match(mark.get("tmux") or "")
+        named = names.read(mark.get("tmux"), repos) or {}
         rows.append({"tmux": mark.get("tmux"), "pid": mark.get("pid"), "session": mark.get("session"),
-                     "repo": mark.get("repo") or (named.group(1) if named else None),
-                     "pr": mark.get("pr") or (int(named.group(2)) if named else None), "job": "",
+                     "repo": mark.get("repo") or named.get("repo"),
+                     "pr": mark.get("pr") or named.get("pr"), "job": named.get("job") or "",
                      "head": None, "startedAt": mark.get("since"), "endedAt": None, "why": "", "detail": "",
                      "state": "ended" if mark["why"] == reviews.WINDOW_GONE else "running", "until": None,
                      "rogue": mark["why"], "own": "",
@@ -161,7 +160,7 @@ def rows_of(config, now, found):
     flagged = {mark.get("tmux") or f"pid {mark['pid']}": mark for mark in rogue.rogues(config, found, now)} \
         if found else {}
     rows = from_book(config, found or rogue.records(config), exportable_of(config), flagged)
-    return ordered(rows + from_scan(flagged, found) + from_starts(config))
+    return ordered(rows + from_scan(config, flagged, found) + from_starts(config))
 
 
 def tallied(row):

@@ -10,10 +10,11 @@ import sys
 from typing import Any, Dict, Optional, Set, TypeVar
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from health import api as health  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 
+PREFIX = "pr-watch-"                                   # a review window's tmux name starts with it (until the review names move to bin/sessions/)
 REOPENED = "-reopened"                                 # the end of a reopened session's tmux name
-TIMER = f"{health.TMUX_PREFIX}timer"                   # the review timer's window: a review's name ends in -<pr>
+TIMER = sessions.TIMER                                 # the review timer's window: a review's name ends in -<pr>
 Kept = TypeVar("Kept")
 
 
@@ -35,7 +36,7 @@ def load(path: str, default: Kept) -> Kept:
 
 def session_name(repo_name: str, number: int) -> str:
     """The tmux name of a PR's review session: pr-watch-<repo>-<PR>."""
-    return f"{health.TMUX_PREFIX}{repo_name}-{int(number)}"
+    return f"{PREFIX}{repo_name}-{int(number)}"
 
 
 def reopened_name(repo_name: str, number: int) -> str:

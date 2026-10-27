@@ -58,7 +58,7 @@ def begin(host: Host, config: dict, state_dir: str, acts: start.Acts, story: str
     step = said.get("step")
     if step not in work.STEPS or work.STEPS.index(step) < FROM or step == work.DONE:
         return
-    now, name = host.clock().strftime(clock.STAMP), record.get("name") or f"{story} · Implementing"
+    now, name = host.clock().strftime(clock.STAMP), record.get("name") or f"{story}'s session"
     for also in (said.get("plan") or {}).get("also") or []:
         repo = also["repo"]
         if repo in have or not _may_run(config, record, said, repo):

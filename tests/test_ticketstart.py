@@ -101,7 +101,7 @@ class Run(unittest.TestCase):
         launched, where = hands.launched[0], os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-1")
         folder = work.folder(self.config["state_dir"], "ABC-11")
         self.assertEqual((launched["window"], launched["where"], launched["name"], hands.skills),
-                         ("pr-watch+dev-api-ABC-11", where, "ABC-11 · Implementing", ["pr-implement"]))
+                         ("plan-ABC-11-api", where, "plan-ABC-11-api", ["pr-implement"]))
         self.assertEqual((launched["flags"], launched["resume"]), (["--model", "opus", "--effort", "high"], False),
                          "Settings' Planning a ticket")
         limits = launched["limits"]
@@ -134,7 +134,7 @@ class Run(unittest.TestCase):
         ticketstart.run(self.config, "ABC-1", T0, hands)
         own = ticketsession.read(self.config)["ABC-1 in api"]
         self.assertEqual((own["session"], own["name"], own.get("ended")),
-                         (hands.launched[0]["session"], "ABC-11 · Implementing", None))
+                         (hands.launched[0]["session"], "plan-ABC-11-api", None))
         self.assertEqual(own["why"], "PR Watch started it on My tickets")
 
     def test_a_session_of_the_ticket_that_runs_is_not_taken_by_the_start(self):
@@ -257,7 +257,7 @@ class Run(unittest.TestCase):
         launched = hands.launched[0]
         where = os.path.join(self.config["state_dir"], "checkouts", ".dev", "web-ABC-1")
         self.assertEqual((launched["window"], launched["where"], launched["name"]),
-                         ("pr-watch+dev-web-ABC-1", where, "ABC-1 · Implementing · web"))
+                         ("plan-ABC-1-web", where, "plan-ABC-1-web"))
         self.assertEqual(hands.asked, ["ABC-1"], "the real story's subtasks")
         text = launched["text"]
         for said in ("You build one part of ABC-11 in web: the Cancel button.", '"ABC-1 · Implementing" in api',
@@ -267,8 +267,8 @@ class Run(unittest.TestCase):
         self.assertNotIn(ticketstart.PLAN_NOW, text)
         kept = starts.every(self.config["state_dir"])
         self.assertEqual((kept["ABC-1@web"]["state"], kept["ABC-1@web"]["tmux"], kept["ABC-1"]["state"]),
-                         ("started", "pr-watch+dev-web-ABC-1", "started"), "the part's own record")
-        self.assertEqual(ticketsession.read(self.config)["ABC-1 in web"]["name"], "ABC-1 · Implementing · web",
+                         ("started", "plan-ABC-1-web", "started"), "the part's own record")
+        self.assertEqual(ticketsession.read(self.config)["ABC-1 in web"]["name"], "plan-ABC-1-web",
                          "the ticket's dev session in its repo")
 
     def test_first_prompt_says_finish_in_jira(self):
@@ -417,7 +417,7 @@ class Run(unittest.TestCase):
         launched = hands.launched[0]
         self.assertEqual((launched["where"], launched["window"], launched["name"]),
                          (os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-12"),
-                          "pr-watch+dev-api-ABC-12", "ABC-12 · Implementing"),
+                          "plan-ABC-12-api", "plan-ABC-12-api"),
                          "the PR before may still be open in the story's worktree; a subtask has its own session")
         self.assertIn(ticketstart.PLAN_NOW + ticketprompt.AFTER.format(after="ABC-11"), launched["text"])
         self.assertIn("implement ABC-12", launched["text"])

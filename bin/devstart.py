@@ -4,13 +4,13 @@ to you) or a teammate's comment, and no Claude session on its ticket (bin/ticket
 (bin/devsession/claimwait.py: a session may claim it first, "Start a new one" ends the wait), or one of yours there that is gone
 or has not answered for 10 min (bin/takeover.py: it takes the PR from it), PR Watch starts one: Claude Code in a
 worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone, never your
-checkout), in a window on PR Watch's tmux server, the open findings in its first prompt, named with the story's label
-("UPL-018 · Auto-fix": bin/tickets/ticketlabels.py), else its key. It follows PR Watch's own fix skill (skills/pr-fix), never
+checkout), in a window on PR Watch's tmux server, the open findings in its first prompt, named by its job, ticket, repo
+and PR ("fix-ABC-120-api-199": bin/sessions/). It follows PR Watch's own fix skill (skills/pr-fix), never
 your own skills: it debates the findings with the review, fixes and pushes per Auto-fix's rules, in don't-ask mode
 with a list fixed at its start (bin/fixtools.py: the repo's build and test commands, git add, commit --amend, the push
 with a lease); it becomes the ticket's session (bin/health/ counts it as yours: its window's name is no review's).
 Auto-fix off starts nothing. While the PR's story builds by itself, the session is that PR's own fix session alone
-(bin/fixsession.py: "ABC-121 · Fixing #199").
+(bin/fixsession.py: "fix-ABC-121-api-199").
 
 The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal; one that took the PR from
 yours, "PR Watch's own session fixes this: no session of yours answered in 10 min". A start that cannot be made
@@ -57,11 +57,11 @@ import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
-from tickets.api import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 from devsession.api import tiekey  # noqa: E402
 from core import checkround, files, tmux, usagewait  # noqa: E402
 from health import api as health  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 from settle import api as settle  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -98,21 +98,15 @@ def stamp(now):
     return now.strftime(prwatch.STAMP)
 
 
-def window_name(repo_name, number):
-    return f"{devhands.PREFIX}{repo_name}-{int(number)}"
+def key_of(ticket):
+    """The ticket key in the session's name: the PR's own key for a PR's own fix session (bin/fixsession.py), else its
+    story, else None."""
+    return (ticket.get("fix") and ticket.get("own")) or ticket["ticket"]
 
 
 def label_of(ticket, repo_name, number):
-    """The ticket's name in the words: the PR's own key for a PR's own fix session (bin/fixsession.py), else its story,
-    else the PR."""
-    return (ticket.get("fix") and ticket.get("own")) or ticket["ticket"] or f"{repo_name} #{int(number)}"
-
-
-def session_name(config, label):
-    """The name of the session it starts: the story's label (bin/tickets/ticketlabels.py), else `label` (label_of()); a
-    session named for another story is never the ticket's (bin/ticketsession.py)."""
-    labels = ticketlabels.of(config, label)
-    return f"{labels[0] if labels else label} · Auto-fix"
+    """The ticket's name in the words: key_of(), else the PR."""
+    return key_of(ticket) or f"{repo_name} #{int(number)}"
 
 
 # ---------- the turn ----------
@@ -263,12 +257,10 @@ def run(config, repo_name, number, now=None, hands=None):
             if why else (False, "no longer wanted")
     settle_claim(config, ticket["key"], claimed, {**claimed, "state": "started", "session": session, "name": name,
                                                   "at": stamp(now or prwatch.clock()), "where": where,
-                                                  "tmux": window_name(repo_name, number), "ids": ids + labels,
-                                                  **fixsession.marks(ticket)})
+                                                  "tmux": name, "ids": ids + labels, **fixsession.marks(ticket)})
     because = claimed.get("because") or takeover.NOBODY
     prwatch.log_action(config["state_dir"], f"{repo_name} #{number}: Auto-fix started {label}'s session in {where} "
-                                            f"(tmux {window_name(repo_name, number)}, {because}), told "
-                                            f"{', '.join(ids + labels)}")
+                                            f"(tmux {name}, {because}), told {', '.join(ids + labels)}")
     return True, f"started {label}'s session"
 
 
@@ -290,8 +282,8 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
     ticket (ticketsession.of_pr())."""
     import handgrants                                     # here: it imports this module
     import pushfixes                                      # here: it imports needsyou, which reads this module
-    ticket, (role, name) = of["key"], fixsession.started(config, of, repo_name, number) if of.get("fix") else (
-        ROLE.format(label=label, repo=repo_name), session_name(config, label))
+    ticket = of["key"]
+    role = fixsession.started(config, of, repo_name, number) if of.get("fix") else ROLE.format(label=label, repo=repo_name)
     branch, repo = devhands.branch_of(review), devhands.watched(config, repo_name)
     hands.ready(config, now)
     where = hands.worktree(config, repo, number, branch)
@@ -305,13 +297,13 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
             or not takeover.stands(config, repo_name, number, own, claimed, now):
         settle_claim(config, ticket, claimed, None)    # meanwhile: claimed again, off, or a session of yours on it
         raise devhands.Refused("")
+    name = sessions.new(config["state_dir"], "fix", repo_name, number, key_of(of))   # the window's and Claude's name
     told = {"session": session, "name": name, "cwd": where, "repo": repo_name}   # before it starts: the hook at its
     devtell.remember(config, repo_name, number, told, now, f"its first prompt: {', '.join(ids)}", "prompt", ids=ids)
     handgrants.lend_open(config, repo_name, number, session)    # the open hands lend it their commands too
     limits = devhands.pr_limits(config, where, branch, session)
     try:                                                                         # first prompt then adds nothing
-        hands.launch(config, repo, window_name(repo_name, number), where, session, name, text, limits,
-                     rules=devhands.pr_rules(config, where, limits))
+        hands.launch(config, repo, name, where, session, name, text, limits, rules=devhands.pr_rules(config, where, limits))
     except Exception:
         untell(config, repo_name, number, session, ids)
         raise
@@ -368,7 +360,7 @@ def card(config, repo_name, number, review, tell, ids):
     own_end = shown == "ended" and (tell.get("ended") or {}).get("name") == kept.get("name")   # its own end: a window stuck at a prompt is not it running
     if live is not False and (shown == "none" or shown in LOST_LINE and not own_end and tmux.alive(kept["tmux"])):   # it lives: its line and terminal stay
         return dict(tell, state="started", ids=ids, because=kept.get("because"), session=kept["session"],
-                    name=kept.get("name"), tmux=kept["tmux"])
+                    name=kept.get("name"), tmux=kept["tmux"], ours=sessions.ours(kept["tmux"]))
     return tell
 
 

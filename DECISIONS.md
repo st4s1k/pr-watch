@@ -450,6 +450,14 @@ shipped is in `CHANGELOG.md`.
   Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
   Why: typing into the session can run anything its allowed list lets it run; the queue item asked for "localhost
   only, token required, Origin checked on every terminal request". Claude Code uses Esc to interrupt.
+  Then (2026-10-27) viewing is not typing: any session PR Watch runs in its tmux can be watched view-only, also
+  from the phone (no keys sent, a snapshot every 2 s while open). Every session mention in the page is one link
+  part (`ui/sessionlink/`, given the session id) that opens one viewer in the side column, where the chat opens
+  (look A of `dev/mockups/session-view/`; a bottom sheet on the phone; an ended session shows its last screen,
+  greyed). On a card row a click on the name opens the screen; the row's menu moves to a small ⌄ beside it.
+  Typing stays in Open terminal, on the Mac only. Why: the maintainer, "I want to be able to click on any session
+  mention and open a tmux view in UI view-only", "a generalized component … single point of truth"; picked A
+  after the argument (rows and screen side by side), "Yes, view-only on the phone".
 - **A done review's open session is ended by "End session", never "Close".** Hover: "The review is done; this ends
   its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
   closes the terminal); a recheck running there gets Stop, which asks first.

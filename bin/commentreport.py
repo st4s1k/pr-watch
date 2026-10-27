@@ -135,7 +135,7 @@ def main():
     parsed = fixplace.split(args)                       # one place for the fix: a diff or a folder
     if not parsed or len(parsed[0]) != 5 or not parsed[0][1].isdigit() or reply == "":
         sys.exit(__doc__)
-    if os.environ.get("PR_WATCH_BACKGROUND"):
+    if health.is_review(os.environ.get("PR_WATCH_BACKGROUND")):
         sys.exit("pr-watch: the word on a teammate's comment is the session's on the PR's branch, not the review's")
     args, diff_file, folder = parsed
     diff = fixplace.diff_named(diff_file)

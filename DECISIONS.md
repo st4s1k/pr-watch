@@ -4014,6 +4014,9 @@ shipped is in `CHANGELOG.md`.
   workflow is relevant only for direct terminal work without PR watch, like asking to wait, app wins if auto", then
   "queue it" to the mockup. The path: the maintainer, 2026-10-22, "queue the fix" (API-4664 sat in Pending, which
   offers no move to Ready to Test, only to Deployed on DEV, which does).
+  Then (2026-10-27): a ticket whose status comment says QA cannot test it ("Can QA test it: No") is moved to Closed
+  when its PR merges, never to Ready to Test, whatever the merge row says. The maintainer, of API-5151 (test code only,
+  sent to Ready to Test): "a ticket that QA can't test should not go in ready for test", then "closed".
   Then (2026-10-09 23:40): the one Jira move that exists first (To Do to In Progress when Build it starts, v1.145.0)
   is confirmed. The maintainer: "it's good to update jira status". Also "ok when ships then we'll integrate":
   ticket-workflow joined Your instructions when part 4 shipped (v1.150.0, v1.151.0); a skill taken as rules only adds

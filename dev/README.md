@@ -403,9 +403,10 @@ After each run, passed or failed, the tests job scans origin/main with SonarQube
 sonar before every release"; `runner/ts/sonar.ts`, `sonarworld.mjs`), after the release is counted, so a scan never holds a
 release; the same main is not scanned twice, and a ticket session that waits for the Mac skips it. Docker or the server
 down: one line in queue.log ("sonar: skipped, Docker not running"), never a failure. The first scan only sets the baseline
-in `state/sonar-seen.json`: what is open then is never queued. Later, each reliability or security issue not in that file
-becomes one S · bug item ("SonarQube <rule> at <file>:<line> on vX.Y.Z.", at most 8 per scan; the lane is the tools for a file
-in dev/, else the bugs), and its key is kept for good, so a reopened issue is not queued again; one the queue refused is
+in `state/sonar-seen.json`: what is open then is never queued. Later, the reliability or security issues not in that file
+become one S · bug item per lane ("SonarQube: N new findings on vX.Y.Z.", grouped by file, a line each with rule, line and
+message; the lane is the tools for a file in dev/, else the bugs; nothing under dev/specs/ or dev/mockups/, which the scan
+leaves out too), and their keys are kept for good, so a reopened issue is not queued again; an item the queue refused is
 tried at the next scan. A false positive a build names in its commit message ("Sonar false positive: <rule> <file>:<line>,
 <why>") is marked false positive on the server, with the reason as a comment, and never queued. Maintainability is only counted. The Tests heading says it: "SonarQube: 3 new queued, 412
 maintainability", or "SonarQube: skipped, Docker down" (amber; so is "scan failed").

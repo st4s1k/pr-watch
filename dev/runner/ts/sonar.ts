@@ -1,10 +1,10 @@
 // The SonarQube look after a tests job run (the maintainer, 2026-10-24: "run sonar before every release"; picked "Scan
-// each release, queue findings"): origin/main is scanned once, in the tests job's slot, after its suite. A reliability
-// or security issue not seen before becomes a bug item; maintainability is only counted. The first scan only sets the
+// each release, queue findings"): origin/main is scanned once, in the tests job's slot, after its suite. New reliability and security issues of a scan
+// become one item per lane (the maintainer, 2026-10-27: "Skip specs + one item"), grouped by file; maintainability is only counted. The first scan only sets the
 // baseline. A key is queued once, ever, so an issue that is closed and reopens is not queued again. Docker or the
 // server down: one line, no failure. Pure: the runner's world comes in as a SonarWorld, the real one in testsworld.mjs.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { MOST_BUGS, type Item, type World } from './bugitems.ts'
+import type { Item, World } from './bugitems.ts'
 
 export type Issue = { key: string; rule: string; file: string; line: number; message: string; quality: string; hash: string }
 export type Seen = { keys: string[]; commit: string; at: string }   // state/sonar-seen.json: every key queued or in the baseline
@@ -49,13 +49,19 @@ export function issuesOf(pages: string[]): Issue[] {
 // The tools have their own queue: an issue in dev/ goes there, the rest to the bugs
 export const laneOf = (file: string): 'bugs' | 'tools' => (file.startsWith('dev/') ? 'tools' : 'bugs')
 
-// The bug item of <i>, found by the scan of release <tag> at <at> ("2026-10-25 10:05")
-export function sonarItem(i: Issue, tag: string, at: string): Item {
-  const title = `SonarQube ${i.rule} at ${i.file}:${i.line} on ${tag}.`
-  const text = `**${title}** *(S · bug)* Found by SonarQube's scan of release ${tag} (${at}), a ` +
-    `${i.quality.toLowerCase()} issue: ${i.message}. Fix the code so the issue is gone for the right reason; never a ` +
-    `NOSONAR or a won't-fix. Issue ${i.key}.\n`
-  return { name: 'sonar-' + i.key.replace(/[^A-Za-z0-9]+/g, '-'), title, text }
+// What the scan never queues: the accepted pages and mockups never ship (the maintainer, 2026-10-27)
+export const skipped = (file: string) => file.startsWith('dev/specs/') || file.startsWith('dev/mockups/')
+
+// The one item of a scan's new issues <list> in one lane, found by the scan of release <tag> at <at> ("2026-10-25 10:05"):
+// a line per issue under its file, rule, line and message
+export function sonarItem(list: Issue[], tag: string, at: string, lane: string): Item {
+  const title = `SonarQube: ${list.length} new finding${list.length === 1 ? '' : 's'} on ${tag}.`
+  const files = [...new Set(list.map((i) => i.file))].sort()
+  const groups = files.map((f) => `\n**${f}**\n` + list.filter((i) => i.file === f)
+    .map((i) => `- ${i.rule}, line ${i.line}, ${i.quality.toLowerCase()}: ${i.message}`).join('\n')).join('\n')
+  const text = `**${title}** *(S · bug)* Found by SonarQube's scan of release ${tag} (${at}). Fix the code so each ` +
+    `issue is gone for the right reason; never a NOSONAR or a won't-fix.\n${groups}\n`
+  return { name: `sonar-${tag.replace(/[^A-Za-z0-9]+/g, '-')}-${lane}`, title, text }
 }
 
 export type FalsePositive = { rule: string; file: string; line: number; why: string }
@@ -112,15 +118,19 @@ export function sonarLook(w: SonarWorld, tag: string): void {
       w.say(`  sonar ${tag}: ${i.key}: not marked, ${String((e as Error).message ?? e).split('\n')[0]}`)
     }
   }
-  let queued = 0, refused = 0
-  for (const i of all.filter((x) => !keys.includes(x.key))) {
-    if (queued >= MOST_BUGS || refused >= MOST_BUGS) break   // more is a broken release: the next scan tries the rest
-    const took = w.add(sonarItem(i, tag, ymdhm(at)), laneOf(i.file))
-    w.say(`  sonar ${tag}: ${i.key}: ${took.said}`)
+  let queued = 0
+  const fresh = all.filter((x) => !keys.includes(x.key))
+  for (const i of fresh.filter((x) => skipped(x.file))) keys.push(i.key)   // never queued, never asked again
+  const open = fresh.filter((x) => !skipped(x.file))
+  for (const lane of ['bugs', 'tools'] as const) {
+    const list = open.filter((x) => laneOf(x.file) === lane)
+    if (!list.length) continue
+    const took = w.add(sonarItem(list, tag, ymdhm(at), lane), lane)
+    w.say(`  sonar ${tag}: ${lane}: ${list.length} findings: ${took.said}`)
     if (took.ok) {                                  // a refused one is tried at the next scan
-      keys.push(i.key)
-      queued++
-    } else refused++
+      keys.push(...list.map((x) => x.key))
+      queued += list.length
+    }
   }
   w.saveSeen({ keys, commit: head, at: ymdhm(at) })
   w.sonarLine(`${queued} new queued, ${maintain} maintainability`)

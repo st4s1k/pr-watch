@@ -1659,3 +1659,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   too), as three bands (builds, PR Watch, your sessions), with an hour strip, a legend and the day's table; ‹ › walk the
   days and "back to the week" returns. Day from the dropdown still opens today; the open day is kept across reloads.
   Live at the board's reload (version 1.78.0). Sonar: clean
+- **WORK.md keeps only "Resume here" and "Rules for building"; items live only in the queue folders, and the runners
+  stop writing work.md lines.** *(M · behaviour)* 5474b6e: Part 1 of 4: the tools runner writes nothing to work.md any
+  more. A landed item is only pushed to main (no "work.md: <title> done" commit), its file moves to done/tools/ on the
+  queue branch, which the board's Tools Done already reads. A parked item moves to parked/tools/; one with no file is
+  only said in queue.log. The start no longer runs queue-migrate or tools-work (tools-work is gone); tools-flight takes
+  an item's title, size and kind from the queue folder's files, the whole title first. Live at the runners' restart.
+  Left for part 3: a part built has no sha, so Tools Done no longer lists it; the board's "End the build session"
+  question and two reader comments still name work.md's Waiting. Sonar false positive: typescript:S8786
+  toolsflight.ts:36, toolsland.ts:95, toolsloop.ts:54 and :67, javascript:S7739 toolsworld.mjs:47 and :189, S4036
+  toolsworld.mjs:52, old lines of the file, only their line numbers moved. Sonar: clean

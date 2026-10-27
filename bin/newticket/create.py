@@ -34,16 +34,6 @@ def _failed(host, config: Mapping[str, Any], why: jira.Failed, what: str, key: s
     return _answer(409, REFUSED if isinstance(why, jira.Refused) else FAILED.format(why=why))
 
 
-def _link_id(kinds: List[Dict[str, Any]], kind: str) -> Tuple[str, bool]:
-    """(Jira's link type name, True when the words are the inward ones) for the words of a link ("is blocked by")."""
-    for one in kinds:
-        if kind.lower() == one["inward"].lower():
-            return one["name"], True
-        if kind.lower() in (one["outward"].lower(), one["name"].lower()):
-            return one["name"], False
-    raise ValueError(f"Jira has no link called {kind!r}; it has: " + ", ".join(sorted({one["inward"] for one in kinds} | {one["outward"] for one in kinds})))
-
-
 def _links(host, site: str, key: str, given: List[Dict[str, str]]) -> List[str]:
     """Each link of the new ticket made; the words of the ones that could not be."""
     undone: List[str] = []
@@ -53,7 +43,7 @@ def _links(host, site: str, key: str, given: List[Dict[str, str]]) -> List[str]:
         return [f"{one['kind']} {one['key']} ({why})" for one in given]
     for one in given:
         try:
-            name, inward = _link_id(kinds, one["kind"])
+            name, inward = jiraplan.link_id(kinds, one["kind"])
             # Jira's names read backwards: "<new> is blocked by <other>" has the blocker, <other>, as inwardIssue
             ends = {"inwardIssue": {"key": one["key"]}, "outwardIssue": {"key": key}} if inward \
                 else {"inwardIssue": {"key": key}, "outwardIssue": {"key": one["key"]}}

@@ -23,6 +23,11 @@ Your app tools for the draft (the chat id is the one above): `<the script above>
   ticket whose fields Create copies), looks-like (a ticket that may be the same), any `customfield_<n>`, `link=<kind> <KEY>`
   (for example `link=is blocked by SHOP-12`), `unlink=<KEY>`. A value Jira knows by an id is `<id> (<words>)`, for
   example `"sprint=1234 (Sprint 42)"`; `assignee=me` is your user.
+  Links: every ticket the body names under Dependencies, other than the parent, is one `link=`, said the same in both.
+  By meaning: must finish first → "is blocked by"; this one must finish first → "blocks"; same area, no order → "relates
+  to"; a looks-like ticket your user creates anyway → "relates to", unless they pick another. The parent of a subtask is
+  `parent`, never a link. The words must be a link type of the site: `set` refuses others and names the site's; ask your
+  user which one, never guess.
 - `body "<markdown>"`: the draft's body, the whole markdown in one quoted argument on ONE line, with each line break
   written as `\\n` (a real newline before a `#` heading is refused), one plain command, nothing piped or substituted
   (a first line `# <title>` becomes the summary while it has none).

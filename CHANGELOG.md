@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A new ticket's related tickets become real Jira links
+- **Added** In the New ticket chat, each related ticket the session names is now a Jira link with the right type: "is blocked by", "blocks" or "relates to". The preview lists them, and a `×` takes one off before Create.
+- **Changed** `ticket-draft set link=…` refuses a link type the site lacks and names the site's types, so the chat asks instead of guessing.
+- **Changed** The `write-ticket` skill's Dependencies section and the links name the same tickets.
+
+### A new ticket's related tickets become real Jira links
+- **Added** In the New ticket chat, each related ticket the session names is now a Jira link with the right type: "is blocked by", "blocks" or "relates to". The preview lists them, and a `×` takes one off before Create.
+- **Changed** `ticket-draft set link=…` refuses a link type the site lacks and names the site's types, so the chat asks instead of guessing.
+- **Changed** The `write-ticket` skill's Dependencies section and the links name the same tickets.
+
 ## v1.261.25 · 2026-10-27
 
 ### A fix session PR Watch started can give its word on a teammate's comment and post its replies again

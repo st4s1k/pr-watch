@@ -126,3 +126,13 @@ def plan(host, site: str, draft: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
     like = sibling(host, site, given["like"])
     _, names, left = copied(like, meta)
     return {"copied": names, "left": left, "missing": [one["name"] for one in missing(meta, fields_of(draft, type_id, meta, like, "me"))]}
+
+
+def link_id(kinds: List[Dict[str, Any]], kind: str) -> Tuple[str, bool]:
+    """(Jira's link type name, True when the words are the inward ones) for the words of a link ("is blocked by")."""
+    for one in kinds:
+        if kind.lower() == one["inward"].lower():
+            return one["name"], True
+        if kind.lower() in (one["outward"].lower(), one["name"].lower()):
+            return one["name"], False
+    raise ValueError(f"Jira has no link called {kind!r}; it has: " + ", ".join(sorted({one["inward"] for one in kinds} | {one["outward"] for one in kinds})))

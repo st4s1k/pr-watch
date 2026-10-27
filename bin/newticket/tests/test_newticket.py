@@ -275,6 +275,31 @@ class Ticket(unittest.TestCase):
                          ({"name": "Blocks"}, {"key": "SHOP-9"}, {"key": "SHOP-4999"}), "SHOP-9 blocks the new ticket")
         self.assertEqual((blocks["inwardIssue"], blocks["outwardIssue"]), ({"key": "SHOP-4999"}, {"key": "SHOP-8"}))
 
+    def test_a_link_the_site_lacks_is_asked_not_guessed(self):
+        kit = self.kit()
+        record = self.open(kit)
+        code, _, err = self.ctl(kit, record["id"], "set", "link=duplicates SHOP-9")
+        self.assertEqual(code, 2)
+        for words in ("duplicates", "is blocked by", "relates to"):
+            self.assertIn(words, err)
+        self.assertEqual((draft.load(kit.state_dir, record["id"]) or {"fields": {"links": []}})["fields"]["links"], [])
+
+    def test_a_link_comes_off_the_preview(self):
+        kit = self.kit()
+        record = self.prepared(kit, "link=is blocked by SHOP-9", "link=relates to SHOP-8")
+        status, answer = self.routes["POST", "/api/newticket/unlink"]({"chat": record["id"], "key": "SHOP-9"}, kit.state_dir)
+        self.assertEqual(status, 200, answer)
+        _, shown = self.routes["GET", "/api/newticket/draft"]({"chat": [record["id"]]}, kit.state_dir)
+        self.assertEqual(shown["links"], ["relates to SHOP-8"])
+        self.press(kit, record)
+        self.assertEqual([call[2]["type"] for call in self.writes() if call[1] == "/rest/api/3/issueLink"], [{"name": "Relates"}])
+
+    def test_the_session_is_told_which_link_for_which_meaning(self):
+        kit = self.kit()
+        text = chat.spec_of("New ticket").context(kit.config(), {})
+        for words in ("is blocked by", "blocks", "relates to", "never a link"):
+            self.assertIn(words, text)
+
     def test_custom_fields_take_the_shape_of_their_kind(self):
         meta = [{"fieldId": "customfield_1", "name": "F1", "schema": {"type": "array", "items": "option"}},
                 {"fieldId": "customfield_2", "name": "F2", "schema": {"type": "array", "items": "string"}},

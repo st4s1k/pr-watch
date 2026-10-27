@@ -9,7 +9,8 @@ the rival's designs that shaped it: `dev/specs/state-machine-draft.md` (the riva
 
 ## The parts
 
-1. **The states.** Kept: the story's session (starting, running, stopped(why), ended(why)), each subtask's step
+1. **The states.** Kept: each ticket's session (starting, running, stopped(why), ended(why)), kept under the
+   ticket's own key, a subtask's too (the maintainer, 2026-10-27: "the subtask's own key"), each subtask's step
    (read, plan, planned, build, test, pr, finishing, done, left(why), over), and each item of a PR: finding, comment,
    handed change, failing check, conflict, rebase. A question for you and a prompt to approve are flags on the step,
    not states. Worked out at each check, never kept: the PR itself (draft, review, findings, comments, checks, behind
@@ -60,7 +61,8 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   of scope), the "a ticket is needed" card (Open a ticket… / Chat about it / Not needed).
 - The merge holds while a change you asked for in the chat is open, whatever Auto-merge says.
 - Rework is the build session's job, not the fix session's: it has your conversation and the plan. The fix session
-  stays on findings and comments. Built in step 5, with the other owners.
+  stays on findings and comments. Built in step 5, with the other owners: the Reworking state and the chat's event
+  "change asked" (the maintainer, 2026-10-27: "step 5, as the spec says").
 
 ## Rules on every state
 
@@ -86,8 +88,12 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
 1. The tables, the door in log-only mode ("would refuse"), an error on every clash of owners (card, guard, handed
    change, table), the docs page drawn from the tables. No waiting week, no counts (the maintainer, 2026-10-20: "a week
    is too long dude, this is not production code it's a pet project", "we can analyze it as we use it").
-2. (Dropped: the counts' reading. What step 1 logs is read as we go.)
-3. Session words through the door; then clicks (Start, Build it, Stop, Resume, the answer) with the page's version.
+2. (Dropped: the counts' reading. What step 1 logs is read as we go.) Shipped under this number on 2026-10-20
+   (8087b22c9): the session words through the door, and every click carries the page's version.
+3. The table decides the clicks (the maintainer, 2026-10-27: "step 3 = the table decides the clicks"): Start, Resume,
+   Stop and Build it are each one move by you, with the page's version, written before they act; one with no row is
+   refused with one line and nothing starts or stops. Build it moves Plan ready to Building. The answer is a message,
+   not a move: checked for its version only. Queue item bugs/sm-step3.
 4. The repair rules replace sweep, mergedend, finish and subtasks, one per release.
 5. One owner per job: the conflict and check sessions, the app's push, the new names, the reminders, the chat's Reworking and the merge hold.
    Its goal (the maintainer, 2026-10-20, "yes"): no orders mid-session. Each session gets one job when it starts

@@ -56,7 +56,7 @@ const ownerUi = (() => {
       return choose ? choose + link("give", pr, o.ids, o.ids.length === 1 ? "Send it there" : `Send these ${o.ids.length} there`, "That session runs the PR from now on, and gets these now") : "";
     },
   };
-  const noSession = pr => ["ended", "none"].includes(tellOf(pr).state);   // nobody to tell: never started, ended or lost
+  const noSession = pr => !(pr.live || []).some(l => l.fix) && ["ended", "none"].includes(tellOf(pr).state);   // nobody to tell: never started, ended or lost, and no fix session lives on it
   function begin(pr, view = PAGE()) {                   // a PR with no session: "Start a fix session" (Auto-fix, in the PR's worktree, staged work and all), and the sessions to give it to
     if (!view.local || !noSession(pr)) return "";
     const choose = pick(pr, [], "The session to give it to");

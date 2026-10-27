@@ -67,7 +67,7 @@ const readyFold = (() => {
   }
 
   function who(pr, row, view, ctx) {                    // the right column: a session's name is its menu, You has its move for a tooltip; Ask › before either
-    const name = row.g ? row.g.who : row.owner, you = row.g ? row.g.key === "you" : row.owner === "you", t = ctx.t;
+    const name = row.g ? (row.g.live ? `${row.g.who} · ${row.g.live}` : row.g.who) : row.owner, you = row.g ? row.g.key === "you" : row.owner === "you", t = ctx.t;
     const told = row.g ? row.g.told : !!t && !!t.name && row.owner === mineSay.short(t.name, pr.repo);
     const clock = ((row.item.clock || {}).text);
     if (told && t) {

@@ -66,5 +66,29 @@ class TheOwners(unittest.TestCase):
         self.assertEqual(self.owners({}, config=REBASE_ON)["rebase"], "PR Watch")
 
 
+class OneRow(unittest.TestCase):
+    """The maintainer, 2026-10-27, on #201: a conflict Solve handed to a live fix session was two rows ("You" and
+    "No session"); it is one piece of work, under the session that has it."""
+
+    def change(self, by="Solve", done=False, closed=None):
+        return {"id": f"h-{by}-{done}", "by": by, "done": {"did": "x"} if done else None, "closed": closed}
+
+    def test_a_conflict_solve_handed_is_one_row(self):
+        mine_open, other, finished = self.change(), self.change("Ticket"), self.change(done=True)
+        solve = {"who": "X", "at": "2026-10-27T11:41:00Z"}
+        self.assertEqual(mine.listed_changes([mine_open, other, finished], solve), [other, finished])
+        self.assertEqual(mine.listed_changes([mine_open, other, finished], None), [mine_open, other, finished])
+
+    def test_the_conflict_names_the_live_session_over_pr_watchs_own(self):
+        solve = {"who": "PR Watch's own session", "at": "t"}
+        found = mine.ready_owners(REBASE_OFF, "web", {}, solve, False, "Fixing #201")
+        self.assertEqual(found["conflict"], "Fixing #201")
+        found = mine.ready_owners(REBASE_OFF, "web", {}, solve, False, None)
+        self.assertEqual(found["conflict"], "PR Watch's own session")
+        yours = {"who": "ABC-1-web", "at": "t"}
+        self.assertEqual(mine.ready_owners(REBASE_OFF, "web", {}, yours, False, "Fixing #201")["conflict"], "ABC-1",
+                         "a Solve to your own session stays with it")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -201,7 +201,9 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   (*"build failed: TierUsageIT"*). A long one is cut to one line with "…"; open the row for the full text.
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
   told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
-  calls and the conflict; with none, no heading). A failing check that is not required is no one's: a grey row of its
+  calls, and a conflict nobody was handed; with none, no heading). A session that has the work heads its group with
+  what it does now: *"API-3939 · Fixing #201 · rebased · running tests · 6 min"*; a conflict handed to it is one row
+  there. A failing check that is not required is no one's: a grey row of its
   own under the groups. An item whose send to the session failed stays under that session, which says when PR Watch
   sends again. Red groups come first, then amber, then blue. A row whose time
   differs from its group's says its own at its end (*"stuck 22 min"*).

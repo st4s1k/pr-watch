@@ -30,7 +30,7 @@ from devsession.api import sessiondoing  # noqa: E402
 import shortpass  # noqa: E402
 
 LOGS: Dict[str, tuple] = {}                            # {log path: ((mtime_ns, size), (runs, when the turn began, the open call))}
-ENDING = re.compile(r"<tool-use-id>(\S+?)</tool-use-id>.*?<status>(\w+)</status>")
+ENDING = re.compile(r"<tool-use-id>([^<\s]+)</tool-use-id>.*?<status>(\w+)</status>")
 BACKGROUND = re.compile(r"in background with ID: (\w+)")   # a started run's result names the id TaskStop takes
 STOPS = ("TaskStop", "KillShell")                      # the tools that end a run with no notification
 MARKS = ('"type":"user"', '"tool_use"', '"run_in_background"', *STOPS)   # the lines of the log read_log() parses
@@ -205,7 +205,7 @@ def card(config: Dict[str, Any], repo: str, number: int, running: Optional[Dict[
         return []
     found = listed()
     fix = of(config["state_dir"], own.get("session"), own.get("name"), found, now)
-    lines = [fix and dict(fix, fix=True),
+    lines = [fix and dict(fix, fix=True, who=own.get("name")),
              of(config["state_dir"], review.get("session"), "Review", found, now) if review else None]
     return [one for one in lines if one]
 

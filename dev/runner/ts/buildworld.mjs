@@ -169,7 +169,7 @@ export function buildWorld(f, shipHow = undefined) {
     itemSpec: (item) => {
       const texts = item.split(' · ').map((t) => {
         const name = queuedir.find(fl, t)
-        return name ? readText(queuedir.pathOf(fl, name)).trim() : ''
+        return queuedir.items(fl).find((i) => i.name === name)?.text.trim() ?? ''      // a pair as its text too
       }).filter(Boolean)
       return texts.length ? `${item}\n\n${texts.join('\n\n')}` : item
     },

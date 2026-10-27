@@ -78,7 +78,9 @@ Layout:
   the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow.
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
   `devboard/hooks/reader/item.ts` (pure; the board imports it too) and `runner/ts/item.mjs` (reads and writes). The queue's
-  readers, the runner's and the board's, take an item as `<id>.json` + `items/<id>.md` as well as `.item`; writers still write `.item`.
+  readers, the runner's and the board's, take an item as `<id>.json` + `items/<id>.md` as well as `.item`; so do the moves
+  (done, park, unpark, drop, remove, replace, forget: the JSON changes folder and field, the .md stays); writers that make a new
+  item still write `.item` until the switch (part 2b2).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side: `run-queue.sh
   side-by-side`, `side-by-side.mjs` and `sidebyside.ts`), `chrome.py`, the headless Chrome of mock (side-by-side's:
   `chrome.mjs`), `neutral.ts` (its files: `neutral.mjs`) and `neutral-words.txt`, the neutral names side-by-side

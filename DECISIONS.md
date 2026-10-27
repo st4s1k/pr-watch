@@ -4767,3 +4767,9 @@ shipped is in `CHANGELOG.md`.
   none of them, and the runners write neither. Why: the maintainer, "I don't want parked items in work.md, I want them
   in queues parked", then "should it track items if we have queues as folders with items?" and "Rules only"; 21 stale
   "Waiting" lines had pointed at files gone since the folder move. Then (2026-10-27): WORK.md is the one rules file for every builder, Claude or not; AGENTS.md keeps only what is special to non-Claude agents and points to it (the maintainer: "One rules file").
+- **Nine principles every plan, build, review and proposal is checked against (2026-10-27).** Simplicity, order,
+  rules, small pieces, honest state, restraint, proof, one voice, undo, written once in `dev/runner/charter.md` ("What
+  we build toward"), which every runner session's prompt opens with. Why: the maintainer, "I want to make something
+  beautiful, in usage, design, graphical and experiential, structural, architectural, and I believe that simplicity,
+  order and rules are the keys to that goal, maybe there are more"; "this is one of the reasons I am pro components,
+  plugins, modules ... like unix philosophy"; then "Write all".

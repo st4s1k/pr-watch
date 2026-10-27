@@ -4932,3 +4932,6 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-27): `content` is a list of markdown files, `needs` a list of item ids (replaces "Waits: item X" and
   "Needs:" text), `group` an optional id, `steps` an optional ordered list of parts that each ship alone; all optional
   fields default to empty. The maintainer: "this way one item can hold more than one markdown", then "add steps from the start".
+  Then (2026-10-27): seven verbs (add, park, unpark, later, queue-it, done, delete) replace drop, remove, cut,
+  parkinbox and the second unpark; `pinned` means first or nothing; "Pinned: after X" becomes `needs`, "last" becomes
+  the later folder. The maintainer: "7".

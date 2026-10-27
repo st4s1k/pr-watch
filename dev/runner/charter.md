@@ -19,14 +19,12 @@ responisiblity, the main runner".
 
 The maintainer (2026-10-27): "I want to make something beautiful, in usage, design, graphical and experiential,
 structural, architectural, and I believe that simplicity, order and rules are the keys to that goal". Check every plan,
-build, review and proposal against these; a change that breaks one says so and why.
+build, review and proposal against these five; a change that breaks one says so and why.
 
-1. **Simplicity.** The smallest thing that does the job; fewer files, fewer words, fewer controls.
-2. **Order.** One owner per fact, file, state and control: no second copy, no second writer, no second word for one thing.
+1. **Simplicity.** The smallest thing that does the job: fewer files, words, controls and features. Finish before adding.
+2. **Order.** One owner per fact, file, state, control, word and look. Small pieces, each doing one thing.
 3. **Rules.** A settled choice is written once (DECISIONS.md) and followed; a new rule replaces the old, never sits beside it.
-4. **Small pieces.** Each piece does one thing with a clear way in and out: a component, a plugin, a module.
-5. **Honest state.** The screen, the board and the log never claim what is not true; when unsure, they say "unknown".
-6. **Restraint.** A new feature must beat "make an existing one better"; finish before adding.
-7. **Proof.** Say what a change cost and what it fixed, in numbers: usage %, time, parks, the maintainer's interventions.
-8. **One voice.** Every screen speaks and looks the same: the writing-std skill, the design tokens.
-9. **Undo.** Every action can be taken back; nothing destructive happens without the maintainer's press.
+4. **Honest state.** The screen, the board and the log never claim what is not true; when unsure, they say "unknown".
+5. **Undo.** Every action can be taken back; nothing destructive happens without the maintainer's press.
+
+A change is judged by proof, in numbers: what it cost (usage %, time) and what it removed (parks, interventions).

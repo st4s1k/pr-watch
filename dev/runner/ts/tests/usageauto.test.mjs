@@ -51,13 +51,13 @@ test("the work day is your own and PR Watch's, Mon to Fri, over 4 weeks", async 
   assert.ok((await learn(c)).day > 1.0)                                   // another day: again
 })
 
-test('with no calibration there is no learned day', async (it) => {
+test('with no calibration there is no learned day, only the end of day', async (it) => {
   const c = usageCase(it)
   c.rule({ mode: 'auto-daily' })
-  c.log('-Users-x-pr-watch', 'me', [noon(c, 3), 10000])
+  c.log('-Users-x-pr-watch', 'me', [noon(c, [2, 3, 4, 5, 6].find((b) => workday(noon(c, b)))), 10000])   // a work day's reply
   c.reading(50, c.now + 3.5 * DAY)
   await c.gate()
-  assert.equal(c.exists(c.at('usage', 'usage-workday.json')), false)
+  assert.equal(read(c.at('usage', 'usage-workday.json')).day, null)       // the end is kept, so the logs are read once a day
 })
 
 test('auto keeps the work day times the work days left', () => {
@@ -270,4 +270,34 @@ test('the builds wait over the curve, say so, and run free from the free hour', 
   ;[rc, said] = await c.gate('--cost', '60')                              // the week itself is still 100 %
   assert.equal(rc, 2)
   assert.ok(said.includes('past 100 %'), said)
+})
+
+// The usual end of day (the maintainer, 2026-10-27: "yes, queue it, drop at my usual end of day"): where 90 % of each
+// work day's own use is done, averaged
+test("the usual end of day: where 90 % of each work day's own use is done, averaged", async (it) => {
+  const c = usageCase(it)
+  const [root, ids] = ['/r', new Set(['run1'])]
+  const row = (day, hour, units, name = 'me') => ({ at: local(2026, 10, day, hour), units, output: 0, path: `/r/proj/${name}.jsonl` })
+  const day = (d, last) => [row(d, 9, 40), row(d, last - 1, 40), row(d, last, 10), row(d, last + 1, 5), row(d, last + 2, 5)]   // 90 % done at `last`
+  const rows = [...day(19, 17), ...day(20, 18), ...day(21, 19)]                                          // Mon, Tue, Wed
+  const now = local(2026, 10, 27, 10)
+  const { endHour } = await import('../../../usage/workday.ts')
+  assert.equal(endHour(rows, root, ids, now), 18)
+  const noise = [row(20, 23, 500, 'run1'), row(24, 23, 500)]                                              // a runner's, a Saturday's
+  assert.equal(endHour([...rows, ...noise], root, ids, now), 18)
+  assert.equal(endHour([], root, ids, now), null)
+  assert.equal(endHour(noise, root, ids, now), null)
+})
+
+test('learned() keeps the end beside the day; a file without an end gives 18:00', async (it) => {
+  const { learned } = await import('../../../usage/workday.ts')
+  const now = local(2026, 10, 27, 10)
+  let text = null
+  assert.deepEqual(learned(now, null, () => ({ day: 1.5, end: 17.5 }), (t) => { text = t }), { day: 1.5, end: 17.5 })
+  assert.deepEqual(JSON.parse(text), { date: '2026-10-27', day: 1.5, end: 17.5 })
+  assert.deepEqual(learned(now, text, () => assert.fail('the file is today\'s'), () => {}), { day: 1.5, end: 17.5 })
+  const old = JSON.stringify({ date: '2026-10-27', day: 1.5 })
+  assert.deepEqual(learned(now, old, () => assert.fail('the file is today\'s'), () => {}), { day: 1.5, end: 18 })
+  assert.deepEqual(learned(now, null, () => ({ day: null, end: 18.25 }), (t) => { text = t }), { day: null, end: 18.25 })   // no day to learn: the end is kept
+  assert.deepEqual(learned(now, text, () => assert.fail('the file is today\'s'), () => {}), { day: null, end: 18.25 })
 })

@@ -49,17 +49,18 @@ export const dayStart = (now: number, reset: number) =>
 
 // The work days (Mon-Fri) from today on whose date is before the reset's date, this Mac's time: Thu with a Monday reset
 // gives Thu and Fri; the reset's own Monday never counts
-export const workdaysLeft = (now: number, reset: number) =>
-  boardWorkdays(new Date(Math.floor(now / 1000)), new Date(Math.floor(reset / 1000)))
+// (today until its end hour `end`: the usual end of day, hours)
+export const workdaysLeft = (now: number, reset: number, end = BOARD.dayEnd) =>
+  boardWorkdays(new Date(Math.floor(now / 1000)), new Date(Math.floor(reset / 1000)), end)
 
 // The share of the week kept for the maintainer's own work, %: workdays "keep_day" (8) a work day left, at most 100;
 // auto-daily the learned work day `day` (workday.ts; "keep_day" before there is one) the same way; share "keep" (20);
 // auto's curve keeps none: it is the line that holds the builds back
-export function kept(rule: Rule, now: number, reset: number, day: number | null = null): number {
+export function kept(rule: Rule, now: number, reset: number, day: number | null = null, end = BOARD.dayEnd): number {
   const mode = modeOf(rule)
   if (mode === 'auto') return 0.0
-  if (mode === 'auto-daily') return pyMin(100.0, (day ?? DEFAULTS.keep_day!) * workdaysLeft(now, reset))
-  if (mode === 'workdays') return pyMin(100.0, number(rule, 'keep_day') * workdaysLeft(now, reset))
+  if (mode === 'auto-daily') return pyMin(100.0, (day ?? DEFAULTS.keep_day!) * workdaysLeft(now, reset, end))
+  if (mode === 'workdays') return pyMin(100.0, number(rule, 'keep_day') * workdaysLeft(now, reset, end))
   return number(rule, 'keep')
 }
 
@@ -93,17 +94,18 @@ export function rateLine(rate: number, walk: Walk, at: number, reset: number): L
 // Auto's line for the day that holds `at`: from the builds' own use at the day's start (`walk`), up by what the week has
 // left then (`weekWalk`: the week's course) less the share kept for the maintainer (`day` × the work days left), spread
 // evenly over the time to the reset; the day's end as the rate's
-export function autoLine(day: number | null, walk: Walk, weekWalk: Walk, at: number, reset: number): Line {
+export function autoLine(day: number | null, walk: Walk, weekWalk: Walk, at: number, reset: number, end = BOARD.dayEnd): Line {
   const day0 = dayStart(at, reset)
-  const room = pyMax(0.0, 100 - ownAt(weekWalk, day0) - kept({ mode: 'auto-daily' }, day0, reset, day))
+  const room = pyMax(0.0, 100 - ownAt(weekWalk, day0) - kept({ mode: 'auto-daily' }, day0, reset, day, end))
   const left = seconds(reset - day0)                 // not over after the reset (a reading kept a few minutes past it)
   return { at0: day0, y0: ownAt(walk, day0), perSec: left > 0 ? room / left : 0.0, end: nextDay(day0, reset), zone: null }
 }
 
 // A function from a moment to the builds' line there: the budget's one line, auto's curve, or the rate's or
-// auto-daily's line of that moment's day (auto-daily: `weekWalk` the week's course, `day` the learned work day)
+// auto-daily's line of that moment's day (auto-daily: `weekWalk` the week's course, `day` the learned work day, `end` the
+// usual end of day)
 export function lineMaker(mode: string, rule: Rule, walk: Walk, start: number, reset: number, weekWalk: Walk | null = null,
-  day: number | null = null): (at: number) => Line | Curve {
+  day: number | null = null, end = BOARD.dayEnd): (at: number) => Line | Curve {
   if (mode === 'rate') {
     const rate = number(rule, 'rate')
     return (at) => rateLine(rate, walk, at, reset)
@@ -114,7 +116,7 @@ export function lineMaker(mode: string, rule: Rule, walk: Walk, start: number, r
       corner: number(rule, 'corner'), free, end: null }
     return () => fixed
   }
-  if (mode === 'auto-daily') return (at) => autoLine(day, walk, weekWalk ?? [], at, reset)
+  if (mode === 'auto-daily') return (at) => autoLine(day, walk, weekWalk ?? [], at, reset, end)
   const fixed = budgetLine(number(rule, 'budget'), start, reset)
   return () => fixed
 }

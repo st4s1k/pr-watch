@@ -16,12 +16,13 @@
 // line, their budget line blue and dashed, the week from now dotted in its tone (you and PR Watch at this week's pace,
 // the builds along their line) to the red upright where it runs out; while builds wait, a thin amber line from their
 // dot to a green ring and upright where their line reaches them. In both, where builds stop for the share you keep
-// (gate.ts keepLine) as a thin red dashed line across the week. Pure, no $.
+// (gate.ts keepLine) as a thin red dashed staircase across the week: one step up at each work day's end (keepsteps.ts). Pure, no $.
 import type { ImageSource } from 'claude-code'
 import { budgetPlan, type Plan } from './budget.ts'
 import { keeper, scale, sizeOf, type At } from './chart.ts'
 import { curveKey, shapeOf, pauseY, firstX } from './curve.ts'
 import { gateOf, keepLine, ownMode, resumeOf } from './gate.ts'
+import { keepSteps } from './keepsteps.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
 import { base64 } from './base64.ts'
@@ -105,8 +106,12 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
   area(cv, used, at([0, 0])[1], tone, 0.25)
   const grey = mix(p.track, p.tick, 0.45)
   line(cv, at([s.from, 0]), at([100, 100]), grey, 2)                                                 // the calendar
-  const keep = keepLine(u)
-  if (keep != null) across(cv, at([0, keep])[1], at([0, keep])[0], at([100, keep])[0], p.error, 0.6, 3)   // where builds stop
+  const steps = keepSteps(s, u) ?? []
+  steps.forEach((step, i) => {                                                                       // where builds stop
+    const [from, to] = [at([step.from, step.y]), at([step.to, step.y])]
+    across(cv, from[1], from[0], to[0], p.error, 0.6, 3)
+    if (steps[i + 1]) upright(cv, to[0], at([step.to, steps[i + 1]!.y])[1], from[1], p.error, 0.6, 3)   // up to the next step
+  })
   const drop = (x: number, c: Rgb) => upright(cv, at([x, 0])[0], at([x, 100])[1], at([x, 0])[1], c, 0.6, 3)   // as the Day view's
   const now = used[used.length - 1]
   const plan = budgetPlan(s, u)
@@ -122,5 +127,5 @@ const kept = keeper()
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
 export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, still = false, lit: [number, number] | null = null): ImageSource =>
   kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, u.gate_mode, u.gate_budget, u.gate_rate, u.gate_rate_from, u.gate_auto_rate, u.gate_auto_day, u.gate_on !== false, u.gate_next ?? null, curveKey(u), u.gate_pieces ?? null, p,
-    keepLine(u), columns, rows, lit],
+    keepLine(u), keepSteps(s, u), columns, rows, lit],
     () => weekPixels(s, u, p, columns, rows, lit), still)

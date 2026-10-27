@@ -8,7 +8,7 @@
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
 // week's time, y in % of the week used, as the week's chart (weekchart.ts); where builds stop for the share you keep
-// (gate.ts keepLine), drawn when it is within the day's height. Where the zig-zag first meets the pause line is also the
+// (keepsteps.ts: a step up at each work day's end), drawn where it is within the day's height. Where the zig-zag first meets the pause line is also the
 // queues' pause line's "from" time (forecast.ts). In budget mode (budget.ts) the builds' line and their own use within
 // the day, the height down to them too, as the week's chart draws them. Pure, no $.
 import { budgetPlan, weekPath } from './budget.ts'
@@ -16,7 +16,8 @@ import { cutAt, heightAt, type At } from './chart.ts'
 import { allowedDay, dayWho } from './daybands.ts'
 import { dayScaled } from './dayscale.ts'
 import type { Room } from './dayroom.ts'
-import { keepLine, STEP_MS } from './gate.ts'
+import { STEP_MS } from './gate.ts'
+import { keepSteps, type Step, stepsIn } from './keepsteps.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine, resumeLine } from './weekchart.ts'
@@ -63,7 +64,7 @@ export type Day = {
   turn: Turn | null                                    // the zig-zag's next pause and go-on, any day; null with none
   back: At | null                                      // where builds go on after that wait, within the day
   ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits
-  keep: number | null                                  // where builds stop for the share you keep, % of the week used; null with none
+  keep: Step[] | null                                  // where builds stop for the share you keep within the day (a step for each work day's end), % of the week used; null with none
   builds: Builds | null                                // budget mode only
   who: ReturnType<typeof dayWho>                       // the day's use by who: bands and hours (daybands.ts); null without PR Watch's course
   allowed: [At, At]                                    // what the week allows that day: from 0 at its first hour to the share at its end
@@ -190,7 +191,7 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null, pick: n
     line, resume, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? ms(cross[0]) : null,
     zig, room: here, ring: goes != null && goes <= to ? [goes, roomTop] : null,
-    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u), builds,
+    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: stepsIn(keepSteps(s, u), from, to), builds,
     who: dayWho(s, from, to), allowed: [[from, 0], [to, allowedDay(base, from, to)]] }
   return dayScaled(day)
 }

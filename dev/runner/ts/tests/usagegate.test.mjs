@@ -469,6 +469,15 @@ test("the work days left count today and each work day before the reset's date",
   assert.equal(budget.kept({ mode: 'workdays', keep_day: 20 }, local(2026, 10, 19, 9, 0), local(2026, 10, 26, 8, 0)), 100)
 })
 
+test("a work day counts as left only until the end hour", () => {
+  const reset = local(2026, 11, 2, 8, 0)                                  // a Monday
+  assert.equal(budget.workdaysLeft(local(2026, 10, 27, 17, 0), reset, 18), 4)   // Tue 17:00: Tue, Wed, Thu, Fri
+  assert.equal(budget.workdaysLeft(local(2026, 10, 27, 22, 0), reset, 18), 3)   // Tue 22:00: Wed, Thu, Fri
+  assert.equal(budget.workdaysLeft(local(2026, 10, 27, 22, 0), reset), 3)       // 18:00 until there is another
+  const kept = budget.kept({ mode: 'auto-daily' }, local(2026, 10, 27, 22, 0), reset, 13.9, 18)
+  assert.ok(Math.abs(kept - 41.7) < 0.01, `${kept} is not 41.7`)
+})
+
 test("the day starts at the reset's hour and minute", () => {
   const reset = local(2026, 10, 26, 8, 0)
   assert.equal(budget.dayStart(local(2026, 10, 21, 17, 30), reset), local(2026, 10, 21, 8, 0))

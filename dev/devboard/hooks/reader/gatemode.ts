@@ -5,7 +5,8 @@ import type { GateMode, Usage } from '../model.ts'
 
 export const MODES: GateMode[] = ['auto', 'auto-daily', 'whole', 'workdays', 'share', 'calendar', 'budget', 'rate']   // the menu's order: auto first
 export const DEFAULTS = { keepDay: 8, keep: 20, budget: 40, rate: 5,   // each choice's number before gate.json has one
-  start: 5, under: 5, pauseStart: 2, corner: 1, freeDay: 5, freeHour: 17 }
+  start: 5, under: 5, pauseStart: 2, corner: 1, freeDay: 5, freeHour: 17,
+  dayEnd: 18 }                                          // your usual end of day, hours, until workday.ts has learned it
 const WORK_DAYS = 5                                    // Mon-Fri: getDay() 1 to 5
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && !Number.isNaN(v)
@@ -25,20 +26,22 @@ export const numberOf = (rule: Record<string, unknown>, key: string, fallback: n
   (isNumber(rule[key]) ? Math.max(low, Math.min(top, rule[key])) : fallback)
 
 // The work days (Mon-Fri) from today on whose date is before the reset's date, this Mac's time: Thu with a Monday
-// reset is Thu and Fri; the reset's own Monday never counts
-function workdays(now: Date, reset: Date): Date[] {
+// reset is Thu and Fri; the reset's own Monday never counts. Today counts until its end hour `end` (the maintainer,
+// 2026-10-27: "drop at my usual end of day"), then it starts from tomorrow
+function workdays(now: Date, reset: Date, end = DEFAULTS.dayEnd): Date[] {
   const days: Date[] = []
   const last = new Date(reset.getFullYear(), reset.getMonth(), reset.getDate())
-  for (let day = new Date(now.getFullYear(), now.getMonth(), now.getDate()); day < last; day.setDate(day.getDate() + 1)) {
+  const over = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() >= Math.ceil(end * 3600)   // whole seconds, as keepsteps.ts places the step
+  for (let day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (over ? 1 : 0)); day < last; day.setDate(day.getDate() + 1)) {
     if (day.getDay() >= 1 && day.getDay() <= WORK_DAYS) days.push(new Date(day))
   }
   return days
 }
 
-export const workdaysLeft = (now: Date, reset: Date) => workdays(now, reset).length
+export const workdaysLeft = (now: Date, reset: Date, end = DEFAULTS.dayEnd) => workdays(now, reset, end).length
 // Their names: "Thu, Fri"
-export const workdayNames = (now: Date, reset: Date) =>
-  workdays(now, reset).map((d) => d.toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
+export const workdayNames = (now: Date, reset: Date, end = DEFAULTS.dayEnd) =>
+  workdays(now, reset, end).map((d) => d.toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
 
 // Whether the builds' line is a day's line from their use at the day's start: the rate's and auto (daily)'s
 export const dayLine = (mode: GateMode) => mode === 'rate' || mode === 'auto-daily'
@@ -52,10 +55,11 @@ export function dayStart(now: Date, reset: Date): Date {
 
 // The share of the week kept for your own work, %: workdays `keepDay` a work day left, at most 100 (auto (daily) the same,
 // its `keepDay` the learned work day); share `keep`; none in the other choices (auto's curve keeps none: it holds the builds back)
-export function keptOf(mode: GateMode, keep: number, keepDay: number, now: Date | null, reset: Date | null): number | null {
+export function keptOf(mode: GateMode, keep: number, keepDay: number, now: Date | null, reset: Date | null,
+  end = DEFAULTS.dayEnd): number | null {
   if (mode === 'share') return keep
   if (mode !== 'workdays' && mode !== 'auto-daily') return null
-  return Math.min(100, keepDay * (now && reset ? workdaysLeft(now, reset) : 0))
+  return Math.min(100, keepDay * (now && reset ? workdaysLeft(now, reset, end) : 0))
 }
 
 // What the charts read of a choice, in the fields they had before the choices: gate_on is the pause line's (calendar)

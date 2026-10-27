@@ -11,7 +11,7 @@
 // their own rate (the maintainer, 2026-10-19: "yes, speed limit, fold it in"). The mark's colour is the choice's: red
 // where builds stop for your share (the charts' keep line), warning for the calendar, blue for the builds' own line,
 // grey for the whole week. Only builds wait; your sessions and PR Watch's never.
-import { allowedOf, FIELD, gapOf, gateNow, gateOf, keepLine, modeNow, tenth, usedOf } from '../gate.ts'
+import { allowedOf, dayEndOf, FIELD, gapOf, gateNow, gateOf, keepLine, modeNow, tenth, usedOf } from '../gate.ts'
 import { BARE, DAYS, type Unit } from '../gatebox.tsx'
 import type { GateMode, Usage } from '../model.ts'
 import { dayHm } from '../reader/clock.ts'
@@ -60,7 +60,7 @@ function noteOf(mode: GateMode, u: Usage): string {
   const stop = (kept: number | null) => (kept != null && (mode !== 'workdays' || span) ? ': stop at ' + (100 - kept) + ' % now' : '')
   const notes: Record<GateMode, string> = {
     whole: 'they never wait',
-    workdays: keepDay + ' % a work day' + stop(keptOf('workdays', keep, keepDay, span?.[0] ?? null, span?.[1] ?? null)),
+    workdays: keepDay + ' % a work day' + stop(keptOf('workdays', keep, keepDay, span?.[0] ?? null, span?.[1] ?? null, dayEndOf(u))),
     share: keep + ' % kept' + stop(keep),
     calendar: u.gate_points + ' % ahead at most' + (gateOf(u).pause != null ? ': pause at ' + gateOf(u).pause! + ' %' : ''),
     budget: budget + ' % of the week, spread evenly',
@@ -135,7 +135,8 @@ function boxLines(key: string, w: number, box: ElementSeg, words: TextSeg[]) {
 // "Thu, Fri left: 16 % stays yours", the share bold; null with no work day left
 function keptSegs(u: Week): TextSeg[] | null {
   const span = spanOf(u)
-  return span && workdaysLeft(...span) ? [grey(workdayNames(...span) + ' left: '), bold(Math.round(u.gate_keep ?? 0) + ' %'), grey(' stays yours')] : null
+  const end = dayEndOf(u)
+  return span && workdaysLeft(...span, end) ? [grey(workdayNames(...span, end) + ' left: '), bold(Math.round(u.gate_keep ?? 0) + ' %'), grey(' stays yours')] : null
 }
 
 // "Thu, Fri left: 16 % stays yours · builds stop at 84 %", or "no work day left · builds may use it all"; " · they wait

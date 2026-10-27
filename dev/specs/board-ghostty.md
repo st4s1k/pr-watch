@@ -209,6 +209,25 @@ only the week's total: the runners used about 30 % of the week in their first 16
   only "runs out Fri 18:40", and with no run-out no row (and no blank row before it). The Day view draws the week's
   forecast; its room line says "under the builds' line". The queues' "builds pause here · go on ≈ …" lines go by the builds' line (`forecast.ts`).
 
+## The Day view on any day
+The maintainer, 2026-10-21: "I want to be able to hover on a day of the week, and zoom in on day view for that day"; to
+the mockup (`mockups/usage-modes`, panels 6, 7, 11): "all looks good".
+- On the week chart the pointer on a day lights its column (the day from 08:00, the reset's hour, to 08:00) and a box
+  of 3 lines opens under the days' names: "Tue 13 Oct  18.6 % · 3.8 % over the 14.8 % allowed" ("under" in green), who used
+  how much that day, "click: zoom in on Tue". A click opens the Day view on it (`hooks/dayhit.tsx`, `input.ts`; the pick
+  kept in `$.state` "day"). A day after now is not offered. Day picked from the dropdown still opens today.
+- The Day view's line: "‹ Mon  Tue 13 Oct, 08:00 to 08:00  Wed ›  back to the week" (`components/DayWho.tsx`); no ‹ on the
+  week's first day, no › on today. The Week line says "Day ▾  18.6 % · 3.8 % over the 14.8 % allowed".
+- The chart counts that day's own use from 0 at its first hour, for every day, today included (`hooks/dayscale.ts`): its top
+  is the day's use, or on today the zig-zag, its meeting with the pause line, the room's top or its ring when higher.
+  The area is three bands, bottom to top builds, PR Watch, your sessions (`hooks/daybands.ts`; blue, green, orange), a thin
+  line of the card's colour on each top; the line the week allowed that day and the calendar lie on a ring of that colour.
+  Without PR Watch's course (an older usage.ts) one plain area. A past day has no zig-zag, room or pace lines.
+- Under the chart a strip of the day's 24 hours stacked in the same colours, the hours row, the legend "▌ builds 4.4 %
+  ▌ PR Watch 7.2 %  ▌ your sessions 7.0 %  that day", and that day's table: that day and an hour at most for builds, your
+  sessions, PR Watch and all; "the week allowed 14.8 % that day: 89.0 % left over 6 days"; in budget mode the builds
+  against their line.
+
 ## The share you keep
 The maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work". Since "Builds may use" two
 choices of the dropdown (before it a row of its own, in every mode, with a switch):

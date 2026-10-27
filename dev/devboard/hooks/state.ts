@@ -76,6 +76,8 @@ export const view = {
   hovers: {} as Previews,             // each queue's item whose title is under the pointer: drawn whole (queuehit.tsx)
   line: undefined as { card: string; line: string } | undefined,   // a card's cut line under the pointer: drawn whole (rowhit.tsx)
   chart: 'week' as Chart,             // the Usage card's: the week or the day
+  day: null as number | null,         // and the day open then: its first hour in ms (none: today), kept across reloads (listsio.ts)
+  dayHover: null as number | null,    // the day of the week chart under the pointer (dayhit.tsx)
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands
   laidCols: 0,
@@ -160,9 +162,17 @@ export function pickRows(list: ListKey, pick: string) {
   view.picks = { ...view.picks, [list]: pick }
 }
 
-// The Usage card's dropdown picked its chart
+// The Usage card's dropdown picked its chart: Day from it opens today
 export function pickChart(pick: Chart) {
   view.chart = pick
+  view.day = null
+}
+
+// A day picked on the week chart or by ‹ › (a day's first hour in ms): the Day view on it; none: back to the week
+export function pickDay(ms: number | null) {
+  view.chart = ms == null ? 'week' : 'day'
+  view.day = ms
+  view.dayHover = null
 }
 
 // Each list's length and window, as last drawn

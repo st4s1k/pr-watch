@@ -113,14 +113,14 @@ test("the room's time and the pace's both in the hour row when apart; the room's
 
 test("the bar's heights are the figures' on the chart's scale, and the chart is tall enough for its top", () => {
   const day = dayFor({ running: 2, cost: 25, fits: false, at: null, opens: '', minutes: null })
-  expect(day.high).toBe(40)                                        // 10 + 27 = 37: up to 40
+  expect(Math.abs(day.high - 39.3) < 0.05).toBe(true)                            // 10 + 27 = 37: under the zig-zag's end, on the pause line at 39.3
   const { width, height } = sizeOf(40, CHART_ROWS)
   const at = scale(width, height, [day.from, day.to], [day.low, day.high])
   const bar = barOf(day, at)
   const px = (pct: number) => (pct / (day.high - day.low)) * (height - 1 - 12)   // the chart's height less its edges
   expect([near(bar.base - bar.running, px(2)), near(bar.running - bar.top, px(25))]).toEqual([true, true])
   const tall = dayFor({ running: 2, cost: 50, fits: false, at: null, opens: '', minutes: null })
-  expect(tall.high).toBe(70)                                       // over the pause line's end: the chart grows
+  expect(near(tall.high, 62)).toBe(true)                             // 10 + 52: the chart grows to the room's top
 })
 
 test('a small build is a few pixels, never a minimum, yet always shows: 0.2 % of the week', () => {

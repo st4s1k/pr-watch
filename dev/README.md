@@ -129,7 +129,7 @@ Layout:
   or "job paused"; Start (while it does not run), Pause (Resume while you paused it) and Log on its line; Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
-  the 5-hour window, then the week, each its % and a thin bar (the week's, the calendar's and the gap with one decimal, "18.9 % · 2.3 % ahead", "calendar 16.6 %", so they add up; 2026-10-20), the week's with the calendar ┃ and the pause ┇ marks;
+  the 5-hour window, then the week, each its % and a thin bar (the week's, the calendar's and the gap with one decimal, "18.9 % · 2.3 % ahead", "calendar 16.6 %", so they add up; 2026-10-20), the week's with the calendar ┃ and the pause ┇ marks; in Ghostty a day of the week chart lights on hover and a click opens the Day view on it, split by who (builds, PR Watch, your sessions), ‹ › walk the days (specs/board-ghostty.md);
   under it grey lines, each led by its mark: the calendar and when the week resets, then the gate's rows, their
   controls in one row, "┇ Builds may use [the whole week ▾]" (a dropdown of seven choices, each with what it does now,
   after Rules below), under it the choice's box (its number, ▲ ▼, the arrow keys, or a click on the number to type

@@ -25,7 +25,7 @@ import { gateOf, keepLine, ownMode, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
 import { base64 } from './base64.ts'
-import { across, area, canvas, dashed, dot, line, polyline, ring, upright, type Canvas, type Point } from './pixels.ts'
+import { across, area, block, canvas, dashed, dot, line, polyline, ring, upright, type Canvas, type Point } from './pixels.ts'
 import { weekTone } from './usagebar.ts'
 import { marksOf, midnights } from './weekmarks.ts'
 import { rides, zigzag } from './zigzag.ts'
@@ -92,12 +92,14 @@ function budgetMarks({ cv, at, p, tone, drop }: Draw, plan: Plan) {
   dot(cv, at(plan.dot), 4, p.blue)
 }
 
-// The chart's pixels, `columns` by `rows` cells
-export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number) {
+// The chart's pixels, `columns` by `rows` cells; `lit`: a day's first and last hour in % of the week, its column lit
+// under the lines (the pointer is on it: dayhit.tsx)
+export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, lit: [number, number] | null = null) {
   const { width, height } = sizeOf(columns, rows)
   const cv = canvas(width, height)
   const at = scale(width, height, [0, 100], [0, 100])
   const tone = p[weekTone(u)]
+  if (lit) block(cv, at([lit[0], 100]), at([lit[1], 0]), mix(p.track, p.tick, 0.2), 0.35)
   for (const x of midnights(s) ?? [1, 2, 3, 4, 5, 6].map((d) => (d / 7) * 100)) line(cv, at([x, 0]), at([x, 100]), p.track)   // each day's start
   const used = s.points.map(at)
   area(cv, used, at([0, 0])[1], tone, 0.25)
@@ -118,7 +120,7 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
 const kept = keeper()
 
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
-export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, still = false): ImageSource =>
+export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, still = false, lit: [number, number] | null = null): ImageSource =>
   kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, u.gate_mode, u.gate_budget, u.gate_rate, u.gate_rate_from, u.gate_auto_rate, u.gate_auto_day, u.gate_on !== false, u.gate_next ?? null, curveKey(u), u.gate_pieces ?? null, p,
-    keepLine(u), columns, rows],
-    () => weekPixels(s, u, p, columns, rows), still)
+    keepLine(u), columns, rows, lit],
+    () => weekPixels(s, u, p, columns, rows, lit), still)

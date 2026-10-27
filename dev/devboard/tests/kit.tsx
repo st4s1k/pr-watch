@@ -224,12 +224,12 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, startTests: () => {}, credit: () => {}, cloud: () => {}, toggle: () => {}, dismiss: () => {}, doneSeen: () => {}, clearError: () => {},
-  end: () => {}, session: () => {}, sessions: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, gateMode: () => {}, suiteLog: () => {}, setting: () => {} }
+  end: () => {}, session: () => {}, sessions: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, day: () => {}, gateMode: () => {}, suiteLog: () => {}, setting: () => {} }
 
 // What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Tools lane (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds
 type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs' | 'watchTests'
-export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
+export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'day' | 'dayHover' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
   & { line?: { card: string; line: string }; picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 // `list`: the open dropdown's, as its face drew it
 export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null; pulsing: boolean }
@@ -240,7 +240,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs, watchTests: !!ui.watchTests },
     tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, queueDone: 0, bugsDone: 0, testfixDone: 0, queueParked: 0, bugsParked: 0,
       testfixParked: 0, toolsParked: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
-    chart: ui.chart || 'week', updated: ui.updated,
+    chart: ui.chart || 'week', day: ui.day, dayHover: ui.dayHover, updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }
   const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, 'group-tools': !ui.tools, 'usage-calm': false,

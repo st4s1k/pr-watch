@@ -25,6 +25,7 @@ export function cardRows(b: Node, key: string): string[] {
     if (p.node.type === 'Raster') put(p.top, p.left, colours(String(p.node.props?.cells)).map((c) => c[0]).join(''))
     if (p.node.type === 'Image') put(p.top, p.left, '[chart]')
   }
+  for (const p of placed) if (p.node.props?.key === 'week-pic') put(p.top, p.left, '[chart]')   // the week's picture sits in an absolute box of its own, over its Client's blank room
   for (const a of (block.children || []).filter((c): c is Node => typeof c !== 'string')) {
     const inner = (a.children || [])[0]
     if (a.props?.position === 'absolute' && typeof inner !== 'string' && inner?.type === 'Button') put(Number(a.props.top), Number(a.props.left), face(inner))

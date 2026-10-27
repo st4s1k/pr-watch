@@ -40,11 +40,11 @@ import { Waiting } from './Waiting.tsx'
 export const WIDE = 110
 
 // What its buttons opened (the log, each Watch card), each list's first row, the list a click selected, how many items
-// each list card shows, the Usage card's chart (the week or the day), the notifications kept, Claude Code's own model
+// each list card shows, the Usage card's chart (the week or the day) and the day open, the notifications kept, Claude Code's own model
 // list (/config's model row), for the runners' model dropdowns, the version the board just updated to, and each queue's
 // pause here and the item whose title is under the pointer
 export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
-  chart: Chart; updated?: string; previews?: Previews; hovers?: Previews }
+  chart: Chart; day?: number | null; dayHover?: number | null; updated?: string; previews?: Previews; hovers?: Previews }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -64,6 +64,7 @@ export type BoardActions = {
   scroll: (list: ListKey, dir: -1 | 1) => void
   rows: (list: ListKey, pick: string) => void    // a list card's dropdown: how many items it shows
   chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
+  day: (ms: number | null) => void        // a day picked on the week chart or by ‹ ›: its first hour in ms; none: back to the week
   gateMode: (mode: string) => void        // the gate row's dropdown: the pause line or the builds' budget (input.ts)
   suiteLog: (tag: string) => void         // a release's suite log, in its own pane
   setting: (lane: Lane, part: Part, value?: string) => void   // a runner's model or effort picked, workflows switched
@@ -76,8 +77,9 @@ type Parts = BoardProps & { data: BoardData }
 const list = (key: ListKey, { view, on }: Parts) => ({ top: view.tops[key], selected: view.selected === key,
   onScroll: (dir: -1 | 1) => on.scroll(key, dir), pick: view.picks[key], onPick: (pick: string) => on.rows(key, pick) })
 
-// The Usage card's: its chart's pick
-const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart, onGateMode: on.gateMode })
+// The Usage card's: its chart's pick, and the day open or under the pointer
+const usage = ({ view, on }: Parts) => ({ chart: view.chart, onChart: on.chart, onGateMode: on.gateMode,
+  day: { day: view.day ?? null, hover: view.dayHover ?? null, onDay: on.day } })
 
 const suiteLog = ({ data: d, on }: Parts) => () => d.tests_job && on.suiteLog(d.tests_job.tag)
 

@@ -54,8 +54,9 @@ test('the plan: the builds wait flat till their line reaches them, then ride it;
 test("the Day view draws the builds' line and their own use in blue, its foot down to them; none in the pause line's mode", () => {
   const day = dayOf(BUDGET_WEEK, B40)!                                           // Wed 12:59: the builds' line at about 12 %
   const b = day.builds!
-  expect([b.line.map((piece) => piece.map(([x, y]) => [near(x), near(y)])), b.used[b.used.length - 1], b.dot, day.low])
-    .toEqual([[[[near(day.from), near(day.from * 0.4)], [near(day.to), near(day.to * 0.4)]]], [31.58, 36.2], [31.58, 36.2], 10])
+  const [own] = [b.base]                                                          // their use at the day's first hour: every height of theirs takes it off
+  expect([b.line.map((piece) => piece.map(([x, y]) => [near(x), near(y)])), b.used[b.used.length - 1]![0], near(b.used[b.used.length - 1]![1] + own), b.dot[0], day.low])
+    .toEqual([[[[near(day.from), near(day.from * 0.4 - own)], [near(day.to), near(day.to * 0.4 - own)]]], 31.58, 36.2, 31.58, 0])
   expect(dayOf(BUDGET_WEEK, { ...B40, gate_budget: undefined })!.builds).toBeNull()
   const blue = (d: typeof day) => count(dayPixels(d, PALETTES.dark.warning, PALETTES.dark, 96, CHART_ROWS), PALETTES.dark.blue)
   expect([blue(day) > 50, blue({ ...day, builds: null })]).toEqual([true, 0])

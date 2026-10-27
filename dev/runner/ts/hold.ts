@@ -10,7 +10,7 @@ import { stopsNow, type WaitsWorld } from './waits.ts'
 export const LOOK = 5                               // seconds between two tries
 
 // Who holds the lock and what for ("the bug runner", "release v1.154.3"), and what the one that waits does once it has
-// it ("pushes the queue change")
+// it ("pushes the park of abc1234")
 export type Step = { who: string; what: string; then: string }
 export type Doing = Omit<Step, 'who'>               // the step without its holder: the world knows who it is
 

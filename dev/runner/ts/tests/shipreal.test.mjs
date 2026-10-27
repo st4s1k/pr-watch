@@ -1,7 +1,7 @@
 // The shipping from run-queue.sh (ship, park, push), run for real (runner/ts/ship.ts and the parts it calls, the real
 // world in shipworld.mjs) on real git in a temp HOME (homekit.mjs): a built item that parses is pushed, released and
 // marked shipped under the ship lock; one that does not gets one fix session in ../pr-watch-work/fix; still failing,
-// it is parked with its base's queue changes; a main that moved is replayed over, a clash settled by one rebase
+// its item is parked in dev/queue/parked/; a ship moves its item to dev/queue/done/ and writes no WORK.md; a main that moved is replayed over, a clash settled by one rebase
 // session, which starts even when Stop now came after the push took the ship lock; park by hand with no build, and push
 // by hand. The parts themselves, on made-up worlds: ship.test.mjs, park.test.mjs, push.test.mjs. A bare origin, a clone
 // at ~/Workspace/pr-watch, a fake bin/release.sh, a fake claude; never a real GitHub. It was
@@ -75,22 +75,33 @@ test('a build that does not parse gets one fix session in the fix folder, then s
   assert.ok(afterCharter(call.argv[1]).startsWith(`Scripts of commit ${sha} do not parse`))
 })
 
-test('still failing after the fix session: parked with its base\'s queue changes, nothing released', async (it) => {
+test('still failing after the fix session: its item parked in dev/queue/parked/app/, WORK.md untouched, nothing released', async (it) => {
   const h = shipHome(it)
-  const queued = h.commit({ 'WORK.md': WORK.replace('\n## Waiting', '3. **Third item.** *(S · feature)* New.\n\n## Waiting') },
-    'WORK.md: queued Third item.')
-  const sha = h.commit({ 'bad.py': 'def (\n' }, 'First item. Built.', queued)
+  await h.queueItems('First item.', 'Second item.')
+  const sha = h.commit({ 'bad.py': 'def (\n' }, 'First item. Built.')
   h.plan('noop')
-  assert.equal((await h.runQueue(['ship', sha])).code, 2)
-  const [queue, waiting] = h.git(h.repo, 'show', 'origin/main:WORK.md').split('## Waiting for the maintainer')
-  assert.ok(!queue.includes('First item.'))
-  assert.ok(queue.includes('**Third item.**'))     // the base's queue change went with it
-  assert.ok(waiting.includes('it still does not parse after a fix session (bad.py; log '), waiting)
+  assert.equal((await h.runQueue(['ship', sha, '', 'First item.'])).code, 2)
+  const parked = read(join(h.t, 'queue', 'parked', 'app', 'first-item.item'))
+  assert.ok(parked.includes('it still does not parse after a fix session (bad.py; log '), parked)
+  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.item')))   // the queue goes on
   assert.equal(h.git(h.repo, 'rev-parse', 'refs/parked/first-item'), sha)
+  assert.equal(h.git(h.repo, 'show', 'origin/main:WORK.md'), WORK.trim())
   assert.equal(h.shipped(), h.main())
-  assert.ok(existsSync(join(h.t, 'parked', 'first-item.item')))
   assert.match(h.log(), new RegExp(SAID + '  parked "First item\\.": it still does not parse'))
   assert.deepEqual(h.released(), [])
+})
+
+test('a ship moves the item to done/<lane>/ and touches neither file', async (it) => {
+  const h = shipHome(it)
+  await h.queueItems('First item.', 'Second item.')
+  const sha = h.commit({ 'tool.py': 'print(1)\n' }, 'First item. Built.')
+  await h.ok(h.runQueue(['ship', sha, '', 'First item.']))
+  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.item'))
+  assert.ok(done.includes(`Shipped: ${sha.slice(0, 7)}`), done)
+  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.item')))
+  assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, h.main()), 'tool.py')   // WORK.md, tests-work.md: not in it
 })
 
 test('a main that moved is replayed over', async (it) => {
@@ -123,10 +134,11 @@ test('a clash is settled by one session, even when Stop now came after the push 
 
 test('park by hand with no build; push by hand', async (it) => {
   const h = shipHome(it)
+  await h.queueItems('First item.', 'Second item.')
   await h.ok(h.runQueue(['park', '-', 'the look is not settled', 'Second item']))
-  const waiting = h.git(h.repo, 'show', 'origin/main:WORK.md').split('## Waiting for the maintainer')[1]
-  assert.ok(waiting.includes('**Second item.** Parked by the queue runner'), waiting)
-  assert.ok(waiting.includes('the look is not settled; nothing was built'), waiting)
+  const parked = read(join(h.t, 'queue', 'parked', 'app', 'second-item.item'))
+  assert.ok(parked.includes('the look is not settled'), parked)
+  assert.equal(h.git(h.repo, 'show', 'origin/main:WORK.md'), WORK.trim())
   const sha = h.commit({ 'tool.py': 'print(1)\n' }, 'First item. Built.', h.main())
   await h.ok(h.runQueue(['push', sha]))
   assert.equal(h.main(), sha)

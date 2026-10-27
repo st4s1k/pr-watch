@@ -24,3 +24,13 @@ export const nameOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1)
 // A work folder as a session in the clone names it: ../pr-watch-work/<name> (the runner's fillPrompt puts the full
 // path when PR_WATCH_WORK names another place)
 export const shown = (dir: string) => '../pr-watch-work/' + nameOf(dir)
+
+// A folder without the slashes at its end
+export const trimSlashes = (folder: string) => {
+  let end = folder.length
+  while (end > 0 && folder[end - 1] === '/') end--
+  return folder.slice(0, end)
+}
+
+// A folder's last name, as Python's os.path.basename of its absolute path (the caller makes it absolute)
+export const lastName = (folder: string) => nameOf(trimSlashes(folder))

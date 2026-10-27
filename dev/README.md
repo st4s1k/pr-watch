@@ -44,9 +44,8 @@ Layout:
   aside), naming its lines, since a plain control has the arrow, as in a Mac app: `ts/handcheck.ts`; and a build whose
   `tests/looks/` picture shows a real word (a team's ticket key, a listed word, a login or name in PR Watch's
   `authors.json`), naming the word and its half: `ts/namecheck.ts`; both read what the build adds, not committed
-  yet, through `ts/builddiff.mjs`; and sets only its own runner's "Next:" or "Next bug:" line of
-  WORK.md's "## In progress", the bug runner's from `../pr-watch-work/bugs`: `ts/nextline.ts`;
-  when the two runners' ships meet, `run-queue.sh workmd-merge` (`ts/workmdmerge.ts`) keeps both new lines with it),
+  yet, through `ts/builddiff.mjs`; it takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md
+  keeps no items): a build on the old prompt may still pass `--remove` and `--in-progress`, ignored),
   `prompt.md` (the build sessions' prompt; a changed skill gets update-skill's check script by its path, and
   update-skill itself is the maintainer's); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
   node, `ts/toolsloop.ts`), `prompt-tools.md` (its
@@ -447,16 +446,13 @@ fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tes
 and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
 said ("stopping: the loop failed in node (<its error>)"), so a half-built item never builds twice. The item being
 shipped ships beside the next build in a node of its own (`node runner/ts/cli.mjs ship <sha> <answer file>`: a session
-of its that started is never run again). The queue change a pass took (the inbox, the order) is pushed to main alone
-before its build starts (under the ship lock; when an item is being shipped, on top of it once that is on main), and
-its inbox files move to `inbox/done/` only then: a build that fails, parks or is cut takes no queue change with it
-(2026-10-07: a build cut by the usage limit took five). A push that cannot happen stops the runner, its files kept.
+of its that started is never run again). The queue is the folder `dev/queue/<lane>/`: a pass puts the inbox's items into it and
+makes no commit on main (until 2026-10-27 a pass pushed a "WORK.md: queued ..." commit to main alone before its build).
 An item built twice that comes a third time unchanged stops it: "no progress on … twice" (`pass.ts`'s tries).
-Unchanged means its whole text, title and body, and the runner's own "Next:" line of "## In progress", in WORK.md at
-the pass's base (`inbox.ts`'s itemState; the tools runner: the item's text in work.md). A part built writes "Part N
-built" in its item and names the next part on that line, so each part counts from 1 again (2026-10-08: the one-look
-item stopped the runner after two parts). The build prompt also asks for "Built in <N> parts" in the item and
-"<title before its colon>, part N: <what>" as the commit's subject and on the "Next:" line: the dev board reads them.
+Unchanged means its whole text, title and body, in the queue folder (`inbox.ts`'s itemState; the tools runner: the
+item's file). A part built writes "Part N built" in its item, so each part counts from 1 again (2026-10-08: the
+one-look item stopped the runner after two parts). The build prompt also asks for "Built in <N> parts" in the item and
+"<title before its colon>, part N: <what>" as the commit's subject: the dev board reads them.
 The state files it writes are described once, in `devboard/hooks/statefiles.ts`: the board's reader reads them with
 the same types.
 `tsc -p devboard` checks the `.ts` parts in `runner/ts/` too (the `.mjs` files, plain JavaScript, it does not).
@@ -613,12 +609,12 @@ parallel with the feature, bug and tools runners: four builds at once, one full 
 
 Its sessions run only the failing test's file, `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`, never the full suite and
 never a whole other module (the full suite is the tests job's). It starts each item at once, whatever this Mac's load: one
-test file is light (the maintainer, 2026-10-22: "I don't like that load is stopping the tests queue"). An item it ships goes to `dev/queue/done/tests/` (the runner moves it, no `ship-docs --remove`); one it parks goes to
+test file is light (the maintainer, 2026-10-22: "I don't like that load is stopping the tests queue"). An item it ships goes to `dev/queue/done/tests/` (the runner moves it); one it parks goes to
 `dev/queue/parked/tests/`. The tests job's items once in the Bugs moved to the tests queue at its first start (2026-10-21, done; the
-mark was `state/.tests-moved`). Nothing is queued twice: `queueBugs`' dedupe reads WORK.md,
-the tests file and all the inboxes. Its items stay "S · bug" (the groom ranks by kind). Live at the runners' restart;
+mark was `state/.tests-moved`). Nothing is queued twice: `queueBugs`' dedupe reads the queue folders
+and all the inboxes. Its items stay "S · bug" (the groom ranks by kind). Live at the runners' restart;
 `setup.sh` makes its four folders. Tests: `runner/ts/tests/buildloop.test.mjs`, `control.test.mjs`,
-`bugitems.test.mjs`, `parkitem.test.mjs`, `queueadd.test.mjs`; `devboard/tests/testslane.test.ts`,
+`bugitems.test.mjs`, `park.test.mjs`, `queueadd.test.mjs`; `devboard/tests/testslane.test.ts`,
 `reader-testfix.test.ts`.
 
 ### Recheck and batch (2026-10-24)
@@ -711,8 +707,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
 
 ## Adding to the queue while the runner works (2026-10-01)
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
-  the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the next
-  build's base (a "WORK.md: queued ..." commit, pushed to main alone before that build starts); no stop needed.
+  the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the queue
+  folder at its next pass; no stop needed.
   Position by the rule in DECISIONS (turns over size, S S S M M L, from the list's turn in `state/queue-turns.json`),
   counted on the queue as it will be when the runner next looks (the item being built has removed itself by then).
 - An item lands with the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`,
@@ -722,7 +718,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs). With a "Why:" line the item is parked as cut; with none,
   beside an item of its moment, it is the old version of that item (a remove+add) and leaves, no copy kept.
 - The runner applies the inbox with `run-queue.sh inbox-apply` (`runner/ts/tools/inbox-apply.mjs`; 2026-10-07: an item failed while the removal beside it
-  went through, and the queue lost an item): a file applied moves to `inbox/done/` once its change is on main; one
+  went through, and the queue lost an item; a pass now takes the hand-dropped items into the folder with `queue-migrate`): a file applied moves to `inbox/done/`; one
   that is not moves there at once as `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item:
   <why>", "  not dropped: ...") and a notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
 - Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the one order
@@ -788,11 +784,10 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   broke or a part hung); full runs and quick checks at TEST_JOBS=4.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test
-  passes 3 of 3 alone (`state/flaky.log`), else the item is parked (`runner/ts/park.ts`, `parkitem.ts`: out of the queue into WORK.md's Waiting for
-  the maintainer, its text in `parked/<slug>.item`, its build at `refs/parked/<slug>`, the queue goes on; two parked
+  passes 3 of 3 alone (`state/flaky.log`), else the item is parked (`runner/ts/park.ts`: its file out of the queue into `dev/queue/parked/<lane>/`,
+  its build at `refs/parked/<slug>`, the queue goes on; two parked
   in a row stop it). A park finds the item by the title its build started with (the "start:" line; a build may rename
-  it), else by the build's subject. When the runner parks a build and finds its item neither way, it parks it under
-  that title anyway: nothing leaves the queue and the runner goes on. A session stopped by the account's usage limit
+  it), else by the build's subject; an item neither finds is said in `queue.log` and the park fails. A session stopped by the account's usage limit
   is tried again a minute after the limit resets, never parked: the time its message names ("resets 8:50pm
   (Europe/Athens)": "again at 20:51 (the limit resets 20:50)"), or 30 min when it names none or one more than 5 h
   away (`runner/ts/limitwait.ts`; every runner and the ship's fix session; the watchdog's doctor at most 30 min
@@ -850,8 +845,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   replay that cannot stops the runner: "stopping: the push could not land".
 - Helpers: `run-queue.sh queue-insert`, `run-queue.sh queue-remove` (only while the runner is stopped), `run-queue.sh unpark
   <app|bugs|tests|tools> <title> [item file]` (a parked item back in its queue: `runner/ts/tools/unpark.mjs`);
-  they share `runner/ts/queuefile.ts`'s insert and remove with the runner's apply, and `ship-docs --remove` its
-  remove (the item from the Bugs, the Queue or Waiting for the maintainer).
+  they share `runner/ts/queuefile.ts`'s insert and remove with the runner's apply.
 - `usage/usage.ts` (`run-queue.sh usage`): live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
   (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart,
   with when the week started (the Day view's hours). Anthropic's week is a whole %: each reading keeps when it last

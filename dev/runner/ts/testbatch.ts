@@ -13,7 +13,7 @@ import { BOLD } from './queuefile.ts'
 export const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the ' +
   'steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is ' +
   'the first of the tests queue (dev/queue/tests/), not the app queue: the runner moves it to dev/queue/done/tests/ when ' +
-  'it ships, so use no `--changelog`, no `--remove` and no `--in-progress` in `run-queue.sh ship-docs`, and write no ' +
+  'it ships, so use no `--changelog` in `run-queue.sh ship-docs`, and write no ' +
   'CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to ' +
   'fix; dev/ is otherwise not.'
 
@@ -130,8 +130,8 @@ export function batchNote(items: BatchItem[], sha: string): string {
     return failing ? `\n\nOn main ${short(sha)} only these still fail: ${failing.join(', ')}.` : ''
   }
   return '\n\nYour items, in this order: ' + items.map((i, n) => `${n + 1}. ${i.title}${still(i)}`).join(' ') +
-    '. Fix each in its own commit, in this order. Each commit\'s subject is its item\'s title exactly, and the commit ' +
-    'runs ship-docs --remove for that title only. This overrides steps 1 and 5\'s "one item" and "ONE commit": one ' +
+    '. Fix each in its own commit, in this order. Each commit\'s subject is its item\'s title exactly. ' +
+    'This overrides steps 1 and 5\'s "one item" and "ONE commit": one ' +
     'commit per item, titles written exactly as the queue has them. An item you cannot fix gets no commit. READY names ' +
     'the top commit.'
 }

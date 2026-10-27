@@ -16,7 +16,7 @@ function world(commits = [1, 2, 3]) {
   const w = shipKit()
   w.lane = 'testfix'
   w.files[TOP] = {}
-  w.files['c1^'] = { 'dev/tests-work.md': QUEUE }
+  w.queues['c1^'] = QUEUE
   w.base = [{ sha: 'q1', subject: 'tests-work.md: queued x' }, ...commits.map((n) => ({ sha: `c${n}`, subject: `Item ${n}.` }))]
   return w
 }

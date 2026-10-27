@@ -35,6 +35,13 @@ test('a lane\'s line carries its tag; the file name works as well as the title s
   assert.ok(nowFile('bugs') in w.files && nowFile('testfix') in w.files)
 })
 
+test('the tools lane is a build-now lane: its request file, its tag', () => {
+  const w = world()
+  assert.equal(buildNow(w, 'tools', 'first'), 0)
+  assert.equal(JSON.parse(w.files[nowFile('tools')]).item, 'first-item')
+  assert.deepEqual(w.said, ['[tools] build now: First item. (by you)'])
+})
+
 test('no loop running: said, nothing written; no such item, two that match, a wrong lane: refused', () => {
   const off = world(false)
   assert.equal(buildNow(off, 'queue', 'First'), 2)
@@ -44,7 +51,8 @@ test('no loop running: said, nothing written; no such item, two that match, a wr
   assert.equal(buildNow(w, 'queue', 'Nothing here'), 2)
   assert.equal(buildNow(w, 'queue', 'Second'), 2)
   assert.match(w.printed[1], /more than one item starts "Second"/)
-  assert.equal(buildNow(w, 'tools', 'First'), 2)
+  assert.equal(buildNow(w, 'nope', 'First'), 2)
+  assert.equal(w.printed[2], 'no build loop nope: queue, bugs, testfix, tools')
   assert.deepEqual([w.files, w.said], [{}, []])
 })
 

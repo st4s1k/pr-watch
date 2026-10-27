@@ -102,6 +102,41 @@ test('another Mac holds the lock on origin: no queue change and no build while i
   assert.equal(w.slept, free.slept + 2 * LOCK_WAIT)
 })
 
+const ASKED = { name: 'b.item', title: 'Asked.', text: '**Asked.** *(S · bug)*' }
+
+test('a build-now request: its item built first under a closed gate, no gate pause said, the request started then cleared', async () => {
+  const w = toolsKit()
+  w.gates = [false]
+  w.req = ASKED
+  w.items = ['First item.']
+  w.sessions = [{ result: 'READY abc Asked.' }]
+  assert.equal(await toolsLoop(w), 'stopped')
+  const asked = w.said.indexOf('start: Asked.')
+  assert.ok(asked >= 0 && asked < w.said.indexOf('start: First item.'))
+  assert.ok(!w.said.slice(0, asked).some((line) => line.startsWith('paused by the usage gate')))
+  const at = (s) => w.steps.findIndex((x) => x.startsWith(s))
+  assert.ok(at('now start') < at('session build') && at('session build') < at('now clear'))
+  assert.equal(w.req, null)
+})
+
+test('a build-now build cut off by the usage limit keeps its request', async () => {
+  const w = toolsKit()
+  w.req = ASKED
+  w.sessions = [{ limited: true, stop: true }]
+  await toolsLoop(w)
+  assert.ok(w.steps.includes('now start'))
+  assert.ok(!w.steps.includes('now clear'))
+})
+
+test('its "pause here" does not hold a build-now item', async () => {
+  const w = toolsKit()
+  w.pauseHereAt = 'Asked.'
+  w.req = ASKED
+  w.sessions = [{ result: 'READY abc Asked.' }]
+  await toolsLoop(w)
+  assert.ok(w.said.includes('start: Asked.'))
+})
+
 test('no worktree: stopping, said', async () => {
   const w = toolsKit()
   w.items = [ITEM]

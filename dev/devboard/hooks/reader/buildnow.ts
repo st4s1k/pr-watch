@@ -6,7 +6,7 @@ import type { Files } from './paths.ts'
 import { plain } from './text.ts'
 
 // The queue folder's lane (reader/queuefolder.ts) and the runner's name for it in the request's file
-export const NOW_LANE: Record<string, string> = { app: 'queue', bugs: 'bugs', tests: 'testfix' }
+export const NOW_LANE: Record<string, string> = { app: 'queue', bugs: 'bugs', tests: 'testfix', tools: 'tools' }
 
 // The title the lane's request asks for, while its build has not started ('' none; one that started is the item being built)
 export async function requested(io: Io, f: Files, folder: string): Promise<string> {

@@ -110,6 +110,7 @@ import autoagain, background, cardread, codeswap, eventnews, mineevent, pausedst
 from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
 from netpause import api as netpause  # noqa: E402
+from stuckwatch.guard import Guard  # noqa: E402
 import chatstart, claudeupdate, neededtell, ownerclash, selfrefs, startsoon, stepsrun, ticketstart, updatestep  # noqa: E402,E401
 
 dry_run = os.environ.get("DRY_RUN") == "1"
@@ -459,7 +460,8 @@ def main():
                 except FileNotFoundError:              # one that cannot be removed ends the start here: no loop
                     pass
             try:
-                check_prs()
+                with Guard(STATE, lambda text: prwatch.notify_by_rule(CONFIG, text, critical=True)):
+                    check_prs()                        # one that runs 10 min awake unpaused is saved and ended
             finally:                                   # also after a failure: the next start is due an interval
                 if not dry_run:                        # after this end, not at the next tick
                     mark(prwatch.DONE_FILE, prwatch.clock().strftime(prwatch.STAMP))

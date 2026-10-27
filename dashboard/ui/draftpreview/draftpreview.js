@@ -39,6 +39,7 @@ const draftPreview = (() => {
       setBusy(true);
       try {
         const answer = await send(`${PATH}/${what}`, {chat, version: shown.version, ...extra});
+        if (what === "unlink") { await load(); return; }
         setSaid(answer);
         if (answer.ok) onDone(answer); else await load();
       } finally { setBusy(false); }
@@ -49,7 +50,10 @@ const draftPreview = (() => {
     const edit = shown.mode === "edit";
     return html`<div class="tkpv" aria-label="The draft, before Create">
       <div class="tkh">${edit ? "Update in Jira" : "Create in Jira"}</div>
-      <div class="tkl1">${shown.lines[0]}</div><div class="tkl2">${shown.lines[1]}</div>
+      <div class="tkl1">${shown.lines[0]}</div>
+      ${shown.links.length ? html`<div class="tklinks">${shown.links.map(one => html`<span class="tklink">${one}
+        <button class="linkbtn" title="Take this link off the draft" aria-label=${"Remove " + one} disabled=${busy} onClick=${press("unlink", {key: one.split(" ").pop()})}>×</button></span>`)}</div>` : ""}
+      <div class="tkl2">${shown.lines[1]}</div>
       ${edit ? html`<${Diff} shown=${shown}/>` : html`<div class="tksum">${shown.summary || "(no summary yet)"}</div>`}
       <${Body} shown=${shown}/>
       ${shown.missing && shown.missing.length ? html`<p class="tkwhy">Jira still needs: ${shown.missing.join(", ")}. Ask for it in the chat.</p>` : ""}
@@ -66,7 +70,7 @@ const draftPreview = (() => {
   const body = "## Context\n\nA voided order keeps its payment check open.\n\n## Acceptance criteria\n\n1. **Void a paid order**\n2. **Void a free order**";
   const create = {ok: true, mode: "create", key: "", version: 2, type: "Task", criteria: 6, body,
     summary: "Close the payment check when an order is voided", links: ["relates to SHOP-4664"], missing: [], looksLike: "",
-    lines: ["Task in SHOP, under SHOP-4100 · relates to SHOP-4664", "Copied from SHOP-4644: Team, Work stream, Labels. Assignee and sprint stay empty."]};
+    lines: ["Task in SHOP, under SHOP-4100", "Copied from SHOP-4644: Team, Work stream, Labels. Assignee and sprint stay empty."]};
   const edit = {...create, mode: "edit", key: "SHOP-4987", lines: ["Changing SHOP-4987", "Its summary and description change; nothing else does."],
     before: {summary: "Close the payment check when an order is voided", body: "## Context\n\nA voided order keeps its payment check open."}, after: {summary: "Close a voided order's payment check, also one in flight"}};
   return Object.assign(part("draftpreview", {draw, frame: "draftpreview-frame", states: {

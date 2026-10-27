@@ -89,6 +89,8 @@ Subtask of [<PARENT>](<link>) · <n> of <m>, after [<KEY>](<link>), before [<KEY
 - **<Other team>:** a matching ticket for <what they build>
 - **QA:** retest [<KEY>](<link>) against <what changed>
 
+In the New ticket chat, each ticket named here (the parent aside) is also one Jira link, set with `link=`: must finish first "is blocked by", this one first "blocks", same area "relates to". Both say the same tickets.
+
 ## Open questions
 
 - <Question in one line>

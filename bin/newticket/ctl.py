@@ -60,6 +60,19 @@ def _needs(host, config: Mapping, found: dict) -> int:
     return 0
 
 
+def _known_links(host, config: Mapping, pairs: List) -> None:
+    """Raises ValueError, naming the site's link types, for a `link=` whose words the site lacks: it is asked, never guessed."""
+    kinds = [value.rsplit(" ", 1)[0] for name, value in pairs if name == "link"]
+    if not kinds:
+        return
+    try:
+        known = host.jira.call(jiraplan.site_of(host, config), "/rest/api/3/issueLinkType")["issueLinkTypes"]
+    except (ValueError, jira.Failed) as why:
+        raise ValueError(f"could not read the site's link types: {why}") from why
+    for kind in kinds:
+        jiraplan.link_id(known, kind)
+
+
 def _body_of(rest: List[str]) -> str:
     """The body the command gives: its one argument as the markdown (a session's list allows one plain command, so the text
     is in its quotes), or, for a one-line argument that is a file, the file's text. A one-line argument may spell its line
@@ -120,6 +133,7 @@ def main(host, argv: List[str], environ: Mapping[str, str] = os.environ) -> int:
             pairs = [draft.parse(one) for one in rest]
             if not pairs:
                 raise ValueError(USAGE)
+            _known_links(host, config, pairs)
             found, parts = draft.update(state_dir, chat_id, lambda one: draft.set_fields(one, pairs))
             _changed(host, chat_id, parts, found["version"] - 1)
             return 0

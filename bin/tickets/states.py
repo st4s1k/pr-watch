@@ -1,8 +1,8 @@
-"""A ticket's states, the tables of step 1 of the ticket state machine (core/statemachine.py): SESSION, the story's
-session (starting, running, stopped, ended), and STEP, each ticket's step (read to done, with the ones PR Watch's code
+"""A ticket's states, the tables of step 1 of the ticket state machine (core/statemachine.py): SESSION, a ticket's
+session, kept under its own key, a story's or a subtask's (starting, running, stopped, ended), and STEP, each ticket's step (read to done, with the ones PR Watch's code
 sets: finishing, left, over). The kept state of both is <state_dir>/tickets/states.json, with a version per key and
 the last moves of each (statemachine.MOVES). Step 2: decide() takes the session's step words and asks through the table (a word with no row is refused with one line,
-Refused, and logged "refused"); every other move is log-only: seen() keeps a state and logs the move to
+Refused, and logged "refused"). Step 3: the clicks Start, Resume, Stop and Build it are moves by you (door.click()); every other move is log-only: seen() keeps a state and logs the move to
 state-machine.log; a move the table has no row for is logged "would refuse" and kept. shadow.py reads the states from
 today's files (starts.json, session.json, finish.json, claims.json)."""
 from __future__ import annotations
@@ -36,7 +36,7 @@ SESSION = Table(
      Row(("starting",), "stopped", (BY_APP, CHECK), "could not start"),
      Row(("starting",), "ended", (BY_APP, BY_YOU, CHECK), "Stop"),
      Row(("running",), "ended", (BY_APP, BY_YOU, CHECK), "it ended, Stop, or its PR merged"),
-     Row(("running",), "starting", (BY_APP,), "subtask, or repo"),
+     Row(("running",), "starting", (BY_APP,), "repo"),
      Row(("stopped",), "starting", (BY_YOU, BY_APP), "Resume, Start again, or Plan"),
      Row(("ended",), "starting", (BY_YOU, BY_APP), "Resume")],
     {"starting": ("app", "app"), "running": ("the story's session", "session"), "stopped": ("you · Resume", "stopped"),
@@ -49,7 +49,8 @@ STEP = Table(
      Row(("read",), "plan", (BY_SESSION,)),
      Row(("plan",), "planned", (BY_SESSION,), "written"),
      Row(("planned",), "plan", (BY_SESSION,), "changes"),
-     Row(("planned",), "build", (BY_SESSION,), "Build it"),
+     Row(("planned",), "build", (BY_SESSION, BY_YOU), "Build it"),
+     Row(("build",), "planned", (BY_APP,), "its session did not get Build it", drawn=False),
      Row(("build",), "test", (BY_SESSION,)),
      Row(("test",), "build", (BY_SESSION,)),
      Row(("test",), "pr", (BY_SESSION,), "push, if still yours (the PR opens)"),

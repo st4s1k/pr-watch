@@ -10,7 +10,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import statedraw, statemachine  # noqa: E402
 from tickets import statelayout  # noqa: E402
 
-ALT = "A ticket's states: the story's session, each ticket's steps, and a PR's states, coloured by owner"
+ALT = "A ticket's states: its session, each ticket's steps, and a PR's states, coloured by owner"
 PAGE = "docs/how-it-works/ticket-states/README.md"
 PICTURE = "docs/how-it-works/ticket-states/states.svg"
 SESSIONS = (
@@ -23,7 +23,7 @@ SESSIONS = (
      "a trial merge conflicts and git cannot replay it", "solved and staged, or Your call"),
     ("check", "`check-ABC-11-api-201`", "Check failing", "a required check stays red after one rerun",
      "the fix is staged, or you are told"))
-PART_NAMES = {"session": "Story's session", "step": "Ticket's step", "pr": "PR"}
+PART_NAMES = {"session": "Ticket's session", "step": "Ticket's step", "pr": "PR"}
 NAMES = ("A name is `<job>-<ticket>-<repo>-<pr>`. The repo is there because PR numbers repeat across repos. With no "
          "PR yet, there is no PR part; with no ticket, no ticket part (`fix-api-201`). A second session for the same "
          "job adds its round (`fix-ABC-11-api-201-2`). Ticket keys keep their case; the rest is lower case.")
@@ -77,9 +77,12 @@ def page() -> str:
         "folder, one line per move.",
         "- The step words and asks of a ticket's session are decided by the table: one it has no row for is refused "
         "with one line and logged as `refused`; nothing is kept.",
+        "- Start, Resume, Stop and Build it are moves by you, decided by the table: one it has no row for is refused "
+        "with one line (`ABC-11's session runs: Stop it first`), nothing starts or stops, and nothing is kept. A "
+        "session is kept under its own ticket's key, a subtask's too.",
         "- The other moves are still only logged: one the table has no row for is logged as `would refuse`, and kept.",
-        "- Start, Build it, Stop, Resume and your answer are refused with \"This ticket changed: reload\" when the "
-        "ticket moved since the page showed it.",
+        "- Your answer is a message, not a move: it is refused with \"This ticket changed: reload\" when the ticket "
+        "moved since the page showed it. So is a click that read an old version.",
         "- When two parts disagree about who owns the next step of a PR, you get one error in Errors, with "
         "the source `state machine`. It clears when the parts agree.",
         f"- A line reads `<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A "

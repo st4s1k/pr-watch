@@ -12,20 +12,24 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import read, start, starts  # noqa: E402
+from tickets import door, read, start, starts, states  # noqa: E402
 
 STOPPED = "you pressed Stop on My tickets"             # its end in sessions.log, and the record's "error"
 
 
-def stop(host: Host, state_dir: str, acts: start.Acts, key: str) -> tuple:
+def stop(host: Host, state_dir: str, acts: start.Acts, key: str, version: object = None) -> tuple:
     """Stop on ticket `key`: (200, {"ok": True}) once its session's record says so, else (409, {"ok": False,
-    "message": why})."""
+    "message": why}). The session moves to "ended" through the table first (door.click(): `version` the page read);
+    a session that is not starting or running is refused with its line, and nothing is written."""
+    moved = door.click(state_dir, key, states.SESSION, "ended", version, "Stop")
+    if moved["refused"]:
+        return 409, start.no(moved["line"])
     story, record = starts.of(state_dir, key, read.story_of(state_dir, key))
     if not record or record.get("state") not in starts.RUNNING:
         return 409, start.no(f"PR Watch's session is not on {key}")
     ended = dict(record, state="ended", error=STOPPED, byYou=True, at=host.clock().strftime(clock.STAMP))
     if not starts.settle(state_dir, story, record, ended):
-        return 409, start.no(f"PR Watch's session on {key} changed meanwhile: look again")
+        return 409, start.no(f"PR Watch's session on {key} changed meanwhile: look again")   # the check repairs the table
     config, window = start.config_of(host, state_dir), record.get("tmux") or (record.get("from") or {}).get("tmux")
     try:
         if record["state"] == "started":

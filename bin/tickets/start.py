@@ -29,8 +29,8 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (automode, branches, clonefiles, flow, pick, read, repoclues, search, situation, sprintmove,  # noqa: E402
-                     settle, starts, storywork, view, who, work)
+from tickets import (automode, branches, clonefiles, door, flow, pick, read, repoclues, search, situation,  # noqa: E402
+                     sprintmove, settle, starts, states, storywork, view, who, work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -165,16 +165,40 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     """Start (or Resume) on ticket `key`: (200, {"ok": True}) once its start is kept and launched, else (4xx,
     {"ok": False, "message": why, in the row's words}). auto: "plan" when My tickets' flow starts it by itself (a key
     of STARTED; its record keeps it, for the session's first prompt), "" for your Start. full: the dialog's Fully
-    automatic pick (automode.py); None keeps the record's own choice, else the ticket follows the switch."""
+    automatic pick (automode.py); None keeps the record's own choice, else the ticket follows the switch. Your Start
+    is one move of the session to "starting" through the table first (door.click(); the page's version is checked by
+    storystart.start()): a session that starts or runs is refused with its line, and a move the rest of the start
+    then refuses, or that raises, is taken back (door.undo())."""
     config, now = config_of(host, state_dir), host.clock()
     row, rows = row_of(state_dir, key)
     if not read.signed(host, config) or not row:
         return 404, no(missing(key, rows))
     story = search.story(row) or key
     held = settle.settle(host, state_dir, config, acts, story, starts.kept(state_dir).get(story) or {})
+    waits = held.get("key") not in (None, key) and starts.holds(held, work.record(state_dir, held["key"]))
+    moved = None
+    if not auto and not waits:
+        moved = door.click(state_dir, key, states.SESSION, "starting", None, "Start")
+        if moved["refused"]:
+            return 409, no(moved["line"])
+    try:
+        status, said = begin(host, state_dir, on, acts, key, auto, full, (config, now, row, rows, story, held, waits))
+    except Exception:
+        if moved:
+            door.undo(state_dir, key, states.SESSION, moved, "its start broke")
+        raise
+    if moved and status != 200:
+        door.undo(state_dir, key, states.SESSION, moved, said["message"])
+    return status, said
+
+
+def begin(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, auto: str, full: bool | None,
+          seen: tuple) -> tuple:
+    """The rest of start(): its checks, the repo, the record kept and the session launched. `seen`: start()'s
+    (config, now, row, rows, story, held, waits)."""
+    config, now, row, rows, story, held, waits = seen
     if held.get("state") in starts.RUNNING and held.get("key") == key:
         return 409, no(f"PR Watch's session is on {story} already")
-    waits = held.get("key") not in (None, key) and starts.holds(held, work.record(state_dir, held["key"]))
     if waits and key in (held.get("waiting") or []):
         return 409, no(f"{key} waits for {held['key']}'s PR already")
     again = held.get("key") == key and (held.get("state") == "ended" or moving(held))   # Resume: its own session ran
@@ -240,17 +264,39 @@ def say(config: dict, acts: Acts, story: str, record: dict, text: str) -> tuple:
     return TOLD[0], "", moved
 
 
-def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT, by: str = "Build it") -> tuple:
+def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT, by: str = "Build it",
+          version: object = None, clicked: bool = False) -> tuple:
     """Build it on ticket `key`: kept first (a second press is refused), then its session told `text`; (200, {"ok":
     True}), else (4xx, {"ok": False, "message": why}). A message the session holds for your approval: the row says to
     approve it there. No Jira move: the start's is move.py's. by: who said it, in actions.log (the flow's
-    Build: autobuild.py)."""
+    Build: autobuild.py). clicked: your press on My tickets (`version` the page read): the plan's step moves from Plan
+    ready to Building through the table first (door.click()), a step with no such row is refused with its line, and
+    the move is taken back when the session did not get it (door.undo())."""
     config = config_of(host, state_dir)
     row, _ = row_of(state_dir, key)
     story, record = starts.of(state_dir, key, search.story(row) if row else None)
     if not record or record.get("state") != "started":
         return 409, no(f"PR Watch's session is not on {key}")
     said = storywork.said(state_dir, story, record)        # a story built as itself: its subtask's plan, too
+    moved = door.click(state_dir, said["on"], states.STEP, "build", version, "Build it", key) if clicked else None
+    if moved and moved["refused"]:
+        return 409, no(moved["line"])
+    try:
+        status, answer = tell_build(host, config, state_dir, acts, key, text, by, (story, record, said))
+    except Exception:
+        if moved:
+            door.undo(state_dir, said["on"], states.STEP, moved, "Build it broke")
+        raise
+    if moved and status != 200:
+        door.undo(state_dir, said["on"], states.STEP, moved, answer["message"])
+    return status, answer
+
+
+def tell_build(host: Host, config: dict, state_dir: str, acts: Acts, key: str, text: str, by: str,
+               seen: tuple) -> tuple:
+    """The rest of build(): the plan waits, the limit holds, the press kept and the session told. `seen`: build()'s
+    (story, record, said)."""
+    story, record, said = seen
     if not situation.plan_waits(record, said):
         return 409, no("Its plan is not waiting for Build it")
     waits = host.held(config, usagewait.BUILDING, host.clock())    # a limit of the Usage tab: Build it waits for it too

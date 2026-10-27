@@ -1,4 +1,4 @@
-"""The state machine's step 1 at work (states.py): each ticket's step and each story's session are read from today's
+"""The state machine's step 1 at work (states.py): each ticket's step and each ticket's session are read from today's
 files and seen() logs the move. ticket() is the door's answer to one ticket, right after a write of work.py, claims.py
 or left.py (after()); follow() is the check's look at all of them, so a file changed by hand or by another process is
 logged too. Nothing here changes a file but states.json and state-machine.log, and its own part never raises."""
@@ -24,9 +24,23 @@ def ticket(state_dir: str, key: str, by: str, done_keys: set | None = None) -> N
                                   claims.claimed(state_dir, key, read.story_of(state_dir, key)), done)
         extra = {**({"pr": number} if (number := finish.number(entry)) else {}),
                  **({"delivered": entry["delivered"]} if entry.get("delivered") else {})}
+        if said == "planned" and states.step_entry(state_dir, key).get("state") == "build":
+            return                                     # Build it moved it (door.click()); the session's own "build" follows
         states.seen(state_dir, states.STEP, key, said, by, extra=extra)
     except Exception as failure:                       # a broken file: the session's own write already worked
         log.log_action(state_dir, f"step {key}: could not read its state: {log.one_line(failure)}",
+                       name=statemachine.LOG)
+
+
+def session(state_dir: str, key: str) -> None:
+    """Ticket `key`'s session, as starts.json says it now (a record on `key` itself), seen as "check"; none known: as
+    kept. The door's look before a click on a session (door.click())."""
+    try:
+        record = starts.of(state_dir, key, read.story_of(state_dir, key))[1]
+        if state := states.session_state(record):
+            states.seen(state_dir, states.SESSION, key, state, statemachine.CHECK)
+    except Exception as failure:                       # a broken file: the click goes on from what is kept
+        log.log_action(state_dir, f"session {key}: could not read its state: {log.one_line(failure)}",
                        name=statemachine.LOG)
 
 
@@ -40,10 +54,14 @@ def after(by: str, state_dir: str, key: str, call: Callable, *args):
 
 
 def follow(host: Host, state_dir: str) -> None:
-    """After each check: every ticket with a folder or a finish entry, and every story's session, seen as "check"."""
+    """After each check: every ticket with a folder or a finish entry, and every ticket's session (kept under its own
+    key: owner()), seen as "check"; a story's entry from before step 3, kept under the story, is forgotten."""
     done = read.done_keys(state_dir)
     for key in sorted(work.worked(state_dir) | set(finish.kept(state_dir))):
         ticket(state_dir, key, statemachine.CHECK, done)
     for story, record in starts.kept(state_dir).items():
         if isinstance(record, dict):
-            states.seen(state_dir, states.SESSION, story, states.session_state(record), statemachine.CHECK)
+            held = starts.owner(story, record)
+            if held != story:
+                states.seen(state_dir, states.SESSION, story, None, statemachine.CHECK)
+            states.seen(state_dir, states.SESSION, held, states.session_state(record), statemachine.CHECK)

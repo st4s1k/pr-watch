@@ -102,6 +102,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 
 ## The files it owns
 
+- `<state_dir>/tickets/states.json` keeps the `session` table under the key of the ticket the session works on (a story's under the story's, a subtask's under its own; a part's under `<STORY>@<repo>`), and Start, Resume, Stop and Build it are its moves by you (`door.click()`).
 - `<state_dir>/tickets/states.json` also keeps the tables `question` and `jira` (`flowtables.py`: a session's question, a Jira move reached or asked), log-only like the others.
 - `<state_dir>/myprs/states.json`: each PR of yours's state, log-only, `{"pr": {"<repo>#<number>": {state, version, at, ticket, moves}}}`, `moves` its last 20 `{from, to, by, at, why}` (`prkeep.py`, through `core/statemachine.py`); the state map's data.
 - `<state_dir>/instructions/list.json`: your instructions, written whole under its lock: `{items: [{id, where, kind,

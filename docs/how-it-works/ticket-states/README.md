@@ -6,7 +6,7 @@ The picture and this page are drawn by `docs/development/draw-ticket-states.py` 
 
 ## The picture
 
-![A ticket's states: the story's session, each ticket's steps, and a PR's states, coloured by owner](states.svg)
+![A ticket's states: its session, each ticket's steps, and a PR's states, coloured by owner](states.svg)
 
 ## Rules on every state
 
@@ -22,10 +22,10 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 
 | Part | State | Owner |
 |---|---|---|
-| Story's session | Starting | app |
-| Story's session | Running | the story's session |
-| Story's session | Stopped | you · Resume |
-| Story's session | Ended | you · Resume |
+| Ticket's session | Starting | app |
+| Ticket's session | Running | the story's session |
+| Ticket's session | Stopped | you · Resume |
+| Ticket's session | Ended | you · Resume |
 | Ticket's step | Reading | plan session |
 | Ticket's step | Planning | plan session |
 | Ticket's step | Plan ready | you |
@@ -73,8 +73,9 @@ A name is `<job>-<ticket>-<repo>-<pr>`. The repo is there because PR numbers rep
 
 - It logs each move of a ticket's step and of a story's session in `state-machine.log`, in the state folder, one line per move.
 - The step words and asks of a ticket's session are decided by the table: one it has no row for is refused with one line and logged as `refused`; nothing is kept.
+- Start, Resume, Stop and Build it are moves by you, decided by the table: one it has no row for is refused with one line (`ABC-11's session runs: Stop it first`), nothing starts or stops, and nothing is kept. A session is kept under its own ticket's key, a subtask's too.
 - The other moves are still only logged: one the table has no row for is logged as `would refuse`, and kept.
-- Start, Build it, Stop, Resume and your answer are refused with "This ticket changed: reload" when the ticket moved since the page showed it.
+- Your answer is a message, not a move: it is refused with "This ticket changed: reload" when the ticket moved since the page showed it. So is a click that read an old version.
 - When two parts disagree about who owns the next step of a PR, you get one error in Errors, with the source `state machine`. It clears when the parts agree.
 - A line reads `<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
 - Six more tables log their moves the same way: `stack` (a PR built on another, after the one below merged or moved), `review` (a review of one head) and `pass` (a short pass in the review queue), `finding` (your session and the review settling one finding), `jira` (a Jira move reached or asked of you) and `question` (a session's question on a ticket).

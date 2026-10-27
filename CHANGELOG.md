@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The repos sit on their own row, My PRs and My tickets below
+
+- **Fixed** The repos (All and each repo) now fill a row of their own. My PRs and My tickets sit on the row below, over the cards, with the links at the side column's left edge. Before, My tickets could wrap alone to the next line. Under 820 px the links follow the two tabs.
+
 ## v1.261.22 · 2026-10-27
 
 ### Fixed a recheck's "Fixed in" reply counted as a comment in its verdict

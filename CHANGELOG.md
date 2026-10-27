@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets draws again with a ticket's ask and the side chat open
+
+- **Fixed** My tickets no longer shows the red banner and the "page could not start" toast when it draws again while the
+  side column is open. The column was drawn inside the next draw and broke it. It is now drawn right after each draw.
+
 ## v1.261.14 · 2026-10-27
 
 ### A fix session's GitHub step that fails on the network is tried again by itself

@@ -4792,3 +4792,6 @@ shipped is in `CHANGELOG.md`.
   file is refused and shown. No index: the folders are. Why: the maintainer, "can we rely on structure in markdown?",
   "structure and predictability are important for the programmatic approach to work", then "queue folders store only
   the json metadata items which point to the markdown content somewhere".
+  Then (2026-10-27): `content` is a list of markdown files, `needs` a list of item ids (replaces "Waits: item X" and
+  "Needs:" text), `group` an optional id, `steps` an optional ordered list of parts that each ship alone; all optional
+  fields default to empty. The maintainer: "this way one item can hold more than one markdown", then "add steps from the start".

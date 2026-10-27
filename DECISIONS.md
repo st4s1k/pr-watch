@@ -4785,3 +4785,10 @@ shipped is in `CHANGELOG.md`.
   and tell me in one line what moved", "I want a smooth automated pipeline, with robust rules and transparent handling
   of edge-cases and errors".
   "Later", not "archive": the maintainer, "archive ... presumes something saved to history", then "later, with Queue it as the button".
+- **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
+  `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
+  with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,
+  done); the folder is the state, the JSON has no state field. One module reads and writes it; an orphan or invalid
+  file is refused and shown. No index: the folders are. Why: the maintainer, "can we rely on structure in markdown?",
+  "structure and predictability are important for the programmatic approach to work", then "queue folders store only
+  the json metadata items which point to the markdown content somewhere".

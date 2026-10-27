@@ -2761,6 +2761,11 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-17) the PR opens ready. Why: the maintainer, 2026-10-15: "merging is author's responsibility and I am
   the author, so draft is redundant", "I've never done it with ticket-workflow"; the draft was the design debate's,
   never the maintainer's.
+- **A session PR Watch restarts for a Claude Code update keeps its record; it is never rogue.** The restart marks the
+  ticket's record "restarting" (pid cleared) before the window goes (`ticketsession.restarting()`): for 5 minutes the
+  session is not called ended, nothing is told meanwhile, and the next message goes once it is listed again. The
+  rogue check holds the windows and sessions of started fix and ticket sessions as records (`Top.dev_records`). A
+  `claim` gives the claiming session the PR's worktree in its guard grant at once (`devcheckouts.grant()`).
 - **PR Watch's own sessions run under a guard: no merge, no other branch, no force without the lease, no write
   elsewhere, no Jira write but a ticket's comments and moves on its own tickets.** The limits are a PreToolUse hook
   in the session's `--settings`, not words in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a

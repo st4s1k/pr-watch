@@ -104,8 +104,9 @@ def scan(top: Top, config: Dict[str, Any], now: datetime) -> Optional[Found]:
         return None
     if found is None:
         return None
-    held = records(config)
-    known = set(held["sessions"]) | {name.removesuffix(".next") for name in held["reopened"]} | {TIMER}
+    held = dict(records(config), dev=top.dev_records(config))
+    known = set(held["sessions"]) | {name.removesuffix(".next") for name in held["reopened"]} | {TIMER} \
+        | {record.get("tmux") for record in held["dev"]}
     found = {name: window for name, window in found.items() if name in known or ours(top, name)}
     return dict(held, windows=found, processes=processes(config, now))
 
@@ -148,7 +149,9 @@ def overdue(top: Top, config: Dict[str, Any], record: Dict[str, Any], now: datet
 def rogues(top: Top, config: Dict[str, Any], found: Found, now: datetime) -> List[Row]:
     """[{"tmux" or "pid", "why", "since", "repo", "pr", "session"}] of `found` (scan())."""
     shown: List[Row] = []
-    held = set(found["sessions"]) | {name for name in found["reopened"] if not name.endswith(".next")}
+    dev = found.get("dev") or []                       # the sessions Auto-fix and My tickets started, restarts included
+    held = set(found["sessions"]) | {name for name in found["reopened"] if not name.endswith(".next")} \
+        | {record.get("tmux") for record in dev}
     making = {name[:-len(".next")] for name in found["reopened"] if name.endswith(".next")}   # reopen() makes it now
     for name, window in sorted(found["windows"].items()):
         if name != TIMER and name not in held and name not in making:
@@ -163,7 +166,8 @@ def rogues(top: Top, config: Dict[str, Any], found: Found, now: datetime) -> Lis
                 shown.append(dict(mark, why=history.GONE))
             elif kept == "sessions" and overdue(top, config, record, now):
                 shown.append(dict(mark, why=OVERDUE))
-    sessions = {record.get("session") for kept in ("sessions", "reopened") for record in found[kept].values()}
+    sessions = {record.get("session") for kept in ("sessions", "reopened") for record in found[kept].values()} \
+        | {record.get("session") for record in dev}
     panes = {window["pid"] for window in found["windows"].values()}
     for process in found["processes"]:
         if not process["server"] and process["session"] not in sessions and process["pid"] not in panes:

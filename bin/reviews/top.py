@@ -27,6 +27,10 @@ class Top(QueueTop, Protocol):
         """The reopened session in window `name` closed, for `why`."""
         ...
 
+    def dev_records(self, config: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """[{"tmux", "session"}] of the sessions Auto-fix and My tickets started that run: PR Watch holds them."""
+        ...
+
     def reopenable(self, config: Dict[str, Any], record: Dict[str, Any]) -> str:
         """Why a PR's latest session cannot be reopened, "" when it can."""
         ...

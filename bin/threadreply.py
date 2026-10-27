@@ -183,7 +183,7 @@ def main():
     diff = fixplace.diff_named(diff_file)
     config = prwatch.load()
     repo = prwatch.find_repo(config, args[0])
-    sender = thread.REVIEW if os.environ.get("PR_WATCH_BACKGROUND") else thread.YOU
+    sender = thread.REVIEW if health.is_review(os.environ.get("PR_WATCH_BACKGROUND")) else thread.YOU
     closedpr.refuse(config, repo, int(args[1]), others=sender == thread.YOU)
     session = caller.who(health) if sender == thread.YOU else None
     code, said = reply(config, repo["name"], int(args[1]), args[2], args[3], sender, diff=diff, session=session,

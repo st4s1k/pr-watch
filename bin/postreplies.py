@@ -22,6 +22,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
@@ -68,7 +69,7 @@ def main():
     args = sys.argv[1:]
     if len(args) != 2 or not args[1].isdigit():
         sys.exit(__doc__)
-    if os.environ.get("PR_WATCH_BACKGROUND"):
+    if health.is_review(os.environ.get("PR_WATCH_BACKGROUND")):
         sys.exit("pr-watch: the replies are the session's on the PR's branch, not the review's")
     config = prwatch.load()
     code, said = run(config, prwatch.find_repo(config, args[0])["name"], int(args[1]))

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session PR Watch started can give its word on a teammate's comment and post its replies again
+- **Fixed** A fix, ticket or chat session of PR Watch can again say a teammate's comment is fixed and post the replies.
+  Both were refused as if the session were a review's window. Only a review's window is refused now.
+- **Fixed** A fix session's reply in a thread and its handed change no longer count as the review's.
+
 ## v1.261.24 · 2026-10-27
 
 ### A session restarted for a Claude Code update keeps its record

@@ -161,7 +161,7 @@ class ClosedPr(unittest.TestCase):
         self.assertNotIn(WHO["session"], json.dumps(ticketsession.read(self.config)))
 
     def test_the_review_of_a_merged_pr_is_told_only_that_nothing_changed(self):
-        self.assertEqual(self.run_main(threadreply, ["api", "193", "f1", "Still there."], window="review-api-193"),
+        self.assertEqual(self.run_main(threadreply, ["api", "193", "f1", "Still there."], window="pr-watch-api-193"),
                          (1, "api #193 is merged. Nothing changed."))
         self.assertEqual(thread.of(self.config["state_dir"], "api", 193).get("log") or [], [])
 

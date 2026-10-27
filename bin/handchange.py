@@ -187,7 +187,7 @@ def main():
     found = parsed(sys.argv[1:])
     if not found:
         sys.exit(__doc__)
-    if os.environ.get("PR_WATCH_BACKGROUND"):
+    if health.is_review(os.environ.get("PR_WATCH_BACKGROUND")):
         sys.exit("pr-watch: a handed change is between the ticket's sessions, not the review's")
     word, args, why, diff_file, folder, finding = found
     config = prwatch.load()

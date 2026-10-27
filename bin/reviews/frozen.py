@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import paneinput, tmux  # noqa: E402
+from core import alive, paneinput, tmux  # noqa: E402
 from core.clock import parse_stamp  # noqa: E402
 from health import api as health  # noqa: E402
 from reviews import passend, queue  # noqa: E402
@@ -88,9 +88,15 @@ def end_process(name: str) -> None:
     pids = family(int(shown))
     signal_all(pids, signal.SIGTERM)
     ends = time.monotonic() + KILL_WAIT
-    while time.monotonic() < ends and any(alive(pid) for pid in pids):
+    while time.monotonic() < ends and still_there(pids):
         time.sleep(0.1)
-    signal_all([pid for pid in pids if alive(pid)], signal.SIGKILL)
+    signal_all(still_there(pids), signal.SIGKILL)
+
+
+def still_there(pids: List[int]) -> List[int]:
+    """The pids that still run (one ps call); one ps cannot name is taken as running, so the kill goes to it."""
+    found = alive.alive_pids(dict.fromkeys(pids))
+    return [pid for pid in pids if found[pid] is not False]
 
 
 def family(root: int) -> List[int]:
@@ -107,14 +113,6 @@ def family(root: int) -> List[int]:
         found.append(pid)
         todo += children.get(pid, [])
     return found
-
-
-def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
 
 
 def signal_all(pids: List[int], how: int) -> None:

@@ -16,7 +16,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from health import sessionlist  # noqa: E402
-from core import clock  # noqa: E402
+from core import alive, clock  # noqa: E402
 
 
 def dead_pid():
@@ -73,7 +73,7 @@ class Sessions(unittest.TestCase):
     def test_a_pid_now_another_process_is_a_session_that_ended(self):
         start = subprocess.run(["ps", "-o", "lstart=", "-p", str(self.sleeper.pid)], capture_output=True, text=True,
                                env=dict(os.environ, LC_ALL="C")).stdout.strip()
-        moved = (sessionlist.moment(start) - timedelta(hours=3)).strftime("%a %b %d %H:%M:%S %Y")   # another time zone
+        moved = (alive.moment(start) - timedelta(hours=3)).strftime("%a %b %d %H:%M:%S %Y")   # another time zone
         self.session(self.sleeper.pid, "API-12", "busy", procStart=moved)
         self.assertIn("API-12", self.by_name(), "the same start, written in UTC")
         self.session(self.sleeper.pid, "API-12", "busy", procStart="Mon Jan  1 00:00:07 2024")
@@ -107,17 +107,17 @@ class Sessions(unittest.TestCase):
         self.session(self.sleeper.pid, "API-12", "idle")
         self.session(os.getpid(), "API-7", "busy")
         self.assertEqual(sorted(self.by_name()), ["API-12", "API-7"], "a zombie is no session")
-        ps = sessionlist.commands.outside
+        ps = alive.commands.outside
 
         def exiting(command, **options):                  # ps says the sleeper is exiting, as it said of those tabs
             shown = ps(command, **options)
             shown.stdout = "\n".join(line.rsplit(None, 1)[0] + " ?Es" if line.split()[:1] == [str(self.sleeper.pid)]
                                      else line for line in shown.stdout.splitlines())
             return shown
-        with mock.patch.object(sessionlist.commands, "outside", side_effect=exiting):
+        with mock.patch.object(alive.commands, "outside", side_effect=exiting):
             self.assertEqual(sorted(self.by_name()), ["API-7"], "nor is one on its way out")
-        self.assertFalse(sessionlist.ending("S+"), "a session that runs")
-        self.assertTrue(sessionlist.ending("?Es") and sessionlist.ending("Z") and sessionlist.ending("ZN"))
+        self.assertFalse(alive.ending("S+"), "a session that runs")
+        self.assertTrue(alive.ending("?Es") and alive.ending("Z") and alive.ending("ZN"))
 
     def test_a_name_repeated_across_folders_and_in_one_folder_says_where_and_when(self):
         """The maintainer, 2026-10-10, on cards naming one session three times and a menu offering one name twice:
@@ -147,7 +147,7 @@ class Sessions(unittest.TestCase):
         self.session(self.sleeper.pid, "API-12", "idle")
         for code, shown in ((124, ["API-12"]), (127, ["API-12"]), (1, [])):
             done = subprocess.CompletedProcess(["ps"], code, "", "")
-            with mock.patch.object(sessionlist.commands, "outside", return_value=done):
+            with mock.patch.object(alive.commands, "outside", return_value=done):
                 self.assertEqual(sorted(self.by_name()), shown, f"ps exit {code}")
 
     def test_no_session_list_is_none_and_a_broken_file_is_skipped(self):

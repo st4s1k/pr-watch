@@ -4,6 +4,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
+import { building, laneRunner } from '../hooks/reader/building.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
 import { builtWaiting, medians, nextVersion, shipping } from '../hooks/reader/shipping.ts'
 import { fakeIo } from './world.ts'
@@ -146,4 +147,21 @@ test('an item being built: Build runs with its minutes of the usual, the rest wa
   const done = [...pushed, RELEASED]
   expect(await flight(io(), done, input({ ship: await shipping(io(), done, '', null) }))).toBeNull()   // shipped, nothing builds
   expect(await flight(io(), [], input({}))).toBeNull()
+})
+
+test('a plan session reads as the Build stage running with "planning", in both lanes', async () => {
+  const loop = (pid: string, cmd: string) => ({ pid, ppid: '1', secs: 900, command: cmd })
+  const table = [loop('9001', '/bin/bash /x/run-queue.sh loop'),
+    { pid: '9002', ppid: '9001', secs: 600, command: 'claude -p You are the planner' },
+    { pid: '9003', ppid: '9001', secs: 600, command: 'node cli.mjs live /x/a-plan.txt plan' }]
+  const log = ['2026-10-22 02:33 [bugs] start: Test pages fail.', '2026-10-22 02:33 [bugs] session on the API credit (plan)']
+  const mine = await laneRunner(io(), log.map((l) => l.replace('[bugs] ', '')), table, new Set(['9001', '9002', '9003']), [], [])
+  expect(mine.runner.state).toBe('building')
+  const f = await flight(io(), [], input({ building: mine.building, runner: { running: true } }))
+  expect(f?.item).toBe('Test pages fail')
+  expect(f?.stages[0]).toMatchObject({ name: 'Build', state: 'running', value: '10', unit: 'min', detail: 'planning · since 11:50' })
+  const feature = await building(io(), ['2026-10-22 02:59 start: A feature.'], table, [], new Set(), false)
+  expect(feature?.stage).toBe('plan')
+  const build = [...table.slice(0, 2), { ...table[2]!, command: 'node cli.mjs live /x/a.txt build' }]
+  expect((await building(io(), ['2026-10-22 02:59 start: A feature.'], build, [], new Set(['9001', '9002', '9003']), true))?.stage).toBe('build')
 })

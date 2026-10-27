@@ -79,13 +79,13 @@ export async function testsJob(io: Io, log: string[], table: Proc[], jobs: Found
   return block(state, log, io.now, alive, live, latest)
 }
 
-// The build session of that runner (the feature runner's, or with <bugs> the bug runner's) and its last note; <not>:
-// the tools runner's processes (its build is no PR Watch item)
+// The build or plan session of that runner (the feature runner's, or with <bugs> the bug runner's) and its last note;
+// <not>: the tools runner's processes (its build is no PR Watch item)
 export async function building(io: Io, log: string[], table: Proc[], own: RunnerSession[], tree: Set<string>, bugs = false,
   not = new Set<string>()): Promise<Building | null> {
-  const named = labels(table)                       // live beside it says build: its prompt opens with charter.md
+  const named = labels(table)                       // live beside it says build or plan: its prompt opens with charter.md
   const every = table.filter((p) => p.command.startsWith('claude -p ')
-    && (named.get(p.ppid) === 'build' || p.command.startsWith('claude -p You are a fresh pr-watch')))
+    && (named.get(p.ppid) === 'build' || named.get(p.ppid) === 'plan' || p.command.startsWith('claude -p You are a fresh pr-watch')))
   const found = every.filter((p) => tree.has(p.pid) === bugs && !not.has(p.pid))
   const starts = log.filter((l) => l.includes(' start: '))
   if (!found.length || !starts.length) return null
@@ -96,7 +96,7 @@ export async function building(io: Io, log: string[], table: Proc[], own: Runner
   }
   const mine = own.find((s) => s.pid === found[0]!.pid)
   return { item: startItem(starts[starts.length - 1]!), minutes: Math.floor(found[0]!.secs / 60), seconds: found[0]!.secs,
-    note: note || '', label: mine?.label || '', cost: mine?.cost ?? null }
+    note: note || '', stage: named.get(found[0]!.ppid) === 'plan' ? 'plan' : 'build', label: mine?.label || '', cost: mine?.cost ?? null }
 }
 
 // What the two waiting runners (bug, tests) each have of their own: tmux session, STOP file, idle mark, inbox, the

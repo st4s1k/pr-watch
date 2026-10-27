@@ -106,7 +106,7 @@ Layout:
   `hooks/lanegroups.ts`, `hooks/components/LaneGroup.tsx`; a heading says its runner's state and count, "▾ FEATURES  ● building
   · 3 waiting", and folds its lane when clicked; the top group is Usage, Waiting, Sessions, the log when opened and Released), Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
   doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
-  review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
+  review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (a runner's plan session draws the Build stage running with "planning" and its minutes; the journey bar,
   the stages Build, Check, Push, Release (a build that changed only WORK.md says "nothing to release · already shipped in vX", done, no release time), its build's own cost against the usual one, in % of the week as the Usage
   card counts it ("this build ≈ 2.1 %, usual ≈ 0.8 %"; M units while the week is not calibrated;
   `hooks/reader/owncost.ts`, `hooks/weekshare.ts`); its edge pulses green while the

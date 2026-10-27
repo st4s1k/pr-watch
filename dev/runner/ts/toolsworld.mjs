@@ -16,6 +16,7 @@ import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { tellSession } from './flowworld.mjs'
 import { hold } from './hold.ts'
+import { filesIn } from './item.mjs'
 import { liveWaitWorld } from './livewait.mjs'
 import { lockWorld } from './lockworld.mjs'
 import { partFile } from './names.ts'
@@ -41,7 +42,7 @@ export function toolsWorld(f) {
   const inTree = (...p) => join(wt, sub, ...p)       // a tools file in the worktree
   const land = join(f.s, '.tools-land.lock')        // held from the push to the clone taking it: Stop now lets it
   const ship = join(f.s, '.ship.lock')              // finish; the ship lock: every runner's pushes take turns
-  const queue = join(t, 'queue', 'tools')            // the queue: one .item file per item
+  const queue = join(t, 'queue', 'tools')            // the queue: one item per file, .item or a pair
   const seenFile = join(f.s, 'queue-seen-tools.json')   // the files the groom has looked at
   const holdShipLock = () => hold(lockWorld(f), ship, String(process.pid), { who: f.who, what: 'push of a tools change',
     then: 'pushes a tools change' })
@@ -67,8 +68,7 @@ export function toolsWorld(f) {
   }
   const files = (sync = false) => {                 // the queue's files as read now (sync: hand-written ones committed, the
     if (sync) runner('queuedir', 'sync')          // branch pulled and pushed first)
-    return (isDir(queue) ? readdirSync(queue) : []).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
-      .map((name) => ({ name, text: readText(join(queue, name)) }))
+    return filesIn(join(t, 'queue'), queue).map((i) => ({ name: i.name + '.item', text: i.text }))   // a pair as its .item twin
   }
   const fileOf = (item) => files().find((x) => titleOf(x.text) === item)   // the item's file, by the title the runner has
   const inQueue = (item, how) => {                  // <how>(the item's file name) on the queue folder; false when it fails

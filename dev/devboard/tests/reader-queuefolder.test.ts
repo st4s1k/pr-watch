@@ -5,6 +5,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { queue } from '../hooks/reader/queue.ts'
+import { folderFiles, itemTag } from '../hooks/reader/queuefolder.ts'
 import { tools } from '../hooks/reader/tools.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
@@ -89,4 +90,22 @@ test("the building item's tag is read from its file, which may be in done/<lane>
   const done = { [path.replace('/queue/app/', '/queue/done/app/')]: text }
   const io = fakeIo({ files: done })
   expect((await queue(io, filesOf(io), 'Built one.', null)).next[0]).toMatchObject({ title: 'Built one', size: 'M', kind: 'behaviour', building: true })
+})
+
+test('folderItems lists a pair in order: a pinned pair goes before an .item without Pinned', async () => {
+  const json = { id: 'p', title: 'Pair one.', size: 'S', kind: 'feature', lane: 'app', content: ['items/p.md'], pinned: true }
+  const io = fakeIo({ files: Object.fromEntries([file('app', 'a', 'Plain one', 'S · feature'),
+    [TOOLS + '/queue/app/p.json', JSON.stringify(json)], [TOOLS + '/queue/items/p.md', 'Words.\n']]) })
+  const q = await queue(io, filesOf(io), null, null)
+  expect(titles(q.next)).toEqual(['Pair one', 'Plain one'])
+  expect(q.next.map((i) => [i.size, i.kind])).toEqual([['S', 'feature'], ['S', 'feature']])
+})
+
+test('a pair with a fault is skipped; folderText finds a pair in done/', async () => {
+  const done = { id: 'd', title: 'Done pair.', size: 'M', kind: 'bug', lane: 'app', content: ['items/d.md'], done: { sha: 'abc1234' } }
+  const io = fakeIo({ files: { [TOOLS + '/queue/app/bad.json']: '{"id":"bad"}', [TOOLS + '/queue/done/app/d.json']: JSON.stringify(done),
+    [TOOLS + '/queue/items/d.md']: 'Words.\n' } })
+  const f = filesOf(io)
+  expect(await folderFiles(io, f, 'app')).toEqual([])
+  expect(await itemTag(io, f, 'Done pair')).toEqual({ size: 'M', kind: 'bug' })
 })

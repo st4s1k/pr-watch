@@ -1,10 +1,24 @@
 // A queue item as a small JSON file (the maintainer, 2026-10-27: "queue folders store only the json metadata items
 // which point to the markdown content somewhere"): its fields are written once here (FIELDS), the `Item` type is made
 // from them and the check walks them, so the type and the check cannot drift. The folder is the state:
-// <lane>/<id>.json queued, parked|later|done/<lane>/<id>.json; the prose is items/<id>.md. Pure: item.mjs reads and writes.
-// Also here: the one-item conversion of the old .item text (fromText) and the orphan check.
-import { noDots, titleOf } from './queuedir.ts'
-import { TAG } from './queuefile.ts'
+// <lane>/<id>.json queued, parked|later|done/<lane>/<id>.json; the prose is items/<id>.md. Pure: runner/ts/item.mjs reads
+// and writes. Here, not in runner/ts, because the board reads items too and cannot import outside devboard/.
+// Also here: the one-item conversion of the old .item text (fromText), the old text rebuilt (textOf) and the orphan check.
+import { TAG } from './items.ts'
+import { BOLD } from './text.ts'
+
+export const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
+
+// An item file's bold title as written (its full stop and marks kept, one that runs onto its next line read whole), the
+// title the runner names the item by and the commits carry; '' when it never closes
+export const titleOf = (text: string) =>
+  new RegExp('^' + BOLD).exec(words(text).replace(/^(- |\d+\. )/, ''))?.[1] ?? ''
+
+export function noDots(text: string) {              // the full stops at its end off
+  let end = text.length
+  while (end > 0 && text[end - 1] === '.') end--
+  return text.slice(0, end)
+}
 
 type Guard<T> = (v: unknown) => v is T
 type Spec<H extends string, T> = { how: H; is: Guard<T>; says: string }   // <says>: what a good value is, in a fault line
@@ -133,6 +147,26 @@ export function toJson(item: Item): string {
     if (v !== undefined && !(spec.how === 'list' && Array.isArray(v) && v.length === 0)) out[key] = v
   }
   return JSON.stringify(out, null, 2) + '\n'
+}
+
+// An item and its .md as the old .item text, for the readers that still parse lines until part 2c (group and steps have no
+// line: no old reader knows them). Done or Shipped, then Parked, come last: lanepark.ts reads the last line. Code never
+// parses the .md.
+export function textOf(item: Item, md: string): string {
+  const lines = [`**${item.title}** *(${item.size} · ${item.kind})*`]
+  if (item.queued !== undefined) lines.push(`Queued: ${item.queued}`)
+  if (item.pinned) lines.push('Pinned: first')
+  for (const id of item.needs) lines.push(`Needs: item ${id} done`)
+  for (const wait of item.waits) lines.push(`Waits: ${wait}`)
+  if (item.valuable !== undefined) lines.push(`Valuable: ${item.valuable}`)
+  for (const said of item.confirmed) lines.push(`Confirmed: ${said}`)
+  if (md.trim() !== '') lines.push(md.trim())
+  if (item.done !== undefined) {
+    lines.push(`${item.lane === 'tools' ? 'Done' : 'Shipped'}: ${[item.done.sha, item.done.version].filter(Boolean).join(' ')}`)
+  }
+  if (item.parked !== undefined) lines.push(`Parked: ${item.parked.at} · ${item.parked.why}`)
+  if (item.cut !== undefined) lines.push(`Parked: ${item.cut.at} · cut: ${item.cut.why}`)
+  return lines.join('\n') + '\n'
 }
 
 export type Converted = { item: Item; md: string; later: boolean; notes: string[] }

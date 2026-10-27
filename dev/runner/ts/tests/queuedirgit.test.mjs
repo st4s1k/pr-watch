@@ -243,3 +243,24 @@ test('a git call that hangs ends after the timeout with one queue.log line, and 
   const log = readFileSync(join(k.tools, 'state', 'queue.log'), 'utf8')
   assert.equal(log.split('\n').filter((l) => l.includes('queue git timed out: push origin queue')).length, 1)
 })
+
+test('itemsIn reads a pair as its .item twin; a bad .json is skipped and named once in queue.log', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const root = join(k.tools, 'queue')
+  mkdirSync(join(root, 'tools'), { recursive: true })
+  mkdirSync(join(root, 'items'), { recursive: true })
+  writeFileSync(join(root, 'tools', 'a.item'), '**Same title.** *(M · behaviour)*\nQueued: 2026-10-27 12:00\nBody.\n')
+  const b = { id: 'b', title: 'Same title.', size: 'M', kind: 'behaviour', lane: 'tools', content: ['items/b.md'], queued: '2026-10-27 12:00' }
+  writeFileSync(join(root, 'tools', 'b.json'), JSON.stringify(b))
+  writeFileSync(join(root, 'items', 'b.md'), 'Body.\n')
+  writeFileSync(join(root, 'tools', 'c.json'), '{"id":"c"}')
+  const items = new URL('../../../devboard/hooks/reader/items.ts', import.meta.url).href
+  const out = JSON.parse(k.node(`const { inboxItem } = await import(${JSON.stringify(items)})
+    const read = () => q.itemsIn(q.ROOT + '/tools').map((i) => [i.name, q.titleOf(i.text), inboxItem(i.text)?.size, inboxItem(i.text)?.kind])
+    read()
+    console.log(JSON.stringify(read()))`))
+  assert.deepEqual(out, [['a', 'Same title.', 'M', 'behaviour'], ['b', 'Same title.', 'M', 'behaviour']])
+  const said = k.log().split('\n').filter((l) => l.includes('tools/c.json'))
+  assert.equal(said.length, 1, k.log())
+})

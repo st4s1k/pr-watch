@@ -22,7 +22,7 @@
 // <name> is the file's name, with .item or not, or the item's title (its start). Every change is one commit on `queue`
 // pushed at once: 3 tries, each failure a line in queue.log.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync,
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync,
   unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
@@ -31,6 +31,7 @@ import { cutWhy, exactNames, isReplaced, noDots, parkedText, titleOf, unparkedTe
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
+import { filesIn } from './item.mjs'
 import { folders } from './world.mjs'
 
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
@@ -133,16 +134,16 @@ export function ensure() {
 
 export const folder = (lane) => join(ROOT, lane)
 
-// [{ name, text }] of the .item files of folder <where>, by name; name is the file's name without .item
-export function itemsIn(where) {
-  let names
-  try {
-    names = readdirSync(where).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
-  } catch {
-    return []
-  }
-  return names.map((n) => ({ name: n.slice(0, -5), text: readFileSync(join(where, n), 'utf8') }))
+const told = new Set()                              // the faults said already: one queue.log line each per process
+const tellOnce = (line) => {
+  if (told.has(line)) return
+  told.add(line)
+  say(line)
 }
+
+// [{ name, text, file }] of the items of folder <where>, by name: the .item files and, under the queue folder, the
+// pairs (<id>.json + items/<id>.md) as their old text (item.mjs); name has no extension, file is the real one
+export const itemsIn = (where) => filesIn(ROOT, where, tellOnce)
 
 export const items = (lane) => itemsIn(folder(lane))
 
@@ -311,8 +312,8 @@ export const save = (message) => locked(() => {
   return pullPush()
 })
 
-// The names of the .item files changed or new in the folder (not yet committed)
-const byHand = () => git(['status', '--porcelain', '-uall']).stdout.split('\n').filter((l) => l.endsWith('.item'))
+// The names of the item files (.item, .json, .md) changed or new in the folder (not yet committed)
+const byHand = () => git(['status', '--porcelain', '-uall']).stdout.split('\n').filter((l) => /\.(item|json|md)$/.test(l))
   .map((l) => basename(l.slice(3)))
 
 export const sync = () => locked(() => {

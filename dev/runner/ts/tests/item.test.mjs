@@ -1,10 +1,10 @@
-// The queue item as a small JSON file (runner/ts/item.ts, item.mjs): the check, the read and write, the orphan check and
+// The queue item as a small JSON file (devboard/hooks/reader/item.ts, runner/ts/item.mjs): the check, the read and write, the orphan check and
 // the conversion of one old .item text. Run: node --no-warnings --test runner/ts/tests/item.test.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { checkItem, fromText, isRefused, orphans, toJson, whereOf } from '../item.ts'
+import { checkItem, fromText, isRefused, orphans, textOf, toJson, whereOf } from '../../../devboard/hooks/reader/item.ts'
 import { readAll, readItem, writeItem } from '../item.mjs'
 import { tempDir } from './tempdir.mjs'
 
@@ -224,6 +224,18 @@ test('conversion: a bad tag is refused naming the value; no title or no tag is r
 test('conversion: the result passes the same check as a file', () => {
   const got = conv('Queued: 2026-10-27 12:34\nPinned: first\nDone: v1.2.3 (abcdef1)\nNeeds: item x done\nConfirmed: yes\n')
   assert.deepEqual(checkItem(JSON.parse(toJson(got.item)), 'tools/a-b.json'), got.item)
+})
+
+test('textOf: fromText reads back every field but group and steps, and the md', () => {
+  const { group, steps, cut, parked, ...base } = full
+  for (const why of [{ parked }, { cut }]) {
+    const x = { ...base, ...why, steps: [] }
+    const got = fromText('a-b', 'tools', textOf({ ...x, group, steps }, 'Body.\n'), TITLES)
+    assert.ok(!isRefused(got), JSON.stringify(got))
+    assert.deepEqual(got.item, x)
+    assert.equal(got.md, 'Body.\n')
+    assert.deepEqual(got.notes, [])
+  }
 })
 
 test('no cast: no file that imports item.ts or item.mjs holds a cast to Item', () => {

@@ -1,9 +1,9 @@
-// The queue's item files, read and written for real (runner/ts/item.ts says what an item is): the JSON of an item in its
-// state's folder under dev/queue (<lane>/<id>.json, parked|later|done/<lane>/<id>.json), its prose in items/<id>.md.
-// Not read by the runners yet.
+// The queue's item files, read and written for real (devboard/hooks/reader/item.ts says what an item is): the JSON of an
+// item in its state's folder under dev/queue (<lane>/<id>.json, parked|later|done/<lane>/<id>.json), its prose in
+// items/<id>.md. The runners read both forms, the old .item too (filesIn); nothing writes a pair yet.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { checkItem, isRefused, LANES, orphans, toJson } from './item.ts'
+import { dirname, join, relative } from 'node:path'
+import { checkItem, isRefused, LANES, orphans, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 
 const FOLDERS = ['', 'parked/', 'later/', 'done/']      // the state's folder before the lane: queued has none
 
@@ -16,6 +16,43 @@ export function readItem(root, rel) {
     return { refused: `${rel}: ${String(e.message).split('\n')[0]}` }
   }
   return checkItem(json, rel)
+}
+
+// The pair at <rel> as the old .item text: { name: its id, text } or { refused }; the .md missing reads as no prose
+export function fileOf(root, rel) {
+  const item = readItem(root, rel)
+  if (isRefused(item)) return item
+  let md = ''
+  try {
+    md = readFileSync(join(root, item.content[0]), 'utf8')
+  } catch {}                                        // no .md: the orphan check says it
+  return { name: item.id, text: textOf(item, md) }
+}
+
+// [{ name, text, file }] of the items in folder <where> by file name, the old .item files and the pairs (<id>.json) both: the
+// name has no extension, the text is the file's (a pair's rebuilt), <file> is the file's real name. A pair is read only
+// under <root> (the queue folder); a faulty one is skipped and <refuse>(its line) is called.
+export function filesIn(root, where, refuse = () => {}) {
+  let names
+  try {
+    names = readdirSync(where).filter((n) => /\.(item|json)$/.test(n) && !n.startsWith('.')).sort()
+  } catch {
+    return []
+  }
+  const rel = relative(root, where)
+  const found = []
+  for (const file of names) {
+    if (file.endsWith('.item')) {
+      try {
+        found.push({ name: file.slice(0, -5), text: readFileSync(join(where, file), 'utf8'), file })
+      } catch {}                                    // moved away since the listing: not there
+    } else if (!rel.startsWith('..')) {
+      const got = fileOf(root, rel ? `${rel}/${file}` : file)
+      if (isRefused(got)) refuse(got.refused)
+      else found.push({ ...got, file })
+    }
+  }
+  return found.sort((a, b) => (a.file < b.file ? -1 : 1))   // by the real name, as before
 }
 
 // The item written to the folder of <state> (queued, parked, later or done); returns its path under <root>

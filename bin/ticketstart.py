@@ -347,6 +347,14 @@ class Acts:
             drop_grants(config, record)
         return how
 
+    def process(self, config, record):
+        """True while its session has a live process, False when none, None when Claude Code's list cannot be read."""
+        from health import api as health                  # here, as promptwait: only a session that runs needs it
+        found = health.sessions()
+        if found is None or not record.get("session"):
+            return None
+        return any(one["session"] == record["session"] for one in found)
+
     def close(self, config, record, why):
         """Its session ends, `why` its end in sessions.log: its worktree stays, for its PR's branch and a Resume."""
         tmux.kill(record["tmux"])

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's start record no longer says "started" with no process
+
+- **Fixed** Resume on a ticket whose session had no process refused with "PR Watch's session is on it already". Now a
+  "started" record over 2 minutes old with no live process of its session ends as "no process ran", and Resume starts
+  again.
+- **Fixed** The check that ends a session's record now also looks at its process, not only its tmux window. A failed
+  tmux read, a Claude stuck exiting or a window that went no longer keep the record.
+
 ## v1.261.10 · 2026-10-27
 
 ### A fix that is only a description edit no longer gets the push word

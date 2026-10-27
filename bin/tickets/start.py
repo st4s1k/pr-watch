@@ -27,10 +27,10 @@ from datetime import timedelta
 from typing import Callable, Protocol
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import boot, clock, log, usagewait  # noqa: E402
+from core import clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import (automode, branches, clonefiles, flow, pick, read, repoclues, search, situation, sprintmove,  # noqa: E402
-                     starts, storywork, view, who, work)
+                     settle, starts, storywork, view, who, work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -72,6 +72,11 @@ class Acts(Protocol):
 
     def ended(self, config: dict, record: dict) -> str:
         """How the record's session ended, "" while it runs; its window closes once said."""
+        ...
+
+    def process(self, config: dict, record: dict) -> bool | None:
+        """True while the record's session has a live process (bin/health: sessions()), False when it has none, None
+        when Claude Code's list cannot be read."""
         ...
 
     def close(self, config: dict, record: dict, why: str) -> None:
@@ -166,7 +171,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     if not read.signed(host, config) or not row:
         return 404, no(missing(key, rows))
     story = search.story(row) or key
-    held = starts.kept(state_dir).get(story) or {}
+    held = settle.settle(host, state_dir, config, acts, story, starts.kept(state_dir).get(story) or {})
     if held.get("state") in starts.RUNNING and held.get("key") == key:
         return 409, no(f"PR Watch's session is on {story} already")
     waits = held.get("key") not in (None, key) and starts.holds(held, work.record(state_dir, held["key"]))
@@ -312,9 +317,7 @@ def sweep(host: Host, state_dir: str, acts: Acts) -> None:
     config, now = config_of(host, state_dir), host.clock()
     for story, record in starts.every(state_dir).items():   # a part's too (parts.py)
         if record.get("state") == "started":
-            how = acts.ended(config, record)
-            change = {"state": "ended", "error": how, "crashed": True,   # nobody ended it
-                      "bootEnded": boot.between(clock.parse_stamp(record["at"]))} if how else None
+            change = settle.change(host, acts, config, record) or None
         elif record.get("state") == "starting" and now >= clock.parse_stamp(record["at"]) + STARTING:
             change = {"state": "failed", "error": "its start did not finish"}
         else:

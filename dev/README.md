@@ -333,7 +333,7 @@ maintainer's own sessions and PR Watch's never. Eight choices; each keeps its ow
 | Choice | `mode` | A build waits while … |
 | --- | --- | --- |
 | auto | `auto` | the builds' own use is over their curve (`usage/curve.ts`): 0 at the week's start (or a refill), climbing `start` % a day, turning into the calendar less `under` % with a rounded corner (`corner`); from `free_day` at `free_hour` (this Mac's time, Fri 17:00) to the reset the curve is 100 %, no limit; or the week would pass 100 %; no override and no last-12-h exemption |
-| auto (daily) | `auto-daily` | what auto was before the curve: the builds' own use is over their line of the day: from their use at the day's start up by (100 - the week then - the learned work day × the work days left) % over the time to the reset; or the week would pass 100 % less that kept share; no override and no last-12-h exemption ("builds wait until Mon 08:00" when nothing is left). Its line is kept in pieces: each recalculation (the day's start, or the learned work day changing mid-day) starts a piece from where the line stands then, and the line before it never moves (`usage/pieces.ts`, `state/gate-pieces.json`, drawn by the charts) |
+| auto (daily) | `auto-daily` | what auto was before the curve: the builds' own use is over their line of the day: from their use at the day's start up by (100 - the week then - the learned work day × the work days left, today until your usual end of day) % over the time to the reset; or the week would pass 100 % less that kept share; no override and no last-12-h exemption ("builds wait until Mon 08:00" when nothing is left). Its line is kept in pieces: each recalculation (the day's start, or the learned work day changing mid-day) starts a piece from where the line stands then, and the line before it never moves (`usage/pieces.ts`, `state/gate-pieces.json`, drawn by the charts) |
 | the whole week | `whole` | never |
 | all but my work days | `workdays` | the week, the running builds and its cost are over 100 % less `keep_day` × the work days left |
 | all but a fixed share | `share` | the same, less `keep` |
@@ -343,14 +343,14 @@ maintainer's own sessions and PR Watch's never. Eight choices; each keeps its ow
 
 Auto has five boxes: `start`, `under`, `corner`, `free_day` (1 Monday to 7 Sunday) and `free_hour`; the calendar two more, `pause_start` and `corner`. A corner of 0 is the plain max and min. The curves' numbers are the same in `usage/curve.ts` and the board's `hooks/curve.ts`, one fixture for both (`devboard/tests/curvecases.ts`). Auto (daily) has no number box. Its work day is the maintainer's average of the last 28 whole days before today, Mon-Fri, from
 their own sessions and PR Watch's (never the runners'), in % of the week; worked out once a day (`usage/workday.ts`,
-kept in `usage/usage-workday.json`), `keep_day`'s 8 until there is one. A runner session whose `.txt.sid` is older than
+kept in `usage/usage-workday.json`), `keep_day`'s 8 until there is one. It also learns your usual end of day (the maintainer, 2026-10-27: "drop at my usual end of day"): over the same days, the hour by which 90 % of each day's own use is done, averaged, kept beside it as `end`; 18:00 until there is one. A runner session whose `.txt.sid` is older than
 the runners' look-back counts as the maintainer's, so the average can come out high.
 
-Work days: Mon-Fri; counted are today, when a work day, and each work day after it whose date is before the reset's
+Work days: Mon-Fri; counted are today, when a work day and before your usual end of day (above; 18:00 until learned, for workdays too), and each work day after it whose date is before the reset's
 date (the reset's own Monday never counts; Sat and Sun keep 0). Kept = the per-day share × those days, at most 100
 (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured that day: their
 job work takes 37-46 % of a full week, 7.6 % a work day on average). Workdays and share hold whatever else is set:
-today's override and the week's last 12 h too; both charts draw their line in red. A `gate.json` from before the
+today's override and the week's last 12 h too; both charts draw their line in red, as a staircase: one step up at each work day's end (`hooks/keepsteps.ts`). A `gate.json` from before the
 choices maps once, by the board's `hooks/reader/gatemode.ts` `modeOf` (`usage/budget.ts` takes it from there): `"mode"` valid:
 that; `"budget"` a number: budget; `"on"` not false: calendar; `"keep"` a number and `"keep_on"` not false: share;
 else whole. The file is not rewritten; the board's first write adds `"mode"`. The runners' sessions are those whose

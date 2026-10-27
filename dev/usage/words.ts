@@ -7,9 +7,10 @@ import * as curve from './curve.ts'
 import type { Curve } from './curve.ts'
 import { fixed, g, localDay, round, strftime } from './py.ts'
 import type { UsageWorld } from './logs.ts'
+import type { Workday } from './workday.ts'
 import { AUTOS, buildsOpens, gate, hold, topOf, watch, watchBuilds } from './watch.ts'
 
-export type Builds = { mode: string; own: number; line: Line | Curve; rule: Rule; day: number | null }
+export type Builds = { mode: string; own: number; line: Line | Curve; rule: Rule; work: Workday | null }
 
 // The gate's look by gate.json's mode and the pace words with it (pace()): the calendar's watch() sets the board's held
 // word; budget, rate, auto and auto-daily look at the builds' own line; whole, workdays and share hold nothing here
@@ -20,8 +21,8 @@ export function looked(w: UsageWorld, rows: Row[] | null, used: number, weekRese
     return pace(w, used, weekReset, now, p, null, drop, rule)
   }
   if (mode === 'budget' || mode === 'rate' || AUTOS.includes(mode)) {
-    const [own, line, day] = watchBuilds(w, rows, used, weekReset, now, mode, rule)
-    return pace(w, used, weekReset, now, points, { mode, own, line, rule, day })
+    const [own, line, work] = watchBuilds(w, rows, used, weekReset, now, mode, rule)
+    return pace(w, used, weekReset, now, points, { mode, own, line, rule, work })
   }
   hold(w, null, null)
   return pace(w, used, weekReset, now, 0)
@@ -57,9 +58,9 @@ export const curveWords = (own: number, lineNow: number, line: Curve, now: numbe
 // 12 h never wait, the autos' neither way (no override, no free hours)
 export function waitBudget(w: UsageWorld, rows: Row[] | null, used: number, weekReset: number, now: number, mode: string, rule: Rule,
   cost: number, running: number, override: string | null): string | null {
-  const [own, line, day] = watchBuilds(w, rows, used, weekReset, now, mode, rule)
-  const keep = mode === 'auto-daily' ? budgets.kept(rule, now, weekReset, day) : 0
-  const gt = budgets.gate(own, used, line, now, buildsOpens(mode, weekReset), cost + running, topOf(mode, rule, now, weekReset, day))
+  const [own, line, work] = watchBuilds(w, rows, used, weekReset, now, mode, rule)
+  const keep = mode === 'auto-daily' ? budgets.kept(rule, now, weekReset, work?.day, work?.end) : 0
+  const gt = budgets.gate(own, used, line, now, buildsOpens(mode, weekReset), cost + running, topOf(mode, rule, now, weekReset, work))
   if (!gt.waits) return null
   const needs = needsWords(cost, running)
   if (AUTOS.includes(mode)) {
@@ -95,8 +96,8 @@ export function side(used: number, calendar: number): string {
 
 // The week's use against the pace line, then the gate's times: "calendar 74 %, 2 % ahead, on pace again about Thu 14:20,
 // no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ...". With `builds` (mode, own use,
-// their line now, gate.json, the work day in auto-daily: budget.ts), the builds' own use against their line, and when it
-// reaches it: "calendar 32 %, 35 % ahead, builds 36.6 % of their 40 %, on pace again about Fri 13:20, ..."; a rate:
+// their line now, gate.json, the work day and its end in auto-daily: budget.ts), the builds' own use against their line,
+// and when it reaches it: "calendar 32 %, 35 % ahead, builds 36.6 % of their 40 %, on pace again about Fri 13:20, ..."; a rate:
 // "..., builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00), ..."; auto: "..., builds 3.1 % of their 4.0 % (1.0 %
 // under the calendar), on pace again about ..." and from its free moment "..., builds 3.1 % of their 100 % (they have no
 // limit until Mon 08:00), ..."; auto-daily: "..., builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00, 1.2 % a day),
@@ -109,8 +110,8 @@ export function pace(w: UsageWorld, used: number, weekReset: number, now: number
   if (gt.start !== null) words += ` since the refill of ${strftime(gt.start, '%a %H:%M')}`
   let back = gt.back
   if (builds) {
-    const { mode, own, line, rule: r, day } = builds
-    const b = budgets.gate(own, used, line, now, AUTOS.includes(mode) ? weekReset : gt.opens, 0.0, topOf(mode, r, now, weekReset, day))
+    const { mode, own, line, rule: r, work } = builds
+    const b = budgets.gate(own, used, line, now, AUTOS.includes(mode) ? weekReset : gt.opens, 0.0, topOf(mode, r, now, weekReset, work))
     const l = line as Line
     if (mode === 'rate') {
       words += `, builds ${fixed(own - l.y0, 1)} % of their ${fixed(b.line - l.y0, 1)} % today ` +
@@ -118,7 +119,7 @@ export function pace(w: UsageWorld, used: number, weekReset: number, now: number
     } else if (mode === 'auto-daily') {
       words += `, builds ${fixed(own - l.y0, 1)} % of their ${fixed(b.line - l.y0, 1)} % today ` +
         `(from ${fixed(l.y0, 1)} % at ${strftime(l.at0, '%H:%M', l.zone ?? null)}, ${fixed(l.perSec * budgets.DAY, 1)} % a day), ` +
-        `you about ${fixed(day!, 1)} % a work day`
+        `you about ${fixed(work!.day, 1)} % a work day`
     } else if (mode === 'auto') {
       const c = line as Curve
       const under = c.free !== null && now >= c.free ? `they have no limit until ${strftime(weekReset, '%a %H:%M')}`

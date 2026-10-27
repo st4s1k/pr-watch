@@ -214,6 +214,12 @@ test('the work days: today and each work day before the reset date; the day star
   expect([left(15, 17), left(16, 17), left(17, 9), left(18, 9), left(19, 7)]).toEqual([2, 1, 0, 0, 0])
   expect(workdaysLeft(new Date(2026, 9, 19, 9), new Date(2026, 9, 26, 8))).toBe(5)
   expect(workdayNames(new Date(2026, 9, 15, 17), reset)).toBe('Thu, Fri')
+  const week = new Date(2026, 10, 2, 8)                                      // the next Monday: Tue 27 Oct is in its week
+  const tue = (hour: number) => new Date(2026, 9, 27, hour)
+  expect([workdaysLeft(tue(17), week, 18), workdaysLeft(tue(22), week, 18)]).toEqual([4, 3])   // today counts until its end hour
+  const at = (s: number) => workdaysLeft(new Date(2026, 9, 27, 17, 31, s), week, 17.5225)   // an end hour that is not whole minutes
+  expect([at(20), at(21)]).toEqual([4, 3])
+  expect(workdayNames(tue(22), week, 18)).toBe('Wed, Thu, Fri')
   expect(dayStart(new Date(2026, 9, 21, 17, 30), new Date(2026, 9, 26, 8, 0))).toEqual(new Date(2026, 9, 21, 8, 0))
   expect(dayStart(new Date(2026, 9, 21, 7, 30), new Date(2026, 9, 26, 8, 0))).toEqual(new Date(2026, 9, 20, 8, 0))
   expect([modeOf({ budget: 40 }), modeOf({ points: 5 }), modeOf({ on: false, keep: 20 }), modeOf({ on: false }), modeOf({ mode: 'rate', on: false })])

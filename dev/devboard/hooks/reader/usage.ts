@@ -103,7 +103,8 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
     numberOf(rule, 'keep_day', DEFAULTS.keepDay), numberOf(rule, 'rate', DEFAULTS.rate)]
   const daily = mode === 'auto-daily'
   const said = daily ? /you about (\d+(?:\.\d+)?) % a work day/.exec(line)?.[1] : undefined   // auto: your learned work day, as
-  const kept = asRecord(await readJson(io, workdayOf(f))).day                                  // it says it, else the last one it kept (the menu)
+  const file = asRecord(await readJson(io, workdayOf(f)))
+  const [kept, end] = [file.day, file.end]                                                     // it says it, else the last one it kept (the menu)
   const day = said != null ? Number(said) : typeof kept === 'number' ? kept : undefined
   const autoRate = daily ? /, (\d+(?:\.\d+)?) % a day\)/.exec(line) : null            // and the builds' rate now
   const pace_line = (await lineOf(io, f)).pace_line
@@ -112,9 +113,9 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const allowed = dayLine(mode) ? /of their (\d+(?:\.\d+)?) % today/.exec(line) : null
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_mode: mode,
-    ...fieldsOf(mode, budget, keptOf(mode, keep, daily ? day ?? DEFAULTS.keepDay : keepDay, now, reset)), gate_keep_day: keepDay, gate_keep_set: keep, gate_rate: rate, ...curveNumbers(rule),
+    ...fieldsOf(mode, budget, keptOf(mode, keep, daily ? day ?? DEFAULTS.keepDay : keepDay, now, reset, typeof end === 'number' ? end : DEFAULTS.dayEnd)), gate_keep_day: keepDay, gate_keep_set: keep, gate_rate: rate, ...curveNumbers(rule),
     gate_budget_set: budget, ...(from ? { gate_rate_from: Number(from[1]) } : {}),
-    ...(allowed ? { gate_allowed: Number(allowed[1]) } : {}), ...(day != null ? { gate_auto_day: day } : {}),
+    ...(allowed ? { gate_allowed: Number(allowed[1]) } : {}), ...(day != null ? { gate_auto_day: day } : {}), ...(typeof end === 'number' ? { gate_day_end: end } : {}),
     ...(autoRate ? { gate_auto_rate: Number(autoRate[1]) } : {}),
     gate_gap: gap, gate_resume: rule.resume !== false, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),

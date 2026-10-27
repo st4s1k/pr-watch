@@ -43,7 +43,14 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   else area(cv, used, foot, tone, 0.25)
   ringed(day.calendar, mix(p.track, p.tick, 0.45), 0)
   ringed(day.allowed, p.tick, 8)
-  if (day.keep != null && day.keep >= day.low && day.keep <= day.high) across(cv, at([day.from, day.keep])[1], 0, width, p.error, 0.6, 3)
+  const steps = day.keep ?? []
+  const inside = (y: number) => Math.max(day.low, Math.min(day.high, y))
+  steps.forEach((step, i) => {                                                          // where builds stop: a step at each work day's end
+    const [from, to] = [at([step.from, step.y]), at([step.to, step.y])]
+    if (step.y >= day.low && step.y <= day.high) across(cv, from[1], from[0], to[0], p.error, 0.6, 3)
+    const next = steps[i + 1]
+    if (next && inside(next.y) !== inside(step.y)) upright(cv, to[0], at([step.to, inside(next.y)])[1], at([step.to, inside(step.y)])[1], p.error, 0.6, 3)
+  })
   if (day.line) draw(day.line, p.warning, 8)
   if (day.resume) draw(day.resume, p.success, 8)
   if (day.builds) {                                                                     // budget mode, as the week's

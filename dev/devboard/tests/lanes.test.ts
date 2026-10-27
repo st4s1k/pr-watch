@@ -46,7 +46,7 @@ test('each lane\'s words are its own: its title, its state, its Pause and its Wa
   const b = board(ALL, 140, { tools: true })
   expect(LANES.map((l) => said(must(b, l.keys.card + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ IN FLIGHT', '▾ IN FLIGHT'])
   expect(LANES.map((l) => find(b, l.keys.short + '-word') && said(must(b, l.keys.short + '-word')))).toEqual([undefined, 'building',   // open: the state is a line of the body
-    'work.md, built by the tools runner'])
+    'dev/queue/tools, built by the tools runner'])
   expect(LANES.map((l) => labels(b, l.keys.card + '-h'))).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
   const unread = must(board({ ...RUNNING, bugs: null }, 95), 'bug-flight')                    // not read yet: no buttons
   expect(texts(unread).join('|')).toBe('▾ |IN FLIGHT|Not read yet.')

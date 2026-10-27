@@ -119,8 +119,8 @@ Layout:
   nothing to do; the bug runner's and the tools' In flight the same, one card for every lane
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
-  the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
-  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/` once a lane has them, the lists until then: `hooks/reader/queuefolder.ts`), Bugs under it (the bug
+  the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from the item's own "Next, part N:"
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/`, never WORK.md or work.md: `hooks/reader/queuefolder.ts`), Bugs under it (the bug
   runner's item, its stages as In flight's, its state; red stopped, amber not running), the Tests heading, where the Tests job card was (each
   release's changed files' tests, the full suite once a night; the heading says the last run after the lane's count: "last run v1.72.3 ·
   2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 · 10 of ~38 min" while it runs, amber "not running"
@@ -158,7 +158,7 @@ Layout:
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; 3 until more are picked from its dropdown), Waiting (the inbox,
   the flaky tests of the last 7 days, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and the Tools lane at the very bottom, below the other lanes
   (its heading "▸ TOOLS  building since 14:02 · 3 waiting · 0 done · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
-  after the board loaded a newer version, with one toast; open, as the lanes above: their In flight over their Queue: dev/queue/tools/'s item files, else work.md's item
+  after the board loaded a newer version, with one toast; open, as the lanes above: their In flight over their Queue: dev/queue/tools/'s item files, the item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
   after their restart; the board reloads by itself), the last two held while they wait (an item done is in flight no more;
@@ -166,7 +166,7 @@ Layout:
   with nothing in flight why the tools runner builds nothing ("Tools runner paused by the usage gate · room about 06:59"),
   and "Last done <title> · 15:30"; then
   the queue folder's items, that item first, with the same dropdown, 4 at first; never a branch; then their Done:
-  the `queue` branch's "done: <title> (<sha>)" commits (and main's older "work.md: <title> done (<sha>)" ones),
+  the `queue` branch's "done: <title> (<sha>)" and "part: <title> (<sha>)" commits,
   `hooks/reader/toolsdone.ts`).
   Every lane ends with its Done, under its Queue (Features, Bugs and Tests: the commits the lane's own "pushed <sha>
   to main" lines name, each live at the next release commit on main, `hooks/reader/lanedone.ts`): the items gone live
@@ -174,8 +174,7 @@ Layout:
   with the same dropdown, 4 at first; [ Mark all seen ] on its title line, folded too, the press kept in
   `state/.done-seen-<lane>` (the tools': `state/.tools-done-seen`); an empty Done is not drawn; every heading says "N
   done", 0 too (`hooks/components/Done.tsx`). Every lane's last part is its Parked ("10-24 09:12  <title>  <why>", newest
-  first, the same dropdown): the lane's parks, the features, bugs and tests ones from WORK.md's Waiting for the
-  maintainer, the tools' from `dev/queue/parked/tools/` (`hooks/reader/lanepark.ts`); the row under the pointer ends
+  first, the same dropdown): the lane's parks, the files of `dev/queue/parked/<lane>/` (`hooks/reader/lanepark.ts`); the row under the pointer ends
   with [ Unpark ] (`run-queue.sh unpark`), a queue row with [ Park ] (`run-queue.sh park - "parked by you" <title> <lane>`;
   tools: `queuedir park`), each moving the row at once (`hooks/parkio.ts`); an empty Parked is not drawn; every
   heading says "N parked", 0 too. Waiting has no Parked row. The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
@@ -254,7 +253,7 @@ Layout:
   `words.ts` lays it out for /progress: `running.ts` its rows, `needs.ts` its questions, `parked.ts` what a parked
   item asks; `items.ts` reads a list's items as `runner/ts/queuefile.ts` does, a title that runs onto its next line
   too), through one Io register.tsx makes from `$` (`reader/io.ts`); `progress.mjs` the
-  same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--work`, `--tests-job`, `--gate`); a read
+  same read by node (`--peek`, `--json`, `--since`, `--all`, `--log`, `--tests-job`, `--gate`); a read
   given whole in the file `DEVBOARD_READ` names is drawn instead (the tests, preview.mjs); `tsc -p devboard` checks
   it. Try it: `claude --plugin-dir
   dev/devboard`; its checks in one: `devboard/check.sh` (its tests, `claude plugin test`:
@@ -479,8 +478,8 @@ title in the same change (its removal and its item in inbox/bugs/done: the same 
 is followed under the new title, "→ bug queued: <new title> · fixed in v1.152.2"; dropped with no new item, it says
 "dropped" and is done (the board's `reader/requeued.ts`, errorwatch's too). An item the triage queues names its
 error record ("Error record: <id>", added by `queue-add`) and its build's commit names it too ("Error <id>"): a
-commit on main naming the record ends it "fixed in vX.Y.Z" under any title, and a queued item gone from main's
-WORK.md and the inboxes, by title and by record, says "dropped" (the board's `reader/landed.ts`).
+commit on main naming the record ends it "fixed in vX.Y.Z" under any title, and a queued item gone from the
+item files (the inboxes, `dev/queue/<lane>/`, `parked/`), by title and by record, says "dropped" (the board's `reader/landed.ts`).
 Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
 and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `run-queue.sh settings`, `runner/ts/settingsline.ts`) as it
@@ -651,7 +650,7 @@ queues, the inbox, the logs, the branches. Never touched: your own sessions. Spe
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`
 (`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
-`stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time. Before its commit a build runs
+`stop-tools` or `stop` ends it after its item) builds dev/queue/tools/ one item at a time. Before its commit a build runs
 `run-queue.sh sonar-check` (SonarQube, below) and fixes the issues it added. The tools are the pr-watch
 repo's `dev/` (2026-10-13: "I want to be able to continue development from any github host or machine, so
 pr-watch-tools has to become part of the repo"), and their queue is the folder `dev/queue/tools/`, one `<name>.item`

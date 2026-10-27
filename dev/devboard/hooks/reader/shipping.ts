@@ -1,12 +1,12 @@
 // The item handed to its check, from the items' lines in queue.log: its check (that its scripts parse, and test_docs
 // when it changed the docs; before 2026-10-06 the full suite), push and release; what builds, pushes and releases
-// usually take; the item built and not shipped yet; and an item's size and kind from the WORK.md it was built on.
+// usually take; the item built and not shipped yet; and an item's size and kind from its item file.
 import type { Ship } from '../model.ts'
 import { median, round, secondsBetween, stamp } from './clock.ts'
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { after, newestRelease, RELEASE, title } from './text.ts'
-import { tagOf } from './items.ts'
+import { itemTag } from './queuefolder.ts'
 
 export const CHECKED =                              // an item's check
   /  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})/
@@ -31,31 +31,11 @@ export function buildMinutes(log: string[]) {
 // The bug runner's usual build: its own builds', else the feature runner's
 export const bugBuildMinutes = (bugLines: string[], items: string[]) => buildMinutes(bugLines) || buildMinutes(items)
 
-// The item's size and kind, from the WORK.md its commit was built on, else the build's own folder, else main's (then the
-// tests runner's file, the same way)
-export async function sizeKind(io: Io, item: string, sha = '', folder = 'pr-watch-dev'): Promise<[string, string]> {
-  const f = filesOf(io)
+// The item's size and kind, from its item file in the lane's queue folder (else its done folder)
+export async function sizeKind(io: Io, item: string, folder = 'pr-watch-dev'): Promise<[string, string]> {
   const lane = folder === 'pr-watch-bugs' ? 'bugs' : folder === 'pr-watch-testfix' ? 'tests' : 'app'
-  const qdir = f.queue + '/' + lane
-  const texts = [
-    async () => {
-      const items = (await io.list(qdir)).filter((e) => e.kind === 'file' && e.name.endsWith('.item'))
-      const parts: string[] = []
-      for (const e of items) parts.push('1. ' + ((await io.read(qdir + '/' + e.name)) ?? '').trim())
-      return parts.join('\n')
-    },
-    () => (sha ? out(io, 'git', '-C', f.repo, 'show', sha + '~1:WORK.md') : Promise.resolve('')),   // the build takes it out
-    async () => (await io.read(f.workDir(folder) + '/WORK.md')) ?? '',
-    () => out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md'),
-    // the tests runner's items are in its own file (dev/tests-work.md)
-    async () => (await io.read(f.workDir(folder) + '/dev/tests-work.md')) ?? '',
-    () => out(io, 'git', '-C', f.repo, 'show', 'origin/main:dev/tests-work.md'),
-  ]
-  for (const text of texts) {
-    const tag = tagOf(await text(), item)
-    if (tag) return [tag.size, tag.kind]
-  }
-  return ['', '']
+  const tag = await itemTag(io, filesOf(io), item, [lane])
+  return tag ? [tag.size, tag.kind] : ['', '']
 }
 
 export type ShipRun = { sha: string; secs: number }   // a ship that runs (node cli.mjs ship <sha>): how long

@@ -1,13 +1,13 @@
 // An item built in parts: how many parts, which part is in flight and what it does, and how many shipped. The build
-// prompt (runner/prompt.md) has a part's build write "Part N built <date>: <what>" in the item's own text and name the
-// next part on WORK.md's "Next:" line ("Next: <title before its colon>, part N: <what it does>"); a part's commit says
-// "<title before its colon>, part N: <what>". The maintainer, 2026-10-08, while part 2 of 5 was building: "did we
-// start another round of one look across the app?", and of the Queue: "how am I supposed to know 1 queue item is 5
-// builds?"
+// prompt (runner/prompt.md) has a part's build write "Part N built <date>: <what>" and "Next, part N: <what it does>" in
+// the item's own file (dev/queue/<lane>/); a part's commit says "<title before its colon>, part N: <what>".
+// The maintainer, 2026-10-08, while part 2 of 5 was building: "did we start another round of one look across the
+// app?", and of the Queue: "how am I supposed to know 1 queue item is 5 builds?"
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
+import { folderText } from './queuefolder.ts'
 import { latestTag } from './shipping.ts'
-import { escape, plain, title, titlePattern } from './text.ts'
+import { plain, title, titlePattern } from './text.ts'
 
 export type Part = { n: number; words: string }
 export type Parts = { total: number | null; built: number; next: Part | null }
@@ -23,7 +23,7 @@ export function headOf(title: string) {
 // A part's words on one line, up to its first bracket, semicolon or full stop
 const wordsOf = (s: string) => s.replace(/\s+/g, ' ').split(/ \(|;|\.(?= |$)/)[0]!.trim()
 
-// The item's own text in a WORK.md, found by its whole title (ten items may start "Move-out:"), one that runs onto the
+// The item's own text in a text of items, found by its whole title (ten items may start "Move-out:"), one that runs onto the
 // next lines too: from its bold title to the next item or section; "" when absent
 export function itemText(text: string, item: string) {
   const m = new RegExp('^(?:\\d+\\. )?\\*\\*' + titlePattern(item) + '\\.?\\*\\*', 'm').exec(text)
@@ -40,23 +40,20 @@ function totalOf(text: string) {
   return /^\d+$/.test(said) ? Number(said) : NUMBERS.indexOf(said) + 1 || null
 }
 
-// The next part: WORK.md's "Next:" line when it names one of the item's parts, else the item's own "Next, part N:"
-// (left as it was by a later part's build: never a part already built)
-function nextOf(text: string, own: string, head: string, built: number): Part | null {
-  const line = new RegExp('^Next(?: bug)?: ' + escape(head) + ', part (\\d+): (.+)$', 'm').exec(text)
-  if (line) return { n: Number(line[1]), words: wordsOf(line[2]!) }
+// The next part: the item's own "Next, part N:" (left as it was by a later part's build: never a part already built)
+function nextOf(own: string, built: number): Part | null {
   const said = /\bNext, part (\d+): (.+)/.exec(own)
   if (said && Number(said[1]) > built) return { n: Number(said[1]), words: wordsOf(said[2]!) }
   return built ? { n: built + 1, words: '' } : null
 }
 
-// An item's parts in a WORK.md text, by its title; null when it is not built in parts, undefined when it is not there
+// An item's parts in a text of items, by its title; null when it is not built in parts, undefined when it is not there
 export function partsIn(text: string, item: string): Parts | null | undefined {
   const own = itemText(text, item).replace(/\s+/g, ' ')
   if (!own) return undefined                                  // not in this text: the next one may have it
   const built = Math.max(0, ...[...own.matchAll(/\bPart (\d+) built\b/g)].map((m) => Number(m[1])))
   const total = totalOf(own)
-  return total || built ? { total, built, next: nextOf(text, own, headOf(item), built) } : null   // its own text says so
+  return total || built ? { total, built, next: nextOf(own, built) } : null   // its own text says so
 }
 
 // "One look across the app, part 2 of 5: the main page's rows"; without a total "…, part 2: …"
@@ -69,33 +66,17 @@ export function partSaid(subject: string) {
   return m ? { head: m[1]!, n: Number(m[2]), words: m[3]! } : null
 }
 
-const workAt = (io: Io, dir: string, ref: string) => () => out(io, 'git', '-C', dir, 'show', ref + ':WORK.md')
-
-// The item's parts from the first of these WORK.md texts that has the item; null when none has it in parts
-async function firstParts(item: string, texts: (() => Promise<string>)[]) {
-  for (const text of texts) {
-    const p = partsIn(await text(), item)
-    if (p !== undefined) return p
-  }
-  return null
-}
-
 // The In flight card's words for an item (reader/flight.ts): a part built says its own number and words, from its
-// commit's title (<sha>, and <subject> when known), and the total from that commit's WORK.md (or the one before: the
-// last part takes the item out); a part being built, from the WORK.md its build folder builds on (its last commit: the
-// build edits the file as it goes). An item with no parts keeps its own title
-export async function partInFlight(io: Io, item: string, at: { folder: string; sha?: string; subject?: string }) {
+// commit's title (<sha>, and <subject> when known), and the total from the item's file; a part being built, from the
+// item's file (dev/queue/<lane>/, or done/<lane>/ once the last part took it out). An item with no parts keeps its own title
+export async function partInFlight(io: Io, item: string, at: { sha?: string; subject?: string }) {
   const f = filesOf(io)
-  const main = workAt(io, f.repo, 'origin/main')
-  if (at.sha) {
-    const said = partSaid(at.subject ?? title(await out(io, 'git', '-C', f.repo, 'log', '-1', '--format=%s', at.sha)))
-    if (!said) return item
-    const sameItem = headOf(item) === said.head                // else <item> is the commit's own title: no total
-    const p = sameItem ? await firstParts(item, [workAt(io, f.repo, at.sha), workAt(io, f.repo, at.sha + '~1'), main]) : null
-    return partTitle(said.head, said.n, p?.total ?? null, said.words)
-  }
-  const p = await firstParts(item, [workAt(io, f.workDir(at.folder), 'HEAD'), main])
-  return p?.next ? partTitle(headOf(item), p.next.n, p.total, p.next.words) : item
+  const p = partsIn((await folderText(io, f, item)) ?? '', item) ?? null
+  if (!at.sha) return p?.next ? partTitle(headOf(item), p.next.n, p.total, p.next.words) : item
+  const said = partSaid(at.subject ?? title(await out(io, 'git', '-C', f.repo, 'log', '-1', '--format=%s', at.sha)))
+  if (!said) return item
+  const sameItem = headOf(item) === said.head                // else <item> is the commit's own title: no total
+  return partTitle(said.head, said.n, sameItem ? p?.total ?? null : null, said.words)
 }
 
 // "One look across the app, part 2" for the card's "One look across the app, part 2 of 5: …": the same while the

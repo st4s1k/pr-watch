@@ -91,14 +91,14 @@ function toolsStatus(f: ToolsFlight): TextSeg[] {
   return [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : [])]
 }
 
-// The tools': work.md's item (never the branch it is built on), who builds it, its stage since when; built in a cloud
+// The tools': the queue folder's item (never the branch it is built on), who builds it, its stage since when; built in a cloud
 // session, that session's page on ⌘Click (runner/ts/cloud.ts); nothing in flight, why their runner builds nothing
 // (runnerwait.ts)
 function readTools(d: BoardData): LaneState {
   const f = d.tools?.flight
   const foot = lastDone(d)
-  if (!f) return { flight: null, word: 'work.md', idle: toolsWait(d), foot }
-  return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
+  if (!f) return { flight: null, word: 'dev/queue/tools', idle: toolsWait(d), foot }
+  return { flight: f, word: 'dev/queue/tools, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
     halted: f.built != null,
     status: f.built != null ? [{ t: 'paused · ' + f.built + ' min built', c: 'warning' as const, b: true }]   // the clock stops
       : [...toolsStatus(f),
@@ -107,7 +107,7 @@ function readTools(d: BoardData): LaneState {
 
 export const TOOLS_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'tools-flight', short: 'tf', stage: 'tools-', journey: 'journey-tools' }, stages: TOOLS_STAGES,
-  noun: 'tools item', read: readTools, edge: toolsEdge, pause: 'tools', queue: { list: 'tools', title: 'Queue', empty: "work.md's queue is empty." },
+  noun: 'tools item', read: readTools, edge: toolsEdge, pause: 'tools', queue: { list: 'tools', title: 'Queue', empty: "dev/queue/tools/ is empty." },
   done: { list: 'done', lane: 'tools' }, parked: { list: 'toolsParked', lane: 'tools' },
 }
 

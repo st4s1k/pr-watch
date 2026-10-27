@@ -1,6 +1,6 @@
-// An item built in parts: the In flight card says which part and what it does (while it builds, from the WORK.md its
-// build folder builds on; once handed to its check, from its commit's title), the Queue says how many parts and how
-// many shipped; an item with no parts as before. Made-up WORK.md texts and git answers only.
+// An item built in parts: the In flight card says which part and what it does (while it builds, from the item's own
+// file in dev/queue/; once handed to its check, from its commit's title), the Queue says how many parts and how many
+// shipped; an item with no parts as before. Made-up item files and git answers only.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
@@ -9,50 +9,49 @@ import { headOf, partsIn } from '../hooks/reader/parts.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { queue } from '../hooks/reader/queue.ts'
 import { shipping } from '../hooks/reader/shipping.ts'
-import { fakeIo, WORK } from './world.ts'
+import { fakeIo, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 8, 23, 0)
 const TITLE = 'One look across the app: each section one surface, PRs as rows, slim switches.'
 const HEAD = 'One look across the app'
-const ITEM = '1. **' + TITLE + '** *(L · polish)* The maintainer (2026-10-08): "I\'d go with A".\n'
-  + '   Built in five parts, in the spec\'s order. Part 1 built 2026-10-08: the fonts, the look\'s shades, flat surfaces,\n'
-  + '   slim switches, sentence-case headings and the tab bar (`tests/looks/one-look-1-*.png`). Next, part 2: the main\n'
-  + '   page\'s rows, Reviewing now, the header row and the side column (headings inside their surfaces, the − 1 +\n'
-  + '   stepper). Then part 3: My PRs with its opened row; part 4: Settings and dialogs; part 5: the other panels.\n'
-const OTHER = '2. **Another item.** *(S · bug)* Text.\n'
-// A WORK.md: its "Next:" line, then its Queue
-const work = (next: string, items = ITEM + OTHER) =>
-  '# Work\n\n## In progress\n\nNext: ' + next + '\n\n## Queue (in order)\n\n' + items + '\n## Done\n'
+const Q = TOOLS + '/queue/'
+// The item's file: built in five parts, <built> of them built, <next> what its next part does
+const item = (built: number, next: string) => '**' + TITLE + '** *(L · polish)* The maintainer (2026-10-08): "I\'d go with A".\n'
+  + '   Built in five parts, in the spec\'s order.' + (built ? ' Part ' + built + ' built 2026-10-08: the fonts, the look\'s shades.\n' : '\n')
+  + '   Next, part ' + (built + 1) + ': ' + next + '\n   Then the rest of the parts, one by one.\n'
+const ITEM = item(1, "the main page's rows, Reviewing now, the header row and the side column (headings inside their surfaces, the − 1 +\n"
+  + '   stepper).')
+const OTHER = '**Another item.** *(S · bug)* Text.\n'
+const files = (text: string, more: Record<string, string> = {}, lane = 'app') =>
+  ({ [Q + lane + '/one-look.item']: text, [Q + 'app/other.item']: OTHER, ...more })
 const PART_2 = "One look across the app, part 2 of 5: the main page's rows, Reviewing now, the header row and the side column"
 
 type Subjects = string | Record<string, string>
-// git as the reader asks it: <shows> each "<ref>:WORK.md" (HEAD in the build folder), <subject> the commit's title (or
-// each commit's, by its sha), <released> the subjects in the newest release
-function git(shows: Record<string, string>, subject: Subjects = '', released = '') {
+// git as the reader asks it: <subject> the commit's title (or each commit's, by its sha), <released> the subjects in the newest release
+function git(subject: Subjects = '', released = '') {
   return (argv: string[]) => {
-    const ref = argv.find((a) => a.endsWith(':WORK.md'))
-    if (ref) return shows[(argv[2] === WORK + '/dev' ? 'dev ' : '') + ref] ?? ''
     if (argv.some((a) => a.startsWith('--grep='))) return released
     if (argv.includes('--format=%s')) return typeof subject === 'string' ? subject : subject[argv[argv.length - 1]!] ?? ''
     if (argv.includes('--sort=-v:refname')) return 'v1.122.4\nv1.122.3\n'
     return ''
   }
 }
-const io = (shows: Record<string, string>, subject: Subjects = '', released = '') => fakeIo({ now: NOW, runs: git(shows, subject, released) })
+const io = (files: Record<string, string>, subject: Subjects = '', released = '') => fakeIo({ now: NOW, files, runs: git(subject, released) })
 const input = (more: Partial<FlightInput>): FlightInput =>
   ({ testing: null, building: null, ship: null, rerunning: null, releasing: null, waiting: null, runner: { running: true }, ...more })
 const building = (item: string): Building => ({ item, minutes: 10, seconds: 600, note: '', label: 'build', cost: 1.5, expected: 30 })
 
-test('while part 2 builds: the title before its colon, the part of how many, and what it does, from its text', async () => {
-  const w = io({ 'dev HEAD:WORK.md': work('Another item.') })                        // "Next:" names another item
+test('while part 2 builds: the title before its colon, the part of how many, and what it does, from its file', async () => {
+  const w = io(files(ITEM))
   expect((await flight(w, [], input({ building: building(TITLE) })))?.item).toBe(PART_2)
 })
 
-test("WORK.md's Next: line names the part, though the item's text still says an older one", async () => {
-  const next = "One look across the app, part 4: Settings and dialogs, the opened My PRs row's words (its state sentence)."
-  const w = io({ 'dev HEAD:WORK.md': work(next) })
+test("the item's own \"Next, part N:\" names the part; one already built is never the next", async () => {
+  const w = io(files(item(3, "Settings and dialogs, the opened My PRs row's words (its state sentence).")))
   expect((await flight(w, [], input({ building: building(TITLE) })))?.item)
     .toBe("One look across the app, part 4 of 5: Settings and dialogs, the opened My PRs row's words")
+  const old = io(files(item(3, 'an older part.').replace('Next, part 4', 'Next, part 2')))
+  expect((await flight(old, [], input({ building: building(TITLE) })))?.item).toBe('One look across the app, part 4 of 5')
 })
 
 const SHIPPED = [
@@ -64,32 +63,29 @@ const SHIPPED = [
 const PART_1 = 'One look across the app, part 1: new fonts, smaller switches, plain tabs and flat cards'
 
 test('part 1 at Release says its own number, as its commit does; part 2, building beside it, says its own', async () => {
-  const w = io({ 'abc1234:WORK.md': work('One look across the app, part 2: the main page\'s rows.'),
-    'dev HEAD:WORK.md': work('One look across the app, part 2: the main page\'s rows.') }, PART_1)
+  const w = io(files(item(1, "the main page's rows, Reviewing now, the header row and the side column.")), PART_1)
   const releasing = { version: 'v1.122.4', minutes: 2, seconds: 120 }
   const s = await shipping(w, SHIPPED, '', releasing)
   const f = await flight(w, SHIPPED, input({ ship: s, releasing, building: building(TITLE) }))
   expect(f?.item).toBe('One look across the app, part 1 of 5: new fonts, smaller switches, plain tabs and flat cards')
   expect(f?.stages.map((x) => [x.name, x.state])).toEqual([['Build', 'done'], ['Check', 'done'], ['Push', 'done'], ['Release', 'running']])
-  expect(f?.next?.item).toBe("One look across the app, part 2 of 5: the main page's rows")
+  expect(f?.next?.item).toBe(PART_2)
 })
 
-test('the last part takes the item out: its total from the WORK.md before its commit', async () => {
-  const w = io({ 'abc1234:WORK.md': work('Another item.', OTHER), 'abc1234~1:WORK.md': work('Another item.') },
+test('the last part takes the item out (its file is in done/): its total from that file', async () => {
+  const w = io({ [Q + 'done/app/one-look.item']: item(4, 'the other panels.'), [Q + 'app/other.item']: OTHER },
     'One look across the app, part 5: the other panels')
   const f = await flight(w, SHIPPED, input({ ship: await shipping(w, SHIPPED, '', null) }))
   expect(f?.item).toBe('One look across the app, part 5 of 5: the other panels')
 })
 
-test('the item built and waiting to ship says its part, from its commit; the next one held, from its build folder', async () => {
+test('the item built and waiting to ship says its part, from its commit; the next one held, from its file', async () => {
   const ready = '2026-10-08 23:30   build session: READY def5678abc ' + TITLE + ' · 9.00 M units since 2026-10-08T18:53:54Z (300 replies)'
   const log = [...SHIPPED.slice(0, 3), ready]
-  const w = io({ 'abc1234:WORK.md': work('x'), 'def5678abc:WORK.md': work('x') },
-    { abc1234: PART_1, def5678abc: 'One look across the app, part 2: PRs as rows, a bigger Reviewing now' })
+  const w = io(files(ITEM), { abc1234: PART_1, def5678abc: 'One look across the app, part 2: PRs as rows, a bigger Reviewing now' })
   const built = await flight(w, log, input({ ship: await shipping(w, log, '', null), waiting: TITLE }))
   expect(built?.next).toEqual({ state: 'built', item: 'One look across the app, part 2 of 5: PRs as rows, a bigger Reviewing now' })
-  const h = io({ 'abc1234:WORK.md': work('x'), 'dev HEAD:WORK.md': work('One look across the app, part 3: My PRs with its opened row.') },
-    PART_1)
+  const h = io(files(item(2, 'My PRs with its opened row.')), PART_1)
   const held = await flight(h, SHIPPED, input({ ship: await shipping(h, SHIPPED, '', null), runner: { running: false },
     queue: { next: [{ title: TITLE.slice(0, -1) }] } }))
   expect(held?.next).toEqual({ state: 'held', item: 'One look across the app, part 3 of 5: My PRs with its opened row' })
@@ -97,68 +93,57 @@ test('the item built and waiting to ship says its part, from its commit; the nex
 
 const MOVE_A = 'Move-out: health into a plugin.'
 const MOVE_B = 'Move-out: reviews into a plugin.'
-const MOVES = '1. **' + MOVE_A + '** *(L · feature)* Text.\n2. **' + MOVE_B + '** *(L · feature)* Built in three parts. Part 1 built\n'
-  + '   2026-10-09: its api.\n'
+const MOVES = {
+  [Q + 'app/move-a.item']: '**' + MOVE_A + '** *(L · feature)* Text.\n',
+  [Q + 'app/move-b.item']: '**' + MOVE_B + '** *(L · feature)* Built in three parts. Part 1 built\n   2026-10-09: its api. Next, part 2: reviews hooks.\n',
+}
 
 test('items that share the words before their colon: only the one in parts says so, with its own parts shipped', async () => {
   const released = ['Move-out, part 1: reviews api', 'Move-out, part 3: health docs', 'Move-out, part 2: health hooks',
     'Move-out, part 1: health api'].join('\n')                                   // newest first: health's three, then reviews' first
-  const text = work('Move-out, part 2: reviews hooks.', MOVES)
-  const w = io({ 'dev HEAD:WORK.md': text }, '', released)
-  w.files['/check/WORK.md'] = text
-  expect((await queue(w, filesOf(w, { work: '/check/WORK.md' }), null, null)).next.map((i) => i.parts))
-    .toEqual([undefined, { total: 3, shipped: 1 }])
+  const w = io(MOVES, '', released)
+  expect((await queue(w, filesOf(w), null, null)).next.map((i) => i.parts)).toEqual([undefined, { total: 3, shipped: 1 }])
   expect((await flight(w, [], input({ building: building(MOVE_B) })))?.item).toBe('Move-out, part 2 of 3: reviews hooks')
   expect((await flight(w, [], input({ building: building(MOVE_A) })))?.item).toBe('Move-out: health into a plugin')
-  const before = io({}, '', released.split('\n').slice(1).join('\n'))        // only health's parts released yet
-  before.files['/check/WORK.md'] = text
-  expect((await queue(before, filesOf(before, { work: '/check/WORK.md' }), null, null)).next[1]?.parts).toEqual({ total: 3, shipped: 0 })
+  const before = io(MOVES, '', released.split('\n').slice(1).join('\n'))        // only health's parts released yet
+  expect((await queue(before, filesOf(before), null, null)).next[1]?.parts).toEqual({ total: 3, shipped: 0 })
 })
 
-test('an item with no parts keeps its title, building or shipped; its base decides, not main', async () => {
-  const plainWork = work('Another item.')
-  expect((await flight(io({ 'dev HEAD:WORK.md': plainWork }), [], input({ building: building('Another item.') })))?.item)
-    .toBe('Another item')
-  const w = io({ 'abc1234:WORK.md': plainWork }, 'Another item. With its story.')
+test('an item with no parts keeps its title, building or shipped', async () => {
+  const w = io({ [Q + 'app/other.item']: OTHER }, 'Another item. With its story.')
+  expect((await flight(w, [], input({ building: building('Another item.') })))?.item).toBe('Another item')
   expect((await flight(w, SHIPPED, input({ ship: await shipping(w, SHIPPED, '', null) })))?.item).toBe(TITLE.slice(0, -1))
-  const base = work('Another item.', '1. **' + TITLE + '** *(L · polish)* Text.\n')     // part 1 builds: not split yet
-  const first = io({ 'dev HEAD:WORK.md': base, 'origin/main:WORK.md': work('Another item.') })
+  const first = io({ [Q + 'app/one-look.item']: '**' + TITLE + '** *(L · polish)* Text.\n' })      // part 1 builds: not split yet
   expect((await flight(first, [], input({ building: building(TITLE) })))?.item).toBe(TITLE.slice(0, -1))
 })
 
-test('the Queue: "5 parts · 1 shipped" from its text and the released commits that name a part', async () => {
+test('the Queue: "5 parts · 1 shipped" from its file and the released commits that name a part', async () => {
   const released = [PART_1, PART_1, 'Other item, part 3: x', 'One look across the app, at last'].join('\n')   // part 1, twice
-  const w = io({}, '', released)
-  w.files['/check/WORK.md'] = work('Another item.')
-  const q = await queue(w, filesOf(w, { work: '/check/WORK.md' }), TITLE, null)
+  const w = io(files(ITEM), '', released)
+  const q = await queue(w, filesOf(w), TITLE, null)
   expect(q.next.map((i) => [i.title, i.building, i.parts])).toEqual([[TITLE.slice(0, -1), true, { total: 5, shipped: 1 }],
     ['Another item', false, undefined]])
-  const none = io({})
-  none.files['/check/WORK.md'] = work('Another item.')
-  expect((await queue(none, filesOf(none, { work: '/check/WORK.md' }), null, null)).next[0]?.parts).toEqual({ total: 5, shipped: 0 })
+  const none = io(files(ITEM))
+  expect((await queue(none, filesOf(none), null, null)).next.find((i) => i.size === 'L')?.parts).toEqual({ total: 5, shipped: 0 })
 })
 
 test('how many parts, in words or digits; the title before its colon', () => {
-  expect(partsIn(work('x', ITEM.replace('five', '3')), TITLE)?.total).toBe(3)
-  expect(partsIn(work('x', ITEM.replace('five', 'twelve')), TITLE)?.total).toBe(12)
-  expect(partsIn(work('x', OTHER), TITLE)).toBeUndefined()                      // not in this text
-  expect(partsIn(work('x'), 'Another item')).toBeNull()                          // there, not in parts
+  expect(partsIn(ITEM.replace('five', '3'), TITLE)?.total).toBe(3)
+  expect(partsIn(ITEM.replace('five', 'twelve'), TITLE)?.total).toBe(12)
+  expect(partsIn(OTHER, TITLE)).toBeUndefined()                                  // not in this text
+  expect(partsIn(OTHER, 'Another item')).toBeNull()                              // there, not in parts
   expect([headOf(TITLE), headOf('No colon here.')]).toEqual([HEAD, 'No colon here'])
 })
 
 test('the item that ships is never also "built, next to ship": a waiting READY of the same commit is no next', async () => {
   const log = SHIPPED.slice(0, 3)                                                   // built, still shipping
-  const w = io({ 'abc1234:WORK.md': work('x') }, PART_1)
+  const w = io(files(ITEM), PART_1)
   const f = await flight(w, log, input({ ship: await shipping(w, log, '', null), waiting: TITLE }))
   expect(f?.next).toBeNull()
 })
 
-test("the Queue lists main's WORK.md, not the build folder's older copy; the building item still finds its tag there",
-  async () => {
-    const stale = work('Another item.', ITEM + OTHER + '3. **Built in the cloud.** *(S · bug)* Text.\n')
-    const main = work('Another item.', OTHER.replace('2.', '1.'))
-    const w = io({ 'dev HEAD:WORK.md': stale, 'origin/main:WORK.md': main })
-    expect((await queue(w, filesOf(w), null, null)).next.map((i) => i.title)).toEqual(['Another item'])
-    const b = await queue(w, filesOf(w), TITLE, null)                    // taken out of main by its own build
-    expect(b.next.map((i) => [i.title, i.size, i.building])).toEqual([[TITLE.slice(0, -1), 'L', true], ['Another item', 'S', false]])
-  })
+test("the building item finds its tag in its file, though it moved to done/ with its last part", async () => {
+  const w = io({ [Q + 'done/app/one-look.item']: item(4, 'x.'), [Q + 'app/other.item']: OTHER })
+  const b = await queue(w, filesOf(w), TITLE, null)
+  expect(b.next.map((i) => [i.title, i.size, i.building])).toEqual([[TITLE.slice(0, -1), 'L', true], ['Another item', 'S', false]])
+})

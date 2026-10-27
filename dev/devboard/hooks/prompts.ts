@@ -16,7 +16,7 @@ const AFTER_END_BUGS: Record<string, string> = {
   fix: 'The bug runner parks the bug it was fixing.',
 }
 const AFTER_END_TOOLS: Record<string, string> = {             // runner/tools-runner.sh: a session with no answer
-  build: 'The tools runner parks the item under work.md\'s Waiting for the maintainer; its branch stays.',
+  build: 'The tools runner parks the item in dev/queue/parked/tools/; its branch stays.',
   fix: 'The tools runner parks the item it was fixing; its branch stays.',
 }
 

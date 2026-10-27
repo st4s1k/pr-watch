@@ -4,8 +4,8 @@ import type { Io } from './io.ts'
 
 export type Files = ReturnType<typeof filesOf>
 
-// Each file from the tools root; `log`, `work`, `testsJob` and `gate` may be others, for a check of a state
-export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?: string; gate?: string } = {}) {
+// Each file from the tools root; `log`, `testsJob` and `gate` may be others, for a check of a state
+export function filesOf(io: Io, given: { log?: string; testsJob?: string; gate?: string } = {}) {
   const state = io.tools + '/state'
   const repo = io.tools.slice(0, io.tools.lastIndexOf('/'))   // the clone
   const ws = io.work || repo.slice(0, repo.lastIndexOf('/')) + '/pr-watch-work'   // the work folders, beside the clone
@@ -16,7 +16,6 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     state,
     at: (name: string) => state + '/' + name,       // a file of one part's own in state/
     log: given.log || state + '/queue.log',         // one line per step of the runners and the tests job
-    work: given.work || '',                         // another WORK.md, for a check (else the runners' own)
     testsJob: given.testsJob || state + '/tests-job.json',
     gate: given.gate || state + '/gate.json',       // the usage gate's numbers (the board's gate box writes it)
     live: state + '/live.log',                      // each step of the running sessions (tools/live.mjs)
@@ -35,7 +34,6 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     bugsInbox: io.tools + '/inbox/bugs',            // the bug runner's inbox, its files applied in done/
     testsInbox: io.tools + '/inbox/tests',          // the tests runner's
     queue: io.tools + '/queue',                     // the queue's item files, one folder per lane: dev/queue/<lane>/
-    workMd: io.tools + '/work.md',                  // the tools' own queue
     usage: io.tools + '/usage',                     // usage.ts's own files (usage-*.json); run-queue.sh usage says the numbers
     runQueue: io.tools + '/run-queue.sh',           // the dev side's tools by command: run-queue.sh <tool> <args>
     ws,

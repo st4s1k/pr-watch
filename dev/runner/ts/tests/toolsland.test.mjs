@@ -323,7 +323,7 @@ test('the queue folder: a landed item\'s file goes to done; a part built (a new 
   const part = toolsKit()
   part.part = `**${ITEM}** *(S · bug)* Part 1 built.`
   await land(part, ITEM, BRANCH)
-  assert.ok(part.steps.includes(`queue part ${ITEM} /t/state/items/tools-x.item`))
+  assert.ok(part.steps.includes(`queue part ${ITEM} /t/state/items/tools-x.item wthead0`))   // with the commit's sha
   assert.ok(!part.steps.some((s) => s.startsWith('queue done')))
   assert.equal(part.part, '')                       // the part file is gone once used
 })

@@ -1,27 +1,56 @@
-// ---------- chattext: a chat message's text as HTML: **bold**, `code`, [links](https://…), lists, quotes ----------
+// ---------- chattext: a text as HTML, as Jira shows it: # headings, **bold**, *single stars* (bold, as unwrap in jira-create.py sends them), `code`, [links](https://…), lists, tables, quotes ----------
 // The text is escaped first (the page's esc), so nothing a session or you wrote runs; only http(s) links are links.
-// A line of "- " or "* " is a bullet, of "1. " a numbered item, of "> " a quote; the rest is paragraphs, a single
-// line break kept. html(text, tail) puts an HTML string (the time's spacer) at the end of the last line, inside the
-// last block. The session's say and ask and your own messages draw through it (ui/chat/).
+// The blocks are those of bin/newticket/adf.py (a ticket's body to Jira): a line of "#" is a heading, "- " or "* " a
+// bullet, "1. " a numbered item, "|" a table row (the |---| line is left out), "```" opens a code block; "> " is a quote;
+// the rest is paragraphs, a single line break kept. html(text, tail) puts an HTML string (the time's spacer) at the end
+// of the last line, inside the last block. The chat bubbles and the New ticket draft card draw through it (ui/chat/, ui/draftpreview/).
 const chatText = (() => {
-  const inline = text => esc(text).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  const marked = text => text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\s]+(?:\s+[^*\s]+)*)\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  const KINDS = [[/^[-*] +(.*)/, "ul"], [/^\d+[.)] +(.*)/, "ol"], [/^> ?(.*)/, "blockquote"]];
-  const kindOf = line => { for (const [pattern, tag] of KINDS) { const found = line.match(pattern); if (found) return [tag, found[1]]; } return ["p", line]; };
-  function html(text, tail = "") {                                 // blocks of one kind in a row become one list, quote or paragraph
-    const blocks = [];
-    for (const line of String(text || "").split("\n")) {
-      if (!line.trim()) { blocks.push(null); continue; }
-      const [tag, body] = kindOf(line), last = blocks[blocks.length - 1];
-      if (last && last.tag === tag) last.lines.push(body); else blocks.push({tag, lines: [body]});
+  const inline = text => esc(text).split(/(`[^`]+`)/).map((part, at) => at % 2 ? `<code>${part.slice(1, -1)}</code>` : marked(part)).join("");
+  const cells = line => line.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim());
+  const RULE = /^\|[\s:|-]+\|$/;
+  const KINDS = [[/^(#{1,6}) *(.*)/, "h"], [/^[-*] +(.*)/, "ul"], [/^\d+[.)] +(.*)/, "ol"], [/^> ?(.*)/, "blockquote"]];
+  const kindOf = line => {
+    for (const [pattern, tag] of KINDS) {
+      const found = line.match(pattern);
+      if (found) return tag === "h" ? ["h" + found[1].length, found[2]] : [tag, found[1]];
     }
-    const shown = blocks.filter(Boolean);
+    return ["p", line];
+  };
+  function parse(text) {                                           // [{tag, lines}]: blocks of one kind in a row become one list, quote or paragraph
+    const blocks = [], rows = String(text || "").split("\n");
+    for (let at = 0; at < rows.length; at++) {
+      const line = rows[at];
+      if (!line.trim()) { blocks.push(null); continue; }
+      if (line.startsWith("```")) {
+        const code = [];
+        while (++at < rows.length && !rows[at].startsWith("```")) code.push(rows[at]);
+        blocks.push({tag: "pre", lines: code}, null);
+        continue;
+      }
+      const table = line.startsWith("|"), [tag, body] = table ? ["table", line] : kindOf(line), last = blocks[blocks.length - 1];
+      if (last && last.tag === tag && !/^h\d$/.test(tag)) last.lines.push(body); else blocks.push({tag, lines: [body]});
+    }
+    return blocks.filter(Boolean);
+  }
+  const draw = {
+    pre: ({lines}) => `<pre>${esc(lines.join("\n"))}</pre>`,
+    table: ({lines}, end) => {
+      const [head, ...body] = lines.filter(line => !RULE.test(line.trim())).map(cells), row = (tag, one) => `<tr>${one.map(cell => `<${tag}>${inline(cell)}</${tag}>`).join("")}</tr>`;
+      return `<table>${row("th", head)}${body.map(one => row("td", one)).join("")}</table>${end}`;
+    },
+    list: (tag, lines, end) => `<${tag}>${lines.map((line, j) => `<li>${inline(line)}${j === lines.length - 1 ? end : ""}</li>`).join("")}</${tag}>`,
+  };
+  function html(text, tail = "") {
+    const shown = parse(text);
     if (!shown.length) return tail ? `<p>${tail}</p>` : "";
-    return shown.map(({tag, lines}, i) => {
-      const end = i === shown.length - 1 ? tail : "";
-      return tag === "ul" || tag === "ol"
-        ? `<${tag}>${lines.map((line, j) => `<li>${inline(line)}${j === lines.length - 1 ? end : ""}</li>`).join("")}</${tag}>`
-        : `<${tag}>${lines.map(inline).join("<br>")}${end}</${tag}>`;
+    return shown.map((block, i) => {
+      const {tag, lines} = block, end = i === shown.length - 1 ? tail : "";
+      if (tag === "pre") return draw.pre(block) + end;
+      if (tag === "table") return draw.table(block, end);
+      if (tag === "ul" || tag === "ol") return draw.list(tag, lines, end);
+      return `<${tag}>${lines.map(inline).join("<br>")}${end}</${tag}>`;
     }).join("");
   }
   return {html};

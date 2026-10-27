@@ -54,6 +54,7 @@ export type Flight = {
 // build's minutes and the item's size and kind
 export type Building = {
   item: string; minutes: number; seconds: number; note: string; label: string; cost?: number | null
+  stage?: 'plan' | 'build'                         // the runner's plan session, or its build (no stage: a build)
   expected?: number | null; size?: string; kind?: string
 }
 

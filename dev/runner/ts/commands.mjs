@@ -8,11 +8,13 @@ import { join } from 'node:path'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
+import { buildNow } from './buildnow.ts'
 import { buildWorld } from './buildworld.mjs'
 import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
+import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
 import { keepLock } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
@@ -86,6 +88,10 @@ export const COMMANDS = {
   pause: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
   resume: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => resume(control(), lane) },
   'pause-at': { args: '<queue|bugs|testfix|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
+  // the board's [ Build now ]: that item builds next in its lane, once, past the gate, the Pause and the Bugs wait (buildnow.ts)
+  'build-now': { args: '<queue|bugs|testfix> <item name or title start>', run: ([lane = '', ...start]) =>
+    buildNow({ ...control(), running: (session) => tmuxWorld.has(session), items: (folder) => queuedir.items(folder) },
+      lane, start.join(' ')) },
   health: by(health),
   status: by(() => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the

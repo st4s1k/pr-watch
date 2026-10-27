@@ -110,7 +110,17 @@ export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
 // off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
 // runners, there should be more faded in one runner")
 export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts =>
-  withPauses(withHeld(onSubscription(cuts(turnLists(d), d?.usage), d), d), d, previews)
+  underNext(withPauses(withHeld(onSubscription(cuts(turnLists(d), d?.usage), d), d), d, previews), d)
+
+// The item asked for with Build now (reader/buildnow.ts) builds past the gate, the window and the week: the lines that stood
+// before it stand after it (the maintainer, 2026-10-27: "above the builds pause here line")
+function underNext(all: Cuts, d: BoardData | null): Cuts {
+  for (const key of QUEUES) {
+    const at = LISTS[key].items(d).findIndex((i) => i.next)
+    if (at >= 0 && all[key]) all[key] = all[key].map((c) => (c.at === at && !c.pause && !c.preview ? { ...c, at: at + 1 } : c))
+  }
+  return all
+}
 
 // The week's and the window's lines belong to the subscription: a runner on the API credit or the cloud is not held by
 // them (the maintainer, 2026-10-25: "don't show these on non subscription modes"); its pause lines stay

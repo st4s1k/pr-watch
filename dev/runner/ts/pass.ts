@@ -74,8 +74,8 @@ export function gateWait(w: PassWorld) {
 export const STOP_WAIT = 'STOP file: the wait ends'
 
 // A wait of <seconds> that its STOP file ends within LOOK seconds, saying so (the lock's and the empty list's wait)
-export function napStop(w: PassWorld, seconds: number) {
-  nap(w, seconds, w.stop)
+export function napStop(w: PassWorld, seconds: number, stir?: () => boolean) {
+  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(w.stop) && !stir?.(); n--) w.sleep(Math.min(LOOK, seconds))   // stir: a build-now request ends it too
   if (w.came(w.stop)) w.say(STOP_WAIT)
 }
 

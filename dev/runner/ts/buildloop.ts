@@ -17,6 +17,7 @@ import { sameTitle, tagOf } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
 import { bugsLook, type BugsWorld } from './bugswait.ts'
 import type { CloudWorld } from './cloud.ts'
+import type { NowRequest } from './buildnow.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { FEATURE_TESTS } from './featuretests.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
@@ -50,9 +51,9 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   prompt(): string                                  // runner/prompt.md
   planPrompt(): string                              // runner/prompt-plan.md
   testLater(): boolean                              // state/.test-later: builders write tests and run none
-  ship(sha: string, title: string): Promise<string>   // shipped beside the next build: shipped, parked, unpushed
-                                                    // or else; <title>: its item's as the build started ('': by
-                                                    // its subject)
+  ship(sha: string, title: string, past?: boolean): Promise<string>   // shipped beside the next build: shipped, parked,
+                                                    // unpushed or else; <title>: its item's as the build started ('': by
+                                                    // its subject); <past>: a build-now item, not held for Bugs
   lastShipped(): string                             // state/.shipped (.shipped-bugs): the sha this runner put on main
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
   park(sha: string, why: string, title: string): boolean   // park.ts's: to dev/queue/parked/<lane>/, the queue
@@ -61,6 +62,11 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
   itemSpec?(item: string): string
+  // Build now (buildnow.ts): the lane's request while its item is in the queue and not being shipped; the request's
+  // build started (the lane's Pause lets its sessions run); the request gone
+  nowItem?(): NowRequest | null
+  nowStart?(): void
+  nowClear?(): void
 }
 
 const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work/bugs wherever the steps say ' +
@@ -170,7 +176,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     for (const i of none) w.park('-', 'its batch build made no commit for it', i.title)
     return true
   }
-  const shipReady = async (built: string, item: string) => {   // a built commit, shipped beside the next build
+  const shipReady = async (built: string, item: string, past = false) => {   // a built commit, shipped beside the next build
     let sha = built                                 // (false: the runner stops)
     if (!(await finish())) return false
     if (held) {                                     // the item before it waits for Bugs: this one, built on it, waits too
@@ -187,7 +193,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       sha = moved
     }
-    shipping = w.ship(sha, item)
+    shipping = w.ship(sha, item, past)
     base = sha
     netWait = NET_WAIT
     return true
@@ -205,7 +211,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (!(await finish())) return 'stopping'
         return stopped(w, 'stopped (STOP file)')
       }
-      if (!cloudPass && !w.gate()) {              // a cloud build spends the cloud credit, not the week
+      const now = w.nowItem?.() ?? null               // a build-now request: past the gate, the Pause and the Bugs wait
+      if (!cloudPass && !now && !w.gate()) {              // a cloud build spends the cloud credit, not the week
         if (!(await finish())) return 'stopping'
         gateWait(w)
         continue
@@ -216,11 +223,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       }
       if (w.lane === '') {                          // the feature runner: no new item and no push while Bugs wait
-        const bugs = bugsLooked(w)
+        const bugs = now ? 0 : bugsLooked(w)
         held = false
         if (bugs) {
           if (!(await finish())) return 'stopping'
-          napStop(w, IDLE_WAIT)
+          napStop(w, IDLE_WAIT, () => !!w.nowItem?.())
           continue
         }
       }
@@ -233,7 +240,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       await w.groom(w.list, added)                  // an item added (or one left wanted): the groom looks
       w.queueBase(from)
       const work = w.workAt(from)
-      const item = firstItem(work, w.list)          // the item being shipped removed itself there
+      const item = now?.title ?? firstItem(work, w.list)   // the item being shipped removed itself there
       if (w.lane === 'bugs' || w.lane === 'testfix') {
         if (!item) {                                // nothing waits: look again in 5 min, from main
           if (!(await finish())) return 'stopping'
@@ -245,19 +252,20 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         }
         w.setIdle(false)
       }
-      if (!item || built.stuck(itemState(work, w.list))) {
+      if (!item || (!now && built.stuck(itemState(work, w.list)))) {
         if (!(await finish())) return 'stopping'
         if (held) continue                          // the last item was held: it is built again, the queue is not empty
         w.say(item ? `no progress on "${item}" twice: stopping` : 'the queue is empty: done')
         return item ? 'stopping' : 'done'
       }
       w.pull()
-      if (w.pauseHere(item) || !ready(w, w.stop, '')) {   // its "pause here", paused, or the health check red: a STOP
-        // meanwhile ends it
+      if (now) w.nowStart?.()                       // its sessions run whatever the Pause says (the health check still holds)
+      if ((!now && w.pauseHere(item)) || !ready(w, w.stop, '', false, now ? undefined : () => !!w.nowItem?.())) {   // its "pause here",
+        // paused, or the health check red: a STOP, or a build-now request, meanwhile ends it
         start = from
         continue
       }
-      const picked = w.lane === 'testfix' ? pickBatch(work, w.list) : []
+      const picked = w.lane === 'testfix' && !now ? pickBatch(work, w.list) : []
       const batch = recheck(w, picked, w.mainHead(), () => w.came(w.stop))   // the tests runner: items passing on main leave with no session
       if (batch.length < picked.length || (picked.length && w.came(w.stop))) {   // or a STOP: the pass top ends it           // (their removals are applied and pushed by the next pass)
         built.again()                               // a pass that drops an item is no build try of the first one
@@ -268,11 +276,12 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
       w.turn(item)
       const cloud = cloudPass ? await appCloud(w, item, from, w.list) : null
+      if (cloud && now) w.nowClear?.()
       if (cloud) {                                  // built in the cloud: its commit ships as a READY, or parks
         if ('parked' in cloud) {
           if (!(await finish())) return 'stopping'
           if (!parkIt(cloud.sha, cloud.parked, item, `stopping: ${short(cloud.sha)} ${cloud.parked}`)) return 'stopping'
-        } else if (!(await shipReady(cloud.sha, item))) return 'stopping'
+        } else if (!(await shipReady(cloud.sha, item, !!now))) return 'stopping'
         nap(w, BETWEEN, w.stop)
         continue
       }
@@ -290,9 +299,12 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         },
         stage: () => {},                              // the plan and build sessions say it in queue.log themselves
       }))!
+      // a build cut off (the limit, the network, a STOP) is the same build again: its request stays; else it is over
+      if (now && (end.result.startsWith('READY') || end.result.startsWith('WAITING') || cannotCheck(end.result) ||
+        !(end.stopped || end.limited || end.offline || end.credit))) w.nowClear?.()
       if (end.result.startsWith('READY')) {
         if (batch.length > 1 && !(await parkUnbuilt(batch, from, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
-        if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item))) return 'stopping'
+        if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item, !!now))) return 'stopping'
       } else if (end.result.startsWith('WAITING')) {
         if (!(await finish())) return 'stopping'
         // the maintainer's question: the item to dev/queue/parked/<lane>/ with it, the lane goes on

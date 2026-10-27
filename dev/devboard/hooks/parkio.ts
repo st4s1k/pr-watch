@@ -61,7 +61,7 @@ async function tryQueue($: EngineInterface, args: string[]): Promise<string> {
 }
 
 // run-queue.sh <args>; a toast when it fails
-async function runQueue($: EngineInterface, what: string, args: string[]) {
+export async function runQueue($: EngineInterface, what: string, args: string[]) {
   const failed = await tryQueue($, args)
   if (failed) $.ui.toast('Could not ' + what + ': ' + failureLine(failed))
 }

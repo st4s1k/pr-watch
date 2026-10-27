@@ -41,6 +41,7 @@ import selfreview  # noqa: E402
 import takeover  # noqa: E402
 import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from health import api as health  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -108,7 +109,7 @@ def finished(config, now, found):
     log."""
     said, listed = [], None
     for ticket, kept in devstart.read(config).items():
-        if kept.get("state") != "started":
+        if health.live(kept) is False:
             continue
         if kept.get("fix") and fixsession.due(config, kept):   # the story's implementing session hears its push
             kept = dict(kept, toldPush=fixsession.push_of(config, kept)["sha"])
@@ -157,7 +158,7 @@ def free_place(config, now, listed):
     start that found every place taken (bin/devstart.py AT_ONCE) can go on; its worktree stays, as close() leaves it.
     True when one ended. listed: Claude Code's session list."""
     for ticket, kept in sorted(devstart.read(config).items()):
-        if kept.get("state") == "started" and not busy(kept, listed) \
+        if health.live(kept) is not False and not busy(kept, listed) \
                 and not left(config, takeover.prs_of(config, ticket)):
             close(config, ticket, kept, SETTLED, now)
             return True

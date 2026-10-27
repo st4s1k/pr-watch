@@ -61,6 +61,7 @@ from tickets.api import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 from devsession.api import tiekey  # noqa: E402
 from core import checkround, files, tmux, usagewait  # noqa: E402
+from health import api as health  # noqa: E402
 from settle import api as settle  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -126,12 +127,12 @@ def claim(config, ticket, pr_key, label, now, need, held=None):
     with files.locked(path(config)):
         data = read(config)
         kept = data.get(ticket) or {}
-        if kept.get("state") == "started" or kept.get("state") == "ended" and not (need["takes"] or need.get("again")) \
+        if health.live(kept) is not False or kept.get("state") == "ended" and not (need["takes"] or need.get("again")) \
                 or waits(config, kept, now):
             return None
         if held:
             return hold(config, data, ticket, pr_key, label, held, now)
-        if sum(one.get("state") == "started" or waits(config, one, now) and one.get("state") == "starting"
+        if sum(health.live(one) is not False or waits(config, one, now) and one.get("state") == "starting"
                for other, one in data.items() if other != ticket) >= AT_ONCE:
             return "full"
         files.write_json(path(config), {**data, ticket: {"pr": pr_key, "ticket": label, "state": "starting",
@@ -359,13 +360,13 @@ def card(config, repo_name, number, review, tell, ids):
     while it is the one told, and while its window lives whatever the ticket's session line says (ended, or another
     session told); else `tell` as it is (Stop telling's words, another session's)."""
     kept = of_ticket(config, repo_name, number, review)
-    state, shown = kept.get("state"), tell.get("state")
+    state, shown, live = kept.get("state"), tell.get("state"), health.live(kept)
     if shown == "none" and state in ("starting", "failed"):
         return dict(tell, state="start failed" if state == "failed" else "starting", why=kept.get("why"))
-    if state == "started" and shown == "telling" and tell.get("session") == kept["session"]:
+    if live is not False and shown == "telling" and tell.get("session") == kept["session"]:
         return dict(tell, state="started", ids=ids, because=kept.get("because"))
     own_end = shown == "ended" and (tell.get("ended") or {}).get("name") == kept.get("name")   # its own end: a window stuck at a prompt is not it running
-    if state == "started" and (shown == "none" or shown in LOST_LINE and not own_end and tmux.alive(kept["tmux"])):   # it lives: its line and terminal stay
+    if live is not False and (shown == "none" or shown in LOST_LINE and not own_end and tmux.alive(kept["tmux"])):   # it lives: its line and terminal stay
         return dict(tell, state="started", ids=ids, because=kept.get("because"), session=kept["session"],
                     name=kept.get("name"), tmux=kept["tmux"])
     return tell
@@ -385,7 +386,7 @@ def window(config, repo_name, number):
     """Open terminal's session for the PR: {"name", "session", "attach"} of the one Auto-fix started for its ticket
     while its window runs, else None."""
     kept = of_ticket(config, repo_name, number, selfreview.read(config, repo_name, number))
-    if kept.get("state") != "started" or not tmux.alive(kept["tmux"]):
+    if health.live(kept) is False or not tmux.alive(kept["tmux"]):
         return None
     return {"name": kept["tmux"], "session": kept["session"], "attach": tmux.attach_command(kept["tmux"])}
 
@@ -398,7 +399,7 @@ def drop(config, keys):
     starts_of = {kept.get("pr"): (ticket, kept) for ticket, kept in read(config).items()}
     for key in keys:
         ticket, kept = starts_of.get(key, (None, {}))
-        if kept.get("state") == "started":
+        if kept.get("state") == "started":                # word: a dead one too, devend.ended() closes its window and grants
             change(config, ticket, dict(kept, gone=True))
             continue
         devhands.drop_worktree(config, *thread.pr_of(key))

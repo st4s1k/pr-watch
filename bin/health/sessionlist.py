@@ -144,15 +144,16 @@ def once(found: Optional[List[Session]] = None) -> Callable[[], Optional[List[Se
     return listed
 
 
-def files_of(session: Optional[str], folder: Optional[str] = None) -> List[Dict[str, Any]]:
-    """The files of the session with this id, as read (no ps call); [] when none, or no list on this Mac."""
+def files_of(session: Optional[str], folder: Optional[str] = None, tmux: str = "") -> List[Dict[str, Any]]:
+    """The files of the session with this id, and of any process in the tmux window `tmux` (a /clear gives the
+    process a new id), as read (no ps call); [] when none, or no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = [name for name in os.listdir(path) if name.endswith(".json")]
     except OSError:
         return []
     return [data for data in (read(os.path.join(path, name)) for name in entries)
-            if data and data.get("sessionId") == session]
+            if data and (data.get("sessionId") == session or tmux and str(data.get("tmux") or "").split(":")[0] == tmux)]
 
 
 def newest(session: Optional[str], found: Optional[Iterable[Session]]) -> Optional[Session]:

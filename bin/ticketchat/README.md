@@ -13,6 +13,7 @@ needed); `unask` and the build's start show as lines.
 ## What it takes
 
 - From the host (`core/host.py`): `config()`, `clock()`, `report(...)` for a message it could not show.
+- From the health part (`health.api`): `live(record)`, for a chat's "on".
 - From the chat part (`chat.api`): `Spec`, `Borrow`, `open_chat`, `post`, `chats`, `read`, `last_n`, `attach`.
 - From the tickets (`tickets.api`): `start_record`, `story_of`, `work`, `send_answer`, `INLINE`.
 - From the top: `acts_of()`, the tickets' acts (`bin/ticketstart.py`'s `ACTS`) an answer goes through, and for `show` the chat part's

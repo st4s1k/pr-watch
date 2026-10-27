@@ -19,6 +19,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import git, runlocks  # noqa: E402
+from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import refusals  # noqa: E402
@@ -26,7 +27,6 @@ from reviews import api as reviews  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 SOURCE = refusals.SOURCE                               # in the Errors panel, beside the passes' other records
-RUNNING = ("starting", "started")                      # a session Auto-fix started that works in the clone
 
 
 def users(config, repo_name, sessions):
@@ -38,7 +38,7 @@ def users(config, repo_name, sessions):
     found = {f"{record['repo']}#{record.get('pr')}" for record in [*sessions.values(), *reopened.values()]
              if isinstance(record, dict) and record.get("repo") == repo_name}
     found |= {kept["pr"] for kept in devstart.read(config).values()
-              if kept.get("state") in RUNNING and str(kept.get("pr") or "").split("#")[0] == repo_name}
+              if (kept.get("state") == "starting" or health.live(kept) is not False) and str(kept.get("pr") or "").split("#")[0] == repo_name}
     return found | set(tickets.working_in(config["state_dir"], repo_name))
 
 

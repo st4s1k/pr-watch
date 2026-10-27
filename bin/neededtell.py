@@ -13,6 +13,7 @@ from newticket import api as newticket  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 import devstart  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from health import api as health  # noqa: E402
 
 TOLD = ('{new} is created for your ask "{what}": a subtask of {story}, assigned to your user. Put it in the story\'s '
         "status comment under Waiting on; its work starts from My tickets in its own repo. Go on with yours.")
@@ -21,8 +22,9 @@ TOLD = ('{new} is created for your ask "{what}": a subtask of {story}, assigned 
 def session_of(config, found):
     """The running session to tell for the ask: the one that asked (a ticket's, then a fix session), else its story's; None
     with none."""
-    runs = [one for one in (*tickets.started(config["state_dir"]).values(), *devstart.read(config).values())
-            if isinstance(one, dict) and one.get("state") == "started" and one.get("session")]
+    runs = [one for one in (*tickets.started(config["state_dir"]).values(),
+                            *(kept for kept in devstart.read(config).values() if health.live(kept) is not False))
+            if isinstance(one, dict) and one.get("session")]
     return (next((one for one in runs if found["session"] and one["session"] == found["session"]), None)
             or tickets.started(config["state_dir"]).get(found["story"]))
 

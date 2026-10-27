@@ -13,6 +13,7 @@ with My tickets' parts (`dashboard/pages.py`, `LATER`) until another use needs t
   `pass.start` point: a Usage tab limit holds the session, and the thread says which and when), `report(...)` for a
   start that broke.
 - From core: `core.files` (every file written whole, under a lock), `core.clock`, `core.usagewait` (the limit's words).
+- From the health part (`health.api`): `live(record)`, whether the chat's session runs (not the kept "started" alone).
 - From the top, as `acts` (`register(host, acts)`, `routes(host, acts)`; the app's are `bin/chatstart.py`'s `ACTS`):
   `ctl()` the command's path, `launch(config, chat, prompt, tools)` -> the chat's `{session, tmux, model, effort}` (raises
   `Refused` with why), `tell(config, chat, text, once)` -> `(sent, why not)` (the message carries its mark `once`; sent is

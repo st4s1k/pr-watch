@@ -39,6 +39,7 @@ import promptwait  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
+from health import api as health  # noqa: E402
 from handed import api as handed  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -185,7 +186,7 @@ def instead(config, repo_name, number, ids):
     review = selfreview.read(config, repo_name, number)
     own, started = ticketsession.current(config, repo_name, number) or {}, \
         devstart.of_ticket(config, repo_name, number, review)
-    if mine(own, started) or started.get("state") == "started":
+    if mine(own, started) or health.live(started) is not False:
         return False
     return set(ids) <= set(counted(config, repo_name, number, own)) and bool(work(config, repo_name, number, review))
 
@@ -244,11 +245,11 @@ def fixing(config, repo_name, number):
     """The record (bin/devstart.py's) of the session Auto-fix started while it has the PR's ticket and runs, else
     None (a session of yours has it, or nobody)."""
     import devstart                                       # here: it imports this module
-    if not any(kept.get("state") == "started" for kept in devstart.read(config).values()):
+    if not any(health.live(kept) is not False for kept in devstart.read(config).values()):
         return None                                       # none runs: no ticket to look up
     started = devstart.of_ticket(config, repo_name, number, selfreview.read(config, repo_name, number) or {})
     own = ticketsession.current(config, repo_name, number) or {}
-    return started if started.get("state") == "started" and mine(own, started) else None
+    return started if health.live(started) is not False and mine(own, started) else None
 
 
 def refusal(config, repo_name, number, session):
@@ -272,5 +273,5 @@ def given_back(own, started):
     """True when the session Auto-fix started (`started`: its record in bin/devstart.py) still runs and the ticket's
     record `own` names a session of yours given it on the card, or one that claimed it since (a claim over a session
     Auto-fix started is refused before that: refusal())."""
-    return started.get("state") == "started" and own.get("claimed") in GAVE \
+    return health.live(started) is not False and own.get("claimed") in GAVE \
         and bool(own.get("session")) and own.get("session") != started.get("session")

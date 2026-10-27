@@ -151,7 +151,7 @@ def window(config, chat_id):
     """Open terminal's session for the chat while its window runs: {"name", "session", "attach"}, else None
     (dashboard/termsession.py)."""
     record = chat.get(config["state_dir"], chat_id)
-    if not record or record.get("state") != "started" or not record.get("tmux") or not tmux.alive(record["tmux"]):
+    if not record or health.live(record) is False or not record.get("tmux") or not tmux.alive(record["tmux"]):
         return None
     return {"name": record["tmux"], "session": record["session"], "attach": tmux.attach_command(record["tmux"])}
 

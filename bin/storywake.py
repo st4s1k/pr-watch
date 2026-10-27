@@ -43,6 +43,7 @@ import selfreview  # noqa: E402
 import storystatus  # noqa: E402
 import ticketsession  # noqa: E402
 from core import files, messenger  # noqa: E402
+from health import api as health  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -56,7 +57,7 @@ STUCK = "{repo} #{pr} is stuck and nobody can act on it: {why}. Tell your user i
 VERDICTS = {"missed": "missed", "partly": "partly met"}      # a criterion's verdict -> its words
 GONE = {"merged": MERGED, "closed": CLOSED, None: MERGED_OR_CLOSED}   # closedpr.state()'s word -> the line
 YOURS = ", yours to do"                                # a rebase skip that is the author's (rebase/words.py)
-SESSION_ON_IT = ("starting", "started", "held")         # a fix session's start while a session is on the PR
+SESSION_ON_IT = ("starting", "held")                    # a fix session's start while a session is on the PR (a "started" one: health.live())
 
 
 def pr_key(repo_name, number):
@@ -84,7 +85,8 @@ def stuck(config, repo_name, pr, story_session):
             return f"stuck:rebase:{pr.get('head')}", said
     ci = pr.get("ci") or {}
     required = [check["name"] for check in ci.get("failing") or [] if check.get("required")]
-    if ci.get("state") == "red" and required and not current and kept.get("state") not in SESSION_ON_IT:
+    if ci.get("state") == "red" and required and not current and kept.get("state") not in SESSION_ON_IT \
+            and health.live(kept) is False:
         return f"stuck:check:{required[0]}:{pr.get('head')}", f"the required check {required[0]} fails and no session is on it"
     return None
 

@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session or chat that died no longer counts as running
+
+- **Fixed** A fix session or a chat whose Claude Code has died no longer blocks the next step. Before, a stored
+  "started" kept takeover, the push and the grants waiting on it. They now ask whether the process runs.
+- **Changed** A session whose state cannot be read yet, or that began less than 2 minutes ago, counts as unknown, not
+  as dead. `bin/health/running.py` gives the answer: running, not running or unknown.
+
+### A fix session or chat that died no longer counts as running
+
+- **Fixed** A fix session or a chat whose Claude Code has died no longer blocks the next step. Before, a stored
+  "started" kept takeover, the push and the grants waiting on it. They now ask whether the process runs.
+- **Changed** A session whose state cannot be read yet, or that began less than 2 minutes ago, counts as unknown, not
+  as dead. `bin/health/running.py` gives the answer: running, not running or unknown.
+
 ## v1.261.28 · 2026-10-27
 
 ### The New ticket draft preview shows the body as Jira will

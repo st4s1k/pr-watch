@@ -3894,10 +3894,15 @@ shipped is in `CHANGELOG.md`.
   show their folder.** Live: kill -0 answers, ps's start matches the file's, and ps's state has no E and does not
   start with Z, all read in one `ps -o pid=,lstart=,stat=` call. One row per session id, the one updated last. Where
   two live sessions share a name, every list and line that names them adds the folder's last part ("API-12 ·
-  api-2"); in the same folder, when each opened too ("opened 02:17"). Stored records keep the plain name.
+  api-2"); in the same folder, when each opened too ("opened 02:17"). Stored records keep the plain name. A kept
+  "started" (a fix session's start, a chat) is only what was true at the start: a reader asks `health.live(record)`
+  (`bin/health/running.py`): True, False, or None (unknown: ps failed, no session list, or the record is under 2 min
+  old). A reader that waits on a session holds on unknown; a screen's line for a session keeps its "started" on unknown (a flicker on one failed ps is worse), its own word for unknown is still to come. A ticket's start
+  (starts.json) stays with its state machine.
   Why: on 2026-10-10 cards named one session three times "on this ticket too", from closed IntelliJ tabs whose Claude
   stayed exiting, never reaped. The maintainer: "how do I know which session to choose? there are duplicates and old
-  session names, why?". The rule was agreed with the ticket board's session that day.
+  session names, why?". The rule was agreed with the ticket board's session that day. The readers: the order audit, entry 1 (a dead fix
+  session read as running, so takeover and the push waited on it); the maintainer, 2026-10-27: "split as you proposed".
 - **A running review's large step has a light sweeping across its words.** A pale blue band (`--blue` 70 % with
   white) crosses the words in the title colour every 2.6 s, without stopping; a redraw of the card goes on with the
   pass. Slow, paused or stuck: still, as the bar. Reduce motion, or a Safari without `color-mix` (macOS 13.0): still.

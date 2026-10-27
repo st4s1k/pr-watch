@@ -26,13 +26,14 @@ import ticketstart  # noqa: E402
 from core import files  # noqa: E402
 from guard import api as guard  # noqa: E402
 from tickets import api as tickets  # noqa: E402
+from health import api as health  # noqa: E402
 
 
 def held_now(config):
     """{session id: what it holds now} of each of PR Watch's sessions that runs: Auto-fix's, its words; the one on a
     ticket, its family's keys and the same words (it fixes its PR too)."""
     fixers = {kept["session"]: {"ctl_words": list(fixtools.CTL_WORDS)} for kept in devstart.read(config).values()
-              if kept.get("state") == "started" and kept.get("session")}
+              if health.live(kept) is not False and kept.get("session")}
     return {**fixers, **{record["session"]: {"jira_keys": family(config, story, record),
                                                          "ctl_words": list(fixtools.CTL_WORDS)}
                          for story, record in tickets.started(config["state_dir"]).items()

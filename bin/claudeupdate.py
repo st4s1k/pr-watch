@@ -64,7 +64,7 @@ def fix_turn(config, listed, version, hands, now):
     """The fix sessions due, restarted: the tickets' keys."""
     done = []
     for ticket, kept in devstart.read(config).items():
-        if kept.get("state") != "started" or not due(kept, listed, version):
+        if health.live(kept) is False or not due(kept, listed, version):
             continue
         ticketsession.restarting(config, kept["session"], now)   # before its window goes: not ended, not rogue
         restart_fix(config, kept, hands, version)

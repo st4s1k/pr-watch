@@ -550,6 +550,41 @@ class OneProcessCheck(unittest.TestCase):
         self.assertEqual(found, [], "ask core/alive.py (alive_pid, alive_pids, alive) whether a process runs")
 
 
+class OneLivenessWord(unittest.TestCase):
+    """A kept "started" is only what was true at the start: a reader of a fix session's start (devstarts.json) or of a
+    chat asks health.live() (core/alive.py underneath), never `state == "started"`. What may still compare the word
+    is named here, each with why; a line marked `# word:` and its reason is allowed too."""
+    STARTED = re.compile(r"(?:state\"\)|\[\"state\"\]|\bstate)\s*[!=]=\s*\"started\"")
+    KEPT_WORD = {
+        "bin/tickets/": "a ticket's start (starts.json): its state machine's word, moved by state machine step 4",
+        "bin/storywake.py": "a ticket's start (starts.json)",
+        "bin/ticketstart.py": "a ticket's start (starts.json)",
+        "bin/fixsession.py": "a ticket's start (starts.json)",
+        "bin/ticketchat/spec.py": "a ticket's start (starts.json)",
+        "bin/chat/session.py": "the chat's own life: it writes the record, ends it and sends its unsent messages",
+        "bin/chat/addresses.py": "Stop on a chat that has a session: it ends the record and its window",
+        "bin/devend.py": "the ender: it finds the started records whose window is gone",
+        "bin/health/running.py": "the one place that reads the word and asks the process",
+    }
+
+    def breaks(self, path, text):
+        if path.startswith("bin/core/") or any(path.startswith(kept) for kept in self.KEPT_WORD):
+            return []
+        return [f"{path}:{number}" for number, line in enumerate(text.split("\n"), 1)
+                if self.STARTED.search(line) and "# word:" not in line]
+
+    def test_a_planted_state_check_is_named_with_its_file_and_line(self):
+        self.assertEqual(self.breaks("bin/x.py", 'a = 1\nif kept.get("state") == "started":\n    pass'), ["bin/x.py:2"])
+        self.assertEqual(self.breaks("bin/x.py", 'if state != "started":'), ["bin/x.py:1"])
+        self.assertEqual(self.breaks("bin/x.py", 'if health.live(kept) is not False:'), [])
+        self.assertEqual(self.breaks("bin/tickets/x.py", 'if state == "started":'), [])
+        self.assertEqual(self.breaks("bin/x.py", 'if state == "started":   # word: the ender'), [], "a marked line")
+
+    def test_no_reader_decides_running_by_the_kept_word(self):
+        found = [one for path in app_code() if "/tests/" not in path for one in self.breaks(path, read(path))]
+        self.assertEqual(found, [], "ask health.live(record): True, False or None (unknown), bin/health/running.py")
+
+
 class NoCacheInTheApp(unittest.TestCase):
     """macOS refuses an app that changes itself: every script turns Python's cache off before it imports one of ours
     (test_app.Unbuilt runs them all; this names the file and line in a second)."""

@@ -8,6 +8,7 @@ from typing import Any, Dict, Mapping
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import api as chat  # noqa: E402
+from health import api as health  # noqa: E402
 from ticketchat import spec, summary  # noqa: E402
 
 PATH = "/api/ticketchat"
@@ -24,7 +25,7 @@ def table(host: Any) -> Dict[tuple, Any]:
             if one["spec"] == spec.NAME and one["state"] != "ended" and key in wanted:
                 messages = chat.read(state_dir, one["id"])
                 line, waits = summary.line_of(messages)
-                found[key] = {"id": one["id"], "on": one["state"] == "started", "line": line, "waits": waits,
+                found[key] = {"id": one["id"], "on": health.live(one) is not False, "line": line, "waits": waits,
                               "unread": summary.unread(messages, int(one.get("seen") or 0))}
         return 200, {"ok": True, "chats": found}
     return {("GET", PATH): chats}

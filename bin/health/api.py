@@ -7,7 +7,7 @@ typed where it is defined; tests/typecheck.py checks the types."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from health import login, probe, sessionlist, stepfail  # noqa: E402
+from health import login, probe, running, sessionlist, stepfail  # noqa: E402
 
 # the health check: what does not answer, ["GitHub"], ["Claude"], both or [] (green)
 failing = probe.failing
@@ -18,6 +18,8 @@ failure_line, recovery_lines, reached_hosts = stepfail.failure_line, stepfail.re
 ready, setup_line = login.ready, login.setup_line
 # Claude Code's own session list: the sessions that run now, one session's files, newest process, log and folder
 sessions, files_of, newest, of_pid = sessionlist.sessions, sessionlist.files_of, sessionlist.newest, sessionlist.of_pid
+# does the session a kept "started" record names run: True, False, or None (unknown); a record that is not started is False
+live = running.of
 once = sessionlist.once                                # sessions(), read at the first call only: once a turn or page
 messaging, named, transcript, claude_dir = (sessionlist.messaging, sessionlist.named, sessionlist.transcript,
                                             sessionlist.claude_dir)

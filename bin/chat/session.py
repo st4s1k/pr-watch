@@ -10,6 +10,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import spec as specs, thread  # noqa: E402
 from core import clock, usagewait  # noqa: E402
+from health import api as health  # noqa: E402
 
 IDLE_WHY = "idle for 30 minutes"
 IDLE = timedelta(minutes=30)                           # no message either side: the session ends, the thread stays
@@ -185,7 +186,7 @@ def running(config, chat, acts, now):
     if borrow_of(chat):
         found = refresh(config, chat, now)
         return found.get("state") == "started" and acts.reachable(config, found)
-    return chat.get("state") == "started" and bool(chat.get("session")) and not acts.ended(config, chat)
+    return health.live(chat) is not False and bool(chat.get("session")) and not acts.ended(config, chat)
 
 
 def keep(state_dir, chat_id, n, texts, files, clean=specs.keep_all):
@@ -372,7 +373,7 @@ def unanswered(state_dir, chat, now):
     messages = [one for one in thread.read(state_dir, chat["id"]) if one["kind"] != "status"]
     last = messages[-1] if messages else None
     return bool(last and last["who"] == "you" and last["fields"].get("sent") and not last["fields"].get("answered")
-                and chat.get("state") == "started"
+                and health.live(chat) is not False
                 and now - clock.parse_stamp(last["at"]) > NO_ANSWER)
 
 

@@ -30,6 +30,7 @@ import ticketsession  # noqa: E402
 from core import checkround, files  # noqa: E402
 from thread import api as thread  # noqa: E402
 from tickets import api as tickets  # noqa: E402
+from health import api as health  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 WORK = "Work on {repo} #{pr} only in {where}, a worktree of its branch {branch} made for you."
@@ -41,7 +42,7 @@ def own(config, target):
     """The start of the session Auto-fix started that `target` (a row of Claude Code's session list) is, while it
     runs: its id, or a new id in its window (a /clear); else None."""
     session, window = target.get("session"), target.get("tmux")
-    return next((kept for kept in devstart.read(config).values() if kept.get("state") == "started"
+    return next((kept for kept in devstart.read(config).values() if health.live(kept) is not False
                  and (session and kept.get("session") == session or window and kept.get("tmux") == window)), None)
 
 

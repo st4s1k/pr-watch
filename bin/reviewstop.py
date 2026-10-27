@@ -150,10 +150,12 @@ def dev_records(config):
     import devstart
     from chat import thread
     from tickets import api as tickets
+    from health import api as health
+    records = [*(one for one in [*devstart.read(config).values(), *thread.chats(config["state_dir"])]
+                 if health.live(one) is not False),
+               *tickets.started(config["state_dir"]).values()]           # a ticket's start: its state machine's word
     return [{"tmux": record.get("tmux"), "session": record.get("session")}
-            for record in [*devstart.read(config).values(), *tickets.started(config["state_dir"]).values(),
-                           *thread.chats(config["state_dir"])]
-            if isinstance(record, dict) and record.get("state") == "started" and record.get("tmux")]
+            for record in records if isinstance(record, dict) and record.get("tmux")]
 
 
 def how_ended(name):

@@ -21,6 +21,7 @@ from core import files  # noqa: E402
 from guard import api as guard  # noqa: E402
 from handed import api as handed  # noqa: E402
 from thread import api as thread  # noqa: E402
+from health import api as health  # noqa: E402
 
 SHA = r"[0-9a-f]{7,40}"
 REBASE, PICK = re.compile(rf"git rebase --onto ({SHA}) ({SHA})\b"), re.compile(rf"git cherry-pick ({SHA})\b")
@@ -40,7 +41,7 @@ def wanted(what):
 def grant_files(config, key):
     """Every session's file in devgrants/ and the one of each started session of the PR `key`."""
     mine = [devhands.grants_path(config, kept["session"]) for kept in devstart.read(config).values()
-            if kept.get("state") == "started" and kept.get("pr") == key and kept.get("session")]
+            if health.live(kept) is not False and kept.get("pr") == key and kept.get("session")]
     return list(dict.fromkeys([*glob.glob(os.path.join(config["state_dir"], devhands.GRANTS, "*.json")), *mine]))
 
 

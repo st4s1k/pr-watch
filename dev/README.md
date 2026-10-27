@@ -50,8 +50,7 @@ Layout:
   `prompt.md` (the build sessions' prompt; a changed skill gets update-skill's check script by its path, and
   update-skill itself is the maintainer's); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
   node, `ts/toolsloop.ts`), `prompt-tools.md` (its
-  build sessions' prompt), `prompt-plan.md` (the plan sessions' prompt, every lane) and `run-queue.sh tools-work` (`ts/toolswork.ts`: work.md's first item, a Queue line it cannot read, an item under Done
-  or parked);
+  build sessions' prompt), `prompt-plan.md` (the plan sessions' prompt, every lane);
   `run-queue.sh tools-flight <stage>` (`ts/toolsflight.ts`: whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `run-queue.sh groom` (`ts/tools/groom.mjs`, `ts/groomsort.ts`; the one order of every list:
   `devboard/hooks/reader/order.ts`; the grooming: below); `run-queue.sh docsweep` (`ts/tools/docsweep.mjs`, `ts/docsitem.ts`: the daily docs
@@ -167,8 +166,9 @@ Layout:
   while a fix session works on a failed check the status line says "Check failed 23:05 (tests) · a fix session fixes it · 1 h 12 m", counted from the failure),
   with nothing in flight why the tools runner builds nothing ("Tools runner paused by the usage gate · room about 06:59"),
   and "Last done <title> · 15:30"; then
-  work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done:
-  main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`).
+  the queue folder's items, that item first, with the same dropdown, 4 at first; never a branch; then their Done:
+  the `queue` branch's "done: <title> (<sha>)" commits (and main's older "work.md: <title> done (<sha>)" ones),
+  `hooks/reader/toolsdone.ts`).
   Every lane ends with its Done, under its Queue (Features, Bugs and Tests: the commits the lane's own "pushed <sha>
   to main" lines name, each live at the next release commit on main, `hooks/reader/lanedone.ts`): the items gone live
   since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30  <title>  Sonar: <clean / N fixed / skipped>  <commit>" (the build commit's "Sonar:" word, `hooks/reader/sonarword.ts`; none for a commit without it),
@@ -641,7 +641,7 @@ after the pause check, and a pass that only drops items is no build try.
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 different from pause". The dev board's Stop asks "Stop now" · "After the current items" · "Cancel" and runs
 `run-queue.sh stop-all now|after` (`runner/ts/stop.ts`): `state/STOPPED`, then the end in tmux `pr-watch-stop`. Stop now:
-no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge and its Done line
+no Claude session and no push starts; a push or release under way (the ship lock) or a tools merge
 finishes; then every loop ends (the three runners, the tests job and its suite, the errors loop, the health loop, the
 watchdog) and every runner session with it, not kept for a resume, and the lock on origin is let go (another Mac
 may build). After the current items: each loop finishes its
@@ -662,9 +662,7 @@ pr-watch-tools has to become part of the repo"), and their queue is the folder `
 file per item (the maintainer, 2026-10-21: "queue as a folder, ok"), the worktree of the branch `queue` (no shared
 history with main, ignored by main; `run-queue.sh queuedir ensure` makes it, `setup.sh` and `run-queue.sh start` call it):
 adding an item commits and pushes on `queue` only, so main never moves; an item lands on main and is pushed, from any
-Mac. At its first start after the switch the queue moves out of work.md once (`run-queue.sh queue-migrate tools`: work.md's
-Queue and the tools' inbox become files, counts in queue.log; then `tools-work unqueue` takes the Queue out of work.md,
-pushed to main alone). Each pass: the clone takes main when nothing is in the way (below); the same waits as the others
+Mac. The runner writes nothing to work.md. Each pass: the clone takes main when nothing is in the way (below); the same waits as the others
 (STOP-tools, Pause, the health check, the usage gate); the files added since the last look (hand-written ones are
 committed first) start the groom; then the first file by the queue rule (`runner/ts/queuedir.ts`, the board's
 `reader/order.ts`: pinned first, the 3-day jump, then S S S M M L from the lane's turn), or a file it cannot read said in
@@ -675,14 +673,13 @@ runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased o
 clash is the board's "version" line takes main's version and bumps it as the item bumped its own, minor or patch,
 `runner/ts/versionclash.ts`; after a passed check, a main that gained only work.md, specs/, notes/, mockups/, memory/,
 runner/charter.md or pr-watch's own files outside `dev/` gets no new check), one fix session when it fails; then under
-the land lock the item under work.md's Done with its commit and the commit's paragraph (`run-queue.sh tools-work`), both
-pushed to main under the ship lock every runner pushes with (a main that moved meanwhile: the Done line taken back,
-rebased, checked again unless only words; GitHub not reachable: the push waits, as the others'), then its file moves to
+the land lock the item's commit pushed to main under the ship lock every runner pushes with (a main that moved
+meanwhile: rebased, checked again unless only words; GitHub not reachable: the push waits, as the others'), then its file moves to
 `dev/queue/done/tools/` with "Done: <sha>" (one `queue` commit, "done: <title> (<sha>)"); an item built in parts keeps its
 file with the new words the build wrote to `state/items/tools-<slug>.item` ("part: <title>"). Parked: its file moves to
-`dev/queue/parked/tools/` with "Parked: <time> · <why>; its branch: <branch>" ("parked: <title>"), main and work.md
-untouched; `run-queue.sh unpark tools <title>` (the board's Unpark) puts it back ("unparked: <title>"). An old item with
-no file still goes under work.md's Waiting (pushed). A queue save that fails is said in
+`dev/queue/parked/tools/` with "Parked: <time> · <why>; its branch: <branch>" ("parked: <title>"), main
+untouched; `run-queue.sh unpark tools <title>` (the board's Unpark) puts it back ("unparked: <title>"). An item with
+no file is only said in queue.log. A queue save that fails is said in
 queue.log, never a stop; the item is picked again. The build session reads its item's text from the file
 (`<tools>/queue/tools/<name>.item`, named in its RUNNER NOTE) and never edits `dev/queue/`. The worktree and branch
 gone. A change only under `dev/` makes no release: the tools runner never cuts one, and the feature and bug runners
@@ -693,8 +690,8 @@ pass tries again. Edits under `dev/memory/` and `dev/notes/` it commits itself f
 notes, from the clone", only those folders, pushed under the ship lock, not while a runner cuts a release); a file main
 changed meanwhile is left as it was and is the wait's reason. Any wait is written to `state/live-wait.json` (why, how
 many commits behind, since when), shown amber on the board's NOW card ("Clone waits: <why> · N behind · since
-14:23") and told once to the pr-watch-dev session; the file goes once the clone has main. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for
-the maintainer", pushed too, its branch kept. Runner files the clone took (run-queue.sh, runner/, board/, usage/,
+14:23") and told once to the pr-watch-dev session; the file goes once the clone has main. Still failing, a clash with main or a session that asks: its file moves to `dev/queue/parked/tools/`, its
+branch kept. Runner files the clone took (run-queue.sh, runner/, board/, usage/,
 hooks/, and the board's reader and statefiles.ts, which the runner's TypeScript reads with), also ones that came from
 another Mac: `run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files, one
 you stopped stays stopped; restart-wait runs in its own tmux session, so the tools runner never waits on itself); the

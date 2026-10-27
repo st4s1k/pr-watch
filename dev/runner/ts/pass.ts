@@ -113,7 +113,7 @@ export function idleWait(w: PassWorld, words: string, code: string): boolean {
 }
 
 // The builds of one item in a row: stuck once it was built twice and comes a third time; a build cut off is not a try.
-// Counted by what the item leaves changed when it moves (inbox.ts's itemState, tools-work text), not its title: an
+// Counted by what the item leaves changed when it moves (inbox.ts's itemState), not its title: an
 // item built in parts keeps its title, so each part counts from 1 again (2026-10-08: the one-look item, parts 1 and 2
 // shipped, stopped the runner as "no progress"); one that does not change still stops before its third build
 export function tries() {

@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { POLL } from '../macwait.ts'
 import { planNote } from '../plan.ts'
-import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, itemNote, migrateTools, planPrompt, slugOf, toolsLoop,
+import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, itemNote, planPrompt, slugOf, sortArchive, toolsLoop,
   unreadSaid } from '../toolsloop.ts'
 import { WAITS } from './mackit.mjs'
 import { toolsKit, WT } from './toolskit.mjs'
@@ -33,7 +33,7 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   w.items = [ITEM]
   w.sessions = [{ result: 'READY abc First item.' }]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 5), ['take main', 'unarchive', 'migrate', 'fresh tree tools/first-item', 'session build'])
+  assert.deepEqual(w.steps.slice(0, 4), ['take main', 'unarchive', 'fresh tree tools/first-item', 'session build'])
   assert.deepEqual(w.flights.slice(0, 2), ['done --if live --note the runners restarted on it',   // each pass
     `build --item ${ITEM} --branch tools/first-item --by runner`])
   assert.ok(w.said.includes(`start: ${ITEM}`))
@@ -62,9 +62,10 @@ test('a session that asks parks its item with its words; one with no answer park
   for (const [result, why] of [['PARKED the look is not settled', 'the build session says: the look is not settled'],
     ['', 'the build session did not finish (no result line)']]) {
     const w = toolsKit()
+    w.itemFile = '/t/queue/tools/first-item.item'
     w.sessions = [{ result }]
     assert.equal(await buildItem(w, ITEM, SMALL), 'built')
-    assert.ok(w.steps.includes(`tools-work park · ${ITEM} · ${why} · tools/first-item`), why)
+    assert.ok(w.steps.includes(`queue parked ${ITEM} · ${why}; its branch: tools/first-item`), why)
     assert.ok(!w.steps.includes('check'))
   }
 })
@@ -182,42 +183,24 @@ test('an item built in parts: its title the same, its text changed at each build
   assert.ok(!w.said.some((l) => l.startsWith('no progress')))
 })
 
-test("the queue moves out of work.md once at the start: Queue taken out in a tree at main, pushed alone; nothing when it moved", () => {
-  const w = toolsKit()
-  w.moves = 3
-  migrateTools(w)
-  assert.deepEqual(w.steps, ['unarchive', 'migrate', 'work tree', 'tools-work unqueue', 'commit work.md: the Queue moved to dev/queue/tools/',
-    'hold ship', 'push', 'let go ship', 'drop tree'])
-  assert.deepEqual(w.said, ["the tools' queue moved from work.md to dev/queue/tools/"])
-  const done = toolsKit()
-  migrateTools(done)                                // already moved: queue-migrate says so, nothing else happens
-  assert.deepEqual([done.steps, done.said], [['unarchive', 'migrate'], []])
-  const lost = toolsKit()
-  lost.moves = 3
-  lost.mains = [false, true]                        // main moved under the push: made again on the new main
-  migrateTools(lost)
-  assert.equal(lost.steps.filter((s) => s === 'work tree').length, 2)
-  assert.equal(lost.steps.filter((s) => s === 'push').length, 1)
-})
-
 test("the archive is sorted at the start: the first line of what the sort printed goes to queue.log; 'already sorted' says nothing", () => {
   const w = toolsKit()
   w.sorted = 'tools: 28 cut, 7 replaced or merged\nparked: One thing.'
-  migrateTools(w)
+  sortArchive(w)
   assert.deepEqual(w.said, ['tools: 28 cut, 7 replaced or merged'])
   const done = toolsKit()
-  migrateTools(done)
+  sortArchive(done)
   assert.deepEqual(done.said, [])
 })
 
-test('the loop migrates once at its start, before the first item, and not again at the next pass', async () => {
+test('the loop sorts the archive once at its start, before the first item, and not again at the next pass; never migrate or tools-work', async () => {
   const w = toolsKit()
-  w.moves = 2
   w.items = [ITEM, ITEM]
   w.sessions = [{ result: 'PARKED x' }, { result: 'READY abc First item.' }]
   await toolsLoop(w)
-  assert.equal(w.steps.filter((s) => s === 'migrate').length, 1)
-  assert.ok(w.steps.indexOf('migrate') < w.steps.indexOf('fresh tree tools/first-item'))
+  assert.equal(w.steps.filter((s) => s === 'unarchive').length, 1)
+  assert.ok(w.steps.indexOf('unarchive') < w.steps.indexOf('fresh tree tools/first-item'))
+  assert.ok(!w.steps.some((s) => s === 'migrate' || s.startsWith('tools-work') || s === 'work tree'))
 })
 
 test('paused before its item: a STOP-tools meanwhile ends the loop, no session started', async () => {

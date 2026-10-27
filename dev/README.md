@@ -76,8 +76,9 @@ Layout:
   "cut: " (the maintainer, 2026-10-24: "I wanna see what we cut"; the board lists them in the lane's Parked, back with
   Unpark); a merged or replaced one leaves outright, one `queue.log` line, and git on `queue` keeps its text):
   the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow.
-  The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by `runner/ts/item.ts` (pure) and
-  `item.mjs` (reads and writes); the runners do not read it yet.
+  The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
+  `devboard/hooks/reader/item.ts` (pure; the board imports it too) and `runner/ts/item.mjs` (reads and writes). The queue's
+  readers, the runner's and the board's, take an item as `<id>.json` + `items/<id>.md` as well as `.item`; writers still write `.item`.
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side: `run-queue.sh
   side-by-side`, `side-by-side.mjs` and `sidebyside.ts`), `chrome.py`, the headless Chrome of mock (side-by-side's:
   `chrome.mjs`), `neutral.ts` (its files: `neutral.mjs`) and `neutral-words.txt`, the neutral names side-by-side

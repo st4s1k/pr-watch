@@ -45,3 +45,11 @@ test('WORK.md and work.md are never read for the Parked part', async () => {
   expect(await lanePark(io, f, [])).toEqual({ queue: [], bugs: [], testfix: [], tools: [] })
   expect(io.seen.filter((p) => /work\.md$/i.test(p))).toEqual([])
 })
+
+test('a parked pair is listed like a parked file', async () => {
+  const json = { id: 'x', title: 'A pair.', size: 'S', kind: 'bug', lane: 'tools', content: ['items/x.md'],
+    parked: { at: '2026-10-24 09:12', why: 'check failed twice' } }
+  const { io, f } = world({ [TOOLS + '/queue/parked/tools/x.json']: JSON.stringify(json), [TOOLS + '/queue/items/x.md']: 'Words.\n' })
+  expect((await lanePark(io, f, [])).tools).toEqual([
+    { title: 'A pair', day: '10-24 09:12', why: 'check failed twice', file: TOOLS + '/queue/parked/tools/x.json' }])
+})

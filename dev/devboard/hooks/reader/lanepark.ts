@@ -1,10 +1,12 @@
 // What each lane's Parked part lists (the maintainer, 2026-10-24: "parked (with un park on hover, and park on hover from
 // queue somehow)"). Every lane's parks and cuts are files in dev/queue/parked/<lane>/ ("Parked: <time> · <why>" last,
-// "cut: <why>" for a cut item, runner/ts/queuedir.mjs). Newest first. Pure but for the reads.
+// "cut: <why>" for a cut item, runner/ts/queuedir.mjs), or a pair's JSON with its parked or cut field. Newest first.
+// Pure but for the reads.
 import { mdhm, iso } from './clock.ts'
 import type { Io } from './io.ts'
 import type { Files } from './paths.ts'
 import type { AppLane } from './lanedone.ts'
+import { folderFiles } from './queuefolder.ts'
 import { plain } from './text.ts'
 
 export type ParkLane = AppLane | 'tools'
@@ -31,10 +33,9 @@ export async function lanePark(io: Io, f: Files, queued: string[]): Promise<Park
   const back = new Set(queued.map((t) => plain(t)))
   const rows: Record<ParkLane, ParkedRow[]> = { queue: [], bugs: [], testfix: [], tools: [] }
   for (const lane of Object.keys(FOLDERS) as ParkLane[]) {
-    const folder = f.queue + '/parked/' + FOLDERS[lane]
-    const files = (await io.list(folder)).map((e) => e.name).filter((n) => n.endsWith('.item') && !n.startsWith('.'))
-    for (const name of files) {
-      const row = folderRow(folder + '/' + name, (await io.read(folder + '/' + name)) ?? '')
+    const sub = 'parked/' + FOLDERS[lane]
+    for (const { file, text } of await folderFiles(io, f, sub)) {
+      const row = folderRow(f.queue + '/' + sub + '/' + file, text)
       if (row && !(lane !== 'tools' && back.has(row.title))) rows[lane].push(row)
     }
     rows[lane] = newest(rows[lane])

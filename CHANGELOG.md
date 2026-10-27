@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.22 · 2026-10-27
 
 ### Fixed a recheck's "Fixed in" reply counted as a comment in its verdict
 - **Fixed** A recheck whose only comment was fixed now ends with "Reviewed: nothing to add". Before, its own "Fixed in"

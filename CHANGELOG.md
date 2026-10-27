@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The New ticket draft preview shows the body as Jira will
+
+- **Added** The draft card and the chat bubbles show headings, tables and code blocks as Jira will. No raw `##`, `|` or backtick marks stay.
+- **Fixed** A word between single stars, like `*finance*`, showed its stars. Jira shows it bold, so the preview now does too.
+
 ## v1.261.27 · 2026-10-27
 
 ### PR Watch's own chat windows are never called rogue

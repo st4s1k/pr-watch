@@ -20,7 +20,7 @@ sys.path.insert(0, TESTS)
 from core import home, tmux, tools  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
-from health import sessionlist  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 import launches  # noqa: E402
 import ticketmine  # noqa: E402
 import ticketstart  # noqa: E402
@@ -97,8 +97,7 @@ class Open(unittest.TestCase):
         self.assertNotIn(PROMPT, self.calls[0], "its prompt through a file: tmux refuses a long command (firstprompt)")
         for flag in ("--settings", "--permission-mode", "--model", "--allowedTools"):
             self.assertNotIn(flag, self.calls[0], "your settings and your permissions, as a session you open")
-        self.assertFalse(window.startswith(sessionlist.TMUX_PREFIX), "no review's window: counted as yours")
-        self.assertFalse(window.startswith(devhands.PREFIX), "none Auto-fix started (ui/owner/ reads that name)")
+        self.assertFalse(sessions.ours(window), "no job's window: counted as yours (ui/owner/ reads that name)")
 
     def test_a_long_first_prompt_reaches_it_whole_and_tmux_gets_only_its_file(self):
         """Its first prompt may carry your instructions, of any length; tmux refuses a command over about 16 KB."""

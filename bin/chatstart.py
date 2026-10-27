@@ -28,10 +28,11 @@ import fixtools  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 import sendreport  # noqa: E402
 
 ENDER = "chat"                                         # sessions.log: this module writes its end
-WINDOW = "pr-watch+chat-"                              # its window: not a review's, not a ticket's
+WINDOW = sessions.CHAT                               # its window: the name table's chat
 TOOLS = ("Read",)                                      # this Claude Code has no Grep or Glob: PR Watch's words search
 SKILLS = ("writing-std",)                              # beside its spec's own
 

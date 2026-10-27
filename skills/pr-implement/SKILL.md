@@ -76,7 +76,7 @@ it: the desktop app's folder has a space).
 
 ## Who you work with
 
-You are the story's session. Below you are its fix sessions, one per PR ("<KEY> · Fixing #<PR>") while Build by itself
+You are the story's session. Below you are its fix sessions, one per PR ("fix-<KEY>-<repo>-<PR>") while Build by itself
 is on, and the private reviews of those PRs. PR Watch's first prompt to a fix session says it answers to you.
 
 - **A PR's rebase, test run and push are its fix session's.** Hand each one with `$CTL change <repo> <PR> "<what>"`
@@ -267,7 +267,7 @@ session too.
    take it. Then, with Finish in Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
    ("The status comment", below).
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
-   Build by itself is on, each PR gets a fix session of its own, "<KEY> · Fixing #<PR>": its findings, comments and
+   Build by itself is on, each PR gets a fix session of its own, "fix-<KEY>-<repo>-<PR>": its findings, comments and
    failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A
    change one of those PRs needs that reaches you (an answer someone gave you) goes to its fix session through PR
    Watch, never as your own message: `$CTL change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card until that session

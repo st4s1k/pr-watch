@@ -26,6 +26,7 @@ from devsession.api import nowlines  # noqa: E402
 from core import clock  # noqa: E402
 from health import api as health  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from sessions import api as names  # noqa: E402
 from devsession.api import sessiondoing  # noqa: E402
 import shortpass  # noqa: E402
 
@@ -134,8 +135,17 @@ def call(transcript: Optional[str], started_ms: int) -> Optional[Dict[str, Any]]
     return open_one if at and at.timestamp() * 1000 >= started_ms else None
 
 
+ROLES = {"plan": "Planning", "build": "Implementing", "fix": "Fixing"}   # a name of the name table (bin/sessions/): its job
+TAIL_PR = re.compile(r"-(\d+)(?:-\d+)?$")                  # "...-107" or "...-107-2": the PR, then a round
+
+
 def role(name: Optional[str]) -> str:
-    """"Fixing #107" for "ABC-1 · Fixing #107": the part after the ticket; the name when it has no ticket."""
+    """"Fixing #107" for "fix-ABC-1-api-107" or "ABC-1 · Fixing #107": the job and PR of a name of the table, else the
+    part after the ticket; the name when it has no ticket."""
+    job = (names.read(name) or {}).get("job")
+    if job in ROLES:
+        pr = TAIL_PR.search(name) if job == "fix" else None
+        return ROLES[job] + (f" #{pr.group(1)}" if pr else "")
     return (name or "").partition(SEP)[2] or name or "Session"
 
 

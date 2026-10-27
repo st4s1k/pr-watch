@@ -22,7 +22,7 @@ class Contract(unittest.TestCase):
                                 if callable(value) and not name.startswith("_") and not isinstance(value, type(api))),
                          GIVES, "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
-        self.assertEqual((api.TMUX_PREFIX, type(api.PROBE_SECONDS)), ("pr-watch-", float))
+        self.assertEqual(type(api.PROBE_SECONDS), float)
 
     @unittest.skipUnless(typecheck.pyright(), "pyright is not on this Mac: it is never shipped")
     def test_pyright_finds_no_fault_in_its_modules(self):

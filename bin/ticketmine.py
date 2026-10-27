@@ -3,7 +3,7 @@
 and the record, and calls open_session() through ACTS' mine): your own Claude session on a ticket, with the skill you
 picked in Settings › Tickets. It runs in your folder of the repo (prwatch.repo_folders(): the repo's folder, else
 ~/Workspace/<repo>), in a window on PR Watch's tmux server, pr-watch+mine-<KEY>: no review's, so bin/health/ counts it
-as yours, and none PR Watch started (ui/owner/ reads pr-watch+dev- so). Unlike PR Watch's own sessions it has no
+as yours, and none PR Watch started (bin/sessions/: ours() is false for it). Unlike PR Watch's own sessions it has no
 guard, no permission mode and no model of PR Watch's: your settings and your permission rules, as a session you open
 yourself. One that ends within STARTUP of its start (a flag Claude Code refuses) is no start: it says how it ended.
 You drive it. Its name carries the key ("<KEY> · <skill>"), so My tickets and the PR's card find it as your session
@@ -21,9 +21,10 @@ from core import dockerenv, home, sessionenv, tmux, tools  # noqa: E402
 import devhands  # noqa: E402
 import firstprompt  # noqa: E402
 import prwatch  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
-PREFIX = "pr-watch+mine-"                              # its window: no review's (pr-watch-), no Auto-fix's (+dev-)
+PREFIX = sessions.MINE                               # its window: never PR Watch's own (the name table)
 STARTUP = 1.5                                          # s: one that ends this soon did not start
 NO_FOLDER = ("no folder of yours for {repo}: none at {guess}, and none set with the repo's ⋯ in Settings › Repos & "
              "rules")

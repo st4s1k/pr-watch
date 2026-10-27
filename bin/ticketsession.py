@@ -8,14 +8,14 @@ key, its story's label (bin/tickets/ticketlabels.py) or the PR's own key; the mo
 (bin/devsession/devsession.py). One named for another story is none of them. The first one seen, one in a clone of the PR's repo
 before the others, then one named for the ticket, becomes the ticket's session in that repo and keeps it, also on
 another branch, until you pick another (Change session on a card); another on the ticket gets nothing. The first choice
-after an update keeps the session the PR told before.
-While Jira is asked for a subtask's story nobody is chosen; a choice kept under the subtask's own key (its story was
-not known then) moves to the story. A session that gets a new id in the same process (/clear) stays the ticket's.
-When it ends, PR Watch says so once (actions.log) and every card of the ticket asks which one is told next; nothing is
-told meanwhile. One that comes back is the ticket's again.
+after an update keeps the session the PR told before. While Jira is asked for a subtask's story nobody is chosen; a
+choice kept under the subtask's own key (its story was not known then) moves to the story. A session that gets a new
+id in the same process (/clear) stays the ticket's. When it ends, PR Watch says so once (actions.log) and every card
+of the ticket asks which one is told next; nothing is told meanwhile. One that comes back is the ticket's again.
 While the story builds by itself (bin/fixsession.py), each PR of it is a ticket of its own ("<repo>#<PR>", "fix"):
 none of your sessions is picked for it, not even the story's implementing one, and a prompt on its branch hears
-nothing; only the fix session Auto-fix starts for it, or one you give it on the card, is its session.
+nothing; only the fix session Auto-fix starts for it, or one you give it on the card, is its session. The name table
+(bin/sessions/, bin/fixname.py) decides which window is the PR's: one named for another PR is dropped.
 
 A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card (the
 session's name's menu, "Give #N to it"): either ties the ticket in that repo to it, and PR Watch's own pick ("the first
@@ -42,6 +42,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from devsession.api import devsession  # noqa: E402
 import devtell  # noqa: E402
+import fixname  # noqa: E402
 import fixsession  # noqa: E402
 from devsession.api import ticketnames  # noqa: E402
 from health import api as health  # noqa: E402
@@ -263,6 +264,8 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
         kept = read(config)[ticket["key"]]
     if kept:                                              # a pick named for another story goes: chosen again
         kept = unless_another(config, ticket, kept, (running.get(kept.get("session")) or kept).get("name"))
+    if ticket.get("fix"):                                 # a PR's own: the session the name table names for it
+        kept = fixname.pick(config, ticket, number, kept, running, now)
     picks = proposed(config, repo_name, number, there)
     if kept:                                              # a pick in another repo goes once one in this one may be
         kept = unless_elsewhere(config, ticket, kept, running, picks, look)

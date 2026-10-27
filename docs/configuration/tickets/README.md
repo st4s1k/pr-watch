@@ -7,7 +7,7 @@ Its switches (**Plan**, **Build**, Ask for reviewers, Finish in Jira) are in
 ([The dashboard → My tickets](../../using/README.md)).
 
 While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
-like `ABC-121 · Fixing #199`. The PR's findings, teammates' comments and failing checks go there, never to the story's
+by its job, ticket, repo and PR, like `fix-ABC-121-api-199` (a second one for the same PR adds `-2`). The PR's findings, teammates' comments and failing checks go there, never to the story's
 implementing session, which only builds and hears one line on each push. The PR's merge ends its fix session.
 
 The status line at the bottom of a story's session window shows its PRs' state, one line each, such as

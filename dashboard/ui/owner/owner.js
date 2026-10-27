@@ -47,7 +47,7 @@ const ownerUi = (() => {
   };
   const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
     esc(ids.join(","))}" title="${esc(title)}">${esc(text)}</button>`;
-  const started = t => t.state === "started" || String(t.tmux || "").startsWith("pr-watch+dev-");   // a window PR Watch started
+  const started = t => t.state === "started" || t.ours;   // a window PR Watch started (bin/sessions/ says so: ours)
   const ACTS = {                                        // the moves under the first item of a kind
     approval: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open terminal", "Its window here: answer what it asks") : "",
     stuck: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : "",

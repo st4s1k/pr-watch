@@ -11,6 +11,7 @@ import devtell  # noqa: E402
 import prwatch  # noqa: E402
 from core import files  # noqa: E402
 from health import api as health  # noqa: E402
+from sessions import api as names  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 PRESSES = {"stop": "Stopped telling {name}: nothing more about this PR goes to it",
@@ -84,7 +85,7 @@ def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket
                  since=target["since"], asked=devsession.asked(target["session"]), also=rows(sessions[1:]),
                  told={key: told.get(key) for key in ("at", "what", "status", "notice", "name")}
                  if told.get("session") == target["session"] else None, claimed=claimed,
-                 tmux=target.get("tmux") or "", refused=devtell.refused(tell, target["session"]), others=list(others))
+                 tmux=target.get("tmux") or "", ours=names.ours(target.get("tmux")), refused=devtell.refused(tell, target["session"]), others=list(others))
     if shown["refused"]:
         shown["state"] = "not mine"
     elif devtell.stopped_for(tell, target["session"]):

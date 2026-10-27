@@ -2328,9 +2328,9 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, UnicodeEncodeError) as failure:
                 self.send(410, {"ok": False, "message": f"The session no longer takes input: {failure}"})
                 return
-            if term.name.endswith(reviews_api.REOPENED) and time.time() - getattr(term, "touched", 0) > 20:
+            if time.time() - getattr(term, "touched", 0) > 20:
                 term.touched = time.time()               # a reopened session closes stay_open_minutes after input
-                background.touched(settings_now(), term.name)
+                background.touched(settings_now(), term.name)   # (it does nothing for any other window)
             self.send(200, {"ok": True})
 
     def terminal_stream(self, request):

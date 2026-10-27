@@ -36,9 +36,9 @@ class PrivatePass(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": "/Users/me x"}):
             rules = selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin", 199)
             other = selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin")
-        self.assertIn("Edit(//s/background/pr-watch-api-199/status)", rules)
+        self.assertIn("Edit(//s/background/review-api-199/status)", rules)
         self.assertEqual([rule for rule in other if "/background/" in rule], [], "a reopened or channel session: not")
-        prompt = selfreview.prompt({"state_dir": "/s", "repos": []}, API, 199, "s1", "pr-watch-api-199", 30, 30, "/x/bin")
+        prompt = selfreview.prompt({"state_dir": "/s", "repos": []}, API, 199, "s1", "review-api-199", 30, 30, "/x/bin")
         self.assertIn('line 1 "<step> <what is happening>" ("2 reading the ticket", "3 reading the code"', prompt)
         self.assertIn("and nothing else anywhere but that status file", prompt)
 
@@ -47,7 +47,7 @@ class PrivatePass(unittest.TestCase):
         reviews.begin_status(status, reviews.PRIVATE_SKIPS)
         none = subprocess.CompletedProcess([], 0, "", "")         # ps: no loop of that file runs
         with mock.patch.object(commands, "outside", return_value=none) as ps:
-            self.assertEqual(background.end_pass(self.config, {"private": True, "name": "pr-watch-api-199",
+            self.assertEqual(background.end_pass(self.config, {"private": True, "name": "review-api-199",
                                                                "session": "s1", "repo": "api", "pr": 199},
                                                        "stopped"), "")
         self.assertEqual(ps.call_args_list[0][0][0], ["ps", "-axo", "pid=,command="], "its loop looked for and stopped")

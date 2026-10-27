@@ -41,10 +41,10 @@ class Running(unittest.TestCase):
             return jobfiles.running(reviewstop, self.config)
 
     def test_the_passes_that_run_and_a_review_by_hand(self):
-        self.sessions({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "s1"},
-                       "pr-watch-web-77": {"name": "pr-watch-web-77", "repo": "web", "pr": 77, "private": True},
-                       "pr-watch-web-78": {"name": "pr-watch-web-78", "repo": "web", "pr": 78, "conflict": {"files": ["a.py"]}},
-                       "pr-watch-api-9": {"name": "pr-watch-api-9", "repo": "api", "pr": 9, "passEndedAt": "x"}})
+        self.sessions({"review-api-212": {"name": "review-api-212", "repo": "api", "pr": 212, "session": "s1"},
+                       "review-web-77": {"name": "review-web-77", "repo": "web", "pr": 77, "private": True},
+                       "review-web-78": {"name": "review-web-78", "repo": "web", "pr": 78, "conflict": {"files": ["a.py"]}},
+                       "review-api-9": {"name": "review-api-9", "repo": "api", "pr": 9, "passEndedAt": "x"}})
         os.makedirs(jobfiles.home(self.config, "s1"))     # started with its link
         jobs = self.running()
         self.assertEqual([(job["pr"], job["kind"], job["step"], job["kept"]) for job in jobs],
@@ -65,9 +65,9 @@ class Running(unittest.TestCase):
     def test_a_recheck_in_a_session_whose_pass_is_over_counts(self):
         """Typed into a review's window after its pass ("recheck"), or into a reopened session: its status loop runs
         through the session's link, while sessions.json says the pass is over."""
-        self.sessions({"pr-watch-api-9": {"name": "pr-watch-api-9", "repo": "api", "pr": 9, "session": "s9", "passEndedAt": "x"}})
+        self.sessions({"review-api-9": {"name": "review-api-9", "repo": "api", "pr": 9, "session": "s9", "passEndedAt": "x"}})
         with open(os.path.join(self.state, "background", "reopened.json"), "w") as out:
-            json.dump({"pr-watch-web-4-reopened": {"repo": "web", "pr": 4, "session": "s4"}}, out)
+            json.dump({"review-web-4-2": {"repo": "web", "pr": 4, "session": "s4"}}, out)
         loops = "\n".join(f"/usr/bin/python3 {jobfiles.home(self.config, session)}/pr-watch/bin/review-status.py x"
                           for session in ("s9", "s4", "s4"))
         self.assertEqual([(job["pr"], job["kind"]) for job in self.running(ps=loops)],
@@ -76,7 +76,7 @@ class Running(unittest.TestCase):
     def test_a_pass_from_before_links_is_not_counted_twice(self):
         """A pass a version before links started calls the scripts in the app: its status loop is its, not a review
         run by hand."""
-        self.sessions({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "old"}})
+        self.sessions({"review-api-212": {"name": "review-api-212", "repo": "api", "pr": 212, "session": "old"}})
         loop = "/usr/bin/python3 /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/review-status.py api 212"
         self.assertEqual([job["kind"] for job in self.running(ps=loop)], ["review"])
         self.assertEqual(self.running(alive=False),

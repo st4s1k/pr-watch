@@ -131,16 +131,16 @@ const sessionSheet = (() => {
 
   const row = (more) => Object.assign({repo: "api", pr: 212, job: "review", model: "Opus", head: "1a2b3c4d", startedAt: "2026-10-06T14:41:00Z",
     endedAt: null, why: "", state: "running", until: null, rogue: "", own: "", actions: 23, units: 1240000,
-    tmux: "pr-watch-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
+    tmux: "review-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
   const list = (rows, more) => Object.assign({rows, page: 1, pages: 1, when: iso => iso.slice(11, 16),
     live: rows.filter(r => r.state !== "ended" && !r.own).length, rogue: rows.filter(r => r.rogue).length}, more);
   return Object.assign(part("sessions", {draw, frame: "panel sessions-frame", states: {
     "live and ended": list([row(),
-      row({repo: "web", pr: 77, job: "private review", state: "open", until: "2026-10-06T18:27:00Z", tmux: "pr-watch-web-77", can: {term: true, end: "review-close", export: true}}),
-      row({repo: "billing", pr: 73, job: "review answering your session", state: "open", owes: true, tmux: "pr-watch-billing-73-reopened", can: {term: true, end: "review-close", export: true}}),
+      row({repo: "web", pr: 77, job: "private review", state: "open", until: "2026-10-06T18:27:00Z", tmux: "review-web-77", can: {term: true, end: "review-close", export: true}}),
+      row({repo: "billing", pr: 73, job: "review answering your session", state: "open", owes: true, tmux: "review-billing-73-2", can: {term: true, end: "review-close", export: true}}),
       row({pr: 209, state: "ended", endedAt: "2026-10-06T13:02:00Z", why: "finished: 2 findings", can: {export: true}}),
       row({pr: 205, job: "conflict pass", state: "ended", endedAt: "2026-10-06T11:15:00Z", why: "died: exit 1", actions: 3, units: 52000, can: {}})]),
-    "a rogue one": list([row({rogue: "no record holds it", job: "", head: null, actions: null, units: null, tmux: "pr-watch-api-12", pr: 12, can: {endIt: true}}),
+    "a rogue one": list([row({rogue: "no record holds it", job: "", head: null, actions: null, units: null, tmux: "review-api-12", pr: 12, can: {endIt: true}}),
       row({rogue: "its window is gone", state: "ended", why: "its window is gone", can: {endIt: true}}),
       row({own: "the review timer", repo: null, pr: null, tmux: "pr-watch-timer", actions: null, units: null, can: {}}),
       row({own: "PR Watch's tmux server", repo: null, pr: null, tmux: null, pid: 4321, actions: null, units: null, can: {}})]),

@@ -168,25 +168,25 @@ class WhenIdle(InCheck):
         self.tidied.assert_called_once_with(self.where)
 
     def test_a_pass_of_the_repo_that_runs_holds_it(self):
-        sessions = {"pr-watch-api-7": {"repo": "api", "pr": 7}}
+        sessions = {"review-api-7": {"repo": "api", "pr": 7}}
         self.assertFalse(clonetidy.when_idle(self.config, "api", self.where, sessions))
         self.assertEqual(clonetidy.users(self.config, "api", sessions), {"api#7"})
         self.tidied.assert_not_called()
 
     def test_a_finished_pass_s_open_window_holds_it(self):
         """It may still answer your session about a finding, with a git log -S of its own (bin/threadreview.py)."""
-        sessions = {"pr-watch-api-7": {"repo": "api", "pr": 7, "passEndedAt": "2026-10-12T09:30:00Z"}}
+        sessions = {"review-api-7": {"repo": "api", "pr": 7, "passEndedAt": "2026-10-12T09:30:00Z"}}
         self.assertFalse(clonetidy.when_idle(self.config, "api", self.where, sessions))
         self.tidied.assert_not_called()
 
     def test_a_pass_of_another_repo_does_not(self):
-        sessions = {"pr-watch-web-8": {"repo": "web", "pr": 8}}
+        sessions = {"review-web-8": {"repo": "web", "pr": 8}}
         self.assertTrue(clonetidy.when_idle(self.config, "api", self.where, sessions))
         self.tidied.assert_called_once_with(self.where)
 
     def test_a_reopened_session_of_the_repo_holds_it(self):
         self.keep(os.path.join(self.state, "background", "reopened.json"),
-                  {"pr-watch-api-7-reopened": {"repo": "api", "pr": 7, "thread": True}})
+                  {"review-api-7-2": {"repo": "api", "pr": 7, "thread": True}})
         self.assertFalse(clonetidy.when_idle(self.config, "api", self.where, {}))
         self.tidied.assert_not_called()
 
@@ -278,7 +278,7 @@ class AtAPassStart(InCheck):
 
     def test_with_a_pass_of_the_repo_running_it_does_not(self):
         self.keep(os.path.join(self.state, "background", "sessions.json"),
-                  {"pr-watch-api-9": {"repo": "api", "pr": 9, "name": "pr-watch-api-9"}})
+                  {"review-api-9": {"repo": "api", "pr": 9, "name": "review-api-9"}})
         self.start()
         self.tidied.assert_not_called()
 

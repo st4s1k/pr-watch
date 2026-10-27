@@ -31,8 +31,8 @@ def register(host: "Host", stops: switchoff.RowsOf) -> None:
 
 
 # the state folder (<state_dir>/background/) and what its records say: a session's tmux name, a PR's latest pass
-home, load, session_name, reopened_name, REOPENED = (records.home, records.load, records.session_name,
-                                                     records.reopened_name, records.REOPENED)
+home, load, session_name, reopened_name = records.home, records.load, records.session_name, records.reopened_name
+name_in = records.name_in
 latest, session_at, held_copies = records.latest, records.session_at, records.held_copies
 TIMER = records.TIMER                                  # the review timer's window
 # the review passes as state tables (passstates.py), and a move of one review in its table: one line of state-machine.log

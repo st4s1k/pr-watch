@@ -80,7 +80,7 @@ class Prompt(Base):
 
     def test_a_second_pass_is_asked_for_a_recheck_since_the_head_reviewed(self):
         self.reviewed()
-        said = selfreview.prompt(self.config, API, 5, "s1", "pr-watch-api-5", 30, 30, "/h", "recheck")
+        said = selfreview.prompt(self.config, API, 5, "s1", "review-api-5", 30, 30, "/h", "recheck")
         self.assertTrue(said.startswith("Recheck your own PR 5 of acme/api (https://github.com/acme/api/pull/5) with "
                                         "the pr-review skill in private mode: one pass over what changed since its "
                                         "last private review at 3b57126, then stop."), said[:200])
@@ -97,7 +97,7 @@ class Prompt(Base):
             self.assertIn(words, said)
 
     def test_a_first_pass_and_review_now_read_the_whole_pr(self):
-        said = selfreview.prompt(self.config, API, 5, "s1", "pr-watch-api-5", 30, 30, "/h")
+        said = selfreview.prompt(self.config, API, 5, "s1", "review-api-5", 30, 30, "/h")
         self.assertTrue(said.startswith("Review your own PR 5 of acme/api "))
         self.assertIn("self-start api 5 s1 (it prints", said)
         for words in ("--recheck", "A recheck, as on others' PRs", "outside the changed lines", "3b57126"):

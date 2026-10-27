@@ -367,6 +367,15 @@ class DevStart(Setup):
         self.assertEqual(devtell.of(self.config, "api", 199).get("told"), None)
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199).get("told") or {}, {}, "Send is back for them")
 
+    def test_a_start_that_fails_gives_its_round_back(self):
+        self.due()
+        self.assertEqual(devstart.run(self.config, "api", 199, T0, FakeHands("launch", "tmux: no server")),
+                         (False, "tmux: no server"))
+        self.next_check(T0 + timedelta(minutes=6))
+        again = FakeHands()
+        self.assertTrue(devstart.run(self.config, "api", 199, T0 + timedelta(minutes=6), again)[0])
+        self.assertEqual(again.launched[0]["window"], "fix-ABC-120-api-199", "no -2: the first start never ran")
+
     def test_three_running_or_starting_are_the_limit_and_a_reason(self):
         for n, (ticket, state) in enumerate((("ABC-1", "started"), ("ABC-2", "started"), ("ABC-3", "starting"))):
             self.alive.add(f"pr-watch+dev-api-{n}")

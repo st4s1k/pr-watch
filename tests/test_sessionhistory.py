@@ -31,7 +31,7 @@ import sessionsheet  # noqa: E402
 
 SESSION = "11111111-2222-3333-4444-555555555555"
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
-NAME = "pr-watch-api-215"
+NAME = "review-api-215"
 
 
 def at(minutes=0):
@@ -140,15 +140,15 @@ class Rogue(Case):
                          "only the ended chat's window is rogue")
 
     def test_a_window_with_no_record_is_rogue_and_end_it_closes_it(self):
-        found = self.found(windows=[("pr-watch-api-999", at(-5)), (NAME, at())], sessions={NAME: record()})
+        found = self.found(windows=[("review-api-999", at(-5)), (NAME, at())], sessions={NAME: record()})
         self.assertEqual(rogue.rogues(self.config, found, T0),
-                         [{"tmux": "pr-watch-api-999", "why": rogue_plugin.NO_RECORD, "since": at(-5)}])
+                         [{"tmux": "review-api-999", "why": rogue_plugin.NO_RECORD, "since": at(-5)}])
         with mock.patch.object(rogue_plugin, "scan", return_value=found), mock.patch.object(tmux, "kill") as kill:
-            ok, said = rogue.end_it(self.config, window="pr-watch-api-999", now=T0)
-        self.assertEqual((ok, kill.call_args_list), (True, [mock.call("pr-watch-api-999")]))
-        self.assertEqual(said, "Rogue session tmux pr-watch-api-999 (no record holds it) ended from Sessions")
+            ok, said = rogue.end_it(self.config, window="review-api-999", now=T0)
+        self.assertEqual((ok, kill.call_args_list), (True, [mock.call("review-api-999")]))
+        self.assertEqual(said, "Rogue session tmux review-api-999 (no record holds it) ended from Sessions")
         with open(os.path.join(self.state, "actions.log")) as log:
-            self.assertIn("rogue session tmux pr-watch-api-999 (no record holds it) ended from Sessions", log.read())
+            self.assertIn("rogue session tmux review-api-999 (no record holds it) ended from Sessions", log.read())
 
     def test_end_it_never_touches_a_session_a_record_holds_nor_the_timer(self):
         found = self.found(windows=[(NAME, at()), (background.TIMER, at())], sessions={NAME: record()})
@@ -176,7 +176,7 @@ class Rogue(Case):
             self.assertEqual(rogue.rogues(self.config, found, late), [], "someone has it open")
 
     def test_a_reopen_being_made_is_not_rogue(self):
-        found = self.found(windows=[(NAME + "-reopened", at())], reopened={NAME + "-reopened.next": record(pending=True)})
+        found = self.found(windows=[(NAME + "-2", at())], reopened={NAME + "-2.next": record(pending=True)})
         self.assertEqual(rogue.rogues(self.config, found, T0), [])
 
     def test_the_timer_and_the_tmux_server_are_said_as_such_never_rogue(self):
@@ -191,12 +191,12 @@ class Rogue(Case):
         settings = '{"hooks": {"PreToolUse": [{"hooks": [{"command": "\'%s/%s/PR Watch.app/bin/background.py\' why"}]}]}}'
         held, loose = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
         listed = "\n".join([
-            "  600 01:02:03 /opt/homebrew/bin/tmux -L pr-watch new-session -d -s pr-watch-billing-72 -c /x claude",
+            "  600 01:02:03 /opt/homebrew/bin/tmux -L pr-watch new-session -d -s review-billing-72 -c /x claude",
             f"  601 10:00 claude Review PR 215 --session-id {held} --settings {settings % (jobs, held)}",
             f"  602 05:00 claude --resume {loose} --permission-mode dontAsk --settings {settings % (jobs, loose)}",
             f"  603 00:01 /usr/bin/python3 {jobs}/{loose}/PR Watch.app/bin/background.py why",   # the hook's own run
             f"  604 09:00 claude --session-id {loose} --settings {settings % (other, loose)}",   # another install's
-            "  605 1-00:00:00 /opt/homebrew/bin/tmux -L pr-watch attach -t pr-watch-api-1",       # a terminal on it
+            "  605 1-00:00:00 /opt/homebrew/bin/tmux -L pr-watch attach -t review-api-1",       # a terminal on it
         ])
         answer = subprocess.CompletedProcess([], 0, listed + "\n", "")
         with mock.patch.object(commands, "outside", return_value=answer):
@@ -214,29 +214,29 @@ class Rogue(Case):
         only when it was started for this config (its PR_WATCH_CONFIG, when the install passes one on). Held ones and
         the timer are not asked."""
         self.records(sessions={NAME: record()}, reopened={})
-        listed = {name: {"since": at(), "pid": 1} for name in (NAME, background.TIMER, "pr-watch-api-999",
-                                                               "pr-watch-web-7", "my-own")}
+        listed = {name: {"since": at(), "pid": 1} for name in (NAME, background.TIMER, "review-api-999",
+                                                               "review-web-7", "my-own")}
         asked = []
 
         def answer(*args, **_):
             asked.append(args[2])
-            config = "/this/config.json" if args[2] == "=pr-watch-api-999" else "/elsewhere/config.json"
+            config = "/this/config.json" if args[2] == "=review-api-999" else "/elsewhere/config.json"
             return subprocess.CompletedProcess(args, 1 if args[2] == "=my-own" else 0, f"PR_WATCH_CONFIG={config}\n", "")
         with mock.patch.dict(os.environ, PR_WATCH_CONFIG="/this/config.json"), \
                 mock.patch.object(tools, "find", return_value="/usr/bin/tmux"), \
                 mock.patch.object(rogue_plugin, "windows", return_value=listed), mock.patch.object(tmux, "run", answer), \
                 mock.patch.object(rogue_plugin, "processes", return_value=[]):
             found = rogue.scan(self.config, T0)
-        self.assertEqual(sorted(found["windows"]), sorted([NAME, background.TIMER, "pr-watch-api-999"]))
-        self.assertEqual(sorted(asked), ["=my-own", "=pr-watch-api-999", "=pr-watch-web-7"])
+        self.assertEqual(sorted(found["windows"]), sorted([NAME, background.TIMER, "review-api-999"]))
+        self.assertEqual(sorted(asked), ["=my-own", "=review-api-999", "=review-web-7"])
 
     def test_with_no_override_a_window_with_no_config_of_its_own_is_this_install_s(self):
         """The install passes no config on (it is ~/.pr-watch): a PR Watch session (PR_WATCH_BACKGROUND) that names
         no config is this one's; one that names a config is another install's."""
         self.records(sessions={}, reopened={})
-        listed = {name: {"since": at(), "pid": 1} for name in ("pr-watch-api-998", "pr-watch-api-999", "my-own")}
-        unset = {"=pr-watch-api-998": {"PR_WATCH_BACKGROUND": "pr-watch-api-998"}, "=pr-watch-api-999": {
-            "PR_WATCH_BACKGROUND": "pr-watch-api-999", "PR_WATCH_CONFIG": "/elsewhere/config.json"}, "=my-own": {}}
+        listed = {name: {"since": at(), "pid": 1} for name in ("review-api-998", "review-api-999", "my-own")}
+        unset = {"=review-api-998": {"PR_WATCH_BACKGROUND": "review-api-998"}, "=review-api-999": {
+            "PR_WATCH_BACKGROUND": "review-api-999", "PR_WATCH_CONFIG": "/elsewhere/config.json"}, "=my-own": {}}
 
         def answer(*args, **_):
             key = args[3]
@@ -247,19 +247,19 @@ class Rogue(Case):
                 mock.patch.object(rogue_plugin, "windows", return_value=listed), mock.patch.object(tmux, "run", answer), \
                 mock.patch.object(rogue_plugin, "processes", return_value=[]):
             found = rogue.scan(self.config, T0)
-        self.assertEqual(sorted(found["windows"]), ["pr-watch-api-998"])
+        self.assertEqual(sorted(found["windows"]), ["review-api-998"])
 
     def test_a_process_in_a_window_is_the_window_s(self):
         process = {"pid": 100, "server": False, "session": "s-9", "since": at(), "command": "claude"}
-        found = self.found(windows=[("pr-watch-api-999", at())], processes=[process])
-        self.assertEqual([one.get("tmux") for one in rogue.rogues(self.config, found, T0)], ["pr-watch-api-999"])
+        found = self.found(windows=[("review-api-999", at())], processes=[process])
+        self.assertEqual([one.get("tmux") for one in rogue.rogues(self.config, found, T0)], ["review-api-999"])
 
     def test_ps_s_elapsed_times(self):
         self.assertEqual([rogue_plugin.elapsed(text) for text in ("1-02:03:04", "02:03:04", "03:04", "x", "")],
                          [93784, 7384, 184, None, None])
 
     def test_the_warning_comes_when_a_check_finds_it_again_and_goes_when_none_is_left(self):
-        one = self.found(windows=[("pr-watch-api-999", at())])
+        one = self.found(windows=[("review-api-999", at())])
         with mock.patch.object(rogue_plugin, "scan", return_value=one):
             rogue.check(self.config, T0)
             self.assertEqual(prwatch.read_errors(self.state), [], "a window that closes as the check looks: no warning")
@@ -267,7 +267,7 @@ class Rogue(Case):
             rogue.check(self.config, T0 + timedelta(minutes=5))
         [warning] = prwatch.read_errors(self.state)
         self.assertEqual((warning["severity"], warning["message"]),
-                         ("warning", "1 rogue session: tmux pr-watch-api-999 (no record holds it)"))
+                         ("warning", "1 rogue session: tmux review-api-999 (no record holds it)"))
         self.assertEqual(rogue.count(self.config), 1)
         with mock.patch.object(rogue_plugin, "scan", return_value=self.found()):
             rogue.check(self.config, T0 + timedelta(minutes=10))
@@ -308,23 +308,24 @@ class Sheet(Case):
             self.assertEqual(self.rows(self.found()), [], "its window is gone: no live row")
 
     def test_a_window_with_no_record_shows_as_a_red_row_with_its_pr(self):
-        [row] = self.rows(self.found(windows=[("pr-watch-api-999", at(-5))]))
+        self.config["repos"] = [{"name": "api"}]               # the name table needs the repos to read the PR
+        [row] = self.rows(self.found(windows=[("review-api-999", at(-5))]))
         self.assertEqual((row["tmux"], row["repo"], row["pr"], row["state"], row["rogue"], row["can"]["endIt"]),
-                         ("pr-watch-api-999", "api", 999, "running", rogue_plugin.NO_RECORD, True))
+                         ("review-api-999", "api", 999, "running", rogue_plugin.NO_RECORD, True))
 
     def test_live_first_then_the_ended_ones_newest_first_with_their_state_and_buttons(self):
-        reviews.session_started(self.config, record(name="pr-watch-api-209", session="s-0"), T0 - timedelta(hours=2),
+        reviews.session_started(self.config, record(name="review-api-209", session="s-0"), T0 - timedelta(hours=2),
                                 job="review")
-        reviews.session_ended(self.config, record(name="pr-watch-api-209"), "finished", T0 - timedelta(hours=1))
-        reviews.session_started(self.config, record(name="pr-watch-web-7", session="s-7", repo="web", pr=7),
+        reviews.session_ended(self.config, record(name="review-api-209"), "finished", T0 - timedelta(hours=1))
+        reviews.session_started(self.config, record(name="review-web-7", session="s-7", repo="web", pr=7),
                                 T0 - timedelta(hours=3), job="review")
-        reviews.session_ended(self.config, record(name="pr-watch-web-7"), "time limit", T0 - timedelta(minutes=90))
+        reviews.session_ended(self.config, record(name="review-web-7"), "time limit", T0 - timedelta(minutes=90))
         reviews.session_started(self.config, record(), T0, job="private review")
-        reviews.session_started(self.config, record(name="pr-watch-api-220", session="s-2", pr=220), T0, job="review")
-        sessions = {NAME: record(private=True, passEndedAt=at(10)), "pr-watch-api-220": record(session="s-2", pr=220)}
-        rows = self.rows(self.found(windows=[(NAME, at()), ("pr-watch-api-220", at())], sessions=sessions))
+        reviews.session_started(self.config, record(name="review-api-220", session="s-2", pr=220), T0, job="review")
+        sessions = {NAME: record(private=True, passEndedAt=at(10)), "review-api-220": record(session="s-2", pr=220)}
+        rows = self.rows(self.found(windows=[(NAME, at()), ("review-api-220", at())], sessions=sessions))
         self.assertEqual([(row["tmux"], row["state"]) for row in rows], [
-            (NAME, "open"), ("pr-watch-api-220", "running"), ("pr-watch-api-209", "ended"), ("pr-watch-web-7", "ended")])
+            (NAME, "open"), ("review-api-220", "running"), ("review-api-209", "ended"), ("review-web-7", "ended")])
         self.assertEqual((rows[0]["until"], rows[0]["can"]["end"], rows[0]["mine"]), (at(40), "review-close", True))
         self.assertEqual((rows[1]["can"]["end"], rows[1]["can"]["term"]), ("review-stop", True))
         self.assertEqual((rows[2]["can"]["end"], rows[2]["can"]["term"]), ("", False))
@@ -336,16 +337,16 @@ class Sheet(Case):
 
     def test_a_reopened_window_gets_no_button_of_the_card_while_a_pass_of_its_pr_is_held(self):
         """The card's Open terminal and End session act on the PR's pass first: never offered for another window."""
-        reopened = record(tmux=NAME + "-reopened", lastInput=at())
+        reopened = record(tmux=NAME + "-2", lastInput=at())
         reviews.session_started(self.config, reopened, T0, job="reopened session")
-        alone = self.found(windows=[(NAME + "-reopened", at())], reopened={NAME + "-reopened": reopened})
+        alone = self.found(windows=[(NAME + "-2", at())], reopened={NAME + "-2": reopened})
         [row] = self.rows(alone)
         self.assertEqual((row["state"], row["can"]["term"], row["can"]["end"]), ("open", True, "review-close"))
         reviews.session_started(self.config, record(session="s-2"), T0 + timedelta(minutes=5), job="review")
-        both = self.found(windows=[(NAME + "-reopened", at()), (NAME, at(5))], reopened={NAME + "-reopened": reopened},
+        both = self.found(windows=[(NAME + "-2", at()), (NAME, at(5))], reopened={NAME + "-2": reopened},
                           sessions={NAME: record(session="s-2", startedAt=at(5))})
         rows = {row["tmux"]: row for row in self.rows(both)}
-        self.assertEqual((rows[NAME + "-reopened"]["can"]["term"], rows[NAME + "-reopened"]["can"]["end"]), (False, ""))
+        self.assertEqual((rows[NAME + "-2"]["can"]["term"], rows[NAME + "-2"]["can"]["end"]), (False, ""))
         self.assertEqual(rows[NAME]["can"]["end"], "review-stop")
 
     def test_export_only_for_a_session_past_json_keeps(self):
@@ -358,7 +359,7 @@ class Sheet(Case):
         self.assertTrue(row["can"]["export"])
 
     def test_the_count_comes_from_the_records_and_the_last_check(self):
-        self.records(sessions={NAME: record()}, reopened={NAME + "-reopened": record(), "x.next": {"pending": True}})
+        self.records(sessions={NAME: record()}, reopened={NAME + "-2": record(), "x.next": {"pending": True}})
         prwatch.write_json(background.home(self.config, "rogue.json"), {"count": 2})
         self.assertEqual(sessionsheet.badge(self.config), {"live": 2, "rogue": 2})
 
@@ -368,9 +369,9 @@ class Sheet(Case):
 
     def test_end_it_hands_the_rows_window_or_process_to_the_rogue_look(self):
         with mock.patch.object(rogue, "end_it", return_value=(True, "ended")) as ended:
-            self.assertEqual(sessionsheet.end_it(self.config, {"tmux": "pr-watch-api-999"}), (True, "ended"))
+            self.assertEqual(sessionsheet.end_it(self.config, {"tmux": "review-api-999"}), (True, "ended"))
             sessionsheet.end_it(self.config, {"pid": 4100})
-        self.assertEqual(ended.call_args_list, [mock.call(self.config, window="pr-watch-api-999", pid=None),
+        self.assertEqual(ended.call_args_list, [mock.call(self.config, window="review-api-999", pid=None),
                                                 mock.call(self.config, window=None, pid=4100)])
 
 

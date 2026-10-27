@@ -23,7 +23,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(sorted(name for name, value in vars(api).items()
                                 if callable(value) and not name.startswith("_") and not isinstance(value, type(api))
                                 and getattr(value, "__module__", "") == api.__name__),
-                         ["for_pr", "make", "new", "ours", "read"],
+                         ["for_pr", "give_back", "make", "new", "ours", "read", "reserved"],
                          "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
 
@@ -52,6 +52,25 @@ class Names(unittest.TestCase):
                          "no PR, no PR part; the repo in lower case, nothing tmux refuses")
         self.assertEqual(new("plan", "team-repo", ticket="API-4951"), "plan-API-4951-team-repo-2")
         self.assertEqual(new("review", "web", 7), "review-web-7")
+
+    def test_a_name_given_back_is_handed_out_again(self):
+        new = lambda *args, **kept: api.new(self.state, *args, **kept)   # noqa: E731
+        self.assertEqual(new("fix", "web", 12), "fix-web-12")
+        second = new("fix", "web", 12)
+        self.assertEqual(second, "fix-web-12-2")
+        api.give_back(self.state, second)
+        self.assertEqual(new("fix", "web", 12), "fix-web-12-2", "the start that failed gave its round back")
+        api.give_back(self.state, "fix-web-99")
+        self.assertEqual(new("fix", "web", 12), "fix-web-12-3", "a name never handed out is no fault")
+
+    def test_a_name_reserved_for_a_start_that_raises_is_given_back(self):
+        with api.reserved(self.state, "plan", "web", ticket="ABC-1") as name:
+            self.assertEqual(name, "plan-ABC-1-web")
+        with self.assertRaises(ValueError):
+            with api.reserved(self.state, "plan", "web", ticket="ABC-1") as name:
+                self.assertEqual(name, "plan-ABC-1-web-2")
+                raise ValueError("the launch failed")
+        self.assertEqual(api.new(self.state, "plan", "web", ticket="ABC-1"), "plan-ABC-1-web-2")
 
     def test_a_repo_ending_in_digits_never_gets_the_name_of_a_round(self):
         new = lambda *args, **kept: api.new(self.state, *args, **kept)   # noqa: E731

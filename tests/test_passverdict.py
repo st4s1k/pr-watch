@@ -82,3 +82,12 @@ class LeftOpen(unittest.TestCase):
 
     def test_a_note_with_asks_and_no_threads_counts_as_one(self):
         self.assertEqual(self.left_open([]), 1)
+
+    def test_a_fixed_in_reply_in_a_thread_the_pass_resolved_is_not_counted(self):
+        """Error cb9f8641f729: a recheck's "Fixed in" close-out made "1 comment, nothing blocking"."""
+        thread = {"id": "a", "resolved": True, "by": "me", "own": True, "replied": "2026-10-26T16:05:00Z"}
+        self.assertEqual(passverdict.left_open([thread], "2026-10-26T16:00:00Z"), 0)
+
+    def test_a_reply_in_a_thread_the_author_resolved_is_counted(self):
+        thread = {"id": "a", "resolved": True, "by": "author", "own": False, "replied": "2026-10-26T16:05:00Z"}
+        self.assertEqual(passverdict.left_open([thread], "2026-10-26T16:00:00Z"), 1)

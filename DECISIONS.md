@@ -3103,6 +3103,10 @@ shipped is in `CHANGELOG.md`.
   What the session is sent, Copy as prompt and actions.log keep ids: the session replies by them. The page's
   always-loaded size was raised for the helper (`tests/architecture.json`). Why: the maintainer, 2026-10-22, on a line
   that read "is fixing c15190, c15191, …": "those hashes don't tell me anything".
+  Then (2026-10-27) what a push fixed lives in the Push step, not a loose line: "pushed 468f9df · fixed 3 ⌄" opens a
+  small panel hanging from the step ("Last push <sha> · fixed N"), one row per fixed thing, a handed conflict and
+  another PR's comments included; on the phone the Push word is the button ("pushed ⌄"). Why: the maintainer, "what
+  is this pushed 468... line, where does it belong"; picked look B of `dev/mockups/pushed-in-push-step/`.
 - **Cards are calm: each thing shows once, no label column, one click opens one thing.** No repeat across a sentence,
   a checklist and folds. Part names are small headings over full-width content. A status line never suggests one item
   is all that's left. Green points go into one grey line; optional failures are grey. No link that repeats one already

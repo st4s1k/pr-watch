@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A stuck watcher restarts by itself and says where it was stuck
+
+- **Added** A check that has not finished after 10 minutes awake, with PR Watch not paused, is now ended and started again.
+  The watcher first saves where it was stuck to `watcher-stuck-<time>.txt` in the state folder. Actions.log gets one line
+  and you get one notice: "Watcher restarted: no check finished for 10 min; stuck in <place>".
+- **Changed** A slow check that finishes within 10 minutes is left alone.
+
 ## v1.261.20 · 2026-10-27
 
 ### A review's report, answer and skill question reach a session once

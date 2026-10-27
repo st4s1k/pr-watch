@@ -15,7 +15,7 @@ THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: Strin
 
 def my_threads(repo, number):
     """The review threads the reviewer started on a PR, page by page: [{"id", "path", "resolved", "by"}];
-    "by" is who resolved it (None while open); "replied" is when the reviewer last replied in it (None: never)."""
+    "by" is who resolved it (None while open), "own" that it was the reviewer; "replied" is when the reviewer last replied in it (None: never)."""
     owner, name = repo["repo"].split("/")
     found, after = [], None
     for _ in range(30):
@@ -31,7 +31,8 @@ def my_threads(repo, number):
             if (first.get("author") or {}).get("login") == repo["me"]:
                 by = (thread.get("resolvedBy") or {}).get("login") or "someone"   # "someone": a deleted account
                 found.append({"id": thread["id"], "path": thread["path"], "resolved": thread["isResolved"],
-                              "by": by if thread["isResolved"] else None, "replied": replied})
+                              "by": by if thread["isResolved"] else None, "own": by == repo["me"],
+                              "replied": replied})
         if not threads["pageInfo"]["hasNextPage"]:
             break
         after = threads["pageInfo"]["endCursor"]
@@ -46,8 +47,10 @@ def thread_marks(threads):
 
 def replies_since(threads, started):
     """How many of the reviewer's resolved threads got a reply of the reviewer's after `started` (the pass's start, in
-    GitHub's stamp format): a reply there asks for an answer as an open thread does."""
-    return sum(1 for thread in threads if thread["resolved"] and started and (thread.get("replied") or "") >= started)
+    GitHub's stamp format): a reply there asks for an answer as an open thread does. A thread the reviewer resolved
+    itself is its "Fixed in" close-out: not an ask."""
+    return sum(1 for thread in threads if thread["resolved"] and not thread.get("own") and started
+               and (thread.get("replied") or "") >= started)
 
 
 def open_comments(repo, number):

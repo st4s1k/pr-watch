@@ -113,6 +113,14 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
 
 // The stages of an item being built, nothing in flight before it
 function building(b: Building, now: Date, push: number, release: number) {
+  if (b.stage === 'plan') {                        // its plan session: no expected time, a plan's length is not a build's
+    const since = hm(new Date(now.getTime() - b.seconds * 1000))
+    const stages: Stage[] = [
+      { name: 'Build', state: 'running', value: String(b.minutes), unit: 'min', fraction: 0.5, detail: 'planning · since ' + since, weight: 30 },
+      waiting(CHECK), waiting(PUSH, push), waiting(RELEASE, release),
+    ]
+    return { item: plain(b.item), commit: '', units: b.cost ?? null, release_eta: '', stages }
+  }
   const exp = b.expected || 30
   const stages: Stage[] = [
     { name: 'Build', state: 'running', value: String(b.minutes), unit: 'of ~' + exp + ' min', fraction: Math.min(0.95, b.seconds / (exp * 60)),

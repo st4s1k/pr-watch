@@ -2,7 +2,10 @@
 name: talking-to-the-maintainer
 description: "How to talk to the maintainer: debate first, a quiz to settle, every question answered, items by title, pictures with paths, claims checked, no assumed balances"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
+  modified: 2026-10-27T09:52:15.377Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -55,6 +58,8 @@ line, so the maintainer can click it in the terminal. SendUserFile alone is not 
 me links always".
 
 **How to apply:** with every SendUserFile (and every mention of a picture), put the absolute paths in the text too.
+And open each new mockup on screen yourself (`open <png>`) when you present it: 2026-10-27, "you didn't open the
+mockup".
 
 ## Check an agent's claim before relaying it
 

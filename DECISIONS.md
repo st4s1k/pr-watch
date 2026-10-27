@@ -201,6 +201,8 @@ shipped is in `CHANGELOG.md`.
   the record wait until the pause is a minute old (from its "since"): the header line, the amber banner, the cover,
   the menu-bar panel's line and icon, Health's lines and the info record in Errors. A drop under a minute shows
   nothing and leaves only its actions.log lines; the pause itself still begins at the first failure.
+  A fix session's push, reply posts or description edit that fails on the network says so (`net-failed`), sets no wait
+  mark, and is told once to finish it when the health check is green (2026-10-27, six fixes unpushed all night).
   Why: the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
   "resumed automatically if healthcheck is green", "operations that don't require claude let them finish", "what if
   mac goes to sleep". errors.log after a few VPN drops held 1666 "Can't reach" hits and one record per repo and path.

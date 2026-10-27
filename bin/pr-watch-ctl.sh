@@ -73,6 +73,9 @@
 #                                        the findings' fixes
 #                   post-replies <repo> <pr>             after the push Auto-push asked for, your session posts the
 #                                        replies it drafted to the comments that push fixed (bin/postreplies.py)
+#                   net-failed <repo> <pr> push|replies|description "<the error>"   a fix session's GitHub step
+#                                        failed on the network (bin/fixpush/netfail.py): PR Watch pauses, and tells
+#                                        the session once to finish it when GitHub answers; not the network: exit 1
 #                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket
 #                                        in that repo) or lets it go (bin/claims.py): PR Watch tells the session that
 #                                        claimed it
@@ -301,6 +304,7 @@ case "$1" in
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
+  net-failed)  shift; "$PY" -B "$HERE/fixpush/netfail.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
   now)         shift; "$PY" -B "$HERE/devsession/sessionnow.py" "$@" ;;
@@ -337,6 +341,7 @@ case "$1" in
                echo "       $me change <repo> <pr> \"<what>\" [--why <link>] | change-done <repo> <pr> <h-id> \"<what it did>\" [--folder <path> | --diff <file>|-]   a change handed to the PR's fix session"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
+               echo "       $me net-failed <repo> <pr> push|replies|description \"<the error>\"   a step of a fix session failed on the network: told again once GitHub answers"
                echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] [--story] | unwait <repo> <pr>   the PR and the ones on it (--story: its story) wait for someone: Merge holds"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
                echo "       $me open <repo> <pr>  the PR's open findings, comments and handed changes in full, read only"

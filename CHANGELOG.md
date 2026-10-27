@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session's GitHub step that fails on the network is tried again by itself
+
+- **Fixed** A fix session whose push, reply posts or description edit fails on the network no longer waits for you.
+  It runs `pr-watch-ctl.sh net-failed <repo> <pr> push|replies|description "<error>"`. PR Watch pauses, and when
+  GitHub answers again it tells the session once to finish the step.
+- **Changed** An error that is not the network, such as a refused push, still goes to you. The `pr-fix` skill says both.
+
+### A fix session's GitHub step that fails on the network is tried again by itself
+
+- **Fixed** A fix session whose push, reply posts or description edit fails on the network no longer waits for you.
+  It runs `pr-watch-ctl.sh net-failed <repo> <pr> push|replies|description "<error>"`. PR Watch pauses, and when
+  GitHub answers again it tells the session once to finish the step.
+- **Changed** An error that is not the network, such as a refused push, still goes to you. The `pr-fix` skill says both.
+
 ## v1.261.13 · 2026-10-27
 
 ### Fixed fix, ticket and chat sessions missing the shared session setup

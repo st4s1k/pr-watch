@@ -2,14 +2,16 @@
 why your session was not told.
 
     {"<repo>#<PR>": {"stay": true, "offered": "<patch id>", "pushed": {"sha", "ids", "from", "at"},
-                     "held": {"why", "needs", "patch", "head", "at"}}}
+                     "held": {"why", "needs", "patch", "head", "at"},
+                     "netFailed": {"what", "at"}}}
 
 stay: the PR's "Auto-push" turned off (on unless turned off: no key). offered: the patch id of the work the review
 read when pr-watch told your session to push it (once per patch; forgotten when the switch flips). pushed: your
 session's push of that work, as pr-watch saw it (sha), the fixes it carried (ids) and the head it went on (from).
 held: why your session was not told (your checkout is not on the PR's branch, or has changes the review did not
 read; needs: you decide), shown while the review's read is that patch at that head; it goes once the checkout is
-clear. A hold written before pr-watch stopped pushing may still have "tree"."""
+clear. netFailed: the step of a fix session that failed on the network (what: push, replies or description), kept until
+the health check is green and the session is told again (bin/fixpush/netfail.py). A hold written before pr-watch stopped pushing may still have "tree"."""
 import os
 import sys
 

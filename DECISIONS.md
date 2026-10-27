@@ -4958,6 +4958,14 @@ shipped is in `CHANGELOG.md`.
   and tell me in one line what moved", "I want a smooth automated pipeline, with robust rules and transparent handling
   of edge-cases and errors".
   "Later", not "archive": the maintainer, "archive ... presumes something saved to history", then "later, with Queue it as the button".
+  Then (2026-10-27): an item that depends on other items is not parked. It stays in the queue with the items it needs
+  listed (`Needs:`); the runner skips it, in any lane, until each needed item is done, and picks the next one. The board
+  shows it in the queue list as "waits for <item title>", never under Parked; a needed item that was cut or does not
+  exist is shown, never silent. "Parked" means only waiting on something that is not a queue item: the maintainer's
+  word, maintenance mode, or work not queued yet (e.g. "state machine step N" while that step has no item). Why: the
+  maintainer, "why do we need parking with waits for if we have a queue which is ordered", picking "needs in the queue;
+  park only non-item waits". It fixes: alive-readers stayed parked after alive-one-check shipped; sm-step6-3 had to be
+  parked by hand because the runner ignores `Needs:` lines.
 - **"Groom the queue" means checking every queued item against the latest decisions; order is not grooming
   (2026-10-13, updated 2026-10-27).** An item that disagrees with a decision is merged into the item it belongs to,
   moved to later if it is valuable, or deleted (git keeps it), as in "Queued, parked, later, deleted". The order is

@@ -16,7 +16,7 @@ import { specsFound, withSpec } from './spec.ts'
 import { recentFlaky } from './flaky.ts'
 import type { Files } from './paths.ts'
 import { inboxItem, sameTitle } from './items.ts'
-import { folderItems, folderText, LANES, type Lane } from './queuefolder.ts'
+import { folderFiles, folderItems, folderText, LANES, type Lane } from './queuefolder.ts'
 
 // A WORK.md section's body, "" when it has none (the runner's list readers: runner/ts/inbox.ts, testbatch.ts)
 export const section = (text: string, head: string) =>
@@ -60,11 +60,7 @@ async function asked(io: Io, f: Files, titles: string[]) {
   const record = await groom(io, f)
   const kept = ((await folderItems(io, f, 'tools')) ?? []).map((x) => x.item.title)       // then the parked ones
   for (const lane of LANES) {
-    for (const e of await io.list(f.queue + '/parked/' + lane)) {
-      if (e.name.endsWith('.item') && !e.name.startsWith('.')) {
-        kept.push(inboxTitle((await io.read(f.queue + '/parked/' + lane + '/' + e.name)) ?? ''))
-      }
-    }
+    for (const { text } of await folderFiles(io, f, 'parked/' + lane)) kept.push(inboxTitle(text))
   }
   return stillAsked(record, [...titles, ...kept])
 }

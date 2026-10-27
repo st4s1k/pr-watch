@@ -2,19 +2,14 @@
 // the runner cannot read, which are new. The order is the board's (reader/order.ts), the same code for the runner's pick
 // and the board's list. Pure: the world reads the files.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { noDots, titleOf, words } from '../../devboard/hooks/reader/item.ts'
 import { inboxItem } from '../../devboard/hooks/reader/items.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
-import { BOLD } from '../../devboard/hooks/reader/text.ts'
 
 export type ItemFile = { name: string; text: string }   // a file's name and its text
 export type First = { name: string; title: string; text: string }
 
-const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
-
-// An item file's bold title as written (its full stop and marks kept, one that runs onto its next line read whole), the
-// title the runner names the item by and the commits carry; '' when it never closes
-export const titleOf = (text: string) =>
-  new RegExp('^' + BOLD).exec(words(text).replace(/^(- |\d+\. )/, ''))?.[1] ?? ''
+export { noDots, titleOf }                          // read in devboard/hooks/reader/item.ts, which the board shares
 
 // The first file by the queue rule (<turn>: the lane's saved slot of the six, <now> for the 3-day jump), with its title
 // and its whole text on one line (what the runner counts its builds by); a file it cannot read is passed over; null
@@ -24,12 +19,6 @@ export function firstOf(files: ItemFile[], turn: number, now: Date): First | nul
   const [at] = order(readable.map((f) => f.text.split('\n')), turn, now)
   const file = at === undefined ? undefined : readable[at]
   return file ? { name: file.name, title: titleOf(file.text), text: words(file.text) } : null
-}
-
-export function noDots(text: string) {              // the full stops at its end off
-  let end = text.length
-  while (end > 0 && text[end - 1] === '.') end--
-  return text.slice(0, end)
 }
 
 // The names of the files whose whole title is <title> (its full stop or not), never one that only starts so

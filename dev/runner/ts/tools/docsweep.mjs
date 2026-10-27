@@ -29,6 +29,8 @@ import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isoSeconds, ymd } from '../../../devboard/hooks/reader/clock.ts'
 import { bullets, isSweep, item, pictureLinks, pngSize, stillQueued, summary, swept, sweepPages } from '../docsitem.ts'
+import { filesIn } from '../item.mjs'
+import { titleOf } from '../queuedir.ts'
 import { MARK, read, readable } from '../queuefile.ts'
 import { append, load as loadRecord, save, writeNew } from '../records.mjs'
 import { folders } from '../world.mjs'
@@ -96,19 +98,22 @@ function itemsIn(dir) {
   try {
     return readdirSync(dir).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort().map((n) => {
       const body = readFileSync(join(dir, n), 'utf8')
-      const m = /^\s*\*\*(.+?)\*\*/.exec(body.split(/\s+/).filter(Boolean).join(' '))
-      return { title: m ? m[1] : '', text: body, path: join(dir, n) }
+      return { title: titleOf(body), text: body, path: join(dir, n) }
     })
   } catch {
     return []
   }
 }
 
+// The queue folder's items (dev/queue/app/), the .item files and the pairs: itemsIn's shape, path the file's real one
+const queuedItems = (lane) => filesIn(join(f.t, 'queue'), join(f.t, 'queue', lane))
+  .map((i) => ({ title: titleOf(i.text), text: i.text, path: join(f.t, 'queue', lane, i.file) }))
+
 function waitingItems(lists = ['queue', 'waiting']) {
   const text = spawnSync('git', ['-C', f.work('dev'), 'show', 'HEAD:WORK.md'], { encoding: 'utf8' }).stdout ?? ''
   const found = lists.filter((at) => text.includes(MARK[at]))
     .flatMap((at) => read(text, at).items.map((b) => ({ title: readable(b), text: b.join('\n'), path: '' })))
-  return [...found, ...itemsIn(INBOX), ...(lists.includes('queue') ? itemsIn(join(f.t, 'queue', 'app')) : [])]
+  return [...found, ...itemsIn(INBOX), ...(lists.includes('queue') ? queuedItems('app') : [])]
 }
 
 // The docs-sweep item still in the Queue or the inbox (not Waiting for the maintainer), or null

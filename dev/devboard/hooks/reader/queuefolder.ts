@@ -1,7 +1,8 @@
 // The queue as a folder of item files, one file per item in dev/queue/<lane>/ (the maintainer: adding one never clashes
 // with a runner). The board and /progress read it in the groom's order (order.ts); dev/queue/done/<lane>/ keeps the
-// finished ones, and an item's size and kind are read from its file.
+// finished ones, and an item's size and kind are read from its file (or its pair's JSON).
 import { asRecord, exists, readJson, type Io } from './io.ts'
+import { checkItem, isRefused, textOf } from './item.ts'
 import { inboxItem, sameTitle, type Item } from './items.ts'
 import { order } from './order.ts'
 import type { Files } from './paths.ts'
@@ -12,13 +13,30 @@ const TURN: Record<Lane, string> = { app: 'queue', bugs: 'bugs', tools: 'tools',
 
 export type Found = { item: Item; text: string }
 
-// The lane's items, each with its own file's text, in the list's order; null when its folder has no .item file. A file
+// The items in dev/queue/<sub> (<sub>: tools, parked/bugs, done/tools ...) by name: an .item file as its text, a pair
+// (<id>.json and the .md it names) as the old text (textOf); a faulty pair is skipped (the runner says it in queue.log).
+// <file> is the real name.
+export async function folderFiles(io: Io, f: Files, sub: string): Promise<{ name: string; file: string; text: string }[]> {
+  const out: { name: string; file: string; text: string }[] = []
+  const dir = f.queue + '/' + sub
+  for (const { name: file } of await io.list(dir)) {
+    if (file.startsWith('.')) continue
+    if (file.endsWith('.item')) out.push({ name: file.slice(0, -5), file, text: (await io.read(dir + '/' + file)) ?? '' })
+    else if (file.endsWith('.json')) {
+      const item = checkItem(await readJson(io, dir + '/' + file), sub + '/' + file)
+      if (isRefused(item)) continue
+      out.push({ name: item.id, file, text: textOf(item, (await io.read(f.queue + '/' + item.content[0]!)) ?? '') })
+    }
+  }
+  return out.sort((a, b) => (a.file < b.file ? -1 : 1))     // by the real name, as before
+}
+
+// The lane's items, each with its own file's text, in the list's order; null when its folder has no item. A file
 // whose bold title never closes is skipped, as a list's item is (the runner cannot read it either).
 export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[] | null> {
-  const names = (await io.list(f.queue + '/' + lane)).map((e) => e.name).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort((a, b) => Number(a > b) - Number(a < b))
-  if (!names.length) return (await exists(io, f.queue + '/migrated-' + lane + '.txt')) ? [] : null
-  const texts: string[] = []
-  for (const name of names) texts.push((await io.read(f.queue + '/' + lane + '/' + name)) ?? '')
+  const files = await folderFiles(io, f, lane)
+  if (!files.length) return (await exists(io, f.queue + '/migrated-' + lane + '.txt')) ? [] : null
+  const texts = files.map((x) => x.text)
   const turn = Number(asRecord(await readJson(io, f.at('queue-turns.json')))[TURN[lane]]) || 0
   const found: Found[] = []
   for (const i of order(texts.map((t) => t.split('\n')), turn, io.now)) {
@@ -32,10 +50,8 @@ export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]
 // null when none does
 export async function folderText(io: Io, f: Files, title: string, lanes: readonly Lane[] = LANES): Promise<string | null> {
   for (const lane of lanes) {
-    for (const dir of [f.queue + '/' + lane, f.queue + '/done/' + lane]) {
-      for (const e of await io.list(dir)) {
-        if (!e.name.endsWith('.item') || e.name.startsWith('.')) continue
-        const text = (await io.read(dir + '/' + e.name)) ?? ''
+    for (const sub of [lane, 'done/' + lane]) {
+      for (const { text } of await folderFiles(io, f, sub)) {
         const item = inboxItem(text)
         if (item && sameTitle(item.title, title)) return text
       }

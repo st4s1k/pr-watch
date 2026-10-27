@@ -12,7 +12,7 @@ export function bugsQueued() {
   queuedir.locked(() => queuedir.git(['fetch', '-q', 'origin', queuedir.BRANCH]))
   const listed = queuedir.git(['ls-tree', '--name-only', `origin/${queuedir.BRANCH}`, 'bugs/'])
   if (listed.status) return last
-  last = listed.stdout.split('\n').filter((n) => n.endsWith('.item')).length
+  last = listed.stdout.split('\n').filter((n) => /\.(item|json)$/.test(n)).length
   return last
 }
 

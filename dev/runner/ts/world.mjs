@@ -13,6 +13,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
+import { filesIn } from './item.mjs'
 import { testsJobNext } from './testsjob.ts'
 
 export const readJson = (path) => {                         // none or bad JSON: undefined
@@ -193,6 +194,8 @@ export const ageOf = (path) => {                     // seconds since <path> was
   }
 }
 
+const queued = (f, lane) => filesIn(join(f.t, 'queue'), join(f.t, 'queue', lane)).map((i) => i.text)   // a queue folder's items, pairs too
+
 const items = (folder) => {                          // the inbox's item files, in name order
   try {
     return readdirSync(folder).filter((n) => n.endsWith('.item')).sort().map((n) => readText(join(folder, n)))
@@ -274,7 +277,7 @@ export function bugWorld(f) {
     now: () => new Date(),
     // what is queued: the queue folders' items and the inbox, the bug runner's and the tests runner's
     queue: () => [...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests')),
-      ...items(join(f.t, 'queue', 'app')), ...items(join(f.t, 'queue', 'bugs')), ...items(join(f.t, 'queue', 'tests'))].join('\n'),
+      ...queued(f, 'app'), ...queued(f, 'bugs'), ...queued(f, 'tests')].join('\n'),
     add: (item, lane = 'tests') => {                 // the item file in sessions/, then queue-add on it, in the tests queue
       const file = join(f.t, 'sessions', item.name + '.item')
       mkdirSync(dirname(file), { recursive: true })

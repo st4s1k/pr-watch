@@ -39,13 +39,19 @@ the rival's designs that shaped it: `dev/specs/state-machine-draft.md` (the riva
 | 6 | check | `check-ABC-11-api-201` | Check failing | a required check stays red after the app reruns it once | fix staged, or you are told | new: pr-check (from pr-fix) | Failing-check pass |
 
 Names: `<job>-<ticket>-<repo>-<pr>`; no PR yet: no PR part; no ticket: no ticket part (`fix-api-201`); a second
-session for the same job adds its round (`fix-ABC-11-api-201-2`). Ticket keys keep their case, the rest lower case.
+session for the same job adds its round (`fix-ABC-11-api-201-2`), a fix session Auto-fix starts again too. Ticket keys keep their case, the rest lower case.
+Sessions running under an old name keep it until they end (the maintainer, 2026-10-27: "Yes to both").
 Each job session starts from a brief the app writes (the ticket in short, `plan.md`, the PR description, its own
 input) and ends by adding 3 to 5 lines to the PR's notes file, read first by the next.
 
 The app's code, no AI: Starting, Waits its turn, Staged, Pushing (one commit, push with a lease, post the replies the
 fix session wrote), Behind main (rebase when clean), Merging. One job holds the branch at a time, in this order:
 conflict, rebase, fixes, check, push.
+No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
+"Yes, PR Watch pushes"). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a
+running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders
+mid-session" is for PR Watch's sessions: your own session is told the findings first, as today; after 10 min the fix
+session takes the job ("Yes, the rule is for PR Watch's sessions").
 
 ## Chat with the ticket session
 
@@ -100,5 +106,7 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    (its findings and comments, a conflict, a failing check), reports facts back through the table ("fixes staged",
    "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push now", no handed
    command sent into a running session. Why: on 2026-10-20 most stalls of API-4664's five PRs were orders read one
-   way, a command not lent, or an old note.
-6. The PR items behind the door; the duplicate fields go.
+   way, a command not lent, or an old note. Six parts, each ships alone: the names, the app's push, the conflict
+   session, the check session, the reminders, Reworking (queue items sm-step5-1 to sm-step5-6).
+6. The PR items behind the door; the duplicate fields go. Three parts: one session record and a ticket's step kept
+   once (parked bugs/session-owner-one-record, after step 5), then a PR's items behind the door (sm-step6-3).

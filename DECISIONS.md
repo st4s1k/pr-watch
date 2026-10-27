@@ -918,6 +918,9 @@ shipped is in `CHANGELOG.md`.
   happens in automatic flow, when a whole ticket implements itself", "name sessions something explicit, like
   review-API-4818 (the subtask), or give it a better prefix I don't care but this is the idea", and "implementation
   just has to delegate better".
+  Then (2026-10-27), state machine step 5: the story's session hands no rebase, test run or push to the fix session;
+  a conflict gets a conflict session, and PR Watch rebases and pushes. The maintainer: "Yes, PR Watch pushes", "A
+  conflict session replaces both".
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
   for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a
@@ -1037,6 +1040,9 @@ shipped is in `CHANGELOG.md`.
   Then, on its skill: "PR watch should use it's own version of ticket-workflow when fixing stuff, my current ticket
   workflow is hardly coupled with my filestructure and my local skills, a set of rules of where to look, what to
   check and so on, like a stripped down version of ticket-workflow".
+  Then (2026-10-27), state machine step 5: no session pushes on Auto-push's word. A session stages and reports "fixes
+  staged"; PR Watch folds the fixes into the one commit, pushes with a lease and posts the replies the session wrote.
+  The maintainer: "Yes, PR Watch pushes".
 - **A change the ticket's session hands a fix session goes through PR Watch and gets its push word.** `pr-watch-ctl.sh
   change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as h1, h2, … and tells the
   PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that session (Nobody yet
@@ -1096,6 +1102,8 @@ shipped is in `CHANGELOG.md`.
   Why: the spec the maintainer said yes to (2026-10-09), "Holds" and "After its push", and the item's part 4: "the
   hold while your checkout has unpushed work on the branch, the pull note to a session that opens there after its
   push, and its end once the push is seen and the replies posted, or once you give the PR back on the card".
+  Then (2026-10-27), state machine step 5: no push word. The fix session reports "fixes staged" and PR Watch pushes
+  with a lease. The maintainer: "Yes, PR Watch pushes".
 - **Review before the push: the review reads your fixes in your checkout, read only, so you push once.** When the
   session that fixes says "fixed locally" (or Auto-fix staged it), the review runs `localreview.py read`: git status,
   the commits since the head it reviewed and the diff against it, in the folder or the diff your session's reply names
@@ -1489,6 +1497,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
   "how about running it but only if there are conflicts, it may comment suggestions and solutions"; and (2026-10-21,
   auth #262): "yes, queue 1".
+  Then (2026-10-27), state machine step 5: no separate suggestion pass on your own PRs: a conflict there gets its own
+  conflict session, which rebases and reports. The maintainer: "A conflict session replaces both".
 - **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
   already has each PR's failing checks (others' PRs and yours, required or not); one GitHub requires failing at a PR's
   head queues one short session per (head, check), after the full reviews in its queue, decided as an event and
@@ -3942,6 +3952,9 @@ shipped is in `CHANGELOG.md`.
   Off: a conflict waits for your Solve. Why: the maintainer, 2026-10-13: "as soon as a ticket is assigned to me ...
   fixed so the issues and comments it encounters until it waits for an approval, and then it merges on its own".
   The page grows 920 bytes (the setting, its tour stop): `dashboard_bytes` raised by that much.
+  Then (2026-10-27), state machine step 5: Solve hands nothing into a running session. It starts a conflict session
+  (`conflict-<ticket>-<repo>-<pr>`) that rebases, solves, stages and reports; PR Watch pushes. The maintainer: "A
+  conflict session replaces both".
 - **A PR's number sits in a column of its own right after the title, on every PR row and card**: a one-line row is
   the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers line up), the repo's
   name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97 ↗" on the title's

@@ -29,6 +29,7 @@ from core import commands, home, sessionfile, tmux, tools  # noqa: E402
 import sessionjob  # noqa: E402
 import sessionsheet  # noqa: E402
 
+SESSION = "11111111-2222-3333-4444-555555555555"
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
 NAME = "pr-watch-api-215"
 
@@ -53,9 +54,9 @@ class Case(unittest.TestCase):
             if records is not None:
                 prwatch.write_json(background.home(self.config, f"{kept}.json"), records)
 
-    def found(self, windows=(), processes=(), sessions=None, reopened=None):
+    def found(self, windows=(), processes=(), sessions=None, reopened=None, dev=None):
         """What rogue.scan() would answer: the windows that run (name: since), the processes, the records."""
-        return {"sessions": sessions or {}, "reopened": reopened or {}, "processes": list(processes),
+        return {"sessions": sessions or {}, "reopened": reopened or {}, "dev": dev or [], "processes": list(processes),
                 "windows": {name: {"since": since, "pid": 100 + index} for index, (name, since) in enumerate(windows)}}
 
 
@@ -108,6 +109,16 @@ class Job(Case):
 
 
 class Rogue(Case):
+    def test_a_session_restarted_for_a_claude_code_update_is_held_by_its_record_and_never_rogue(self):
+        """2026-10-27: a fix session restarted on 2.1.311 showed "rogue: no record holds it" with End it."""
+        held = [{"tmux": "pr-watch+dev-api-121", "session": SESSION}]
+        process = {"pid": 4242, "since": at(-1), "server": False, "session": SESSION, "command": "claude"}
+        found = self.found(windows=[("pr-watch+dev-api-121", at(-1))], processes=[process], dev=held)
+        self.assertEqual(rogue.rogues(self.config, found, T0), [])
+        bare = rogue.rogues(self.config, dict(found, dev=[]), T0)
+        self.assertEqual(sorted(str(one.get("tmux") or one["pid"]) for one in bare), ["4242", "pr-watch+dev-api-121"],
+                         "no record: rogue, as before")
+
     def test_a_window_with_no_record_is_rogue_and_end_it_closes_it(self):
         found = self.found(windows=[("pr-watch-api-999", at(-5)), (NAME, at())], sessions={NAME: record()})
         self.assertEqual(rogue.rogues(self.config, found, T0),

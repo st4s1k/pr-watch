@@ -22,6 +22,7 @@ sys.path.insert(0, HERE)
 from core import caller  # noqa: E402
 from health import api as health  # noqa: E402
 import closedpr  # noqa: E402
+import devcheckouts  # noqa: E402
 import devtell  # noqa: E402
 import prwatch  # noqa: E402
 import threadcarry  # noqa: E402
@@ -35,6 +36,8 @@ def claim(config, repo_name, number, who, now=None):
     if not who:
         return 1, NO_SESSION
     ok, said = ticketsession.take(config, repo_name, number, who, now)
+    if ok:
+        devcheckouts.grant(config, repo_name, number, who, now)   # its guard lets it write there from now on
     return (0 if ok else 1), said
 
 

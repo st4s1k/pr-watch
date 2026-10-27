@@ -35,6 +35,7 @@ changed which got the findings: "this is error prone", then "one dev session per
 """
 import os
 import sys
+from datetime import timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -49,11 +50,12 @@ import selfreview  # noqa: E402
 from cards.api import ticketkey  # noqa: E402
 from tickets.api import ticketroot  # noqa: E402
 from devsession.api import tiekey  # noqa: E402
-from core import files  # noqa: E402
+from core import clock, files  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 FILE = "ticketsessions.json"                           # in the state folder
+RESTART_WAIT = timedelta(minutes=5)                    # a restarted session is listed again within this, else it ended
 STARTED = "start"                                      # "claimed": a session Auto-fix started has it (bin/takeover.py)
 
 
@@ -144,6 +146,23 @@ def claim(config, key, row, why, now, by=None):
     change(config, key, {"session": row["session"], "name": name, "pid": row.get("pid"),
                          "at": now.strftime(prwatch.STAMP), "why": why, **({"claimed": by} if by else {})})
     prwatch.log_action(config["state_dir"], f"{key}: {name} is its dev session ({why})")
+
+
+def restarting(config, session, now):
+    """PR Watch restarts `session` (bin/claudeupdate.py): its record, whichever ticket holds it, waits for the new
+    process (pid cleared, "restarting" set) instead of calling it gone; chosen() follows it once listed."""
+    for key, kept in read(config).items():
+        if isinstance(kept, dict) and kept.get("session") == session:
+            change(config, key, {**{name: value for name, value in kept.items() if name != "pid"},
+                                 "restarting": now.strftime(prwatch.STAMP)})
+
+
+def restart_pending(kept, now):
+    """True while the session of `kept` was restarted (restarting()) not long ago and is not listed yet."""
+    try:
+        return now < clock.parse_stamp(kept["restarting"]) + RESTART_WAIT
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def ended(config, key, kept, now):
@@ -247,13 +266,15 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
     picks = proposed(config, repo_name, number, there)
     if kept:                                              # a pick in another repo goes once one in this one may be
         kept = unless_elsewhere(config, ticket, kept, running, picks, look)
-    if kept and kept.get("claimed") == STARTED and not kept.get("pid") and kept.get("session") not in running:
-        return shown                                      # Auto-fix's own, not listed yet: nobody is told meanwhile
+    if kept and kept.get("session") not in running and (restart_pending(kept, now) or (
+            kept.get("claimed") == STARTED and not kept.get("pid"))):
+        return shown                                      # not listed yet (new, or restarting): nobody is told meanwhile
     if kept and kept.get("session") in running:
         if kept.get("ended"):                             # it came back: the ticket's again
             kept = {key: value for key, value in kept.items() if key != "ended"}
             change(config, ticket["key"], kept)
-        kept = follow(config, ticket["key"], kept, running[kept["session"]])
+        kept = follow(config, ticket["key"], {name: value for name, value in kept.items() if name != "restarting"},
+                      running[kept["session"]])
         devtell.named(config, repo_name, number, kept["session"], kept["name"])
         own = placed(running[kept["session"]], look)
         claimed = {"by": kept["claimed"], "at": kept["at"]} if kept.get("claimed") else None

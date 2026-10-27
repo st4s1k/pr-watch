@@ -29,6 +29,7 @@ import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
 from core import checkround, files  # noqa: E402
 from thread import api as thread  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 WORK = "Work on {repo} #{pr} only in {where}, a worktree of its branch {branch} made for you."
@@ -103,6 +104,21 @@ def with_folder(config, repo_name, number, target, text, now=None, hands=None):
     prwatch.log_action(config["state_dir"], f"{repo_name} #{number}: no worktree of it for {name}: {why}")
     branch = (selfreview.read(config, repo_name, number) or {}).get("branch") or "its branch"
     return NONE.format(branch=branch, why=why, repo=repo_name, pr=int(number)) + "\n\n" + text
+
+
+def grant(config, repo_name, number, target, now=None, hands=None):
+    """A session that claimed the PR (bin/claims.py) has its worktree in its guard's grant at once: `target` is the
+    session Auto-fix started, or the one on a ticket (a start of My tickets); one of yours is left alone. A failure
+    only logs: the next message about the PR tries again."""
+    kept = own(config, target) or next((record for record in tickets.started(config["state_dir"]).values()
+                                        if target.get("session") and record.get("session") == target["session"]), None)
+    if kept:
+        try:
+            folder(config, repo_name, number, kept, now or prwatch.clock(), hands)
+        except Exception as failure:
+            prwatch.log_action(config["state_dir"], f"{repo_name} #{number}: no worktree of it for "
+                                                    f"{target.get('name') or 'its session'}: "
+                                                    f"{prwatch.one_line(failure, 160)}")
 
 
 def drop(config, keys):

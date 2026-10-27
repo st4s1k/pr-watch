@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session restarted for a Claude Code update keeps its record
+
+- **Fixed** A session PR Watch restarts for a Claude Code update is no longer called rogue, and Sessions shows no End it for it. Before, the new process had no record and End it would have killed a live fix session.
+- **Fixed** A finding that comes while a session restarts is sent once it is back. Before, the session counted as ended meanwhile.
+- **Fixed** A session that takes a PR over with `pr-watch-ctl.sh claim` gets that PR's worktree in its guard at once. Before, its guard refused `git fetch` there.
+
+### A session restarted for a Claude Code update keeps its record
+
+- **Fixed** A session PR Watch restarts for a Claude Code update is no longer called rogue, and Sessions shows no End it for it. Before, the new process had no record and End it would have killed a live fix session.
+- **Fixed** A finding that comes while a session restarts is sent once it is back. Before, the session counted as ended meanwhile.
+- **Fixed** A session that takes a PR over with `pr-watch-ctl.sh claim` gets that PR's worktree in its guard at once. Before, its guard refused `git fetch` there.
+
 ## v1.261.23 · 2026-10-27
 
 ### The repos sit on their own row, My PRs and My tickets below

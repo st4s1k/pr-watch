@@ -1,8 +1,7 @@
 // The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the pr-watch
 // repo, whose dev/ the tools are (the live folder: the clone the runners run from) and the item's worktree of it
 // (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the queue, the item
-// files of dev/queue/tools/ (queuedir.mjs: its own branch, main never moves); the tools tools-work,
-// tools-flight, queue-migrate and groom; the usage gate (tool usage); dev/devboard/check.sh; the land lock; a Claude session
+// files of dev/queue/tools/ (queuedir.mjs: its own branch, main never moves); the tools tools-flight and groom; the usage gate (tool usage); dev/devboard/check.sh; the land lock; a Claude session
 // in the worktree; run-queue.sh restart; the rebase on main (clashworld.mjs); a cloud build (cloudworld.mjs). Its
 // folders: world.mjs's folders(). Every git path it hands the pure parts is the tools' own, from the tools root (git's
 // --relative): files outside dev/ are pr-watch's, never the tools'.
@@ -40,7 +39,7 @@ export function toolsWorld(f) {
   const sub = gitOut(t, 'rev-parse', '--show-prefix').replace(/\/$/, '')   // the tools' folder in the repo: dev
   const own = sub || '.'
   const inTree = (...p) => join(wt, sub, ...p)       // a tools file in the worktree
-  const land = join(f.s, '.tools-land.lock')        // held from the Done line to the clone taking it: Stop now lets it
+  const land = join(f.s, '.tools-land.lock')        // held from the push to the clone taking it: Stop now lets it
   const ship = join(f.s, '.ship.lock')              // finish; the ship lock: every runner's pushes take turns
   const queue = join(t, 'queue', 'tools')            // the queue: one .item file per item
   const seenFile = join(f.s, 'queue-seen-tools.json')   // the files the groom has looked at
@@ -53,7 +52,6 @@ export function toolsWorld(f) {
     intoLog(f.log, (fd) => spawnSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'ignore', fd] }).status === 0)
   const relative = (dir, ...args) => splitLines(gitOut(dir, 'diff', '--name-only', '--no-renames', `--relative=${own}`,
     ...args))
-  const workEdited = () => isDir(wt) && !gitOk(wt, 'diff', '--quiet', 'HEAD', '--', join(own, 'work.md'))
   const dropTree = (branch) => {
     if (isDir(wt) && !gitOk(repo, 'worktree', 'remove', '--force', wt)) rmSync(wt, { recursive: true, force: true })
     git(repo, 'worktree', 'prune')
@@ -105,7 +103,6 @@ export function toolsWorld(f) {
     read: readText,
     head: (dir) => gitOut(dir, 'rev-parse', 'HEAD'),
     fetch,
-    mainSha: () => gitOut(repo, 'rev-parse', MAIN),
     // the queue: the item files of dev/queue/tools/, the first by the queue rule
     firstItem: () => {
       const first = firstOf(files(), turnNow(), new Date())
@@ -128,7 +125,6 @@ export function toolsWorld(f) {
       return why
     },
     unarchive: () => runner('queue-unarchive').out,   // the old archive sorted: cut items parked, the rest removed
-    migrate: () => /^moved /m.test(runner('queue-migrate', 'tools').out),   // the tools' queue out of work.md and the inbox
     newItems: () => {                               // the titles of the files added since the last look
       const all = files(true)
       const seen = json(seenFile, null)
@@ -147,14 +143,6 @@ export function toolsWorld(f) {
     queueDone: (item, sha) => inQueue(item, (name) => runner('queuedir', 'done', 'tools', name, sha)),   // to done/tools/
     queuePart: (item, file) => inQueue(item, (name) => runner('queuedir', 'replace', 'tools', name, file)),   // new text
     queueParked: (item, why) => inQueue(item, (name) => runner('queuedir', 'park', 'tools', name, why)),   // to parked/tools/
-    // work.md in the worktree
-    workEdited,
-    workTree: () => treeAt(MAIN),
-    toolsWork: ([how, ...args]) => runner('tools-work', how, inTree('work.md'), ...args).ok,
-    commitWork: (message) => logged(wt, 'commit', '-q', '-m', message, '--', join(own, 'work.md')),
-    dropTop: () => {
-      git(wt, 'reset', '-q', '--hard', 'HEAD~1')
-    },
     // the item's worktree and branch
     branchExists: (branch) => gitOk(repo, 'rev-parse', '-q', '--verify', `refs/heads/${branch}`),
     freshTree: (branch) => {
@@ -196,7 +184,7 @@ export function toolsWorld(f) {
     onMain: () => gitOk(wt, 'merge-base', '--is-ancestor', MAIN, 'HEAD'),
     ...clashWorld(wt, inTree(), MAIN, pass.say),   // the rebase on main, a clash in the board's version settled
     check: (log) => runInto(log, './devboard/check.sh', ['--no-update'], { cwd: inTree(), env: ownEnv() }).status === 0,
-    // the landing: the Done line and the push, under the land lock and the ship lock
+    // the landing: the push, under the land lock and the ship lock
     hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go
       { who: f.who, what: 'tools item onto main', then: 'puts its item on main' }),
     letGo: () => rmSync(land, { recursive: true, force: true }),
@@ -207,9 +195,7 @@ export function toolsWorld(f) {
       const diff = git(wt, 'diff', '--name-only', '--no-renames', `--relative=${own}`, sha, 'HEAD')
       return diff.status === 0 ? splitLines(diff.stdout ?? '') : null
     },
-    firstAfter: (from, to) => splitLines(gitOut(repo, 'rev-list', '--reverse', `${from}..${to}`))[0] ?? '',
     subject: (sha) => gitOut(repo, 'log', '-1', '--format=%s', sha),
-    body: (sha) => git(repo, 'log', '-1', '--format=%b', sha).stdout ?? '',
     // the live folder takes main: a fast-forward, never over its own commits or edits. Its own memory and notes it
     // commits and pushes first (notesworld.mjs), unless a runner cuts a release (the next pass does it)
     takeMain: () => {

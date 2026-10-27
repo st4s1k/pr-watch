@@ -4,14 +4,14 @@
 // ../pr-watch-work/tools, on a branch from main as GitHub has it (origin/main), its sessions in the worktree's dev/.
 // The runner's own check (devboard/check.sh, never the session's word) on a clean worktree, rebased on a main that moved (no new check after a passed one
 // when main gained only words or pr-watch's own files: never the tools' code); one fix session when it fails; then
-// under the land lock (Stop now lets it finish) the item under work.md's Done with its commit and the commit's
-// paragraph, both pushed to main under the ship lock the other runners push with; a change only under dev/ makes no
-// release; its file in the queue folder (dev/queue/tools/, branch `queue`: queuedir.mjs) moves to done/ after
+// under the land lock (Stop now lets it finish) the item's commit pushed to main under the ship lock the other runners
+// push with (no work.md line: the board's Done reads the `queue` branch); a change only under dev/ makes no
+// release; its file in the queue folder (dev/queue/tools/, branch `queue`: queuedir.mjs) moves to done/tools/ after
 // the push (a part built: its new text replaces the file). Then the clone takes it: a fast-forward of the live folder, which waits while the clone is off main, has
 // commits of its own or edits in the way; runner files changed: the runners restart; the board reloads by itself.
 // Still failing, a clash with main (one in the board's version line alone settles itself: versionclash.ts) or a
-// session that asks: the item goes under work.md's "Waiting for the maintainer" (pushed too, its file leaves the queue
-// folder), its branch kept for a look. Each stage in state/tools-flight.json (run-queue.sh tools-flight), for the dev board's Tools In flight. Pure: the
+// session that asks: its file moves to parked/tools/ on the `queue` branch (main never moves), its branch kept for a
+// look. Each stage in state/tools-flight.json (run-queue.sh tools-flight), for the dev board's Tools In flight. Pure: the
 // runner's world comes in as a LandWorld, the real one in toolsworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
@@ -22,7 +22,6 @@ import type { WaitsWorld } from './waits.ts'
 
 export const CUT_WAIT = 1800                        // seconds before the check again after the network cut a fix
                                                     // session
-export const EDIT_LOOK = 60                         // between two looks at a work.md being edited in the worktree
 export const NAMED = 5                              // the files a reason names, at most
 
 // Landed: the runners restart after their items (bash and node keep the code they started with); the runner's
@@ -55,18 +54,11 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   onMain(): boolean                                 // main (as last fetched) is under the worktree's HEAD
   check(log: string): boolean                       // devboard/check.sh --no-update in the worktree's tools, its output
                                                     // in <log>
-  mainSha(): string                                 // main as last fetched
   hold(): void                                      // the land lock held (hold.ts)
   letGo(): void
   holdShip(): void                                  // the ship lock, the one every runner pushes under
   letGoShip(): void
   push(): boolean                                   // the worktree's HEAD pushed to main; false when it could not
-  workTree(): boolean                               // the worktree, no branch, at main: for a work.md change alone
-  workEdited(): boolean                             // work.md changed in the worktree, not committed
-  toolsWork(args: string[]): boolean                // run-queue.sh tools-work <how> on the worktree's work.md <args>:
-                                                    // false when it exits 1
-  commitWork(message: string): boolean              // the worktree's work.md committed alone
-  dropTop(): void                                   // the worktree's top commit taken back (a Done line main overtook)
   itemPath(item: string): string                    // the item's file in the queue folder, '' when it is not there
   partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
   dropPart(item: string): void                      // that file removed
@@ -76,9 +68,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   queueParked(item: string, why: string): boolean   // the item's file kept in parked/tools/ with <why> on the `queue` branch
   changedSince(sha: string): string[] | null        // the tools' files the worktree's HEAD changes from <sha>, a file
                                                     // moved: both its names; null when git fails
-  firstAfter(from: string, to: string): string      // the first commit of <from>..<to>, '' when none
   subject(sha: string): string
-  body(sha: string): string                         // its message after the title
   dropTree(branch: string): void                    // the worktree gone, and <branch> with it when named
   cleanTree(): void                                 // the worktree as its branch's last commit: a fix cut short left it
                                                     // half done (a rebase given up, files changed or new)
@@ -110,8 +100,8 @@ export const fixPrompt = (t: string, wt: string, item: string, branch: string, w
   `pr-watch dev tools' queue was built and committed in ${wt} (branch ${branch}), and the runner's own check failed ` +
   `there: ${why} (its output: ${log}). In ${wt} only: find why, fix it the way the build would have (the house rules ` +
   `of ${t}/runner/prompt-tools.md apply), run devboard/check.sh --no-update until it passes (foreground), and ` +
-  "commit everything (amend, or one more commit; keep the first commit's message: it becomes the item's line under " +
-  `work.md's Done). Leave the worktree clean. Never touch ${t} itself (the live folder: the running runners and the ` +
+  "commit everything (amend, or one more commit; keep the first commit's message). " +
+  `Leave the worktree clean. Never touch ${t} itself (the live folder: the running runners and the ` +
   'dev board read it), its state/ or sessions/; never start, stop or signal a runner or a tmux session; never push, ' +
   'never merge into main. Never end your reply while something of yours runs. End with exactly one last line: READY ' +
   "<full sha of the branch's top commit> fix, or PARKED <why, in one line, for the maintainer>."
@@ -123,13 +113,6 @@ const said = (result: string) => result.slice(result.indexOf(' ') + 1)
 export const lastLine = (log: string) => splitLines(log).at(-1) ?? ''
 export const failedChecks = (log: string) =>
   (splitLines(log).filter((l) => l.startsWith('FAILED:')).at(-1) ?? '').replace(/^FAILED: */, '')
-
-// The first commit's message after its title, in one plain line, its trailers left out: the item's line under Done
-export function summaryOf(body: string, subject: string) {
-  const text = body.split('\n').filter((l) => !/^(co-authored-by|signed-off-by):/i.test(l)).join(' ')
-    .replace(/\t/g, ' ').replace(/ {2,}/g, ' ').trim()
-  return text || subject
-}
 
 // The branch, rebased on main when main moved, passes the check in its worktree. <passed>: the commit that passed
 // the check before, '' when none: only words changed since then, no new check (git failed: checked)
@@ -178,35 +161,10 @@ export function pushTools(w: LandWorld): boolean {
   }
 }
 
-// work.md in the worktree changed by tools-work <args> and committed alone; waits while someone edits it there.
-// False when nothing was written, the commit failed, or no Queue item has the title
-export function editWork(w: LandWorld, message: string, args: string[]): boolean {
-  for (let waited = false; w.workEdited(); waited = true) {
-    if (!waited) w.say('  work.md has an edit in progress in the worktree: waiting for it to be committed')
-    w.sleep(EDIT_LOOK)
-  }
-  const found = w.toolsWork(args)
-  if (!w.workEdited()) return false
-  if (w.commitWork(message)) return found
-  w.say('  work.md: the commit failed (see queue.log)')
-  return false
-}
-
-// The checked item lands: its Done line committed on top of it, both pushed to main. The item's sha on main, '' when
-// main moved meanwhile (the Done line taken back: rebase and check again)
-export function landMain(w: LandWorld, item: string): string {
-  const before = w.mainSha()
-  const top = w.head(w.wt)
-  const sha = short(top)
-  const first = w.firstAfter(before, top) || top
-  const file = w.itemPath(item)                     // the queue folder's file: its title and tag for the Done line
-  const args = ['done', item, sha, summaryOf(w.body(first), w.subject(first)), ...(file ? [file] : [])]
-  if (!editWork(w, `work.md: ${item} done (${sha})`, args)) {
-    w.say(`  work.md: no Queue item "${item}": its Done line is there all the same`)
-  }
-  if (pushTools(w)) return sha
-  if (w.head(w.wt) !== top) w.dropTop()
-  return ''
+// The checked item lands: pushed to main. The item's sha on main, '' when main moved meanwhile (rebase and check again)
+export function landMain(w: LandWorld): string {
+  const sha = short(w.head(w.wt))
+  return pushTools(w) ? sha : ''
 }
 
 // The pushed item leaves the queue folder: its file to done/ with its commit, or (a part built: the build wrote the new
@@ -267,9 +225,9 @@ export function settleLive(w: LandWorld) {
   if (!w.restarting()) w.flight(['done', '--if', 'live', '--note', 'the runners restarted on it'])
 }
 
-// The item parked with <why>: a file in the queue folder moves to parked/tools/ on the `queue` branch (main never moves);
-// an old item with no file goes under work.md's "Waiting for the maintainer", pushed to main. Its branch kept for a
-// look (what the session left uncommitted committed on it first), the worktree gone
+// The item parked with <why>: its file in the queue folder moves to parked/tools/ on the `queue` branch (main never
+// moves); an item with no file is only said. Its branch kept for a look (what the session left uncommitted committed
+// on it first), the worktree gone
 export function parkItem(w: LandWorld, item: string, branch: string, why: string) {
   w.keepLeft()
   w.dropTree('')
@@ -280,21 +238,11 @@ export function parkItem(w: LandWorld, item: string, branch: string, why: string
   }
   w.say(`  parked "${item}": ${why}${kept === 'none' ? '' : ` (its branch: ${kept})`}`)
   w.flight(['clear'])
-  const file = w.itemPath(item)                     // its text, for Waiting
-  if (file) {
+  if (w.itemPath(item)) {
     const where = kept === 'none' ? '' : `; its branch: ${kept}`
     if (!w.queueParked(item, why + where)) w.say(`  the queue folder did not park "${item}" (see queue.log): it stays queued`)
-    w.dropPart(item)
-    w.dropTree('')
-    return
-  }
-  for (let tries = 0; tries < 3; tries++) {         // main moved under the park: made again on it
-    if (!w.workTree()) break
-    if (!editWork(w, `work.md: parked ${item}`, ['park', item, why, kept])) {
-      w.say(`  park: no item "${item}" in the queue folder or work.md`)
-      break
-    }
-    if (pushTools(w)) break
+  } else {
+    w.say(`  park: no item "${item}" in the queue folder`)
   }
   w.dropPart(item)
   w.dropTree('')
@@ -312,7 +260,7 @@ export async function land(w: LandWorld, item: string, branch: string) {
     if (v.ok) {
       w.flight(['merge', '--note', 'onto main, pushed'])
       w.hold()
-      const sha = landMain(w, item)
+      const sha = landMain(w)
       if (!sha) {                                   // main moved meanwhile: rebased, checked again unless only words
         w.letGo()
         continue

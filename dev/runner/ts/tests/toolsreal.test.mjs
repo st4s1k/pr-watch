@@ -1,9 +1,9 @@
 // The tools runner run for real (runner/tools-runner.sh loop, by node: toolsloop.ts and toolsland.ts, the real world in
 // toolsworld.mjs) in a temp HOME (homekit.mjs): the tools are a pr-watch clone's dev/; the first item of the queue
 // folder built by one session in a fresh worktree of the clone (../pr-watch-work/tools, the session in its dev/), the
-// runner's own check, one fix session, the item under Done with its commit, both pushed to main, the clone taking
-// main (or waiting, its own edits in the way, named); a park under "Waiting for the maintainer" (pushed) with its
-// branch kept; a rebase on a main that moved; the restart after runner files. Each test runs the loop for one item:
+// runner's own check, one fix session, the item pushed to main (no work.md line), its file moved to done/tools/, the
+// clone taking main (or waiting, its own edits in the way, named); a park in parked/tools/ with its branch kept; a
+// rebase on a main that moved; the restart after runner files. Each test runs the loop for one item:
 // the fake claude presses STOP-tools as it runs. The tools' check.sh a fake that fails while a file BROKEN is there.
 // The parts on made-up worlds: toolsloop.test.mjs and toolsland.test.mjs. It was devboard/tests/test_toolsrunner.py.
 // Run by node's own test runner (devboard/check.sh runner):
@@ -14,20 +14,10 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { afterCharter, clone, home, read, task, write } from './homekit.mjs'
 
-const WORK = `# Tools queue
-
-Intro.
-
-## Queue (in order)
-
-1. **First item.** *(S · feature)* Build the first thing.
-   More words.
-2. **Second item.** *(M · feature)* Text.
-
-## Done
-
-- **Old.** *(S · bug)* abc1234: before.
-`
+const ITEMS = {                                      // the queue folder's files
+  'first-item.item': '**First item.** *(S · feature)* Build the first thing.\nMore words.\n',
+  'second-item.item': '**Second item.** *(M · feature)* Text.\n',
+}
 
 const CHECK = `#!/bin/bash
 cd "$(dirname "$0")/.."
@@ -59,7 +49,6 @@ if (step.startsWith('build ')) {
 
 function toolsHome(it) {
   const h = home(it)
-  write(join(h.t, 'work.md'), WORK)
   write(join(h.t, 'devboard', 'check.sh'), CHECK, 0o755)
   clone(h, { 'WORK.md': '# pr-watch\n' })
   h.claude(CLAUDE)
@@ -68,12 +57,15 @@ function toolsHome(it) {
   h.env.STOP_FILE = h.state('STOP-tools')
   h.loop = async (env = {}) => {                     // one pass: the fake claude presses STOP-tools
     Object.assign(h.env, env)
+    if (!existsSync(join(h.t, 'queue', 'tools'))) {   // the first pass: the queue folder made, its files put in
+      await h.runQueue(['queuedir', 'ensure'])
+      for (const [name, text] of Object.entries(ITEMS)) write(join(h.t, 'queue', 'tools', name), text)
+    }
     const r = await h.run('/bin/bash', ['runner/tools-runner.sh', 'loop'])
     assert.equal(r.code, 0, r.out + r.err + h.log() + h.errs())
     assert.ok(h.log().endsWith('[tools] stopped (STOP-tools file)\n'), h.log())
     assert.ok(!existsSync(h.env.STOP_FILE))
   }
-  h.mainWork = () => h.git(h.origin, 'show', 'main:dev/work.md')
   h.mainLog = (n) => h.git(h.origin, 'log', '--format=%s', `-${n}`, 'main').split('\n')
   h.short = (ref) => h.git(h.origin, 'rev-parse', '--short', ref)
   h.flight = () => JSON.parse(read(h.state('tools-flight.json')) || 'null')
@@ -87,13 +79,9 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     const h = toolsHome(it)
     h.plan('build devboard/x.ts')
     await h.loop()
-    const built = h.short('main~1')
-    assert.deepEqual(h.mainLog(3), [`work.md: First item. done (${built})`, 'The item',
-      'work.md: the Queue moved to dev/queue/tools/'])
+    const built = h.short('main')
+    assert.equal(h.mainLog(1)[0], 'The item')          // no work.md line, no Queue commit
     assert.equal(h.git(h.repo, 'rev-parse', 'main'), h.git(h.origin, 'rev-parse', 'main'))   // the clone took it
-    const work = h.mainWork()
-    assert.ok(!work.includes('Queue (in order)'))     // the queue is the folder now
-    assert.ok(work.endsWith(`- **First item.** *(S · feature)* ${built}: What it did, in *plain* words.`), work)   // no trailer
     assert.deepEqual(h.queued(), ['second-item.item'])   // the built one moved to done/
     assert.ok(read(join(h.t, 'queue', 'done', 'tools', 'first-item.item')).endsWith(`Done: ${built}\n`))
     assert.equal(h.git(h.origin, 'log', '-1', '--format=%s', 'queue'), `done: First item. (${built})`)
@@ -138,7 +126,7 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     assert.equal(calls[1].cwd, join(h.wt, 'dev'))
     assert.ok(calls[1].argv[1].includes('devboard/check.sh failed (tests)'))
     assert.ok(h.log().includes('[tools]   check failed: (tests)'), h.log())
-    assert.deepEqual(h.mainLog(3).slice(1), ['Fix the check', 'The item'])
+    assert.deepEqual(h.mainLog(2), ['Fix the check', 'The item'])
   })
 
   test('still failing after its fix session: parked in the queue folder with its why, its branch kept; main not moved', async (it) => {
@@ -149,7 +137,6 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     assert.equal(h.git(h.origin, 'log', '-1', '--format=%s', 'queue'), 'parked: First item.')
     const parked = h.git(h.origin, 'show', 'queue:parked/tools/first-item.item')
     assert.match(parked, /\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · devboard\/check\.sh failed \(tests\) after a fix session .*; its branch: tools\/first-item$/)
-    assert.ok(!h.mainWork().includes('Parked by the tools runner'))   // work.md untouched
     assert.notDeepEqual(h.mainLog(1), ['work.md: parked First item.'])   // no commit on main
     assert.equal(h.git(h.repo, 'log', '--format=%s', '-1', 'tools/first-item'), 'The item')   // kept for a look
     assert.ok(!existsSync(h.wt))
@@ -161,8 +148,7 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     h.plan('moves devboard/z.ts notes.md')
     await h.loop()
     assert.ok(h.log().includes('[tools]   rebased on main'), h.log())
-    assert.deepEqual(h.mainLog(4), [`work.md: First item. done (${h.short('main~1')})`, 'The item', 'Main moved',
-      'work.md: the Queue moved to dev/queue/tools/'])
+    assert.deepEqual(h.mainLog(2), ['The item', 'Main moved'])
   })
 
   test('the clone takes main later while its own edits are in the way, and names them', async (it) => {
@@ -173,7 +159,7 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     const waits = 'your edits to dev/devboard/x.ts in the clone'
     assert.deepEqual([h.flight().stage, h.flight().note], ['live', 'waits: ' + waits])
     assert.ok(h.log().includes(`[tools]   the clone takes it later: ${waits}\n`), h.log())
-    assert.equal(h.mainLog(2)[1], 'The item')          // on main all the same
+    assert.equal(h.mainLog(1)[0], 'The item')          // on main all the same
     assert.equal(h.git(h.repo, 'log', '--format=%s', '-1', 'main'), 'start')   // the clone left as it is
     rmSync(join(h.t, 'devboard', 'x.ts'))
     await h.loop({ GATE_RC: '1', GATE_STOP: h.env.STOP_FILE })   // the next pass: taken

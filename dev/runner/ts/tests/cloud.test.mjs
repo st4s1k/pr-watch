@@ -73,10 +73,11 @@ test('a cloud branch behind main is brought to main and checked again; one that 
   assert.ok(w.steps.indexOf('rebase') < w.steps.indexOf('check'))
   assert.ok(w.steps.includes('push'))
   const c = cloudKit()
+  c.itemFile = '/t/queue/tools/first-item.item'
   c.onMainNow = false
   c.clash = ['runner/x.ts']
   await buildItem(c, ITEM, SMALL)
-  assert.ok(c.steps.includes('tools-work park · First item. · it clashes with main (runner/x.ts): rebase it by hand · ' +
+  assert.ok(c.steps.includes('queue parked First item. · it clashes with main (runner/x.ts): rebase it by hand; its branch: ' +
     'tools/first-item'))
   assert.ok(!c.steps.includes('check') && !c.steps.includes('push'))
   assert.equal(c.steps.at(-1), `drop ${CLOUD}`)
@@ -84,20 +85,22 @@ test('a cloud branch behind main is brought to main and checked again; one that 
 
 test('a cloud branch that fails the check gets the fix session here, and parks as a local build does', async () => {
   const w = cloudKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
   w.checks = [false]
   w.sessions = [{ result: 'PARKED the fix needs a choice' }]
   await buildItem(w, ITEM, SMALL)
   assert.deepEqual(w.steps.filter((s) => s.startsWith('session')), ['session fix'])
-  assert.ok(w.steps.includes('tools-work park · First item. · the fix session says: the fix needs a choice · ' +
+  assert.ok(w.steps.includes('queue parked First item. · the fix session says: the fix needs a choice; its branch: ' +
     'tools/first-item'))
-  assert.ok(!w.steps.some((s) => s.startsWith('tools-work done')))             // pushed: its park only, never the item
+  assert.ok(!w.steps.some((s) => s.startsWith('queue done')))                  // its park only, never the item
 })
 
 test('a cloud session that parked: its words park the item, no check', async () => {
   const w = cloudKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
   w.cloudSubject = 'PARKED the look is not settled'
   await buildItem(w, ITEM, SMALL)
-  assert.ok(w.steps.includes('tools-work park · First item. · the cloud session says: the look is not settled · ' +
+  assert.ok(w.steps.includes('queue parked First item. · the cloud session says: the look is not settled; its branch: ' +
     'tools/first-item'))
   assert.ok(!w.steps.includes('check'))
 })

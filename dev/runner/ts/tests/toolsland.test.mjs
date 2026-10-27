@@ -1,14 +1,14 @@
-// A tools item from built to landed or parked (runner/ts/toolsland.ts) on a made-up world: the check passed, its Done
-// line committed on it and both pushed to main under the land lock and the ship lock, the clone taking main; runner
+// A tools item from built to landed or parked (runner/ts/toolsland.ts) on a made-up world: the check passed, the item
+// pushed to main under the land lock and the ship lock (no work.md line), the clone taking main; runner
 // files restart the runners and the item is live once they did, at once when none restarts; a clone that cannot take
 // main yet; one fix session for a failed check; parked after it (pushed too), on a clash, on a session that asks; a
 // main that moved before the push, with no new check when it gained only words; a clash in the board's version line
-// alone settled; a push that waits for GitHub; a work.md being edited. The bash side:
+// alone settled; a push that waits for GitHub. The bash side:
 // toolsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CUT_WAIT, EDIT_LOOK, fixPrompt, land, notesOnly, settleLive, summaryOf } from '../toolsland.ts'
+import { CUT_WAIT, fixPrompt, land, notesOnly, settleLive } from '../toolsland.ts'
 import { PLUGIN } from '../versionclash.ts'
 import { T, toolsKit, WT } from './toolskit.mjs'
 
@@ -19,12 +19,12 @@ const landed = (w) => w.steps.includes('push') && w.steps.includes(`drop tree ${
 const board = (version, about = 'The board.') =>   // the board's plugin.json
   `{\n  "name": "devboard",\n  "version": "${version}",\n  "description": "${about}"\n}\n`
 
-test('it passes: its Done line on it, both pushed under the land lock and the ship lock, the clone takes main', async () => {
+test('it passes: pushed under the land lock and the ship lock with no work.md line, the clone takes main', async () => {
   const w = toolsKit()
   await land(w, ITEM, BRANCH)
-  assert.deepEqual(w.steps, [`checkout ${BRANCH}`, 'check', 'hold',
-    `tools-work done · ${ITEM} · wthead0 · What it did, in *plain* words.`, `commit work.md: ${ITEM} done (wthead0)`,
-    'hold ship', 'push', 'let go ship', `queue done ${ITEM} wthead0`, `drop tree ${BRANCH}`, 'take main', 'let go'])
+  assert.deepEqual(w.steps, [`checkout ${BRANCH}`, 'check', 'hold', 'hold ship', 'push', 'let go ship',
+    `queue done ${ITEM} wthead0`, `drop tree ${BRANCH}`, 'take main', 'let go'])
+  assert.ok(!w.steps.some((s) => s.startsWith('tools-work') || s.startsWith('commit work.md')))
   assert.deepEqual(w.flights, ["check --note the runner's own check", 'merge --note onto main, pushed',
     'done --note the board reloads by itself'])
   assert.deepEqual(w.said, ['  check passed (ALL BOARD CHECKS PASSED (fake))', '  pushed wthead0 to main'])
@@ -89,35 +89,26 @@ test('a failed check gets one fix session in the worktree, told why; passing the
   assert.ok(landed(w))
 })
 
-test('still failing after its fix session: parked with why and its log (pushed too), its branch kept; nothing landed', async () => {
+test('still failing after its fix session: parked in the queue folder with why and its log, its branch kept; nothing landed', async () => {
   const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
   w.checks = [false, false]
   w.sessions = [{ result: 'READY abc fix' }]
   await land(w, ITEM, BRANCH)
   const why = `devboard/check.sh failed (tests types) after a fix session (log: ${LOG})`
-  assert.deepEqual(w.steps.slice(-9), ['keep left', 'drop tree', 'work tree', `tools-work park · ${ITEM} · ${why} · ${BRANCH}`,
-    `commit work.md: parked ${ITEM}`, 'hold ship', 'push', 'let go ship', 'drop tree'])
+  assert.deepEqual(w.steps.slice(-4), ['keep left', 'drop tree', `queue parked ${ITEM} · ${why}; its branch: ${BRANCH}`, 'drop tree'])
   assert.ok(w.said.includes(`  parked "${ITEM}": ${why} (its branch: ${BRANCH})`))
   assert.equal(w.flights.at(-1), 'clear')
   assert.ok(!w.steps.includes('hold') && !w.steps.includes('take main'))
 })
 
-test('a park that main overtook is made again on the new main', async () => {
-  const w = toolsKit()
-  w.sessions = [{ result: 'PARKED not now' }]
-  w.checks = [false]
-  w.mains = [true, false]                            // the check's look, then the park's push: main moved
-  await land(w, ITEM, BRANCH)
-  assert.equal(w.steps.filter((s) => s === 'work tree').length, 2)
-  assert.equal(w.steps.filter((s) => s === 'push').length, 1)
-})
-
 test('a clash with main parks it at once, no fix session; main moved with no clash: rebased, said', async () => {
   const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
   w.onMainNow = false
   w.clash = ['a.ts', 'b.ts']
   await land(w, ITEM, BRANCH)
-  assert.ok(w.steps.includes(`tools-work park · ${ITEM} · it clashes with main (a.ts b.ts): rebase it by hand · ${BRANCH}`))
+  assert.ok(w.steps.includes(`queue parked ${ITEM} · it clashes with main (a.ts b.ts): rebase it by hand; its branch: ${BRANCH}`))
   assert.ok(w.steps.includes('give up'))
   assert.deepEqual(w.tasks, [])
   const moved = toolsKit()
@@ -141,11 +132,12 @@ test("only the board's version clashes: main's bumped as the item bumped its own
 
 test('the description clashes too: parked as now, the rebase given up', async () => {
   const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
   w.onMainNow = false
   w.clash = [PLUGIN]
   w.stagesNow = [board('1.40.1'), board('1.42.0', 'Main.'), board('1.41.0', 'Item.')]
   await land(w, ITEM, BRANCH)
-  assert.ok(w.steps.includes(`tools-work park · ${ITEM} · it clashes with main (${PLUGIN}): rebase it by hand · ${BRANCH}`))
+  assert.ok(w.steps.includes(`queue parked ${ITEM} · it clashes with main (${PLUGIN}): rebase it by hand; its branch: ${BRANCH}`))
   assert.ok(w.steps.includes('give up'))
   assert.ok(!w.steps.includes(`settle ${PLUGIN}`))
 })
@@ -157,6 +149,7 @@ test('what the fix session is told: files left uncommitted, or nothing committed
   await land(w, ITEM, BRANCH)
   assert.match(w.tasks[0], /check failed there: uncommitted changes in the worktree: a b c d e \(its output/)
   const none = toolsKit()
+  none.itemFile = '/t/queue/tools/first-item.item'
   none.aheadCount = 0
   none.sessions = [{ result: 'FAILED fix · no idea' }]
   await land(none, ITEM, BRANCH)
@@ -167,6 +160,7 @@ test('what the fix session is told: files left uncommitted, or nothing committed
 
 test('a fix session that did not finish parks; one cut off: the check again in 30 min, or once the limit resets', async () => {
   const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
   w.checks = [false]
   await land(w, ITEM, BRANCH)
   assert.match(w.said.at(-1), /: the fix session did not finish \(no result line\) \(its branch/)
@@ -198,13 +192,13 @@ test('a fix session ending on the API credit: no Opus retry, no park; the check 
   assert.ok(landed(w))
 })
 
-test('main moved before the push: the Done line taken back, checked again, then landed', async () => {
+test('main moved before the push: checked again, then landed', async () => {
   const w = toolsKit()
-  w.mains = [true, false]                            // the check's look, then the push's: main moved
+  w.mains = [true, false, false]                     // the check's look, then the push's: main moved; the next look too
   await land(w, ITEM, BRANCH)
   assert.equal(w.steps.filter((s) => s === 'check').length, 2)
-  assert.ok(w.steps.includes('drop top'))
-  assert.equal(w.steps.filter((s) => s.startsWith('commit work.md: First item. done')).length, 2)
+  assert.equal(w.steps.filter((s) => s === 'push').length, 1)
+  assert.ok(w.steps.indexOf('rebase') > w.steps.indexOf('check'))        // rebased between the two checks
   assert.ok(landed(w))
 })
 
@@ -258,26 +252,6 @@ test('words only: work.md, specs/, notes/, mockups/, memory/ and runner/charter.
   for (const f of ['runner/x.ts', 'devboard/work.md', 'work.md.bak', 'runner/charter.mdx', 'specsheet.md', 'README.md']) {
     assert.ok(!notesOnly(['work.md', f]), f)
   }
-})
-
-test('the Done line waits while work.md is being edited in the worktree, said once', async () => {
-  const w = toolsKit()
-  w.editLooks = 2
-  await land(w, ITEM, BRANCH)
-  assert.equal(w.said.filter((l) => l.includes('an edit in progress')).length, 1)
-  assert.equal(w.slept, 2 * EDIT_LOOK)
-})
-
-test('an item gone from the Queue: its Done line is there all the same, said', async () => {
-  const w = toolsKit()
-  w.found = false
-  await land(w, ITEM, BRANCH)
-  assert.ok(w.said.includes(`  work.md: no Queue item "${ITEM}": its Done line is there all the same`))
-})
-
-test('the Done line: the message after its title in one line, trailers out; none: the title', () => {
-  assert.equal(summaryOf('One\tthing.\n\nAnd  more.\nSigned-off-by: x\n', 'Title'), 'One thing. And more.')
-  assert.equal(summaryOf('Co-Authored-By: x\n', 'Title'), 'Title')
 })
 
 test("the runner's own TypeScript in the board (its reader, the state files) restarts the runners; the rest of the board does not", async () => {
@@ -354,14 +328,6 @@ test('the queue folder: a landed item\'s file goes to done; a part built (a new 
   assert.equal(part.part, '')                       // the part file is gone once used
 })
 
-test('the Done line takes the item\'s title and tag from its file in the queue folder', async () => {
-  const w = toolsKit()
-  w.itemFile = '/t/queue/tools/first-item.item'
-  await land(w, ITEM, BRANCH)
-  assert.ok(w.steps.includes(`tools-work done · ${ITEM} · wthead0 · What it did, in *plain* words. · /t/queue/tools/first-item.item`),
-    w.steps.join(' / '))
-})
-
 test('a queue folder that does not take the change is said, the landing goes on', async () => {
   const w = toolsKit()
   w.queueSaves = false
@@ -370,7 +336,7 @@ test('a queue folder that does not take the change is said, the landing goes on'
   assert.ok(w.steps.includes('take main'))
 })
 
-test('a park of a folder item parks it in the queue folder with its why; work.md not edited, nothing pushed', async () => {
+test('a park of a folder item parks it in the queue folder with its why; nothing pushed, no work.md line', async () => {
   const w = toolsKit()
   w.itemFile = '/t/queue/tools/first-item.item'
   w.checks = [false]
@@ -378,7 +344,7 @@ test('a park of a folder item parks it in the queue folder with its why; work.md
   await land(w, ITEM, BRANCH)
   assert.deepEqual(w.steps.filter((s) => s.startsWith('queue parked')),
     [`queue parked ${ITEM} · the fix session says: not now; its branch: ${BRANCH}`])
-  assert.ok(!w.steps.some((s) => s.startsWith('tools-work park') || s === 'push' || s.startsWith('commit work.md: parked')))
+  assert.ok(!w.steps.some((s) => s.startsWith('tools-work') || s === 'push' || s.startsWith('commit')))
   assert.equal(w.steps.at(-1), 'drop tree')
 })
 
@@ -392,11 +358,11 @@ test('a queue folder that does not take the park is said', async () => {
   assert.ok(w.said.includes(`  the queue folder did not park "${ITEM}" (see queue.log): it stays queued`))
 })
 
-test('a park with no file in the queue folder (an old item): the text comes from work.md, nothing to remove', async () => {
+test('a park with no file in the queue folder: said, nothing pushed, no commit', async () => {
   const w = toolsKit()
   w.checks = [false]
   w.sessions = [{ result: 'PARKED not now' }]
   await land(w, ITEM, BRANCH)
-  assert.ok(w.steps.some((s) => s.endsWith(` · ${BRANCH}`)))
-  assert.ok(!w.steps.some((s) => s.startsWith('queue parked')))
+  assert.ok(w.said.includes(`  park: no item "${ITEM}" in the queue folder`))
+  assert.ok(!w.steps.some((s) => s.startsWith('queue parked') || s === 'push' || s.startsWith('commit') || s.startsWith('tools-work')))
 })

@@ -64,7 +64,7 @@ test('run again it writes nothing twice, and says "already moved" once work.md h
   const before = k.onOrigin()
   assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 0'])   // the Queue is still in work.md: to take out
   assert.deepEqual(k.onOrigin(), before)
-  assert.equal(k.run('tools-work', ['unqueue', join(k.tools, 'work.md')]).status, 0)
+  writeFileSync(join(k.tools, 'work.md'), WORK_MD.replace(/## Queue \(in order\)[\s\S]*?(?=## Waiting)/, ''))   // the Queue taken out
   git(k.clone, 'commit', '-qam', 'the Queue moved')
   git(k.clone, 'push', '-q', 'origin', 'main')
   assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'already moved'])

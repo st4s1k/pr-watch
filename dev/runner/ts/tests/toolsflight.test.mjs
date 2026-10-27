@@ -1,7 +1,7 @@
 // The tools item in flight's writer (run-queue.sh tools-flight, runner/ts/toolsflight.ts): an item named by its start
-// takes its title, size and kind from work.md, each stage keeps when it began, who builds it is kept, a link and a
+// takes its title, size and kind from the queue folder's files, each stage keeps when it began, who builds it is kept, a link and a
 // failed check only by the call that names them. The board's reading of it: devboard/tests/reader-tools.test.ts.
-// Made-up work.md texts and files in a temp folder. Run by node's own test runner (devboard/check.sh runner):
+// Made-up item texts and files in a temp folder. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -13,8 +13,7 @@ import { findItem } from '../toolsflight.ts'
 import { tempDir } from './tempdir.mjs'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
-const WORK = '# Tools queue\n\n## Queue (in order)\n\n1. **The item being built.** *(M · feature)* Text.\n   More text.\n' +
-  '2. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **Done before.** *(S · bug)* abc1234.\n'
+const ITEMS = ['**The item being built.** *(M · feature)* Text.\nMore text.\n', '**A small one.** *(S · polish)* Text.\n']
 
 // The tool on a record of the test's own: its exit status; the record after it (null: none)
 function flight(it, name = 'state/tools-flight.json') {
@@ -24,11 +23,12 @@ function flight(it, name = 'state/tools-flight.json') {
   return { path, run, record: () => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null) }
 }
 
-test("an item named by its start takes its title, size and kind from work.md's queue", () => {
-  assert.deepEqual(findItem('A small', WORK), ['A small one.', 'S', 'polish'])
-  assert.deepEqual(findItem('The item being built...', WORK), ['The item being built.', 'M', 'feature'])
-  assert.deepEqual(findItem('Not there', WORK), ['Not there', '', ''])
-  assert.deepEqual(findItem('Done before', WORK), ['Done before', '', ''])        // done: not in the queue's shape
+test("an item named by its start takes its title, size and kind from the queue folder's files", () => {
+  assert.deepEqual(findItem('A small', ITEMS), ['A small one.', 'S', 'polish'])
+  assert.deepEqual(findItem('The item being built...', ITEMS), ['The item being built.', 'M', 'feature'])
+  assert.deepEqual(findItem('A small one.', ['**A small one. Part 2.** *(L · bug)* x\n', ...ITEMS]), ['A small one.', 'S', 'polish'])   // the whole title first
+  assert.deepEqual(findItem('Not there', ITEMS), ['Not there', '', ''])
+  assert.deepEqual(findItem('Done before', []), ['Done before', '', ''])           // no file: the start itself
 })
 
 test('each stage keeps when it began, and the file is written whole', (it) => {

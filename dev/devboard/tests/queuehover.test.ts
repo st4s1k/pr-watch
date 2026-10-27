@@ -72,3 +72,18 @@ test('the item being built has no [ Park ]: a click on its row parks nothing', a
   expect(await drawn(ui, 'queue')).not.toContain('[ Park ]')
   expect(calls.runs.filter((argv) => argv.includes('park'))).toEqual([])
 })
+
+// The hovered row sits on a faint band, its text bold, its tag in the text colour (the maintainer, 2026-10-22: "B"):
+// painted from the hit layer's hover, so the row's key 'band-<list><k>' exists only under the pointer
+test('the hovered row has the band, bold text and no colour; the others and a left list have none', async ($, on) => {
+  stubs(on, [DATA])
+  const ui = await opened($, 140)
+  expect(await ui.find({ key: 'band-queue1' })).toBeUndefined()
+  await ui.pointer({ type: 'move', x: 20, y: 1, ...IN })
+  const band = await ui.find({ key: 'band-queue1' })
+  expect(band?.props.backgroundColor).toBe('userMessageBackground')
+  expect(await ui.find({ key: 'band-queue0' })).toBeUndefined()
+  expect(await ui.find({ key: 'band-queue2' })).toBeUndefined()
+  await ui.pointer({ type: 'leave', x: 20, y: 1, ...IN })
+  expect(await ui.find({ key: 'band-queue1' })).toBeUndefined()
+})

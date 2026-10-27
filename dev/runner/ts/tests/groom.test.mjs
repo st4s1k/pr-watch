@@ -122,6 +122,9 @@ test('what started it: each list once, in the order first seen', () => {
   assert.equal(startedBy(['tools\ta']), "1 added to the tools' queue")
 })
 
+// WORK.md is named only for the Kinds line of its rules, never as a list
+const NO_LIST = /WORK\.md(?!'s Rules for building)/
+
 test("the tools' groom: says its own list, and its task names the queue folder and no inbox, never WORK.md", async () => {
   const w = world({ scope: 'tools' })
   await groomOn(w, 'tools', ['A tool.'])
@@ -130,7 +133,8 @@ test("the tools' groom: says its own list, and its task names the queue folder a
   assert.match(task, /the item files in \/t\/queue\/tools\//)
   assert.ok(!task.includes('inbox') && !task.includes('work.md'))
   assert.match(task, /run-queue\.sh groom drop tools /)
-  assert.ok(!task.includes('WORK.md'))
+  assert.doesNotMatch(task, NO_LIST)
+  assert.match(task, /\(d\) an item's kind follows the Kinds line in \/r\/WORK\.md's Rules for building/)
 })
 
 test("the queues' task names the lists, the decisions, the new titles and the one last line", () => {
@@ -162,7 +166,8 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
   assert.match(q, /\/t\/queue\/app\//)
   assert.match(q, /\/t\/run-queue\.sh groom drop <queue\|bugs> /)
   assert.match(q, /folded into/)
-  assert.ok(!q.includes('remove-<name>') && !q.includes('WORK.md'))
+  assert.ok(!q.includes('remove-<name>'))
+  assert.doesNotMatch(q, NO_LIST)
   assert.match(q, /\/t\/run-queue\.sh queue-add <name> <file> \[--lane bugs for a Bugs item\] --force/)
   assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs\|waiting> /)
   const tools = groomPrompt('/t', '/r', 'tools', ['N.'])

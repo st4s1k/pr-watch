@@ -2,7 +2,7 @@
 // rather orchestrators responisiblity, the main runner"): at most 3 in 12 h per lane, no usage gate (only the
 // account's limit: then again once it resets, at most 30 min later, no try). Its task names what went wrong, the
 // log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug item, the tools as
-// a tools item in work.md). Each step one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor did>".
+// a tools item in dev/queue/tools/). Each step one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor did>".
 // Pure: the world comes in as a DoctorWorld (watchdog.ts's).
 import { MOST, recentTries, triesIn } from '../../devboard/hooks/reader/tries.ts'
 import { LIMIT_WAIT, NO_RESET } from './limitwait.ts'
@@ -56,7 +56,7 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   `${t}/run-queue.sh queue-add --force doctor-<name> ${t}/sessions/doctor-<name>.item); a fault in the tools (the ` +
   `runners, the watchdog, the dev board) as a tools item the same way, with --lane tools (${t}/run-queue.sh queue-add ` +
   `--force --lane tools doctor-<name> ${t}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then ` +
-  'what went wrong; it lands in the tools\' queue folder at its place by the rule; never edit work.md yourself). Never edit the ' +
+  'what went wrong; it lands in the tools\' queue folder at its place by the rule; never edit WORK.md yourself). Never edit the ' +
   "tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, " +
   'its LaunchAgent, ' +
   "real GitHub (beyond main through the runner) or ../pr-watch-work/dev; do not start a runner or a loop (the watchdog " +

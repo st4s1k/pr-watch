@@ -11,6 +11,7 @@ from fixpush import record, words  # noqa: E402
 read, of, change, offered, on, stamp, drop = (record.read, record.of, record.change, record.offered, record.on,
                                            record.stamp, record.drop)
 offer, replies, pushed, held, READY = words.offer, words.replies, words.pushed, words.held, words.READY
+net_retry, NET_RETRY = words.net_retry, words.NET_RETRY    # what a fix session is told once GitHub answers again
 nothing_to_push = words.nothing_to_push                  # what a fix with no file of the repo is told
 PUSH_NOTE = words.PUSH_NOTE                              # the line a fix session's push note starts with
 ONE_COMMIT, THREADS = words.ONE_COMMIT, words.THREADS   # how a fix is pushed; what your session does with the threads

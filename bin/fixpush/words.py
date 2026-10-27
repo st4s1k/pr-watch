@@ -24,6 +24,11 @@ NOTHING_TO_PUSH = ("Nothing to push: apply the new description on GitHub yoursel
 REPLIES = ("pr-watch saw your push {sha}: it is the change the review read, and it fixes {ids}. Now post the replies "
            "you drafted to {labels}, with one command: {command}. Each one goes up once, in your user's name. Then "
            + SETTLE + ".")
+NET_BACK = "GitHub answers again. What failed on the network was not done: "
+NET_RETRY = {"push": NET_BACK + "your push. Push the same fixes again, as before, then post your replies with {command}.",
+             "replies": NET_BACK + "your replies. Post them with {command}.",
+             "description": NET_BACK + "the edit of the PR's description. Make it again, then post your replies with "
+                                       "{command}."}   # bin/fixpush/netfail.py: what a fix session said failed
 # the first line of a fix session's push note (skills/pr-fix, step 5): PR Watch's own mark, so core/reviewbody.is_own()
 # knows the note and a teammate's comment before it is not read as answered by it
 PUSH_NOTE = "<!-- pr-watch:push-note -->"
@@ -50,6 +55,11 @@ def nothing_to_push(command):
 def replies(sha, ids, labels, command):
     """The words to your session once its push is seen: post the replies drafted to `labels`."""
     return REPLIES.format(sha=sha[:7], ids=", ".join(ids), labels=", ".join(labels), command=command)
+
+
+def net_retry(what, command):
+    """The words to your session once GitHub answers again: finish `what` ("push", "replies", "description")."""
+    return NET_RETRY[what].format(command=command)
 
 
 def pushed(entry):

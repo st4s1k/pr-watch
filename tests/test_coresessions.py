@@ -56,39 +56,39 @@ class TheStandIn(unittest.TestCase):
     """fakes.Tmux answers core/tmux.py's calls as a server would: what runs, how it ended, what it shows."""
 
     def setUp(self):
-        self.fake = fakes.Tmux({"pr-watch-api-7": {}, "pr-watch-old-3": {"server": tmux.OLD_SERVER},
-                                "pr-watch-api-9": {"dead": "exited with status 1", "screen": "Error: boom\n"}})
+        self.fake = fakes.Tmux({"review-api-7": {}, "review-old-3": {"server": tmux.OLD_SERVER},
+                                "review-api-9": {"dead": "exited with status 1", "screen": "Error: boom\n"}})
         patch = mock.patch.object(tmux, "run", self.fake)
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_a_session_runs_on_its_server_and_its_end_is_told(self):
-        self.assertEqual(tmux.server_of("pr-watch-api-7"), tmux.SERVER)
-        self.assertEqual(tmux.server_of("pr-watch-old-3"), tmux.OLD_SERVER, "one an older version started")
-        self.assertIsNone(tmux.server_of("pr-watch-api-8"))
-        self.assertTrue(tmux.alive("pr-watch-api-7"))
-        self.assertFalse(tmux.alive("pr-watch-api-9"))
-        self.assertEqual(tmux.dead("pr-watch-api-9"), "exited with status 1")
-        self.assertEqual(tmux.run("capture-pane", "-p", "-t", "=pr-watch-api-9:").stdout, "Error: boom\n")
+        self.assertEqual(tmux.server_of("review-api-7"), tmux.SERVER)
+        self.assertEqual(tmux.server_of("review-old-3"), tmux.OLD_SERVER, "one an older version started")
+        self.assertIsNone(tmux.server_of("review-api-8"))
+        self.assertTrue(tmux.alive("review-api-7"))
+        self.assertFalse(tmux.alive("review-api-9"))
+        self.assertEqual(tmux.dead("review-api-9"), "exited with status 1")
+        self.assertEqual(tmux.run("capture-pane", "-p", "-t", "=review-api-9:").stdout, "Error: boom\n")
 
     def test_kill_closes_it_on_either_server_and_a_new_one_runs(self):
-        tmux.kill("pr-watch-old-3")
-        tmux.kill("pr-watch-api-7")
-        self.assertEqual(self.fake.names(), ["pr-watch-api-9"])
-        self.assertEqual(tmux.run("new-session", "-d", "-s", "pr-watch-api-8", "claude").returncode, 0)
-        self.assertTrue(tmux.alive("pr-watch-api-8"))
-        self.assertEqual(tmux.run("new-session", "-d", "-s", "pr-watch-api-8", "claude").returncode, 1,
+        tmux.kill("review-old-3")
+        tmux.kill("review-api-7")
+        self.assertEqual(self.fake.names(), ["review-api-9"])
+        self.assertEqual(tmux.run("new-session", "-d", "-s", "review-api-8", "claude").returncode, 0)
+        self.assertTrue(tmux.alive("review-api-8"))
+        self.assertEqual(tmux.run("new-session", "-d", "-s", "review-api-8", "claude").returncode, 1,
                          "a name taken: tmux says duplicate session")
-        self.assertIn((tmux.SERVER, ("kill-session", "-t", "=pr-watch-api-7")), self.fake.calls)
+        self.assertIn((tmux.SERVER, ("kill-session", "-t", "=review-api-7")), self.fake.calls)
 
     def test_a_key_or_paste_into_a_gone_window_is_refused_as_tmux_refuses_it(self):
-        self.assertTrue(paneinput.key("pr-watch-api-7", "Escape"))
-        self.assertFalse(paneinput.key("pr-watch-api-8", "Escape"), "no such window: tmux says can't find session")
-        self.assertEqual(paneinput.type_into("pr-watch-api-8", "hi"), paneinput.REFUSED)
+        self.assertTrue(paneinput.key("review-api-7", "Escape"))
+        self.assertFalse(paneinput.key("review-api-8", "Escape"), "no such window: tmux says can't find session")
+        self.assertEqual(paneinput.type_into("review-api-8", "hi"), paneinput.REFUSED)
         self.assertEqual(tmux.run("list-panes", "-a").returncode, 0, "a call that names no session")
 
     def test_attach_names_the_server(self):
-        self.assertEqual(tmux.attach_command("pr-watch-api-7"), "tmux -L pr-watch attach -t pr-watch-api-7")
+        self.assertEqual(tmux.attach_command("review-api-7"), "tmux -L pr-watch attach -t review-api-7")
 
 
 class ClaudeSettings(unittest.TestCase):
@@ -104,24 +104,24 @@ class ClaudeSettings(unittest.TestCase):
 class SessionEnv(unittest.TestCase):
 
     def test_the_pairs_name_the_session_its_config_and_path_and_gh_opens_no_page(self):
-        pairs = sessionenv.pairs("pr-watch-api-7", "/bin:/usr/bin", "/c/config.json")
+        pairs = sessionenv.pairs("review-api-7", "/bin:/usr/bin", "/c/config.json")
         values = pairs[1::2]
         self.assertEqual(set(pairs[0::2]), {"-e"})
-        self.assertEqual(values, ["PR_WATCH_BACKGROUND=pr-watch-api-7", "PR_WATCH_CONFIG=/c/config.json",
+        self.assertEqual(values, ["PR_WATCH_BACKGROUND=review-api-7", "PR_WATCH_CONFIG=/c/config.json",
                                   "PATH=/bin:/usr/bin", sessionenv.NO_BYTECODE, sessionenv.NO_PAGE])
         self.assertEqual(sessionenv.NO_PAGE, "GH_BROWSER=true")
 
     def test_no_config_pair_unless_the_install_got_an_override(self):
         """~/.pr-watch is the default of every copy: a session finds it without being told (core/home.py)."""
-        values = sessionenv.pairs("pr-watch-api-7", "/bin", None)[1::2]
-        self.assertEqual(values, ["PR_WATCH_BACKGROUND=pr-watch-api-7", "PATH=/bin", sessionenv.NO_BYTECODE, sessionenv.NO_PAGE])
+        values = sessionenv.pairs("review-api-7", "/bin", None)[1::2]
+        self.assertEqual(values, ["PR_WATCH_BACKGROUND=review-api-7", "PATH=/bin", sessionenv.NO_BYTECODE, sessionenv.NO_PAGE])
 
     def test_a_repo_on_an_enterprise_host_gives_its_session_that_host_for_every_gh_call(self):
         """A pass's bare `gh api repos/…` went to github.com and a reply on an Enterprise PR failed with 404."""
-        enterprise = sessionenv.pairs("pr-watch-api-7", "/bin", "/c/config.json", "github.example.com")[1::2]
+        enterprise = sessionenv.pairs("review-api-7", "/bin", "/c/config.json", "github.example.com")[1::2]
         self.assertIn("GH_HOST=github.example.com", enterprise)
         for own in ("github.com", None, ""):
-            self.assertFalse([value for value in sessionenv.pairs("pr-watch-api-7", "/bin", "/c/config.json", own)[1::2]
+            self.assertFalse([value for value in sessionenv.pairs("review-api-7", "/bin", "/c/config.json", own)[1::2]
                               if value.startswith("GH_HOST")], f"host {own!r}: gh's own default is right")
 
 

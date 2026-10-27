@@ -400,7 +400,7 @@ class KeepsReview(unittest.TestCase):
         self.box.git(self.mine, "checkout", "-q", "--detach", self.head)
         os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
         with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:
-            json.dump({"pr-watch-api-199": {"name": "pr-watch-api-199", "repo": "api", "pr": 199, "private": True,
+            json.dump({"review-api-199": {"name": "review-api-199", "repo": "api", "pr": 199, "private": True,
                                             "session": "session-a", "where": self.mine}}, out)
         started = self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py"), "self-start", "api",
                                 "199", "session-a"])

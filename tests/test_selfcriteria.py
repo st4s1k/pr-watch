@@ -45,7 +45,7 @@ def draft(**more):
 class Prompt(unittest.TestCase):
 
     def test_the_first_pass_is_asked_for_the_table_and_each_findings_severity(self):
-        said = selfreview.prompt({"state_dir": "/s"}, API, 5, "s1", "pr-watch-api-5", 30, 30, "/h")
+        said = selfreview.prompt({"state_dir": "/s"}, API, 5, "s1", "review-api-5", 30, 30, "/h")
         for words in ('"severity": "critical" or "minor"', '"acs": its criteria (under any heading), one row each',
                       '"verdict": "met", "partly", "missed" or "out of scope"', '"test" (the test that shows it)',
                       "Critical first: go through the ticket's criteria one by one before any detail",

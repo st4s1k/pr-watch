@@ -176,7 +176,7 @@ class Server(unittest.TestCase):
                                          headers={"Content-Type": "application/json"})
         urllib.request.urlopen(request, timeout=browser.PATIENCE).read()
         listener.kinds_until("health")                    # the press, and its file
-        name = "pr-watch-api-209"                         # a pass starts: a read; its status file: the cards alone
+        name = "review-api-209"                         # a pass starts: a read; its status file: the cards alone
         os.makedirs(os.path.join(self.box.state, "background", name), exist_ok=True)
         at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:

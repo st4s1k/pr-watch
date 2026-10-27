@@ -147,7 +147,7 @@ class Told(unittest.TestCase):
         record = {"id": "ea7258966106"}
         with mock.patch.object(reporttell.devhands, "spawn") as spawn:
             reporttell.filed(self.config, record, TEXT, "")
-            reporttell.filed(self.config, record, TEXT, "pr-watch-web-9")
+            reporttell.filed(self.config, record, TEXT, "review-web-9")
             spawn.assert_not_called()
             reporttell.filed(self.config, record, TEXT, WINDOW)
         spawn.assert_called_once_with(os.path.abspath(reporttell.__file__), self.config["state_dir"], WINDOW,

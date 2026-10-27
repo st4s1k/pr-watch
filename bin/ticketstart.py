@@ -252,15 +252,15 @@ def begin(config, story, held, now, hands, part=None):
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story, held))
     own = story if part else held["key"]                   # a subtask's session is named and placed by its own key
-    session, name = str(uuid.uuid4()), sessions.new(config["state_dir"], "build" if held.get("build") else "plan", repo["name"], ticket=own)
+    session = str(uuid.uuid4())
     subtasks = story_subtasks(config, held["key"], story, hands)
     keys = story_keys(held["key"], story, subtasks)
     limits = limits_of(config, story, held, hands, where, session, subtasks)
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
     prompt = first_prompt(config, story, held, where, extra) + reviews.standing_paragraph(model)   # on Opus: last
-    hands.launch(config, repo, name, where, session, name, prompt, limits, flags, system=system,
-                 status=status_of(config, held["key"]))
+    with sessions.reserved(config["state_dir"], "build" if held.get("build") else "plan", repo["name"], ticket=own) as name:
+        hands.launch(config, repo, name, where, session, name, prompt, limits, flags, system=system, status=status_of(config, held["key"]))
     known = keys[1:] or (held.get("subtasks") if held["key"] == story else None)   # Jira silent: the ones it had
     subtasks = {"subtasks": known} if known else {}        # their steps and questions are the session's too
     return dict({field: value for field, value in held.items() if field not in ("from", "subtasks")}, state="started",

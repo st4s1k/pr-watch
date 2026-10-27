@@ -427,7 +427,7 @@ class Stack(unittest.TestCase):
         box = self.box
         box.edit_config(lambda c: c.update(auto_rebase={"on": False}))
         box.push_to("acme/api", {"other.txt": "x\n"})
-        box.put_state(os.path.join("background", "sessions.json"), {"pr-watch-api-150": {
+        box.put_state(os.path.join("background", "sessions.json"), {"review-api-150": {
             "repo": "api", "pr": 150, "startedAt": "2026-10-05T12:00:00Z", "limit": 30, "stay": 10, "private": True}})
         press = lambda key: box.run(["/usr/bin/python3", os.path.join(BIN, "rebasenow.py"), key])
         summary = lambda: json.loads(box.state_file(os.path.join("rebase", "now.json")))["summary"]["text"]

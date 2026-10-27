@@ -26,6 +26,8 @@ session name. Messages for a PR go to the session the table names for it, not to
 |---|---|
 | `make(job, repo, pr, ticket, round)` | the name for those parts; a round from 2 ends in `-<round>` |
 | `new(state_dir, job, repo, pr, ticket)` | the next free name: the first is `make()`'s, then `-2`, `-3`… |
+| `give_back(state_dir, name)` | takes a name back when its session never started, so the next one is not `-2` |
+| `reserved(state_dir, job, repo, pr, ticket)` | `with … as name:` the same as `new()`, given back when the block raises, so a start that failed leaves no `-2` |
 | `read(name, repos)` | `{job, ticket, repo, pr, round, old}`, or None for a name that is not PR Watch's; repo and PR need `repos` (the repos' names) |
 | `ours(name)` | whether PR Watch started the session (a job, a chat, the timer), not you |
 | `for_pr(rows, repos, repo, pr, jobs)` | the session row updated last that the table names for that repo and PR (`jobs`: fix, check, conflict) |
@@ -40,4 +42,4 @@ session name. Messages for a PR go to the session the table names for it, not to
 | File | Job |
 |---|---|
 | `api.py` | the names others may use |
-| `names.py` | the table: make, new, read, ours, for_pr |
+| `names.py` | the table: make, new, give_back, read, ours, for_pr |

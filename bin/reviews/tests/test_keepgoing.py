@@ -159,7 +159,7 @@ class Nudge(Folder):
         def type_into(window, text, log, before):
             typed.append((window, text))
             return "sent"
-        sent = keepgoing.nudge(record, "pr-watch-api-5", "posting the verdict, end-pass", now, [row] if row else [],
+        sent = keepgoing.nudge(record, "review-api-5", "posting the verdict, end-pass", now, [row] if row else [],
                                type_into)
         return sent, typed
 
@@ -167,7 +167,7 @@ class Nudge(Folder):
         record = self.record()
         sent, typed = self.send(record, self.row())
         self.assertEqual(sent, "sent")
-        self.assertEqual(typed, [("pr-watch-api-5", "Your task still has open items: posting the verdict, end-pass. "
+        self.assertEqual(typed, [("review-api-5", "Your task still has open items: posting the verdict, end-pass. "
                                   "Continue with them. If one is blocked, say what is blocking it.")])
         self.assertEqual((record["nudged"], record["nudgedAt"]), (1, stamp(T0)))
 
@@ -224,12 +224,12 @@ class Turn(unittest.TestCase):
 
     def test_a_pass_that_may_wait_for_your_answer_gets_none(self):
         with mock.patch.object(keepgoing, "nudge") as nudge:
-            self.assertEqual(turn.go_on(self.config, "pr-watch-api-5", {"asking": stamp(T0)}, T0, "api PR 5",
+            self.assertEqual(turn.go_on(self.config, "review-api-5", {"asking": stamp(T0)}, T0, "api PR 5",
                                         "background review"), [])
         nudge.assert_not_called()
 
     def test_an_idle_pass_is_told_its_open_steps_and_it_is_logged(self):
-        status = os.path.join(self.tmp, "background", "pr-watch-api-5", "status")
+        status = os.path.join(self.tmp, "background", "review-api-5", "status")
         os.makedirs(os.path.dirname(status))
         files.write_text(status, "6 posting the verdict\n")
 
@@ -237,10 +237,10 @@ class Turn(unittest.TestCase):
             record["nudged"] = 1
             return "sent"
         with mock.patch.object(keepgoing, "nudge", side_effect=nudge) as told:
-            said = turn.go_on(self.config, "pr-watch-api-5", {}, T0, "api PR 5", "background review")
-        self.assertEqual(told.call_args.args[1:3], ("pr-watch-api-5", "posting the verdict, end-pass"))
+            said = turn.go_on(self.config, "review-api-5", {}, T0, "api PR 5", "background review")
+        self.assertEqual(told.call_args.args[1:3], ("review-api-5", "posting the verdict, end-pass"))
         self.assertEqual(said, [("api PR 5: background review went idle with its steps open; told to go on with "
-                                 "posting the verdict, end-pass (1 of 2, sent) (tmux pr-watch-api-5)", None)])
+                                 "posting the verdict, end-pass (1 of 2, sent) (tmux review-api-5)", None)])
 
 
 if __name__ == "__main__":

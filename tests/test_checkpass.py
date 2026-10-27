@@ -404,18 +404,18 @@ class Held(Base):
 
     def test_a_pass_in_line_names_the_open_review_window_it_waits_for(self):
         window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z"}
-        self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), True)
+        self.assertEqual(self.listed({"review-api-12": window}).get("windowOpen"), True)
 
     def test_a_pass_in_line_says_you_have_the_window_open(self):
         window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z"}
         with mock.patch.object(reviews.sessionend, "busy", return_value=True):
-            self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), "open")
+            self.assertEqual(self.listed({"review-api-12": window}).get("windowOpen"), "open")
 
     def test_a_pass_in_line_says_the_review_owes_an_answer(self):
         window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z",
                   "private": True}
         with mock.patch.object(reviewstop, "owed", return_value=True):
-            self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), "owes")
+            self.assertEqual(self.listed({"review-api-12": window}).get("windowOpen"), "owes")
 
     def test_a_pass_in_line_names_no_wait_with_no_window_open(self):
         self.assertNotIn("windowOpen", self.listed({}))
@@ -713,7 +713,7 @@ class Session(unittest.TestCase):
         tools = checkpass.allowed_tools("/s/own", background.spelled, "/h")
         refused = 'gh pr view 84 --repo acme/api --json comments --jq ".comments[-1].body"'
         self.assertFalse(permrules.matches(refused, tools))
-        text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "review-api-12", "/s/own", False, 20, 30, "/h")
         self.assertIn("and prints them as posted; do not read the PR's comments with gh, they are not on your list",
                       text)
 
@@ -730,7 +730,7 @@ class Session(unittest.TestCase):
                       f"gh pr view 74 --repo acme/api --json {fields} --web"):
             self.assertFalse(permrules.matches(other, tools), other)
         for private in (False, True):
-            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
+            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "review-api-74", "/s/own", private, 20, 30,
                                     "/h")
             self.assertIn(f"gh pr view 74 --repo github.com/acme/api --json {fields} as written", text,
                           "its host too: on GitHub Enterprise gh would ask github.com")
@@ -759,7 +759,7 @@ class Session(unittest.TestCase):
                       "git push origin HEAD", "git checkout main", "git grep -Ocat x"):
             self.assertFalse(allowed(other), other)
         for private in (False, True):
-            text = checkpass.prompt({"state_dir": "/s"}, API, 86, "s1", "pr-watch-api-86", "/s/own", private, 20, 30,
+            text = checkpass.prompt({"state_dir": "/s"}, API, 86, "s1", "review-api-86", "/s/own", private, 20, 30,
                                     "/h")
             for said in ("git runs in this folder, no git -C", "/h/watch-prs.py checks-runs api 86 s1 <its file's name",
                          "/h/watch-prs.py checks-summary api 86 s1 <run>", "No other gh command is on your list."):
@@ -775,7 +775,7 @@ class Session(unittest.TestCase):
                         "gh run view 405552 --log-failed --repo acme/api"):
             self.assertFalse(allowed(refused), refused)
         for private in (False, True):
-            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
+            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "review-api-74", "/s/own", private, 20, 30,
                                     "/h")
             self.assertIn("A run's whole failed log, saved in a file of your own folder to Read and grep: "
                           "/h/watch-prs.py checks-log api 74 s1 <run> --whole (it prints the file's path; not gh run "
@@ -821,18 +821,18 @@ class Session(unittest.TestCase):
 
     def test_its_prompt_reads_attempts_first_and_says_where_the_findings_go(self):
         config = {"state_dir": "/s"}
-        text = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        text = checkpass.prompt(config, API, 12, "s1", "review-api-12", "/s/own", False, 20, 30, "/h")
         self.assertIn("/h/watch-prs.py checks-start api 12 s1", text)
         self.assertIn("its attempts (a flaky check only when this same commit went red, then green", text)
         self.assertIn("in the PR's triage note", text)
-        mine = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", True, 20, 30, "/h")
+        mine = checkpass.prompt(config, API, 12, "s1", "review-api-12", "/s/own", True, 20, 30, "/h")
         self.assertIn("nothing goes to GitHub", mine)
 
     def test_your_pr_s_prompt_says_a_red_required_check_is_yours_to_fix(self):
         """Item: "A red required check on your PR is yours to fix": the ticket-workflow skill's rule. Its verdict
         names the fix, in this PR or its own small PR to rebase on; flaky only red, then green on one commit."""
         config = {"state_dir": "/s"}
-        mine = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", True, 20, 30, "/h")
+        mine = checkpass.prompt(config, API, 12, "s1", "review-api-12", "/s/own", True, 20, 30, "/h")
         for said in ("A red required check is theirs to fix, whoever broke it: never only re-run and wait.",
                      "a flaky test only when this same commit went red, then green; still theirs to fix",
                      "main's, still theirs to fix, in its own small PR",
@@ -841,7 +841,7 @@ class Session(unittest.TestCase):
             self.assertIn(said, mine)
         self.assertNotIn("there: not this PR", mine)
         self.assertNotIn("the PR innocent", mine)
-        others = checkpass.prompt(config, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        others = checkpass.prompt(config, API, 12, "s1", "review-api-12", "/s/own", False, 20, 30, "/h")
         self.assertNotIn("theirs to fix", others, "another's PR keeps today's verdicts")
         self.assertIn("main's runs (the same failure there: not this PR", others)
 
@@ -852,7 +852,7 @@ class Session(unittest.TestCase):
         <commit> (850 → 5090 ms)", flaky only red then green on one commit, never move a test out of the required
         job."""
         for private in (False, True):
-            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
+            text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "review-api-74", "/s/own", private, 20, 30,
                                     "/h")
             for said in ("a timing test (a measured number against a limit",
                          "the same number in main's earlier runs' logs (checks-log <run> --whole, then grep its name; "
@@ -869,7 +869,7 @@ class Session(unittest.TestCase):
         """Item: "A check GitHub does not require gets no failing-check pass, and no pass ever suggests splitting a
         PR". On trading #198 a pass twice suggested a split to turn the size labeler green."""
         for private in (False, True):
-            text = checkpass.prompt({"state_dir": "/s"}, API, 198, "s1", "pr-watch-api-198", "/s/own", private, 20,
+            text = checkpass.prompt({"state_dir": "/s"}, API, 198, "s1", "review-api-198", "/s/own", private, 20,
                                     30, "/h")
             self.assertIn("Never suggest splitting the PR, whatever the check fails on.", text, private)
             self.assertNotIn("not required", text, private)

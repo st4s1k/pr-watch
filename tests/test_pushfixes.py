@@ -954,10 +954,10 @@ class Comments(Base):
         done = run("commentreport.py", "api", "199", "c5", "fixed", "why", "--folder", self.tmp, "--diff", "-")
         self.assertEqual(done.returncode, 1)
         self.assertIn("[--folder <path> | --diff <file>|-]", done.stderr, "a fix has one place: the usage")
-        done = run("commentreport.py", "api", "199", "c5", "fixed", "why", PR_WATCH_BACKGROUND="pr-watch-api-199")
+        done = run("commentreport.py", "api", "199", "c5", "fixed", "why", PR_WATCH_BACKGROUND="review-api-199")
         self.assertEqual((done.returncode, done.stderr.strip()), (1, "pr-watch: the word on a teammate's comment is the "
                                                                      "session's on the PR's branch, not the review's"))
-        done = run("postreplies.py", "api", "199", PR_WATCH_BACKGROUND="pr-watch-api-199")
+        done = run("postreplies.py", "api", "199", PR_WATCH_BACKGROUND="review-api-199")
         self.assertEqual((done.returncode, done.stderr.strip()), (1, "pr-watch: the replies are the session's on the "
                                                                      "PR's branch, not the review's"))
 
@@ -1288,7 +1288,7 @@ class Handed(Base):
         self.assertEqual(self.command("change-done", "api", "199", "h7", "done", "--folder", self.clone),
                          (1, "api #199: no handed change h7; its changes: h1\n"))
         self.assertEqual(self.command("change-done", "api", "199", "h1", " "), (1, "say what you did, in one line\n"))
-        self.assertEqual(self.command("change", "api", "199", "Drop the timer", background="pr-watch-api-199")[0],
+        self.assertEqual(self.command("change", "api", "199", "Drop the timer", background="review-api-199")[0],
                          "pr-watch: a handed change is between the ticket's sessions, not the review's")
         self.assertEqual(self.command("change", "api", "199")[0], handchange.__doc__)
         self.assertEqual(len(handed.of(self.config["state_dir"], "api", 199)), 1, "nothing more handed")

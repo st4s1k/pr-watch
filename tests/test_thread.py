@@ -142,13 +142,13 @@ class Threads(unittest.TestCase):
         self.assertEqual(self.reply("f9", "why?"), (1, "api #199: no finding f9; its findings: none"),
                          "your side is not offered the comments")
         self.assertEqual(len(thread.of(self.config["state_dir"], "api", 199)["log"]), 2, "nothing kept for those")
-        code, said, spawned = self.main("api", "199", "c14628", "ready to push", window="pr-watch-api-199")
+        code, said, spawned = self.main("api", "199", "c14628", "ready to push", window="review-api-199")
         self.assertEqual((code, spawned), (0, [mock.call("api", 199)]), said)
-        self.assertEqual(self.main("api", "199", "c1", "why?", window="pr-watch-api-199")[0], 1)
+        self.assertEqual(self.main("api", "199", "c1", "why?", window="review-api-199")[0], 1)
         self.assertEqual(self.main("api", "199", "c14628", "fixed")[0], 1, "anywhere else: your side's, refused")
 
     def test_the_command_run_in_a_review_window_is_the_reviews_answer_and_starts_its_run(self):
-        code, said, spawned = self.main("api", "199", "f1", "it loops forever", window="pr-watch-api-199")
+        code, said, spawned = self.main("api", "199", "f1", "it loops forever", window="review-api-199")
         self.assertEqual((code, spawned), (0, [mock.call("api", 199)]))
         self.assertTrue(said.startswith("sent to your session"), said)
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["log"][0]["from"], thread.REVIEW)
@@ -177,7 +177,7 @@ class Threads(unittest.TestCase):
             self.main("api", "199", "f1", "fine")
             thread.release(self.config["state_dir"], "api", 199)
             who.reset_mock()
-            self.main("api", "199", "f1", "it loops", window="pr-watch-api-199")
+            self.main("api", "199", "f1", "it loops", window="review-api-199")
             who.assert_not_called()                       # the review's window: the review's answer
         log = thread.of(self.config["state_dir"], "api", 199)["log"]
         self.assertEqual([(one["who"], one.get("session"), one.get("for")) for one in log],
@@ -317,7 +317,7 @@ class Threads(unittest.TestCase):
                 out.write(json.dumps(entry) + "\n")
         idle, busy = [{"session": "s-review", "busy": False}], [{"session": "s-review", "busy": True}]
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")}), \
-                mock.patch.object(threadreview, "window", return_value=("pr-watch-api-199", {"session": "s-review"})):
+                mock.patch.object(threadreview, "window", return_value=("review-api-199", {"session": "s-review"})):
             self.assertEqual(self.card(T0 + timedelta(minutes=1), idle)["waiting"]["f1"]["why"],
                              "the review asks: Send it to API-12 and mark f1? · Open terminal to answer it",
                              "at once, not after 5 min, and never \"did not answer\"")

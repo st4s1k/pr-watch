@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Review windows are named like the other sessions
+
+- **Changed** A review window is now named `review-<repo>-<PR>`, and one opened again `review-<repo>-<PR>-2`, like
+  your other PR Watch sessions. A review already running keeps its old `pr-watch-<repo>-<PR>` name until it ends.
+- **Changed** The card's live line says "Reviewing #12" for a review window, not the window's name.
+- **Fixed** A fix or ticket session that fails to start gives its name back. The next start is no longer `-2`.
+
+### Review windows are named like the other sessions
+
+- **Changed** A review window is now named `review-<repo>-<PR>`, and one opened again `review-<repo>-<PR>-2`, like
+  your other PR Watch sessions. A review already running keeps its old `pr-watch-<repo>-<PR>` name until it ends.
+- **Changed** The card's live line says "Reviewing #12" for a review window, not the window's name.
+- **Fixed** A fix or ticket session that fails to start gives its name back. The next start is no longer `-2`.
+
 ## v1.261.32 · 2026-10-28
 
 ### Sessions are named by their job, ticket, repo and PR

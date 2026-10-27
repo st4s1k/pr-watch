@@ -1157,7 +1157,7 @@ def activity(text):
     name, number, body = pr.group("name"), int(pr.group("number")), text.split(": ", 1)[1]
     why = "conflicts with main" if "conflicts with" in body else "checks ran on old main"
     released = re.search(r"released from (.+?) \((.+)\)(?:: [\d, ]+)?$", body)
-    if body.startswith("background review "):          # "started (tmux pr-watch-web-77)", "finished; tmux ..."
+    if body.startswith("background review "):          # "started (tmux review-web-77)", "finished; tmux ..."
         what = re.split(r" \(tmux |; ", body[len("background review "):])[0]
         if what.startswith(("not started", "may be waiting", "dropped from")):
             return None

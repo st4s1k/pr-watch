@@ -38,11 +38,11 @@ class InputLine(unittest.TestCase):
     def test_sent_also_when_the_sessions_log_got_it_with_no_prompt_on_the_screen(self):
         log = os.path.join(TESTS, "test_paneinput.py")                 # this file holds the message's words
         with mock.patch.object(paneinput, "screen", return_value="Claude Code is starting…\n"):
-            self.assertFalse(paneinput.sent("pr-watch-api-199", MESSAGE, log, os.path.getsize(log)))
-            self.assertTrue(paneinput.sent("pr-watch-api-199", MESSAGE, log, 0))
-            self.assertFalse(paneinput.sent("pr-watch-api-199", MESSAGE))
+            self.assertFalse(paneinput.sent("review-api-199", MESSAGE, log, os.path.getsize(log)))
+            self.assertTrue(paneinput.sent("review-api-199", MESSAGE, log, 0))
+            self.assertFalse(paneinput.sent("review-api-199", MESSAGE))
         with mock.patch.object(paneinput, "screen", return_value="❯ [Pasted text #1]\n"):
-            self.assertFalse(paneinput.sent("pr-watch-api-199", MESSAGE))
+            self.assertFalse(paneinput.sent("review-api-199", MESSAGE))
 
     def test_a_log_kept_before_the_paste_decides_and_the_screen_then_does_not(self):
         """An input emptied by Ctrl-C or Esc sent nothing; the end of a pass still written to the log is not the
@@ -54,14 +54,14 @@ class InputLine(unittest.TestCase):
             out.write('{"type": "user", "message": "an earlier request"}\n')
         before = os.path.getsize(log)
         with mock.patch.object(paneinput, "screen", return_value="❯ \n"):
-            self.assertFalse(paneinput.sent("pr-watch-api-199", MESSAGE, log, before, look=False))
+            self.assertFalse(paneinput.sent("review-api-199", MESSAGE, log, before, look=False))
             with open(log, "a") as out:
                 out.write('{"type": "assistant", "message": "The pass is done."}\n')
-            self.assertFalse(paneinput.sent("pr-watch-api-199", MESSAGE, log, before, look=False), "not the message")
-            self.assertTrue(paneinput.sent("pr-watch-api-199", MESSAGE, log, before), "the screen, when it counts")
+            self.assertFalse(paneinput.sent("review-api-199", MESSAGE, log, before, look=False), "not the message")
+            self.assertTrue(paneinput.sent("review-api-199", MESSAGE, log, before), "the screen, when it counts")
             with open(log, "a") as out:
                 out.write('{"type": "user", "message": "pr-watch brings 1 message from API-12, the Claude session"}\n')
-            self.assertTrue(paneinput.sent("pr-watch-api-199", MESSAGE, log, before, look=False))
+            self.assertTrue(paneinput.sent("review-api-199", MESSAGE, log, before, look=False))
 
 
 if __name__ == "__main__":

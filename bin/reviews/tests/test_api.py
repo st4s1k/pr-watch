@@ -22,7 +22,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "hurry", "in_line", "in_order", "job_ended", "job_scripts", "keep_for_jobs", "keep_going", "keep_silent",
          "keep_steps", "kind_of", "latest", "libfile_path", "link_scripts", "load", "load_plan", "load_starts",
          "lock_shows", "map_routes", "memory_per_review", "minutes_of", "model_chosen", "model_defaults", "model_flags", "model_of",
-         "model_rules", "model_word", "models_as_read", "needs_of", "no_mark_refused", "nothing_new", "off_since",
+         "model_rules", "model_word", "models_as_read", "name_in", "needs_of", "no_mark_refused", "nothing_new", "off_since",
          "others_since", "own_copy", "own_parts", "pane_path", "pass_begun", "pass_closing", "pass_ended",
          "pass_found", "pass_minutes", "pass_noun", "pass_progress", "pass_reads", "pass_record", "pass_reviewed",
          "past_session", "placed", "private_folder", "private_pass", "private_record", "private_record_path",
@@ -40,7 +40,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "workflow_tables"]
 CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FREED", "KEEP_GOING_LIMIT", "KEPT_VERSIONS", "KIND_LABELS",
              "MEMORY_LEAST", "MISSING_TOOLS", "MODULES", "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD", "OWN_MODEL",
-             "OWN_STEPS", "PASS_STATES", "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_PROMPT",
+             "OWN_STEPS", "PASS_STATES", "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REVIEW_PROMPT",
              "REVIEW_STATES", "REVIEW_STEPS", "SESSION_KINDS", "STANDING_PARAGRAPH", "THREAD_FILES", "TIMER", "WAITS",
              "WHY_REFUSED", "WINDOW_GONE", "run_routes"]
 
@@ -57,8 +57,8 @@ class Contract(unittest.TestCase):
 
     def test_the_names_its_callers_keep_reading(self):
         """What a running review session and the records already on a Mac name: they do not change with the move."""
-        self.assertEqual(api.session_name("api", 215), "pr-watch-api-215", "a session's tmux name")
-        self.assertEqual(api.reopened_name("api", 215), "pr-watch-api-215-reopened")
+        self.assertEqual(api.session_name("api", 215), "review-api-215", "a session's tmux name")
+        self.assertEqual(api.reopened_name("api", 215), "review-api-215-2")
         self.assertEqual(api.NO_LOCK, "-", "a loop with no lock, as start-pass and self-start pass it")
         self.assertEqual([name for name, _ in api.REVIEW_STEPS], ["Lock", "Ticket", "Code", "Find", "Comments",
                                                                   "Verdict"])

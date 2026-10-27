@@ -32,10 +32,10 @@ import threadcarry  # noqa: E402
 import test_sessionend as sessionend_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 from thread import api as thread  # noqa: E402
 
-NAME, REOPENED = sessionend_tests.NAME, sessionend_tests.NAME + reviews.REOPENED
+NAME, REOPENED = sessionend_tests.NAME, sessionend_tests.NAME + "-2"
 ASKED = "Agreed, fixed locally and staged: can you read it?"
 OVER = ("api PR 215: private review session ended: its 30 min open for questions are over "
-        "(tmux pr-watch-api-215)")
+        "(tmux review-api-215)")
 
 
 def stamp(text):
@@ -86,7 +86,7 @@ class Owes(sessionend_tests.Finished):
             self.assertEqual(self.windows, {REOPENED}, "its 30 min are over, but it owes an answer")
             self.answer("2026-10-04T10:40:00Z")
             said = background.settle_reopened(self.config, stamp("2026-10-04T10:41:00Z"))
-        self.assertEqual(said, [("api PR 215: reopened review session closed (tmux pr-watch-api-215-reopened)", None)])
+        self.assertEqual(said, [("api PR 215: reopened review session closed (tmux review-api-215-2)", None)])
         self.assertEqual(self.windows, set())
 
     def reopen_window(self):
@@ -106,7 +106,7 @@ class Owes(sessionend_tests.Finished):
         with mock.patch.object(threadcarry, "due", return_value=[]):
             said = background.settle_reopened(self.config, stamp("2026-10-04T10:05:00Z"))
         self.assertEqual(said, [("api PR 215: reopened review session closed: a failing-check pass waits (nothing "
-                                 "asked) (tmux pr-watch-api-215-reopened)", None)])
+                                 "asked) (tmux review-api-215-2)", None)])
         self.assertEqual(self.windows, set())
 
     def test_a_reopened_window_with_its_pass_s_end_copied_closes_when_a_short_pass_waits(self):
@@ -230,7 +230,7 @@ class Reopens(unittest.TestCase):
     typed into it."""
 
     T0 = stamp("2026-10-06T09:00:00Z")
-    OWN = "pr-watch-api-199"
+    OWN = "review-api-199"
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -268,7 +268,7 @@ class Reopens(unittest.TestCase):
 
     def reopen(self, config, repo_name, number, now=None, first=None):
         self.reopened.append(first)
-        return self.OWN + reviews.REOPENED
+        return self.OWN + "-2"
 
     def turn(self, minutes):
         """The threads' turn `minutes` after the question, and the runs it started: the reopens so far."""

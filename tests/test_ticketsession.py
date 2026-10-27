@@ -251,7 +251,7 @@ class TicketSession(Fixture, unittest.TestCase):
         or a session of another repo."""
         self.found += [session("API-9", "/work/api-3", since="2026-10-07T08:10:00Z"),
                        session("WEB-3", "/work/web", since="2026-10-07T08:20:00Z"),
-                       session("pr-watch review", "/work/api", tmux="pr-watch-api-199", pr_watch=True),
+                       session("pr-watch review", "/work/api", tmux="review-api-199", pr_watch=True),
                        session("a build", "/work/api", headless=True)]
         self.run_once(199)
         card = self.card(199)

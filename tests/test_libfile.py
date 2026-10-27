@@ -352,7 +352,7 @@ class Lists(unittest.TestCase):
         prw = shlex.quote(os.path.join(APP, "prw"))
         config = {"tickets_dir": "/Users/me/tickets", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
         review = " ".join(background.prompt_of(config, API, 91, SESSION, "/own", APP).split())
-        private = " ".join(selfreview.prompt({"state_dir": "/s"}, API, 91, SESSION, "pr-watch-api-91", 30, 30,
+        private = " ".join(selfreview.prompt({"state_dir": "/s"}, API, 91, SESSION, "review-api-91", 30, 30,
                                              APP).split())
         words = "a file of a library the repo pins, in a package cache"
         self.assertIn(f"{prw} libfile <path> [<entry>] ({words}", review)

@@ -110,7 +110,7 @@ class Artifact(unittest.TestCase):
         self.assertEqual(self.read(), ["the artifact has no files"])
 
     def test_the_pass_s_prompt_says_checks_artifact_lists_a_report_s_findings(self):
-        text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "pr-watch-api-12", "/s/own", False, 20, 30, "/h")
+        text = checkpass.prompt({"state_dir": "/s"}, API, 12, "s1", "review-api-12", "/s/own", False, 20, 30, "/h")
         self.assertIn("a Trivy report's findings listed one per line", " ".join(text.split()))
         self.assertIn("/h/watch-prs.py checks-artifact api 12 s1 <run> <name>", text)
 

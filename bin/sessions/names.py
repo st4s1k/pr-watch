@@ -3,10 +3,11 @@
 for the same job adds its round (`-2`). The ticket keeps its case, the rest is lower case. The same name is the tmux
 window and Claude Code's session name. read() gives the parts back, also from the names used before (until their
 sessions end); nothing else reads a job or a PR from a name's start."""
+import contextlib
 import os
 import re
 import sys
-from typing import Any, Dict, Iterable, List, Optional, Pattern, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Pattern, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
@@ -51,6 +52,27 @@ def new(state_dir: str, job: str, repo: str, pr: Optional[int] = None, ticket: O
         name = make(job, repo, pr, ticket, round)
         files.write_json(path, {**given, name: 1})
     return name
+
+
+def give_back(state_dir: str, name: str) -> None:
+    """Take a name out of those handed out: its session never started, so the next one has it again."""
+    path = os.path.join(state_dir, FILE)
+    with files.locked(path):
+        given = files.read_json(path)
+        if name in given:
+            files.write_json(path, {key: one for key, one in given.items() if key != name})
+
+
+@contextlib.contextmanager
+def reserved(state_dir: str, job: str, repo: str, pr: Optional[int] = None,
+             ticket: Optional[str] = None) -> Iterator[str]:
+    """new()'s name for the length of a start: given back when the block raises, its session never ran."""
+    name = new(state_dir, job, repo, pr, ticket)
+    try:
+        yield name
+    except BaseException:
+        give_back(state_dir, name)
+        raise
 
 
 def parts(job: str, ticket: Optional[str], repo: Optional[str], pr: Optional[int], round: int = 1,

@@ -135,16 +135,16 @@ def call(transcript: Optional[str], started_ms: int) -> Optional[Dict[str, Any]]
     return open_one if at and at.timestamp() * 1000 >= started_ms else None
 
 
-ROLES = {"plan": "Planning", "build": "Implementing", "fix": "Fixing"}   # a name of the name table (bin/sessions/): its job
+ROLES = {"plan": "Planning", "build": "Implementing", "fix": "Fixing", "review": "Reviewing"}   # a name of the name table (bin/sessions/): its job
 TAIL_PR = re.compile(r"-(\d+)(?:-\d+)?$")                  # "...-107" or "...-107-2": the PR, then a round
 
 
 def role(name: Optional[str]) -> str:
-    """"Fixing #107" for "fix-ABC-1-api-107" or "ABC-1 · Fixing #107": the job and PR of a name of the table, else the
-    part after the ticket; the name when it has no ticket."""
+    """"Fixing #107" for "fix-ABC-1-api-107" or "ABC-1 · Fixing #107", "Reviewing #12" for "review-api-12-2": the job
+    and PR (a fix or a review) of a name of the table, else the part after the ticket; the name when it has no ticket."""
     job = (names.read(name) or {}).get("job")
     if job in ROLES:
-        pr = TAIL_PR.search(name) if job == "fix" else None
+        pr = TAIL_PR.search(name) if job in ("fix", "review") else None
         return ROLES[job] + (f" #{pr.group(1)}" if pr else "")
     return (name or "").partition(SEP)[2] or name or "Session"
 

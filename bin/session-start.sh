@@ -51,7 +51,7 @@ fi
 "$PY" "$HERE/prwatch.py" auto-review
 BACKGROUND=$("$PY" "$HERE/background.py" active 2>&1)
 if [ "$BACKGROUND" = on ]; then
-  echo "Automatic review runs in background sessions: the watcher starts one per PR, in tmux (pr-watch-<repo>-<pr>)."
+  echo "Automatic review runs in background sessions: the watcher starts one per PR, in tmux (review-<repo>-<pr>)."
   echo "Do NOT arm the monitor. Review only when the person asks; the list below is for reference."
 elif [ "$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.load()["auto_review"].get("enabled", True))' "$HERE")" = True ]; then
   case $BACKGROUND in

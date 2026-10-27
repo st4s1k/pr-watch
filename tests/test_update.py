@@ -134,7 +134,7 @@ class ReviewLoops(unittest.TestCase):
         app = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
         prompt = f"Review PR 7 ... keep the lock current with {app}/review-status.py ... --name review web #7"
         listing = "\n".join([
-            f"/opt/homebrew/bin/tmux new-session -d -s pr-watch-web-7 -c /x claude {prompt}",   # the tmux server
+            f"/opt/homebrew/bin/tmux new-session -d -s review-web-7 -c /x claude {prompt}",   # the tmux server
             f"/Users/me/.local/bin/claude {prompt}",
             "/opt/homebrew/bin/tmux new-session -d -s pr-watch-timer sleep 60",
             f"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app"
@@ -463,7 +463,7 @@ class AutoUpdate(Copies):
             loaded = os.path.join(self.box.home, ".fake-gh", "launchd", json.load(source)["label"] + ".loaded")
         os.makedirs(os.path.dirname(loaded), exist_ok=True)
         open(loaded, "w").close()
-        records = {f"pr-watch-api-{number}": {"name": f"pr-watch-api-{number}", "repo": "api", "pr": number,
+        records = {f"review-api-{number}": {"name": f"review-api-{number}", "repo": "api", "pr": number,
                                               "session": f"s{number}", "startedAt": "2030-01-01T10:00:00Z"}
                    for number in (9, 10)}
         sessions = os.path.join(self.box.state, "background", "sessions.json")
@@ -951,7 +951,7 @@ class JobsUpdate(Copies):
         os.symlink(self.installed, link)
         os.makedirs(os.path.join(self.box.state, "background"), exist_ok=True)
         with open(os.path.join(self.box.state, "background", "sessions.json"), "w") as out:   # its pass runs
-            json.dump({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "s1"}}, out)
+            json.dump({"review-api-212": {"name": "review-api-212", "repo": "api", "pr": 212, "session": "s1"}}, out)
         proc, base, token = self.box.start_server(repo=self.installed, env={"PR_WATCH_REVIEW_PATTERN": self.PATTERN,
                                                                             "PR_WATCH_APPLY_DRY": "1"})
         client = Client(base, token)

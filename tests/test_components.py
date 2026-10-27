@@ -276,8 +276,8 @@ class Components(ReadOnly):
         the check meant to keep a gone window's reason from showing twice matched two empty reasons too."""
         live, rogue = self.session_facts("live and ended", "a rogue one")
         self.assertEqual(live[0], "running · started 14:41 · Opus · 23 actions · 1.2 M units")
-        self.assertEqual(rogue[0], "rogue: no record holds it · tmux pr-watch-api-12 · running · since 14:41 · Opus")
-        self.assertEqual(rogue[1], "rogue: its window is gone · tmux pr-watch-api-212 · since 14:41 · Opus · 23 actions"
+        self.assertEqual(rogue[0], "rogue: no record holds it · tmux review-api-12 · running · since 14:41 · Opus")
+        self.assertEqual(rogue[1], "rogue: its window is gone · tmux review-api-212 · since 14:41 · Opus · 23 actions"
                                    " · 1.2 M units", "its reason once, not again as its end")
 
     def test_the_theme_menu_and_settings_mode_have_their_accepted_look(self):
@@ -1417,7 +1417,7 @@ class Components(ReadOnly):
               queued: null, background, startsByItself: false, conflict: null, rebase: null, follows: null, review: {head: one.head,
               reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: problems.map((p, i) => ({id: 'f' + i, file: 'a.py', line: 1, problem: p}))}});
             state.myPrs = [pr(1, ['P.']), pr(2, []), pr(3, []), pr(4, []),
-              pr(5, [], {phase: 'reviewing', startedAt: '2026-10-06T10:00:00Z', name: 'pr-watch-api-5', attach: 'tmux attach'})];
+              pr(5, [], {phase: 'reviewing', startedAt: '2026-10-06T10:00:00Z', name: 'review-api-5', attach: 'tmux attach'})];
             tab = MINE_TAB; renderPrs(); return 0; }; setMine()""")
         self.assertEqual(page.js("[...document.querySelectorAll('.band.mine > .minecard')].map(c => [c.classList.contains('open'), !!c.querySelector(':scope > .minerail')])"),
                          [[True, False], [False, True], [False, False], [False, False], [False, False]],
@@ -2502,7 +2502,7 @@ class Components(ReadOnly):
                 severity: 'critical', file: 'src/pay.py', line: 88, problem: 'The export has no key.', fix: 'Add a key.', mark: ''}]}}, extra);
             state.myPrs = [pr(1, {merge: {kind: 'waits', text: 'waits for 1 open finding'},
                 thread: {tell: {name: 'API-12-api', session: 's1', state: 'telling', told: {status: 'delivered', at}}},
-                background: {phase: 'done', model: 'Opus', closesAt: later, name: 'pr-watch-api-1', attach: 'tmux attach',
+                background: {phase: 'done', model: 'Opus', closesAt: later, name: 'review-api-1', attach: 'tmux attach',
                   reviewed: {title: '3 steps done', steps, did: []}}}),
               pr(2, {review: {head: one.head, reviewedAt: at, fixed: [], findings: []}})];
             tab = MINE_TAB; renderPrs(); return 0; }; setParts()""")

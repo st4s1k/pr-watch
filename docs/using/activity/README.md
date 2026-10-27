@@ -53,7 +53,7 @@ A **rogue** session is a red row with **End it**:
 
 Each check looks for them; one found again at the next check is one warning in [Errors](../errors/README.md), marked
 recovered once none is left. PR Watch's own tmux server and the review timer show as such, never as rogue: `ps` shows
-the server as `tmux new-session -s pr-watch-billing-72`, the name of the first window it ever made, not a session.
+the server as `tmux new-session -s review-billing-72`, the name of the first window it ever made, not a session.
 
 It is read from `sessions.log` in the state folder (one line per start and per end, and one per private pass with
 what it found), the records of the sessions that

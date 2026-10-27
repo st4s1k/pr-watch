@@ -61,6 +61,7 @@ export type Building = {
 export type Ship = {
   commit: string; title: string; check: StageState; push: StageState; release: StageState; version: string; checked: string
   checked_at: string; later?: boolean; parked?: boolean
+  nothing?: boolean; shipped_in?: string           // the build changed nothing to ship (WORK.md only); the version it already shipped in
   running_secs?: number                            // its ship runs (node cli.mjs ship): for how long
   pushed?: string                                  // the hash it went to main as, once pushed
 }

@@ -3269,7 +3269,7 @@ class Components(ReadOnly):
         self.assertEqual(page.js("[...$('page').firstElementChild.children].map(e => e.id || e.className)"),
                          ["titlebox", "chip", "controls", "hright"], "the header: title, status, Check now, the rest")
         self.assertEqual(page.js("[...document.querySelector('.grid').children].map(e => e.id || e.className)"),
-                         ["tabrow", "links", "cover", "prsbox", "side"], "the tab bar and the links over the two columns")
+                         ["reporow", "tabrow", "links", "cover", "sidegrip", "prsbox", "side"], "the repos, then the tab bar and the links over the two columns")
         self.assertEqual(page.js("[$('page').firstElementChild.tagName, $('title').textContent === document.title]"), ["HEADER", True])
         name = page.js("state.repos[0].name")
         selector = f'[data-tab="{name}"]'
@@ -3278,6 +3278,22 @@ class Components(ReadOnly):
                                  f" [same, tab, button.isConnected, document.activeElement === button, button.className,"
                                  f" document.querySelector('[data-tab=\"all\"]').className, location.hash]"),
                          [0, name, True, True, "tab on", "tab", "#" + name])
+
+    def test_the_repos_sit_on_their_own_row_over_my_prs_and_my_tickets(self):
+        """The repos (All, each repo) never share a line with My PRs · My tickets: the repos on row 1, the two tabs on
+        row 2 over the cards, the links starting at the side column's left edge (DECISIONS: The tab row is split over
+        the side column, picture C)."""
+        page = self.dashboard()
+        rows = page.js("(() => { const r = q => document.querySelector(q).getBoundingClientRect(),"
+                       " mine = document.querySelector('[data-tab=\":mine\"]'), tickets = document.querySelector('[data-tab=\":tickets\"]');"
+                       " return {mine: !!mine, tickets: !!tickets, allBottom: r('[data-tab=\"all\"]').bottom, reposBottom: r('.reporow').bottom,"
+                       " mineTop: mine && r('[data-tab=\":mine\"]').top, ticketsTop: tickets && r('[data-tab=\":tickets\"]').top,"
+                       " linksLeft: r('.links').left, sideLeft: r('.side').left}; })()")
+        self.assertTrue(rows["mine"] and rows["tickets"])
+        self.assertLessEqual(rows["reposBottom"], rows["mineTop"], "My PRs is below the repos' row")
+        self.assertLessEqual(rows["reposBottom"], rows["ticketsTop"], "My tickets is below the repos' row")
+        self.assertEqual(rows["mineTop"], rows["ticketsTop"], "My PRs and My tickets share a row")
+        self.assertLessEqual(abs(rows["linksLeft"] - rows["sideLeft"]), 1, "the links start at the side column's left edge")
 
     def test_the_tabs_slice(self):
         """All first, then the repos with an error before the others, then My PRs and My tickets (none in the panel);

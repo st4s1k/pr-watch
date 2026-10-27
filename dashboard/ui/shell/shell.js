@@ -75,10 +75,11 @@ const pageShell = (() => {
         id="auto_review"/></span>
     </label>`;
 
-  // the main column (the tab bar over the PRs) and the side column (the links over Review queue, Repos, Recent: each one
+  // the repos' row over both columns, then the main column (My PRs · My tickets over the PRs) and the side column (the links over Review queue, Repos, Recent: each one
   // surface, its heading inside, Repos' count and Recent's pages on theirs); the cover over both bodies says why they are grey
   const columns = () => html`<div class="grid">
-    <div class="tabrow"><nav class="tabs" id="tabs" aria-label="Repos"></nav></div>
+    <div class="reporow"><nav class="tabs" id="tabs" aria-label="Repos"></nav></div>
+    <div class="tabrow"><nav class="tabs" id="ownTabs" aria-label="Yours"></nav></div>
     ${links()}
     <div class="cover" id="cover" hidden><div class="coverbox"><span class="spin" id="coverSpin" aria-hidden="true"></span><span id="coverLine" role="status"></span><span class="sub" id="coverSub"></span><button id="coverRetry" hidden title="Check now: the watcher reads GitHub again">Retry</button><button id="coverLog" hidden title="The dashboard's log, where it says why it stopped">Open the log</button><button id="coverReload" hidden title="Load the page again">Reload</button></div></div>
     <div class="sidegrip" id="sidegrip" role="separator" aria-orientation="vertical" aria-label="Side column width" tabindex="0" title="Drag to resize · double-click for 400 px" aria-valuenow="400" aria-valuemin="320" aria-valuemax="640"></div>
@@ -120,15 +121,20 @@ const pageShell = (() => {
     ...[...repos].sort((a, b) => (b.error ? 1 : 0) - (a.error ? 1 : 0))
       .map(r => ({key: r.name, label: r.name + " ", err: !!r.error, mine: yours(r.prs || [])})),
     ...mineTab ? [{key: mineTab, label: findings ? "My PRs " : "My PRs", findings,
-      title: "Your own open PRs, and a private review of each: nothing of it goes to GitHub"}] : [],
-    ...ticketsTab ? [{key: ticketsTab, label: "My tickets", title: "Your Jira tickets, one line each, by sprint"}] : [],
+      own: true, title: "Your own open PRs, and a private review of each: nothing of it goes to GitHub"}] : [],
+    ...ticketsTab ? [{key: ticketsTab, label: "My tickets", own: true, title: "Your Jira tickets, one line each, by sprint"}] : [],
   ].map(t => Object.assign({on: t.key === chosen, err: false, mine: 0, findings: 0, title: undefined}, t));
 
-  const draw = (el, {list, onChoose = () => {}}) => render(html`<${Tabs} list=${list} onChoose=${onChoose}/>`, el);
+  // the tabs of one row: own true, My PRs and My tickets; false, the repos (All and each); left out, all (the gallery)
+  const draw = (el, {list, onChoose = () => {}, own}) =>
+    render(html`<${Tabs} list=${own === undefined ? list : list.filter(t => !!t.own === own)} onChoose=${onChoose}/>`, el);
 
   function mount(page, onChoose) {                     // the frame into page (the page's title in it), then the tabs
     render(skeleton(document.title), page);
-    store.subscribe("tabs", list => draw(document.getElementById("tabs"), {list, onChoose}));
+    store.subscribe("tabs", list => {
+      draw(document.getElementById("tabs"), {list, onChoose, own: false});
+      draw(document.getElementById("ownTabs"), {list, onChoose, own: true});
+    });
   }
 
   // the status's words into the header: the state and its tail ("· again right after"), what comes next (a tail too

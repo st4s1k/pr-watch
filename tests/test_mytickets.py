@@ -466,6 +466,22 @@ class MyTickets(unittest.TestCase):
         page.wait(READY)
         self.assertEqual(page.js(self.ONE)[:3], [1, 1, 1])
 
+    def test_an_ask_that_comes_and_goes_between_draws_throws_nothing_with_the_side_chat_open_or_shut(self):
+        page = self.page(self.url + "#my-tickets")
+        page.js("window.drawn = (needed) => { const t = document.querySelector('.band.tickets').parentElement;"
+                " myTickets.draw(t, {answer: JSON.parse(JSON.stringify(window.lastAnswer)), needed}); };"
+                "window.ask = {id: 'ab12cd34', key: 'API-7', story: 'API-7', what: 'Close the check', why: 'outside', at: new Date().toISOString(),"
+                " count: 1, state: 'open', say: 'A ticket is needed', from: 'From: API-7'};")
+        page.js("window.lastAnswer = null; fetch('/api/tickets' + location.search).then(r => r.json()).then(a => { window.lastAnswer = a; });")
+        page.wait("!!window.lastAnswer")
+        for opened in (False, True):
+            if opened:
+                page.js("ticketSide.ask({id: 'chat1', about: 'API-7'})")
+            for needed in ("[window.ask]", "[]", "[window.ask]"):
+                page.js(f"drawn({needed})")
+                self.assertEqual(page.js("document.querySelectorAll('.band.tickets .tkneed').length"), 1 if "ask" in needed else 0)
+        self.assertEqual(page.errors(), [])
+
     def test_no_login_asks_you_to_connect_jira(self):
         os.remove(self.login)
         page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets > .bandnote button')")

@@ -43,7 +43,7 @@
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const myTickets = (() => {
-  const {html, render, useState, useRef, useEffect} = htmPreact;
+  const {html, render, useState, useRef, useLayoutEffect} = htmPreact;
   const caret = open => html`<span class=${caretUi.cls(open)} aria-hidden="true"></span>`;   // every fold's (ui/caret/)
   const unfolded = new Set();                           // the ids of the folds you opened: closed at first
 
@@ -165,7 +165,7 @@ const myTickets = (() => {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), ref = useRef();
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
-    useEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain, onDecide: (key, text, link) => onAct(key, "decision", {text, link}), stamp: a.lastRead + a.note, readComments}));   // the side column, on every draw
+    useLayoutEffect(() => ticketSide.place(ref.current, {groups: a.groups, login: a.login, again: drawAgain, onDecide: (key, text, link) => onAct(key, "decision", {text, link}), stamp: a.lastRead + a.note, readComments}));   // the side column, on every draw; a layout effect: one left to the next draw would render the column inside that draw and reset its hooks
     const needs = ticketNeeded.placed(needed, a.groups);
     const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
       onShow=${() => ticketSide.ask({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) ticketSide.ask({id: got.chat.id, about: ask.key}); }}/>`;

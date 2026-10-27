@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR with no fix session says so, and offers to start one
+
+- **Added** A PR whose fix session ended, was lost or never started now says so on its card. The Fix step reads
+  "1 comment waits · no session" in amber. One button, `Start a fix session`, starts the Auto-fix session in the PR's
+  worktree with the staged work. The menu of other sessions sits next to it.
+- **Changed** The rows of that PR name "No session" where they said "You" or "Nobody yet".
+
 ## v1.261.16 · 2026-10-27
 
 ### A message to a session arrives once

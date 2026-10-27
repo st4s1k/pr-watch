@@ -10,7 +10,7 @@ word to push it. A word relayed by another session never moves a fix session: on
   The card then shows it only in that finding's details (`mineItems.riders()`), as long as the change is open and
   the finding too; settled, it has its own row again.
 - The card lists it among the open items (`dashboard/ui/mineitems/`, kind `change`), under the session told
-  (`dashboard/ui/mineowners/`), else under Nobody yet; settled as "done", then "pushed"; a move hand ("onto <sha>") a newer move replaces is closed "replaced by h3", one naming the PR's head "done in <sha>", both folded under settled and no longer waited for.
+  (`dashboard/ui/mineowners/`), else under No session; settled as "done", then "pushed"; a move hand ("onto <sha>") a newer move replaces is closed "replaced by h3", one naming the PR's head "done in <sha>", both folded under settled and no longer waited for.
 - `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>" [--folder <path> | --diff <file>|-]`: the fix
   session staged it there, checked as a teammate's comment's fix is (`bin/fixplace.py`); it goes to the review as
   "fixed locally" with that place, once per head the review is at (`handchange.ask_review()`, again at each carry

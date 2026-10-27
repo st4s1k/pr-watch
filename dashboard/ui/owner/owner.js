@@ -4,8 +4,8 @@
 // (bin/promptwait.py), red when stuck (no answer in 20 min: bin/answerclock.py). The first item of a kind that asks
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
-// ui/minemove/) while another session runs; not mine: a box of the sessions and "Send these 2 there"; nobody: a box, "Give #199 to it" and "Start
-// a new one" (only while nobody is on it); boxes are ui/dropdown/'s. A check judged flaky also says PR Watch's re-run
+// ui/minemove/) while another session runs; not mine: a box of the sessions and "Send these 2 there"; nobody: begin(), under the card ("Start a fix session"
+// and a box with "Give #199 to it", only while no session is on it); boxes are ui/dropdown/'s. A check judged flaky also says PR Watch's re-run
 // (bin/checktell.py). candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (over()).
@@ -55,12 +55,14 @@ const ownerUi = (() => {
       const choose = pick(pr, o.ids, "The session they go to");
       return choose ? choose + link("give", pr, o.ids, o.ids.length === 1 ? "Send it there" : `Send these ${o.ids.length} there`, "That session runs the PR from now on, and gets these now") : "";
     },
-    nobody: (pr, o) => {
-      const choose = pick(pr, o.ids, "The session to give it to");
-      return (choose ? choose + link("give", pr, o.ids, `Give #${pr.number} to it`, "That session runs the PR from now on, and gets its findings now") : "")
-        + (tellOf(pr).state === "none" ? link("start", pr, o.ids, "Start a new one", "Auto-fix starts a session of its own for this PR now, without waiting for a claim") : "");
-    },
   };
+  const noSession = pr => ["ended", "none"].includes(tellOf(pr).state);   // nobody to tell: never started, ended or lost
+  function begin(pr, view = PAGE()) {                   // a PR with no session: "Start a fix session" (Auto-fix, in the PR's worktree, staged work and all), and the sessions to give it to
+    if (!view.local || !noSession(pr)) return "";
+    const choose = pick(pr, [], "The session to give it to");
+    return `<div class="owneracts">${link("start", pr, [], "Start a fix session", "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work")}${
+      choose ? choose + link("give", pr, [], `Give #${pr.number} to it`, "That session runs the PR from now on, and gets its findings now") : ""}</div>`;
+  }
 
   // the end of a first item's line, on the Mac: where its move is. The session's name is in the card's sentence, over every part
   const WHERE = {stuck: pr => candidates(tellOf(pr)).length ? "switch the session above" : ""};
@@ -132,5 +134,5 @@ const ownerUi = (() => {
       name: null, menu: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, begin, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

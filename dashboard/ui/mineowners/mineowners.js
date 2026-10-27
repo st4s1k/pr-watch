@@ -2,9 +2,10 @@
 // The maintainer, 2026-10-10, on #195's card: "hard to read, a lot of text, little structure", then "now looks
 // better" to specs/mycard-owners-accepted.png. Each open item (ui/mineitems/) goes to its owner's group, the first of
 // GROUPS that holds: your call goes to You; a session's answer (bin/owners.py: stuck, approval, not mine, on it,
-// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to Nobody yet; a
+// sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to No session; a finding, a comment or a handed change of a PR with no
+// session (never started, ended or lost, ownerUi.noSession()) to No session, not You; a
 // finding, a comment or a handed change with no answer yet to the session told (pr.thread.tell) while it takes them;
-// a handed change with no session to take it to Nobody yet; the rest (a failing check nobody has, the conflict) to
+// a handed change with no session to take it to No session; the rest (a failing check nobody has, the conflict) to
 // You; the conflict of a PR whose base PR merged, while the ready row names PR Watch (bin/myprs/ready.py), to PR Watch. A group's tone and head words come from its most urgent owner
 // (KINDS, in that order): "told 23:10 · no answer" (red), "on it 3 min" (blue); with none, what the session told
 // was last sent. The session told heads its group with what the card's Session part said (how it got the PR, why
@@ -37,9 +38,10 @@ const mineOwners = (() => {
     [i => i.call, YOU],
     [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
-    [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "Nobody yet"})],
+    [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "No session"})],
+    [(i, o, c) => !o && c.none && ["finding", "comment", "change"].includes(i.kind), () => ({key: "nobody", who: "No session", tone: "amber"})],
     [(i, o, c) => !o && c.takes && ["finding", "comment", "change"].includes(i.kind), (i, o, c) => session(c.name, c)],
-    [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "Nobody yet", tone: "amber"})],   // as one that waits
+    [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "No session", tone: "amber"})],   // as one that waits
     [(i, o, c) => !o && i.kind === "conflict" && c.watch, () => ({key: "prwatch", who: "PR Watch", tone: "blue"})],   // its base PR merged: PR Watch's move
     [() => true, YOU],
   ];
@@ -64,7 +66,7 @@ const mineOwners = (() => {
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
     const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
-      watch: mineSay.watchMoves(pr)};
+      watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr)};
     const found = new Map();
     for (const i of mineItems.open(pr).filter(i => !i.soft)) {
       const o = owners[i.id] || null, g = GROUPS.find(([holds]) => holds(i, o, c))[1](i, o, c);

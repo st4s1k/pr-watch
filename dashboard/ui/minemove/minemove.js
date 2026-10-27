@@ -147,7 +147,8 @@ const mineMove = (() => {
   }
 
   const draw = (el, props) => render(html`<${Move} ...${props}/>`, el);
-  const under = pr => autofixUi.pushLine(pr) + (note => note ? `<div class="mmnote">${note}</div>` : "")(tellingUi.note(pr));   // the push of the fixes, how a session claims the PR
+  const under = (pr, view = ownerUi.view()) => autofixUi.pushLine(pr) + (note => note ? `<div class="mmnote">${note}</div>` : "")(tellingUi.note(pr))
+    + ownerUi.begin(pr, view);   // the push of the fixes, how a session claims the PR, starting one when none is on it
   function why(pr, s, view = ownerUi.view()) {         // a move of yours as plain words, the tooltip of "You" in the fold ("you stopped telling API-12."); else ""
     const said = move(pr, s, view);
     return said.yours ? said.words.map(w => typeof w === "string" ? w : w.pick || "").join("") : "";

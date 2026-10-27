@@ -11,7 +11,7 @@ import { settingsAt } from './tools/settings.mjs'
 import { git, gitOk, ownEnv, quietGit, readText } from './world.mjs'
 
 const START_WAIT = 300                              // seconds `claude --cloud` has to say its session
-const TMUX = ['-L', 'pr-watch-cloud']               // a tmux server of its own: its sessions get this env, not a user's
+const TMUX = (name) => ['-L', `pr-watch-cloud-${name}`]    // a tmux server per start: its session gets this env, and no two starts share one
 const EXIT = '__cloud_exit '                        // the line the window prints once claude has ended
 // `claude --cloud <task>` in <cwd>, with <env> exactly: a terminal it needs (it refuses to start without one: "--cloud
 // requires an interactive terminal"), so it runs in a throwaway tmux window, read until it shows its link or ends, then
@@ -30,18 +30,20 @@ function claudeCloud(task, cwd, env) {
     ...Object.entries(env).filter(([k]) => /^[A-Za-z_]\w*$/.test(k)).map(([k, v]) => `export ${k}=${q(v ?? '')}`),
     `cd -P ${q(cwd)} && claude --cloud "$(cat ${q(join(dir, 'task'))})"`, `echo "${EXIT}$?"`, 'sleep 600', ''].join('\n'))
   const name = dir.split('/').pop()
-  spawnSync('tmux', [...TMUX, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', 'bash', join(dir, 'start.sh')],
-    { env })
+  const tmux = TMUX(name)
+  const made = spawnSync('tmux', [...tmux, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', 'bash', join(dir, 'start.sh')],
+    { env, encoding: 'utf8' })
   let out = ''
-  for (let i = 0; i < START_WAIT; i++) {
-    out = spawnSync('tmux', [...TMUX, 'capture-pane', '-p', '-J', '-S', '-', '-t', name], { encoding: 'utf8' }).stdout ?? ''
+  for (let i = 0; i < (made.status === 0 ? START_WAIT : 0); i++) {      // no window: nothing to wait for
+    out = spawnSync('tmux', [...tmux, 'capture-pane', '-p', '-J', '-S', '-', '-t', name], { encoding: 'utf8' }).stdout ?? ''
     if (startedOf(out, null).link || out.includes(EXIT)) break
     spawnSync('sleep', ['1'])
   }
-  spawnSync('tmux', [...TMUX, 'kill-session', '-t', name])
+  spawnSync('tmux', [...tmux, 'kill-server'])
   rmSync(dir, { recursive: true, force: true })
   const status = Number(out.match(new RegExp(`${EXIT}(\\d+)`))?.[1] ?? Number.NaN)
-  return { out: out.split('\n').filter((l) => !l.startsWith(EXIT)).join('\n'), status: Number.isNaN(status) ? null : status }
+  const printed = out.split('\n').filter((l) => !l.startsWith(EXIT)).join('\n')
+  return { out: made.status === 0 ? printed : `tmux: ${made.stderr?.trim() || 'no window'}`, status: Number.isNaN(status) ? null : status }
 }
 
 // The CloudWorld of runner/ts/cloud.ts, and the git that takes a cloud branch in: <repo> the clone, <wt> the item's

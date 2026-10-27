@@ -58,6 +58,7 @@ class FakeActs:
         self.moves, self.moved, self.marks = [], None, []   # Build it's switch: its texts, its new fields; tell's marks
         self.dialogs, self.pressed, self.takes = {}, [], True   # {session: its open dialog}; the keys pressed; taken
         self.automatic_calls = []                       # (keys, on) of each flip of Fully automatic
+        self.no_process = set()                         # sessions with no live process (process() says False)
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
@@ -76,6 +77,9 @@ class FakeActs:
 
     def ended(self, config, record):
         return self.gone.get(record.get("session"), "")
+
+    def process(self, config, record):
+        return record.get("session") not in self.no_process
 
     def close(self, config, record, why):
         self.closed.append((record.get("session"), why))

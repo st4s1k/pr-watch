@@ -36,7 +36,8 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   `"work": the folder's key` for your WORK.md in the tickets folder, `"teammate": {repo, number, author}` for a
   teammate's open PR that names it (`dashboard/mytickets.py`); `"pr"` also says whether it is a draft.
 - From the dashboard, for a start: `acts` (`start.Acts`, `bin/ticketstart.py`'s `ACTS`): `launch(config, story)`
-  starts the story's session in a process of its own; `tell(config, record, text, once="")` sends it a message through
+  starts the story's session in a process of its own; `process(config, record)` says whether its session has a live
+  process (`settle.py` ends a "started" record over 2 minutes old with none, in the sweep and in Resume); `tell(config, record, text, once="")` sends it a message through
   the messenger (Build it, and your answer on the card: `once` its mark, so it is tried again and by its window till
   it arrives, once: `bin/ticketsend.py`); `ended(config, record)` says how its session ended, `""` while it
   runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card; `mine(config, key,

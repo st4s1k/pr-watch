@@ -9,6 +9,8 @@ declare module 'claude-code' {
       rows: Record<string, string>
       // The Usage card's chart: "week" or "day"
       chart: string
+      // The day open in the Usage card's Day view: its first hour in ms; none: today
+      day: number | null
     }
   }
 }

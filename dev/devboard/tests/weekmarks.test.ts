@@ -76,7 +76,7 @@ test('the chart draws the red upright where the week runs out and the dotted lin
 
 test('the card: the times above the chart, a line for each mark with a blank line before it, "no pause from" last', () => {
   const b = board({ ...SHIPPING, usage: FIRST }, 100, { pictures: true })           // one column: the card 100 wide
-  const shown = inFlow(must(b, 'usage')).map((n) => (n.type === 'Image' ? '[chart]' : said(n)))
+  const shown = inFlow(must(b, 'usage')).map((n) => (n.type === 'Image' || n.props?.key === 'week-pic' ? '[chart]' : said(n)))
   const at = shown.indexOf('[chart]')
   expect(shown.slice(at - 2, at).map((t) => t.trim())).toEqual(['Fri 23:50', 'Fri 16:00'])
   expect(shown.slice(-6)).toEqual(['', "┇ runs out · at this week's usual pace, 1.3 % an hour: builds run about 7 h, then wait about 8 h", '',

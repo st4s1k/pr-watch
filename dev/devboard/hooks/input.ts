@@ -16,9 +16,10 @@ import { boxFor, isBox, snap } from './gatefields.ts'
 import { MIN } from './gatelimits.ts'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
+import { keepPicks } from './listsio.ts'
 import { isDone, isParked, isQueue, listOf, type ListKey, type QueueKey } from './lists.ts'
 import { parkHere, unparkHere } from './parkio.ts'
-import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, shown, statusText, view, wheelTo } from './state.ts'
+import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, pickDay, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
 const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
@@ -139,10 +140,28 @@ function lineHere($: EngineInterface, card: string, line: string) {
   $.ui.invalidate('ui.render')
 }
 
+// The pointer on a day of the week chart (dayhit.tsx: the day's first hour in ms, -1 away): the chart lights it and gives its numbers
+function dayHere($: EngineInterface, at: number) {
+  const day = at < 0 ? null : at
+  if (view.dayHover === day) return
+  view.dayHover = day
+  $.ui.invalidate('ui.render')
+}
+
+// A click on a day of the week chart: the Day view opens on it, kept for the next sessions (listsio.ts)
+async function dayPicked($: EngineInterface, ms: number) {
+  clicked(null, 0)
+  pickDay(ms)
+  $.ui.invalidate('ui.render')
+  await keepPicks($)
+}
+
 type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown; hoverAt?: unknown; parkAt?: unknown
-  unparkAt?: unknown }
+  unparkAt?: unknown; dayAt?: unknown; dayPick?: unknown }
 
 async function hit($: EngineInterface, key: string, d: Posted) {
+  if (key === 'week' && typeof d.dayAt === 'number') return dayHere($, d.dayAt)
+  if (key === 'week' && typeof d.dayPick === 'number') return dayPicked($, d.dayPick)
   const list = listOf(key)
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
   if (typeof d.parkAt === 'string' && list && isQueue(list)) return parkHere($, list, d.parkAt)

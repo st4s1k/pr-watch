@@ -1,8 +1,9 @@
 // The Usage card's Day view, its numbers (the maintainer, 2026-10-12: "can this chart have another view for the week -
 // day, this way I could estimate visually when my usage runs out and the segments would be more granular with hours").
-// The week's day that holds now, from the reset's hour to the same hour next day; its height from the day's first value
-// down to 10 % up to the pause line at the day's end up to 10 % (with none there, the day's highest drawn point: the
-// gate off, its own modes; seen squashed at the foot, 2026-10-20); the zig-zag from now (zigzag.ts: this week's usual
+// A day of the week, the one that holds now or a past one picked on the week chart (the maintainer, 2026-10-21: "I want
+// to be able to hover on a day of the week, and zoom in on day view for that day"), from the reset's hour to the same
+// hour next day; its height from 0 at the day's first hour (its own use, not a slice of the week: dayscale.ts) up to the
+// day's use, or the highest point of today's zig-zag, room and ring; the zig-zag from now (zigzag.ts: this week's usual
 // pace, waiting at each pause; the maintainer, 2026-10-14, "B": one estimate in both views) and where it first meets
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
@@ -12,6 +13,8 @@
 // the day, the height down to them too, as the week's chart draws them. Pure, no $.
 import { budgetPlan, weekPath } from './budget.ts'
 import { cutAt, heightAt, type At } from './chart.ts'
+import { allowedDay, dayWho } from './daybands.ts'
+import { dayScaled } from './dayscale.ts'
 import type { Room } from './dayroom.ts'
 import { keepLine, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
@@ -35,15 +38,17 @@ const DAY = 24 * HOUR
 export type Turn = { pause: number | null; wait: number | null; on: number | null }
 
 // Budget mode, within the day: the builds' line (a path for each piece of it), their own use and their dot now (budget.ts)
-export type Builds = { line: At[][]; used: At[]; dot: At }
+export type Builds = { line: At[][]; used: At[]; dot: At; base: number }   // base: their use at the day's first hour
 
 export type Day = {
+  today: boolean                                       // the day that holds now; else a past day picked on the week chart
   from: number                                         // the day's first hour, in % of the week
   to: number                                           // the same hour next day
   start: number                                        // the day's first hour, in ms
-  low: number                                          // the chart's foot, in % of the week used
-  high: number                                         // its top
-  used: At[]                                           // what was used within the day, the last one now
+  low: number                                          // the chart's foot: 0, the day's first hour (dayscale.ts)
+  high: number                                         // its top, in % of the week used since then
+  base: number                                         // the week used at the day's first hour: what every height has taken off
+  used: At[]                                           // what was used within the day, the last one now (a past day's: its last hour)
   calendar: [At, At]                                   // the calendar within the day
   pause: boolean                                       // the line the pace meets is where builds pause; else 100 %
   line: At[] | null                                    // where builds pause within the day, a path; null with the gate off
@@ -60,36 +65,50 @@ export type Day = {
   ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits
   keep: number | null                                  // where builds stop for the share you keep, % of the week used; null with none
   builds: Builds | null                                // budget mode only
+  who: ReturnType<typeof dayWho>                       // the day's use by who: bands and hours (daybands.ts); null without PR Watch's course
+  allowed: [At, At]                                    // what the week allows that day: from 0 at its first hour to the share at its end
 }
 
 // The week used at `x`, from the points around it (the first or the last one outside them)
 export const usedAt = heightAt
 
-// The week's day that holds `x` (now, in % of the week), for a week that started at `start` (ms): its first hour is
-// the week's start to the nearest hour of this Mac's clock plus whole days; the first day before that hour, the last
-// one after the next
-export function dayWindow(start: number, x: number) {
+// The reset's hour of the week that started at `start` (ms): the week's start to the nearest hour of this Mac's clock,
+// and where that is in % of the week
+function firstHour(start: number) {
   const at = new Date(start)
   const past = (at.getMinutes() * 60 + at.getSeconds()) * 1000 + at.getMilliseconds()
   const first = start - past + (past >= HOUR_MS / 2 ? HOUR_MS : 0)
-  const off = ((first - start) / WEEK_MS) * 100
-  const d = Math.max(0, Math.min(6, Math.floor((x - off) / DAY)))
+  return { first, off: ((first - start) / WEEK_MS) * 100 }
+}
+
+// The week's day number `d` (0 to 6): from the reset's hour to the same hour next day
+export function dayAt(start: number, d: number) {
+  const { first, off } = firstHour(start)
   return { from: off + d * DAY, to: off + (d + 1) * DAY, start: first + d * 24 * HOUR_MS }
 }
 
-const down10 = (n: number) => Math.floor(n / 10 + 1e-9) * 10
-const up10 = (n: number) => Math.ceil(n / 10 - 1e-9) * 10
+const dayNumber = (start: number, x: number) => Math.max(0, Math.min(6, Math.floor((x - firstHour(start).off) / DAY)))
+
+// The week's day that holds `x` (now, in % of the week), for a week that started at `start` (ms): the first day before
+// the reset's hour, the last one after the next
+export const dayWindow = (start: number, x: number) => dayAt(start, dayNumber(start, x))
+
+// The days the week chart offers: the week's first to the one that holds now (a day after now is not offered); with
+// `firstX` (where the used course starts: after a refill), none that ended before it
+export const daysOffered = (start: number, nowX: number, firstX = -Infinity) =>
+  Array.from({ length: dayNumber(start, nowX) + 1 }, (_, d) => dayAt(start, d)).filter((d) => d.to > firstX)
 
 // The points from `from` on, the first one where the day starts when they began before it
 const inDay = (points: At[], from: number): At[] =>
   [...(points.length && points[0]![0] < from ? [[from, usedAt(points, from)] as At] : []), ...points.filter(([x]) => x >= from)]
 
 // The builds' line and use within the day, from where the pace line starts; null outside budget mode
-function buildsIn(s: WeekSeries, u: Usage, from: number, to: number): Builds | null {
+function buildsIn(s: WeekSeries, u: Usage, from: number, to: number, today: boolean): Builds | null {
   const plan = budgetPlan(s, u)
   const a = Math.max(from, s.from)
   const line = plan ? plan.line.map((piece) => cutAt(piece, a, to)).filter((piece) => piece.length) : []
-  return plan && a < to ? { line, used: inDay(plan.builds, from), dot: plan.dot } : null
+  const used = plan ? upTo(inDay(plan.builds, from), to) : []
+  return plan && a < to ? { line, used, dot: today ? plan.dot : used[used.length - 1] ?? plan.dot, base: plan.builds.length ? usedAt(plan.builds, from) : 0 } : null
 }
 
 // A path cut at `to`: its points up to there, and the point where it crosses it
@@ -125,15 +144,21 @@ export function waitOf(s: WeekSeries, u: Usage): Wait | null {
 }
 
 // The day as the chart draws it, with the gate's room at now when there is one; null as waitOf. The zig-zag meets
-// where builds pause while that line runs, then 100 %: the gate off, the week's last 12 h, a pause point past 100 %
-export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | null {
+// where builds pause while that line runs, then 100 %: the gate off, the week's last 12 h, a pause point past 100 %.
+// `pick`: a day's first hour in ms; a day of this week before today's gives that day (its use cut at its end; no
+// zig-zag, room or turn), anything else gives today
+export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null, pick: number | null = null): Day | null {
   const wait = waitOf(s, u)
   if (!wait) return null
-  const { z, over, start } = wait
+  const { start } = wait
   const points = s.points as At[]
   const now = points[points.length - 1]!
-  const { from, to, start: first } = dayWindow(start, now[0])
-  const used = inDay(points, from)
+  const current = dayWindow(start, now[0])
+  const past = pick != null && pick < current.start ? daysOffered(start, now[0], points[0]![0]).find((d) => d.start === pick) : undefined
+  const today = !past
+  const { from, to, start: first } = past ?? current
+  const [z, over] = today ? [wait.z, wait.over] : [null, false]
+  const used = upTo(inDay(points, from), to)
   const pauses = pauseLine(s, u)
   const full = pauses ? pauses[pauses.length - 1]![0] : s.from           // where 100 % is the line
   const met = z && !over ? z.meets ?? z.out : null                    // its first pause, else where it runs out
@@ -151,22 +176,28 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const resumes = resumeLine(s, u)
   const rb = resumes ? Math.min(to, resumes[resumes.length - 1]![0]) : a
   const calendar = (x: number) => ((x - s.from) / (100 - s.from)) * 100
-  const builds = buildsIn(s, u, from, to)
-  const low = down10(Math.min(used[0]![1], ...(builds ? [...builds.line.flatMap((piece) => piece.map(([, y]) => y)), builds.dot[1], ...builds.used.map(([, y]) => y)] : [])))
+  const builds = buildsIn(s, u, from, to, today)
   const line = pauses && a < b ? cutAt(pauses, a, b) : null
   const resume = resumes && a < rb ? cutAt(resumes, a, rb) : null
-  const zig = upTo(z?.path ?? [now], to)
-  const drawn = [...used, ...zig, [to, calendar(to)] as At, ...(line ?? []), ...(resume ?? []),
-    ...(builds ? [...builds.line.flat(), ...builds.used, builds.dot] : [])]
-  // the pause line at the day's end; with none there (the gate off, its own modes, the line ended), what the day draws
-  const top = pauses && to <= full ? heightAt(pauses, to) : Math.max(...drawn.map(([, y]) => y))
-  const roomTop = now[1] + (room ? room.running + room.cost : 0)
-  const goes = room?.at != null ? ((room.at - start) / WEEK_MS) * 100 : null
-  return { from, to, start: first, low, high: Math.max(low + 10, Math.min(100, up10(Math.max(top, roomTop)))), used,
+  const zig = today ? upTo(z?.path ?? [now], to) : []
+  const here = today ? room : null
+  const roomTop = now[1] + (here ? here.running + here.cost : 0)
+  const goes = here?.at != null ? ((here.at - start) / WEEK_MS) * 100 : null
+  const base = usedAt(points, from)
+  const day: Day = { today, from, to, start: first, low: 0, high: 1, base, used,
     calendar: [[a, calendar(a)], [to, calendar(to)]],
-    pause: over ? now[1] < 100 : cross ? met === z!.meets : !!pauses && now[0] <= full,
+    pause: !today ? !!pauses : over ? now[1] < 100 : cross ? met === z!.meets : !!pauses && now[0] <= full,
     line, resume, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? ms(cross[0]) : null,
-    zig, room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
-    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u), builds }
+    zig, room: here, ring: goes != null && goes <= to ? [goes, roomTop] : null,
+    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u), builds,
+    who: dayWho(s, from, to), allowed: [[from, 0], [to, allowedDay(base, from, to)]] }
+  return dayScaled(day)
+}
+
+// The days of the series' week the chart offers, with their first hours in ms; none before it says when the week started
+export function offered(s: WeekSeries) {
+  const start = iso(s.start)?.getTime()
+  const last = s.points[s.points.length - 1]
+  return start == null || !last ? [] : daysOffered(start, last[0], s.points[0]![0])
 }

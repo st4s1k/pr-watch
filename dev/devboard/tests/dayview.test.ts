@@ -30,6 +30,7 @@ const dayFor = (u: Usage) => sure(dayOf(u.series!, u))
 const text = (segs: Seg[]) => segs.map((s) => ('t' in s ? s.t : '')).join('')
 const hm = (ms: number) => new Date(ms).toTimeString().slice(0, 5)
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
+const within = (a: number, b: number, by: number) => Math.abs(a - b) < by
 
 function sure<T>(v: T | null | undefined): T {
   if (v == null) throw new Error('missing')
@@ -46,21 +47,26 @@ test("the day's window: from the reset's hour to the same hour next day, the wee
   expect([near(d.to - d.from, 24 * HOUR), near(d.from, x(1 / 60))]).toEqual([true, true])
 })
 
-test("its height: from the day's first value down to 10 % up to the pause line at the day's end up to 10 %", () => {
-  expect([dayFor(WEEK).low, dayFor(WEEK).high]).toEqual([0, 40])                   // the pause line ends the day at 39 %
+test("its height: from 0 at the day's first hour up to the day's use or today's zig-zag, whichever is higher; every height less the week used then", () => {
+  const d = dayFor(WEEK)                                                           // Monday: nothing used at 08:00
+  expect([d.low, d.base, d.used[0], d.high]).toEqual([0, 0, [d.from, 0], d.zig.at(-1)![1]])   // the zig-zag rides the pause line to the day's end: 39 %
+  expect(within(d.high, 39.3, 0.05)).toBe(true)
   const later = { ...WEEK, series: series([...Array(30).fill(0).map((_, k) => 12 + k * 0.3), 21.5]) }
-  const d = dayFor(later)                                                          // Tuesday: 12 + 7.2 at 08:00
-  expect([d.low, d.high, d.used[0]![0]]).toEqual([10, 60, d.from])                 // 25 + 29 % at its end
-  expect(dayFor({ ...WEEK, gate_on: false }).high).toBe(70)                       // the gate off: up to the pace at its end, 64 %
+  const t = dayFor(later)                                                          // Tuesday: 12 + 7.2 at 08:00
+  expect([t.low, t.used[0]![1], within(t.base, 19.2, 0.05), within(t.used.at(-1)![1], 2.3, 0.05)]).toEqual([0, 0, true, true])
+  expect(near(t.high, Math.max(...t.zig.map(([, y]) => y)))).toBe(true)            // the zig-zag's top, 7.7: the pause line's 27 less the 19.2 used
+  expect(within(t.calendar[1][1], t.to - t.base, 1e-9)).toBe(true)                 // the calendar and the lines take it off too
+  expect(within(dayFor({ ...WEEK, gate_on: false }).high, 64, 0.5)).toBe(true)     // the gate off: up to the pace at its end, 64 %
+  expect(dayFor({ ...WEEK, series: series([0, 0, 0, 0, 0, 0, 0]) }).high).toBeGreaterThanOrEqual(1)   // at least 1 %
 })
 
-test("in the gate's own modes, no pause line: the height up to the day's highest drawn point up to 10 %, not 100 %", () => {
+test("in the gate's own modes, no pause line: the height up to the day's use or the highest of the zig-zag, from 0", () => {
   const later = { ...WEEK, gate_mode: 'auto' as const, series: series([...Array(30).fill(0).map((_, k) => 20 + k * 0.2), 26]) }
   const d = dayFor(later)                                                          // Tuesday: 20 to 26 %, 1 % an hour on
-  const ys = [...d.used, ...d.zig, d.calendar[1], ...(d.resume ?? []), ...(d.builds ? [...d.builds.line.flat(), ...d.builds.used, d.builds.dot] : [])]
-  const top = Math.max(...ys.map(([, y]) => y))
-  expect([d.line, !!d.builds, top < 90]).toEqual([null, true, true])   // the builds' curve from 0 among them
-  expect(d.high).toBe(Math.max(d.low + 10, Math.ceil(top / 10 - 1e-9) * 10))
+  const top = Math.max(...[...d.used, ...d.zig].map(([, y]) => y))
+  expect([d.line, !!d.builds, d.low, d.used[0]![1]]).toEqual([null, true, 0, 0])   // the builds' curve from 0 among them
+  expect(near(d.high, top)).toBe(true)
+  expect(d.high).toBeLessThan(90)
 })
 
 test("the zig-zag at this week's usual pace meets the pause line at about 21:40; with the gate off it runs to 100 %", () => {
@@ -88,7 +94,8 @@ test("the week's tenths move the meeting time: 37.4 % meets the line 20 to 40 mi
 test('past the pause line\'s end the pace meets 100 %: a pause point over 100 %, the week\'s last 12 h', () => {
   const at = (pts: [number, number][], u: Partial<Usage> = {}) => dayFor({ ...WEEK, ...u, series: { ...WEEK.series!, points: pts.map(([h, y]) => [x(h), y]) } })
   const saturday = at([[0, 0], [124, 84], [126, 88], [128, 92]])                    // Sat 15:59, 2 % an hour; the line ended at 13:59
-  expect([saturday.pause, hm(sure(saturday.at)), saturday.low, saturday.high, saturday.line!.at(-1)![0]]).toEqual([false, '20:00', 80, 100, 75])
+  expect([saturday.pause, hm(sure(saturday.at)), saturday.low, saturday.line!.at(-1)![0]]).toEqual([false, '20:00', 0, 75])
+  expect(near(saturday.high, 100 - saturday.base)).toBe(true)                         // the pace meets 100 % within the day
   const sunday = at([[0, 0], [150, 90], [154, 94], [157, 97]], { gate_points: 5 })  // Sun 20:59: past 19:59, no pause
   expect([sunday.pause, hm(sure(sunday.at)), sunday.line!.at(-1)![0]]).toEqual([false, '00:00', x(156)])
   expect(text(paceSays(sunday, 80, 'warning'))).toBe("At this week's usual pace, the week runs out at about 00:00.")

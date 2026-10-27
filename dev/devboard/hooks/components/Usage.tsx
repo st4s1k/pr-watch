@@ -14,7 +14,7 @@
 // (weekmarks.ts), a blank line before each; "no pause from …" last (the maintainer, 2026-10-14: "move it to the bottom",
 // "and space between legend items").
 import { withNext, type Room } from '../dayroom.ts'
-import { CHARTS, chartOf, type Chart } from '../dayview.ts'
+import { CHARTS, chartOf, dayOf, type Chart, type Day } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, allowedOf, behindOf, buildsOf, gateOf, gateParts, keepLine, modeNow, ownMode, stopWords, tenth, usedOf } from '../gate.ts'
 import { fitParts, pad, width as textWidth, type Seg, type TextSeg } from '../text.ts'
@@ -29,7 +29,8 @@ import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
 import { outParts, shareParts, type GoOn } from './Budget.tsx'
 import { buildsMayRows, modeWord } from './BuildsMay.tsx'
 import type { CreditIn } from './Credit.tsx'
-import { shownChart, weekRows } from './WeekChart.tsx'
+import { usedSays } from './DayWho.tsx'
+import { shownChart, weekRows, type DayPick } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 const STATUS_AT = 9                                    // "▸ USAGE  ": the title line's words before the status
@@ -78,9 +79,15 @@ const head = (u: Week, name: string, n: number, col: number): Seg[] => [grey(pad
 const windowParts = (u: Week, col: number): Seg[][] =>
   [head(u, '5-hour window', u.window, col), u.window_resets && u.window_resets !== 'none open' ? [grey('resets ' + u.window_resets)] : []]
 
-// "Week            44 % · 16 % ahead", the pace in the week's tone; `name` in place of the grey "Week"
-const weekParts = (u: Week, col: number, name: Seg[]): Seg[][] =>
-  [name.length ? [...name, { t: weekPercent(u), b: true }] : [grey(pad('Week', col)), { t: weekPercent(u), b: true }], u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
+// "Week            44 % · 16 % ahead", the pace in the week's tone; `name` in place of the grey "Week"; in the Day view "Day ▾
+// 18.6 % · 3.8 % over the 14.8 % allowed", that day's use against its share
+const weekParts = (u: Week, col: number, name: Seg[], day: Day | null = null): Seg[][] => {
+  if (day) {
+    const says = usedSays(day)
+    return [[...name, { t: tenth(says.used) + ' %', b: true }], says.against]
+  }
+  return [name.length ? [...name, { t: weekPercent(u), b: true }] : [grey(pad('Week', col)), { t: weekPercent(u), b: true }], u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
+}
 
 // Where the card draws a chart, the week's name is the dropdown that picks it: "Week ▾" (Week, Day), then spaces to
 // the % column; elsewhere none
@@ -128,7 +135,7 @@ export function calm(u: Week) {
 // room: the gate's room at now, for the Day view (dayroom.ts; in budget mode every view's go-on: withNext); onGateMode:
 // the gate row's dropdown picked a mode; credit: the API credit's switch and record (Credit.tsx)
 type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null
-  onGateMode?: (mode: string) => void; credit?: CreditIn }
+  onGateMode?: (mode: string) => void; credit?: CreditIn; day?: DayPick }
 
 // Its title line while folded: "42.4 % · 2.4 % to spare · calendar 44.8 % · auto · pause at 56 %" (the pace in the week's
 // tone), the last parts dropped to fit `room`
@@ -140,7 +147,7 @@ export function usageStatus(u: Week | null | undefined, room = 99): Seg[] {
     g.pauses ? [{ t: 'pause at ' + g.pause + ' %', d: true }] : []], room)
 }
 
-export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode, credit }: UsageProps) {
+export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode, credit, day }: UsageProps) {
   const iw = inside(width)
   const u = usage ? withNext(usage, room) : usage
   if (!u) {
@@ -157,7 +164,8 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
   const gapped = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Gap key={'u-gap-' + key} />, ...line('u-' + key, parts)] : [])
   const top = [<Gap key="u-gap" />, <Line key="u-win" width={iw} segs={fitParts(windowParts(u, Math.max(14, col)), iw)} />,
     <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />, <Gap key="u-gap-win" />,
-    <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />, ...weekRows(u, iw, chart, room, credit),
+    <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart), shown === 'day' ? dayOf(u.series!, u, null, day?.day ?? null) : null), iw)} />,
+    ...weekRows(u, iw, chart, room, credit, day),
     <Gap key="u-gap-week" />]
   const own = ownMode(u)
   const marks = !own && modeNow(u) === 'calendar' && shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: the gate row says it

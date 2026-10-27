@@ -1640,3 +1640,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **SonarQube typescript:S8786 at dev/runner/ts/buildloop.ts:104 on v1.261.3.** *(S · bug)* a4b263b: The build prompt's
   trailing blank lines are now cut with trimEnd instead of a backtracking pattern, in both places in buildloop.ts. The
   prompt text stays the same. Live at the runners' restart. Sonar: clean
+- **A runner's red error is a row of the Errors card, sorted by the errors loop; Notifications keep only news.** *(M ·
+  behaviour)* 3d2426f: A runner stop, a bug runner stop, an inbox file not applied and a Stuck row are now Errors rows
+  (source Runner, Bug runner, Tests runner or Stuck), taken once each by errorwatch from the board's read, triaged by
+  the errors loop into the tools queue ("queued: tools bug <title>") and told once to the dev chat ("Error: <source>:
+  <what>. Queued: ..."). Notifications keep releases, test results and costly builds. The board reloads by itself (Dev
+  board 1.77.0); the loop's new steps are live at the runners' restart. Known gaps: a dev chat line is not sent again if
+  no dev session was there; the board's read runs inside errorwatch's lock. Sonar: clean

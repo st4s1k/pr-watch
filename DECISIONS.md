@@ -4143,6 +4143,13 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-27) a change asked in a chat is the event "change asked", sender "you via chat", through this
   door; the app resumes the build session for Reworking ("A chat has its own session; it reads its card's sessions
   and messages them only through PR Watch", 2026-10-27).
+  Then (2026-10-27): what shipped above as "Step 2" is the spec's step 3's first half; the spec's step 2 is dropped.
+  Step 3 is now only "the table decides the clicks": Start, Resume, Stop and Build it are each one move by you with
+  the page's version, written before they act, refused with one line when the table has no row. Build it moves Plan
+  ready to Building; the answer is a message, checked for its version only. A ticket's session is kept under its own
+  key, a subtask's too. Reworking and "change asked" are step 5. The message door (`bin/reviews/tell.py`) is a
+  separate door, not tied to these steps. The maintainer: "step 3 = the table decides the clicks", "the subtask's own
+  key", "Build it moves the state; the answer doesn't", "step 5, as the spec says".
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
@@ -4909,6 +4916,8 @@ shipped is in `CHANGELOG.md`.
   (`dev/specs/state-machine.md`, "Chat with the ticket session"). Then the Ticket chat gets `ticket-draft`, as New ticket
   has, limited to editing its own ticket and its subtasks; only your "Update <KEY>" press writes Jira (the 2026-10-21
   press rule stays). The preview shows an edit's body as a diff, variant A (the maintainer picked "A, lines in place", 2026-10-27, dev/mockups/ticket-edit-diff/): a count line, changed lines red and green with the changed words marked, unchanged runs folded.
+  Then (2026-10-27): "These wait for state machine step 3" now means step 5 for "change asked" and Reworking; the
+  session words they named shipped on 2026-10-20. The maintainer: "step 5, as the spec says".
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

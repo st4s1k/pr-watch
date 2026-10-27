@@ -93,6 +93,8 @@ shipped is in `CHANGELOG.md`.
   that are default", "this doesn't mean toggles should go away in My PRs/tickets". The My tickets stepper names the
   first switch that is off, "stops at Merge: off".
   The page grows about 2.2 KB (the component, the tour's stops): `dashboard_bytes` raised.
+  Then (2026-10-27): your instructions live in Claude Code, not Tickets; Claude Code is how Claude works for you, the
+  sessions PR Watch starts and the ones you open. The maintainer: the instructions in Tickets "seem unfitting".
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".
@@ -2736,6 +2738,12 @@ shipped is in `CHANGELOG.md`.
   job", then "make sure requests are async, to avoid long executions of check".
   Then (2026-10-22) the subtasks sit in the story's card, not under its row; every row has the caret first and opens its
   card; the row's second line is the owner line, then the muted status line (My tickets: one click opens one card).
+  Then (2026-10-27): a sprint's tickets are grouped by Jira status, in the work's order (Open, Reopened, In Progress,
+  Blocked, Pending, Ready to Test, Deployed on DEV, Testing, Verified on Dev, Deployed on Stage, Verified on Stage,
+  Closed, Won't Do; an unknown status after its category's last), named as Jira names them ("Closed", not "Done");
+  groups up to Settings › Tickets "Open groups up to" (Pending) open, the rest folded; no heading greyed; an empty
+  group or section is not drawn. The maintainer: "group items in sprint by ticket state, done is Closed", "only up to
+  pending should be expanded", "also hide empty sections"; picked one picker over a switch per status.
 - **My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.**
   The status category, not the name, so any team's names work: new grey, started blue (a name with "review" purple,
   one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the text's

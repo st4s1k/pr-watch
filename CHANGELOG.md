@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A subtask's session has its own name and window
+
+- **Fixed** A subtask you start now gets its own session name and window, such as `API-5169 · Implementing`. Before, it took the name of its story's session and the story's session ended.
+- **Fixed** Messages for the story's PRs now reach the story's session, as the subtask's has another name.
+
 ## v1.261.18 · 2026-10-27
 
 ### A row names the session that has it, and what it does now

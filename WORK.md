@@ -1,8 +1,8 @@
-# Work tracking
+# Building pr-watch
 
-The one place to pick up pr-watch development in a new session. It holds the work in progress, what waits for the
-maintainer, and the rules for building; the queues live in `dev/queue/<lane>/` on the `queue` branch.
-Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` and `git log`.
+The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the hand-over is
+`dev/notes/resume-here.md`. Why things are the way they are: `DECISIONS.md` (add a decision the day the maintainer
+settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 
 ## Resume here
 
@@ -10,66 +10,87 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
    service repo.
 2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
    `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
-3. Read `DECISIONS.md`, then **In progress** below, then take the first item of `dev/queue/<lane>/`.
+3. Read `dev/notes/resume-here.md` and DECISIONS.md's titles, then take the first item of `dev/queue/<lane>/`.
 4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
-   releases. This checkout is for development only: never run `install.sh` here and never start its dashboard (its
-   `config.json` is unused); the tests run in sandboxes. To deliver: push to `main`, cut a release
-   (`bin/release.sh vX.Y.Z`), and the app offers it.
+   releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `install.sh` here
+   and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
+   `main`; the watchdog cuts a release within the hour, and the app offers it.
 5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
    or machine, so pr-watch-tools has to become part of the repo"), each one in `dev/README.md`: the queue runner
    (`dev/run-queue.sh`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
    `ship.py` (an item's docs at push time), `shoot.py` (screenshots), `usage.py` (Claude usage in % of the 5-hour
    window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
    On another Mac: clone, `./install.sh`, `dev/setup.sh`. The app never ships `dev/`.
-6. **Usage:** a hook runs `usage.py --gate 15` before every build here: a build waits while the week's use is more
-   than 15 % ahead of the calendar. Each shipped build says what it cost. Start a new session every 2 or 3 queue
-   items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
-   where things are.
-
-## In progress
-
-Next: Every card's text sizes come from one size per role
-Next bug: none
-
-**Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
-`local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
-
-## Waiting for the maintainer
-
-Nothing waits.
+6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
+   (`dev/state/gate.json`, set in the dev board's Gate box). Each shipped build says what it cost. Start a new session
+   every 2 or 3 queue items (a long session rereads a big context at every reply); before ending one,
+   `dev/notes/resume-here.md` says exactly where things are.
 
 ## Rules for building
 
+### How to build
+
 - Build in a worktree on a branch, directly in a session opened here. No build workflow from a service-repo session.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
-  named after it. Builders leave WORK.md and CHANGELOG.md alone; the session applies both when it pushes.
-- One feature per commit, pushed to `main` as soon as its tests pass; a queue item with several features becomes
-  several commits. Each pushed change adds its "### <title>" under "## Unreleased" in CHANGELOG.md. When a few are on `main`,
-  cut a release: `bin/release.sh vX.Y.Z` (its notes are that section). Keep each job to
-  minutes, not hours.
-- The full `tests/run.sh` runs the tests side by side (about 13 min at `TEST_JOBS=4`: five tests job runs in a row,
-  2026-10-06; `TEST_JOBS=1` for one at a time). Each test class may be split into parts that each set up again (an
-  install is copied, one Chrome per part): a test never relies on what an earlier test changed.
-- Before each push, only a parse check of the changed scripts; then push and release. The full `tests/run.sh` runs
-  on each release tag in `../pr-watch-work/test` by the runner's tests job, beside the builds, never in the build folder;
-  what fails comes back as an S · bug item. Builders write each test first, run only it, see it fail, then pass (2026-10-13, "TDD"); never a full suite or a
-  whole module, except a move-out, which runs the test modules of the code it moves.
-  Two runs at once slow each other down: a server test can drop a connection under load; rerun that module before
-  calling it a failure.
-- Do not push this file while a build is running in `../pr-watch-work/dev`: it forces the build to rebase.
-- A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
-  (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
-  branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
-  over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
+  named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
+- The item's text is the spec: its Where, its Fix steps, its Test. Tests first: write the test, see it fail, then the
+  smallest change that makes it pass (the maintainer, 2026-10-13: "TDD").
+- Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
+  300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+- PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
+- A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
+  the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
+  never a visible window; sheets with `dev/pictures/mock.py --width 1400`; saved under `dev/mockups/<name>/`.
+- Before calling a feature done, check: can the user do this without leaving the dashboard?
+- Check: run the one test alone (`tests/run.sh <module or test>` with `TEST_JOBS=4` for the app; `dev/devboard/check.sh`
+  for the dev board), never the full suite, except a move-out, which runs the test modules of the code it moves. The
+  full `tests/run.sh` (about 13 min at `TEST_JOBS=4`) runs on each release tag in `../pr-watch-work/test` by the
+  runner's tests job, never in the build folder; what fails comes back as an S · bug item.
+- Each test class may be split into parts that each set up again (an install is copied, one Chrome per part): a test
+  never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
+  connection under load; rerun that module before calling it a failure.
 - Tests only with the fake gh (`tests/fake-gh`) in temporary HOMEs; nothing may reach real GitHub or the real
   LaunchAgent. Time-based features use the injectable clock, no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS
   asks for a keychain on the user's screen).
-- Before calling a feature done, check: can the user do this without leaving the dashboard?
-- No personal or company strings in tracked files, except `support.json` and `presets/default-presets.json`.
-- Commit messages plain; no tool attribution.
-- A running build agent must not be messaged directly (that starts a second copy editing the same files).
+- A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
+  (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
+  branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
+  over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
+- Kinds, for every queue-add and groom: bug: broken, lies, or needed a person to step in. behaviour: works differently.
+  feature: new. docs: words only. polish: looks only.
 
-## Decisions
+### Commit and push
 
-In `DECISIONS.md`. Add a new one there the moment the maintainer settles it, with its reason.
+- One commit per item, one feature per commit: an item with several features becomes several commits. Title: the
+  item's title, shortened if long. Look at the last runner commit of the same queue (`git log`) and copy its shape,
+  with a version bump where the dev board has one.
+- Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `run-queue.sh ship-docs --changelog`;
+  a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
+  does; test fix or dev tools (`dev/`, `tests/`): none.
+- Mark the item done in the same commit, or a runner builds it again: its file moves to `dev/queue/done/<lane>/`
+  (`./dev/run-queue.sh queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
+  the `queue` branch: every lane's item file changes are committed and pushed there.
+- Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
+  company names in shipped files (`tests/strings.sh`): write "the maintainer", never a name. No personal or company
+  strings in tracked files, except `support.json` and `presets/default-presets.json`.
+- Push: `git fetch`, `git rebase --autostash origin/main`, `git push origin HEAD:main`. Never force-push.
+
+### Release
+
+- Every item that changes what the app ships puts its lines under `## Unreleased` at the top of `CHANGELOG.md` (`### Added`,
+  `### Changed` or `### Fixed`, as the last releases do). A test fix or a dev tool adds none and never cuts a release
+  by itself; the hourly cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
+  "nothing to release" and the commit waits for the next item that has one.
+- The watchdog cuts a release within the hour by itself. To release at once: `./dev/run-queue.sh release`. It is the
+  runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
+  `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
+- Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without
+  `RELEASE_TESTS=true` it runs the full suite and loads the Mac.
+- After a release, `git log -1 --format=%s origin/main` says "Release vX.Y.Z": name that version in your hand-over line.
+
+### Words
+
+- Everything people read is plain and short: the point first, sentences under 25 words, no file names in a message
+  to someone who has not seen the code. The full standard: `skills/writing-std/SKILL.md`.
+- Talking to the maintainer: short lines, at most three per item (what is wrong, what it means, who must answer).

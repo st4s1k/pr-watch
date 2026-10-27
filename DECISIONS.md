@@ -2238,6 +2238,11 @@ shipped is in `CHANGELOG.md`.
   changes or a diverged copy block it. Why: the maintainer, "I still see the update button even with auto-update
   on, and when I click it it says that an update has already started, why do I need this button visible?", picked
   "Only when it helps".
+  Then (2026-10-27) with auto-update on, a waiting update is no button: a small download icon, "v<new> available",
+  then the reason in grey ("· after the review", "· local changes block it", "· own commits block it"); clicking the
+  text opens the Update available dialog (its notes, Cancel / Update now). Why: the maintainer, "shouldn't be a
+  button, cause auto-update is on", "still should be clickable to see what's in it"; picked look F of
+  `dev/mockups/update-available-label/`.
 - **An update waits only when it changes what a running job uses.** Job files are `bin/`, `skills/`, `launchd/`
   (`bin/updates/releasefiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
   it installs at once, also while reviews run. Job files while a job runs (a pass, a private review, a conflict pass,

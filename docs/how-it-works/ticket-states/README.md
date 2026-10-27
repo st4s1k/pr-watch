@@ -56,7 +56,7 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 
 ## Sessions
 
-This is the plan. Today a ticket's session is named `ABC-11 · Implementing` and a PR's fix session `ABC-11 · Fixing #201`. The conflict and failing-check passes start their own Claude sessions. Nothing else starts one. The app's own code does the rest.
+This is the plan. Today a ticket's session is named `plan-ABC-11-api` (`build-` for a start after Build it) and a PR's fix session `fix-ABC-11-api-201`. The conflict and failing-check passes start their own Claude sessions. Nothing else starts one. The app's own code does the rest.
 
 | # | Session | Name | Owns | Starts when | Ends when |
 |---|---|---|---|---|---|

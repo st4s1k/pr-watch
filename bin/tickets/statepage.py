@@ -66,8 +66,8 @@ def page() -> str:
         "come in a later step.", "", *[f"- {rule}" for rule in RULES], "",
         "## Who owns each state", "", *_owners(), "",
         "## Sessions", "",
-        "This is the plan. Today a ticket's session is named `ABC-11 · Implementing` and a PR's fix session "
-        "`ABC-11 · Fixing #201`. The conflict and failing-check passes start their own Claude "
+        "This is the plan. Today a ticket's session is named `plan-ABC-11-api` (`build-` for a start after Build it) and a PR's fix "
+        "session `fix-ABC-11-api-201`. The conflict and failing-check passes start their own Claude "
         "sessions. Nothing else starts one. The app's own code does the rest.", "",
         "| # | Session | Name | Owns | Starts when | Ends when |", "|---|---|---|---|---|---|",
         *[f"| {number} | {job} | {name} | {owns} | {starts} | {ends} |"

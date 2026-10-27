@@ -905,6 +905,8 @@ shipped is in `CHANGELOG.md`.
   Auto-fix is on (Fully automatic turns it on); if that one ends
   within 30 min too, the ticket asks which session is next, as before. A PR with nothing waiting still asks. The
   maintainer, after #121 sat still behind the question: "restart if work is waiting, queue it", then "on auto-fix / auto-flow" and "autofix is a part of auto flow".
+  Then (2026-10-27), state machine step 5 part 1: the session is named `fix-<ticket>-<repo>-<PR>`, started again `-2`
+  (the rule "In the automatic flow each PR gets a fix session of its own" below); old names stay until their sessions end.
 - **In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only
   builds.** While a story builds by itself (My tickets' Build by itself on and PR Watch's own session on the story),
   each PR of it is a ticket of its own for its sessions (kept under "<repo>#<PR>": bin/fixsession.py,
@@ -928,6 +930,12 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-27), state machine step 5: the story's session hands no rebase, test run or push to the fix session;
   a conflict gets a conflict session, and PR Watch rebases and pushes. The maintainer: "Yes, PR Watch pushes", "A
   conflict session replaces both".
+  Then (2026-10-27), state machine step 5 part 1: it is named `fix-<ticket>-<repo>-<PR>` (`fix-ABC-121-api-199`),
+  the PR's own key; no key, no ticket part. The same name is its window and Claude's name, from the one name table
+  (`bin/sessions/`); the story's own session is `plan-<ticket>-<repo>` (`build-…` for a start after Build it). Started again, it is
+  round 2 (`-2`). A message for a PR goes to the session the table names for
+  it, never to one that only shares a name; a session under an old name keeps it until it ends. The maintainer: "Yes
+  to both" (a restarted fix session is round 2; old names stay until their sessions end).
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
   for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a

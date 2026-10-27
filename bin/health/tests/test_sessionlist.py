@@ -62,13 +62,20 @@ class Sessions(unittest.TestCase):
         self.assertTrue(shown["private review api #200"]["pr_watch"], "pr-watch's own: never told your findings")
         self.assertFalse(shown["API-12"]["pr_watch"])
 
-    def test_by_pr_watch_counts_its_dev_fix_and_chat_windows_but_not_mine(self):
-        for tmux in ("pr-watch-api-200", "pr-watch+dev-api-API-4950", "pr-watch+chat-x"):
+    def test_by_pr_watch_counts_its_job_windows_and_chat_but_not_mine(self):
+        for tmux in ("fix-API-4950-api-200", "plan-API-4950-api", "review-api-200", "pr-watch-api-200",
+                     "pr-watch+dev-api-API-4950", "pr-watch+dev-api-12", "pr-watch+chat-x"):
             self.assertTrue(sessionlist.by_pr_watch(tmux), tmux)
-        for tmux in ("pr-watch+mine-API-4950", "", "team-repo-ops-77"):
+        for tmux in ("pr-watch+mine-API-4950", "", "team-repo-ops-77", "fix-something", "pr-watch-bugs"):
             self.assertFalse(sessionlist.by_pr_watch(tmux), tmux)
-        self.session(self.sleeper.pid, "API-12", "busy", tmux="pr-watch+dev-api-API-4950:@2.%2")
+        self.session(self.sleeper.pid, "API-12", "busy", tmux="fix-API-4950-api-12:@2.%2")
         self.assertTrue(self.by_name()["API-12"]["by_pr_watch"], "the row says it")
+
+    def test_is_review_reads_the_job_of_a_new_and_an_old_name(self):
+        for tmux in ("review-api-200", "review-API-4950-api-200-2", "pr-watch-api-200", "pr-watch-api-200-reopened"):
+            self.assertTrue(sessionlist.is_review(tmux), tmux)
+        for tmux in ("fix-API-4950-api-200", "pr-watch+dev-api-200", "pr-watch+chat-x", "pr-watch-timer", "", None):
+            self.assertFalse(sessionlist.is_review(tmux), tmux)
 
     def test_a_pid_now_another_process_is_a_session_that_ended(self):
         start = subprocess.run(["ps", "-o", "lstart=", "-p", str(self.sleeper.pid)], capture_output=True, text=True,

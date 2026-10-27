@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
 from core import boot, checkround, clock, files, ownmodes, tmux, tools, usagewait  # noqa: E402
 from tickets import starts  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
@@ -166,8 +167,8 @@ class DevStart(Setup):
         self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (True, "started ABC-120's session"))
         launched = hands.launched[0]
         self.assertEqual((launched["window"], launched["where"], launched["name"], launched["branch"]),
-                         ("pr-watch+dev-api-199", self.where, "ABC-120 · Auto-fix", RETRY), "the guard's own branch")
-        self.assertFalse(launched["window"].startswith(background.PREFIX), "a review's name would make it pr-watch's")
+                         ("fix-ABC-120-api-199", self.where, "fix-ABC-120-api-199", RETRY), "the guard's own branch; its job, ticket, repo and PR")
+        self.assertTrue(sessions.ours(launched["window"]), "the name table says it is pr-watch's")
         self.assertIn("never the person's own checkout", launched["text"])
         self.assertEqual(launched["rules"][:2], ["--permission-mode", "dontAsk"], "its list fixed at its start")
         self.assertIn("don't-ask mode", launched["text"], "and its first prompt says so")
@@ -289,7 +290,7 @@ class DevStart(Setup):
         self.assertEqual(sent, ["API-12"])
         self.assertEqual(self.tell()["state"], "telling")
 
-    def test_one_named_for_another_story_is_not_on_it_and_the_one_started_is_named_with_the_storys_label(self):
+    def test_one_named_for_another_story_is_not_on_it_and_the_one_started_is_named_by_its_job_and_ticket(self):
         """Seen 2026-10-07: a PR's findings went to the session named for another story's label, on its branch."""
         tickets = os.path.join(self.config["tickets_dir"], "api", "ABC-100")
         os.makedirs(os.path.join(tickets, "ABC-300"))
@@ -300,7 +301,7 @@ class DevStart(Setup):
         self.assertEqual(self.due(), ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
         hands = FakeHands()
         self.assertEqual(devstart.run(self.config, "api", 199, T0, hands), (True, "started ABC-120's session"))
-        self.assertEqual(hands.launched[0]["name"], "UPL-018 · Auto-fix", "the words keep the key Jira knows")
+        self.assertEqual(hands.launched[0]["name"], "fix-ABC-120-api-199", "the key as Jira has it")
         self.assertIn("for ABC-120", hands.launched[0]["text"])
 
     def test_with_auto_fix_off_or_nothing_open_nothing_starts(self):
@@ -473,8 +474,10 @@ class DevStart(Setup):
     def ended_start(self, booted=None):
         """The ticket's started session ended, seen long after its start; the Mac booted at `booted`."""
         self.due()
-        devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
+        hands = FakeHands(alive=self.alive)
+        devstart.run(self.config, "api", 199, T0, hands)
         self.started.clear()
+        self.first = hands
         devstart.change(self.config, TIE, dict(devstart.read(self.config)[TIE], state="started", session="s9",
                                                tmux="pr-watch+dev-api-199", at="2026-10-07T09:00:00Z"))
         ticketsession.change(self.config, TIE, {"session": "s9", "name": "ABC-120 · Auto-fix"})
@@ -496,6 +499,21 @@ class DevStart(Setup):
                          ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
         self.assertEqual(self.started, [("api", 199)])
 
+    def test_a_fix_session_started_again_is_round_2(self):
+        self.ended_start()
+        self.found = [session("OTHER-7", "/work/other")]
+        with mock.patch.object(minethread.health, "sessions", return_value=self.found), \
+                mock.patch.object(threadcard.ticketsession.devsession, "place",
+                                  side_effect=lambda config, folder: self.look(folder)):
+            self.assertTrue(minethread.start_now(self.config, "api", 199, {})[0])
+        self.assertEqual(self.due(T0 + timedelta(hours=2)),
+                         ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
+        again = FakeHands(alive=self.alive)
+        self.assertTrue(devstart.run(self.config, "api", 199, T0 + timedelta(hours=2), again)[0])
+        self.assertEqual(self.first.launched[0]["window"], "fix-ABC-120-api-199")
+        self.assertEqual((again.launched[0]["window"], again.launched[0]["name"]),
+                         ("fix-ABC-120-api-199-2", "fix-ABC-120-api-199-2"), "the window and Claude's name agree")
+
     def test_an_ended_ones_menu_lists_no_session_of_another_story(self):
         self.ended_start()
         self.found = [session("OTHER-7", "/work/other"), session("pr-watch-dev", "/work/pr-watch")]
@@ -506,7 +524,7 @@ class DevStart(Setup):
         self.assertIsNone(devstart.window(self.config, "api", 199))
         self.due()
         devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
-        self.assertEqual(devstart.window(self.config, "api", 199)["name"], "pr-watch+dev-api-199")
+        self.assertEqual(devstart.window(self.config, "api", 199)["name"], "fix-ABC-120-api-199")
         self.alive.clear()
         self.assertIsNone(devstart.window(self.config, "api", 199))
 

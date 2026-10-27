@@ -52,6 +52,12 @@ class Stale(unittest.TestCase):
                          ["team-repo #107: the session on API-4814 ended: ticket closed, PR merged or closed, idle 2 h"])
         self.assertEqual(self.closed_call.call_args.args[1:3][0], "API-4814")
 
+    def test_a_session_under_the_name_table_s_name_is_read_the_same(self):
+        new = row(timedelta(hours=2), name="fix-API-4814-team-repo-107", tmux="fix-API-4814-team-repo-107-2")
+        self.assertEqual(self.due(new),
+                         ["team-repo #107: the session on API-4814 ended: ticket closed, PR merged or closed, idle 2 h"])
+        self.assertEqual(self.due(row(timedelta(hours=2), tmux="plan-API-4814-team-repo")), [], "no PR: no fix session")
+
     def test_it_stays_idle_half_an_hour_with_an_open_pr_busy_or_a_ticket_not_closed(self):
         for sessions, more in (([row(timedelta(minutes=30))], {}), ([row(timedelta(hours=2))], {"merged": None}),
                                ([row(timedelta(hours=2), busy=True)], {})):

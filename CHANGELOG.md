@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Sessions are named by their job, ticket, repo and PR
+
+- **Changed** A fix session Auto-fix starts is now named `fix-ABC-4951-team-repo-121`, and the story's session
+  `plan-ABC-4951-team-repo` (`build-…` for a start after Build it). That name is its window and its name in Claude Code.
+- **Changed** A second session for the same job and PR adds its round: a fix session started again is
+  `fix-ABC-4951-team-repo-121-2`. No ticket, no ticket part: `fix-team-repo-201`.
+- **Fixed** A message for a PR could reach the session of another PR when two sessions shared a name. It now goes
+  to the session named for that PR.
+- **Changed** Sessions that already run keep their old names until they end. Review windows keep theirs for now.
+
 ## v1.261.31 · 2026-10-27
 
 ### Fixed `prw libfile --find` finding nothing inside a package cache

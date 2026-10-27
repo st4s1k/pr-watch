@@ -267,7 +267,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - **A second repo** (`parts.py`): a plan's `Also in: <repo>: <change>` (each other watched repo the criteria need)
   starts PR Watch's own session there once the plan is at `planned`: its record `<STORY>@<repo>` in starts.json
   (`starts.kept()` leaves it out; `every()` and `parts()` have it), its worktree `<repo>-<STORY>`, its name
-  "<STORY> · Implementing · <repo>". It takes the story's Fully automatic and Build it; Stop ends it, and a Resume of
+  "plan-<STORY>-<repo>". It takes the story's Fully automatic and Build it; Stop ends it, and a Resume of
   the story starts it again, and one that crashed starts again once per run of the story's session. It ends with the
   story's session, when that session moves to another ticket or into its repo, when the ticket stops before the push,
   or once its own PR merged. With `Merges first: <repo>`, the other PR waits for that one's merge from when it opens
@@ -285,8 +285,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   is, no fetch); else the only repo watched; else the first, and the session checks it and asks you. Each says why
   ("the title names trading", "trading holds order_service_test.go").
 - The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,
-  `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window `pr-watch+dev-<repo>-<STORY>`, its name `<STORY> ·
-  Implementing`, the skill `pr-implement`, the model of Settings' "Planning a ticket" (at Build it, "Building a ticket"'s: Acts.switch()), and the guard: its worktree
+  `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window and its name `plan-<STORY>-<repo>` (`build-…` for a start after Build it; bin/sessions/), the skill `pr-implement`, the model of Settings' "Planning a ticket" (at Build it, "Building a ticket"'s: Acts.switch()), and the guard: its worktree
   and the ticket's folder, a branch with the key, no merge, and in Jira only a comment or a move on its ticket, its
   story and the story's subtasks. It runs in Claude Code's auto mode, with
   its skills and PR Watch's command allowed (`bin/devhands.py`'s `ticket_rules()`).

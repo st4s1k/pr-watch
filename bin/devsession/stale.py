@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """A session of PR Watch's own that no record knows ends once its work is over (the turn runs due(), after devend).
 
-A window "pr-watch+dev-<repo>-<n>" whose session has no record in bin/devstart.py (a start that lost its record, or
+A fix session's window ("fix-<KEY>-<repo>-<n>", bin/sessions/; the old "pr-watch+dev-<repo>-<n>" too) whose session has no record in bin/devstart.py (a start that lost its record, or
 one the app never saw) is ended when its ticket is closed in Jira's kept read, its PR is merged or closed, and
 Claude Code's list shows it idle for IDLE: through devend.close() (window, grants), said once in actions.log. A
 ticket or a session that has a record is devend's: it ends it by its own rules.
@@ -10,7 +10,6 @@ Why: the maintainer (2026-10-24): a session on a closed subtask, its PR merged, 
 still showed "Fixing #107" on My tickets and was ended by hand: no record meant nobody ended it.
 """
 import os
-import re
 import sys
 from datetime import timedelta
 
@@ -23,10 +22,10 @@ import devhands  # noqa: E402
 import devstart  # noqa: E402
 import prwatch  # noqa: E402
 from cards import ticketkey  # noqa: E402
+from sessions import api as sessions  # noqa: E402
 from tickets import read  # noqa: E402
 
 IDLE = timedelta(hours=1)                              # idle this long: nobody is coming back to it
-PR_IN_NAME = re.compile(r"#(\d+)")                     # "ABC-1 · Fixing #107"
 
 
 def due(config, now, found, state=closedpr.state):
@@ -38,7 +37,7 @@ def due(config, now, found, state=closedpr.state):
     known = devstart.read(config)
     said = []
     for row in listed:
-        if not row.get("tmux", "").startswith(devhands.PREFIX) or row["busy"] or not row.get("by_pr_watch"):
+        if row["busy"] or not row.get("by_pr_watch") or (sessions.read(row.get("tmux")) or {}).get("job") != "fix":
             continue
         waited = prwatch.parse_stamp(row["since"]) if row.get("since") else None
         if not waited or now < waited + IDLE:
@@ -58,11 +57,11 @@ def due(config, now, found, state=closedpr.state):
 
 
 def identity(config, row):
-    """(ticket key, repo name, PR number) a window's session works on, from its name ("KEY · Fixing #107") and its
-    window ("pr-watch+dev-<repo>-<n>"); (None, None, None) when either does not say."""
-    keys, number = ticketkey.keys("title", row["name"]), PR_IN_NAME.search(row["name"])
-    tail = row["tmux"][len(devhands.PREFIX):]
-    names = [one["name"] for one in config.get("repos") or [] if tail.startswith(f"{one['name']}-")]
-    if not keys or not number or not names:
+    """(ticket key, repo name, PR number) a window's session works on, from its window's name (bin/sessions/: its
+    ticket, else the first key of Claude's name for a name from before); (None, None, None) when it does not say."""
+    found = sessions.read(row["tmux"], [one["name"] for one in config.get("repos") or []])
+    keys = ticketkey.keys("title", row["name"])
+    ticket = (found or {}).get("ticket") or (keys[0] if keys else None)
+    if not found or found["job"] != "fix" or not found["repo"] or found["pr"] is None or not ticket:
         return None, None, None
-    return keys[0], max(names, key=len), int(number.group(1))
+    return ticket, found["repo"], found["pr"]

@@ -202,7 +202,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
   told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
   calls, and a conflict nobody was handed; with none, no heading). A session that has the work heads its group with
-  what it does now: *"API-3939 · Fixing #201 · rebased · running tests · 6 min"*; a conflict handed to it is one row
+  what it does now: *"fix-ABC-39-api-201 · rebased · running tests · 6 min"*; a conflict handed to it is one row
   there. A failing check that is not required is no one's: a grey row of its
   own under the groups. An item whose send to the session failed stays under that session, which says when PR Watch
   sends again. Red groups come first, then amber, then blue. A row whose time
@@ -505,8 +505,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   PR Watch never picks it for the PR again.
 - **Nobody claimed it.** The card's sentence says *"Your move: 2 findings wait for a session ⌄"*, each open finding
   *"Waits for a session"*, and under the first one a list of your sessions, **Give #199 to it** and **Start a new
-  one**. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named with the
-  story's label (`UPL-018 · Auto-fix`), else its key. It follows PR Watch's own fix skill, `pr-fix`, never your own
+  one**. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named by its job,
+  ticket, repo and PR (`fix-UPL-018-api-199`; started again, `-2`). It follows PR Watch's own fix skill, `pr-fix`, never your own
   skills or workflow; without that skill installed it does not start, and the card says why. Told about another PR
   of the story, it gets a worktree of that PR's branch first (`<state_dir>/checkouts/.dev/<repo>-<PR>`), and the
   message names it; that worktree goes when the PR is merged or closed. With the PR's Auto-fix off the row shows

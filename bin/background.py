@@ -186,7 +186,6 @@ import startfail  # noqa: E402
 # moved into bin/reviews/, kept here for their many callers (background.home(config, …) and the like)
 home, load, session_name = reviews.home, reviews.load, reviews.session_name
 SOURCE = refusals.SOURCE                               # in the Errors panel
-PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
 TIMER = reviews.TIMER                                  # the review timer's window (bin/reviews/records.py)
 TIMER_FAILED = "The review timer's turn failed"
 # the queue, the starts and the turn moved too (part 4 of the move-out): their old names, bound to the app's Top

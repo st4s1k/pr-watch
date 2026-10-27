@@ -81,8 +81,7 @@ sessions are held to it", "Each kind of session has its own model and effort", "
 - From core: `core.files` (a file written whole, under its lock), `core.log` (one line in `actions.log`, one line of
   text, `settings.log`'s name), `core.clock` (stamps, the clock, "14:41"), `core.commands` (`ps` for the status loops
   and the memory, `git rev-parse` for a checkout's top), `core.messenger` (one message to a session's socket).
-- From the health feature's api: `TMUX_PREFIX` (a session's tmux name starts with it); Claude Code's session list
-  (`send()`); Claude Code's folder and a session's transcript (`claude_defaults()`).
+- From the health feature's api: Claude Code's session list (`send()`); Claude Code's folder and a session's transcript (`claude_defaults()`).
 - From the host: Save's two points, `save.compare` and `save.done` (`register()`).
 - From core, for the sessions' files: `core.tmux` and `core.tools` (the windows, a window's clients, tmux's place),
   `core.paneinput` (a message typed into a window: `keepgoing.py`),

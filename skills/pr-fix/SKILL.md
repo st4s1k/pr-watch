@@ -71,7 +71,7 @@ it: the desktop app's folder has a space).
 
 ## Who you work with
 
-You answer to the story's session: the one your first prompt names ("You answer to <KEY> · Implementing"). It builds
+You answer to the story's session: the one your first prompt names ("You answer to plan-<KEY>-<repo>" or "build-<KEY>-<repo>"). It builds
 the rest of the story and hands you this PR's rebase, test run and push. Your problems and questions are for it: say them in your replies on the PR, which PR Watch shows on the PR's card,
 and ask no session above it. A problem with PR Watch itself still goes to `$CTL report`, as the table
 below says.

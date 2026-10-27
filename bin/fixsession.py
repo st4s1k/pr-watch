@@ -4,8 +4,8 @@ Watch's own session on the story: tickets.builds_by_itself()) or Start's dialog 
 (tickets.fully_automatic()), each PR of it is a ticket of its own for its sessions
 (bin/ticketsession.py of_pr(): kept under "<repo>#<PR>"). Its findings, teammates' comments and failing checks go to a
 fix session of that PR alone: Auto-fix starts it once it has work, with no wait for a claim (bin/takeover.py), in the
-PR's own worktree, named "<the PR's key> · Fixing #<PR>" (name()). The story's implementing session ("<STORY> ·
-Implementing") is never picked for a PR, and hears one line each time a fix session of its story starts (STARTED)
+PR's own worktree, named by its job, key, repo and PR (bin/sessions/: "fix-ABC-121-api-199"). The story's plan or
+build session is never picked for a PR, and hears one line each time a fix session of its story starts (STARTED)
 or pushes (due(), tell()); it hands each PR's rebase, test run and push to that PR's fix session with `change`. A fix
 session's first prompt names the story's session it answers to. A fix session runs until its PR is merged or closed
 (bin/devend.py). With both off, the ticket's session gets them, as before.
@@ -30,7 +30,6 @@ from fixpush import api as fixpush  # noqa: E402
 from thread import api as thread  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
-FIXING = "{key} · Fixing #{pr}"                        # its session's name
 PUSHED = ("{name} pushed {sha} to {repo} #{pr}{ids}. Nothing for you to do: it fixes that PR on its own, and you go "
           "on building.")                              # the one line the story's implementing session hears
 ROLE = ("From now on you are the fix session of {repo} #{pr} alone: pr-watch tells you about this PR only. {story}'s "
@@ -48,17 +47,12 @@ def automatic(config, story):
     return tickets.builds_by_itself(config, story) or tickets.fully_automatic(config, story)
 
 
-def name(key, number):
-    """The fix session's name: "ABC-121 · Fixing #199"."""
-    return FIXING.format(key=key, pr=int(number))
-
-
 def started(config, ticket, repo_name, number):
-    """(its role in its first prompt, its name) of the fix session of a PR (ticket: ticketsession.of_pr()'s, "fix");
-    the role names the story's session it answers to, "<STORY> · Implementing" while that one is not kept."""
+    """Its role in its first prompt, of the fix session of a PR (ticket: ticketsession.of_pr()'s, "fix"); the role
+    names the story's session it answers to, "<STORY>'s session" while that one is not kept."""
     story = ticket["ticket"]
-    boss = tickets.start_record(config["state_dir"], story).get("name") or f"{story} · Implementing"
-    return ROLE.format(repo=repo_name, pr=int(number), story=story, boss=boss), name(ticket["own"], number)
+    boss = tickets.start_record(config["state_dir"], story).get("name") or f"{story}'s session"
+    return ROLE.format(repo=repo_name, pr=int(number), story=story, boss=boss)
 
 
 def story_session(config, story):

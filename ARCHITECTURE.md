@@ -16,7 +16,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · oldstate · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · checksteps · chat · cards · devsession · skills · activity · terminal · (the rest)
+             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · callnames · ghreads · git · jira · installed · reviewbody · words
@@ -185,7 +185,7 @@ there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `
 `updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). `chat` (a reusable chat that any use drives by a `Spec` in code: `bin/chat/README.md`) is registered by the watcher with what it
 reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
-`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
+`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`, `sessions`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
@@ -286,6 +286,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/extras.py` | `bin/skills/` | skills, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/fixmove.py` | `bin/devsession/` | the dev session |
+| `bin/fixname.py` | `bin/devsession/` | the dev session |
 | `bin/fixplace.py` | `bin/thread/` | the threads, the rest |
 | `bin/fixsession.py` | `bin/devsession/` | the dev session |
 | `bin/fixtools.py` | `bin/guard/` | the guard, the rest |

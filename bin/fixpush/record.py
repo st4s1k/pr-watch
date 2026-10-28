@@ -2,7 +2,7 @@
 why your session was not told.
 
     {"<repo>#<PR>": {"stay": true, "offered": "<patch id>", "staged": {"folder", "diff", "note", "at", "pushing"},
-                     "waits": "<job>", "foreign": "<line>", "pushed": {"sha", "ids", "from", "at"},
+                     "waits": "<job>", "foreign": "<line>", "pushed": {"sha", "ids", "others", "from", "at"},
                      "held": {"why", "needs", "patch", "head", "at"},
                      "netFailed": {"what", "at"}}}
 

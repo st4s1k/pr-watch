@@ -7,7 +7,7 @@ staged (`fixes-staged`, `bin/apppush/`), and the review read them, PR Watch push
 commit and force-pushed with a lease on the old head, not added as a second commit. It posts the session's push note
 and its replies. No session is told to push. A push
 whose change over the head reviewed is the change the review read counts as reviewed, a new commit on top or the PR's
-commit amended and force-pushed alike; the card then says "pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›" (in words: dashboard/ui/itemwords/), and your session is told, as a fact, to
+commit amended and force-pushed alike; the card's Push step then says "pushed 4a1b2c3 · fixed 3 ⌄", the ⌄ lists each fix (in words: dashboard/ui/itemwords/), and your session is told, as a fact, to
 resolve the threads that are fixed and keep open, with a reply saying why, the ones it disagrees with or that wait on
 something. pr-watch never resolves a thread. A switch
 beside the PR's Auto-fix, on by default; off, the fixes stay staged for your push and Post stays yours. Enable
@@ -35,14 +35,15 @@ and keeps the fixes staged, each PR's own kept for when it is on again.
 | `nothing_to_push` | what a fix that changes no file of the repo is told: nothing to push, apply it yourself (`nopush.py`) |
 | `replies`, `READY` | the words to your session (the replies are posted, settle the threads), the card's line while it pushes |
 | `ONE_COMMIT`, `THREADS` | how a fix is pushed (into the PR's one commit), and what your session does with the threads after the push: every message about a push or a teammate's comment says them (`bin/myprs/findingwords.py`, `bin/devtell.py`) |
+| `other_comments` | the comments of other PRs a change came under, as items (`others.py`), kept with the push for its list |
 | `pushed`, `held`, `waits`, `foreign`, `shown` | the card's line: the push seen at the PR's head, why PR Watch did not push, the branch held by another job, or the ids of another PR a change came under |
 
 ## The file it owns
 
 `<state_dir>/fixpush.json` (and its `.lock`): `{"<repo>#<PR>": {"stay", "offered", "staged": {"folder", "diff",
-"note", "at"}, "waits", "foreign", "pushed": {"sha", "ids", "from", "at"}, "held": {"why", "needs", "patch",
+"note", "at"}, "waits", "foreign", "pushed": {"sha", "ids", "others", "from", "at"}, "held": {"why", "needs", "patch",
 "head", "at"}}}`. "staged" is the session's `fixes-staged`, until PR Watch pushed or gave it up; "waits" is the job that
-holds the branch; "offered" is forgotten when the switch flips; "pushed" is written only for a push PR Watch made. A PR's entry goes when it is merged or closed.
+holds the branch; "others" (the items of `foreign`'s ids) moves into "pushed" with the push; "offered" is forgotten when the switch flips; "pushed" is written only for a push PR Watch made. A PR's entry goes when it is merged or closed.
 
 ## Its parts
 

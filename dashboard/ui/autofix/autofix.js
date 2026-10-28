@@ -5,9 +5,10 @@
 // session now (bin/ticketsession.py), then each new wave by itself, to fix them, run the repo's tests and stage the change; off stops
 // that, so you read a wave and mark what you do not want first. Beside it Auto-push (bin/pushfixes.py; off for a
 // new PR unless its ticket is Fully automatic), greyed while the PR's Auto-fix is off: once every finding is settled
-// and the session said its fixes are staged, PR Watch pushes them in the PR's one commit, and pushLine() says the push under the card's sentence
-// ("pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›", in words: ui/itemwords/, drawn by drawPush();
-// or why not); off, the fixes stay staged for your push. Push, after Fix in the flow
+// and the session said its fixes are staged, PR Watch pushes them in the PR's one commit. The Push step says it ("pushed
+// 4a1b2c3 · fixed 3 ⌄", on a phone "pushed ⌄": ui/minestrip/), the button opens a panel hanging from the step with a row
+// for each fix (ui/itemwords/), drawn by drawPush(); pushLine() says under the card's sentence only why PR Watch did not
+// push or that the branch is held; off, the fixes stay staged for your push. Push, after Fix in the flow
 // (auto_push.on, on by default, greyed while Fix is off): off,
 // no card shows its Auto-push and the fixes stay staged; on again, each PR's is as it was left. A card's bar leaves
 // an empty span from slot(). The page's state, act and esc.
@@ -34,17 +35,20 @@ const autofixUi = (() => {
   const draw = (el, props) => render(html`<${AutoFix} ...${props}/>`, el);
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const slot = (pr, local) => local && pr.autoFix ? `<span class="fixslot" data-autofix-card="${esc(keyOf(pr))}"></span>` : "";
-  const pushLine = pr => {                             // under the card's sentence: the push made, or what held it
+  const pushLine = pr => {                             // under the card's sentence: why nothing was pushed (a push made is in the Push step)
     const line = (pr.fixPush || {}).line;
-    if (!line) return "";
-    return (line.ids || []).length ? `<div class="pushline" data-pushline="${esc(keyOf(pr))}"></div>`   // drawPush() fills it
-      : `<div class="pushline${line.needs ? " needs" : ""}">${esc(line.text)}</div>`;
+    if (!line || line.sha) return "";
+    return `<div class="pushline${line.needs ? " needs" : ""}">${esc(line.text)}</div>`;
   };
-  function drawPush(root, prs) {                        // each push line's "· fixed" and what, in words
-    root.querySelectorAll("[data-pushline]").forEach(el => {
-      const pr = prs.find(p => keyOf(p) === el.dataset.pushline), line = pr && (pr.fixPush || {}).line;
-      if (line) render(html`${line.text} · fixed <${itemWords.Items} pr=${pr} ids=${line.ids} k=${keyOf(pr) + " pushed"}/>`, el);
-    });
+  const SLOTS = {fix: "[data-pushfix]", word: "[data-pushword]", panel: "[data-pushpanel]"};   // the Push step's three places (ui/minestrip/)
+  function drawPush(root, prs) {                        // each Push step's fixed button, its phone word and its panel
+    const flip = key => { itemWords.toggle(key); drawPush(root, prs); };   // three places, one fold: all drawn again
+    const PARTS = {fix: props => html`<${itemWords.Push} ...${props}/>`, word: props => html`<${itemWords.Push} ...${props} word="pushed"/>`,
+      panel: props => html`<${itemWords.Panel} ...${props}/>`};
+    Object.entries(SLOTS).forEach(([kind, selector]) => root.querySelectorAll(selector).forEach(el => {
+      const pr = prs.find(p => keyOf(p) === el.getAttribute("data-push" + kind)), line = pr && (pr.fixPush || {}).line;
+      if (line) render(PARTS[kind]({pr, line, k: keyOf(pr) + " pushed", flip}), el);
+    }));
   }
 
   function mount(root) {                                // each card's

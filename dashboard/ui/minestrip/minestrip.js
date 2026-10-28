@@ -14,7 +14,7 @@
 const mineStrip = (() => {
   const SAID = {done: "done", stuck: "stuck", run: "running", you: "yours", waits: "waits", wait: "ahead"};   // a state in one word: a screen reader's, a phone's fact
   const tone = running => running ? "run" : "waits";    // the one colour rule: blue while something runs on it, amber while it waits
-  const first = (rows, ...args) => (row => [row[1], row[2](...args)])(rows.find(([holds]) => holds(...args)));
+  const first = (rows, ...args) => (row => [row[1], row[2](...args), row[3] && row[3](...args)])(rows.find(([holds]) => holds(...args)));   // [state, fact, more]: the row's 4th gives more of the step
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
 
   const REVIEW = [
@@ -52,10 +52,14 @@ const mineStrip = (() => {
     return [state, `${settled} of ${all.length + team} · ${fact}`, {since: (kind(owners, "on it") || {}).since}];   // its clock ticks (ui/owner/)
   }
 
+  function pushed(pr) {                                 // {push: how many} when PR Watch's push of this head fixed something: the step lists it (ui/itemwords/)
+    const line = (pr.fixPush || {}).line || {}, n = (line.ids || []).length + (line.others || []).length;
+    return line.sha && line.sha === pr.head && n ? {push: n} : {};
+  }
   const PUSH = [                                        // the fixes made here and not pushed yet
     [pr => pr.unpushed, "run", (pr, v) => `rebased ${pr.unpushed.sha.slice(0, 7)} · push waits for the build${
       pr.unpushed.ends ? `, ≈ ${v.when(pr.unpushed.ends)}` : ""}`],
-    [pr => !(pr.review.findings || []).some(f => f.mark === "fixed locally"), "done", pr => pr.head ? `pushed ${pr.head.slice(0, 7)}` : "nothing to push"],
+    [pr => !(pr.review.findings || []).some(f => f.mark === "fixed locally"), "done", pr => pr.head ? `pushed ${pr.head.slice(0, 7)}` : "nothing to push", pr => pushed(pr)],
     [pr => ((pr.fixPush || {}).line || {}).needs, "you", () => "held"],
     [pr => pr.autoFix && pr.autoFix.on && (pr.fixPush || {}).on, "run", () => "Auto-push"],
     [() => true, "you", () => "yours to push"],
@@ -99,16 +103,18 @@ const mineStrip = (() => {
     return [["Review", reviewed], ["Fix", fixed], ["Push", pushed], ["Merge", merge(pr, done(pushed))]]
       .map(([name, [state, fact, more]]) => Object.assign({name, state, fact}, more)).map(st => Object.assign(st, {life: life(pr, st)}));
   }
+  const slot = (kind, key, tag = "span") => `<${tag} data-push${kind}="${key}"></${tag}>`;   // ui/autofix/ drawPush() fills it: the fixed button, the phone's word, the panel
   function stage(pr, st, view) {
-    const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "";
-    const said = `${st.name}: ${[SAID[st.state], st.fact].filter(Boolean).join(", ")}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
+    const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "", key = esc(`${pr.repo}#${pr.number}`);
+    const said = `${st.name}: ${[SAID[st.state], st.fact].filter(Boolean).join(", ")}${st.push ? ` · fixed ${st.push}` : ""}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
     return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>${
-      st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword" aria-hidden="true">${
-      SAID[st.state]}</span></div>`;
+      st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
+      st.push ? `>${slot("word", key)}` : ` aria-hidden="true">${SAID[st.state]}`}</span></div>`;   // a push's word is its button: it stays out of aria-hidden
   }
   const BUILT = {name: "Built", state: "done", fact: ""};   // the ticket's Read, Plan, Build, Test, PR in one step: done once a PR is open
-  const html = (pr, view = ownerUi.view(), {built} = {}) => `<div class="mstrip${built ? " built" : ""}" role="list" aria-label="Where it stands">${
-    [...(built ? [BUILT] : []), ...stages(pr, view)].map(st => stage(pr, st, view)).join("")}</div>`;   // built: Built first
+  const html = (pr, view = ownerUi.view(), {built} = {}) => (all => `<div class="mstrip${built ? " built" : ""}" role="list" aria-label="Where it stands">${
+    all.map(st => stage(pr, st, view)).join("")}</div>${all.some(st => st.push) ? slot("panel", esc(`${pr.repo}#${pr.number}`), "div") : ""}`)(   // the push's fix list hangs under the strip
+    [...(built ? [BUILT] : []), ...stages(pr, view)]);   // built: Built first
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};

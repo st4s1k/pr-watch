@@ -44,6 +44,7 @@
   :root[data-motion="reduce"] .mstage.active .mdot::after { opacity: 0; }
   .minestrip-frame { padding: var(--space-s) var(--space-m); }
 
+  .nb { white-space: nowrap; }                          /* "· fixed 3 ⌄" stays whole (ui/itemwords/ draws its button) */
   .mword { display: none; }
   @media (max-width: 560px) {                           /* a phone: the four columns stay, each fact one word (specs/mycard-owners.md, part 3) */
     .mfact { display: none; }

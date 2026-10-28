@@ -193,7 +193,9 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
                        folder=where)
     line = fixpush.foreign(foreign, number) if foreign else ""
     if line:
-        fixpush.change(config["state_dir"], repo_name, number, {"foreign": line})
+        kept = [one for one in fixpush.of(config["state_dir"], repo_name, number).get("others") or [] if one["id"] not in foreign]
+        fixpush.change(config["state_dir"], repo_name, number,       # a second reply keeps the first's comments for the push's list
+                       {"foreign": line, "others": kept + fixpush.other_comments(config["state_dir"], foreign, text)})
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids) or 'the change'}: "
                                             f"{prwatch.one_line(text, 160)}" + (f" ({line})" if line else ""))
     other = health.named(asker) if asker else ""        # the session the answer goes back to, by its name now

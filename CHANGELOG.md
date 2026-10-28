@@ -6,6 +6,26 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs: what a push fixed sits in the Push step, one row per fix
+
+- **Changed** The Push step now says "pushed 468f9df · fixed 3 ⌄". The ⌄ opens a small panel under the steps with one
+  row for each fix. The loose "pushed … fixed …" line under the card is gone. On a phone the step says "pushed ⌄".
+- **Changed** Each row says the fix in the session's own words, with the teammate's first words muted before it. A
+  click opens the row's fold: the comment, then the fix, code in monospace as in the chat.
+- **Fixed** A row no longer shows the whole comment in a hover box over the cards. A handed change and the comments of
+  another PR are listed too.
+
+### My PRs: what a push fixed sits in the Push step, one row per fix
+
+- **Changed** The Push step now says "pushed 468f9df · fixed 3 ⌄". The ⌄ opens a small panel under the steps with one
+  row for each fix. The loose "pushed … fixed …" line under the card is gone. On a phone the step says "pushed ⌄".
+- **Changed** Each row says the fix in the session's own words, with the teammate's first words muted before it. A
+  click opens the row's fold: the comment, then the fix, code in monospace as in the chat.
+- **Fixed** A row no longer shows the whole comment in a hover box over the cards. A handed change and the comments of
+  another PR are listed too.
+
 ## v1.262.0 · 2026-10-28
 
 ### Every state has a time limit, so a stuck flow is seen

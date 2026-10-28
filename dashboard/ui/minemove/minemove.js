@@ -153,12 +153,13 @@ const mineMove = (() => {
     const said = move(pr, s, view);
     return said.yours ? said.words.map(w => typeof w === "string" ? w : w.pick || "").join("") : "";
   }
-  const mount = (root, prs) => autofixUi.drawPush(root, prs);   // each opened card's push line, after the cards are drawn
+  const mount = (root, prs) => autofixUi.drawPush(root, prs);   // each opened card's Push step list, after the cards are drawn
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: () => "23:10", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const finding = (id, more = {}) => Object.assign({id, severity: "major"}, more);
-  const card = (thread, more = {}, s = {kind: "findings"}) => ({view, s, pr: Object.assign({repo: "api", number: 195, current: true,
+  const FINDINGS = {kind: "findings"};
+  const card = (thread, more = {}, s = FINDINGS) => ({view, s, pr: Object.assign({repo: "api", number: 195, current: true,
     review: {findings: ["f1", "f2", "f3", "f4"].map(id => finding(id))}, calls: [], ci: null, thread}, more)});
   const tell = more => Object.assign({state: "telling", number: 195, branch: "feature/ABC-123", ticket: "ABC-123",
     name: "API-12-api", session: "s1", told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"},

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket start whose process died fails at once and says why
+
+- **Fixed** A start on My tickets whose process died now fails at the next check, not after 20 minutes. The row says
+  "its start stopped after" the last step it reached, with its error line.
+- **Changed** A start's output goes to `start.log` in the ticket's folder, no longer to nowhere.
+
 ## v1.261.38 · 2026-10-28
 
 ### Each switch has one name and one help text

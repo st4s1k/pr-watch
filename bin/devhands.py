@@ -93,13 +93,15 @@ def watched(config, repo_name):
     return repo
 
 
-def spawn(script, state_dir, *args):
+def spawn(script, state_dir, *args, log=None):
     """`script run <args> <state_dir>` in a process of its own that outlives the turn or the press (a fetch and a
     worktree take seconds to minutes), for the state folder its start was claimed in (same_state()). Its environment
-    has no session's marks: a session's own command may spawn it (sessionenv.outside())."""
-    subprocess.Popen([sys.executable, "-B", script, "run", *args, state_dir], cwd=HERE, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
-                     env=sessionenv.outside(os.environ))
+    has no session's marks: a session's own command may spawn it (sessionenv.outside()). log: the file its output goes
+    to (none: dropped). Returns its process id."""
+    with open(log, "w", encoding="utf-8") if log else open(os.devnull, "w", encoding="utf-8") as out:
+        return subprocess.Popen([sys.executable, "-B", script, "run", *args, state_dir], cwd=HERE,
+                                stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                start_new_session=True, env=sessionenv.outside(os.environ)).pid
 
 
 def same_state(config, given):

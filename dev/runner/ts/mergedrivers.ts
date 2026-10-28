@@ -56,10 +56,11 @@ function unreleased(text: string): [string, string][] {
 
 // changelog-merge %O %A %B: pr-watch's CHANGELOG.md, when a queue item is replayed over a release commit. The result
 // (written to %A) is the other side's file (%A: main, with the release) plus the "### " sections the item (%B) added
-// under "## Unreleased" (those not in %O), on top of Unreleased.
+// under "## Unreleased" (those not in %O, and whose title is not already anywhere in %A), on top of Unreleased.
 export function changelogMerge(base: string, ours: string, theirs: string) {
   const known = new Set(unreleased(base).map(([title]) => title))
-  const added = unreleased(theirs).filter(([title]) => !known.has(title)).map(([, body]) => body).join('')
+  const inOurs = new Set(ours.split('\n').filter((l) => l.startsWith('### ')))   // a replay must not add it twice
+  const added = unreleased(theirs).filter(([title]) => !known.has(title) && !inOurs.has(title)).map(([, body]) => body).join('')
   if (!added) return ours
   const head = /^## Unreleased\n\n?/m.exec(ours)
   if (head) return ours.slice(0, head.index + head[0].length) + added + ours.slice(head.index + head[0].length)

@@ -18,10 +18,11 @@ import { ago, NOW, proc } from './watchkit.mjs'
 const lane = (key) => LANES.find((l) => l.key === key)
 
 // What the watchdog sees of <key>'s lane: <log>, the processes (all of them the lane's), held or not, the other
-// runner's turn at the ship lock or not, its sessions' newest steps by label, the Mac's sleep (sleep.ts's notes)
-function look(key, log, { procs = [], held = false, theirLock = false, steps = new Map(), asleep = [] } = {}) {
+// runner's turn at the ship lock or not, its sessions' newest steps by label, the Mac's sleep (sleep.ts's notes), when it
+// was last seen held (<heldAt>, minutes ago)
+function look(key, log, { procs = [], held = false, theirLock = false, steps = new Map(), asleep = [], heldAt = null } = {}) {
   return { lines: laneLines(log)[key], log, now: new Date(NOW * 1000), table: procs, tree: new Set(procs.map((p) => p.pid)),
-    held, theirLock, lock: '', steps, asleep }
+    held, theirLock, lock: '', steps, asleep, heldAt: heldAt === null ? null : stepAgo(heldAt) }
 }
 
 const stepAgo = (minutes) => new Date((NOW - minutes * 60) * 1000)   // a session's newest step, <minutes> ago
@@ -175,4 +176,11 @@ test("a ship's Tests 60 min old, its report gone, is not stuck while its tests l
   assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234-main.log`, 1)), null)
   assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234.log`, 1)), null)
   assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234.log`, 50))?.stage, 'Tests')
+})
+
+test('a triage that sat held (a network pause) is stuck only when quiet past its time after the hold ended', () => {
+  const log = [ago(140, 'errors: 2 new: a, b'), ago(125, 'errors: paused: Claude not answering; goes on by itself when green')]
+  assert.equal(stuckIn(lane('errors'), look('errors', log, { heldAt: 0 })), null)   // the hold ended just now, no "resumed" yet
+  assert.equal(stuckIn(lane('errors'), look('errors', log, { heldAt: 38 }))?.stage, 'triage')   // quiet 38 min after it
+  assert.equal(stuckIn(lane('errors'), look('errors', log))?.stage, 'triage')   // never held: as before
 })

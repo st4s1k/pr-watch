@@ -20,20 +20,23 @@
 //   groom drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs and
 //                                          waiting (PR Watch's WORK.md) through the runners' inboxes, a
 //                                          remove-groom-*.txt the runner applies at its next look (a name taken gets a
-//                                          number; its second line "Why: <why>"); tools: its file on `queue`; shipped,
-//                                          done or replaced leaves outright, dropped or duplicate parked as cut
+//                                          number; its second line "Why: <why>"); tools: its file on `queue`, to later/ when it
+//                                          has a Valuable line, else deleted (git keeps it); shipped, done or replaced
+//                                          leaves outright
 //   groom ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
 //   groom summary <queues|tools>           what that scope's session did, in one line for queue.log
 //   groom <queues|tools>                   the groom session for what is wanted (runner/ts/groom.ts; nothing wanted:
 //                                          none)
 //
-// state/groom.json: {"at": ISO, "dropped": [{list, title, why}], "asks": [{list, title, why}]}.
+// state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "asks": [{list, title, why}]}; to (the tools' queue
+// only): "later", "deleted" or "left".
 // state/queue-turns.json: {"queue": 0, "bugs": 0, "testfix": 0, "tools": 0, "said": ["<file>: <title>"]}: each list's
 // next slot of the six (S S S M M L), and the 3-day items already said.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { isoSeconds, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { isRefused } from '../../../devboard/hooks/reader/item.ts'
 import { jumps } from '../../../devboard/hooks/reader/order.ts'
 import { EMPTY, EMPTY_TURNS, groomed, LISTS, nextSize, SCOPES, stamped, summary, turnKey, turnPast } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
@@ -174,23 +177,33 @@ export function removal(folder, title, why = '') {
   return writeNew(folder, stem, '.txt', line + '\n' + (why ? `Why: ${why}\n` : ''))
 }
 
-const note = (kind, lane, title, why) => append(at.record, EMPTY, kind, { list: lane, title: title.replace(/\.+$/, ''), why })
+const note = (kind, lane, title, why, to) => append(at.record, EMPTY, kind, { list: lane, title: title.replace(/\.+$/, ''), why, ...(to && { to }) })
 
-// That session drops an item it proved shipped or duplicated; false (said) when no item starts so
+// That session drops an item it proved shipped or duplicated, or cut; false (said) when no item starts so, or the move was
+// refused (an item git never saw is kept)
 export function drop(lane, start, why) {
   const title = find(lane, start)
   if (!title) {
     console.error(`groom drop: no item of ${lane} starts with ${pyRepr(start)}`)
     return false
   }
-  if (inFolder(lane)) {                             // parked as cut if dropped, else leaves outright, on `queue`
+  let to
+  if (inFolder(lane)) {                             // to later/ if valuable, else deleted (git keeps it); shipped etc. leaves
     const fl = FOLDER_LANE[lane]
-    at.queue.locked(() => {
-      at.queue.drop(fl, at.queue.find(fl, start), why)
-      at.queue.save(`dropped: ${title}`)
+    process.env.QUEUE_BY = 'the groom'              // the move's queue.log line says who
+    const went = at.queue.locked(() => {
+      const moved = at.queue.drop(fl, at.queue.find(fl, start), why)
+      if (!isRefused(moved)) at.queue.save(`dropped: ${title}`)
+      return moved
     })
+    if (isRefused(went)) {
+      console.error(`groom drop: ${went.refused}`)
+      at.queue.notQueued(`queue move: ${went.refused}`)
+      return false
+    }
+    to = went.to
   } else removal(at.inbox[lane], title, why)        // each runner applies it: parked as cut if dropped, leaves if shipped
-  note('dropped', lane, title, why)
+  note('dropped', lane, title, why, to)
   console.log(`dropped from ${lane}: ${title}`)
   return true
 }

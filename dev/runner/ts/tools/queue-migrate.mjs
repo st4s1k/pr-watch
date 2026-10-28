@@ -89,7 +89,7 @@ export function migrate(text, add = queuedir.add, lane = 'tools') {
   queuedir.say(`migration of ${noun}: ${texts.length} planned, ${written.length} written`)
   if (total() !== before + texts.length) {
     for (const id of written) {                     // the pairs it wrote, taken back (an .md whose JSON is gone too)
-      queuedir.remove(lane, id)
+      queuedir.discard(lane, id)
       rmSync(join(queuedir.ROOT, 'items', id + '.md'), { force: true })
     }
     queuedir.say(`migration of ${noun}: the counts differ: nothing moved`)

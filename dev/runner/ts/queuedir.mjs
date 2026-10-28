@@ -1,8 +1,9 @@
 // The queue as a folder of item files, read and written for real (the maintainer, 2026-10-21: "queue as a folder, ok"):
 // an item is a pair, dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md (item.mjs), a finished one in
-// dev/queue/done/<lane>/, a cut one in dev/queue/parked/<lane>/ with its time and "cut: <why>" (the maintainer, 2026-10-24: "move all items that we cut to parked queue when it's there,
-// I wanna see what we cut"). One that shipped, is done, passed on main, merged or replaced leaves outright, one
-// queue.log line: git on `queue` keeps its text. The folder is the worktree of a branch of its own, `queue` (no shared
+// dev/queue/done/<lane>/, a valuable one for later in dev/queue/later/<lane>/ (the maintainer, 2026-10-27: "do we need an
+// archive after all for valuable items that don't belong in park?"). A cut one with a Valuable line goes to later/, any
+// other is deleted; one that shipped, is done, passed on main, merged or replaced leaves outright. Every move is one
+// queue.log line (what, from, to, why, by whom): git on `queue` keeps the text. The folder is the worktree of a branch of its own, `queue` (no shared
 // history with main, ignored by main: dev/.gitignore), so adding an item moves main never: no release re-cuts or stops.
 // One file per item: a push that lost rebases and goes again, no clash. Which file goes first: queuedir.ts. By hand:
 // run-queue.sh queuedir (tools/queuedir.mjs).
@@ -12,13 +13,16 @@
 //                                   ("queue: added by hand: <names>"), the branch pulled and pushed; an orphan is said
 //                                   in queue.log, nothing is committed by hand then
 //   done <lane> <name> <sha>        the item to done/<lane>/ with its sha
-//   drop <lane> <name> <why>        the item to parked/<lane>/ with its time and "cut: <why>"; one that shipped, is done,
-//                                   passes on main, merged or replaced leaves outright, one queue.log line
-//   remove <lane> <name> <word>     <word> starts the commit's line; parked: the item deleted;
+//   drop <lane> <name> <why>        the item to later/<lane>/ when it has a Valuable line, else deleted (git keeps it; the
+//                                   log line names the commit to restore from); one that shipped, is done, passes on main,
+//                                   merged or replaced leaves outright
+//   remove <lane> <name> <word>     <word> starts the commit's line; parked: the item deleted (queued, later or parked);
 //                                   any other word cuts it as drop does
+//   later <lane> <name> <why>       the item (queued or parked) to later/<lane>/ with "Valuable: <why>"
+//   queue-it <lane> <name>          a later item back in <lane>/, its queued time new
 //   replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; with its commit)
 //   park <lane> <name> <why>        the item to parked/<lane>/ with its time and why (the board lists it)
-//   unpark <lane> <name>            a parked item back into <lane>/ without them
+//   unpark <lane> <name>            a parked item back into <lane>/ without them, its queued time new
 //
 // A move changes the JSON's folder and field; the .md stays. An old .item file is not moved: it is refused until `sync`
 // has turned it into a pair. <name> is the item's id, or its title (its start). Every change is one commit on `queue`
@@ -33,7 +37,7 @@ import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { fromText, isRefused, isVersion } from '../../devboard/hooks/reader/item.ts'
-import { convertAll, deletePair, filesIn, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
+import { convertAll, deletePair, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
 import { folders } from './world.mjs'
 
@@ -138,13 +142,18 @@ export function ensure() {
 export const folder = (lane) => join(ROOT, lane)
 
 const tellOnce = onceTo(f.log)                      // the faults said already: one queue.log line each per process
-const notQueued = notQueuedTo(f.log)                // the same for the "not queued:" line the board's Errors shows
+export const notQueued = notQueuedTo(f.log)        // the same for the "not queued:" line the board's Errors shows
+
+// One queue.log line for a move: what, from, to, why, by whom (QUEUE_BY: the runner or the groom say so; else by hand)
+const moved = (lane, title, from, to, why) => say(`${lane}: ${title}: ${from} → ${to} (${why}) by ${process.env.QUEUE_BY || 'hand'}`)
 
 // [{ name, text, file }] of the items of folder <where>, by name: the pairs (<id>.json + items/<id>.md) as their old
 // text (item.mjs) and any old .item file; name has no extension, file is the real one
 export const itemsIn = (where) => filesIn(ROOT, where, tellOnce)
 
 export const items = (lane) => itemsIn(folder(lane))
+
+const inState = (state, lane) => itemsIn(join(ROOT, state === 'queued' ? '' : state, lane))   // the items of a lane in a state
 
 // The path under ROOT of the pair <name> of <lane> in <state>, when its JSON is there; else Refused: an old .item file
 // waits for the conversion (sync)
@@ -155,14 +164,14 @@ function pairAt(state, lane, name) {
 
 const titlesOf = (lane) => new Map(items(lane).map((i) => [noDots(titleOf(i.text)), i.name]))   // a title's id, for "Pinned: after"
 
-// The name of the lane's item whose file name is <start> (with .item or not), else whose whole title is it (its full
-// stop or not), else whose title starts so; null
-export function find(lane, start) {
+// The name of the lane's item (queued, or in <state>: parked or later) whose file name is <start> (with .item or not), else
+// whose whole title is it (its full stop or not), else (unless <exactOnly>) whose title starts so; null
+export function find(lane, start, state = 'queued', exactOnly = false) {
   start = start.replace(/\.(item|json)$/, '')
-  const found = items(lane)
+  const found = inState(state, lane)
   const want = noDots(start)
   for (const same of [(n) => n === start, (n, t) => noDots(titleOf(t)) === want,
-    (n, t) => noDots(titleOf(t)).startsWith(want)]) {   // the file's name, the whole title, a start
+    ...(exactOnly ? [] : [(n, t) => noDots(titleOf(t)).startsWith(want)])]) {   // the file's name, the whole title, a start
     const hit = found.find((i) => same(i.name, i.text))
     if (hit) return hit.name
   }
@@ -191,17 +200,55 @@ export function add(lane, name, text) {
   return isRefused(wrote) ? wrote : id
 }
 
-// The pair deleted (queued, or in later/): the function that puts it back, or Refused
-export function remove(lane, name) {
-  const later = relOf('later', lane, name)
-  const pair = existsSync(join(ROOT, later)) ? later : pairAt('queued', lane, name)   // a Placed last one waits in later/
+// The first of <states> that has the item's JSON (else the first: pairAt says why not)
+const whereIs = (lane, name, states) => states.find((s) => existsSync(join(ROOT, relOf(s, lane, name)))) ?? states[0]
+
+// The pair deleted (queued, or in later/), no questions: one just written and taken back. The function that puts it back, or
+// Refused
+export function discard(lane, name) {
+  const pair = pairAt(whereIs(lane, name, ['queued', 'later']), lane, name)
   return isRefused(pair) ? pair : deletePair(ROOT, pair)
+}
+
+// The pair at <rel> (in <from>) deleted when git has all its files as they are: the log line names the commit to restore them
+// from. Else Refused: kept (a file git never saw, or changed since, would not come back whole). The function that writes
+// them back, or Refused
+function deleteSaved(lane, rel, from, why) {
+  const item = readItem(ROOT, rel)
+  if (isRefused(item)) return item
+  const files = filesOf(rel, item)
+  if (files.some((p) => git(['cat-file', '-e', `HEAD:${p}`]).status)) return { refused: `${rel}: not in git yet, kept` }
+  if (git(['status', '--porcelain', '--', ...files]).stdout.trim()) return { refused: `${rel}: changed since the last commit, kept` }
+  const sha = git(['rev-parse', '--short', 'HEAD']).stdout.trim()
+  const undo = deletePair(ROOT, rel)
+  moved(lane, item.title, from, 'gone', `${why}; restore from ${sha}`)
+  return undo
+}
+
+// The pair deleted, from the queue, later/ or parked/ (the first it is in); Refused when it cannot (see deleteSaved)
+export function remove(lane, name) {
+  const from = whereIs(lane, name, ['queued', 'later', 'parked'])
+  const pair = pairAt(from, lane, name)
+  return isRefused(pair) ? pair : deleteSaved(lane, pair, from, 'removed')
+}
+
+// The item <name> of <lane> moved from state <from> to <to>, <change>(its fields) written, one queue.log line with <why>; the
+// new path or Refused
+function move(lane, name, from, to, change, why) {
+  const pair = pairAt(from, lane, name)
+  if (isRefused(pair)) return pair
+  let title = name
+  const went = moveItem(ROOT, pair, to, (i) => {
+    title = i.title
+    return change(i)
+  })
+  if (!isRefused(went)) moved(lane, title, from, to, why)
+  return went
 }
 
 // The item moved to done/<lane>/ with <mark>: its JSON with done {sha} or {version}; Refused when that is no sha
 export function done(lane, name, mark) {
-  const pair = pairAt('queued', lane, name)
-  return isRefused(pair) ? pair : moveItem(ROOT, pair, 'done', (i) => ({ ...i, done: isVersion(mark) ? { version: mark } : { sha: mark } }))
+  return move(lane, name, 'queued', 'done', (i) => ({ ...i, done: isVersion(mark) ? { version: mark } : { sha: mark } }), `done ${mark}`)
 }
 
 // The item's whole text replaced by <text>: its fields and .md made from the text again; throws the fault's line when the
@@ -244,7 +291,7 @@ export function cut(lane, name, text, why) {
   return null
 }
 
-const leftSaid = (lane, title, why) => say(`${lane}: ${title} left the queue: ${why}`)   // one queue.log line
+const leftSaid = (lane, title, why) => moved(lane, title, 'queued', 'gone', why)
 
 // An item of a WORK.md list ("3. **title** ...", its next lines indented: queuefile.ts find) cut as a file's text, the
 // number or dash and the list's indent (any width) out; its lane by its tag (bugs, else app) unless named. Its name in
@@ -259,8 +306,7 @@ export function cutListed(block, why, lane = null) {
 
 // The lane's item kept in parked/<lane>/ with <why>, its JSON moved there
 export function park(lane, name, why, at = new Date()) {
-  const pair = pairAt('queued', lane, name)
-  return isRefused(pair) ? pair : moveItem(ROOT, pair, 'parked', (i) => ({ ...i, parked: { at: ymdhm(at), why } }))
+  return move(lane, name, 'queued', 'parked', (i) => ({ ...i, parked: { at: ymdhm(at), why } }), why)
 }
 
 // The inbox file (dev/inbox/, inbox/bugs/, inbox/tests/) whose title is <title> kept in parked/<lane>/ with <why>, the
@@ -281,23 +327,42 @@ export function parkInbox(title, why, at = new Date()) {
   return null
 }
 
-// The parked item back in <lane>/ without its parked and cut fields; its id, or Refused
-export function unpark(lane, name) {
-  const pair = pairAt('parked', lane, name)
-  if (isRefused(pair)) return pair
-  const back = moveItem(ROOT, pair, 'queued', ({ parked, cut: gone, ...i }) => i)
+const unmarked = ({ parked, cut: gone, ...i }) => i   // the item without its parked and cut fields
+
+// The parked item back in <lane>/ without its parked and cut fields, its queued time new (the age starts again: the maintainer,
+// 2026-10-27: "yes to both, reset age on return"); its id, or Refused
+export function unpark(lane, name, why = 'unparked') {
+  const back = move(lane, name, 'parked', 'queued', (i) => ({ ...unmarked(i), queued: ymdhm(new Date()) }), why)
   return isRefused(back) ? back : name
 }
 
-// The lane's item cut with <why> (parked, or left outright: cut)
+// The item (queued or parked) kept in later/<lane>/ with "Valuable: <why>", its parked and cut fields off; the new path or
+// Refused
+export function later(lane, name, why) {
+  return move(lane, name, whereIs(lane, name, ['queued', 'parked']), 'later', (i) => ({ ...unmarked(i), valuable: why }), why)
+}
+
+// The later item back in <lane>/ with a new queued time (its Valuable line stays: a cut sends it back to later/); the new path
+// or Refused
+export function queueIt(lane, name) {
+  return move(lane, name, 'later', 'queued', (i) => ({ ...i, queued: ymdhm(new Date()) }), 'queued again')
+}
+
+// The lane's item cut with <why>: one with a Valuable line goes to later/, any other is deleted (git keeps it: deleteSaved),
+// one that shipped, is done, passes on main, merged or was replaced leaves outright. { to: 'later' | 'deleted' | 'left' }, or
+// Refused (kept)
 export function drop(lane, name, why) {
   const pair = pairAt('queued', lane, name)
   if (isRefused(pair)) return pair
   const item = readItem(ROOT, pair)
   if (isRefused(item)) return item
-  if (!isReplaced(why)) return moveItem(ROOT, pair, 'parked', (i) => ({ ...i, cut: { at: ymdhm(new Date()), why: cutWhy(why).replace(/^cut: /, '') } }))
-  leftSaid(lane, item.title, why)
-  return deletePair(ROOT, pair)
+  if (isReplaced(why)) {
+    leftSaid(lane, item.title, why)
+    deletePair(ROOT, pair)
+    return { to: 'left' }
+  }
+  const went = item.valuable === undefined ? deleteSaved(lane, pair, 'queued', why) : move(lane, name, 'queued', 'later', (i) => i, why)
+  return isRefused(went) ? went : { to: item.valuable === undefined ? 'deleted' : 'later' }
 }
 
 // A parked pair deleted: the item went back through another door
@@ -362,22 +427,28 @@ export const sync = () => locked(() => {
   return names.length ? save(`queue: added by hand: ${names.join(', ')}`) : pullPush()
 })
 
-export const titleIn = (lane, name) => titleOf(items(lane).find((i) => i.name === name)?.text ?? '') || name
+export const titleIn = (lane, name, state = 'queued') => titleOf(inState(state, lane).find((i) => i.name === name)?.text ?? '') || name
 
 export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)
   run-queue.sh queuedir ensure                        the worktree there
   run-queue.sh queuedir sync                          old .item files made pairs, files written by hand committed, branch pulled and pushed
   run-queue.sh queuedir done <lane> <name> <sha>      the item to done/<lane>/ with its sha
-  run-queue.sh queuedir drop <lane> <name> <why>      the item to parked/<lane>/ with 'Parked: <time> · cut: <why>'; one that
-                                                      shipped, is done, passes on main, merged or was replaced leaves
-                                                      outright, one queue.log line
-  run-queue.sh queuedir remove <lane> <name> <word>   parked: the item deleted; another
-                                                      word cuts it as drop does; <word> starts the commit's line
+  run-queue.sh queuedir drop <lane> <name> <why>      the item to later/<lane>/ when it has a Valuable line, else deleted
+                                                      (git keeps it); one that shipped, is done, passes on main, merged or
+                                                      was replaced leaves outright
+  run-queue.sh queuedir remove <lane> <name> <word>   parked: the item deleted (queued, later or parked); another
+                                                      word cuts a queued one as drop does; <word> starts the commit's line
   run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built)
   run-queue.sh queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
   run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
-  run-queue.sh queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off
+  run-queue.sh queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
+  run-queue.sh queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
+  run-queue.sh queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
 <lane>: ${LANES.join(', ')}`
+
+// Where a verb looks for its item, in this order; the others: queued
+const WHERE = { unpark: ['parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'] }
+const SHORT = ['unpark', 'queue-it']                // verbs with no word after the name
 
 // One call, as run-queue.sh queuedir has it: true when it went; a wrong call or no such item says so and exits 1 (once
 // the lock is let go: a mkdir lock left behind would hold the next change 2 min)
@@ -397,39 +468,29 @@ export function run(args) {
     })
     return typeof went === 'string' ? wrong(went) : went
   }
-  const unparking = args[0] === 'unpark'
-  const wanted = unparking ? 3 : args[0] === 'replace' && args.length === 5 ? 5 : 4   // replace may name its commit
+  const wanted = SHORT.includes(args[0]) ? 3 : args[0] === 'replace' && args.length === 5 ? 5 : 4   // replace may name its commit
   if (args.length !== wanted || !LANES.includes(args[1]) ||
-    !['done', 'drop', 'remove', 'replace', 'park', 'unpark'].includes(args[0])) wrong(USAGE)
+    !['done', 'drop', 'remove', 'replace', 'park', 'later', ...SHORT].includes(args[0])) wrong(USAGE)
   const [how, lane, start, last, sha] = args
   const went = locked(() => {
-    if (unparking) {
-      const parked = itemsIn(join(ROOT, 'parked', lane)).find((i) => i.name === start.replace(/\.(item|json)$/, '') ||
-        noDots(titleOf(i.text)) === noDots(start))
-      if (!parked) return `queuedir unpark: no parked ${lane} item '${start}'`
-      const back = unpark(lane, parked.name)
-      if (isRefused(back)) return back.refused
-      return save(`unparked: ${titleOf(parked.text) || parked.name}`)
+    const states = WHERE[how] ?? ['queued']
+    const seek = (exactOnly) => states.map((s) => [s, find(lane, start, s, exactOnly)]).find(([, n]) => n)
+    const looked = seek(true) ?? seek(false)         // a whole name or title in any folder beats a start of one
+    if (!looked) return `queuedir ${how}: no ${lane} item '${start}'`
+    const [state, name] = looked
+    const title = titleIn(lane, name, state)
+    const saved = (moved, message) => {             // a refused move: said for the board's Errors too, nothing committed
+      if (!isRefused(moved)) return save(message)
+      notQueued(`queue move: ${moved.refused}`)
+      return moved.refused
     }
-    const name = find(lane, start)
-    if (!name) return `queuedir ${how}: no ${lane} item '${start}'`
-    const title = titleIn(lane, name)
-    if (how === 'done') {
-      const moved = done(lane, name, last)
-      return isRefused(moved) ? moved.refused : save(`done: ${title} (${last})`)
-    }
-    if (how === 'park') {
-      const moved = park(lane, name, last)
-      return isRefused(moved) ? moved.refused : save(`parked: ${title}`)
-    }
-    if (how === 'drop') {
-      const moved = drop(lane, name, last)
-      return isRefused(moved) ? moved.refused : save(`cut: ${title}`)
-    }
-    if (how === 'remove') {
-      const moved = last === 'parked' ? remove(lane, name) : drop(lane, name, last)
-      return isRefused(moved) ? moved.refused : save(`${last}: ${title}`)
-    }
+    if (how === 'unpark') return saved(unpark(lane, name), `unparked: ${title}`)
+    if (how === 'done') return saved(done(lane, name, last), `done: ${title} (${last})`)
+    if (how === 'park') return saved(park(lane, name, last), `parked: ${title}`)
+    if (how === 'later') return saved(later(lane, name, last), `later: ${title}`)
+    if (how === 'queue-it') return saved(queueIt(lane, name), `queued again: ${title}`)
+    if (how === 'drop') return saved(drop(lane, name, last), `cut: ${title}`)
+    if (how === 'remove') return saved(last === 'parked' || state !== 'queued' ? remove(lane, name) : drop(lane, name, last), `${last}: ${title}`)
     try {
       replace(lane, name, readFileSync(last, 'utf8'))
     } catch (e) {

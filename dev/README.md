@@ -72,9 +72,10 @@ Layout:
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
-  parked and cut ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` or `cut {at, why}`
-  in the JSON (the maintainer, 2026-10-24: "I wanna see what we cut"; the board lists them in the lane's Parked, back with
-  Unpark); a merged or replaced one leaves outright, one `queue.log` line, and git on `queue` keeps its text):
+  parked ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` (back with Unpark, its queued time new);
+  valuable ones for later in `queue/later/<lane>/` with a `valuable` line (`queuedir later`, back with `queue-it`); a cut
+  one goes to later/ when it has a `valuable` line, else it is deleted, and a merged or replaced one leaves outright. Every
+  move is one `queue.log` line: what, from, to, why, by whom; a delete names the commit on `queue` to restore from):
   the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow.
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
   `devboard/hooks/reader/item.ts` (pure; the board imports it too) and `runner/ts/item.mjs` (reads and writes). The queue's
@@ -766,8 +767,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   held lock keeps the wants for the holder or the next pass, and so does a session cut by the usage limit or the network. A removal or a reorder adds nothing, and a groom's own
   drops start no groom. The session reads the new items first and checks every item against DECISIONS.md and the
   newest decisions (the tools': README.md and specs/), and each new item against the others. It drops only what it
-  proves shipped or duplicated (`groom drop`: through each runner's inbox; the tools': its file to `parked/tools/` on the `queue`
-  branch; either way parked as cut with the why, and a fold ("folded into …") leaves outright), and
+  proves shipped or duplicated (`groom drop`: through each runner's inbox; the tools': its file to `later/tools/` on the `queue`
+  branch when it has a Valuable line, else deleted, git keeping it; the others parked as cut with the why, and a fold ("folded into …") leaves outright), and
   asks you about the rest, a decision against it, two items to merge, or an item whose code a queued spec's later step
   rewrites anyway, never dropped (`groom ask`). It also carries out three rules itself (2026-10-20, the
   maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with a removal file

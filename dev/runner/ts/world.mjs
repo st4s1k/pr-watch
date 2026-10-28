@@ -114,7 +114,8 @@ export const pythonLogged = (log, ...args) => intoLog(log, (fd) => runPython(arg
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const runTool = (name, args, err) => {
   const ran = spawnSync(process.execPath, ['--no-warnings', CLI, name, ...args],
-    { encoding: 'utf8', stdio: ['inherit', 'pipe', err], maxBuffer: 64 * 1024 * 1024 })
+    { encoding: 'utf8', stdio: ['inherit', 'pipe', err], maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, QUEUE_BY: process.env.QUEUE_BY || 'the runner' } })   // queue.log says who moved an item
   return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
 }
 

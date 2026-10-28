@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
-import { groomed, place } from '../groomsort.ts'
+import { groomed, place, summary } from '../groomsort.ts'
 import { read, readable } from '../queuefile.ts'
 import { tempDir } from './tempdir.mjs'
 import * as G from '../tools/groom.mjs'
@@ -52,6 +52,7 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] })
   it.after(() => Object.assign(G.at, saved))
   const commits = []
   const cuts = []
+  const errors = []
   const tools = join(d, 'queue', 'tools')
   Object.assign(G.at, {
     turns: join(d, 'state', 'queue-turns.json'), record: join(d, 'state', 'groom.json'),
@@ -61,11 +62,14 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] })
       find: (lane, start) => readdirSync(tools).map((n) => n.slice(0, -5))
         .find((n) => readFileSync(join(tools, n + '.item'), 'utf8').startsWith('**' + start)) ?? null,
       titleIn: (lane, name) => /^\*\*(.*?)\*\*/.exec(readFileSync(join(tools, name + '.item'), 'utf8'))[1],
-      drop: (lane, name, why) => {                  // parked as cut (queuedir.mjs)
+      drop: (lane, name, why) => {                  // to later/ when valuable, else deleted (queuedir.mjs)
+        if (why.includes('unsaved')) return { refused: `tools/${name}.json: not in git yet, kept` }
         cuts.push([name, why])
         rmSync(join(tools, name + '.item'))
+        return { to: why.includes('valuable') ? 'later' : 'deleted' }
       },
       save: (message) => commits.push(message),
+      notQueued: (line) => errors.push(line),
       locked: (fn) => fn(),
     },
   })
@@ -76,7 +80,7 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] })
     return path
   }
   const saved2 = () => JSON.parse(readFileSync(G.at.turns, 'utf8'))
-  return { d, tools, commits, cuts, file, turns: saved2, record: () => JSON.parse(readFileSync(G.at.record, 'utf8')) }
+  return { d, tools, commits, cuts, errors, file, turns: saved2, record: () => JSON.parse(readFileSync(G.at.record, 'utf8')) }
 }
 
 // <fn>() with what it prints and warns kept: { value, out, err }
@@ -252,20 +256,30 @@ test("the groom's drops: through the runners' inboxes, a tools item's file cut; 
   const h = home(it)
   h.file('queue/tools/shipped-one.item', '**Shipped one.** *(S · polish)* x\n')
   h.file('queue/tools/kept-one.item', '**Kept one.** *(M · feature)* x\n')
+  h.file('queue/tools/later-one.item', '**Later one.** *(M · feature)* x\n')
   G.at.repo = join(h.d, 'none')
   G.begin('queues')
   const dropped = captured(() => G.drop('tools', 'Shipped', 'in abc1234'))
   assert.deepEqual([dropped.value, dropped.out], [true, ['dropped from tools: Shipped one.']])
-  assert.deepEqual(readdirSync(h.tools), ['kept-one.item'])
+  assert.equal(process.env.QUEUE_BY, 'the groom')   // the queue.log line says who
+  assert.deepEqual(readdirSync(h.tools), ['kept-one.item', 'later-one.item'])
   assert.deepEqual(h.commits, ['dropped: Shipped one.'])
   assert.deepEqual(h.cuts, [['shipped-one', 'in abc1234']])
-  assert.deepEqual(h.record().dropped, [{ list: 'tools', title: 'Shipped one', why: 'in abc1234' }])
+  assert.deepEqual(h.record().dropped, [{ list: 'tools', title: 'Shipped one', why: 'in abc1234', to: 'deleted' }])
   assert.equal(captured(() => G.drop('tools', 'Shipped', 'again')).value, false)   // gone: nothing to drop
+  const kept = captured(() => G.drop('tools', 'Kept', 'unsaved'))   // refused (not in git yet): said, kept, not recorded
+  assert.deepEqual([kept.value, kept.err, h.errors], [false, ['groom drop: tools/kept-one.json: not in git yet, kept'],
+    ['queue move: tools/kept-one.json: not in git yet, kept']])
+  assert.equal(h.record().dropped.length, 1)
   G.main(['ask', 'tools', 'Kept', 'maybe in abc1234'])
   G.begin('queues')                                 // the tools' entries stay
   assert.deepEqual(h.record().asks, [{ list: 'tools', title: 'Kept one', why: 'maybe in abc1234' }])
-  assert.equal(G.summaryOf('tools'), '1 dropped: Shipped one (tools: in abc1234) · 1 asked: Kept one (tools: maybe in abc1234)')
-  assert.equal(G.summaryOf('queues'), '0 dropped · 0 asked')
+  captured(() => G.drop('tools', 'Later', 'cut, valuable: a good idea'))   // valuable: to later
+  assert.equal(G.summaryOf('tools'), '1 to later: Later one (tools: cut, valuable: a good idea) · 1 deleted: Shipped one ' +
+    '(tools: in abc1234) · 1 asked: Kept one (tools: maybe in abc1234)')
+  assert.equal(G.summaryOf('queues'), '0 to later · 0 deleted · 0 asked')
+  assert.equal(summary({ dropped: [{ list: 'bugs', title: 'B', why: 'dup' }] }, 'queues'),   // through an inbox: the runner parks it
+    '0 to later · 0 deleted · 1 cut: B (bugs: dup) · 0 asked')
   G.begin('tools')
   assert.deepEqual([h.record().dropped, h.record().asks], [[], []])
 })

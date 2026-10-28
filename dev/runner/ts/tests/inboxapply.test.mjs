@@ -163,7 +163,7 @@ test('a removal with a why parks its item as cut; a shipped or passing one and a
   const ask = parked('app', 'a-question')
   assert.deepEqual([ask.title, ask.cut.why, ask.md], ['A question.', 'removed through the inbox (remove-ask.txt)', 'Should it?\nMore words.\n'])
   assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-polish.json')))   // a rewrite leaves no copy
-  assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /app: A polish\. left the queue: queued in the same commit/)
+  assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /app: A polish\.: queued → gone \(queued in the same commit .*\) by /)
   assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-feature.json')))
   assert.ok(!existsSync(join(k.d, 'queue', 'archive')))
   assert.ok(k.text().includes('**A feature.**') && !k.text().includes('**A small bug.**') && !k.text().includes('**A big bug.**'))
@@ -177,5 +177,5 @@ test('a removal with a why parks its item as cut; a shipped or passing one and a
     { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: k.d } })
   assert.equal(ran.status, 0, ran.stderr)
   assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'tests')))
-  assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /tests: test_x fails on v1\.0\.0\. left the queue: passes on main abcdef0: done, no session/)
+  assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /tests: test_x fails on v1\.0\.0\.: queued → gone \(passes on main abcdef0: done, no session\) by /)
 })

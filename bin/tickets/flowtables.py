@@ -8,7 +8,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, statemachine  # noqa: E402
-from core.statemachine import CHECK, Row, Table  # noqa: E402
+from core.statemachine import CHECK, LONG, Row, Table  # noqa: E402
 from tickets import jiramoves, states  # noqa: E402
 
 ASKED, ANSWERED = "asked in {state}", "answered"
@@ -20,14 +20,14 @@ QUESTION = Table(
     [Row((None, ANSWERED, *IN), state, (BY_SESSION,), "ask") for state in IN]
     + [Row((None, *IN), ANSWERED, (BY_SESSION, BY_YOU), "answered")],
     {**{state: ("you · answer", "you") for state in IN}, ANSWERED: ("nobody", "stopped")},
-    limits={ASKED.format(state="pr"): 60})
+    limits={state: LONG for state in IN})
 
 JIRA = Table(
     "jira",
     [Row((None, *jiramoves.POINTS, "asked"), point, (CHECK, BY_YOU), "moved") for point in jiramoves.POINTS]
     + [Row((None, *jiramoves.POINTS), "asked", (CHECK, BY_APP), "asks you")],
     {**{point: ("app", "app") for point in jiramoves.POINTS}, "asked": ("you · Move or Not now", "you")},
-    {"asked": "Asked of you"})
+    {"asked": "Asked of you"}, limits={"start": 290, "pr": LONG, "asked": LONG})
 
 
 def asked(state_dir: str, key: str, word: str, state: str | None) -> None:

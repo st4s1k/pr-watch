@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every state has a time limit, so a stuck flow is seen
+
+- **Changed** The ticket states page now shows a time limit for every state that is not an end. Nothing else
+  changes for you in the app.
+- **Changed** The limit is about three times the state's usual time, or 12 hours where it waits on you or a
+  teammate. The dev flow watch reads these limits.
+
 ## v1.261.48 · 2026-10-28
 
 ### Fixed every switch being stored in its own shape

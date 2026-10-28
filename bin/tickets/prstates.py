@@ -7,7 +7,7 @@ from __future__ import annotations
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core.statemachine import Row, Table  # noqa: E402
+from core.statemachine import LONG, Row, Table  # noqa: E402
 
 OPEN = ("In review", "Fixing", "Waits for GitHub", "Pushing", "Staged", "Your call")   # a conflict, falling behind
                                                        # main or a failed check can come from any of these
@@ -74,5 +74,7 @@ PR = Table(
      "Reworking": ("build session", "session"), "Chat": ("you and build session", "you"),
      "Closed": ("", "stopped"), "Merge refused": ("you", "stopped"), "Merging": ("app · Auto-merge", "app"),
      "Merged": ("ticket goes to Finishing", "session")},
-    limits={"Conflicts with main": 3},
+    limits={"Draft": LONG, "In review": 10, "Waits for GitHub": LONG, "Fixing": 70, "Staged": LONG, "Pushing": 55,
+            "Your call": LONG, "Held": LONG, "Behind main": 25, "Conflicts with main": 200, "Check failing": 60,
+            "Chat": LONG, "Reworking": 60, "Merging": 10, "Merge refused": LONG},
     expects={"Merged": (("step", "finishing", 10), ("jira", "merge|story|asked", 10))})

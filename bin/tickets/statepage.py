@@ -44,9 +44,17 @@ def picture() -> str:
     return statedraw.svg(statelayout.PARTS, statelayout.SIZE, ALT, (780, 100, statelayout.KEY))
 
 
+def _limit(minutes: int | None) -> str:
+    """A state's limit in words: "55 min", "2 h" when whole hours, "none" for an end."""
+    if minutes is None:
+        return "none"
+    return f"{minutes // 60} h" if minutes % 60 == 0 else f"{minutes} min"
+
+
 def _owners() -> list:
-    return ["| Part | State | Owner |", "|---|---|---|",
-            *[f"| {PART_NAMES[part]} | {statemachine.label(table, state)} | {owner or 'nobody'} |"
+    return ["| Part | State | Owner | Limit |", "|---|---|---|---|",
+            *[f"| {PART_NAMES[part]} | {statemachine.label(table, state)} | {owner or 'nobody'} | "
+              f"{_limit(table.limits.get(state))} |"
               for part, table, _ in statelayout.PARTS for state, (owner, _) in table.owners.items()]]
 
 
@@ -91,8 +99,9 @@ def page() -> str:
         "merged or moved), `review` (a review of one head) and `pass` (a short pass in the review queue), `finding` "
         "(your session and the review settling one finding), `jira` (a Jira move reached or asked of you) and "
         "`question` (a session's question on a ticket).",
-        "- A table can also say how long a state may last (`limits`, in minutes) and which move must follow "
-        "(`expects`: a table, a state, minutes). PR Watch only keeps them; a watch that reads the log and the tables "
+        "- Every state but an end has a time limit (`limits`, in minutes): about three times its usual time in the log, "
+        "12 hours where it waits on a person. `expects` names a move another table must make: a table, a state, "
+        "minutes. PR Watch only keeps them; a watch that reads the log and the tables "
         "says what moved wrong, stayed too long or missed its next step.",
         "- `pr-watch-ctl.sh states --json` prints every table with its limits and next steps, and the log's path.",
         ""]

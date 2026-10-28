@@ -2062,6 +2062,7 @@ shipped is in `CHANGELOG.md`.
   both follow tags.
   Why: pr-watch is macOS-only; Electron would bundle Chrome and Node (about 150 MB), Tauri needs Rust; a DMG is how
   Mac apps install, so a developer only downloads it.
+  Then (2026-10-29): no longer macOS-only: the window moves to Tauri ("PR Watch runs on Windows, Linux and macOS").
 - **Two ways to install, both kept: the DMG app, and a git checkout with `install.sh`** (or `Install PR Watch.command`).
   The DMG stays unsigned until there is an Apple Developer ID: macOS asks once (Open Anyway).
   Why: the maintainer wants both; signing costs a paid Apple account, left for later.
@@ -4332,7 +4333,9 @@ shipped is in `CHANGELOG.md`.
   100 %); states and events are enums the compiler checks case by case. New big parts are written in Rust from the
   start: first the state machine and its SQLite store (the spec's step 4, moved out of Bugs into the lane). Fixes users
   need now stay in Python while their piece is Python. The window (Swift) and the page (dashboard JS) stay; the stack
-  agreed on 2026-10-13 for them (Tauri, the page in Preact TSX built by Vite) is decided when the backend is done.
+  agreed on 2026-10-13 for them (Tauri, the page in Preact TSX built by Vite) is decided when the backend is done. Then (2026-10-29, later that
+  night): decided now: Windows and Linux too, so the window moves to Tauri ("PR Watch runs on Windows, Linux and
+  macOS").
   Cargo is called by its path (`$HOME/.cargo/bin/cargo`, as bin/build-app.sh does), never through PATH.
 
   Why: the maintainer, 2026-10-29: "I imagine migrating the backend to rust will consume all the usage in the
@@ -4343,6 +4346,18 @@ shipped is in `CHANGELOG.md`.
   overall stability". A plain rewrite was set aside: 364 of the 374 test files import the Python code, so no test
   could check a new program, and nothing would ship until the switch. Measured: builds cost about 8 M units per 1,000
   lines; the move is roughly 1 to 2 weeks of a whole week's usage, 4 to 8 weeks at a quarter.
+
+- **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
+  machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new
+  macOS-only code is written. What differs per system (a session's terminal, starting at login, notifications, the
+  state folder's place, the updater, watching files) sits behind one core adapter each, with a stand-in for tests. The
+  window moves to Tauri, the stack agreed on 2026-10-13 (the system's own web view; the menu bar on the Mac, the tray
+  on Windows and Linux), with the page in Preact TSX built by Vite; it replaces the Swift app. Windows and Linux work
+  once the backend's Python and the Swift app are gone; the order is in dev/specs/rust-migration.md.
+
+  Why: the maintainer, 2026-10-29: "no not macos only, I want it to work on windows and linux as well, my main machine
+  is windows, and rust is cross-platform, so I want to take advantage of that". It replaces "pr-watch is macOS-only"
+  (the desktop app's entry) and the window part of "PR Watch moves to Rust one piece at a time".
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

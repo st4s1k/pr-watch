@@ -149,8 +149,7 @@ test('a SETTINGS dropdown still opens over the board and saves its pick', async 
   expect(await ui.find({ key: 'set-runner-build-model:opus' })).toBeDefined()           // its list, open
   await ui.press({ key: 'set-runner-build-model:opus' })
   await clock.advance(5000)
-  const saved = calls.writes.filter(([p]) => p === TOOLS + '/state/sessions.json.tmp').at(-1)?.[1] || 'null'
-  expect(JSON.parse(saved)?.['']?.build?.model).toBe('opus')
+  expect(calls.runs.filter((a) => a[2] === 'set-setting').at(-1)?.slice(3)).toEqual(['runner', 'build.model', 'opus'])
 })
 
 // The maintainer, 2026-10-21: "ticket flow never waits on the dev pipeline; the dev runners yield": a runner that holds for

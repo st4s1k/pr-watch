@@ -322,11 +322,6 @@ shows it before an update and in "What's new". The sections from before the firs
   edited had been deleted by the time pr-watch looked, as with the description of a PR. pr-watch now tells it to apply
   the description and post its replies.
 
-### A fix that is only a description edit no longer gets the push word
-- **Fixed** A fix session is no longer told to push a fix that is no commit. Before, it still was when the file it
-  edited had been deleted by the time pr-watch looked, as with the description of a PR. pr-watch now tells it to apply
-  the description and post its replies.
-
 ## v1.261.9 · 2026-10-27
 
 ### A replaced review session is told at once and gets no more messages
@@ -350,16 +345,6 @@ shows it before an update and in "What's new". The sections from before the firs
   height under the header. It covers the chat, the ticket column and the New ticket chat. A short list gives no page scroll.
 
 ## v1.261.6 · 2026-10-26
-
-### Fixed sessions passing PR Watch's old folder on
-
-- **Fixed** A session no longer hands its own Docker folder on. Before, Docker Desktop, opened from a session, kept
-  that session's `DOCKER_CONFIG` for good, so the folder `~/Workspace/tickets/.pr-watch` could not go.
-  A session now gives your Docker config back to what it starts or opens.
-- **Fixed** A tmux server that a session started took the session's Docker folder as yours. PR Watch now remembers
-  your folder in `PR_WATCH_DOCKER_FROM` and reads it from there.
-- **Added** The Errors panel names an old state folder under "state folder". It lists what still uses it, so you
-  can quit and reopen those. When nothing uses it, it shows the `rm -rf` line that removes it.
 
 ### Fixed sessions passing PR Watch's old folder on
 
@@ -501,13 +486,6 @@ shows it before an update and in "What's new". The sections from before the firs
   still counts as a build. The review lock's build line follows the same rule.
 
 ## v1.259.18 · 2026-10-26
-
-### The ticket card is drawn with the PR card's parts
-
-- **Changed** A ticket's card on My PRs now looks like a PR's card. Its title is one line, cut with "…" when long, and its text sizes are the PR card's. It keeps its tint.
-- **Changed** The state sits beside the title, with its words under it. The line under the title lists the repo, the key's Jira link, the PR count, "fully automatic" and **My tickets ›**.
-- **Changed** **My tickets** is a plain link there, no longer a pill. **Chat** and **Open terminal** are blue links and **Stop** is red.
-- **Changed** The Read, Plan, Build, Test and PR steps use the PR card's dots and lines. **Plan** is one line like a PR card's **Review**.
 
 ### The ticket card is drawn with the PR card's parts
 

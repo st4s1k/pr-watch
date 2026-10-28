@@ -31,4 +31,9 @@ test("CHANGELOG.md: main's file with the item's new Unreleased sections on top, 
   assert.equal(changelogMerge(base, mainOpen, item), '# Changelog\n\n## Unreleased\n\n### New thing\n\nN.\n\n### Mine\n\nM.\n\n' +
     '## v1.0.0\n\n- one\n')
   assert.equal(changelogMerge(item, main, item), main)                  // nothing new on the item's side
+  // the section is already in a release of main's file: it lands once, not twice
+  const held = '# Changelog\n\n## v1.1.0\n\n### New thing\n\nN.\n\n## v1.0.0\n\n- one\n'
+  assert.equal(changelogMerge(base, held, item), held)
+  const twice = changelogMerge(base, main, item)
+  assert.equal(changelogMerge(base, twice, item), twice)
 })

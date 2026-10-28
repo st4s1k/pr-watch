@@ -17,7 +17,7 @@ const EXIT = '__cloud_exit '                        // the line the window print
 // requires an interactive terminal"), so it runs in a throwaway tmux window, read until it shows its link or ends, then
 // closed (it stays open after the link). No tmux (a Linux VM): run plainly. What it printed, and its exit status.
 function claudeCloud(task, cwd, env) {
-  const [TMUX_BIN, CLAUDE_BIN, SLEEP_BIN] = ['tmux', 'claude', 'sleep'].map(bin)
+  const [TMUX_BIN, CLAUDE_BIN, SLEEP_BIN] = ['tmux', 'claude', 'sleep'].map((name) => bin(name))
   if (spawnSync(TMUX_BIN, ['-V']).status !== 0) {
     const ran = spawnSync(CLAUDE_BIN, ['--cloud', task], { cwd, encoding: 'utf8', env, timeout: START_WAIT * 1000,
       stdio: ['ignore', 'pipe', 'pipe'] })

@@ -76,13 +76,13 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     mainHead: () => w.head ?? 'main0',
     applyInbox: () => ({ ok: true, out: inbox.splice(0).join('\n') }),
     subject: (sha) => (sha === 'cloud1' ? w.cloudSubject : `WORK.md: queued (${sha})`),
-    queueBase: (sha) => step(`base ${sha}`),
     rechecks: [],                                    // the tests runner's recheck of each item: the tests still failing
     commitSubjects: [],                              // the subjects of a batch's commits
     recheck: (sha, tests) => (step(`recheck ${sha} ${tests.join(' ')}`), w.rechecks.shift() ?? tests),
     dropItem: (title, why) => step(`drop ${title}: ${why}`),
     subjects: () => w.commitSubjects,
-    workAt: () => {
+    workAt: (sha) => {
+      step(`base ${sha}`)                            // the list is read at that base
       if (w.rawWork) return w.rawWork                // a fixed list: the session's stop ends the run
       const item = items.shift()
       if (item === undefined) w.stopping = true

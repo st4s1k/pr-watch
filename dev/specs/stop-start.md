@@ -38,9 +38,8 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   next look and starts nothing again. A loop that only waits (the usage gate, an empty Bugs list, Pause or the health
   check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
   Stop now.
-- Then: the inbox items a killed build had taken are on main already (pushed alone before it began, 2026-10-07);
-  its base, when it is one WORK.md-only commit on main (`state/.queue-base[-bugs]`), is still pushed (`save_queue`,
-  runner/ts/inbox.ts); what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
+- Then: the inbox items a killed build had taken are in the queue folder already (put there before it began);
+  what a build left uncommitted in `../pr-watch-work/dev`, `../pr-watch-work/bugs`, `../pr-watch-work/fix`,
   `../pr-watch-work/bugfix` or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".

@@ -13,11 +13,11 @@
 // same switches are in Settings › Automation (ui/automation/).
 const mineFlow = (() => {
   const {html, render} = htmPreact;
-  const STEPS = [{action: "mine-review", name: "Review"}, {action: "auto-fix", name: "Fix"},
-    {action: "auto-push", name: "Push"}, {action: "auto-merge", name: "Merge"}];
-  const TICKETS = [{key: "plan", action: "ticket-plan", name: "Plan", help: "ticket_plan"},   // bin/tickets/flow.py
-    {key: "build", action: "ticket-build", name: "Build", help: "ticket_build"},
-    {key: "full", action: "ticket-full", name: "Fully automatic", help: "ticket_full"}];
+  const stepOf = id => switchHelp.row(id).step || switchHelp.name(id);   // a flow shows a switch by its short step name
+  const STEPS = [["mine-review", "mine_review"], ["auto-fix", "auto_fix"], ["auto-push", "auto_push"],
+    ["auto-merge", "auto_merge"]].map(([action, help]) => ({action, help, name: stepOf(help)}));
+  const TICKETS = [["plan", "ticket-plan", "ticket_plan"], ["build", "ticket-build", "ticket_build"],   // bin/tickets/flow.py
+    ["full", "ticket-full", "ticket_full"]].map(([key, action, help]) => ({key, action, help, name: stepOf(help)}));
   const TICKETS_TAIL = "then My PRs: " + STEPS.map(s => s.name).join(", ");   // "then My PRs: Review, Fix, Push, Merge"
   const lit = s => s.on && !s.locked;
   const nameOf = action => (STEPS.find(s => s.action === action) || {}).name;
@@ -47,7 +47,7 @@ const mineFlow = (() => {
   const stopWords = (on, mineOn) => { const name = stop(on, mineOn); return name ? ` · stops at ${name}: off` : ""; };
   const tickets = (on, onFlip, mineOn = action => mineSwitches.step(action).on) => ({label: "What happens to your tickets",
     tail: TICKETS_TAIL + stopWords(on, mineOn), steps: TICKETS.map(s =>
-    Object.assign({}, s, {label: `My tickets' ${s.name}`, on: !!(on || {})[s.key],
+    Object.assign({}, s, {label: switchHelp.name(s.help), on: !!(on || {})[s.key],
       flip: (now, control) => onFlip(s.action, now, control)}))});
   const ticketsSample = on => {                         // the tour's example, where the tab is not open
     const box = Object.assign(document.createElement("div"), {className: "flowbox"});
@@ -55,9 +55,8 @@ const mineFlow = (() => {
     return box;
   };
 
-  const sample = (on, locked = []) => ({steps: STEPS.map((s, at) => Object.assign({}, s, {label: s.name,
-    help: ["mine_review", "auto_fix", "auto_push", "auto_merge"][at], on: on.includes(s.name), locked: locked.includes(s.name),
-    needs: "auto-fix"}))});
+  const sample = (on, locked = []) => ({steps: STEPS.map(s => Object.assign({}, s, {label: switchHelp.name(s.help),
+    on: on.includes(s.name), locked: locked.includes(s.name), needs: "auto-fix"}))});
   return Object.assign(part("mineflow", {draw, frame: "mineflow-frame", states: {
     "Review, Fix and Push on": sample(["Review", "Fix", "Push"]),
     "all on": sample(["Review", "Fix", "Push", "Merge"]),

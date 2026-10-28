@@ -1,5 +1,6 @@
 // ---------- a "?" after each switch's name, on the dashboard and the panel: what it does on, off, its default ----------
-// The words come with the page, one row per switch (bin/settings/, put in by dashboard/pages.py). Circle is the
+// The words come with the page, one row per switch: the one switch table (bin/settings/switchhelp.py, put in by
+// dashboard/pages.py) that the card, Settings, the panel and the tour read for a switch's name and words. Circle is the
 // component, circle(id) the same markup for a part built from strings, attrs(id) what makes another element show
 // them (My PRs' flow: a step's name, ui/mineflow/). One tooltip serves every circle, at the end of
 // the page so no box clips it: hover, keyboard focus or a tap shows it, under the circle (above where the window has
@@ -9,8 +10,10 @@
 // pointer, or focused by its window, shows none.
 const switchHelp = (() => {
   const {html, render} = htmPreact;
-  const WORDS = /*{{SWITCH_HELP}}*/{};                  // {id: {name, text}}
-  const of = id => WORDS[id] || {name: id, text: ""};
+  const WORDS = /*{{SWITCH_HELP}}*/{};                  // {id: {name, key, step, short, on, off, default}}
+  const ROWS = Object.fromEntries(Object.entries(WORDS).map(([id, r]) => [id, Object.assign({}, r, {   // + text: the tooltip
+    text: `On: ${r.on}\nOff: ${r.off}\n${r.default ? "On" : "Off"} by default.`})]));
+  const of = id => ROWS[id] || {name: id, text: ""};
   // title="" so the switch's own hover title does not show over the circle's
   const attrs = id => ({class: "swhelp", role: "button", tabindex: "0", title: "", "data-help": id,
     "aria-label": `${of(id).name}: ${of(id).text}`});
@@ -69,12 +72,12 @@ const switchHelp = (() => {
   window.addEventListener("scroll", () => { if (at) hide(); }, true);
 
   // the gallery: a switch with its circle, and the tooltip's words as they show (drawn in place there)
-  const draw = (el, {id, name, open}) => render(html`<label class="switch small"><input type="checkbox"
-    aria-label=${name}/><span class="track"></span><span>${name}<${Circle} id=${id}/></span></label>${open
+  const draw = (el, {id, open}) => render(html`<label class="switch small"><input type="checkbox"
+    aria-label=${of(id).name}/><span class="track"></span><span>${of(id).name}<${Circle} id=${id}/></span></label>${open
     && html`<div class="swtip swtip-shown">${of(id).text}</div>`}`, el);
   return Object.assign(part("switchhelp", {draw, frame: "switchhelp-frame", states: {
-    "a switch": {id: "notifications", name: "Notifications"},
-    "its words": {id: "pr_auto_fix", name: "Auto-fix", open: true},
-    "the longest words": {id: "auto_review", name: "Automatic review", open: true},
-  }}), {Circle, circle, attrs, text: id => of(id).text});
+    "a switch": {id: "notifications"},
+    "its words": {id: "pr_auto_fix", open: true},
+    "the longest words": {id: "auto_review", open: true},
+  }}), {Circle, circle, attrs, row: of, name: id => of(id).name, text: id => of(id).text});
 })();

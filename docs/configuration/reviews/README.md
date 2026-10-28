@@ -5,8 +5,8 @@ What a review may do, its limits, and the model per kind; plan use is in Setting
 [Reviews with Claude Code](../../reviews/README.md).
 
 Open it with ⚙, or the link `#settings/reviews`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
-change What a review may do per repo or author, and the Automation switches Approve when nothing is outstanding,
-Suggest how to resolve conflicts and Look into failing checks.
+change What a review may do per repo or author, and the Automation switches Approve when clear,
+Suggest conflict fixes and Look into failing checks.
 
 ![Settings, Reviews](settings-reviews.png)
 

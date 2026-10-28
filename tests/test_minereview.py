@@ -42,9 +42,9 @@ class Switch(unittest.TestCase):
 
     def test_the_flip_writes_auto_review_mine_on_and_keeps_the_rest(self):
         raw = {"auto_review": {"enabled": True, "quiet_minutes": 5}}
-        self.assertEqual(settings.flip(raw, "set-mine-review", False), "Auto review for My PRs off")
+        self.assertEqual(settings.flip(raw, "set-mine-review", False), "Private review off")
         self.assertEqual(raw["auto_review"], {"enabled": True, "quiet_minutes": 5, "mine": {"on": False}})
-        self.assertTrue(settings.flip(raw, "set-mine-review", True).startswith("Auto review for My PRs on: "))
+        self.assertTrue(settings.flip(raw, "set-mine-review", True).startswith("Private review on. "))
         self.assertEqual(raw["auto_review"]["mine"], {"on": True})
         with self.assertRaises(SystemExit):
             settings.flip(raw, "set-mine-review", False, "api")             # no switch per repo

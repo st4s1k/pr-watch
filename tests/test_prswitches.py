@@ -48,13 +48,13 @@ class Switches(unittest.TestCase):
         return prswitches.lines(prswitches.read(self.config, "api", 12, now))
 
     def test_each_switch_in_plain_words(self):
-        self.assertEqual(self.lines(), ["Auto-review on", "Auto-fix on", "Auto-push on", "Auto-merge on (squash)",
+        self.assertEqual(self.lines(), ["Private review on", "Auto-fix on", "Auto-push on", "Auto-merge on (squash)",
                                         "Auto-rebase on (all repos) · 08:00–20:00, inside now"])
 
     def test_each_switch_off(self):
         self.config.update(auto_review={"mine": {"on": False}}, auto_merge={"on": False}, auto_rebase={"on": False})
         self.own(fix=False, push=False)
-        self.assertEqual(self.lines(), ["Auto-review off", "Auto-fix off", "Auto-push off", "Auto-merge off",
+        self.assertEqual(self.lines(), ["Private review off", "Auto-fix off", "Auto-push off", "Auto-merge off",
                                         "Auto-rebase off (all repos)"])
 
     def test_a_pr_not_seen_yet_has_its_auto_fix_off(self):
@@ -70,20 +70,20 @@ class Switches(unittest.TestCase):
 
     def test_a_switch_held_by_its_enable_switch_says_so(self):
         self.config["auto_push"]["on"] = False
-        self.assertEqual(self.lines()[2], "Auto-push on, but Enable Auto-push is off")
+        self.assertEqual(self.lines()[2], "Auto-push on, but the Push step is off")
         self.config["auto_fix"]["on"] = False
-        self.assertEqual(self.lines()[1:3], ["Auto-fix on, but Enable Auto-fix is off",
-                                             "Auto-push on, but Enable Auto-push is off"])
+        self.assertEqual(self.lines()[1:3], ["Auto-fix on, but the Fix step is off",
+                                             "Auto-push on, but the Push step is off"])
         self.config["auto_push"]["on"] = True
-        self.assertEqual(self.lines()[2], "Auto-push on, but Enable Auto-fix is off")
+        self.assertEqual(self.lines()[2], "Auto-push on, but the Fix step is off")
 
     def test_json_keys(self):
         self.config["auto_push"]["on"] = False
         shown = prswitches.read(self.config, "api", 12, MORNING)
         self.assertEqual(list(shown), ["repo", "pr", "auto_review", "auto_fix", "auto_push", "auto_merge",
                                        "auto_rebase"])
-        self.assertEqual(shown["auto_push"], {"on": True, "held_by": "Enable Auto-push", "active": False,
-                                              "words": "Auto-push on, but Enable Auto-push is off"})
+        self.assertEqual(shown["auto_push"], {"on": True, "held_by": "Push", "active": False,
+                                              "words": "Auto-push on, but the Push step is off"})
         self.assertEqual(shown["auto_merge"]["method"], "squash")
         self.assertEqual(shown["auto_rebase"]["hours"], {"window": "08:00–20:00", "inside": True})
         self.assertIs(shown["auto_fix"]["active"], True)

@@ -15,17 +15,17 @@
 #                   auto-rebase-on | auto-rebase-off     Auto-rebase (bin/rebase/): your PRs behind main rebased
 #                                        and pushed by the watcher's check, in every repo (a repo named is refused:
 #                                        no switch per repo); on starts a check at once (not while off, nor in Manual)
-#                   auto-fix-on | auto-fix-off           Enable Auto-fix: each My PRs card's own Auto-fix (bin/myprs/)
+#                   auto-fix-on | auto-fix-off           Auto-fix: each My PRs card's own Auto-fix (bin/myprs/)
 #                                        fixes, tests and stages the findings; pushes only with its Auto-push
-#                   auto-push-on | auto-push-off         Enable Auto-push (on by default): each My PRs card's own
+#                   auto-push-on | auto-push-off         Auto-push (on by default): each My PRs card's own
 #                                        Auto-push (bin/fixpush/); off, the settled fixes stay staged for your push
-#                   auto-merge-on | auto-merge-off       Merge (bin/automerge/, off by default): each PR of yours
+#                   auto-merge-on | auto-merge-off       Auto-merge (bin/automerge/, off by default): each PR of yours
 #                                        into main is merged once approved and green, with nothing open on its card
 #                   switches <repo> <pr> [--json]        that PR's switches (bin/prswitches.py), read only: one
-#                                        line each, its own value and the Enable switch that holds it ("Auto-push
-#                                        on, but Enable Auto-push is off"); --json: one object for a script; a PR
+#                                        line each, its own value and the flow step that holds it ("Auto-push
+#                                        on, but the Push step is off"); --json: one object for a script; a PR
 #                                        not yours, not open or not read: one line why, exit 1
-#                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private
+#                   mine-review-on | mine-review-off     Private review (bin/minereview.py): your PRs' private
 #                                        reviews start by themselves; off, only Review now starts one
 #                   ticket-plan-on | ticket-plan-off     My tickets' Plan, Build and Fully automatic (bin/tickets/flow.py,
 #                   ticket-build-on | ticket-build-off   off by default): your To Do tickets planned, a ready plan

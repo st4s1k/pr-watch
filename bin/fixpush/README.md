@@ -11,7 +11,7 @@ commit amended and force-pushed alike; the card then says "pushed 4a1b2c3 · fix
 resolve the threads that are fixed and keep open, with a reply saying why, the ones it disagrees with or that wait on
 something. pr-watch never resolves a thread. A switch
 beside the PR's Auto-fix, on by default; off, the fixes stay staged for your push and Post stays yours. Enable
-Auto-push, beside Enable Auto-fix on the My PRs title (`auto_push.on`, on by default), off hides every card's switch
+Auto-push, beside Auto-fix on the My PRs title (`auto_push.on`, on by default), off hides every card's switch
 and keeps the fixes staged, each PR's own kept for when it is on again.
 
 ## What it takes
@@ -22,14 +22,14 @@ and keeps the fixes staged, each PR's own kept for when it is on again.
   the checkout's look; `bin/apppush/`: the push itself; `bin/pushready.py`: what it waits for), the push seen
   (`bin/pushseen.py`, from `bin/localreview.py`'s landed()), the replies (`bin/postreplies.py`), the threads' turn
   (`bin/threadcarry.py`), the calls (`bin/needsyou.py`), the
-  card and the title's Enable Auto-push (`dashboard/mine.py`) and its switch (`dashboard/minethread.py`).
+  card and the title's Auto-push (`dashboard/mine.py`) and its switch (`dashboard/minethread.py`).
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
 | `read`, `of`, `change`, `drop` | the file, one PR's entry, an entry changed, a merged PR's gone |
-| `enabled`, `ENABLE_OFF` | Push in My PRs' flow, Enable Auto-push (on unless turned off), and why a PR's switch does not turn while it is off |
+| `enabled`, `ENABLE_OFF` | Push in My PRs' flow, Auto-push (on unless turned off), and why a PR's switch does not turn while it is off |
 | `on`, `put` | the PR's Auto-push (on unless turned off), and its switch set with a settings.log line |
 | `claim_staged` | the staged fixes claimed for one push (two turns at once push once) |
 | `nothing_to_push` | what a fix that changes no file of the repo is told: nothing to push, apply it yourself (`nopush.py`) |

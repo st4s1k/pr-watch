@@ -8,6 +8,7 @@ from automerge import api as automerge  # noqa: E402
 from checksteps.changes import line  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from settings import api as settings  # noqa: E402
 
 Line = Dict[str, Any]
 Said = Tuple[str, bool]
@@ -64,8 +65,8 @@ def pushes(host: Any, config: Dict[str, Any], since: str, listing: Dict[str, Any
 
 # (the switch's name, what it did, what it says when it did nothing)
 SWITCHES: Tuple[Tuple[str, Callable[..., List[Said]], str], ...] = (
-    ("Auto-rebase", rebases, "nothing to move"), ("Reviews", reviews, "nothing new"),
-    ("Auto-merge", merges, "nothing new"), ("Auto-push", pushes, "nothing new"))
+    (settings.switch_name("auto_rebase"), rebases, "nothing to move"), ("Reviews", reviews, "nothing new"),
+    (settings.switch_name("auto_merge"), merges, "nothing new"), (settings.switch_name("auto_push"), pushes, "nothing new"))
 
 
 def lines(host: Any, config: Dict[str, Any], state_dir: str, since: str, listing: Dict[str, Any]) -> List[Line]:

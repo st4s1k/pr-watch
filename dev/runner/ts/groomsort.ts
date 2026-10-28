@@ -12,7 +12,7 @@ export const SCOPES: Record<string, string[]> = { queues: ['queue', 'bugs', 'wai
                                                     // one groom session looks at
 export type Turns = { [key: string]: unknown; said?: string[] }
 export const EMPTY_TURNS = { queue: 0, bugs: 0, testfix: 0, tools: 0, said: [] as string[] }
-export type Note = { list: string; title: string; why: string }
+export type Note = { list: string; title: string; why: string; to?: 'later' | 'deleted' | 'left' }   // to: where a dropped item went
 export type GroomRecord = { at: string; dropped: Note[]; asks: Note[] }
 export const EMPTY: GroomRecord = { at: '', dropped: [], asks: [] }
 
@@ -95,12 +95,16 @@ export function stamped(items: Block[], firstSeen: (title: string) => string | n
   return [out, titles]
 }
 
-// What a scope's groom session did, in one line for queue.log
+// What a scope's groom session did, in one line for queue.log: the cuts that went to later/, those deleted (one that left
+// outright counts as deleted), those cut through an inbox, the questions asked
 export function summary(record: Partial<GroomRecord>, scope: string): string {
   const mine = (notes: Note[] | undefined) => (notes ?? []).filter((x) => SCOPES[scope]!.includes(x.list))
   const dropped = mine(record.dropped)
+  const later = dropped.filter((x) => x.to === 'later')
+  const deleted = dropped.filter((x) => x.to === 'deleted' || x.to === 'left')
+  const cut = dropped.filter((x) => x.to === undefined)   // through an inbox: the runner parks it as cut
   const asks = mine(record.asks)
   const said = (xs: Note[]) => xs.map((x) => `${x.title} (${x.list}: ${x.why})`).join('; ')
-  return `${dropped.length} dropped` + (dropped.length ? `: ${said(dropped)}` : '') +
-    ` · ${asks.length} asked` + (asks.length ? `: ${said(asks)}` : '')
+  const part = (n: Note[], what: string) => `${n.length} ${what}` + (n.length ? `: ${said(n)}` : '')
+  return `${part(later, 'to later')} · ${part(deleted, 'deleted')}${cut.length ? ` · ${part(cut, 'cut')}` : ''} · ${part(asks, 'asked')}`
 }

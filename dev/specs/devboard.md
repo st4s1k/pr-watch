@@ -281,7 +281,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     15:30", the newest today, like the build lane's "Last release", with an item in flight or not (a long title is cut,
     never the time); under their Queue, their **Done** (2026-10-21; the maintainer: "can we have this not time
     erased, but a button [Mark all as seen]"), as every lane's (below, the lane headings); pressed, its time kept in
-    `state/.tools-done-seen` for every session; Last done stays. Read from the `queue` branch's "done: <title> (<sha>)" and "part: <title> (<sha>)" commits since the earlier of the press and
+    `state/lane-tools.json` for every session; Last done stays. Read from the `queue` branch's "done: <title> (<sha>)" and "part: <title> (<sha>)" commits since the earlier of the press and
     midnight, at each commit's time (when it merged, and so went live: the board reloads by itself), (`hooks/reader/toolsdone.ts`); an item in flight that waits for the runners' restart to go live
     is left out till then.
 
@@ -478,7 +478,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's; never pressed: "4
   today"); a row each, "10-24 15:30  <title>  <commit>", newest first, kept until Mark all seen is pressed, never by
   the day; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the time is
-  kept in `state/.done-seen-queue`, `.done-seen-bugs` or `.done-seen-testfix`, with the newest release the board
+  kept in the lane's `state/lane-<lane>.json` (queue, bugs or testfix), with the newest release the board
   showed: a release made before the press and pushed after it still counts as new (`hooks/components/Done.tsx`). An empty
   Done is not drawn. Features, Bugs and Tests read the commits their lane's "pushed <sha> to main" lines in queue.log
   name, each live at the next release commit on main (tagged v…), so a tests fix that a features release cut counts

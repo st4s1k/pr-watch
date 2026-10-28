@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { clearMarks } from './lanestate.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { sleep } from './waitsworld.mjs'
 import { readText, sayer } from './world.mjs'
@@ -45,6 +46,7 @@ export function controlWorld(f) {
     write: (name, text) => writeFileSync(at(name), text),
     append: (name, line) => appendFileSync(at(name), line + '\n'),
     named: (start) => names(f.s).filter((n) => n.startsWith(start)),
+    forgetSeen: () => clearMarks(f.s, 'seen'),
     pids: (lane = '') => pidFiles(f.t).filter((p) => !lane || pausedBy(p) === lane).map((p) => readText(p).trim())
       .filter(Boolean),
     end,

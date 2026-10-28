@@ -53,7 +53,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   ship(sha: string, title: string, past?: boolean): Promise<string>   // shipped beside the next build: shipped, parked,
                                                     // unpushed or else; <title>: its item's as the build started ('': by
                                                     // its subject); <past>: a VIP item, not held for Bugs
-  lastShipped(): string                             // state/.shipped (.shipped-bugs): the sha this runner put on main
+  lastShipped(): string                             // the lane's shipped mark (state/lane-<lane>.json): the sha this runner put on main
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
   park(sha: string, why: string, title: string): boolean   // park.ts's: to dev/queue/parked/<lane>/, the queue
                                                     // goes on; the item found by <title>, as the build started

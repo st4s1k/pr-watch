@@ -17,7 +17,7 @@ export type PushWorld = RebaseWorld & ReleaseWorld & {
   ship: string                                      // ../pr-watch-work/ship, where a push is replayed over a release
   shipTree(): void                                  // that folder there and clean
   push(sha: string): boolean                        // git push origin <sha>:main
-  shipped(sha: string): void                        // the last sha this runner put on main (state/.shipped)
+  shipped(sha: string): void                        // the last sha this runner put on main (its lane's shipped mark, state/lane-<lane>.json)
   hold(step: Doing): void                           // the ship lock held for that step (hold.ts); its sessions start
                                                     // while stopping now
   letGo(): void

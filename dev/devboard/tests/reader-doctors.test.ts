@@ -1,6 +1,6 @@
 // The watchdog's doctors as the reader sees them (reader/doctors.ts): the lane with most, each lane that used all 3
 // with when one is free again, and whether that lane is down (gone or stuck, as the watchdog sees it), from tries
-// files, tmux panes, processes and log lines made up here: nothing real is read or run.
+// lane files, tmux panes, processes and log lines made up here: nothing real is read or run.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, DoctorLane } from '../hooks/model.ts'
@@ -15,12 +15,13 @@ const NOW = new Date(2026, 9, 8, 12, 0)
 const DAY = '2026-10-08'
 const secs = (h: number, m: number, day = 8) => new Date(2026, 9, day, h, m).getTime() / 1000
 const lines = (...times: number[]) => times.map((t) => t + '\n').join('')
+const tries = (...times: number[]) => JSON.stringify({ tries: lines(...times) })   // a lane's file
 
 // The tests job used its 3 (05:09, 07:27, 11:00), the runner its 3, the bug runner 2 (one more 13 h ago)
 const TRIES = {
-  [STATE + '/.watchdog-tries-tests']: lines(secs(5, 9), secs(7, 27), secs(11, 0)),
-  [STATE + '/.watchdog-tries-bugs']: lines(secs(23, 0, 7), secs(8, 0), secs(9, 0)),
-  [STATE + '/.watchdog-tries']: lines(secs(6, 0), secs(8, 30), secs(10, 0)),
+  [STATE + '/lane-tests.json']: tries(secs(5, 9), secs(7, 27), secs(11, 0)),
+  [STATE + '/lane-bugs.json']: tries(secs(23, 0, 7), secs(8, 0), secs(9, 0)),
+  [STATE + '/lane-queue.json']: tries(secs(6, 0), secs(8, 30), secs(10, 0)),
 }
 
 const TESTS: DoctorLane = { lane: 'tests', name: 'tests job', used: 3, free: '17:09', down: false }
@@ -35,8 +36,8 @@ test('two lanes at 3 of 3: each named, free again 12 h after its oldest try; a l
 })
 
 test('the line goes when a try ages out: the oldest 12 h ago leaves 2 of 3; a lane not known yet is named by its key', async () => {
-  const io = fakeIo({ files: { [STATE + '/.watchdog-tries-tests']: lines(secs(23, 59, 7), secs(7, 27), secs(11, 0)),
-    [STATE + '/.watchdog-tries-new']: lines(secs(6, 0), secs(8, 30), secs(10, 0)) }, now: NOW })
+  const io = fakeIo({ files: { [STATE + '/lane-tests.json']: tries(secs(23, 59, 7), secs(7, 27), secs(11, 0)),
+    [STATE + '/lane-new.json']: tries(secs(6, 0), secs(8, 30), secs(10, 0)) }, now: NOW })
   expect(await doctors(io, filesOf(io))).toEqual({ most: 3, full: [{ ...RUNNER, lane: 'new', name: 'new' }] })
 })
 

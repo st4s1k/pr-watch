@@ -6,7 +6,8 @@ import { test } from './test.ts'
 import { hm, isoSeconds } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { tools } from '../hooks/reader/tools.ts'
-import { doneSince, SEEN, toolsDone } from '../hooks/reader/toolsdone.ts'
+import { laneFile } from '../hooks/reader/lanestate.ts'
+import { doneSince, toolsDone } from '../hooks/reader/toolsdone.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 12, 16, 0)
@@ -22,7 +23,7 @@ const LOG = [
   at(11, 23, 50) + "\tdone: Yesterday's item. (1234567)",
 ].join('\n')
 const isLog = (argv: string[]) => argv[0] === 'git' && argv.includes('log')
-const seenAt = (iso: string) => ({ [STATE + '/' + SEEN]: iso + '\n' })
+const seenAt = (iso: string) => ({ [STATE + '/' + laneFile('tools')]: JSON.stringify({ doneSeen: iso + '\n' }) })
 
 test('the done commits since a time, newest first, each its title, its time and its commit', () => {
   expect(doneSince(LOG, MIDNIGHT, NOW)).toEqual([

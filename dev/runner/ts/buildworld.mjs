@@ -19,6 +19,7 @@ import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { partFile } from './names.ts'
 import { keepWork } from './keepwork.mjs'
+import { laneMark } from './lanestate.mjs'
 import { park, retryAlone } from './park.ts'
 import { planWorld } from './planworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
@@ -174,7 +175,7 @@ export function buildWorld(f, shipHow = undefined) {
       shipTitles.add(title)
       return shipBeside(pass.say, sha, title, shipHow, past).finally(() => shipTitles.delete(title))
     },
-    lastShipped: () => readText(f.shipped).trim(),
+    lastShipped: () => laneMark(f.s, f.marks, 'shipped').trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
     park: (sha, why, title) => park(shipping, sha, why, title),
     retryAlone: (title, why) => retryAlone(shipping, title, why),

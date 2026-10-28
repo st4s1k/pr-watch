@@ -43,14 +43,14 @@
 # Its state is in tests-job.json for the devboard.
 # The bug runner (tmux pr-watch-bugs, LANE=bugs; the maintainer, 2026-10-06: "I want a separate queue for the bugs,
 # given that we have a separate runner for them"): the same loop on the queue folder dev/queue/bugs/, beside the
-# feature runner, in its own folders (../pr-watch-work/bugs, ../pr-watch-work/bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);
+# feature runner, in its own folders (../pr-watch-work/bugs, ../pr-watch-work/bugfix, inbox/bugs/, STOP-bugs, lane-bugs.json);
 # its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. run-queue.sh queue-add puts an item tagged
 # *(<size> · bug)* in dev/queue/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
 # over what the other pushed.
 # The tests runner (tmux pr-watch-testfix, LANE=testfix; the maintainer, 2026-10-21: "I basically want to take the tests
 # from the bug runner queue and put them in a separate runner to run in parallel, and not pile up"): the same loop on its
 # own queue, the folder dev/queue/tests/, in its own folders (../pr-watch-work/testfix, testfix-fix, queue-testfix, park-testfix,
-# inbox/tests/, STOP-testfix, .shipped-testfix); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
+# inbox/tests/, STOP-testfix, lane-testfix.json); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
 # The tests job's failures go there (queue-add --lane tests), no longer to the Bugs. It runs only the failing test's file, never the full suite, and starts an
 # item only while the load average is under its limit (state/sessions.json's testfix load, default 20; "waiting: load N").
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools, runner/tools-runner.sh; the maintainer, 2026-10-07: "I

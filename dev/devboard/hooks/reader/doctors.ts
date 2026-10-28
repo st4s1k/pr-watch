@@ -1,19 +1,20 @@
-// The watchdog's doctors (runner/ts/doctor.ts): at most 3 a lane in 12 h, its tries in state/.watchdog-tries, -bugs,
-// -tools, -tests, -errors, -health. The most any lane used, for the NOW card and Waiting; and each lane that used
+// The watchdog's doctors (runner/ts/doctor.ts): at most 3 a lane in 12 h, its tries in the lane's file in state/
+// (lane-queue.json, lane-bugs.json, ..., lanestate.ts). The most any lane used, for the NOW card and Waiting; and each lane that used
 // them all, for Stuck: "tests job: 3 of 3 doctors used, next free at 17:09", red only while that lane is down. The
 // maintainer, 2026-10-08: "yes, queue it", amber while nothing is stuck, red only when that part is stuck.
 import type { BoardData, DoctorLane } from '../model.ts'
 import { planned } from './building.ts'
 import { hm } from './clock.ts'
 import { exists, type Io } from './io.ts'
+import { laneName, markIn } from './lanestate.ts'
 import { ended, lookOf, lifeFiles, stopIn, stuckIn, type Seen } from './lanehang.ts'
 import type { Files } from './paths.ts'
 import { procs, sessionsIn, treeOf, type Proc } from './procs.ts'
 import type { Note } from './sleep.ts'
 import { freeAt, MOST, recent } from './tries.ts'
-import { HAND, laneLines, LANES, leftToYou, triesFile } from './watchlanes.ts'
+import { HAND, laneLines, LANES, leftToYou } from './watchlanes.ts'
 
-const TRIES = /^\.watchdog-tries-(\w+)$/            // a lane's that is not in LANES (yet): named by its key
+const LANE_FILE = /^lane-(\w+)\.json$/              // a lane's that is not in LANES (yet): named by its key
 
 // The most doctors a lane used in 12 h, and each lane that used them all (none down yet: down() says)
 export async function doctors(io: Io, f: Files): Promise<{ most: number; full: DoctorLane[] }> {
@@ -21,10 +22,11 @@ export async function doctors(io: Io, f: Files): Promise<{ most: number; full: D
   let most = 0
   const full: DoctorLane[] = []
   for (const e of await io.list(f.state)) {
-    const lane = LANES.find((l) => triesFile(l) === e.name)
-    const key = lane?.key ?? TRIES.exec(e.name)?.[1]
-    if (!key) continue
-    const times = recent((await io.read(f.at(e.name))) ?? '', now)
+    const named = LANE_FILE.exec(e.name)?.[1]
+    if (!named) continue
+    const lane = LANES.find((l) => laneName(l.key) === named)
+    const key = lane?.key ?? named
+    const times = recent(markIn(await io.read(f.at(e.name)), 'tries'), now)
     most = Math.max(most, times.length)
     if (times.length < MOST) continue
     full.push({ lane: key, name: lane ? lane.name.replace(/^the /, '') : key, used: times.length,

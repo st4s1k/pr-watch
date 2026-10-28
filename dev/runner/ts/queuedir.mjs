@@ -29,7 +29,7 @@
 // has turned it into a pair. <name> is the item's id, or its title (its start). Every change is one commit on `queue`
 // pushed at once: 3 tries, each failure a line in queue.log.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
@@ -40,6 +40,7 @@ import { withLock } from './records.mjs'
 import { fromText, isRefused, isVersion } from '../../devboard/hooks/reader/item.ts'
 import { convertAll, deletePair, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
+import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
 
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
@@ -244,7 +245,19 @@ function move(lane, name, from, to, change, why) {
     return change(i)
   })
   if (!isRefused(went)) moved(lane, title, from, to, why)
+  if (!isRefused(went) && (to === 'done' || to === 'parked')) rmSync(planOf(f.s, lane, title), { force: true })   // its plan has done its work
   return went
+}
+
+// Every plan file in state/plans/ of no queued item removed (the plans of items that shipped before they went with them);
+// how many
+export function dropOldPlans() {
+  const dir = join(f.s, 'plans')
+  if (!existsSync(ROOT) || !existsSync(dir)) return 0
+  const keep = new Set(Object.keys(PLAN_PREFIX).flatMap((lane) => items(lane).map((i) => basename(planOf(f.s, lane, titleOf(i.text))))))
+  const old = readdirSync(dir).filter((n) => n.endsWith('.md') && !keep.has(n))
+  for (const n of old) rmSync(join(dir, n), { force: true })
+  return old.length
 }
 
 // The item moved to done/<lane>/ with <mark>: its JSON with done {sha} or {version}; Refused when that is no sha

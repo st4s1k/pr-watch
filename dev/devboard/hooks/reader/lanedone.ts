@@ -1,12 +1,13 @@
 // What each app lane put live, for its Done under its Queue (the maintainer, 2026-10-24: "done (forever until mark all
 // as seen)"): the commits its own "pushed <sha> to main" lines name in queue.log, each live at the next release commit
 // on main (the one tagged v…), so a tests fix that a features release cut counts under Tests. Newest first. Done holds
-// every one since that lane's Mark all seen was last pressed (SEEN_FILES in state/: its time, then the newest release
-// the board showed then); never pressed, since midnight. A commit after the last release is not live yet: left out
+// every one since that lane's Mark all seen was last pressed (its doneSeen mark in state/lane-<lane>.json: its time, then
+// the newest release the board showed then); never pressed, since midnight. A commit after the last release is not live yet: left out
 // till then. Only the push lines queue.log still holds count: the reader reads its last 4 MiB, about five days.
 import type { ToolsDone } from '../model.ts'
 import { iso, isoSeconds, mdhm, midnight, plusMinutes, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
+import { laneFile, markIn } from './lanestate.ts'
 import type { Files } from './paths.ts'
 import { PUSHED } from './shipping.ts'
 import { withSonar } from './sonarword.ts'
@@ -15,8 +16,6 @@ import { plain } from './text.ts'
 export type AppLane = 'queue' | 'bugs' | 'testfix'
 export type DoneLane = AppLane | 'tools'
 export const APP_LANES: AppLane[] = ['queue', 'bugs', 'testfix']
-// In state/: when each lane's Mark all seen was last pressed, an ISO time, then the newest release the board showed
-export const SEEN_FILES: Record<AppLane, string> = { queue: '.done-seen-queue', bugs: '.done-seen-bugs', testfix: '.done-seen-testfix' }
 
 const RELEASE_TAG = /(^|, )tag: v\d/
 const SHA = /^[0-9a-f]{7,40}$/
@@ -41,7 +40,7 @@ export function liveCommits(log: string): Live[] {
   return live.reverse()
 }
 
-// A press file: "<ISO time> <release sha>"; the sha is missing in a file from before it was kept
+// A doneSeen mark: "<ISO time> <release sha>"; the sha is missing in one from before it was kept
 function pressOf(text: string | null) {
   const [time = '', release = ''] = (text ?? '').trim().split(/\s+/)
   return { at: iso(time), release }
@@ -55,7 +54,7 @@ export type LaneDoneRead = { done: Record<AppLane, ToolsDone[]>; seen: Record<Ap
 // it and released after is missed, accepted
 export async function laneDone(io: Io, f: Files, lines: Record<AppLane, string[]>): Promise<LaneDoneRead> {
   const press = Object.fromEntries(await Promise.all(APP_LANES.map(async (lane) =>
-    [lane, pressOf(await io.read(f.at(SEEN_FILES[lane])))] as const))) as Record<AppLane, ReturnType<typeof pressOf>>
+    [lane, pressOf(markIn(await io.read(f.at(laneFile(lane))), 'doneSeen'))] as const))) as Record<AppLane, ReturnType<typeof pressOf>>
   const day = midnight(io.now)
   const from = (lane: AppLane) => press[lane].at || day
   const earliest = new Date(Math.min(...APP_LANES.map((lane) => from(lane).getTime())))

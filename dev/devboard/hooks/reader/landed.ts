@@ -4,7 +4,7 @@
 // 2026-10-19, "are these always here?"): "fixed in <the first release tag holding it>" or "fixed, not released yet".
 // An item still queued but gone from the item files (the inboxes, dev/queue/<lane>/ and parked/, pairs too), by title and by
 // record, was dropped. One git log and one read of the item files per read, one tag lookup per fix found.
-import { exists, out, type Io } from './io.ts'
+import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { folderFiles } from './queuefolder.ts'
 import { plain, titlePattern } from './text.ts'
@@ -39,11 +39,10 @@ export async function landed(io: Io, titles: Map<string, Open>): Promise<Map<str
   return found
 }
 
-// The queued titles no item file holds, by title or by error record; none before the bug folder is in use
+// The queued titles no item file holds, by title or by error record
 async function gone(io: Io, queued: [string, Open][]): Promise<string[]> {
   if (!queued.length) return []
   const f = filesOf(io)
-  if (!(await exists(io, f.queue + '/migrated-bugs.txt'))) return []
   const texts: string[] = []
   for (const inbox of [f.inbox, f.bugsInbox]) {
     for (const e of await io.list(inbox)) if (e.kind === 'file' && e.name.endsWith('.item')) texts.push((await io.read(inbox + '/' + e.name)) ?? '')

@@ -80,8 +80,7 @@ Layout:
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
   `devboard/hooks/reader/item.ts` (pure; the board imports it too) and `runner/ts/item.mjs` (reads and writes). The queue's
   readers, the runner's and the board's, take an item as `<id>.json` + `items/<id>.md` as well as `.item`; so do the moves
-  (done, park, unpark, drop, remove, replace, forget: the JSON changes folder and field, the .md stays); writers that make a new
-  item still write `.item` until the switch (part 2b2).
+  (done, park, unpark, drop, remove, replace, forget: the JSON changes folder and field, the .md stays). A new item is written as a pair.
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side: `run-queue.sh
   side-by-side`, `side-by-side.mjs` and `sidebyside.ts`), `chrome.py`, the headless Chrome of mock (side-by-side's:
   `chrome.mjs`), `neutral.ts` (its files: `neutral.mjs`) and `neutral-words.txt`, the neutral names side-by-side
@@ -454,7 +453,7 @@ shipped ships beside the next build in a node of its own (`node runner/ts/cli.mj
 of its that started is never run again). The queue is the folder `dev/queue/<lane>/`: a pass puts the inbox's items into it and
 makes no commit on main (until 2026-10-27 a pass pushed a "WORK.md: queued ..." commit to main alone before its build).
 An item built twice that comes a third time unchanged stops it: "no progress on … twice" (`pass.ts`'s tries).
-Unchanged means its whole text, title and body, in the queue folder (`inbox.ts`'s itemState; the tools runner: the
+Unchanged means its whole text, title and body, in the queue folder (`inbox.ts`'s stateOf; the tools runner: the
 item's file). A part built writes "Part N built" in its item, so each part counts from 1 again (2026-10-08: the
 one-look item stopped the runner after two parts). The build prompt also asks for "Built in <N> parts" in the item and
 "<title before its colon>, part N: <what>" as the commit's subject: the dev board reads them.
@@ -479,10 +478,7 @@ them in one line under Running now, "Errors  1 came back this week, after v1.156
 After READY the records are acknowledged in PR Watch (`errorwatch --settle`, through `errors-ack`; one with no
 outcome comes again) and the dev chat hears one line for each (`errorwatch --lines`, `tellSession`); otherwise they come again in the next batch. Its queue.log lines start "errors: ". The dev
 board's Errors card shows each record, what the triage decided and, for a bug, where it is (queued, building,
-shipping, fixed in vX.Y.Z, parked or dropped, from the bug runner's lines). A bug dropped and queued again under a new
-title in the same change (its removal and its item in inbox/bugs/done: the same name, or written in the same moment)
-is followed under the new title, "→ bug queued: <new title> · fixed in v1.152.2"; dropped with no new item, it says
-"dropped" and is done (the board's `reader/requeued.ts`, errorwatch's too). An item the triage queues names its
+shipping, fixed in vX.Y.Z, parked or dropped, from the bug runner's lines). An item the triage queues names its
 error record ("Error record: <id>", added by `queue-add`) and its build's commit names it too ("Error <id>"): a
 commit on main naming the record ends it "fixed in vX.Y.Z" under any title, and a queued item gone from the
 item files (the inboxes, `dev/queue/<lane>/`, `parked/`), by title and by record, says "dropped" (the board's `reader/landed.ts`).
@@ -645,8 +641,8 @@ and all the inboxes. Its items stay "S · bug" (the groom ranks by kind). Live a
 
 The maintainer, 2026-10-24: "I wonder why do we get tests one by one, why can't we do multiple before release"; picked
 "Both". Before any session the tests runner runs the first items' tests on main (`runner/ts/testbatch.ts`, only those
-tests): all pass, and queue.log says "passes on main <sha7>: done, no session", the item leaves through
-`inbox/tests/remove-<name>.txt` and the next pass pushes the removal. A flaky item is never rechecked, and a run that ran
+tests): all pass, and queue.log says "passes on main <sha7>: done, no session", the item is dropped from the
+queue folder (`queuedir drop`). A flaky item is never rechecked, and a run that ran
 no test counts as failing. Then one session takes the first item and the S items after it, at most 5 unless the next ones
 share the first one's test file; an M or bigger item is never batched. A batch is planned as one (the plan names each
 item's cause) and fixed in one commit per item, in queue order, each commit's subject its item's title. Its ship
@@ -740,14 +736,12 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner takes it into the queue
   folder at its next pass (`inbox-take`); no stop needed. Its place is the rule's, not <pos>: turns over size,
   S S S M M L, from the list's turn in `state/queue-turns.json`.
-- An item lands with the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`,
+- A new item has the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`,
   shared with `queue-add`): a home path as ~, a team repo as "team-repo"; the commit hook would refuse the whole
   queue change for one.
-- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop from the queue folder
-  (`inbox/bugs/remove-*.txt`: from the Bugs). The item is cut with the reason "removed by its remove file in the inbox".
 - Each pass takes the inbox into the queue folder with `run-queue.sh inbox-take <app|bugs|tests>` (`runner/ts/tools/inbox-take.mjs`;
   2026-10-07: an item failed while the removal beside it went through, and the queue lost an item): an `.item` file
-  becomes a pair with its `Queued:` line, a remove file drops the item it names, and a file used moves to `inbox/done/`.
+  becomes a pair with its `Queued:` line, and a file used moves to `inbox/done/`.
   The counts go in queue.log; a count that differs removes what was written and nothing moves. It prints "took N", or
   "nothing to take".
 - Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the one order
@@ -770,7 +764,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   branch when it has a Valuable line, else deleted, git keeping it; a fold ("folded into …") leaves outright), and
   asks you about the rest, a decision against it, two items to merge, or an item whose code a queued spec's later step
   rewrites anyway, never dropped (`groom ask`). It also carries out three rules itself (2026-10-20, the
-  maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with a removal file
+  maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with `groom drop`
   and `queue-add <name> <file> --force` (the tools': `--lane tools`, each part dropped with `groom drop tools`), the merged item keeping every part's facts and
   every maintainer line (Pinned and Placed too), the only place it changes an item's words: two or more S · docs items fold into one docs
   item; two or more small refactor items ("Move-out:", S or M) fold into an open wave of at most 6 parts, or a new
@@ -792,8 +786,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   of an old look (`docsweep picture`); after it, `docsweep queue` makes one docs item ("Docs sweep: <pages>."
   S · docs, M over 4 pages), a bullet per page with its drifts ("It still says <old>; it is <new> since vX.Y.Z") and
   every picture of that page listed for re-shooting at its size with the README-pictures tooling, never by hand.
-  When a sweep item still waits (the Queue or the inbox), the new pages fold into it: a removal file for the
-  waiting one (its inbox file deleted when not applied yet) and one new item holding both, through `queue-add`; a
+  When a sweep item still waits (the Queue or the inbox), the new pages fold into it: the
+  waiting one dropped (its inbox file deleted when not applied yet) and one new item holding both, through `queue-add`; a
   page under `dev/` is never queued; a page a waiting sweep item names (the Queue, the inbox, Waiting for the
   maintainer) is left. One queue.log line ("docs sweep: 2
   queued: README.md, …", "nothing drifted"), `state/docsweep.json`, and the dev board's Waiting on the side ("Docs

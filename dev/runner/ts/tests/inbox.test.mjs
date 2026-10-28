@@ -1,34 +1,20 @@
-// The queue a build starts from (runner/ts/inbox.ts) on a made-up world: the inbox applied into the queue folder, the
-// titles of the items it added (never a removal); a file not applied said, never silent; an apply that failed whole
-// said; the first item of a list, a wrapped title read whole; what its builds are counted by: its text. The bash side:
-// buildreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
+// The queue a build starts from (runner/ts/inbox.ts) on a made-up world: the inbox applied into the queue folder; an apply
+// that failed whole said; what a list's builds are counted by: its text. The bash side: buildreal.test.mjs. Run by
+// node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyInbox, firstItem, itemState } from '../inbox.ts'
+import { applyInbox, stateOf } from '../inbox.ts'
 
-// A made-up queue folder: what the inbox's apply says, and whether it went well
-function inbox({ out = '', ok = true } = {}) {
+// A made-up queue folder: whether the inbox's apply went well
+function inbox({ ok = true } = {}) {
   const w = {
     said: [],
-    applyInbox: () => ({ ok, out }),
+    applyInbox: () => ({ ok, out: '' }),
     say: (line) => w.said.push(line),
   }
   return w
 }
-
-test('the titles added: the queued ones, never a removal', () => {
-  const w = inbox({ out: 'One.\t01-a.item\ndropped Old\tremove-old.txt\nTwo.\t02-b.item\n' })
-  assert.deepEqual(applyInbox(w), ['One.', 'Two.'])
-  assert.deepEqual(w.said, [])
-  assert.deepEqual(applyInbox(inbox({ out: 'dropped Old\tremove-old.txt\n' })), [])
-})
-
-test('a file not applied is said, and the rest goes on', () => {
-  const w = inbox({ out: 'not queued: 18-new.item: its first line starts with a number\nKept.\t02-kept.item\n' })
-  assert.deepEqual(applyInbox(w), ['Kept.'])
-  assert.deepEqual(w.said, ['  not queued: 18-new.item: its first line starts with a number'])
-})
 
 test('an apply that failed whole is said; nothing new: no titles', () => {
   const w = inbox({ ok: false })
@@ -36,39 +22,9 @@ test('an apply that failed whole is said; nothing new: no titles', () => {
   assert.deepEqual(w.said, ['  inbox not applied: inbox-take failed (its error above in queue.log)'])
 })
 
-const WORK = `# Work
-
-## Queue (in order)
-
-1. **A title that runs
-   onto its next line.** *(S · bug)* Text.
-2. **Second.** *(M · feature)* x
-
-## Bugs (in order)
-
-## Waiting for the maintainer
-
-1. **Not a list item.** *(S · bug)* x
-`
-
-test("the first item of the runner's list, a wrapped title read whole; an empty list or none: ''", () => {
-  assert.equal(firstItem(WORK, 'Queue'), 'A title that runs onto its next line.')
-  assert.equal(firstItem('## Queue (in order)\n\n1. **Fix *x* now.** *(S · bug)* x\n', 'Queue'), 'Fix *x* now.')
-  assert.equal(firstItem('## Queue (in order)\n\n1. **Begins "- **" here.** *(S · bug)* x\n', 'Queue'),
-    'Begins "- **" here.')   // its closing ** follows no space
-  assert.equal(firstItem('## Queue (in order)\n\n1. **No end\n\n2. **Next.** x\n', 'Queue'), '1. **No end')   // as it is
-  assert.equal(firstItem(WORK, 'Bugs'), '')
-  assert.equal(firstItem('# Work\n', 'Queue'), '')
-})
-
-test("what an item's builds are counted by: its whole text on one line; a part built changes it", () => {
-  assert.equal(itemState(WORK, 'Queue'), '1. **A title that runs onto its next line.** *(S · bug)* Text.')
-  const work = (part) => `## Queue (in order)\n\n1. **Parts.** *(S · bug)* Five parts.\n   Part ${part} built.\n2. **B.** x\n\n` +
-    '## Bugs (in order)\n\n1. **C.** y\n'
-  assert.equal(itemState(work(1), 'Queue'), '1. **Parts.** *(S · bug)* Five parts. Part 1 built.')
-  assert.equal(firstItem(work(1), 'Queue'), firstItem(work(2), 'Queue'))
-  assert.notEqual(itemState(work(1), 'Queue'), itemState(work(2), 'Queue'))   // a part written
-  assert.equal(itemState(work(1), 'Bugs'), '1. **C.** y')
-  assert.equal(itemState(WORK, 'Bugs'), '')
-  assert.equal(itemState('# Work\n', 'Queue'), '')
+test("what an item's builds are counted by: its whole text on one line; a part built changes it; '' when none", () => {
+  const item = (part) => ({ title: 'Parts.', text: `**Parts.** *(S · bug)* Five parts.\nPart ${part} built.\n` })
+  assert.equal(stateOf(item(1)), '**Parts.** *(S · bug)* Five parts. Part 1 built.')
+  assert.notEqual(stateOf(item(1)), stateOf(item(2)))   // a part written
+  assert.equal(stateOf(), '')
 })

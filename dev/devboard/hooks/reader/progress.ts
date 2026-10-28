@@ -152,7 +152,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     data.done_seen = done.seen
     data.done_release = done.release
   }
-  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log, f.bugsInbox)   // /progress too: one that came back
+  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress too: one that came back
   data.tools = await tools(io, f, log, table)               // the tools' own queue (dev/queue/tools/), its item in flight, its runner
   const queued = [data.queue?.next, data.bugs?.queue?.next, data.testfix?.queue?.next].flatMap((q) => (q ?? []).map((i) => i.title))
   data.parked = await lanePark(io, f, queued)   // each lane's Parked part

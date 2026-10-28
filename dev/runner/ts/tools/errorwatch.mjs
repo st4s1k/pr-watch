@@ -4,13 +4,12 @@
 // Watch's public command (pr-watch-ctl.sh), the runners' own red errors from the board's read (progress.mjs --json
 // --peek, runner/ts/runnererrors.ts), state/.errors-told.json (what was told, when the last batch went),
 // state/errors.json (errorstore.ts), state/health.json, PR Watch's actions.log in its state_dir, queue-add for an
-// item that came back, queue.log and the bug runner's inbox. One call at a time: under a lock beside .errors-told.json
+// item that came back, queue.log. One call at a time: under a lock beside .errors-told.json
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { requeues } from '../../../devboard/hooks/reader/requeued.ts'
 import { entriesOf, kept } from '../errorstore.ts'
 import { errorwatch } from '../errorwatch.ts'
 import { runnerErrors } from '../runnererrors.ts'
@@ -53,31 +52,8 @@ const json = (path) => {                            // none or no JSON: undefine
   }
 }
 
-// The bug runner's inbox as the board's reader/requeued.ts reads it: its files and their text
-const inboxIo = {
-  read: async (path) => {
-    try {
-      return readFileSync(path, 'utf8')
-    } catch {
-      return null
-    }
-  },
-  list: async (path) => {
-    try {
-      return readdirSync(path).map((name) => {
-        const s = statSync(join(path, name))
-        return { name, kind: s.isFile() ? 'file' : s.isDirectory() ? 'dir' : 'other', size: s.size, mtimeMs: s.mtimeMs }
-      })
-    } catch {
-      return []
-    }
-  },
-}
-
-export const requeuedIn = (inbox) => requeues(inboxIo, inbox)
-
 // The ErrorWatchWorld of runner/ts/errorwatch.ts: <state> the tools' state/, <log> queue.log, <home> whose PR Watch;
-// <more> the parts a test makes up (ctl, queueAdd, runnerErrors, now, print, fail, requeued)
+// <more> the parts a test makes up (ctl, queueAdd, runnerErrors, now, print, fail)
 export function errorWatchWorld({ state, log, home }, more = {}) {
   const told = join(state, '.errors-told.json')
   const store = join(state, 'errors.json')
@@ -106,7 +82,6 @@ export function errorWatchWorld({ state, log, home }, more = {}) {
     write: (path, text) => writeFileSync(path, text),
     queueAdd,
     log: () => splitlines(readText(log)),
-    requeued: [],
     print: (line) => console.log(line),
     fail: (line) => console.error(line),
     ...more,
@@ -115,10 +90,8 @@ export function errorWatchWorld({ state, log, home }, more = {}) {
 
 export async function main(args) {
   const f = folders()
-  const requeued = ['--list', '--clear', '--clear-done'].includes(args[0]) ? await requeuedIn(join(f.t, 'inbox', 'bugs')) : []
   let failed = false
   const w = errorWatchWorld({ state: f.s, log: f.log, home: process.env.HOME || homedir() }, {
-    requeued,
     fail: (line) => {
       console.error(line)
       failed = true

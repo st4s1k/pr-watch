@@ -7,7 +7,7 @@
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
 import { asRecord, readJson, str, type Io } from './io.ts'
-import { after, plain } from './text.ts'
+import { plain } from './text.ts'
 import { inboxTitle, stillAsked } from './asks.ts'
 import { docsSweep } from './docsweep.ts'
 import { vipTitles, withVips } from './vip.ts'
@@ -18,15 +18,11 @@ import type { Files } from './paths.ts'
 import { inboxItem, sameTitle } from './items.ts'
 import { folderFiles, folderItems, folderText, LANES, type Lane } from './queuefolder.ts'
 
-// A WORK.md section's body, "" when it has none (the runner's list readers: runner/ts/inbox.ts, testbatch.ts)
-export const section = (text: string, head: string) =>
-  text.includes('\n## ' + head) ? after(text, '\n## ' + head).split('\n## ')[0]! : ''
-
 // A lane's list as its runner works it: the item it builds first and marked, then its folder's items (dev/queue/<lane>/:
 // each item with its own text), an item built in parts with its parts; and every title in it, tagged or not (for the
 // groom's asks: reader/asks.ts). The building item's tag is from its file, which may have moved to done/<lane>/.
 async function laneList(io: Io, f: Files, lane: Lane, building: string | null) {
-  let all = (await folderItems(io, f, lane)) ?? []
+  let all = await folderItems(io, f, lane)
   if (building) {
     const own = all.find((x) => sameTitle(x.item.title, building))
     const text = own?.text ?? (await folderText(io, f, building, [lane])) ?? ''   // its file may be in done/<lane>/ already
@@ -58,7 +54,7 @@ export type Lists = Queue & { bugs: QueueItem[]; testfix: QueueItem[] }
 // titles, and the tools' queue is read here
 async function asked(io: Io, f: Files, titles: string[]) {
   const record = await groom(io, f)
-  const kept = ((await folderItems(io, f, 'tools')) ?? []).map((x) => x.item.title)       // then the parked ones
+  const kept = (await folderItems(io, f, 'tools')).map((x) => x.item.title)       // then the parked ones
   for (const lane of LANES) {
     for (const { text } of await folderFiles(io, f, 'parked/' + lane)) kept.push(inboxTitle(text))
   }

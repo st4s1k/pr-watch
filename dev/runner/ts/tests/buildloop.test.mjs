@@ -68,13 +68,13 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     gateFile: () => gateFiles.shift() ?? '',
     room: () => rooms.shift() ?? '',                 // the room time of the gate's note ('' none)
     now: () => new Date(2026, 9, 20, 11, 10),        // Tue 2026-10-20 11:10
-    groom: async (list, added) => step(`groom ${list} ${added.join('; ')}`.trim()),   // the groom after an add
+    groom: async (list) => step(`groom ${list} ${inbox.splice(0).map((l) => l.split('\t')[0]).join('; ')}`.trim()),   // the groom after an add
     docs: async () => step('docs'),
     turn: (item) => w.turned.push(item),             // the list's turn moves on past the item started
     fetch: () => {},
     onMain: (sha) => (w.onMainShas ?? []).includes(sha),   // the commits already on origin/main
     mainHead: () => w.head ?? 'main0',
-    applyInbox: () => ({ ok: true, out: inbox.splice(0).join('\n') }),
+    applyInbox: () => ({ ok: true, out: '' }),      // the titles added reach the groom as buildworld's folderAdded does
     subject: (sha) => (sha === 'cloud1' ? w.cloudSubject : `WORK.md: queued (${sha})`),
     rechecks: [],                                    // the tests runner's recheck of each item: the tests still failing
     commitSubjects: [],                              // the subjects of a batch's commits
@@ -83,12 +83,12 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     subjects: () => w.commitSubjects,
     workAt: (sha) => {
       step(`base ${sha}`)                            // the list is read at that base
-      if (w.rawWork) return w.rawWork                // a fixed list: the session's stop ends the run
+      if (w.rawWork) return w.rawWork                // a fixed list (an empty one too): the session's stop ends the run
       const item = items.shift()
       if (item === undefined) w.stopping = true
       const [title, body] = Array.isArray(item) ? item : [item, 'x']
-      const asked = w.vips.map((m, n) => `${n + 2}. **${m.title}** *(${w.size} · bug)* x\n`).join('')   // the VIP items are in the list too
-      return title ? `## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n${asked}` : ''
+      const asked = w.vips.map((m) => ({ title: m.title, text: `**${m.title}** *(${w.size} · bug)* x` }))   // the VIP items are in the list too
+      return title ? [{ title, text: `**${title}** *(${w.size} · bug)* ${body}` }, ...asked] : []
     },
     idle: () => w.idling,
     codes: ['a'], restarts: 0,                       // the code stamp at each look (the last stays); restarts asked
@@ -442,10 +442,10 @@ test('a STOP while paused before the item: stopped, nothing built', async () => 
   assert.deepEqual(w.tasks, [])
 })
 
-test('the queue empty after a removal: done, the groom told of no new item', async () => {
-  const empty = world({ items: [''], inbox: ['dropped A.\tremove-a.txt'] })
+test('the queue empty: done, the groom told of no new item', async () => {
+  const empty = world({ items: [''] })
   assert.equal(await buildLoop(empty, ''), 'done')
-  assert.deepEqual(empty.steps.slice(2, 3), ['groom Queue'])   // a removal adds nothing to look at
+  assert.deepEqual(empty.steps.slice(2, 3), ['groom Queue'])   // nothing added to look at
 })
 
 test('node failing midway: the item being shipped ends first, the error goes on', async () => {
@@ -613,15 +613,15 @@ test("its task: the build prompt, the note with branch, base and list (Bugs for 
   assert.match(bugs.tasks[0], /^PROMPT\n\nCLOUD cloud\/bug main0 Bugs\n\nYour item: Bug\.$/)
 })
 
-test('the groom after an add: a pass that applies one bug names it; one that only removes names none', async () => {
+test('the groom after an add: a pass that applies one bug names it; one that adds nothing names none', async () => {
   const added = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')], inbox: ['A new bug.\t01-bug.item'] })
   await buildLoop(added, '')
   const grooms = added.steps.filter((s) => s.startsWith('groom'))
   assert.equal(grooms[0], 'groom Bugs A new bug.')
   assert.ok(grooms.slice(1).every((s) => s === 'groom Bugs'))        // later passes added nothing
-  const removed = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')], inbox: ['dropped Old\tremove-old.txt'] })
-  await buildLoop(removed, '')
-  assert.ok(removed.steps.every((s) => !s.startsWith('groom') || s === 'groom Bugs'))
+  const nothing = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')] })
+  await buildLoop(nothing, '')
+  assert.ok(nothing.steps.every((s) => !s.startsWith('groom') || s === 'groom Bugs'))
 })
 
 test('a ticket session waits for the Mac: no item starts until it ends, said once; none waits: it starts at once', async () => {
@@ -686,9 +686,9 @@ test('a build that cannot check here parks the item with its words; no retry, th
   assert.ok(w.steps.includes('ship sha2'))
 })
 
-const TESTED = (n) => `${n}. **Item ${n}.** *(S · bug)* Alone: \`tests/run.sh t.A.test_${n}\`.\n`
+const TESTED = (n, extra = '') => ({ title: `Item ${n}.`, text: `**Item ${n}.** *(S · bug)* ${extra}Alone: \`tests/run.sh t.A.test_${n}\`.` })
 
-test('the tests runner: every item passes on main: no session, the next pass pushes the removal', async () => {
+test('the tests runner: every item passes on main: no session, the item is dropped', async () => {
   const w = world({ lane: 'testfix', items: [['A test.', 'Alone: `tests/run.sh t.A.test_b`.'], ''] })
   w.rechecks = [[]]
   assert.equal(await buildLoop(w, ''), 'stopped')
@@ -700,7 +700,7 @@ test('the tests runner: every item passes on main: no session, the next pass pus
 
 test('the tests runner: three S items go to one plan and one build session, an item with no commit goes back to the top, to be built alone', async () => {
   const w = world({ lane: 'testfix', sessions: [{ result: 'READY /t/plan.md' }, { ...ready('sha1'), stop: true }] })
-  w.rawWork = `## Queue (in order)\n\n${TESTED(1)}${TESTED(2)}${TESTED(3)}`
+  w.rawWork = [TESTED(1), TESTED(2), TESTED(3)]
   w.commitSubjects = ['WORK.md: queued x', 'Item 1.', 'Item 3.']
   assert.equal(await buildLoop(w, ''), 'stopped')
   assert.match(w.tasks[0], /Plan these 3 items as one; name each item's cause with file:line/)
@@ -713,9 +713,9 @@ test('the tests runner: three S items go to one plan and one build session, an i
 
 test('a Retry alone item whose lone build does not finish parks, the lane goes on', async () => {
   const w = world({ lane: 'testfix', sessions: [{ result: 'FAILED x', model: 'opus' }] })
-  w.rawWork = `## Queue (in order)\n\n${TESTED(1).replace('\n', '\nRetry alone: no commit.\n')}`
+  w.rawWork = [TESTED(1, 'Retry alone: no commit. ')]
   const parkTo = w.park
-  w.park = (...a) => (w.rawWork = '', w.stopping = true, parkTo(...a))   // the item leaves the queue
+  w.park = (...a) => (w.rawWork = [], w.stopping = true, parkTo(...a))   // the item leaves the queue
   assert.notEqual(await buildLoop(w, ''), 'stopping')
   assert.ok(w.steps.includes('park -: built alone too, its build did not finish: FAILED x'), w.steps.join('\n'))
   assert.ok(!w.said.includes('stopping: the build session did not finish'))

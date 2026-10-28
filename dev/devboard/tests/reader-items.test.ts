@@ -5,7 +5,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { inboxTitle } from '../hooks/reader/asks.ts'
-import { inboxItem, tagOf } from '../hooks/reader/items.ts'
+import { inboxItem } from '../hooks/reader/items.ts'
 import { partsIn } from '../hooks/reader/parts.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { queue } from '../hooks/reader/queue.ts'
@@ -66,14 +66,6 @@ test('a title holding "- **" after a space is read whole', () => {
   const name = 'A title holding "- **" after a space'
   expect(inboxItem(`**${name}.** *(S · bug)* x\n`)?.title).toBe(name)
   expect(inboxTitle(`**${name}.** *(S · bug)* x\n`)).toBe(name)
-})
-
-test("the runner's list reader finds a tag where the title wraps, or after the story", () => {
-  const text = '## Queue (in order)\n\n1. **Its story first.** Then its tag. *(M · behaviour)*\n2. **No tag yet.** Text.\n\n'
-    + '## Done\n\nDone today.\n\n- **Shipped.** *(S · bug)* abc1234.\n'
-  expect(tagOf(text, 'Its story first')).toEqual({ size: 'M', kind: 'behaviour' })
-  expect(tagOf(text, 'No tag yet')).toBeNull()                 // never the next section's
-  expect(tagOf(text, 'Shipped')).toEqual({ size: 'S', kind: 'bug' })
 })
 
 test("a wrapped item's own text is found by its title: its spec link and its parts", () => {

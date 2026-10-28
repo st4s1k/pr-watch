@@ -1,7 +1,7 @@
 // The queue as a folder of item files, one file per item in dev/queue/<lane>/ (the maintainer: adding one never clashes
 // with a runner). The board and /progress read it in the groom's order (order.ts); dev/queue/done/<lane>/ keeps the
 // finished ones, and an item's size and kind are read from its file (or its pair's JSON).
-import { asRecord, exists, readJson, type Io } from './io.ts'
+import { asRecord, readJson, type Io } from './io.ts'
 import { checkItem, isRefused, textOf, type Item as ItemFile } from './item.ts'
 import { inboxItem, sameTitle, type Item } from './items.ts'
 import { order } from './order.ts'
@@ -33,11 +33,10 @@ export async function folderFiles(io: Io, f: Files, sub: string): Promise<{ name
   return out.sort((a, b) => (a.file < b.file ? -1 : 1))     // by the real name, as before
 }
 
-// The lane's items, each with its own file's text, in the list's order; null when its folder has no item. A file
-// whose bold title never closes is skipped, as a list's item is (the runner cannot read it either).
-export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[] | null> {
+// The lane's items, each with its own file's text, in the list's order; none when its folder has no item. A file
+// whose bold title never closes is skipped (the runner cannot read it either).
+export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]> {
   const files = await folderFiles(io, f, lane)
-  if (!files.length) return (await exists(io, f.queue + '/migrated-' + lane + '.txt')) ? [] : null
   const texts = files.map((x) => x.text)
   const turn = Number(asRecord(await readJson(io, f.at('queue-turns.json')))[TURN[lane]]) || 0
   const found: Found[] = []

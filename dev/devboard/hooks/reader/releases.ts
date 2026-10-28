@@ -38,7 +38,7 @@ export function subjectsOf(io: Io): Subjects {
   }
 }
 
-const SKIP = ['Release ', 'WORK.md:', 'Skills: edits', 'Merge ']
+const SKIP = ['Release ', 'Skills: edits', 'Merge ']
 
 // The releases of these "released vX" lines, each with what it shipped
 export async function releases(io: Io, subjects: Subjects, lines: string[]): Promise<Release[]> {

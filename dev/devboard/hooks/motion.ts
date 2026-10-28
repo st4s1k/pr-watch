@@ -2,7 +2,7 @@
 // repainted with $.ui.blit at about 8 frames a second, only while something moves and the pane is open, and never with
 // /config's reduced motion on; and the pane drawn again 4 times a second while an In flight card's border pulses (a
 // border is no Raster: it moves only when the pane is drawn again). Only where the board runs (register.tsx sets it).
-import type { EngineInterface, On } from 'claude-code'
+import type { EngineInterface, On, Timer } from 'claude-code'
 import { drawCells, encode } from './paint.ts'
 import { paletteFor } from './palette.ts'
 import { board, look, PANE } from './state.ts'
@@ -26,11 +26,16 @@ async function tick($: EngineInterface) {
   }
 }
 
-// One frame timer per loaded module; a reload stops it and the new module starts its own
+let frames: Timer | null = null                // the frame timer: one, whatever starts it and however often
+
+// One frame timer, whatever starts it: a session start again (a reload, an enable) stops the old one first
 export function registerMotion(on: On) {
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     const out = await next(e)
-    if (board.tools) $.clock.every(FRAME_MS, () => tick($))
+    if (board.tools) {
+      frames?.cancel()
+      frames = $.clock.every(FRAME_MS, () => tick($))
+    }
     return out
   })
 }

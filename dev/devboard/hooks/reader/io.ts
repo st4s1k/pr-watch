@@ -60,12 +60,21 @@ export async function replace(io: Io, path: string, text: string) {
 // A file's lines, [] when it is missing
 export const linesOf = async (io: Io, path: string) => splitLines((await io.read(path)) ?? '')
 
+// A big log's lines kept while its size and time stay the same: its 4 MB tail takes about 0.2 s to read and split
+// (2026-10-28, queue.log at 10 MB), and a board with nothing moving read it every 5 s
+const bigLog = new Map<string, { size: number; mtimeMs: number; lines: string[] }>()
+
 // A file that grows past what one read takes (4 MiB: queue.log in some months): its lines, its last 4 MB when longer
 export async function logLines(io: Io, path: string) {
   const text = await io.read(path)
   if (text !== null) return splitLines(text)
-  if (!(await io.stat(path))) return []
-  return splitLines((await io.run(['/usr/bin/tail', '-c', '4000000', path])).out).slice(1)   // its first line cut short
+  const at = await io.stat(path)
+  if (!at) return []
+  const kept = bigLog.get(path)
+  if (kept && kept.size === at.size && kept.mtimeMs === at.mtimeMs) return [...kept.lines]
+  const lines = splitLines((await io.run(['/usr/bin/tail', '-c', '4000000', path])).out).slice(1)   // its first line cut short
+  bigLog.set(path, { size: at.size, mtimeMs: at.mtimeMs, lines })
+  return [...lines]
 }
 
 // Python's splitlines: no last empty line for a closing newline

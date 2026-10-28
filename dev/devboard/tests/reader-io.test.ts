@@ -33,6 +33,20 @@ test('a log past what one read takes is read from its end, its first line cut sh
   expect(await logLines(fakeIo(), log)).toEqual([])
 })
 
+test('a big log with the same size and time is not read from its end again; a changed one is', async () => {
+  const log = STATE + '/kept-queue.log'
+  const big = (text: string, mtimeMs: number) => fakeIo({ files: { [log]: text }, mtimes: { [log]: mtimeMs }, tooBig: [log],
+    runs: (argv) => (argv[0] === '/usr/bin/tail' ? 'cut\n' + text + '\n' : '') })
+  const tails = (io: ReturnType<typeof big>) => io.ran.filter((a) => a[0] === '/usr/bin/tail').length
+  const first = big('one', 5)
+  expect(await logLines(first, log)).toEqual(['one'])
+  const same = big('one', 5)
+  expect(await logLines(same, log)).toEqual(['one'])
+  const grown = big('one!', 6)
+  expect(await logLines(grown, log)).toEqual(['one!'])
+  expect([tails(first), tails(same), tails(grown)]).toEqual([1, 0, 1])
+})
+
 test('a .how file is read once and kept between reads; one written again under its name is read again', async () => {
   const how = TOOLS + '/sessions/20261007-090000-build.txt.how'
   const files = { [how]: 'default · default · workflows off\nrunner\n', [how.replace('.how', '.model')]: 'claude-opus-5-5\n' }

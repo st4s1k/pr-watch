@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 import background  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402

@@ -26,7 +26,7 @@ before you push them, so you push once. The maintainer: "fix locally until the r
   others keep their marks, their lines moved. The change is `git diff <head reviewed> <new head>`, whatever the
   commits: a new commit on top, or the PR's commit amended with the fixes and force-pushed. A push Auto-push asked
   your session for is noted on the card too (bin/pushseen.py). Any other push drops the read and is reviewed again,
-  as always, unless it only rebased the PR (bin/selfcarry.py's carried(): the review moves with it).
+  as always, unless it only rebased the PR (bin/myprs/selfcarry.py's carried(): the review moves with it).
 
     localreview.py read <repo> <pr> [<id>]
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
@@ -42,7 +42,7 @@ from devsession.api import devsession  # noqa: E402
 from myprs.api import difflines  # noqa: E402
 import prwatch  # noqa: E402
 import pushseen  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402

@@ -12,7 +12,7 @@ import background  # noqa: E402
 import fixmove  # noqa: E402
 import prwatch  # noqa: E402
 import rebasetell  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 import stackhand  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 

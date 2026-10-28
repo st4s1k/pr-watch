@@ -1,5 +1,5 @@
 """Where a line of a file at one head is at another (git diff -U0 between them): a private review's finding follows
-main's changes when the review moves to a rebased head (steps.py's review, bin/selfcarry.py), or to a push of the
+main's changes when the review moves to a rebased head (steps.py's review, bin/myprs/selfcarry.py), or to a push of the
 work it read (bin/localreview.py)."""
 from __future__ import annotations
 

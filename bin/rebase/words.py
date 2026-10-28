@@ -134,7 +134,7 @@ ONTO = {None: onto_main, "merged": onto_merged, "moved": onto_parent, "fixed": o
 
 def session_patches(result):
     """Whether the PR's own changes moved (the files whose patches changed), and that its private review reads them
-    (bin/selfcarry.py's "rebased")."""
+    (bin/myprs/selfcarry.py's "rebased")."""
     files, same = result.get("changedFiles") or [], result.get("patches")
     said = f"{PATCHES[False]} in {', '.join(files)}" if same is False and files else PATCHES[same]
     return said + (": the review reads them" if result.get("review") == "rebased" else "")

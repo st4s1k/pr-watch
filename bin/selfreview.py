@@ -28,7 +28,7 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     (final)}],
                     "branch" and "title" (the PR's head branch and title it read: bin/threadhint.py finds the PR of a
                     session's branch), "baseHead" (the base branch's commit the code was read against; a carry-over's,
-                    the one it moved onto: a rebase of yours is compared from there, bin/selfcarry.py), "noTicket"
+                    the one it moved onto: a rebase of yours is compared from there, bin/myprs/selfcarry.py), "noTicket"
                     (true: no ticket named, the card says so), "fixed": [the earlier
                     findings this head fixed: id, file, line, where, title, problem, link (at the last head that
                     named it)],

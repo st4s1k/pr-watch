@@ -1,6 +1,6 @@
 """Whether a push to a PR of yours only rebased it (your own rebase by hand, or anyone's): git range-diff finds its
 commits at the new head with the patches they had at the head its private review read, no merge commit in either
-range. The top moves that review to the new head then, as after pr-watch's own Auto-rebase (bin/selfcarry.py:
+range. The top moves that review to the new head then, as after pr-watch's own Auto-rebase (bin/myprs/selfcarry.py:
 carried()), and the watcher queues no pass. Changed patches, a merge commit, or anything it cannot read: a push as
 always.
 

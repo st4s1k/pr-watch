@@ -56,7 +56,7 @@ def run_repo(host: Host, config: Dict[str, Any], repo: Dict[str, Any], mine: Lis
              review: steps.Review, busy: Collection[int] = (), stop: Callable[[], bool] = lambda: False,
              forget: bool = True) -> List[str]:
     """The rebases of one repo: mine: [{number, head, base, branch, cross}] (the watcher's "# mine" lines: all your
-    open PRs there); review: what becomes of a PR's private review after its push (bin/selfcarry.py's
+    open PRs there); review: what becomes of a PR's private review after its push (bin/myprs/selfcarry.py's
     review_after_rebase()); busy: the PR numbers a private review runs on now (tried at a later check); stop(): True
     once the watcher is shut down meanwhile (no further PR starts); forget: drop the results of PRs not in `mine` (not
     when the PR list came back full). Returns the actions.log lines it wrote."""

@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from core import files  # noqa: E402
+from apppush import api as apppush  # noqa: E402
 import devhands  # noqa: E402
 import handgrants  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -164,6 +165,8 @@ def move(config, repo, number, result, now):
         prwatch.report(SOURCE, "warning", f"{repo.get('name')} #{number}: the session's worktree did not follow the "
                        f"rebase: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                        state_dir=config["state_dir"])
+    finally:
+        apppush.after_rebase(config, repo["name"], number, result, now)   # after the worktree followed
 
 
 def tell(config, repo_name, number, outcome, text, new, detail, now, when):

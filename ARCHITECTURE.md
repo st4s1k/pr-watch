@@ -191,7 +191,7 @@ reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks not
 Wave 1 of the move-outs (four built side by side, then merged):
 
 - `bin/rebase/`: Auto-rebase, Rebase now, the PRs built on one and the conflict check. Left at the top:
-  `bin/rebasenow.py` (the run's command line) and the private review's carry-over in `bin/selfcarry.py` (My PRs').
+  `bin/rebasenow.py` (the run's command line) and (now in `bin/myprs/`) the private review's carry-over, `selfcarry.py`.
   The conflict's short pass followed it in "rebase, the rest". `bin/rebase/conflictrebase.py` is the rebase of a
   conflict with main for its conflict session (`bin/conflictsession/`: Solve, the session's two words, the tidy-up).
 - `bin/updates/`: the look for a release, Update, the automatic update, the app's download and swap, the release
@@ -351,7 +351,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/reviewstop.py` | the host | none: it stays |
 | `bin/reviewtools.py` | `bin/guard/` | the guard, the rest |
 | `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
-| `bin/selfcarry.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfrecheck.py` | `bin/myprs/` | wave 2 (My PRs) |

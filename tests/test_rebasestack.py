@@ -388,7 +388,7 @@ class Stack(unittest.TestCase):
 
     def test_a_pr_whose_private_review_runs_waits_and_follows_later_also_after_another_push_of_its_base(self):
         self.box.push_to("acme/api", {"other.txt": "x\n"})
-        code = ("import prwatch, selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
+        code = ("import prwatch; from myprs.api import selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
                 "repo = config['repos'][0]\n"
                 f"mine = [{{'number': 199, 'head': '{self.a}', 'base': 'main', 'branch': 'feature', 'cross': False}},"
                 f" {{'number': 150, 'head': '{self.b}', 'base': 'feature', 'branch': 'stack', 'cross': False}}]\n"

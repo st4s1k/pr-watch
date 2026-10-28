@@ -43,7 +43,7 @@ import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import pushready  # noqa: E402
 import pushseen  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import settlefinding  # noqa: E402
@@ -51,6 +51,7 @@ import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
 import threadreply  # noqa: E402
 from core.host import Host  # noqa: E402
+from apppush import api as apppush  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from guard import api as guard  # noqa: E402
@@ -221,7 +222,8 @@ class ThePush(Base):
         entry = fixpush.of(self.config["state_dir"], "api", 199)["pushed"]
         self.assertEqual((entry["sha"], entry["ids"], entry["from"]), (sha, ["f1"], self.head))
         card = pushfixes.card(self.config, "api", 199, record, sha)
-        self.assertEqual(card["line"], {"text": f"pushed {sha[:7]}", "needs": False, "sha": sha, "ids": ["f1"]},
+        self.assertEqual(card["line"], {"text": f"pushed {sha[:7]}", "needs": False, "sha": sha, "ids": ["f1"],
+                                         "others": []},
                          "the page names what it fixed in words (dashboard/ui/itemwords/), never the ids")
 
     def test_the_same_force_push_with_one_more_changed_line_is_a_recheck(self):
@@ -1127,6 +1129,69 @@ class AppPush(Staging, Base):
                          {"text": "waits: the conflict job holds the branch", "needs": False})
         branchhold.give(self.config["state_dir"], "api", 199, "conflict")
         self.assertTrue(pushfixes.push_settled(self.config, "api", 199, T0), "free: it pushes")
+
+
+    def rebased_by_pr_watch(self, path, text):
+        """Main moves (`path` is `text` there), PR Watch's rebase pushes the PR onto it; the staged work follows it in
+        your checkout. Returns PR Watch's rebase result, the review's record already carried to the new head."""
+        git(self.clone, "stash", "-q")
+        git(self.clone, "checkout", "-q", "main")
+        self.write(path, text)
+        git(self.clone, "commit", "-q", "-am", "main moves")
+        git(self.clone, "push", "-q", "origin", "main")
+        git(self.clone, "checkout", "-q", BRANCH)
+        git(self.clone, "rebase", "-q", "main")
+        git(self.clone, "push", "-q", "--force", "origin", BRANCH)
+        git(self.clone, "stash", "pop", "-q")
+        git(self.clone, "add", "src")
+        new, main = git(self.clone, "rev-parse", "HEAD"), git(self.clone, "rev-parse", "main")
+        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, new, main, "main",
+                                        lambda file, line: line))
+        return {"state": "rebased", "head": self.head, "newHead": new, "main": main, "base": "main", "patches": False}
+
+    def test_a_pr_watch_rebase_between_the_read_and_the_push_still_pushes(self):
+        self.settle_all()
+        fixpush.change(self.config["state_dir"], "api", 199, {"waits": "rebase"})
+        before = self.record()["local"]["lines"]["src/retry.py"]
+        result = self.rebased_by_pr_watch("src/retry.py", "main one\nmain two\n" + RETRY)
+        apppush.after_rebase(self.config, "api", 199, result, T0)
+        after = self.record()["local"]["lines"]["src/retry.py"]
+        self.assertEqual(after, [[line + 2 for line in span] for span in before], "its lines where main put them")
+        entry = fixpush.of(self.config["state_dir"], "api", 199)
+        self.assertNotIn("waits", entry, "that rebase ended")
+        self.assertTrue(localreview.current(self.record()), "the read stands at the new head")
+        with self.pushes() as pushes:
+            self.assertTrue(pushfixes.push_settled(self.config, "api", 199, T0))
+        [push] = pushes.call_args_list
+        self.assertEqual(push.args[2], result["newHead"], "with a lease on the new head")
+        new = self.remote_head()
+        self.assertEqual(git(self.bare, "rev-parse", f"{new}^"), result["main"], "on main as PR Watch rebased it")
+        self.assertTrue(git(self.bare, "show", f"{new}:src/retry.py").startswith("main one\n"))
+        self.assertIn("for _ in range(3)", git(self.bare, "show", f"{new}:src/retry.py"), "with the staged fix")
+        self.assertEqual(self.record()["head"], new)
+        self.assertEqual(next(item for item in self.record()["findings"] if item["id"] == "f1")["mark"], "done")
+
+    def test_staged_work_that_changed_with_the_rebase_is_read_again(self):
+        self.settle_all()
+        result = self.rebased_by_pr_watch("src/retry.py", RETRY.replace("retry line 39\n", "retry line thirty-nine\n"))
+        apppush.after_rebase(self.config, "api", 199, result, T0)
+        record = self.record()
+        self.assertNotIn("local", record, "the read is gone")
+        self.assertEqual(next(item for item in record["findings"] if item["id"] == "f1")["mark"], "")
+        message = thread.of(self.config["state_dir"], "api", 199)["log"][-1]
+        self.assertEqual((message["from"], message["to"], os.path.realpath(message["folder"])),
+                         (thread.YOU, thread.REVIEW, os.path.realpath(self.clone)), "the review reads that folder again")
+        self.assertTrue(message["text"].startswith("Fixes staged: in "), message["text"])
+        with self.pushes() as pushes:
+            self.assertFalse(pushfixes.push_settled(self.config, "api", 199, T0))
+        self.assertEqual(pushes.call_count, 0)
+
+    def test_a_rebase_ending_clears_its_waits(self):
+        self.settle_all()
+        fixpush.change(self.config["state_dir"], "api", 199, {"waits": "rebase"})
+        apppush.after_rebase(self.config, "api", 199, {"state": "skipped"}, T0)
+        self.assertNotIn("waits", fixpush.of(self.config["state_dir"], "api", 199))
+        self.assertIn("staged", fixpush.of(self.config["state_dir"], "api", 199), "the staged work stays")
 
 
 class AppPushReplies(Staging, WithComment):

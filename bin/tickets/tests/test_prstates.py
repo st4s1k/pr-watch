@@ -20,6 +20,10 @@ class Moves(unittest.TestCase):
         for frm, to in [("Fixing", "Pushing"), ("Pushing", "Staged"), ("Fixing", "In review")]:
             self.assertIsNotNone(statemachine.allowed(PR, frm, to, "check"), f"{frm} to {to}")
 
+    def test_a_check_sends_an_in_review_pr_with_fixes_staged_on_to_pushing(self):
+        self.assertIsNotNone(statemachine.allowed(PR, "In review", "Pushing", "check"))
+        self.assertIn(("In review", "Pushing"), {(frm, to) for frm, to, _ in statemachine.moves(PR)})
+
     def test_a_check_sends_a_fix_with_nothing_open_back_to_waits_for_github(self):
         self.assertIsNotNone(statemachine.allowed(PR, "Fixing", "Waits for GitHub", "check"))
         self.assertIn(("Fixing", "Waits for GitHub"), {(frm, to) for frm, to, _ in statemachine.moves(PR)})

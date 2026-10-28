@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The PR table has a row from In review to Pushing
+
+- **Fixed** A PR whose fixes were staged while its review still read now goes on to Pushing. Before, the state check
+  refused the move and the fixes stayed unpushed.
+- **Changed** The state diagram draws the new arrow from In review to Pushing.
+
 ## v1.263.3 · 2026-10-29
 
 ### Settled fixes are pushed also after a rebase

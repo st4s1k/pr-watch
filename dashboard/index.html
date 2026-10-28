@@ -2495,7 +2495,7 @@ const FIELDS = [
   ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks (the time between checks above), notifications, automatic review. Local time, 24 h (HH:MM). The check menu on the status chip sets them too.", "checking"],
   ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
   ["after_hours_interval", "Outside the hours, time between checks", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The check menu on the status chip sets it too.", "checking"],
-  ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off, and in Manual; only Shut down stops them all.", "checking"],
+  ["notifications.on", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off, and in Manual; only Shut down stops them all.", "checking"],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
   ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
@@ -2740,7 +2740,7 @@ function rulesField(cfg, errors, meant) {
   const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
   return `<div class="field rulesf" id="rulesField"${toldAttr(errors.rules || errors.groups)}>`
     + rulesList.field({rules: Array.isArray(cfg.rules) ? cfg.rules : [], groups, errors, meant, fixed: {}, fallback: {review_level: inForce(cfg, "review_level"),
-      auto_approve: !!inForce(cfg, "auto_approve"), suggest_conflicts: inForce(cfg, "suggest_conflicts") !== false, investigate_checks: inForce(cfg, "investigate_checks") !== false}})
+      auto_approve: !!inForce(cfg, "auto_approve.on"), suggest_conflicts: inForce(cfg, "suggest_conflicts.on") !== false, investigate_checks: inForce(cfg, "investigate_checks.on") !== false}})
     + `<div class="err" id="e_rules" hidden></div><button type="button" class="rr-add" id="addRule">+ Add rule</button><div id="ruleGrid">${ruleGrid.html(null)}</div>`
     + ruleGroups.field(groups, errors, allPrs) + `</div>`;
 }
@@ -3237,8 +3237,8 @@ function folderDefault(name) {                          // where a repo without 
 }
 function defaultHost() { return ($("f_github_host") && $("f_github_host").value.trim()) || getKey(cfgDefaults, "github_host") || "github.com"; }
 const autoAllOn = () => {                              // Automatic review for all repos, as the Reviews section has it now
-  const field = $("f_auto_review_enabled");
-  return field ? field.checked : inForce(cfgLoaded || {}, "auto_review.enabled") !== false;
+  const field = $("f_auto_review_on");
+  return field ? field.checked : inForce(cfgLoaded || {}, "auto_review.on") !== false;
 };
 function dimLine(row, on = autoAllOn()) {              // off for all: the repo's switch greyed and disabled, keeping its position
   const sw = row.querySelector(".rsw .switch");
@@ -3248,7 +3248,7 @@ function dimLine(row, on = autoAllOn()) {              // off for all: the repo'
 const dimRepoLines = () => { const on = autoAllOn(); $("repoRows").querySelectorAll(".rline").forEach(row => dimLine(row, on)); };
 function wireRepos() {
   $("repoRows").querySelectorAll(".rline").forEach(wireLine);
-  if ($("f_auto_review_enabled")) $("f_auto_review_enabled").addEventListener("change", dimRepoLines);   // the Reviews section's switch
+  if ($("f_auto_review_on")) $("f_auto_review_on").addEventListener("change", dimRepoLines);   // the Reviews section's switch
   countRepos();
   const name = $("addRepoName");
   name.oninput = () => { $("addRepoErr").hidden = true; repoChoices(); };

@@ -859,14 +859,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("sent"), ["auto-review-off", "auto-review-on"])
         self.assertEqual(page.js(repos), {first: [False, False, True, ""], second: [False, False, False, ""]}, "back as they were")
         page.click("#gearBtn")                            # Settings → Repos & rules: the same while Reviews' switch is off
-        page.wait("cfgDrawn !== '' && !!$('f_auto_review_enabled')")
+        page.wait("cfgDrawn !== '' && !!$('f_auto_review_on')")
         page.click('#cfgNav [data-sec="repos"]')
         lines = "[...document.querySelectorAll('#repoRows .rsw .switch')].map(s => [s.classList.contains('dim'), s.querySelector('input').disabled, s.title])"
         self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")})
-        page.js("$('f_auto_review_enabled').click(); 0")
+        page.js("$('f_auto_review_on').click(); 0")
         self.assertEqual({tuple(line) for line in page.js(lines)},
                          {(True, True, "Automatic review is off for all repos: turn it on in Automation to use this repo's switch")})
-        page.js("$('f_auto_review_enabled').click(); 0")
+        page.js("$('f_auto_review_on').click(); 0")
         self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")}, "on again: as they were")
         self.assertEqual(page.errors(), [])
 
@@ -1681,7 +1681,7 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('f_auto_merge_on')")
         heads = "[...document.querySelectorAll('#sec_automation .agroup')].map(h => [h.textContent, h.nextElementSibling.querySelector('[data-key]').dataset.key])"
         self.assertEqual(page.js(heads), [["Your tickets", "tickets.auto_plan"], ["Your PRs", "auto_review.mine.on"],
-                                          ["Teammates' PRs", "auto_review.enabled"]])
+                                          ["Teammates' PRs", "auto_review.on"]])
         self.assertTrue(page.js("document.getElementById('f_auto_merge_on').checked"), "the stepper's flip is in the tab")
         page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
         page.call("Input.insertText", {"text": "merge"})
@@ -4143,12 +4143,12 @@ class Pages(unittest.TestCase):
             "general": ["title", "themeField", "motionField", "merged_keep"],
             "github": ["github_host", "me", "checkField"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
-                         "notifications", "errors.still_failing_minutes"],
+                         "notifications.on", "errors.still_failing_minutes"],
             "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.ask_reviewers",
                            "tickets.finish_in_jira",
                            "auto_review.mine.on", "auto_fix.on", "auto_push.on", "post_every_reply.on",
                            "ask_again.on", "auto_rebase.on", "solve_conflicts.on", "auto_merge.on",
-                           "auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks"],
+                           "auto_review.on", "auto_approve.on", "suggest_conflicts.on", "investigate_checks.on"],
             "reviews": ["review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
@@ -4177,11 +4177,11 @@ class Pages(unittest.TestCase):
         self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])
         page.click('#cfgNav [data-sec="automation"]')
         self.assertEqual([page.js(shown), page.js(current)], [["automation"], ["automation"]])
-        help_line = "(h => [h.firstChild.textContent.trim(), h.querySelector('.hmore').hidden, h.querySelector('.more').textContent])(document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.help'))"
+        help_line = "(h => [h.firstChild.textContent.trim(), h.querySelector('.hmore').hidden, h.querySelector('.more').textContent])(document.getElementById('f_auto_review_on').closest('.field').querySelector('.help'))"
         self.assertEqual(page.js(help_line), ["A new PR or push of a teammate's gets a review by itself.", True, "More"])
-        page.click(".field:has(#f_auto_review_enabled) .more")
+        page.click(".field:has(#f_auto_review_on) .more")
         self.assertEqual(page.js(help_line)[1:], [False, "Less"], "the rest, in place")
-        self.assertIn("Off: PRs are reviewed only when you ask", page.js("document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.hmore').textContent"))
+        self.assertIn("Off: PRs are reviewed only when you ask", page.js("document.getElementById('f_auto_review_on').closest('.field').querySelector('.hmore').textContent"))
         for link, section, focus in (("#settings/check_interval", "checking", "f_check_interval_n"),
                                      ("#settings/reviews", "reviews", "cfgTitle"), ("#settings", "general", "f_title")):
             page.click("#cfgClose")
@@ -4308,8 +4308,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(listed["phone"], "off")
         page.click('#cfgNav [data-sec="checking"]')
         self.assertEqual(page.js(parts), [False, True, True], "then one section, with ‹ Settings")
-        self.assertTrue(page.js("(l => document.getElementById('f_notifications').closest('.switch').getBoundingClientRect().left"
-                                " > l.getBoundingClientRect().right)(document.querySelector('label[for=f_notifications]'))"), "the switch on the right")
+        self.assertTrue(page.js("(l => document.getElementById('f_notifications_on').closest('.switch').getBoundingClientRect().left"
+                                " > l.getBoundingClientRect().right)(document.querySelector('label[for=f_notifications_on]'))"), "the switch on the right")
         self.assertTrue(page.js(sideways))
         self.type_in(page, "f_check_interval_n", "5")
         page.click("#cfgBack")
@@ -4670,7 +4670,7 @@ class Pages(unittest.TestCase):
                          "Everyone's answer is what a review may do in Reviews, and its box shows it")
         page.js("(s => { s.value = 'ask'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
                 "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
-        self.assertFalse(page.js("document.getElementById('f_auto_review_enabled').checked"),
+        self.assertFalse(page.js("document.getElementById('f_auto_review_on').checked"),
                          "Everyone's Only when you ask: the switch in Reviews off")
         self.assertTrue(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').disabled"),
                         "off for all: the repos' words greyed, as their switches")
@@ -4686,7 +4686,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(saved["rules"], [{"group": "ops", "review_level": "none"}, {"group": "web team", "review_level": "comments"},
                                           {"repo": "api", "review_level": "comments"}])
         self.assertEqual({r["repo"]: r.get("auto_review", True) for r in saved["repos"]}, {"acme/api": False, "acme/web": False})
-        self.assertFalse(saved["auto_review"]["enabled"])
+        self.assertFalse(saved["auto_review"]["on"])
         self.assertEqual(saved["review_level"], "comments")
         self.assertEqual(page.errors(), [])
 
@@ -8540,7 +8540,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("window.sent && [installing, document.getElementById('skillsOn').disabled]"), [True, True],
                          "the install has its answer already")
         page.js("window.answer({ok: false, message: 'Not installed.'}); 0")
-        self.assertEqual(page.wait("!installing && [window.sent.skills, window.sent.config.auto_review.enabled,"
+        self.assertEqual(page.wait("!installing && [window.sent.skills, window.sent.config.auto_review.on,"
                                    " document.getElementById('skillsOn').disabled]"), [False, True, False], "a warning, not a block")
         page.click("#skillsOn")
         self.assertEqual(page.js(f"[answers.skills, {warn}, document.querySelector('.summary li:last-child').textContent]"),

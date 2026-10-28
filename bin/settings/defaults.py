@@ -16,7 +16,7 @@ DEFAULTS: Dict[str, Any] = {
     "check_interval": 60,
     "working_hours": {"on": False, "from": "08:00", "to": "19:00"},   # off: always working
     "after_hours_interval": 3600,
-    "notifications": True,
+    "notifications": {"on": True},
     "label": "local.pr-watch",
     "jira_site": "", "jira_team": "",
     "tickets_dir": "~/tickets",
@@ -32,9 +32,9 @@ DEFAULTS: Dict[str, Any] = {
     "errors": {},
     "repos": [],
     "review_level": DEFAULT_LEVEL,                      # what a review may do: EVERYONE_LEVELS; rules: LEVELS
-    "auto_approve": False,                              # a pass that finds nothing outstanding approves by itself
-    "suggest_conflicts": True,                          # a PR in conflict with main gets a short pass (bin/rebase/)
-    "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
+    "auto_approve": {"on": False},                     # a pass that finds nothing outstanding approves by itself
+    "suggest_conflicts": {"on": True},                 # a PR in conflict with main gets a short pass (bin/rebase/)
+    "investigate_checks": {"on": True},                # a failing check gets a short pass (bin/checkpass.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
     "auto_rebase": {"on": False}, "auto_fix": {"on": True},   # My PRs' title switches
@@ -44,7 +44,7 @@ DEFAULTS: Dict[str, Any] = {
     "post_every_reply": {"on": True},                   # Post every reply, Settings › Automation (teamcomments/readback.py)
 }
 AUTO_DEFAULTS: Dict[str, Any] = {                      # model, effort: "": Claude Code's; mine: My PRs' Auto review
-    "enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
+    "on": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,
     "stay_open_minutes": 30, "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",
     "at_once": {"prs": 1, "mine": 1}, "mine": {"on": True}, "when_busy": "ask"}   # (minereview.py); busyfront.py
 AT_ONCE_MOST = 8                                       # auto_review.at_once: passes at once per queue, 1 to this

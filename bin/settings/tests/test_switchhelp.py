@@ -50,8 +50,8 @@ class Words(unittest.TestCase):
                                  "investigate_checks": True})
 
     def test_a_changed_default_changes_the_words(self):
-        with mock.patch.dict(defaults.DEFAULTS, notifications=False), \
-                mock.patch.dict(defaults.AUTO_DEFAULTS, enabled=False):
+        with mock.patch.dict(defaults.DEFAULTS, notifications={"on": False}), \
+                mock.patch.dict(defaults.AUTO_DEFAULTS, on=False):
             words = api.switch_words()
         self.assertIs(words["notifications"]["default"], False)
         self.assertIs(words["auto_review"]["default"], False)

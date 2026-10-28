@@ -12,10 +12,11 @@ from cards.api import authors  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from settings import api as settings_api  # noqa: E402
 
 WORDS = {"off": "automatic review is off", "repo off": "Auto review is off for {}",   # why a PR leaves the line
          "rule": "a rule reviews it only when you ask"}
-KEYS = {"off": "auto_review.enabled", "repo off": "repos.{}.auto_review"}            # the switch's settings.log key
+KEYS = {"off": settings_api.switch_row("auto_review").key, "repo off": "repos.{}.auto_review"}   # settings.log's key
 
 
 def author(config, repo, entry):

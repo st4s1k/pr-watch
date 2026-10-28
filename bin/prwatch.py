@@ -1250,8 +1250,8 @@ def applescript_text(text):
 
 
 def notifications_on(config, state_dir=None):
-    """The Notifications switch: config "notifications", and no .pr-watchd.no-notify in the state folder."""
-    return bool(config.get("notifications", True)) and not os.path.exists(
+    """The Notifications switch: config "notifications.on", and no .pr-watchd.no-notify in the state folder."""
+    return settings_api.switch_on(config, "notifications") and not os.path.exists(
         os.path.join(state_dir or config["state_dir"], ".pr-watchd.no-notify"))
 
 
@@ -1370,7 +1370,7 @@ def review_decision(config, repo, lines, done_today=None, now=None, hours=True, 
 
 def auto_review_line(config):
     settings = config["auto_review"]
-    if not settings.get("enabled", True):               # a rule may still turn it on for some (anyone_on)
+    if not settings_api.switch_on(config, "auto_review"):   # a rule may still turn it on for some (anyone_on)
         return f"Automatic review: off (events only notify you{'; a rule turns it on for some authors' if anyone_on(config) else ''})"
     hours = working_hours(config)
     window = hours["text"] if hours["window"] in ("all day", "always") else f"{hours['window']} ({hours['text']})"

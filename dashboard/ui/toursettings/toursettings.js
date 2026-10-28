@@ -30,7 +30,7 @@ const tourSettingsChapter = (() => {
       [field("working_hours.from"), "Working hours from.", "When your working day starts, in local time, 24 h (HH:MM)."],
       [field("working_hours.to"), "Working hours to.", "When it ends. Across midnight works; the same time twice means all day."],
       [field("after_hours_interval"), "Outside the hours.", "How often it checks outside your hours. No notifications then, only a critical error."],
-      [field("notifications"), "Notifications.", "A Mac notification for each new PR event and each error."],
+      [field("notifications.on"), "Notifications.", "A Mac notification for each new PR event and each error."],
       [field("errors.still_failing_minutes"), "Still failing after.", "How long before an error that goes on notifies again. 0: it never repeats."]]),
     ...section("automation", "Automation.", "Each step PR Watch takes by itself. Turn one off to do it by hand.", [
       ...automationSettings.IDS.map(id => switchHelp.row(id)).map(r => [field(r.key), r.name + ".", r.short])]),   // the switch table's

@@ -36,7 +36,7 @@ def answer(config):
     """The answer; config: the settings in force (the server's settings_now())."""
     path, broken = prwatch.config_path(), prwatch.config_broken()   # broken: a typo by hand
     raw = prwatch.read_raw() if os.path.exists(path) and not broken else None
-    return {"config": prwatch.hours_moved(raw), "broken": broken, "path": path, "home": os.path.expanduser("~"),
+    return {"config": prwatch.hours_moved(settings_api.switches_moved(raw)), "broken": broken, "path": path, "home": os.path.expanduser("~"),
             "stateDir": config["state_dir"], "hasBackup": os.path.exists(path + ".bak"), "defaults": setup.page_defaults(raw),
             "rules": dict(setup.RULES, **reviews.model_rules(settings_api.one_of, own(config))),
             "rowRules": settings_api.ROW_RULES, "permissionRules": setup.rules(config), "errors": problems(raw)}

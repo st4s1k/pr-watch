@@ -1,7 +1,8 @@
 """After an update, what install.sh would change, applied again by the new code (bin/update.py reapply and
 reapply-app): the LaunchAgent (only if its plist changed, or a pause from before is Manual now), the Desktop app of a
-checkout (rebuilt when it changed), the installed skills merged with the new release (bin/skillsync.py), and what an
-older version wrote in the repos (bin/setup.py). The app shell's part of an update: it stays with the top (launchd,
+checkout (rebuilt when it changed), config.json's switches (older ones moved to {"on": …}), the installed skills
+merged with the new release (bin/skillsync.py), and what an older version wrote in the repos (bin/setup.py). The app
+shell's part of an update: it stays with the top (launchd,
 the setup) while the update itself is bin/updates/.
 
     DRY_RUN=1            changes nothing: it says what it would do
@@ -90,6 +91,13 @@ def reapply(config, before, after, commits=None, sources=()):
                                capture_output=True, text=True, timeout=600)
         steps.append("Desktop app rebuilt" if built.returncode == 0 else
                      "Desktop app rebuild FAILED: " + prwatch.one_line(built.stderr or built.stdout, 120))
+
+    # config.json: every switch kept as {"on": …} (an older one moved once; settings.log says so).
+    try:
+        moved = prwatch.settings_api.move_switches(prwatch.HOST, dry)
+        steps += [moved] if moved else []
+    except Exception as failure:                          # an update never fails on it: the next one tries again
+        steps.append(f"switches not moved: {prwatch.one_line(str(failure), 120)}")
 
     # Skills: the installed copies merged with the new release; ones still linked into a copy of pr-watch (an
     # older install's) copied out first, with the edits made through the link (`sources`: the app it replaced).

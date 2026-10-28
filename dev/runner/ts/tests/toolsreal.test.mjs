@@ -82,8 +82,8 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     const built = h.short('main')
     assert.equal(h.mainLog(1)[0], 'The item')          // no work.md line, no Queue commit
     assert.equal(h.git(h.repo, 'rev-parse', 'main'), h.git(h.origin, 'rev-parse', 'main'))   // the clone took it
-    assert.deepEqual(h.queued(), ['second-item.item'])   // the built one moved to done/
-    assert.ok(read(join(h.t, 'queue', 'done', 'tools', 'first-item.item')).endsWith(`Done: ${built}\n`))
+    assert.deepEqual(h.queued(), ['second-item.json'])   // the built one moved to done/
+    assert.equal(JSON.parse(read(join(h.t, 'queue', 'done', 'tools', 'first-item.json'))).done.sha, built)
     assert.equal(h.git(h.origin, 'log', '-1', '--format=%s', 'queue'), `done: First item. (${built})`)
     assert.ok(!existsSync(h.wt))                       // the worktree and branch gone
     assert.equal(h.git(h.repo, 'branch', '--list', 'tools/*'), '')
@@ -92,7 +92,7 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     const prompt = afterCharter(call.argv[1])
     assert.ok(prompt.startsWith("You are the tools runner's build session"), prompt.slice(0, 80))
     assert.ok(prompt.includes('on branch tools/first-item'))
-    assert.ok(task(prompt).includes(`Your item: First item. Your item's text: ${h.t}/queue/tools/first-item.item (read only)`))
+    assert.ok(task(prompt).includes(`Your item: First item. Your item's text: ${h.t}/queue/tools/first-item.json (read only; a pair`))
     const f = h.flight()
     assert.deepEqual([f.stage, f.note, f.item], ['done', 'the board reloads by itself', 'First item.'])
     for (const line of ['[tools] start: First item.', '[tools]   check passed (ALL BOARD CHECKS PASSED (fake))',
@@ -133,10 +133,10 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     const h = toolsHome(it)
     h.plan('broken devboard/y.ts', 'noop')
     await h.loop()
-    assert.deepEqual(h.queued(), ['second-item.item'])   // its file left the queue folder
+    assert.deepEqual(h.queued(), ['second-item.json'])   // its file left the queue folder
     assert.equal(h.git(h.origin, 'log', '-1', '--format=%s', 'queue'), 'parked: First item.')
-    const parked = h.git(h.origin, 'show', 'queue:parked/tools/first-item.item')
-    assert.match(parked, /\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · devboard\/check\.sh failed \(tests\) after a fix session .*; its branch: tools\/first-item$/)
+    const parked = JSON.parse(h.git(h.origin, 'show', 'queue:parked/tools/first-item.json')).parked
+    assert.match(parked.why, /^devboard\/check\.sh failed \(tests\) after a fix session .*; its branch: tools\/first-item$/)
     assert.notDeepEqual(h.mainLog(1), ['work.md: parked First item.'])   // no commit on main
     assert.equal(h.git(h.repo, 'log', '--format=%s', '-1', 'tools/first-item'), 'The item')   // kept for a look
     assert.ok(!existsSync(h.wt))

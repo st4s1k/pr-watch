@@ -45,6 +45,11 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   assert.ok(w.steps.includes('push'))
 })
 
+test("the note names a pair's JSON and says where its words are", () => {
+  assert.equal(itemNote('/c/dev', 'x.json'), " Your item's text: /c/dev/queue/tools/x.json (read only; a pair: its words are in the file its content " +
+    'names, under /c/dev/queue/items/).')
+})
+
 test("an item started moves its list's turn on", async () => {
   const w = toolsKit()
   w.sessions = [{ result: 'READY abc First item.' }]

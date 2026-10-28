@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.47 · 2026-10-28
 
 ### A PR rebased but not pushed yet says so, with the fix session as owner
 - **Added** A PR the fix session has rebased, with the push still waiting for its build, no longer asks you to fix the

@@ -7,8 +7,10 @@ Each repo; rules on a repo, an author (a login or a named group) or both set the
 is below every rule on that repo. Plain functions of the config: no file, no GitHub."""
 from __future__ import annotations
 
+import sys
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 Config = Dict[str, Any]                                # a config with its defaults (loading.py expand()), or a part
 Layer = Tuple[int, str, Dict[str, Any], Any]           # matching()'s (rank, name, values, source)
 
@@ -61,8 +63,8 @@ def valid(given: Dict[str, Any]) -> Dict[str, Any]:
 
 def everyone_on(config: Config) -> bool:
     """The Automatic review switch."""
-    review = config["auto_review"] if isinstance(config.get("auto_review"), dict) else {}
-    return review.get("enabled", True) is not False
+    from settings import switches                      # at the top it would loop through defaults.py
+    return switches.on(config, "auto_review")
 
 
 def field_level(config: Config) -> str:
@@ -73,9 +75,10 @@ def field_level(config: Config) -> str:
 def global_values(config: Config) -> Dict[str, Any]:
     """The Everyone rule: the settings in Reviews; Only when you ask while the Automatic review switch is off, but for
     Not reviewed (never, as before the switches were rules)."""
+    from settings import switches
     level = field_level(config)
     return {"review_level": level if everyone_on(config) or level == "none" else ASK,
-            "auto_approve": bool(config.get("auto_approve")), **{key: config.get(key) is not False for key in ON_BY_DEFAULT}}
+            **{key: switches.on(config, key) for key in RULE_SWITCHES}}
 
 
 def repo_values(config: Config, repo: Dict[str, Any]) -> Dict[str, Any]:

@@ -27,7 +27,7 @@ def config(rules=(), groups=None, repos=("api", "auth", "platform"), off=(), ena
     """An expanded config: repos acme/<name>, `off` their Auto review off, Automatic review `enabled`, Settings ›
     Reviews at `review_level` (Full review, as these cases were written; None: never set, its default)."""
     level = {} if review_level is None else {"review_level": review_level}
-    return prwatch.expand(dict({"me": "me", "github_host": "github.com", "auto_review": {"enabled": enabled},
+    return prwatch.expand(dict({"me": "me", "github_host": "github.com", "auto_review": {"on": enabled},
                                 "repos": [dict({"repo": f"acme/{name}"}, **({"auto_review": False} if name in off else {}))
                                           for name in repos],
                                 "groups": GROUPS if groups is None else groups, "rules": list(rules)}, **level, **more))
@@ -141,13 +141,13 @@ class Queue(unittest.TestCase):
         rows = {key: which for key, which, _ in autotakes.rows(cfg)}
         dan, zed = {"repo": "auth", "pr": 1, "author": "dan"}, {"repo": "auth", "pr": 2, "author": "zed"}
         self.assertEqual([rows["repos.auth.auto_review"](dan), rows["repos.auth.auto_review"](zed)], [False, True])
-        self.assertEqual([rows["auto_review.enabled"](dan), rows["auto_review.enabled"](zed)], [False, False],
+        self.assertEqual([rows["auto_review.on"](dan), rows["auto_review.on"](zed)], [False, False],
                          "zed's PR in auth: its repo's switch decides, not the global one")
         zed_web = {"repo": "api", "pr": 3, "author": "zed"}
-        self.assertTrue(rows["auto_review.enabled"](zed_web))
+        self.assertTrue(rows["auto_review.on"](zed_web))
         asked = dict(zed, asked=True)
         self.assertFalse(rows["repos.auth.auto_review"](asked), "a Review now stays in line with its repo off")
-        self.assertFalse(rows["auto_review.enabled"](asked), "and with automatic review off: Only when you ask")
+        self.assertFalse(rows["auto_review.on"](asked), "and with automatic review off: Only when you ask")
 
 
 class Gates(unittest.TestCase):

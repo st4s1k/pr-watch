@@ -1836,10 +1836,10 @@ class Config(unittest.TestCase):
 
     def test_a_null_or_empty_key_takes_its_default(self):   # config.json edited by hand
         config = prwatch.expand({"check_interval": None, "label": "", "reference_repos": None,
-                                 "auto_review": {"enabled": None, "max_lines": 400}})
+                                 "auto_review": {"on": None, "max_lines": 400}})
         self.assertEqual((config["check_interval"], config["label"], config["reference_repos"]), (60, "local.pr-watch", []))
         self.assertEqual(config["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
-        self.assertEqual(config["auto_review"], {"enabled": True, "max_lines": 400, "max_per_day": None, "background": True,
+        self.assertEqual(config["auto_review"], {"on": True, "max_lines": 400, "max_per_day": None, "background": True,
                                                  "session_minutes": 30, "stay_open_minutes": 30, "quiet_minutes": 5,
                                                  "max_wait": 900, "model": "", "effort": "",
                                                  "at_once": {"prs": 1, "mine": 1}, "mine": {"on": True},
@@ -1934,7 +1934,7 @@ class WorkingHours(unittest.TestCase):
         self.assertEqual(self.at(config, "12:00", done=2)[1], (False, "notify only (daily limit 2 reached)"))
         self.assertEqual(prwatch.review_decision(config, dict(self.REPO, auto_review=False), 10, 0, datetime(2026, 9, 26, 20))[1],
                          "notify only (repo off)")
-        config["auto_review"]["enabled"] = False
+        config["auto_review"]["on"] = False
         self.assertEqual(self.at(config, "20:00")[1], (False, "notify only (off)"))
 
     def test_a_wrong_time_in_config_json_takes_the_default(self):   # edited by hand; Settings refuses it

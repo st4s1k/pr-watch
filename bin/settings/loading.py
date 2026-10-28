@@ -16,6 +16,7 @@ from core.installed import APP  # noqa: E402
 from settings.defaults import AUTO_DEFAULTS, DEFAULTS  # noqa: E402
 from settings.hours import hhmm, hours_of, hours_on  # noqa: E402
 from settings.rules import RULE_KEYS  # noqa: E402
+from settings.switches import moved  # noqa: E402
 
 PATH_KEYS = ("tickets_dir",)
 SETUP_HINT = ("open PR Watch: its setup page writes it" if APP else
@@ -98,8 +99,9 @@ def config_broken(host: Host) -> Optional[str]:
 
 def expand(host: Host, raw: Dict[str, Any]) -> Dict[str, Any]:
     """A raw config (as saved) with the defaults filled in, paths expanded and every repo entry complete. A key left
-    out, null or empty takes its default, as in the dashboard's Settings."""
-    raw = {key: value for key, value in raw.items() if not key.startswith("_")   # "_help" and friends
+    out, null or empty takes its default, as in the dashboard's Settings. A config from before every switch was
+    {"on": …} reads the same (switches.moved())."""
+    raw = {key: value for key, value in moved(raw).items() if not key.startswith("_")   # "_help" and friends
            and value not in (None, "")}
     config = dict(DEFAULTS, **raw)
     for key in PATH_KEYS:

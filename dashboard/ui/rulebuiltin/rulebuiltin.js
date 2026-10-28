@@ -7,8 +7,8 @@
 // so in amber, from the check (noted()). esc: common.js; rulesList: ui/rules/; dropOpen: ui/dropdown/ ----------
 const ruleBuiltin = (() => {
   const ASK = "ask";
-  const FIELDS = {auto: "f_auto_review_enabled", review_level: "f_review_level", auto_approve: "f_auto_approve",
-    suggest_conflicts: "f_suggest_conflicts", investigate_checks: "f_investigate_checks"};
+  const FIELDS = {auto: "f_auto_review_on", review_level: "f_review_level", auto_approve: "f_auto_approve_on",
+    suggest_conflicts: "f_suggest_conflicts_on", investigate_checks: "f_investigate_checks_on"};
   let told = {repos: {}, everyone: {}}, drawn = null;   // the check's last word on them (bin/settings/ builtins());
                                                         // the last redraw()'s arguments, noted() draws with them
 
@@ -45,8 +45,8 @@ const ruleBuiltin = (() => {
   // the state from the form: lines(): the watched repos' rows in Repos; fallback(key): a field's default when empty
   function read(lines, fallback) {
     const field = key => document.getElementById(FIELDS[key]);
-    const on = key => field(key) ? field(key).checked : !!fallback(key);
-    return {auto: field("auto") ? field("auto").checked : fallback("auto_review.enabled") !== false,
+    const on = key => field(key) ? field(key).checked : !!fallback(key + ".on");
+    return {auto: field("auto") ? field("auto").checked : fallback("auto_review.on") !== false,
       review_level: (field("review_level") && field("review_level").value) || fallback("review_level") || "comments",
       auto_approve: on("auto_approve"), suggest_conflicts: on("suggest_conflicts"), investigate_checks: on("investigate_checks"),
       repos: lines().map(line => {

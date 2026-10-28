@@ -11,7 +11,7 @@
   comments open, staged work Auto-push is to have it push, a reply to post, a failing check told to it that it did
   not say is not its): its push seen (bin/pushseen.py keeps whose it was), its PR merged or closed, or the rest
   settled with nothing to push (agreed, or gone to you after 3 rounds). Or you gave the ticket to a session of yours
-  on the card (takeover.given_back()): it is told once, in its window, that it no longer has it, and its claims and
+  on the card (takeover.given_back()): it is told once (the door, reviews.tell) that it no longer has it, and its claims and
   answers are refused from then on (takeover.refusal()). Its window then closes at the turn once its session is idle
   (Claude Code's list), or WAIT after it was done, idle or not (one that never goes idle). Its worktree stays while
   the PR is open (a next start takes it up, staged work and all). Its record goes, and the ticket's too while it
@@ -30,7 +30,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import boot, paneinput, tmux  # noqa: E402
+from core import boot, tmux  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import fixsession  # noqa: E402
@@ -42,6 +42,7 @@ import takeover  # noqa: E402
 import ticketsession  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from health import api as health  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -149,7 +150,10 @@ def done(config, ticket, kept, now):
     devstart.change(config, ticket, dict(kept, done=mark))
     if given:
         repo_name, number = thread.pr_of(kept["pr"])
-        paneinput.type_into(kept["tmux"], takeover.refusal(config, repo_name, number, kept["session"]) or why)
+        # Typed since 0af2fe3e4 (2026-10-12), before the door chose by state: it still types for a session with no socket.
+        reviews.tell(config, {"name": kept.get("name"), "session": kept.get("session"), "where": kept.get("where"),
+                              "tmux": kept.get("tmux"), "key": kept.get("pr"), "what": "the ticket given back"},
+                     takeover.refusal(config, repo_name, number, kept["session"]) or why)
     return mark
 
 

@@ -15,7 +15,9 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
+from kit import door_types  # noqa: E402
 from reviews import api, keepgoing, launch, models, steps, turn  # noqa: E402
 
 T0 = datetime(2026, 10, 16, 9, 0, tzinfo=timezone.utc)
@@ -155,13 +157,10 @@ class Nudge(Folder):
 
     def send(self, record, row, now=T0):
         typed = []
-
-        def type_into(window, text, log, before):
-            typed.append((window, text))
-            return "sent"
-        sent = keepgoing.nudge(record, "review-api-5", "posting the verdict, end-pass", now, [row] if row else [],
-                               type_into)
-        return sent, typed
+        with door_types(typed):
+            sent = keepgoing.nudge({"state_dir": self.tmp}, record, "review-api-5",
+                                   "posting the verdict, end-pass", now, [row] if row else [])
+        return sent, [(window, text.split("\n")[0]) for window, text in typed]
 
     def test_an_idle_session_with_its_steps_open_is_told_what_is_open(self):
         record = self.record()
@@ -181,6 +180,15 @@ class Nudge(Folder):
         self.assertIsNone(self.send(record, self.row(later + timedelta(minutes=3)), later + timedelta(minutes=10))[0],
                           "after the second it is left as today")
         self.assertEqual(record["nudged"], 2)
+
+    def test_the_second_nudge_with_the_same_items_still_goes(self):
+        record, texts = self.record(), []
+        with door_types(texts):
+            for now, since in ((T0, T0 - timedelta(minutes=5)), (T0 + timedelta(minutes=10), T0 + timedelta(minutes=3))):
+                keepgoing.nudge({"state_dir": self.tmp}, record, "review-api-5", "end-pass", now,
+                                [self.row(since)])
+        self.assertEqual(len(texts), 2, "the same items: only the mark tells the second from the first")
+        self.assertNotEqual(texts[0][1], texts[1][1])
 
     def test_none_while_it_works_waits_on_a_prompt_or_just_went_idle(self):
         for row in (self.row(busy=True), self.row(waiting="permission prompt"), self.row(T0 - timedelta(seconds=30)),
@@ -233,12 +241,12 @@ class Turn(unittest.TestCase):
         os.makedirs(os.path.dirname(status))
         files.write_text(status, "6 posting the verdict\n")
 
-        def nudge(record, window, items, now):
+        def nudge(config, record, window, items, now):
             record["nudged"] = 1
             return "sent"
         with mock.patch.object(keepgoing, "nudge", side_effect=nudge) as told:
             said = turn.go_on(self.config, "review-api-5", {}, T0, "api PR 5", "background review")
-        self.assertEqual(told.call_args.args[1:3], ("review-api-5", "posting the verdict, end-pass"))
+        self.assertEqual(told.call_args.args[2:4], ("review-api-5", "posting the verdict, end-pass"))
         self.assertEqual(said, [("api PR 5: background review went idle with its steps open; told to go on with "
                                  "posting the verdict, end-pass (1 of 2, sent) (tmux review-api-5)", None)])
 

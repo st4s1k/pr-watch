@@ -20,7 +20,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-from core import fakes, host  # noqa: E402
+from core import fakes, host, paneinput  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"
 
@@ -29,6 +29,37 @@ def clocks(now, awake):
     """The tests' wall clock at `now` (a stamp) and the Mac's awake clock at `awake` seconds (core/clock.py), for a
     `with`: a Mac that slept is a wall clock that moved more than the awake one."""
     return mock.patch.dict(os.environ, {"PR_WATCH_NOW": now, "PR_WATCH_AWAKE": str(awake)})
+
+
+def door_hands(typed, answer=paneinput.SENT, row=mock.DEFAULT):
+    """The one door's hands (reviews.TellHands) for a session that waits at its prompt and takes no messages: the keys
+    typed into its window land in `typed` as (window, text), `answer` is what typing gives. row: the session's list row
+    (None: no process of it), else a plain one with no socket. For a caller that takes hands; door_types() for the
+    rest."""
+    from reviews import api as reviews
+
+    class Hands(reviews.TellHands):
+        def row(self, session):
+            return {"session": session, "messaging": False, "waiting": ""} if row is mock.DEFAULT else row
+
+        def window_gone(self, window):
+            return ""
+
+        def screen(self, window):
+            return "❯ \n"
+
+        def type_into(self, window, text, session_log):
+            typed.append((window, text))
+            return answer
+    return Hands()
+
+
+def door_types(typed, answer=paneinput.SENT, row=mock.DEFAULT):
+    """door_hands() for every caller of the door, for a `with` (or patcher.start()): nothing is passed to them."""
+    from reviews import api as reviews
+    hands = door_hands(typed, answer, row)
+    return mock.patch.multiple(reviews.TellHands, **{name: getattr(type(hands), name) for name in (
+        "row", "window_gone", "screen", "type_into")})
 
 
 class Kit(host.Host):

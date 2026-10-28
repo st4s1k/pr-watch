@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### One door for a pause's go on, a nudge, a given-back ticket and your session's message to the review
+- **Fixed** Four messages to a session now go through one path. These are a paused review's "continue", a nudge to
+  keep going, a dev session told it lost its ticket, and your message to the review. Each is sent once,
+  by the session's messages when it takes them, and logged in one line in `actions.log`.
+- **Changed** A test (`tests/test_layers.py`) now fails any send to a session, or typing into its window, outside
+  `bin/reviews/tell.py`.
+
 ## v1.261.36 · 2026-10-28
 
 ### Fixed a fix session's worktree not following an amended PR

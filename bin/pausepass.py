@@ -18,8 +18,8 @@ Usage:
   (the lock's "Waiting for:": "paused: another review went first", or "paused: its worker was freed by hand"), so
   nothing merges half-reviewed; each turn touches that file, so the status loop never takes it for a session gone
   quiet.
-- go_on_next(): it goes on first in its queue, in its own session (pr-watch types "continue": core/paneinput.py), its
-  work kept, once its turn came (due()): what it made way for has started (or needed no review any more), a worker
+- go_on_next(): it goes on first in its queue, in its own session (the door types or sends "continue":
+  reviews.tell), its work kept, once its turn came (due()): what it made way for has started (or needed no review any more), a worker
   of its queue came free after its pause (startsoon.freed(): a pass ends, its time limit, a Stop), or you pressed
   Resume. Never in the worker its own pause freed; a PR you sent to the front after its pause goes first (yields()). Paused by hand with nothing waiting, its worker stays free: it
   goes on at Resume or after the next review of its queue ends. Paused time does not count toward its time limit.
@@ -38,8 +38,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from core import paneinput  # noqa: E402
 from core.files import locked  # noqa: E402
-from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from reviews.api import reviewqueues as _reviewqueues  # noqa: E402
 queue_of = _reviewqueues.queue_of
 import shortpass  # noqa: E402
@@ -51,7 +51,7 @@ STEP_LINE = r"watch-prs\.py['\"]?\s+(?:" + "|".join(STEPS) + r")\s+\S+\s+\d+\s+"
 FOR_ANOTHER = "paused: another review went first"     # its status line 2, the lock's "Waiting for:"
 BY_HAND = "paused: its worker was freed by hand"
 PAUSED = " paused from "                               # in the line a pause that lands says (landed())
-GO_ON = "continue"                                     # what pr-watch types into a paused session to go on
+GO_ON = "continue"                                     # what pr-watch tells a paused session to go on
 
 
 def bg():
@@ -272,8 +272,8 @@ def yields(found, record):
 
 def go_on_next(config, full, now):
     """background.start_next()'s first step: the first paused pass whose turn came (due()) goes on, in a queue with a
-    free worker (not in `full`), unless a PR sent to the front after it goes first (yields()): pr-watch types
-    "continue" into its session. Returns what to log; [] when none."""
+    free worker (not in `full`), unless a PR sent to the front after it goes first (yields()): pr-watch tells
+    "continue" to its session. Returns what to log; [] when none."""
     background = bg()
     path = background.home(config, "sessions.json")
     with locked(path):
@@ -285,6 +285,7 @@ def go_on_next(config, full, now):
                 break
         else:
             return []
+        mark = f"(go on after the pause of {record['paused']})"      # the same pause is never told twice
         spent = (now - prwatch.parse_stamp(record["paused"])).total_seconds() \
             - (netpause.uncounted(record, config["state_dir"]) - float(record.get("uncountedAt") or 0))   # asleep
         record["pausedFor"] = int(record.get("pausedFor") or 0) + max(0, int(spent))   # or no network: not twice
@@ -292,10 +293,13 @@ def go_on_next(config, full, now):
             record.pop(key, None)
         status_line(config, name, record, None)
         background.save_sessions(config, sessions)
-    log = health.transcript(record["session"])
-    sent = paneinput.type_into(name, GO_ON, log, paneinput.size(log))
+    # It typed from the start (b9b20c1aa, 2026-10-07), before the messenger came (f0e5181b8, 2026-10-08): the door
+    # still types for a pass with no socket.
+    status, notice = reviews.tell(config, {
+        "name": name, "session": record.get("session"), "where": record.get("where"), "tmux": name,
+        "key": f"{record['repo']} PR {record['pr']}", "what": f'"{GO_ON}" after its pause'}, GO_ON, mark)
     return [(f"{record['repo']} PR {record['pr']}: {background.noun(record)} goes on after its pause (tmux {name})"
-             + ("" if sent == paneinput.SENT else f"; \"{GO_ON}\" {sent}: type it in its window"), None)]
+             + ("" if status in reviews.TOLD else f"; \"{GO_ON}\" {status}: {notice}"), None)]
 
 
 def victim(config, queue):

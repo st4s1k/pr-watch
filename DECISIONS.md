@@ -5039,3 +5039,11 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-27): seven verbs (add, park, unpark, later, queue-it, done, delete) replace drop, remove, cut,
   parkinbox and the second unpark; `pinned` means first or nothing; "Pinned: after X" becomes `needs`, "last" becomes
   the later folder. The maintainer: "7".
+
+- **Every message to a session goes through one door, `reviews.tell` (`bin/reviews/tell.py`) (2026-10-27).** It picks
+  the way by the session's state: the messenger when the session takes messages, the window when it waits at its prompt
+  and takes none (a pause's "go on", a dev session given back, the nudge to keep going, your session's message to the
+  review), "not reached" when no process of it runs. Each message carries a mark; one that is in the session's log, or
+  was sent with no answer in time, is not sent again; one line in `actions.log` says what, to whom, how and the result.
+  `tests/test_layers.py` fails any `messenger.send`, `messages.send`, `reviews.send` or `paneinput.type_into` outside
+  the door and `bin/core/`. The maintainer: "queue it whole".

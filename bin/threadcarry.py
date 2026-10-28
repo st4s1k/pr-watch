@@ -299,7 +299,7 @@ def deliver(config, repo_name, number, target, text, marked, send=None, found=No
     return (status, messenger.GONE) if status == messenger.UNREACHED else (status, notice)
 
 
-def review_side(config, repo_name, number, now, type_into=None):
+def review_side(config, repo_name, number, now, hands=None):
     """The messages for the review not given yet, unless a pass of the PR runs (it answers once it ends), and before
     them the questions a window of the review owed when it ended (bin/reviewowes.py): given (bin/threadreview.py), and
     why nobody took them kept for the card. Returns what to log."""
@@ -309,7 +309,7 @@ def review_side(config, repo_name, number, now, type_into=None):
     if not (messages or owed) or threadreview.busy(config, repo_name, number) \
             or prwatch.HOST.held(config, reviews.ANSWERING, now):   # a Usage tab limit: given once it lifts
         return []
-    said, why = threadreview.give(config, repo_name, number, owed + messages, now, type_into)
+    said, why = threadreview.give(config, repo_name, number, owed + messages, now, hands)
     if owed:
         thread.asked_again(state_dir, repo_name, number, now)
     thread.given(state_dir, repo_name, number, thread.REVIEW, end)
@@ -317,7 +317,7 @@ def review_side(config, repo_name, number, now, type_into=None):
     return said
 
 
-def run(config, repo_name, number, now=None, send=None, type_into=None, found=None, look=None, review=True):
+def run(config, repo_name, number, now=None, send=None, hands=None, found=None, look=None, review=True):
     """One run for a PR's threads: the messages not given yet carried to each side (review: also to the review's side,
     which may open its session: never in a turn that holds the sessions' lock), each side's cursor past what it took
     (your side's stays while its message did not go: held()), then the claim goes, also when a step fails.
@@ -329,7 +329,7 @@ def run(config, repo_name, number, now=None, send=None, type_into=None, found=No
         said = []
         if review:
             try:
-                said = review_side(config, repo_name, number, now, type_into)
+                said = review_side(config, repo_name, number, now, hands)
             except Exception as failure:                  # your side still goes
                 prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: your session's message did not reach the "
                                f"review: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),

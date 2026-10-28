@@ -10,7 +10,7 @@ here:
   Only from the first message: a reopened or restarted session (`--resume`) gets nothing more, since a later change
   of the prompt throws away its thinking so far. A session on Sonnet, or a short pass, is unchanged.
 - nudge(): such a session idle (Claude Code's list) for IDLE while its own steps say work is open gets MESSAGE, naming
-  what is still open, typed into its window; at most LIMIT per task, then it is left as before. Not one that waits on
+  what is still open, told through the door (tell.py); at most LIMIT per task, then it is left as before. Not one that waits on
   a prompt in its window, on your answer (the caller's: a review that may be waiting, a ticket's question), or on a
   background task it started in its latest turn (background()). A second message only once it went busy and idle
   again since the first. The caller says what is open: a review's steps (review_items()), a ticket's
@@ -22,12 +22,12 @@ from __future__ import annotations
 import json
 import sys
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, paneinput  # noqa: E402
+from core import clock  # noqa: E402
 from health import api as health  # noqa: E402
-from reviews import claudedefaults, models, steps  # noqa: E402
+from reviews import claudedefaults, models, steps, tell  # noqa: E402
 
 STANDING = (
     "A standing instruction from the user, the person you are working for. It is about how your turns end. A message "
@@ -51,7 +51,6 @@ OPUS = "opus"
 OWN_IS_OPUS = ("", models.OWN)                         # Claude Code's own model when its settings name none: Opus 5.5
 END_PASS = "end-pass"                                  # a review's last open item: the command that ends its pass
 BEFORE = "start-pass, the review's steps and end-pass"   # a review's open items before its status file says a step
-TypeInto = Callable[[str, str, Optional[str], Optional[int]], str]
 
 
 def opus_named(model: Any) -> bool:
@@ -156,17 +155,23 @@ def due(record: Mapping[str, Any], row: Optional[Mapping[str, Any]], now: dateti
     return not background(health.transcript(str(record.get("session") or "")))
 
 
-def nudge(record: Dict[str, Any], window: str, items: str, now: datetime, found: Optional[List[Any]] = None,
-          type_into: Optional[TypeInto] = None) -> Optional[str]:
-    """MESSAGE naming `items` typed into tmux `window` when the session of `record` (a running session's, of a kind
-    that runs alone on Opus) is due(); its count and time kept in `record` ("nudged", "nudgedAt"). Returns
-    paneinput's SENT, NOT_SENT or REFUSED, None when nothing was sent. found: health.sessions(), read when None."""
+def nudge(config: Dict[str, Any], record: Dict[str, Any], window: str, items: str, now: datetime,
+          found: Optional[List[Any]] = None, hands: Optional[tell.Hands] = None) -> Optional[str]:
+    """MESSAGE naming `items` told through the door (tell.py) to the session of `record` (a running session's, of a
+    kind that runs alone on Opus, in tmux `window`) when it is due(); its count and time kept in `record` ("nudged",
+    "nudgedAt"). Returns the door's status, None when nothing was sent. found: health.sessions(), read when None."""
     if not window or int(record.get("nudged") or 0) >= LIMIT or not ran_alone(record):
         return None
     listed = health.sessions() if found is None else found
     if not due(record, health.newest(record.get("session"), listed), now):
         return None
-    log = health.transcript(str(record["session"]))
-    sent = (type_into or paneinput.type_into)(window, MESSAGE.format(items=items), log, paneinput.size(log))
-    record["nudged"], record["nudgedAt"] = int(record.get("nudged") or 0) + 1, now.strftime(clock.STAMP)
-    return sent
+    count = int(record.get("nudged") or 0) + 1
+    # It typed from the start (b3ab68eaa, 2026-10-16), for a session with no socket: the door still does. The time in
+    # the mark tells a second nudge of the same items from the first.
+    status, _ = tell.tell(config, {
+        "name": record.get("name") or window, "session": record.get("session"), "where": record.get("where"),
+        "tmux": window, "key": record.get("key") or window, "what": f"go on with its open items ({count} of {LIMIT})"},
+        MESSAGE.format(items=items), f"(keep going {count}, {now.strftime(clock.STAMP)})",
+        hands or tell.Hands(found=listed))
+    record["nudged"], record["nudgedAt"] = count, now.strftime(clock.STAMP)
+    return status

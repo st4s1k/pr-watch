@@ -5,7 +5,7 @@
 import { expect, type Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { test } from './test.ts'
-import { type At, CELL, CHART_ROWS, heightAt, scale } from '../hooks/chart.ts'
+import { type At, CELL, CHART_ROWS, heightAt, scale, sizeOf } from '../hooks/chart.ts'
 import { GATE_MS } from '../hooks/gate.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { journeyShape } from '../hooks/journey.ts'
@@ -165,6 +165,18 @@ test("the chart's pixels: the calendar's ends, the dot at now, clear elsewhere; 
   }
   expect(amber(src)).toBeGreaterThan(100)
   expect(amber(weekPixels(SERIES, { ...BEHIND, gate_on: false }, P, 40, CHART_ROWS))).toBe(0)
+})
+
+test('a wide pane keeps the cell shape: past the widest picture it is smaller in both ways, so Ghostty has nothing to crop', () => {
+  // the maintainer, 2026-10-28: the week chart's top looked cut off (the calendar reached the top at Sun 15:00, the 100 %
+  // step missing): the width stopped at 2048 and the height did not, so a picture of 200 columns was too flat for its box
+  for (const columns of [40, 128, 150, 200, 255]) {
+    const { width, height } = sizeOf(columns, CHART_ROWS)
+    expect([columns, Math.abs(width / height / ((columns * CELL.x) / (CHART_ROWS * CELL.y)) - 1) < 0.01, width <= 2048]).toEqual([columns, true, true])
+  }
+  const src = weekPixels(SERIES, BEHIND, P, 200, CHART_ROWS)                          // the calendar's end is still in the picture's corner
+  expect([src.width, src.height]).toEqual(Object.values(sizeOf(200, CHART_ROWS)))
+  expect(pixel(src, src.width - 7, 6)).toEqual(solid(mix(P.track, P.tick, 0.45)))
 })
 
 test('the pause line: a curve from where the pace line starts, up to the week\'s last 12 h or 100 %; none with the gate off', () => {

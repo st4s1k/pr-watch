@@ -11,8 +11,13 @@ const EDGE = 6                                         // room at the edges for 
 
 export type At = [number, number]                      // x in % of the week's time, y in % of the week used
 
-// A picture `columns` by `rows` cells, in pixels
-export const sizeOf = (columns: number, rows: number) => ({ width: Math.min(MOST, columns * CELL.x), height: rows * CELL.y })
+// A picture `columns` by `rows` cells, in pixels. Past the widest picture it shrinks in both ways, keeping the cells' shape:
+// the terminal scales it to fill its box and clips what overflows, so a picture too flat for its box lost its top (the
+// maintainer, 2026-10-28: "the top looks cut off")
+export function sizeOf(columns: number, rows: number) {
+  const k = Math.min(1, MOST / (columns * CELL.x))
+  return { width: Math.round(columns * CELL.x * k), height: Math.round(rows * CELL.y * k) }
+}
 
 // Where a number lands in a picture `width` by `height`: x from `xs[0]` (the left edge) to `xs[1]`, y from `ys[0]`
 // (the foot) to `ys[1]`, kept within them

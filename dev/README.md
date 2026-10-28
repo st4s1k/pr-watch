@@ -71,9 +71,9 @@ Layout:
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
-- `queue/`: the queue's item files, one file per item, `queue/<lane>/<name>.item` (finished ones in `queue/done/<lane>/`;
-  parked and cut ones, every lane's, in `queue/parked/<lane>/` with "Parked: <time> · <why>", a cut one's why starting
-  "cut: " (the maintainer, 2026-10-24: "I wanna see what we cut"; the board lists them in the lane's Parked, back with
+- `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
+  parked and cut ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` or `cut {at, why}`
+  in the JSON (the maintainer, 2026-10-24: "I wanna see what we cut"; the board lists them in the lane's Parked, back with
   Unpark); a merged or replaced one leaves outright, one `queue.log` line, and git on `queue` keeps its text):
   the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow.
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
@@ -274,9 +274,9 @@ Layout:
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
 - `run-queue.sh queue-add <name> <item file> [--lane app|bugs|tools|tests]` (`runner/ts/tools/queue-add.mjs`): puts a new item in its queue at the place the
-  queue rule gives it (`--dry-run` prints the place only). Every lane (`app`, `bugs`, `tools`, `tests`) writes a `<name>.item` file in `dev/queue/<lane>/`, committed and pushed
-  on the `queue` branch at once (the size tag needed, `Queued:` written, an item with the same title refused as "already
-  queued"); another lane than the four is refused (exit 2). A file left in `inbox/tools/` (sessions still write there) is taken
+  queue rule gives it (`--dry-run` prints the place only). Every lane (`app`, `bugs`, `tools`, `tests`) writes a pair in `dev/queue/<lane>/` (`<id>.json`, its text in `dev/queue/items/<id>.md`; the text it takes is still "**title** *(S · kind)*"), committed and pushed
+  on the `queue` branch at once (the size tag needed, the queued time written, an item with the same title refused as "already
+  queued as <id>"); another lane than the four is refused (exit 2). A file left in `inbox/tools/` (sessions still write there) is taken
   through it by the tools runner at each pass, before the groom, and moved to `inbox/tools/done/` (`<name>.failed` when refused,
   its why in queue.log). All four lanes now live in `dev/queue/<lane>/` (2026-10-26, parts 3 and 4): the
   place is counted on the lane's item files in `dev/queue/<lane>/`. An item file the runner's apply cannot
@@ -675,8 +675,8 @@ The maintainer: "I hoped it would be automated", then a third runner, "tool runn
 `stop-tools` or `stop` ends it after its item) builds dev/queue/tools/ one item at a time. Before its commit a build runs
 `run-queue.sh sonar-check` (SonarQube, below) and fixes the issues it added. The tools are the pr-watch
 repo's `dev/` (2026-10-13: "I want to be able to continue development from any github host or machine, so
-pr-watch-tools has to become part of the repo"), and their queue is the folder `dev/queue/tools/`, one `<name>.item`
-file per item (the maintainer, 2026-10-21: "queue as a folder, ok"), the worktree of the branch `queue` (no shared
+pr-watch-tools has to become part of the repo"), and their queue is the folder `dev/queue/tools/`, one pair per item
+(`<id>.json` and `items/<id>.md`, written by code only) (the maintainer, 2026-10-21: "queue as a folder, ok"), the worktree of the branch `queue` (no shared
 history with main, ignored by main; `run-queue.sh queuedir ensure` makes it, `setup.sh` and `run-queue.sh start` call it):
 adding an item commits and pushes on `queue` only, so main never moves; an item lands on main and is pushed, from any
 Mac. The runner writes nothing to work.md. Each pass: the clone takes main when nothing is in the way (below); the same waits as the others
@@ -698,7 +698,7 @@ file with the new words the build wrote to `state/items/tools-<slug>.item` ("par
 untouched; `run-queue.sh unpark tools <title>` (the board's Unpark) puts it back ("unparked: <title>"). An item with
 no file is only said in queue.log. A queue save that fails is said in
 queue.log, never a stop; the item is picked again. The build session reads its item's text from the file
-(`<tools>/queue/tools/<name>.item`, named in its RUNNER NOTE) and never edits `dev/queue/`. The worktree and branch
+(`<tools>/queue/tools/<id>.json`, named in its RUNNER NOTE) and never edits `dev/queue/`. The worktree and branch
 gone. A change only under `dev/` makes no release: the tools runner never cuts one, and the feature and bug runners
 replay their items over it.
 Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
@@ -727,6 +727,10 @@ have the same radio each (`run-queue.sh settings "" --cloud`, `bugs --cloud`; of
 READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in either loop.
 
 ## Adding to the queue while the runner works (2026-10-01)
+- An item in `dev/queue` is `<lane>/<id>.json` plus `items/<id>.md`, written by code only (`queue-add`, `queuedir`). `queuedir sync`
+  turns any old `<name>.item` file into a pair once, in one commit on `queue` (a fault: nothing is committed, one "not queued:"
+  line in queue.log for Errors), and refuses an orphan (a JSON with no `.md`, an `.md` no JSON names) with a line, never silently.
+  A move of an old `.item` is refused until then ("not a pair yet").
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
   the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the queue
   folder at its next pass; no stop needed.

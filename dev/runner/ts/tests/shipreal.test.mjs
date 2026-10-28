@@ -81,10 +81,10 @@ test('still failing after the fix session: its item parked in dev/queue/parked/a
   const sha = h.commit({ 'bad.py': 'def (\n' }, 'First item. Built.')
   h.plan('noop')
   assert.equal((await h.runQueue(['ship', sha, '', 'First item.'])).code, 2)
-  const parked = read(join(h.t, 'queue', 'parked', 'app', 'first-item.item'))
+  const parked = read(join(h.t, 'queue', 'parked', 'app', 'first-item.json'))
   assert.ok(parked.includes('it still does not parse after a fix session (bad.py; log '), parked)
-  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
-  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.item')))   // the queue goes on
+  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.json')))   // the queue goes on
   assert.equal(h.git(h.repo, 'rev-parse', 'refs/parked/first-item'), sha)
   assert.equal(h.git(h.repo, 'show', 'origin/main:WORK.md'), WORK.trim())
   assert.equal(h.shipped(), h.main())
@@ -97,10 +97,10 @@ test('a ship moves the item to done/<lane>/ and touches neither file', async (it
   await h.queueItems('First item.', 'Second item.')
   const sha = h.commit({ 'tool.py': 'print(1)\n' }, 'First item. Built.')
   await h.ok(h.runQueue(['ship', sha, '', 'First item.']))
-  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.item'))
-  assert.ok(done.includes(`Shipped: ${sha.slice(0, 7)}`), done)
-  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
-  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.item')))
+  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.json'))
+  assert.equal(JSON.parse(done).done.sha, sha.slice(0, 7), done)
+  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.json')))
   assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, h.main()), 'tool.py')   // WORK.md, tests-work.md: not in it
 })
 
@@ -136,7 +136,7 @@ test('park by hand with no build; push by hand', async (it) => {
   const h = shipHome(it)
   await h.queueItems('First item.', 'Second item.')
   await h.ok(h.runQueue(['park', '-', 'the look is not settled', 'Second item']))
-  const parked = read(join(h.t, 'queue', 'parked', 'app', 'second-item.item'))
+  const parked = read(join(h.t, 'queue', 'parked', 'app', 'second-item.json'))
   assert.ok(parked.includes('the look is not settled'), parked)
   assert.equal(h.git(h.repo, 'show', 'origin/main:WORK.md'), WORK.trim())
   const sha = h.commit({ 'tool.py': 'print(1)\n' }, 'First item. Built.', h.main())

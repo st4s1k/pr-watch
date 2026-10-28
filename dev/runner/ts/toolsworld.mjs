@@ -66,9 +66,10 @@ export function toolsWorld(f) {
   const fetch = () => {
     quietGit(repo, 'fetch', '-q', 'origin')
   }
+  const stem = (name) => name.replace(/\.(item|json)$/, '')   // a file's name without its extension
   const files = (sync = false) => {                 // the queue's files as read now (sync: hand-written ones committed, the
     if (sync) runner('queuedir', 'sync')          // branch pulled and pushed first)
-    return filesIn(join(t, 'queue'), queue, onceTo(f.log)).map((i) => ({ name: i.name + '.item', text: i.text }))   // a pair as its .item twin
+    return filesIn(join(t, 'queue'), queue, onceTo(f.log)).map((i) => ({ name: i.file, text: i.text }))   // a pair as its old text
   }
   const fileOf = (item) => files().find((x) => titleOf(x.text) === item)   // the item's file, by the title the runner has
   const inQueue = (item, how) => {                  // <how>(the item's file name) on the queue folder; false when it fails
@@ -89,7 +90,7 @@ export function toolsWorld(f) {
     return partFile(f.s, 'tools', item)
   }
   // VIP (vip.ts): the marks while their items are queued; a tools item lands inside the loop, so none is shipping
-  const vip = vipWorld(f, () => files().map((x) => x.name.replace(/\.item$/, '')), () => false)
+  const vip = vipWorld(f, () => files().map((x) => stem(x.name)), () => false)
   return {
     ...pass,
     ...planWorld(f),
@@ -112,10 +113,10 @@ export function toolsWorld(f) {
     },
     vipItem: () => {                                // the first mark's file as firstItem gives it, null when none
       const mark = vip.vipItem()
-      const file = mark && files().find((x) => x.name === mark.item + '.item')
+      const file = mark && files().find((x) => stem(x.name) === mark.item)
       return file ? firstOf([file], 0, new Date()) : null
     },
-    vipDone: (name) => vip.vipDone(name.replace(/\.item$/, '')),
+    vipDone: (name) => vip.vipDone(stem(name)),
     unreadLine: () => unreadable(files()),
     groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
     oldInbox: () => {                               // the old tools inbox: files sessions still write there
@@ -134,10 +135,10 @@ export function toolsWorld(f) {
     },
     unarchive: () => runner('queue-unarchive').out,   // the old archive sorted: cut items parked, the rest removed
     newItems: () => {                               // the titles of the files added since the last look
-      const all = files(true)
+      const all = files(true).map((x) => ({ ...x, name: stem(x.name) }))   // by stem: a file turned into a pair is not new
       const seen = json(seenFile, null)
       writeFileSync(seenFile, JSON.stringify(all.map((x) => x.name)))
-      return seen ? added(all, seen).map((x) => titleOf(x.text)) : []   // the first look only notes the files there are
+      return seen ? added(all, seen.map(stem)).map((x) => titleOf(x.text)) : []   // the first look only notes the files there are
     },
     turn: (item) => {
       runner('groom', 'turn', queue, 'queue', item)

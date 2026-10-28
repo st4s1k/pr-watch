@@ -56,11 +56,11 @@ export const buildPrompt = (prompt: string, wt: string, branch: string, head: st
   `${prompt.trimEnd()}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from main ` +
   `at ${short(head)}. Your item: ${item}${text}`
 
-// Where the item's words are: its file in the queue folder (read only); the build changes them (a part built, a new
-// title) only by writing the whole new text to <part>, which the runner puts in the file after the merge. '' for an
-// item with no file (a test's, an old one)
+// Where the item's words are: its file in the queue folder (read only); a pair's JSON holds its fields and names its
+// words (content: a file under queue/items/). The build changes them (a part built, a new title) only by writing the whole
+// new text to <part>, which the runner puts in the item after the merge. '' for an item with no file (a test's, an old one)
 export const itemNote = (t: string, name: string, part = '') => !name ? '' :
-  ` Your item's text: ${t}/queue/tools/${name} (read only)` +
+  ` Your item's text: ${t}/queue/tools/${name} (read only${name.endsWith('.json') ? `; a pair: its words are in the file its content names, under ${t}/queue/items/` : ''})` +
   (part ? `; to change it (a part built, a new title) write its whole new text to ${part}.` : '.')
 
 // The plan session's task: runner/prompt-plan.md, then the runner's note (its folder, the plan's file, the build's words

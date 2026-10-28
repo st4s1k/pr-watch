@@ -3,6 +3,7 @@
 // ../pr-watch-work/release at origin/main. It was devboard/tests/test_shipping.py's ShipHome.
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { writePair } from '../item.mjs'
 import { slugOf } from '../names.ts'
 import { home, read, write } from './homekit.mjs'
 
@@ -70,7 +71,9 @@ export function shipHome(it) {
     const root = join(h.t, 'queue')
     write(join(root, 'migrated-app.txt'), 'migrated\n')
     for (const title of titles) {
-      write(join(root, 'app', `${slugOf(title)}.item`), `**${title}** *(S · feature)* Build it.\n${QUEUED}\n`)
+      const id = slugOf(title)
+      writePair(root, 'queued', { id, title, size: 'S', kind: 'feature', lane: 'app', content: [`items/${id}.md`], queued: ymdhm(new Date()),
+        confirmed: [], waits: [], needs: [], steps: [] }, 'Build it.\n')
     }
     h.git(root, 'add', '-A')
     h.git(root, 'commit', '-q', '-m', 'queue: items')

@@ -32,7 +32,7 @@ test("ensure takes origin's branch when it has one", (t) => {
   k.add('first', item('First one.'))
   const other = k.secondClone()
   ok(k.run('queuedir', ['ensure'], other))
-  assert.deepEqual(k.folder('tools', other), ['first.item'])
+  assert.deepEqual(k.folder('tools', other), ['first.json'])
 })
 
 test('two adds from two clones both land by a rebase, and main never moves', (t) => {
@@ -43,21 +43,23 @@ test('two adds from two clones both land by a rebase, and main never moves', (t)
   const before = git(k.origin, 'rev-parse', 'main')
   k.add('from-a', item('From A.'))
   k.add('from-b', item('From B.'), other)           // its branch is behind: the push loses, the rebase goes
-  assert.deepEqual(k.onOrigin(), ['from-a.item', 'from-b.item'])
+  assert.deepEqual(k.onOrigin(), ['from-a.json', 'from-b.json'])
   k.run('queuedir', ['sync'])
-  assert.deepEqual(k.folder(), ['from-a.item', 'from-b.item'])   // the first clone has the second's file now
+  assert.deepEqual(k.folder(), ['from-a.json', 'from-b.json'])   // the first clone has the second's file now
   assert.equal(git(k.origin, 'rev-parse', 'main'), before)
 })
 
-test('a finished item moves to done with its line, in one commit', (t) => {
+const json = (k, ...rel) => JSON.parse(k.read(k.tools, 'queue', ...rel))
+
+test('a finished item moves to done with its sha, in one commit', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   k.add('one', item('One thing.'))
   ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
   assert.deepEqual(k.folder(), [])
-  assert.ok(k.read(k.tools, 'queue', 'done', 'tools', 'one.item').endsWith('Done: abc1234\n'))
+  assert.deepEqual(json(k, 'done', 'tools', 'one.json').done, { sha: 'abc1234' })
   assert.equal(last(k), 'done: One thing. (abc1234)')
-  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), 'done/tools/one.item')
+  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), 'done/tools/one.json\nitems/one.md')
 })
 
 test('remove and replace commit on the branch with the words given', (t) => {
@@ -70,8 +72,8 @@ test('remove and replace commit on the branch with the words given', (t) => {
   const fresh = k.write('new.item', item('One thing, new title.'))
   ok(k.run('queuedir', ['replace', 'tools', 'one.item', fresh]))
   assert.equal(last(k), 'part: One thing.')
-  assert.deepEqual(k.folder(), ['one.item'])
-  assert.ok(k.read(k.tools, 'queue', 'tools', 'one.item').includes('One thing, new title.'))
+  assert.deepEqual(k.folder(), ['one.json'])
+  assert.equal(json(k, 'tools', 'one.json').title, 'One thing, new title.')
 })
 
 test('replace with a sha saves "part: <title> (<sha>)", which Tools Done lists', (t) => {
@@ -81,21 +83,23 @@ test('replace with a sha saves "part: <title> (<sha>)", which Tools Done lists',
   const fresh = k.write('new.item', item('One thing, new title.'))
   ok(k.run('queuedir', ['replace', 'tools', 'one.item', fresh, 'abc1234']))
   assert.equal(last(k), 'part: One thing. (abc1234)')
-  assert.deepEqual(k.folder(), ['one.item'])
+  assert.deepEqual(k.folder(), ['one.json'])
 })
 
-test('park moves a tools item to parked/tools with its Parked line; unpark puts it back without it', (t) => {
+test('park moves a tools item to parked/tools with parked {at, why}; unpark puts it back without it', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   k.add('one', item('One thing.'))
   ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'parked by you']))
   assert.deepEqual(k.folder(), [])
-  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
-  assert.match(k.read(k.tools, 'queue', 'parked', 'tools', 'one.item'), /\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · parked by you\n$/)
+  assert.deepEqual(k.folder('parked/tools'), ['one.json'])
+  assert.match(json(k, 'parked', 'tools', 'one.json').parked.at, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)
+  assert.equal(json(k, 'parked', 'tools', 'one.json').parked.why, 'parked by you')
   assert.equal(last(k), 'parked: One thing.')
   ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
   assert.deepEqual(k.folder('parked/tools'), [])
-  assert.equal(k.read(k.tools, 'queue', 'tools', 'one.item'), item('One thing.').trim() + '\n')
+  assert.equal(json(k, 'tools', 'one.json').parked, undefined)
+  assert.equal(json(k, 'tools', 'one.json').title, 'One thing.')
   assert.equal(last(k), 'unparked: One thing.')
   const gone = k.run('queuedir', ['unpark', 'tools', 'Not there'])
   assert.notEqual(gone.status, 0)
@@ -107,48 +111,98 @@ test('a dropped item is parked with cut: <why>; a merged one leaves with one que
   k.add('one', item('One thing.'))
   ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'board polish']))
   assert.deepEqual(k.folder(), [])
-  assert.match(k.read(k.tools, 'queue', 'parked', 'tools', 'one.item'),
-    /^\*\*One thing\.\*\* \*\(S · bug\)\* Words of One thing\.\.\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · cut: board polish\n$/)
+  assert.equal(json(k, 'parked', 'tools', 'one.json').cut.why, 'board polish')
+  assert.equal(json(k, 'parked', 'tools', 'one.json').parked, undefined)
+  assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'Words of One thing..\n')
   assert.equal(last(k), 'cut: One thing.')
-  assert.deepEqual(k.onOrigin('parked/tools'), ['one.item'])
+  assert.deepEqual(k.onOrigin('parked/tools'), ['one.json'])
   k.add('two', item('Two things.'))
   ok(k.run('queuedir', ['drop', 'tools', 'Two things.', 'folded into "X"']))   // a fold leaves outright
-  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.deepEqual(k.folder('parked/tools'), ['one.json'])
   assert.match(k.read(k.tools, 'state', 'queue.log'), /tools: Two things\. left the queue: folded into "X"/)
   k.add('shipped', item('Shipped thing.'))
   ok(k.run('queuedir', ['drop', 'tools', 'Shipped thing.', 'shipped in abc1234']))   // a shipped item leaves outright
-  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.deepEqual(k.folder('parked/tools'), ['one.json'])
   assert.match(k.read(k.tools, 'state', 'queue.log'), /tools: Shipped thing\. left the queue: shipped in abc1234/)
   k.add('three', item('Three things.'))
   ok(k.run('queuedir', ['remove', 'tools', 'Three things.', 'parked']))   // a parked one: its text is under Waiting
-  assert.deepEqual(k.folder('parked/tools'), ['one.item'])
+  assert.deepEqual(k.folder('parked/tools'), ['one.json'])
   assert.ok(!existsSync(join(k.tools, 'queue', 'archive')))
 })
 
-test('the same text is parked once; another text of the same name gets a number', (t) => {
+test('the same title and text are parked once; another text of the same name gets a number', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   assert.equal(k.node("console.log([q.keepParked('app', 'x', '**X.** a\\n', 'cut: one'), q.keepParked('app', 'x', '**X.** a', 'cut: two'), " +
     "q.keepParked('app', 'x', '**X.** b', 'cut: three')].join(' '))"), 'x x x-2')
+  assert.equal(json(k, 'parked', 'app', 'x.json').cut.why, 'one')
+  assert.equal(json(k, 'parked', 'app', 'x-2.json').cut.why, 'three')
   assert.equal(k.node(`console.log(q.cutListed('3. **A bug.** *(S · bug)* Text.\\n    Its next line.\\n      Nested.', 'dropped'))`), 'a-bug')
-  assert.match(k.read(k.tools, 'queue', 'parked', 'bugs', 'a-bug.item'),   // the list's indent out, any width
-    /^\*\*A bug\.\*\* \*\(S · bug\)\* Text\.\nIts next line\.\n  Nested\.\nParked: [\d -:]+ · cut: dropped\n$/)
+  assert.equal(json(k, 'parked', 'bugs', 'a-bug.json').cut.why, 'dropped')
+  assert.equal(k.read(k.tools, 'queue', 'items', 'a-bug.md'), 'Text.\nIts next line.\n  Nested.\n')   // the list's indent out, any width
   assert.equal(k.node(`console.log(q.cutListed('- **Old.** *(S · bug)* Text.', 'merged into "New"'))`), 'null')   // leaves outright
   assert.equal(k.node(`console.log(q.cutListed('1. **Fixed.** *(S · bug)* Text.', 'fixed'))`), 'null')
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'old.item')))
-  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'fixed.item')))
-  k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old'); q.park('app', 'y', 'build failed')")   // a park is never swallowed by an older cut copy
-  assert.match(k.read(k.tools, 'queue', 'parked', 'app', 'y-2.item'), /· build failed\n$/)
+  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'old.json')))
+  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'bugs', 'fixed.json')))
+  // a park is never swallowed by an older cut copy: the copy took the id y-2
+  k.node("q.add('app', 'y', '**Y.** a'); q.keepParked('app', 'y', '**Y.** a', 'cut: old'); q.park('app', 'y', 'build failed')")
+  assert.equal(json(k, 'parked', 'app', 'y.json').parked.why, 'build failed')
+  assert.equal(json(k, 'parked', 'app', 'y-2.json').cut.why, 'old')
 })
 
-test('a file written by hand is committed and pushed by the next sync', (t) => {
+test('sync converts the .item files into pairs in one queue commit, and says each unmapped line once', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
-  writeFileSync(join(k.tools, 'queue', 'tools', 'by-hand.item'), item('By hand.'))
+  mkdirSync(join(k.tools, 'queue', 'parked', 'app'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'tools', 'by-hand.item'), item('By hand.', 'S', 'bug', 'Done: soon\n'))
+  writeFileSync(join(k.tools, 'queue', 'tools', 'no-tag.item'), '**No tag.** Words.\n')
+  writeFileSync(join(k.tools, 'queue', 'parked', 'app', 'old.item'), item('Old.') + 'Parked: 2026-10-26 10:00 · a question\n')
   ok(k.run('queuedir', ['sync']))
-  assert.equal(last(k), 'queue: added by hand: by-hand.item')
-  assert.deepEqual(k.onOrigin(), ['by-hand.item'])
+  assert.equal(last(k), 'queue: every item as <id>.json + items/<id>.md (3)')
+  assert.deepEqual(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').split('\n'),
+    ['items/by-hand.md', 'items/no-tag.md', 'items/old.md', 'parked/app/old.json', 'tools/by-hand.json', 'tools/no-tag.json'])
+  assert.equal(json(k, 'tools', 'no-tag.json').kind, 'behaviour')
+  assert.equal(json(k, 'parked', 'app', 'old.json').parked.why, 'a question')
+  assert.ok(k.read(k.tools, 'queue', 'items', 'by-hand.md').includes('Done: soon'))   // a line it cannot map stays in the .md
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'tools')), ['by-hand.json', 'no-tag.json'])
+  assert.equal(git(k.clone, 'rev-list', '--count', 'queue'), git(k.origin, 'rev-list', '--count', 'queue'))
+  ok(k.run('queuedir', ['sync']))                   // again: nothing to convert, nothing new committed
+  assert.equal(last(k), 'queue: every item as <id>.json + items/<id>.md (3)')
+  const said = k.log().split('\n').filter((l) => l.includes('cannot map'))
+  assert.equal(said.length, 1, k.log())
+  assert.ok(said[0].includes('by-hand: cannot map the line "Done: soon"'), said[0])
+})
+
+test('sync with a file that cannot be converted keeps every .item, commits nothing and says it once for Errors', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const before = git(k.origin, 'rev-parse', 'queue')
+  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'tools', 'fine.item'), item('Fine.'))
+  writeFileSync(join(k.tools, 'queue', 'tools', 'big.item'), item('Big.', 'XL'))
+  ok(k.run('queuedir', ['sync']))
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'tools')), ['big.item', 'fine.item'])
+  assert.ok(!existsSync(join(k.tools, 'queue', 'items')) || readdirSync(join(k.tools, 'queue', 'items')).length === 0)
+  assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
+  const said = k.log().split('\n').filter((l) => / {3}not queued: queue conversion: /.test(l))
+  assert.equal(said.length, 1, k.log())
+  assert.ok(said[0].endsWith('size "XL" is not one of S, M, L; the .item files stay') || said[0].includes('the .item files stay'), said[0])
+})
+
+test('sync with an orphan .md writes one not-queued line and commits nothing by hand', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  const before = git(k.origin, 'rev-parse', 'queue')
+  writeFileSync(join(k.tools, 'queue', 'items', 'stray.md'), 'No item names me.\n')
+  ok(k.run('queuedir', ['sync']))
+  assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
+  assert.ok(!git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').includes('stray'))
+  const lines = k.log().split('\n')
+  assert.equal(lines.filter((l) => l.includes('queue folder: items/stray.md: no item names it')).length, 1, k.log())
+  assert.equal(lines.filter((l) => / {3}not queued: queue check: items\/stray\.md/.test(l)).length, 1, k.log())
+  ok(k.run('queuedir', ['sync']))                   // another process: the Errors row is not said again
+  assert.equal(k.log().split('\n').filter((l) => / {3}not queued: queue check: items\/stray\.md/.test(l)).length, 1, k.log())
 })
 
 test('a name taken gets a number; an unknown item is said, and the lock is let go', (t) => {
@@ -156,7 +210,7 @@ test('a name taken gets a number; an unknown item is said, and the lock is let g
   k.run('queuedir', ['ensure'])
   k.add('same', item('Same.'))
   k.add('same', item('Same, but another.'))
-  assert.deepEqual(k.folder(), ['same-2.item', 'same.item'])
+  assert.deepEqual(k.folder(), ['same-2.json', 'same.json'])
   const ran = k.run('queuedir', ['done', 'tools', 'Not there', 'abc1234'])
   assert.notEqual(ran.status, 0)
   assert.ok(ran.stderr.includes("no tools item 'Not there'"), ran.stderr)
@@ -170,7 +224,7 @@ test('find prefers the whole title, so a fold drops the part and not the merged 
   k.add('docs-sweep', item('Docs sweep: specs/x.md.'))
   k.add('docs-sweep', item('Docs sweep: README.md, specs/x.md.'))   // docs-sweep-3: sorts before docs-sweep.item
   ok(k.run('queuedir', ['drop', 'tools', 'Docs sweep: README.md.', 'folded']))
-  assert.deepEqual(k.folder(), ['docs-sweep-2.item', 'docs-sweep-3.item'])
+  assert.deepEqual(k.folder(), ['docs-sweep-2.json', 'docs-sweep-3.json'])
 })
 
 test('a finished item never writes over an earlier record of the same name', (t) => {
@@ -178,10 +232,10 @@ test('a finished item never writes over an earlier record of the same name', (t)
   k.run('queuedir', ['ensure'])
   for (const sha of ['aaa1111', 'bbb2222']) {
     k.add('docs-sweep', item('Docs sweep.'))
-    ok(k.run('queuedir', ['done', 'tools', 'docs-sweep', sha]))
+    ok(k.run('queuedir', ['done', 'tools', sha === 'aaa1111' ? 'docs-sweep' : 'docs-sweep-2', sha]))
   }
-  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'done', 'tools')).sort(), ['docs-sweep-2.item', 'docs-sweep.item'])
-  assert.ok(k.read(k.tools, 'queue', 'done', 'tools', 'docs-sweep.item').includes('Done: aaa1111'))
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'done', 'tools')).sort(), ['docs-sweep-2.json', 'docs-sweep.json'])
+  assert.equal(json(k, 'done', 'tools', 'docs-sweep.json').done.sha, 'aaa1111')
 })
 
 test('with no queue worktree, git is never run in the clone around it', (t) => {
@@ -200,7 +254,7 @@ test('an item is written whole in one step, and a half-made file is no item', (t
   k.add('whole', item('Whole.'))
   const folder = join(k.tools, 'queue', 'tools')
   writeFileSync(join(folder, '.half.item.tmp'), '**Half')
-  assert.deepEqual(readdirSync(folder).sort(), ['.half.item.tmp', 'whole.item'])
+  assert.deepEqual(readdirSync(folder).sort(), ['.half.item.tmp', 'whole.json'])
   assert.equal(k.node("console.log(JSON.stringify(q.items('tools').map((i) => i.name)))"), '["whole"]')
 })
 
@@ -222,9 +276,11 @@ test('parkinbox moves an inbox file to parked/<lane>/ with the Parked line, comm
   ok(k.run('queuedir', ['parkinbox', 'A feature.', 'parked by you']))
   ok(k.run('queuedir', ['parkinbox', 'A bug.', 'parked by you']))
   assert.deepEqual(readdirSync(join(k.tools, 'inbox')).filter((n) => n.endsWith('.item')), [])
-  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'parked', 'app')), ['a-feature.item'])
-  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'parked', 'bugs')), ['a-bug.item'])
-  assert.match(readFileSync(join(k.tools, 'queue', 'parked', 'app', 'a-feature.item'), 'utf8'), /Parked: \d{4}-\d\d-\d\d \d\d:\d\d · parked by you\n$/)
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'parked', 'app')), ['a-feature.json'])
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'parked', 'bugs')), ['a-bug.json'])
+  assert.equal(json(k, 'parked', 'app', 'a-feature.json').parked.why, 'parked by you')
+  assert.equal(json(k, 'parked', 'app', 'a-feature.json').kind, 'feature')
+  assert.equal(k.read(k.tools, 'queue', 'items', 'a-feature.md'), 'Words.\n')
   assert.equal(last(k), 'parked: A bug.')
   assert.equal(k.run('queuedir', ['parkinbox', 'Nothing.', 'x']).status, 1)
 })
@@ -267,13 +323,12 @@ test('itemsIn reads a pair as its .item twin; a bad .json is skipped and named o
 })
 
 // A pair (<id>.json + items/<id>.md) written by hand into the queue folder and committed by a sync
-function pair(k, id, title, extra = {}) {
+function pair(k, id, title, extra = {}, sync = true) {
   const root = join(k.tools, 'queue')
   writePair(root, 'queued', { id, title, size: 'S', kind: 'bug', lane: 'tools', content: [`items/${id}.md`],
     confirmed: [], waits: [], needs: [], steps: [], ...extra }, `Words of ${title}\n`)
-  ok(k.run('queuedir', ['sync']))
+  if (sync) ok(k.run('queuedir', ['sync']))
 }
-const json = (k, ...rel) => JSON.parse(k.read(k.tools, 'queue', ...rel))
 const onBranch = (k) => git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').split('\n')
 const pairClone = (t) => {
   const k = queueClone(t)
@@ -380,10 +435,48 @@ test('replace on a pair keeps its group, steps and later .md; a move onto a reco
   assert.equal(line.status, 1)
   assert.deepEqual(k.folder(), ['one.json'])
   ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
-  pair(k, 'one', 'One again.')                       // the same id queued again while its record is in done/
+  pair(k, 'one', 'One again.', {}, false)            // the same id queued again while its record is in done/
   const again = k.run('queuedir', ['done', 'tools', 'One again.', 'def5678'])
   assert.equal(again.status, 1)
   assert.ok(again.stderr.includes('already there'), again.stderr)
   assert.equal(json(k, 'done', 'tools', 'one.json').done.sha, 'abc1234')
   assert.notEqual(git(k.origin, 'rev-parse', 'queue'), before)
+})
+
+test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
+  const k = pairClone(t)
+  assert.equal(k.node("console.log(q.add('app', 'x', '**X.** *(M · feature)* Words.\\nQueued: 2026-10-27 12:00'))"), 'x')
+  const got = json(k, 'app', 'x.json')
+  assert.deepEqual([got.title, got.size, got.kind, got.queued, got.content], ['X.', 'M', 'feature', '2026-10-27 12:00', ['items/x.md']])
+  assert.equal(k.read(k.tools, 'queue', 'items', 'x.md'), 'Words.\n')
+  assert.equal(k.node("console.log(q.add('bugs', 'x', '**X again.** *(S · bug)* More.'))"), 'x-2')   // taken in another lane
+  k.node("q.park('app', 'x', 'why')")
+  assert.equal(k.node("console.log(q.add('app', 'x', '**X third.** *(S · bug)* More.'))"), 'x-3')   // taken by a parked one
+  assert.equal(k.node("console.log(q.add('tools', 'z', '**Z.** *(S · bug)* Words.\\nPlaced: last'))"), 'z')
+  assert.deepEqual(k.folder('later/tools'), ['z.json'])                                              // Placed last waits in later/
+  assert.deepEqual(JSON.parse(k.node("console.log(JSON.stringify(q.add('tools', 'w', '**W.** *(XL · bug)* Words.')))")).refused.includes('size'), true)
+  assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'w.md')))                                   // refused: nothing written
+})
+
+test('a move of an old .item is refused with one line, nothing moved', (t) => {
+  const k = pairClone(t)
+  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'tools', 'old.item'), item('Old one.'))
+  for (const how of [['done', 'tools', 'Old one.', 'abc1234'], ['park', 'tools', 'Old one.', 'why'], ['drop', 'tools', 'Old one.', 'why']]) {
+    const ran = k.run('queuedir', how)
+    assert.equal(ran.status, 1, how[0])
+    assert.equal(ran.stderr.trim(), 'tools/old: not a pair yet (waits for the conversion)')
+  }
+  assert.deepEqual(k.folder(), ['old.item'])
+})
+
+test('a new id keeps clear of an old .item waiting for the conversion; a cut with a pin is parked once', (t) => {
+  const k = pairClone(t)
+  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'tools', 'foo.item'), item('Foo.'))
+  assert.equal(k.node("console.log(q.add('app', 'foo', '**Another.** *(S · bug)* Words.'))"), 'foo-2')
+  pair(k, 'base', 'Base item.')
+  const text = '**Pinned one.** *(S · bug)* Words.\nPinned: after "Base item."'
+  const again = `console.log([q.keepParked('tools', 'p', ${JSON.stringify(text)}, 'cut: x'), q.keepParked('tools', 'p', ${JSON.stringify(text)}, 'cut: x')].join(' '))`
+  assert.equal(k.node(again), 'p p')
 })

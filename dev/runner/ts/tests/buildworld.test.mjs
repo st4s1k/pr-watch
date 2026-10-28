@@ -62,7 +62,7 @@ test("a pass in folder mode applies the lane's inbox: a hand-dropped item comes 
   writeFileSync(join(k.tools, 'inbox', '01-new.item'), item('A new one.'))
   writeFileSync(join(k.tools, 'inbox', 'remove-old.txt'), 'Old one\n')
   inWorld(k, 'console.log(JSON.stringify(w.applyInbox()))')
-  assert.deepEqual(k.folder('app'), ['a-new-one.item'])
+  assert.deepEqual(k.folder('app'), ['a-new-one.json'])
 })
 
 test("a part built: the ship puts the new text in the item's file and it stays queued", (it) => {
@@ -74,12 +74,12 @@ const part = w.partPath('A part item.')
 writeFileSync(part, 'left by an earlier build\\n')
 w.partPath('A part item.')
 if (existsSync(part)) throw new Error('an old part file was kept')
-writeFileSync(part, 'New text of the item. Part 1 built 2026-10-26: the first half.\\n')
+writeFileSync(part, '**A part item.** *(S · bug)* New text of the item. Part 1 built 2026-10-26: the first half.\\n')
 const error = shipWorld(f).queueDone('A part item.', 'abc1234def')
 console.log(JSON.stringify([error, existsSync(part)]))`)
   assert.deepEqual(JSON.parse(out), ['', false])
-  assert.match(k.read(k.tools, 'queue', 'app', 'a.item'), /Part 1 built/)
-  assert.ok(!existsSync(join(k.tools, 'queue', 'done', 'app', 'a.item')))
+  assert.match(k.read(k.tools, 'queue', 'items', 'a.md'), /Part 1 built/)
+  assert.ok(!existsSync(join(k.tools, 'queue', 'done', 'app', 'a.json')))
 })
 
 test('the next item comes from the folder: workAt reads no WORK.md, whatever its commit holds', (it) => {
@@ -90,5 +90,5 @@ test('the next item comes from the folder: workAt reads no WORK.md, whatever its
   git(k.clone, 'commit', '-q', '-m', 'a WORK.md with the old lists')
   const sha = git(k.clone, 'rev-parse', 'HEAD')
   const out = inWorld(k, `console.log(JSON.stringify(w.workAt('${sha}')))`)
-  assert.equal(JSON.parse(out), `## Queue (in order)\n\n1. ${item('Only one.').trim()}\n`)
+  assert.equal(JSON.parse(out), `## Queue (in order)\n\n1. **Only one.** *(S · bug)*\n   Words of Only one..\n`)
 })

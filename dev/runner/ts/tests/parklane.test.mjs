@@ -24,10 +24,10 @@ for (const lane of ['bugs', 'tests']) {
     const k = queueClone(it)
     k.run('queuedir', ['ensure'])
     k.node(`q.add('${lane}', 'one', ${JSON.stringify(item('One thing.'))}); q.save('added')`)
-    assert.deepEqual(k.folder(lane), ['one.item'])
+    assert.deepEqual(k.folder(lane), ['one.json'])
     assert.equal(JSON.parse(parkIn(k, lane, 'One thing.')).name, 'One thing.')
     assert.deepEqual(k.folder(lane), [])
-    assert.deepEqual(k.folder(`parked/${lane}`), ['one.item'])
+    assert.deepEqual(k.folder(`parked/${lane}`), ['one.json'])
   })
 }
 
@@ -39,6 +39,6 @@ test('unpark of a bugs item queues it in queue/bugs/, not the app lane', (it) =>
   const ran = spawnSync(process.execPath, ['--no-warnings', CLI, 'unpark', 'bugs', 'A parked bug.', file],
     { encoding: 'utf8', env: envOf(k.tools, { PR_WATCH_WORK: k.work }) })
   assert.equal(ran.status, 0, ran.stderr)
-  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'bugs')), ['a-parked-bug.item'])
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'bugs')), ['a-parked-bug.json'])
   assert.equal(existsSync(join(k.tools, 'queue', 'app')), false)
 })

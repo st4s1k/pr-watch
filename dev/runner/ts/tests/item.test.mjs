@@ -1,11 +1,12 @@
 // The queue item as a small JSON file (devboard/hooks/reader/item.ts, runner/ts/item.mjs): the check, the read and write, the orphan check and
 // the conversion of one old .item text. Run: node --no-warnings --test runner/ts/tests/item.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { checkItem, fromText, isRefused, orphans, textOf, toJson, whereOf } from '../../../devboard/hooks/reader/item.ts'
-import { deletePair, moveItem, onceTo, readAll, readItem, writeItem, writePair } from '../item.mjs'
+import { order } from '../../../devboard/hooks/reader/order.ts'
+import { convertAll, deletePair, moveItem, onceTo, readAll, readItem, writeItem, writePair } from '../item.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const simple = { id: 'a-b', title: 'A title', size: 'S', kind: 'bug', lane: 'tools', content: ['items/a-b.md'],
@@ -202,7 +203,8 @@ test('conversion: a Confirmed line with a quote left open stays in the .md with 
   const wrapped = conv('Confirmed: the maintainer, "I want it but don\'t\ndecide the release" (2026-10-23)\n')
   assert.deepEqual(wrapped.item.confirmed, [])
   assert.equal(wrapped.notes.length, 1)
-  assert.ok(isRefused(fromText('a', 'tools', '**T** x\nBody quotes *(L · docs)*\n', TITLES)))
+  const body = fromText('a', 'tools', '**T** x\nBody quotes *(L · docs)* here.\n', TITLES)   // a tag later in the text is read
+  assert.deepEqual([body.item.size, body.item.kind, body.md, body.notes], ['L', 'docs', 'x\nBody quotes here.\n', []])
   assert.equal(conv('Pinned: last\nDone: v1.2.3\n').later, false)
 })
 
@@ -211,14 +213,36 @@ test('a list that is null is refused; a state that is no state is not written', 
   assert.throws(() => writeItem(tempDir(t, 'item-state'), 'cut', { ...simple, ...lists }))
 })
 
-test('conversion: a bad tag is refused naming the value; no title or no tag is refused', () => {
+test('conversion: a bad tag is refused naming the value; no title is refused', () => {
   const kind = fromText('a', 'tools', '**T** *(S · kind)* x\n', TITLES)
   assert.ok(isRefused(kind) && kind.refused.includes('kind "kind"'), JSON.stringify(kind))
   const size = fromText('a', 'tools', '**T** *(XL · bug)* x\n', TITLES)
   assert.ok(isRefused(size) && size.refused.includes('size "XL"'), JSON.stringify(size))
-  assert.ok(isRefused(fromText('a', 'tools', '**T** x\n', TITLES)))
   assert.ok(isRefused(fromText('a', 'tools', 'No bold *(S · bug)*\n', TITLES)))
   assert.ok(isRefused(fromText('A bad id', 'tools', '**T** *(S · bug)*\n', TITLES)))
+})
+
+test('conversion: a tag later in the text is read and taken out of the .md; no tag gives S and the lane\'s kind, with a note', () => {
+  const line2 = fromText('a', 'tools', '**Error: x**\nIt broke. *(M · bug)* Fix it.\n', TITLES)
+  assert.deepEqual([line2.item.size, line2.item.kind, line2.md, line2.notes], ['M', 'bug', 'It broke. Fix it.\n', []])
+  for (const [lane, kind] of [['bugs', 'bug'], ['tests', 'bug'], ['app', 'behaviour'], ['tools', 'behaviour']]) {
+    const none = fromText('a', lane, '**A title.** Words.\n', TITLES)
+    assert.deepEqual([none.item.size, none.item.kind, none.md, none.notes], ['S', kind, 'Words.\n', [`a: no tag, made S · ${kind}`]], lane)
+  }
+  assert.ok(isRefused(fromText('a', 'tools', '**T** x *(XL · bug)*\n', TITLES)))
+  assert.ok(isRefused(fromText('a', 'tools', '*(S · bug)* no title\n', TITLES)))
+})
+
+test('textOf: a need whose title is known is written Pinned: after it, and order() puts it right after that item', () => {
+  const need = { ...simple, confirmed: [], waits: [], needs: ['other-one', 'gone'], steps: [] }
+  const text = textOf(need, 'Body.\n', (id) => (id === 'other-one' ? 'Other one.' : undefined))
+  assert.ok(text.includes('Pinned: after "Other one."\n') && text.includes('Needs: item gone done\n'), text)
+  const lines = (t) => t.split('\n')
+  const list = [`**Zed.** *(S · bug)*\nQueued: 2026-10-27 12:00`, text, '**Other one.** *(S · bug)*\nQueued: 2026-10-27 12:00']
+  const at = order(list.map(lines), 0, new Date('2026-10-27T13:00:00')).map((i) => list[i].slice(0, 6))
+  assert.deepEqual(at.slice(-2), ['**Othe', '**A ti'])
+  const back = fromText('a-b', 'tools', text, new Map([['Other one', 'other-one']]))
+  assert.deepEqual(back.item.needs, ['other-one', 'gone'])
 })
 
 test('conversion: the result passes the same check as a file', () => {
@@ -305,4 +329,59 @@ test('onceTo says each line once', (t) => {
   once('one'); once('one'); once('two')
   assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((l) => l.replace(/^\S+ \S+ /, '')),
     ['queue folder: one', 'queue folder: two'])
+})
+
+// .item files shaped like the live ones, in a made-up queue folder
+const OLD = {
+  'tools/first.item': '**First one.** *(M · behaviour)*\nQueued: 2026-10-27 12:00\nPinned: first\nConfirmed: the maintainer, 2026-10-27, "yes".\nBody of first.\n',
+  'tools/second.item': '**Second one.**\nIt breaks. *(S · bug)* Fix it.\nPinned: after "First one."\n',
+  'tools/last.item': '**Last one.** *(S · docs)* Words.\nPlaced: last\n',
+  'bugs/untagged.item': '**Untagged.** Words.\n',
+  'parked/tools/waiting.item': '**Waiting.** *(L · feature)* Words.\nParked: 2026-10-26 10:00 · a question\n',
+  'parked/app/gone.item': '**Gone.** *(S · polish)* Words.\nParked: 2026-10-26 10:00 · cut: not needed\n',
+  'done/tools/finished.item': '**Finished.** *(S · bug)* Words.\nDone: v1.2.3 (abcdef1)\n',
+  'done/app/shipped.item': '**Shipped one.** *(S · bug)* Words.\nShipped: d389efd\n',
+}
+const oldRoot = (t, name, files = OLD) => {
+  const root = tempDir(t, name)
+  for (const [rel, body] of Object.entries(files)) put(root, rel, body)
+  return root
+}
+
+test('convertAll: queued, parked (a cut too) and done .item files become pairs, with no .item left', (t) => {
+  const root = oldRoot(t, 'item-convert')
+  const got = convertAll(root)
+  assert.equal(got.count, 8)
+  assert.deepEqual(got.notes, ['untagged: no tag, made S · bug'])
+  const at = (rel) => readItem(root, rel)
+  assert.deepEqual([at('tools/first.json').title, at('tools/first.json').size, at('tools/first.json').kind], ['First one.', 'M', 'behaviour'])
+  assert.deepEqual([at('tools/first.json').queued, at('tools/first.json').pinned], ['2026-10-27 12:00', true])
+  assert.equal(at('tools/first.json').confirmed.length, 1)
+  assert.equal(readFileSync(join(root, 'items/first.md'), 'utf8'), 'Body of first.\n')
+  assert.deepEqual(at('tools/second.json').needs, ['first'])
+  assert.equal(readFileSync(join(root, 'items/second.md'), 'utf8'), 'It breaks. Fix it.\n')
+  assert.equal(at('later/tools/last.json').kind, 'docs')
+  assert.deepEqual([at('bugs/untagged.json').size, at('bugs/untagged.json').kind], ['S', 'bug'])
+  assert.equal(at('parked/tools/waiting.json').parked.why, 'a question')
+  assert.equal(at('parked/app/gone.json').cut.why, 'not needed')
+  assert.deepEqual(at('done/tools/finished.json').done, { sha: 'abcdef1', version: 'v1.2.3' })
+  assert.deepEqual(at('done/app/shipped.json').done, { sha: 'd389efd' })
+  const left = readdirSync(root, { recursive: true }).filter((n) => n.endsWith('.item'))
+  assert.deepEqual(left, [])
+  const all = readAll(root)
+  assert.deepEqual([all.refused, all.orphans, all.items.length], [[], [], 8])
+})
+
+test('convertAll: one bad file (XL size) writes no pair and leaves every .item', (t) => {
+  const root = oldRoot(t, 'item-convert-bad', { ...OLD, 'tools/zz-big.item': '**Big.** *(XL · bug)* Words.\n' })
+  const got = convertAll(root)
+  assert.equal(got.count, undefined)
+  assert.equal(got.faults.length, 1)
+  assert.ok(got.faults[0].includes('size "XL"'), got.faults[0])
+  const files = readdirSync(root, { recursive: true }).filter((n) => statSync(join(root, n)).isFile())
+  assert.deepEqual(files.filter((n) => !n.endsWith('.item')), [])
+  assert.equal(files.length, 9)
+  const taken = oldRoot(t, 'item-convert-taken', { 'tools/a.item': '**A.** *(S · bug)* x\n', 'bugs/a.item': '**A.** *(S · bug)* y\n' })
+  assert.ok(convertAll(taken).faults[0].includes('a pair has that id'))   // one id in two lanes: nothing written
+  assert.equal(readdirSync(taken, { recursive: true }).filter((n) => n.endsWith('.json')).length, 0)
 })

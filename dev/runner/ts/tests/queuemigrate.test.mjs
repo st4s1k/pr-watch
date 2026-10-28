@@ -47,11 +47,12 @@ const said = (ran) => [ran.status, ran.stdout.trim()]
 test('every item becomes a file with its words and pins, the removed one gone, the counts said', (t) => {
   const k = migrating(t)
   assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 4'])
-  assert.deepEqual(k.folder(), ['first-item.item', 'fourth-item.item', 'from-the-inbox.item', 'pinned-item.item'])
-  assert.equal(k.read(k.tools, 'queue', 'tools', 'first-item.item'),
-    '**First item.** *(S · bug)* First words.\n   More of the first.\n   Queued: 2026-10-20 09:30\n')
-  assert.ok(k.read(k.tools, 'queue', 'tools', 'pinned-item.item').includes('Pinned: first'))
-  assert.match(k.read(k.tools, 'queue', 'tools', 'from-the-inbox.item'), /\nQueued: \d{4}-\d\d-\d\d \d\d:\d\d\n$/)   // it had none
+  assert.deepEqual(k.folder(), ['first-item.json', 'fourth-item.json', 'from-the-inbox.json', 'pinned-item.json'])
+  const at = (id) => JSON.parse(k.read(k.tools, 'queue', 'tools', id + '.json'))
+  assert.deepEqual([at('first-item').title, at('first-item').queued], ['First item.', '2026-10-20 09:30'])
+  assert.equal(k.read(k.tools, 'queue', 'items', 'first-item.md'), 'First words.\n   More of the first.\n')
+  assert.equal(at('pinned-item').pinned, true)
+  assert.match(at('from-the-inbox').queued, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)   // it had none
   assert.ok(k.log().includes("migration of the tools' queue: 4 planned, 4 written"))
   assert.deepEqual(k.onOrigin(), k.folder())        // pushed on `queue`
   assert.deepEqual(readdirSync(k.inbox).sort(), ['done'])   // the inbox files used
@@ -84,10 +85,11 @@ test('a count that differs removes what was written and leaves work.md and the i
   const lost = `import * as m from '${MIGRATE}'
 import { unlinkSync } from 'node:fs'
 q.ensure()
-const lossy = (lane, name, text) => { const got = q.add(lane, name, text); unlinkSync(q.pathOf(lane, name)); return got }
+const lossy = (lane, name, text) => { const got = q.add(lane, name, text); unlinkSync(q.ROOT + '/' + lane + '/' + name + '.json'); return got }
 console.log(JSON.stringify(m.migrate(${JSON.stringify(WORK_MD)}, lossy)))`
   assert.equal(k.node(lost), '[[],4]')              // one file lost on the way: the folder has 3 of 4
   assert.deepEqual(k.folder(), [])
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'items')), [])   // the .md files made are taken back too
   assert.ok(k.log().includes('the counts differ: nothing moved'))
   assert.equal(k.read(k.tools, 'work.md'), WORK_MD)
   assert.deepEqual(readdirSync(k.inbox).sort(), ['01-from-inbox.item', 'remove-third.txt'])
@@ -96,8 +98,8 @@ console.log(JSON.stringify(m.migrate(${JSON.stringify(WORK_MD)}, lossy)))`
 test('items written as bullets are moved too, the dash gone', (t) => {
   const k = queueClone(t, '## Queue (in order)\n\n- **First bullet.** *(S · bug)* x\n  more.\n- **Second bullet.** *(S · bug)* y\n\n## Done\n')
   assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 2'])
-  assert.deepEqual(k.folder(), ['first-bullet.item', 'second-bullet.item'])
-  assert.equal(k.read(k.tools, 'queue', 'tools', 'first-bullet.item'), '**First bullet.** *(S · bug)* x\n   more.\n')
+  assert.deepEqual(k.folder(), ['first-bullet.json', 'second-bullet.json'])
+  assert.equal(k.read(k.tools, 'queue', 'items', 'first-bullet.md'), 'x\n   more.\n')
 })
 
 test('app, bugs and tests lanes migrate from WORK.md, dev/tests-work.md and their inboxes into dev/queue/<lane>/', (t) => {
@@ -116,12 +118,12 @@ test('app, bugs and tests lanes migrate from WORK.md, dev/tests-work.md and thei
   assert.deepEqual(said(k.run('queue-migrate', ['app'])), [0, 'moved 2'])
   assert.deepEqual(said(k.run('queue-migrate', ['bugs'])), [0, 'moved 2'])
   assert.deepEqual(said(k.run('queue-migrate', ['tests'])), [0, 'moved 1'])
-  assert.deepEqual(k.folder('app'), ['app-one.item', 'app-two.item'])
-  assert.deepEqual(k.folder('bugs'), ['bug-one.item', 'bug-two.item'])
-  assert.deepEqual(k.folder('tests'), ['test-x-fails-on-v1-0-0.item'])
-  assert.deepEqual(k.onOrigin('app'), ['app-one.item', 'app-two.item'])
-  assert.deepEqual(k.onOrigin('bugs'), ['bug-one.item', 'bug-two.item'])
-  assert.deepEqual(k.onOrigin('tests'), ['test-x-fails-on-v1-0-0.item'])
+  assert.deepEqual(k.folder('app'), ['app-one.json', 'app-two.json'])
+  assert.deepEqual(k.folder('bugs'), ['bug-one.json', 'bug-two.json'])
+  assert.deepEqual(k.folder('tests'), ['test-x-fails-on-v1-0-0.json'])
+  assert.deepEqual(k.onOrigin('app'), ['app-one.json', 'app-two.json'])
+  assert.deepEqual(k.onOrigin('bugs'), ['bug-one.json', 'bug-two.json'])
+  assert.deepEqual(k.onOrigin('tests'), ['test-x-fails-on-v1-0-0.json'])
 })
 
 
@@ -132,7 +134,14 @@ test('a removal file also takes out the item already in the folder, parked as cu
   mkdirSync(inbox, { recursive: true })
   writeFileSync(join(inbox, 'remove-old.txt'), 'Old one\n')
   assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 0'])
-  assert.deepEqual(k.folder(), ['keep-one.item'])
-  assert.deepEqual(k.onOrigin(), ['keep-one.item'])
+  assert.deepEqual(k.folder(), ['keep-one.json'])
+  assert.deepEqual(k.onOrigin(), ['keep-one.json'])
   assert.deepEqual(readdirSync(join(inbox, 'done')), ['remove-old.txt'])
+})
+
+test('an item Placed last waits in later/ and does not stop the move', (t) => {
+  const k = queueClone(t, '## Queue (in order)\n\n1. **First.** *(S · bug)* x\n2. **Last one.** *(S · bug)* y\n   Placed: last\n\n## Done\n')
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 2'])
+  assert.deepEqual(k.folder(), ['first.json'])
+  assert.deepEqual(k.folder('later/tools'), ['last-one.json'])
 })

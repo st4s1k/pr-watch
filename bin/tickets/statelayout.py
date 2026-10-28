@@ -29,7 +29,7 @@ STEP = Layout(
     {"read": Box(275, 358, 108, 56), "plan": Box(443, 358, 108, 56), "planned": Box(611, 358, 108, 56),
      "build": Box(779, 358, 108, 56), "test": Box(947, 358, 108, 56),
      "pr": Box(10, 600, 1062, 698, frame=True),
-     "left": Box(275, 500, 170, 56),
+     "left": Box(275, 500, 170, 56), "waits": Box(620, 530, 210, 56),
      "finishing": Box(780, 1370, 180, 56), "done": Box(780, 1480, 180, 56, end=True), "over": Box(20, 1480, 180, 56)},
     {"WORKING": Group("WORKING", 262, 340, 800, 94, tuple(step for step in states.WORKING if step != "pr"))},
     starts={"read": (240, 386), "plan": (497, 314)},
@@ -41,7 +41,7 @@ STEP = Layout(
 TICKET = Layout(                                       # the ticket's steps alone, for a ticket's own map (statemap.ticket)
     {"read": Box(40, 78, 108, 56), "plan": Box(208, 78, 108, 56), "planned": Box(376, 78, 108, 56),
      "build": Box(544, 78, 108, 56), "test": Box(732, 78, 108, 56), "pr": Box(1070, 78, 108, 56),
-     "left": Box(40, 220, 170, 56), "finishing": Box(900, 220, 150, 56), "over": Box(600, 330, 150, 56),
+     "left": Box(40, 220, 170, 56), "waits": Box(240, 330, 210, 56), "finishing": Box(900, 220, 150, 56), "over": Box(600, 330, 150, 56),
      "done": Box(1000, 330, 190, 56, end=True)},
     {"WORKING": Group("WORKING", 20, 60, 1170, 94, states.WORKING)},
     starts={"read": (10, 106), "plan": (262, 34)},

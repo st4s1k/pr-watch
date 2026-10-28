@@ -116,6 +116,36 @@ class Moves(unittest.TestCase):
         self.assertNotIn("ABC-1", kept)
         self.assertEqual(self.refused(), [])
 
+    def test_a_subtask_planning_when_the_storys_session_takes_a_sibling_waits_for_it(self):
+        self.steps("read", "plan")
+        first, second = {"key": "ABC-11", "state": "starting"}, {"key": "ABC-12", "state": "starting"}
+        starts.claim(self.state, "ABC-1", first)
+        running = dict(first, state="started")
+        starts.settle(self.state, "ABC-1", first, running)
+        starts.settle(self.state, "ABC-1", running, second)
+        entry = states.step_entry(self.state, "ABC-11")
+        self.assertEqual((entry["state"], entry["waitsFor"]), ("waits", "ABC-12"))
+        self.assertEqual(statemachine.label(states.STEP, "waits"), "Waits for a subtask")
+        self.assertEqual(states.STEP.limits["waits"], statemachine.LONG)
+        shadow.follow(self.kit, self.state)
+        self.assertEqual(states.step_entry(self.state, "ABC-11")["state"], "waits")
+        self.assertEqual(self.refused(), [])
+
+    def test_a_waiting_subtask_plans_again_once_the_siblings_pr_is_open(self):
+        self.steps("read", "plan")
+        states.seen(self.state, states.STEP, "ABC-11", "waits", states.BY_APP, extra={"waitsFor": "ABC-12"})
+        files.write_json(finish.path(self.state), {"ABC-12": {"story": "ABC-1", "pr": 7}})
+        shadow.follow(self.kit, self.state)
+        self.assertEqual(states.step_entry(self.state, "ABC-11")["state"], "plan")
+        self.assertEqual(self.refused(), [])
+
+    def test_a_waiting_subtask_you_claim_is_not_yours(self):
+        self.steps("read", "plan")
+        states.seen(self.state, states.STEP, "ABC-11", "waits", states.BY_APP, extra={"waitsFor": "ABC-12"})
+        api.claim(self.state, "ABC-11", "me", T0)
+        self.assertEqual(states.step_entry(self.state, "ABC-11")["state"], "left")
+        self.assertEqual(self.refused(), [])
+
     def test_follow_forgets_a_storys_entry_from_before_step_3(self):
         states.seen(self.state, states.SESSION, "ABC-1", "running", statemachine.CHECK)
         files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-11", "state": "started"}})

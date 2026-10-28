@@ -62,3 +62,7 @@ All in [docs](docs/README.md): [How do I…](docs/using/how-do-i/README.md) ·
 ---
 
 Like PR Watch? **Buy me a coffee** with the button in the dashboard header ([how](support.json)).
+
+## License
+
+Free and open source, under your choice of the [MIT license](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE).

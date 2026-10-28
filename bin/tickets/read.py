@@ -6,7 +6,7 @@ file's lock (claim()), so only that one asks Jira; a read runs until it ends or 
 s read once. The file: {"at": the last read that worked, "site", "rows" (search.row(); your tickets, and those in
 testing you had: testing.jql()), "family": the stories of your open subtasks and the subtasks of your open tickets
 that are not yours (search.family(): the tab lists them, family.py tells from them what may start, nothing writes to
-them; a search that fails keeps the last ones of its tickets, named in "familyUnread", so none of those starts as a
+them but triage.py's assign of a subtask sorted as yours; a search that fails keeps the last ones of its tickets, named in "familyUnread", so none of those starts as a
 ticket with no subtasks meanwhile), "sprints" and "points": whether those fields were found, "triedAt": the last try,
 "reading": the try still running, and while the last try failed "failedAt", "error" and "refused" (Jira refused the
 login)}. A failed read keeps the rows it had: the tab greys them. The failure goes to the Errors panel as any read's

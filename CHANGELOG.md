@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story of yours nobody has worked on gets its subtasks sorted at once
+- **Changed** A story of yours that nobody has worked on gets its subtasks sorted at once. A subtask for you is
+  assigned to you in Jira. One for someone else says who. One PR Watch is unsure of says so on My tickets.
+- **Fixed** A story's subtasks now start in the order they need: a tests subtask starts after the code it tests, then
+  blockers, then Jira's rank.
+
 ## v1.261.40 · 2026-10-28
 
 ### A subtask with no repo clue takes its story's

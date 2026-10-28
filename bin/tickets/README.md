@@ -2,11 +2,11 @@
 
 My tickets: the Jira tickets assigned to you, done or not, for the dashboard's My tickets tab
 (`dashboard/ui/mytickets/`). It reads Jira at each check of the watcher, in a process of its own the check
-never waits for (`bin/ticketread.py`), one read at a time, and at once when the tab opens with a read older than one
+never waits for (`bin/ticketread.py`, which then sorts a story's unassigned subtasks: `triage.py`), one read at a time, and at once when the tab opens with a read older than one
 check. It keeps one read in the state folder; the tab draws what it read. Start on a
 To Do ticket starts PR Watch's own Claude session on it (`start.py`); at each point of its work (it started, its PR opened or
 merged, a story's last subtask merged) the next check moves the ticket in Jira, or asks, as Settings › Tickets › Jira
-moves says (`jiramoves.py`, `move.py`): its only writes to Jira. A click on the row of a ticket that session holds opens its card
+moves says (`jiramoves.py`, `move.py`), and assigns the subtask of an untouched story that is yours (`triage.py`): its only writes to Jira. A click on the row of a ticket that session holds opens its card
 (`card.py`): you answer its question there (`answer.py`), a story's session's questions under its subtasks' keys too
 (`storywork.py`), pick a choice of Claude Code's own question dialog open in its window (`dialog.py`, `dialogpick.py`),
 and stop it (`stop.py`). My tickets' flow does Start, Build
@@ -102,6 +102,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 
 ## The files it owns
 
+- `<state_dir>/tickets/triage.json`: the one answer per unassigned subtask of an untouched story, `{answers: {SUB: {for, who, after, at, assigned?}}, asking: {STORY: when}}`, written under its lock (`triage.py`)
 - `<state_dir>/tickets/states.json` keeps the `session` table under the key of the ticket the session works on (a story's under the story's, a subtask's under its own; a part's under `<STORY>@<repo>`), and Start, Resume, Stop and Build it are its moves by you (`door.click()`).
 - `<state_dir>/tickets/states.json` also keeps the tables `question` and `jira` (`flowtables.py`: a session's question, a Jira move reached or asked), log-only like the others.
 - `<state_dir>/myprs/states.json`: each PR of yours's state, log-only, `{"pr": {"<repo>#<number>": {state, version, at, ticket, moves}}}`, `moves` its last 20 `{from, to, by, at, why}` (`prkeep.py`, through `core/statemachine.py`); the state map's data.
@@ -127,7 +128,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   that are in a testing status now (`testing.jql()`). `family`: the stories of your open subtasks and the subtasks of
   those and of your open tickets, not yours, with `assignee`, whose each one is: a search per 100 tickets, `key in (…)
   OR (parent in (…) AND issuetype in subTaskIssueTypes())`, every page (`search.family()`). The tab lists them;
-  `family.py` tells from them what may start; nothing writes to them. A search that fails keeps the last one, with a
+  `family.py` tells from them what may start; nothing writes to them but the assign of a subtask sorted as yours (`triage.py`). A search that fails keeps the last one, with a
   warning in the Errors panel, and names its tickets in `familyUnread`: one of them with no subtask known starts
   nothing meanwhile.
 - `<state_dir>/tickets/statuses.json`: Jira's status names, read once a day from `/rest/api/3/status`:

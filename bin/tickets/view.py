@@ -27,7 +27,7 @@ from datetime import datetime
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
-from tickets import family, own, search, who  # noqa: E402
+from tickets import family, own, search, triage, who  # noqa: E402
 
 # a status's tone by Jira's own category, so any team's names work: To Do grey, started blue, Done green (its title
 # muted); none for another; a started one whose name holds a word of NAMED_TONES has that word's tone
@@ -166,10 +166,11 @@ def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, m
 
 
 def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None,
-           jira: dict | None = None) -> dict:
-    """The grey row of a ticket someone else's: whose it is (THEIRS), or "Queued · 1st" on a story Plan starts next
-    (mine); a story of your subtasks keeps its Start or Resume (heads) and its menu."""
-    whose = None if row.get("stub") else dict(THEIRS, text=row.get("assignee") or NOBODY)   # a story not read
+           jira: dict | None = None, sorting: str = "") -> dict:
+    """The grey row of a ticket someone else's: whose it is (THEIRS), or `sorting` (triage.words()) for a subtask nobody
+    has, or "Queued · 1st" on a story Plan starts next (mine); a story of your subtasks keeps its Start or Resume
+    (heads) and its menu."""
+    whose = None if row.get("stub") else dict(THEIRS, text=row.get("assignee") or sorting or NOBODY)   # not read
     said = dict(mine) if mine else whose
     act = None if mine else (heads or {}).get(row["key"])
     return dict(drawn(row, said, act, None, menu, jira), theirs=True)
@@ -354,34 +355,39 @@ def note(read: dict, login: bool, now: datetime) -> str:
     return ""
 
 
-def said_held(read: dict, units: list, lines: dict) -> None:
+def said_held(read: dict, units: list, lines: dict, sorting: dict) -> None:
     """Each unit that starts nothing says why (family.held(), HELD) where nothing else is said: on its story's row, or,
-    for someone else's story, on your subtasks of it not done."""
+    for someone else's story, on your subtasks of it not done. A story with no subtask of yours, while one waits to be
+    sorted (triage.py), says that instead."""
     stopped = family.held(read)
-    for head, yours, _ in units:
+    for head, yours, others in units:
         why = stopped.get(head["key"])
+        if why == family.NONE_OF_YOURS and any(sorting.get(one["key"]) == triage.SORTING for one in others):
+            why = triage.SORTING
         for one in (search.not_done(yours) if family.whose(read, head) else [head]) if why else []:
             if not lines[one["key"]]["now"]:
                 lines[one["key"]]["now"] = dict(HELD, text=why)
 
 
 def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None,
-         heads: dict | None = None, jira: dict | None = None) -> dict:
+         heads: dict | None = None, jira: dict | None = None, sorting: dict | None = None) -> dict:
     """The tab's answer: {"login", "lastRead" (last_read()), "note", "stale" (the rows are an older read's), "refused", "count" (the tickets not
     done), "points" (the column shows), "groups" (groups())}. read: the kept read of the config's site ({} for none);
     on: who is on each ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's
     sessions are on; menus: {key: its row's menu} (mysession.menus()); heads: {story: its Start or Resume or None}
-    (storystart.buttons()); jira: {key: its Jira moves' words} (move.said())."""
-    read, mine, menus, heads, jira = ((read, mine or {}, menus or {}, heads or {}, jira or {}) if login
-                                      else ({}, {}, {}, {}, {}))
+    (storystart.buttons()); jira: {key: its Jira moves' words} (move.said()); sorting: {subtask: its words} of the
+    subtasks of yours-to-be (triage.words())."""
+    read, mine, menus, heads, jira, sorting = ((read, mine or {}, menus or {}, heads or {}, jira or {}, sorting or {})
+                                               if login else ({}, {}, {}, {}, {}, {}))
     heads = {**heads, **dict.fromkeys(family.held(read))}   # a unit that starts nothing has no Start
     rows, units = read.get("rows") or [], family.units(read)
     lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]),
                               menus.get(one["key"]), heads, jira.get(one["key"])) for one in rows}
     for head, _, others in units:                         # the rows someone else's: a story, its other subtasks
-        lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads, jira.get(one["key"]))
+        lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads, jira.get(one["key"]),
+                                      sorting.get(one["key"], ""))
                       for one in [head, *others] if one["key"] not in lines})
-    said_held(read, units, lines)
+    said_held(read, units, lines, sorting)
     return {"login": login, "lastRead": last_read(read, login, now), "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
             "refused": bool(read.get("refused")), "count": len(search.not_done(rows)),
             "points": bool(read.get("points")), "groups": groups(units, read, lines, now)}

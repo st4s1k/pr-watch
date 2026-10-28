@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
-from tickets import api, claims, family, move, pick, read, starts, storystart, work  # noqa: E402
+from tickets import api, claims, family, move, pick, read, starts, storystart, triage, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
 from tickets.tests.startfixtures import REPOS, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
@@ -62,6 +62,20 @@ class StartAStory(Setup):
                                      "ABC-1 takes it next",
                                      "ABC-13: Start on My tickets: it waits for ABC-12's PR; PR Watch's session on "
                                      "ABC-1 takes it next"])
+
+    def test_a_tests_subtask_ranked_first_starts_after_the_code_it_names(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        files.write_json(triage.path(self.state), {"answers": {"ABC-11": {"for": "you", "after": ["ABC-12"]}}})
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], held["waiting"]), ("ABC-12", ["ABC-11"]))
+
+    def test_with_no_need_jira_rank_holds(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        files.write_json(triage.path(self.state), {"answers": {"ABC-11": {"for": "you", "after": []}}})
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], held["waiting"]), ("ABC-11", ["ABC-12"]))
 
     def test_a_subtask_s_key_stands_for_its_story(self):
         kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])

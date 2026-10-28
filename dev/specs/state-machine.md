@@ -26,18 +26,21 @@ every move with no row is refused".
    "solved", "your call"). An app job ends the same way ("pushed", "lease lost", "rebased"). The table picks the next
    state for that outcome, and the app starts its owner. This repeats until an end state: Merged or Closed. No session
    starts another or hands it work.
-4. **Facts are events.** What the check reads on GitHub and Jira (merged, closed, a new comment, new findings,
-   behind main, a red check, a Jira status) is not a move. It is an event sent to the state that owns the PR. The
-   table says, per state, which events it takes now (it moves) and which it keeps for after its job (they wait in
-   the PR's kept list, in order). Merged and Closed are taken by every state: they end the PR.
+4. **Each check sends the whole picture.** What the check reads on GitHub and Jira (merged, closed, a new comment,
+   new findings, behind main, a red check, a Jira status) is not a move. Each check sends the whole current picture,
+   every fact and not only what changed, to the state that owns the PR. The table says, per state, which facts it acts
+   on now; the rest it leaves, and when its owner's job ends the owner reads the picture as it is then. No list of
+   past facts is kept, so one lost message cannot strand a PR (statecharts and Kubernetes controllers work this way;
+   DECISIONS "Reuse what time has tested", 2026-10-29). Merged and Closed end the PR from any state.
 5. **A rebase or a push is a job the owner asks for.** Pushing asks for its push; it does not leave Pushing while the
-   push runs. "Behind main" read during Pushing is kept, and taken after the push. Nothing takes the branch over; the fixed branch order (rebase before
+   push runs. "Behind main" read during Pushing is left: after the push, the picture is read again, and Behind main
+   follows only if it still holds. Nothing takes the branch over; the fixed branch order (rebase before
    fixes) goes: the owner asks for each job.
 6. **The table.** Each row: from, event or outcome, to, who may send it (the owner, you, the app). A check sends
    only Merged and Closed as moves; every other fact it reads is an event to the owner. Each plugin keeps
    its own table and file; core gives the helper. Nothing writes a state outside it.
 7. **The door.** `move(key, event, by, version)`: allowed by the table, and the state is still the version the sender
-   read, then written whole under the file's lock and one line logged (what, from, to, why, who, version). The same
+   read, then written in one transaction to PR Watch's SQLite database (`pr-watch.db`) and one line logged (what, from, to, why, who, version). The same
    event twice changes nothing. Until the switch below, a move with no row is logged "would refuse" and kept.
 8. **Refused means parked.** Once the flow watch has gone 3 days with no "would refuse" line, the door refuses every
    move with no row, not only your clicks. It is switched on by a release, after the flow watch reports the 3
@@ -119,21 +122,25 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    Stop and Build it are each one move by you, with the page's version, written before they act; one with no row is
    refused with one line and nothing starts or stops. Build it moves Plan ready to Building. The answer is a message,
    not a move: checked for its version only. Queue item bugs/sm-step3.
-4. The PR's state kept and owned (DECISIONS, 2026-10-28). It replaces "the check's repair". Seven parts, each ships
-   alone, the two failures of 2026-10-28 first:
+4. The PR's state kept and owned (DECISIONS, 2026-10-28). It replaces "the check's repair". Eight parts, each ships
+   alone, the store first, then the two failures of 2026-10-28:
+   0. One store. The door keeps every table's states in one SQLite database instead of the callers' JSON files and
+      states/<table>.json, one transaction per move (DECISIONS 2026-10-29). Queue item sm-step4-0.
    1. Nothing is dropped. A move the table refuses parks the key with one line on its card and in the log. A
-      session's done said where it is not the owner is kept as an event for the owner, never thrown away. Why:
+      session's done said where it is not the owner is kept as a fact of the picture the owner reads (the latest one,
+      not a list), never thrown away. Why:
       API-4664's "done" from PR open was refused and dropped; it stayed in PR open a week while Jira said Closed.
       Queue item sm-step4-1.
    2. Pushing owns the branch. No rebase starts while fixes are staged or pushing; "behind main" waits for the push.
       A rebase that lands anyway (yours) parks the push with one line, never a silent wait. Why: orders#167 went
       Pushing, Behind main, Fixing, and PR Watch's own rebase dropped the review's read of the staged work, so the
       push waited for ever. Queue item sm-step4-2.
-   3. Facts become events, log-only. The check sends each fact it reads as an event to the PR's owner; the table says
-      take now or keep for later. The state is still worked out as today; a line is logged where the two differ.
+   3. The whole picture, log-only. Each check sends the PR's whole current picture to its owner; the table says which
+      facts each state acts on now. Nothing is queued. The state is still worked out as today; a line is logged where
+      the two differ.
       Queue item sm-step4-3.
    4. The kept state decides. The working-out goes (`prkeep.state_of()`); the card, the push and the jobs read the
-      kept state. Queue item sm-step4-4.
+      kept state; when an owner's job ends, it reads the picture as it is then. Queue item sm-step4-4.
    5. Done picks the next, for a PR. Each owner of a PR state ends with done(outcome); the table picks the next
       state and the app starts its owner. Queue item sm-step4-5.
    6. Done picks the next, for a ticket's step. Today's `sweep()`, `mergedend.py`, `finish.py` and `subtasks.py`
@@ -149,4 +156,4 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    the conflict session (shipped, sm-step5-1 to 5-3), the check session (sm-step5-4), the reminders (sm-step5-5),
    Reworking (sm-step5-6, after step 4 part 4: "change asked" is an event to the PR's owner).
 6. The PR items behind the door; the duplicate fields go. Three parts: one session record and a ticket's step kept
-   once (parked bugs/session-owner-one-record, after step 5), then a PR's items as its kept events (sm-step6-3).
+   once (parked bugs/session-owner-one-record, after step 5), then a PR's items as kept rows with their own state (sm-step6-3).

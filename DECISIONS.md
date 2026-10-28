@@ -4276,9 +4276,10 @@ shipped is in `CHANGELOG.md`.
   update ends: a ticket's checkout once its PRs merged or closed and no session runs in it (its branch kept), a
   review's background folder once its PR is merged or closed, an update's `.update-*` download once the update ended.
   A log (actions.log, errors.log, errors-history.log, events.log, sessions.log, state-machine.log, the rest) holds
-  only today: after midnight the past day's logs, and each ended session's logs, go into one archive for that day
-  (`archive/YYYY-MM-DD.tar.gz`, folders kept), and archives older than "Keep logs for N days" go (a setting, 7 by
-  default). The dev side's logs (dev/state/*.log, dev/sessions/) follow the same rule in dev/state/archive/. One
+  only today: once a day each log moves to `archive/<name>-YYYY-MM-DD.log.gz`, and the days past "Keep logs
+  for N days" go (a setting, 7 by default); a session's own logs go with its folder N days after it ended (the shape
+  is in "Reuse what time has tested", 2026-10-29). The dev side's logs (dev/state/*.log, dev/sessions/) follow the
+  same rule in dev/state/archive/. One
   test lists every path PR Watch writes with its owner and lifetime, and fails on a path that has none. The health
   check names the state folder's size and says so when it passes a limit. This replaces "kept 4 weeks" for the
   Sessions sheet's history: the same N days.
@@ -4291,6 +4292,30 @@ shipped is in `CHANGELOG.md`.
   default 1 week", "yes, same rule for dev logs". Found that night: 13 ticket checkouts never removed
   (1.2 GB, some 5 days after their PRs merged), 18 `.update-*` folders since 2026-10-06 (50 MB), review folders of
   merged PRs (220 MB), logs with no limit.
+
+- **Reuse what time has tested: state in SQLite, each check sends the whole picture, logs rotated the logrotate way
+  (2026-10-29).** State: PR Watch's state moves from JSON files with lock files into one SQLite database
+  (`pr-watch.db` in the state folder, WAL, Python's own sqlite3): every move is one transaction, an update names the
+  fields it changes and leaves the rest, cleanup is a delete, the health check a query. New state goes there from now
+  on, first the state machine's tables (step 4's part 0); the other JSON state files move after step 6, planned whole
+  like the move-outs. Logs stay text files for people. State machine: each check sends the whole current picture of a
+  PR or ticket (every fact, not only what changed); the state acts now on what its row lets it, and when its owner's
+  job ends the owner reads the picture as it is then. No list of past facts is kept, so one lost message cannot strand
+  a key (statecharts and Kubernetes controllers work this way). This replaces "kept events wait in order". Logs: every
+  writer writes through Python's logging (WatchedFileHandler, which follows a moved file; the dev side the same in its
+  own code); once a day one step renames each log to `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep
+  logs for N days" (the logrotate way: many processes write the same log, and Python's own midnight rotation is for one
+  process only). A session's own logs are not rotated: they go with the session's folder N days after it ended. This
+  replaces the daily tar.gz. Not an option: GitHub's auto-merge, update branch, merge queue or any repo setting; PR
+  Watch keeps its own rebase and merge.
+
+  Why: the maintainer, 2026-10-29: "seems like I'm reinventing the bycicle architecture/design-wise ... is there
+  something we can reuse, that is tested with time, that we can apply, this is not something extremely unusual we are
+  developing afterall", then "yes to 1, 2 and 3" (SQLite for state, the whole picture each check, Python's logging);
+  on GitHub: "we can't change github settings, repo admins are non existent for all intents and purposes, we can't
+  even enable the delete merged branch option, we hand to make an workaround with a github action". Found: 37 JSON
+  state files and 29 lock files in ~/.pr-watch, 170 code files that read log text, no use of Python's logging, 69 code
+  files that write actions.log from many processes; API-4664 stayed a week in PR open over one lost "done".
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

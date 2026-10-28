@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket whose PR merged leaves My PRs
+
+- **Fixed** A ticket whose PR merged no longer keeps a card on My PRs that says "No PR yet". A merged PR is done there.
+- **Changed** On My tickets, the row now says `#121 merged · after-merge waits · <session>` until the session finishes the delivery.
+
 ## v1.261.45 · 2026-10-28
 
 ### The PR card and the panel list say the same ready line

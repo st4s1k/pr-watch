@@ -31,8 +31,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Watch a review that runs**: press **Open terminal** in its card's **⋯** menu. [More](../cards/README.md#its-buttons)
 - **Ask a finished review about what it found**: press **Reopen terminal** in its card's **⋯** menu. Its session
   opens again, with its memory. [More](../cards/README.md#its-buttons)
-- **Conflicts with main**: nothing to do. A PR in conflict gets a short pass that comments a suggested resolution.
-  [More](../../reviews/README.md#conflict-passes-a-suggested-resolution)
+- **Conflicts with main**: nothing to do. Your PR gets its own conflict session; another person's gets a comment with
+  a suggested resolution. [More](../../reviews/README.md#conflict-passes-a-suggested-resolution)
 - **Failing checks**: nothing to do. A required check that fails gets a short pass that says why and suggests a fix.
   [More](../../reviews/README.md#failing-check-passes-what-failed-why-a-suggested-fix)
 

@@ -6,6 +6,32 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A conflict with main gets its own session
+
+- **Changed** A PR of yours in conflict with main now gets its own conflict session, `conflict-<ticket>-<repo>-<pr>`.
+  PR Watch rebases the branch in its own clone first. A conflict you solved before is replayed and pushed, with no
+  session. Any other starts a session whose one job is that conflict. It solves and stages the files, and PR Watch
+  pushes with a lease. If it cannot tell which side should win, the card shows a call.
+- **Changed** Solve, and Solve conflicts by itself, no longer send the conflict to a session that is working on
+  something else. A session on a conflict finishes it, even when main moves again meanwhile.
+- **Changed** Your own PRs no longer get a Suggested resolution from a short pass. Other people's PRs still do.
+- **Added** `pr-watch-ctl.sh conflicts-solved` and `conflicts-call`, the conflict session's two words, and the
+  `pr-conflict` skill it follows.
+
+### A conflict with main gets its own session
+
+- **Changed** A PR of yours in conflict with main now gets its own conflict session, `conflict-<ticket>-<repo>-<pr>`.
+  PR Watch rebases the branch in its own clone first. A conflict you solved before is replayed and pushed, with no
+  session. Any other starts a session whose one job is that conflict. It solves and stages the files, and PR Watch
+  pushes with a lease. If it cannot tell which side should win, the card shows a call.
+- **Changed** Solve, and Solve conflicts by itself, no longer send the conflict to a session that is working on
+  something else. A session on a conflict finishes it, even when main moves again meanwhile.
+- **Changed** Your own PRs no longer get a Suggested resolution from a short pass. Other people's PRs still do.
+- **Added** `pr-watch-ctl.sh conflicts-solved` and `conflicts-call`, the conflict session's two words, and the
+  `pr-conflict` skill it follows.
+
 ## v1.261.34 · 2026-10-28
 
 ### PR Watch pushes the fixes your session staged

@@ -1521,6 +1521,8 @@ shipped is in `CHANGELOG.md`.
   auth #262): "yes, queue 1".
   Then (2026-10-27), state machine step 5: no separate suggestion pass on your own PRs: a conflict there gets its own
   conflict session, which rebases and reports. The maintainer: "A conflict session replaces both".
+  Then (2026-10-28), step 5 part 3: built. Your PRs are still trial-merged (the files stay on the card) but none is
+  queued for a pass; one queued before the update is dropped when it comes due (bin/rebase/conflictpass.py).
 - **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
   already has each PR's failing checks (others' PRs and yours, required or not); one GitHub requires failing at a PR's
   head queues one short session per (head, check), after the full reviews in its queue, decided as an event and
@@ -3993,6 +3995,11 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-27), state machine step 5: Solve hands nothing into a running session. It starts a conflict session
   (`conflict-<ticket>-<repo>-<pr>`) that rebases, solves, stages and reports; PR Watch pushes. The maintainer: "A
   conflict session replaces both".
+  Then (2026-10-28), state machine step 5 part 3: built (bin/conflictsession/, skill pr-conflict). PR Watch rebases the
+  PR in its own worktree with `git rerere` on: a resolution seen before is replayed and pushed, no session; any other
+  starts the conflict session, which stages its files and runs `pr-watch-ctl.sh conflicts-solved`, and PR Watch
+  continues the rebase and pushes with a lease; `conflicts-call` gives it back as a call. A rebase skip for a conflict
+  with main is told to no session, the switch on or off (bin/rebasetell.py). `bin/solverebase.py` is gone.
 - **A PR's number sits in a column of its own right after the title, on every PR row and card**: a one-line row is
   the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers line up), the repo's
   name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97 ↗" on the title's
@@ -4153,6 +4160,8 @@ shipped is in `CHANGELOG.md`.
   - `bin/devsession/stale.py` IDLE: a session no record knows ends only after an hour idle (Claude Code's list).
   - `bin/devend.py` QUICK, WAIT: how a session PR Watch started ends.
   - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
+  - `bin/conflictsession/api.py` STARTING, LEAVES: a conflict session's start whose process died is over; a session that
+    is done is closed a minute after.
   - `bin/errors/announcing.py` SAME_CAUSE, STAYS_FIXED and `bin/errors/model.py` REOPEN_AFTER: Errors' notices.
   - `bin/health/login.py` KEPT: Claude Code's login check, not GitHub's.
   - `bin/limitsaid.py` NO_TIME, LONGEST and `bin/planlimit.py` DAY_AWAY: Claude's plan limit.

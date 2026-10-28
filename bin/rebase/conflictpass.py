@@ -8,7 +8,8 @@ off, or a Not reviewed PR: no pass (Not reviewed: no event either).
 The pass (a session with only the two commands below, Read, grep, rg, find, git's reads in its folder, bin/guard/gitreads.py):
 `watch-prs.py conflict-start` prints, per file, the PR's change, main's change since the PR's base and the merge's
 conflict hunks; the session writes its suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR
-comment (replacing its earlier one), or, on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock,
+comment (replacing its earlier one). Your own PRs get no pass: the trial merge notes their conflict on the card, and
+the conflict session solves it (bin/conflictsession/); a pass queued for one before that is dropped. No lock,
 approval, change request or triage note.
 Both steps: conflictsteps.py; the record: conflictrecord.py.
 The kind is built with the host and the top's Top (kind(); the top registers it: bin/shortpass.py), and the frame
@@ -41,11 +42,13 @@ class Decided:
         self.top, self.config, self.repo, self.background_on, self.queue = top, config, repo, background_on, queue
 
     def wanted(self, pr: Dict[str, Any]) -> bool:
-        return shortpasses.wanted(self.config, self.repo, pr.get("author"), bool(pr.get("mine")), ConflictPass.SETTING)
+        return bool(pr.get("mine")) or shortpasses.wanted(self.config, self.repo, pr.get("author"), False,
+                                                          ConflictPass.SETTING)    # the trial merge is code: free
 
     def decide(self, pr: Dict[str, Any], conflict: Dict[str, Any]) -> Optional[str]:
-        if not pr.get("mine") and settings.pr_settings(self.config, self.repo,
-                                                       pr.get("author"))["review_level"] == "none":
+        if pr.get("mine"):
+            return None                                # yours: the conflict session's (bin/conflictsession/)
+        if settings.pr_settings(self.config, self.repo, pr.get("author"))["review_level"] == "none":
             return None                                # Not reviewed: nothing at all
         return shortpasses.decide(self.top, self.config, self.repo, pr, ConflictPass.SETTING, ConflictPass.NOUN,
                                   self.background_on, self.queue, conflict)
@@ -91,13 +94,14 @@ class ConflictPass:
     def still_due(self, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[str, Any]) -> Optional[str]:
         """Just before a queued conflict pass starts: None when it is no longer due (the conflict is gone or another
         one replaced it, the PR moved on, the setting is off now), else ""."""
+        if entry.get("private"):
+            return None                                # queued for your own PR before the update
         conflict = entry.get("conflict") or {}
         now = conflictrecord.of(self.host, config, repo["name"], entry["pr"])
         if not now.get("files") or now.get("head") != conflict.get("head") \
                 or sorted(now.get("files") or []) != sorted(conflict.get("files") or []):
             return None
-        author = repo["me"] if entry.get("private") else now.get("author")
-        if not settings.pr_settings(config, repo, author)[self.SETTING]:
+        if not settings.pr_settings(config, repo, now.get("author"))[self.SETTING]:
             return None
         return ""
 

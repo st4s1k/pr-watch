@@ -2,7 +2,7 @@
 steps, repo by repo: Auto-rebase (bin/rebase/: each PR of yours behind main rebased and pushed, one at a time,
 never one a private review runs on now), then Merge (bin/automerge/: each one ready merged), then Ask again after
 fixes (bin/reviewask/: whoever lost an approval or a change request to a push asked again), then Solve conflicts by
-itself (bin/solveconflict.py: each PR of yours in conflict with main handed to its session, once per main and head).
+itself (bin/solveconflict.py: each PR of yours in conflict with main gets a conflict session, once per main and head).
 Each only while its
 switch is on (as config.json says now), all inside the working hours (automatic work), not shut down (also asked
 before each repo and each rebase), in a repo whose look worked and where gh posts as you. Never stops the cycle: a
@@ -22,6 +22,7 @@ from reviewask import api as reviewask  # noqa: E402
 import fixmove  # noqa: E402
 import rebasetell  # noqa: E402
 import solveconflict  # noqa: E402
+from conflictsession import api as conflictsession  # noqa: E402
 import stackhand  # noqa: E402
 
 fixmove.register(prwatch.HOST)                         # first: the fix session's worktree follows a push
@@ -47,7 +48,7 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
         return
     listing = background.listing(config)
     import cardread                                    # the cards this check wrote: Merge's and Ask again's facts
-    cards = cardread.load(config)["repos"] if merging or asking or solving else {}
+    cards = cardread.load(config)["repos"]
     watched = {entry["name"] for entry in settings["repos"]}   # as now: a repo taken out meanwhile is left alone
     for repo in config["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
         name = repo["name"]
@@ -60,7 +61,7 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
             guarded(settings, "auto-merge", name, swapped, lambda: merge_repo(settings, repo, cards.get(name), listing))
         if asking and not stop():
             guarded(settings, "ask-again", name, swapped, lambda: ask_repo(settings, repo, cards.get(name)))
-        if solving and not stop():
+        if not stop():                                 # also with the switch off: a session's end is tidied
             guarded(settings, "solve-conflicts", name, swapped, lambda: solve_repo(settings, repo, cards.get(name)))
 
 
@@ -118,8 +119,11 @@ def ask_repo(settings, repo, cards):
 
 
 def solve_repo(settings, repo, cards):
-    """Solve conflicts by itself in one repo, from the cards this check read of it (none, or kept: nothing)."""
+    """The conflict sessions of one repo tidied, and Solve conflicts by itself (when its switch is on), from the cards
+    this check read of it (none, or kept: nothing)."""
     if not read_cards(cards):
         return
-    for pr in cards.get("mine") or []:
+    mine = cards.get("mine") or []
+    conflictsession.tidy(settings, repo["name"], [pr["number"] for pr in mine], prwatch.clock())
+    for pr in mine:
         solveconflict.by_itself(settings, repo["name"], pr)

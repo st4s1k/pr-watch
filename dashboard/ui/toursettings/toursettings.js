@@ -44,7 +44,7 @@ const tourSettingsChapter = (() => {
       [field("post_every_reply.on"), "Post every reply.", "Your session's replies that change nothing go up by themselves too."],
       [field("ask_again.on"), "Ask again after fixes.", "A push that loses someone's approval asks them to review again."],
       [field("auto_rebase.on"), "Rebase when main moves.", "A PR that falls behind main is rebased and pushed."],
-      [field("solve_conflicts.on"), "Solve conflicts.", "A conflict with main goes to the PR's session by itself."],
+      [field("solve_conflicts.on"), "Solve conflicts.", "A conflict with main gets its own session."],
       [field("auto_merge.on"), "Merge when approved.", "An approved PR with green checks and nothing open is merged."],
       [field("auto_review.enabled"), "Automatic review.", "On, Claude reviews teammates' new PRs and pushes by itself. Off: you only get notified."],
       [field("auto_approve"), "Approve when clear.", "On, a review with nothing outstanding approves by itself. Off: you press Approve."],

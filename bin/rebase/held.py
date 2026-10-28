@@ -36,13 +36,6 @@ def ahead(config: Dict[str, Any], repo_name: str, where: str, number: int, head:
     return "" if not git.run(where, "merge-base", "--is-ancestor", mine, head)[0] else mine   # else on GitHub already
 
 
-def session_head(config: Dict[str, Any], repo_name: str, where: str, number: int, head: str) -> str:
-    """The head a new rebase hand is built from: the worktree's when an earlier hand left it ahead of GitHub's, else
-    `head`. A second hand names the commit under the PR's own, which the first hand's rebase already rewrote on the
-    branch (team-repo #111, 2026-10-20)."""
-    return ahead(config, repo_name, where, number, head) or head
-
-
 def holds(config: Dict[str, Any], repo: Dict[str, Any], where: str, number: int, main: str, head: str) -> bool:
     """True when the PR's fix session's worktree holds the move unpushed. where: pr-watch's clone, which shares its
     objects with the worktree."""

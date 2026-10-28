@@ -146,7 +146,7 @@ def rebase_one(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: 
     try:
         git.must(where, "worktree", "add", "--quiet", "--detach", copy, head)
         env = committer(copy, repo)
-        old_base = result["oldBase"] = upstream or git.must(copy, "merge-base", head, main)
+        result["oldBase"] = upstream or git.must(copy, "merge-base", head, main)
         code, out, err = git.run(copy, "rebase", "--quiet", *(("--onto", main, upstream) if upstream else (main,)),
                                  env=env)
         if code:
@@ -156,33 +156,46 @@ def rebase_one(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: 
                 return skip("rebase", f"the rebase failed: {one_line(err or out, 200)}",
                             detail=one_line(err or out, 600))
             return dict(skip("conflicts", words.conflict_text(base, main, files, parent)), files=files[:20])
-        new = git.must(copy, "rev-parse", "HEAD")
-        check = check_command(repo)
-        if check:
-            failed, output = run_check(check, copy)
-            if failed:
-                tail = "\n".join(output.strip().splitlines()[-TAIL:])
-                return skip("check", f"the check failed ({check})", detail=tail or None)
-        same, changed = rangediff.compare(git.run, copy, old_base, head, main, new)
-        result.update(newHead=new, patches=same, changedFiles=changed, check="passed" if check else None,
-                      after=None if parent else after_merge(copy, main))
-        ok, why = push(copy, branch, head, repo)
-        if not ok:
-            return skip("lease", "pushed meanwhile: the branch moved on GitHub, nothing was overwritten") \
-                if why == "lease" else skip("push", f"the push failed: {why}")
-        result = dict(result, state="rebased", why=None, local=localbranch.follow(repo, branch, head, new))
-        try:
-            words.comment(host, repo, number, result, check)
-        except Exception as failure:                  # pushed: the comment is only a note
-            result["detail"] = f"the PR comment was not posted: {one_line(failure, 200)}"
-        try:
-            result["review"] = review(config, repo, number, result,
-                                      lambda path, line: linemap.line_map(where, head, new, path, line))
-        except Exception as failure:                  # pushed: the push gets its private review as any push
-            result["detail"] = f"the private review was not carried over: {one_line(failure, 200)}"
-        return dict(result, text=words.card_text(result))
+        return finish(host, config, repo, where, copy, pr, result, review)
     finally:
         drop(where, copy)
+
+
+def finish(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: str, copy: str, pr: Dict[str, Any],
+           result: Dict[str, Any], review: Review) -> Dict[str, Any]:
+    """The steps of a rebase that went through, in the worktree `copy` (rebase_one()'s steps 4 to 7): the repo's check,
+    range-diff, the push with a lease, the PR comment and its private review. `result` is started()'s with "oldBase"
+    set; returns the final result."""
+    number, head, branch = pr["number"], pr["head"], pr["branch"]
+    main, old_base, parent = result["main"], result["oldBase"], result["parent"]
+
+    def skip(why, text, detail=None):
+        return skipped(result, why, text, detail)
+    new = git.must(copy, "rev-parse", "HEAD")
+    check = check_command(repo)
+    if check:
+        failed, output = run_check(check, copy)
+        if failed:
+            tail = "\n".join(output.strip().splitlines()[-TAIL:])
+            return skip("check", f"the check failed ({check})", detail=tail or None)
+    same, changed = rangediff.compare(git.run, copy, old_base, head, main, new)
+    result.update(newHead=new, patches=same, changedFiles=changed, check="passed" if check else None,
+                  after=None if parent else after_merge(copy, main))
+    ok, why = push(copy, branch, head, repo)
+    if not ok:
+        return skip("lease", "pushed meanwhile: the branch moved on GitHub, nothing was overwritten") \
+            if why == "lease" else skip("push", f"the push failed: {why}")
+    result = dict(result, state="rebased", why=None, local=localbranch.follow(repo, branch, head, new))
+    try:
+        words.comment(host, repo, number, result, check)
+    except Exception as failure:                      # pushed: the comment is only a note
+        result["detail"] = f"the PR comment was not posted: {one_line(failure, 200)}"
+    try:
+        result["review"] = review(config, repo, number, result,
+                                  lambda path, line: linemap.line_map(where, head, new, path, line))
+    except Exception as failure:                      # pushed: the push gets its private review as any push
+        result["detail"] = f"the private review was not carried over: {one_line(failure, 200)}"
+    return dict(result, text=words.card_text(result))
 
 
 def drop(where, copy):

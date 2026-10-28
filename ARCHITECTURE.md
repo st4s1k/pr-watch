@@ -16,7 +16,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · oldstate · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · branchhold · apppush
+             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · branchhold · apppush · conflictsession
              · (the rest)
                            |
          ----------------- core -------------------
@@ -186,13 +186,14 @@ there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `
 `updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). `chat` (a reusable chat that any use drives by a `Spec` in code: `bin/chat/README.md`) is registered by the watcher with what it
 reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
-`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`, `sessions`, `branchhold`, `apppush`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
+`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`, `sessions`, `branchhold`, `apppush`, `conflictsession`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
 - `bin/rebase/`: Auto-rebase, Rebase now, the PRs built on one and the conflict check. Left at the top:
   `bin/rebasenow.py` (the run's command line) and the private review's carry-over in `bin/selfcarry.py` (My PRs').
-  The conflict's short pass followed it in "rebase, the rest".
+  The conflict's short pass followed it in "rebase, the rest". `bin/rebase/conflictrebase.py` is the rebase of a
+  conflict with main for its conflict session (`bin/conflictsession/`: Solve, the session's two words, the tidy-up).
 - `bin/updates/`: the look for a release, Update, the automatic update, the app's download and swap, the release
   cut, and What's new (its sections and the release it last showed; it hooks `routes`, `GET /api/whatsnew`).
   `bin/update.py` is only its command line. What the feature needs of the top comes in as a `Top`
@@ -373,8 +374,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/skillsync.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
-| `bin/solveconflict.py` | `bin/handed/` | handed changes, the rest |
-| `bin/solverebase.py` | `bin/handed/` | handed changes, the rest |
+| `bin/solveconflict.py` | `bin/conflictsession/` | conflict sessions, the rest |
 | `bin/stackhand.py` | `bin/handed/` | handed changes, the rest |
 | `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
 | `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |

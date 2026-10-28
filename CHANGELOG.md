@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review that reads a handed change is told it owes no reply
+
+- **Fixed** The private review no longer tries to send "ready to push" for a change that was handed to the fix session. That change has no id, so the review used other ids, was refused and reported an error. The message now says the read is all PR Watch waits for.
+- **Fixed** The review's standing rules say a message with no id to answer owes no reply.
+
 ## v1.261.42 · 2026-10-28
 
 ### A message that reached its session is no longer reported as not sent

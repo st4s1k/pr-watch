@@ -277,6 +277,24 @@ class Move(unittest.TestCase):
         self.assertEqual(len(self.said()), 1)
         self.assertIn("left as it is: it has commits not on GitHub", self.said()[0])
 
+    def test_a_force_push_of_the_head_the_last_check_read_moves_the_worktree_sitting_on_it(self):
+        with open(os.path.join(self.config["state_dir"], fixmove.SEEN), "w") as out:
+            json.dump({"api#199": {"head": self.old}}, out)
+        git(self.clone, "checkout", "--quiet", "--detach", self.old)
+        write(self.clone, "g.txt", "amended\n")
+        git(self.clone, "add", ".")
+        subprocess.run(["git", "-C", self.clone, "commit", "--quiet", "--amend", "-m", "amended"], check=True,
+                       env={**os.environ, **PERSON})
+        amended = git(self.clone, "rev-parse", "HEAD")
+        git(self.clone, "push", "--quiet", "--force", "origin", f"{amended}:refs/heads/{BRANCH}")
+        write(self.where, "staged.txt", "staged\n")
+        git(self.where, "add", "staged.txt")
+        self.catch_up(amended)
+        self.assertEqual(self.head(), amended)
+        self.assertEqual(git(self.where, "diff", "--cached", "--name-only"), "staged.txt")
+        self.assertNotIn("commits not on GitHub", " ".join(self.said()))
+        self.assertIn("moved to", self.said()[0])
+
     def grants_with_session(self):
         grants = devhands.grants_path(self.config, "s1")
         os.makedirs(os.path.dirname(grants))

@@ -6,12 +6,13 @@ file it owns). It hooks nothing: the push (bin/pushfixes.py, bin/apppush/), the 
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from fixpush import record, words  # noqa: E402
+from fixpush import others, record, words  # noqa: E402
 
 read, of, change, claim_staged, on, stamp, drop = (record.read, record.of, record.change, record.claim_staged,
                                                    record.on, record.stamp, record.drop)
 replies, pushed, held, READY = words.replies, words.pushed, words.held, words.READY
 foreign, waits = words.foreign, words.waits           # the card's lines: ids of another PR, the branch held by another job
+other_comments = others.of                             # the comments of other PRs a change came under, as items
 net_retry, NET_RETRY = words.net_retry, words.NET_RETRY    # what a fix session is told once GitHub answers again
 staged, nothing_to_push = words.staged, words.nothing_to_push                  # what a fix with no file of the repo is told
 PUSH_NOTE = words.PUSH_NOTE                              # the line a fix session's push note starts with
@@ -38,13 +39,14 @@ def put(state_dir, repo_name, number, push, by, log):
 
 
 def shown(entry, record, head):
-    """The card's push line ({"text", "needs"}, a push made also its "sha" and "ids") for the PR at `head`, its private
+    """The card's push line ({"text", "needs"}, a push made also its "sha", "ids" and "others") for the PR at `head`, its private
     review `record`: the push made at that head, else why PR Watch did not push the work the review read now, or that the
     branch is held by another job, or the ids of another PR a change came under; None for anything older."""
     local = (record or {}).get("local") or {}
     if (entry.get("pushed") or {}).get("sha") == head:
         made = entry["pushed"]
-        return {"text": pushed(made), "needs": False, "sha": made["sha"], "ids": list(made.get("ids") or [])}
+        return {"text": pushed(made), "needs": False, "sha": made["sha"], "ids": list(made.get("ids") or []),
+                "others": list(made.get("others") or [])}
     hold = entry.get("held") or {}
     if hold and hold.get("patch") == local.get("patch") and hold.get("head") == (record or {}).get("head") == head:
         return {"text": held(hold), "needs": bool(hold.get("needs"))}

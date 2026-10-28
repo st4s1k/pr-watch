@@ -5100,3 +5100,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-27, trading #201: the fix session rebased at 16:40 and held the push for its build (about
   80 min); the card kept "Conflicts with main · You" the whole time, asking him to fix a conflict already fixed. Flow
   watch flagged it at 11 min (limit 3).
+- **What a push fixed lives in the Push step, one row per fix, no hover box.** The Push step says "pushed 468f9df · fixed 3 ⌄"
+  (a phone: "pushed ⌄", the word itself the button); the ⌄ opens a small panel hanging from the step (a notch, heading "Last
+  push 468f9df · fixed 3"). A row says the session's own answer for the item in one line, the teammate's first words muted
+  before it; a click opens the row's own fold: the comment, then the fix, code in monospace as the chat shows it. A handed
+  change and the comments of other PRs (kept with the push: `fixpush` "others") are rows too. No loose "pushed … fixed …" line under the card.
+  Why: the maintainer, 2026-10-27, on #121's four cut-off comments and a hover box over the cards: "wtf is this format";
+  look B of `dev/mockups/pushed-in-push-step/`, and "Yes" to the phone rule.

@@ -19,7 +19,7 @@ import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { partFile } from './names.ts'
 import { keepWork } from './keepwork.mjs'
-import { park } from './park.ts'
+import { park, retryAlone } from './park.ts'
 import { planWorld } from './planworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import * as queuedir from './queuedir.mjs'
@@ -184,6 +184,7 @@ export function buildWorld(f, shipHow = undefined) {
     lastShipped: () => readText(f.shipped).trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
     park: (sha, why, title) => park(shipping, sha, why, title),
+    retryAlone: (title, why) => retryAlone(shipping, title, why),
     partPath: (item) => {                           // where a build writes its item's new text (a part built)
       mkdirSync(join(f.s, 'items'), { recursive: true })
       const part = partFile(f.s, fl, item)

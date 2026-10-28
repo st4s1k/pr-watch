@@ -4,7 +4,7 @@
 // Run by node's own test runner (devboard/check.sh runner): node --test runner/ts/tests/testbatch.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { batchNote, failingOf, flaky, pickBatch, planBatchNote, recheck, testsOf } from '../testbatch.ts'
+import { batchNote, failingOf, flaky, pickBatch, planBatchNote, recheck, retried, testsOf } from '../testbatch.ts'
 
 const item = (n, size, tests = [], extra = '') => `${n}. **Item ${n}.** *(${size} · bug)* Found. ` +
   tests.map((t) => `\`tests/run.sh ${t}\``).join('; ') + ` ${extra}\n   Queued: 2026-10-24 10:00\n`
@@ -34,6 +34,22 @@ test('five items at most, unless the next ones have the first one\'s test file',
   const same = list(...[1, 2, 3, 4, 5, 6, 7].map((n) => item(n, 'S', [X(n)])))
   assert.equal(pickBatch(same, 'Queue').length, 7)
   assert.deepEqual(pickBatch('', 'Queue'), [])
+})
+
+test('a page-test item goes alone, and a page test after the first ends the batch', () => {
+  const page = (n) => item(n, 'S', [`test_pages.A.test_${n}`])
+  assert.deepEqual(pickBatch(list(page(1), item(2, 'S', [X(2)])), 'Queue').map((i) => i.title), ['Item 1.'])
+  assert.deepEqual(pickBatch(list(item(1, 'S', [X(1)]), item(2, 'S', [X(2)]), page(3), item(4, 'S', [X(4)])), 'Queue')
+    .map((i) => i.title), ['Item 1.', 'Item 2.'])
+})
+
+test('a Retry alone item goes alone and no batch takes one after the first', () => {
+  const marked = (n) => item(n, 'S', [X(n)], '\nRetry alone: its batch build made no commit for it')
+  assert.deepEqual(pickBatch(list(marked(1), item(2, 'S', [X(2)])), 'Queue').map((i) => i.title), ['Item 1.'])
+  assert.deepEqual(pickBatch(list(item(1, 'S', [X(1)]), marked(2), item(3, 'S', [X(3)])), 'Queue').map((i) => i.title),
+    ['Item 1.'])
+  assert.equal(retried(marked(1)), true)
+  assert.equal(retried(item(1, 'S', [X(1)])), false)
 })
 
 const world = (answers) => {

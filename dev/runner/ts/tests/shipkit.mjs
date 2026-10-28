@@ -149,6 +149,11 @@ export function shipKit() {
       }
       return null
     },
+    queueRetry: (title, why) => {                    // the item goes back to the top, marked; a step
+      if (!w.parked) return false
+      step(`retry.py ${title} · ${why}`)
+      return w.matches(title)
+    },
     markParked: (slug, sha) => step(`refs/parked/${slug} ${sha}`),
   }
   return w

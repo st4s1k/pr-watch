@@ -46,7 +46,7 @@ import { folders } from './world.mjs'
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
 
 export const BRANCH = 'queue'
-export const LANES = ['app', 'bugs', 'tools', 'tests']
+export const LANES = ['app', 'bugs', 'tools', 'tests', 'rust']
 const TRIES = 3                                     // a push that lost: pulled and pushed again this many times
 const DONE_WORD = { tools: 'Done' }                 // the line a finished item gets; the other lanes: "Shipped"
 

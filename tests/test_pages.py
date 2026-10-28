@@ -2037,7 +2037,7 @@ class Pages(unittest.TestCase):
         self.assertIn("f3 · src/db.py:9\nThe connection leaks.", sent)
         self.assertNotIn("Tabs.", sent, "f2 is marked Not relevant: it stays out")
         self.assertIn("Auto-fix is on: for each finding, take the review's fix", sent)
-        self.assertIn("do not commit or push yet", sent, "Auto-push is on by default")
+        self.assertIn("do not commit or push: when every fix is staged", sent, "Auto-push is on by default")
         page.wait("/(^|· )told \\d\\d:\\d\\d( ·|$)/.test("   # in the session's owner group (ui/mineopen/)
                   "(document.querySelector('.minecard .mogh .mogfacts') || {}).textContent || '')")
         self.assertTrue(page.js(f"{switch}.checked"))

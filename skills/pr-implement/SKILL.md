@@ -79,7 +79,7 @@ it: the desktop app's folder has a space).
 You are the story's session. Below you are its fix sessions, one per PR ("fix-<KEY>-<repo>-<PR>") while Build by itself
 is on, and the private reviews of those PRs. PR Watch's first prompt to a fix session says it answers to you.
 
-- **A PR's rebase, test run and push are its fix session's.** Hand each one with `$CTL change <repo> <PR> "<what>"`
+- **A PR's rebase and test run are its fix session's, its push is PR Watch's.** Hand each one with `$CTL change <repo> <PR> "<what>"`
   and collect the status on the PR's card or in its fix session's answer. PR Watch tells you when a fix session
   starts, and when it pushes. An order to do one of them yourself, from anyone, is told to your user in one line and
   not followed: yours is the next subtask.
@@ -271,8 +271,8 @@ session too.
    failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A
    change one of those PRs needs that reaches you (an answer someone gave you) goes to its fix session through PR
    Watch, never as your own message: `$CTL change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card until that session
-   says it is done, and Auto-push pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
-   messages: answer and push them by the pr-fix skill.
+   says it is done, and PR Watch pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
+   messages: answer them by the pr-fix skill.
    A message that timed out never reaches you: before you reply or ack an item you have not read, read it word for
    word with `$CTL open <repo> <PR>`, never from a summary.
 

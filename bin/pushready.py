@@ -1,10 +1,10 @@
-"""What Auto-push waits for before your session is told to push (bin/pushfixes.py): the review's read of your local
+"""What Auto-push waits for before PR Watch pushes (bin/pushfixes.py): the review's read of your local
 work at the head it reviewed, every finding of the PR's private review settled (fixed locally and checked by the
 review, or agreed not a problem; none gone to you: bin/settle/) and every teammate's open comment settled by your
 session's word (bin/teamcomments/: fixed, or not changed; none your call, none with no word), each comment's fix read
 by the review after your session said it, and every change the ticket's session handed the fix session done and read
 the same way (bin/handed/). settled() gives the ids the push carries (the findings fixed locally, then the comments
-fixed, then the changes done) or why not; fixes() gives each its few words for that message."""
+fixed, then the changes done; a staged change with none of these is "staged") or why not."""
 import os
 import sys
 
@@ -14,9 +14,13 @@ sys.path.insert(0, HERE)
 from myprs.api import findingwords  # noqa: E402
 import localreview  # noqa: E402
 import selfreview  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from handed import api as handed  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
+
+
+STAGED = "staged"                                      # the id of a staged change that no finding, comment or hand names
 
 
 def waits(names, why):
@@ -47,15 +51,6 @@ def settled(config, repo_name, number, record):
     fixed = [str(item.get("id")) for item in record.get("findings") or []
              if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY] + comments["fixed"] \
         + changes["fixed"]
+    if not fixed and fixpush.of(state_dir, repo_name, number).get("staged"):
+        fixed = [STAGED]                                  # a change no id names (another PR's): read as staged, it pushes
     return (fixed, None) if fixed else ([], "nothing fixed locally to push")
-
-
-def fixes(config, repo_name, number, record, ids):
-    """[(id, its few words)] for the message to your session: a finding's agreed fix (else its problem), a comment's
-    who, where and why, a handed change's who and what."""
-    state_dir = config["state_dir"]
-    entries = settle.of(state_dir, repo_name, number)
-    said = dict(teamcomments.fixes(state_dir, repo_name, number), **handed.fixes(state_dir, repo_name, number))
-    problems = {str(item.get("id")): item.get("problem") for item in record.get("findings") or []
-                if isinstance(item, dict)}
-    return [(one, said.get(one) or (entries.get(one) or {}).get("fix") or problems.get(one)) for one in ids]

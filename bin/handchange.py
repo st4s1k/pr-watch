@@ -11,14 +11,14 @@ finding's fix: it then shows in the finding's details, not as a row of its own; 
 finding ("With the AC 9 fix, …") rides with it too. change-done: the fix session staged it,
 in the folder --folder names, or the diff --diff sends, or with neither the folder the command runs in, checked now
 as a teammate's comment's fix is (bin/fixplace.py); it goes to the review as "fixed locally" with that place, so the
-review reads that local work again, and with Auto-push on the fix session is told to push it with the findings'
-fixes once everything is settled (bin/pushready.py): a change not done holds that word. Run in a window pr-watch
-started for a review, both refuse. Exit 1 and why for a PR that is not one of your open PRs, a change it does not
+review reads that local work again, and with Auto-push on PR Watch pushes it with the findings' fixes once everything
+is settled and the fix session said `fixes-staged` (bin/pushready.py, bin/apppush/): a change not done holds the push.
+Run in a window pr-watch started for a review, both refuse. Exit 1 and why for a PR that is not one of your open PRs, a change it does not
 know, and for a session while one Auto-fix started has the PR (bin/takeover.py).
 
 Why: the maintainer, 2026-10-16, on a fix session that staged an architect's answer the story's session sent it, its
 tests green, then waited: PR Watch's word to push came only after a finding or a teammate's comment was settled, and a
-word relayed by another session rightly did not move it.
+word relayed by another session rightly did not move it. Since 2026-10-27 no word to push is sent: PR Watch pushes.
 """
 import os
 import re
@@ -47,7 +47,7 @@ HANDED = "{id} · {by} hands you a change{why}{with_}:\n{what}"
 AC_WORDS = re.compile(r"(?i)\bAC[\s#:-]*(\d[\w.]*)")       # "the AC 9 fix": the criterion a hand names
 READ_IT = ("fixed locally, a change {by} handed (not one of your findings, and with no id to answer: only the fix "
            "session answers it): {what}. Done: {did}. It is staged with the rest: read the local work again before "
-           "the push.")
+           "PR Watch pushes it.")
 DONE = "{id}: done, staged · on its My PRs card; the review reads your local work again"
 DONE_ON_THE_PR = "{id}: done, on the PR at {head} · on its My PRs card"
 NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"

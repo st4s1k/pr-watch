@@ -310,17 +310,17 @@ def pushed_in(config, repo, local, head, fetch):
     return rebase.clone_holding(prwatch.HOST, config, repo, local["head"], head) if fetch else None
 
 
-def landed(config, repo, number, head, fetch=True):
+def landed(config, repo, number, head, fetch=True, where=None):
     """A push of `head` to a PR of yours: True when its change over the head reviewed is the work the review read
     before the push (the same patch id) and the review answered each open finding after that read (unanswered()): the
     record moves to `head` with no new pass. A read counts for one push: any other push drops it and is reviewed as
-    always (a finding left unanswered: checked against the new code). git runs before the record's lock is taken.
-    fetch off (the page's read: no GitHub call): a push only pr-watch's clone could fetch is left to a look that may."""
+    always (a finding left unanswered: checked against the new code). git runs before the record's lock is taken. fetch
+    off (the page's read, no GitHub call): a push only pr-watch's clone could fetch waits. where: PR Watch's own push's folder."""
     record = selfreview.read(config, repo["name"], number) or {}
     old, local = str(record.get("head") or ""), record.get("local") or {}
     if not local or not old or head.startswith(old):
         return False                                      # the usual case: no git, no lock
-    folder, same, lines = pushed_in(config, repo, local, head, fetch) if current(record) else "", False, {}
+    folder, same, lines = (where or pushed_in(config, repo, local, head, fetch)) if current(record) else "", False, {}
     if folder is None:
         return False                                      # the read kept: news() or a pass's start decides
     if folder and has(folder, head):

@@ -1,5 +1,5 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch and its
-// build folder; the queue folder (dev/queue/<lane>/, queuedir.mjs) with the tools queue-migrate and groom; the usage
+// build folder; the queue folder (dev/queue/<lane>/, queuedir.mjs) with the tools inbox-take and groom; the usage
 // tool's gate; the daily groom (groomworld.mjs) and docs sweep (docsweepworld.mjs); a build session in ../pr-watch; the ship
 // beside the next build, in a node of its own; the replay and the park (shipworld.mjs); what the build folder has
 // uncommitted kept on a branch before each build (keepwork.mjs); a cloud build (cloudworld.mjs). Its folders and its
@@ -76,17 +76,14 @@ export async function shipBeside(say, sha, title, how = { node: process.execPath
   }
 }
 
-// The SaveWorld of runner/ts/inbox.ts: a base pushed alone (Stop's end in stop.ts); the loop takes its fetch and main
+// The SaveWorld of runner/ts/inbox.ts (the loop's fetch and main), and whether a sha is on main
 export function saveWorld(f) {
   return {
     fetch: () => {
       quietGit(f.repo, 'fetch', '-q', 'origin')
     },
     onMain: (sha) => gitOk(f.repo, 'merge-base', '--is-ancestor', sha, 'origin/main'),
-    parentOf: (sha) => gitOut(f.repo, 'rev-parse', '-q', '--verify', `${sha}^`),
     mainHead: () => gitOut(f.repo, 'rev-parse', 'origin/main'),
-    changedIn: (sha) => splitLines(gitOut(f.repo, 'diff', '--name-only', `${sha}^`, sha)),
-    pushMain: (sha) => quietGit(f.repo, 'push', '-q', 'origin', `${sha}:main`),
     say: sayer(f),
   }
 }
@@ -126,7 +123,7 @@ export function buildWorld(f, shipHow = undefined) {
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
     // the hand-dropped items and the remove files, into the queue folder
     applyInbox: () => {
-      toolLogged(f.log, 'queue-migrate', fl)
+      toolLogged(f.log, 'inbox-take', fl)
       toolLogged(f.log, 'queuedir', 'sync')
       const all = queuedir.items(fl)
       let seen = null
@@ -151,7 +148,6 @@ export function buildWorld(f, shipHow = undefined) {
     dropItem: (title, why) => {                      // the queue folder moves it to parked/
       toolLogged(f.log, 'queuedir', 'drop', fl, title, why)
     },
-    queueBase: (sha) => writeFileSync(join(f.s, `.queue-base${f.lane ? `-${f.lane}` : ''}`), sha + '\n'),
     workAt: (sha) => {                               // the queue folder's items as a list, minus the ones in flight
       const inFlight = sha !== gitOut(f.repo, 'rev-parse', 'origin/main')
         ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []

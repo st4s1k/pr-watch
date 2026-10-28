@@ -1,8 +1,8 @@
-// run-queue.sh unpark (runner/ts/tools/unpark.mjs) in made-up clones: a parked app item goes back through the inbox (its
-// place by the queue rule) and its Waiting entry is removed first; a tests item goes to the tests runner's inbox; a
-// missing file is refused; a cut item's file in dev/queue/parked/<lane>/ goes back with no Waiting entry to remove.
-// Nothing real is read or written. Run:
-//   node --test runner/ts/tests/unpark.test.mjs
+// run-queue.sh unpark (runner/ts/tools/unpark.mjs) in made-up clones: a parked item's text goes back through queue-add
+// into its lane's queue folder (its place by the queue rule), the tests' and the bugs' into their own; no remove file is
+// written (it would drop the item just put back); a missing file is refused; a parked pair in dev/queue/parked/<lane>/
+// goes back to its lane through queuedir. Nothing real is read or written. Run:
+//   node --no-warnings --test runner/ts/tests/unpark.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -29,28 +29,25 @@ function unpark(k, lane, title, text) {
     { encoding: 'utf8', env: envOf(k.tools, { PR_WATCH_WORK: k.work }) })
 }
 
-const inbox = (k, ...where) => {
-  const folder = join(k.tools, 'inbox', ...where)
-  return existsSync(folder) ? readdirSync(folder).filter((n) => /\.(item|txt)$/.test(n)).sort() : []
+const folder = (k, lane) => {
+  const where = join(k.tools, 'queue', lane)
+  return existsSync(where) ? readdirSync(where).sort() : []
 }
 
-test('unpark of a features item writes inbox/NN-<slug>.item and inbox/remove-<slug>.txt with its title; a tests item goes to inbox/tests/; a missing file exits 1', (it) => {
+test('unpark of an item file puts it in its lane\'s queue folder, never in the inbox; a missing file exits 1', (it) => {
   const k = clone(it)
   const ran = unpark(k, 'app', 'Parked feature.', FEATURE)
   assert.equal(ran.status, 0, ran.stderr)
-  assert.deepEqual(inbox(k), ['01-parked-feature.item', 'remove-parked-feature.txt'])
-  assert.equal(readFileSync(join(k.tools, 'inbox', 'remove-parked-feature.txt'), 'utf8').split('\n')[0], 'Parked feature.')
-  assert.ok(readFileSync(join(k.tools, 'inbox', '01-parked-feature.item'), 'utf8').startsWith('**Parked feature.**'))
+  assert.deepEqual(folder(k, 'app'), ['parked-feature.json'])
 
   const tests = unpark(k, 'tests', 'tests.test_a.A.test_one fails on v1.2.3.', FAILING)
   assert.equal(tests.status, 0, tests.stderr)
-  assert.deepEqual(inbox(k, 'tests'), ['01-tests-test-a-a-test-one-fails-on-v1-2-3.item'])
-  assert.deepEqual(inbox(k, 'bugs'), [])
+  assert.deepEqual(folder(k, 'tests'), ['tests-test-a-a-test-one-fails-on-v1-2-3.json'])
 
-  const bug = unpark(k, 'bugs', 'A parked bug.', '**A parked bug.** *(S · bug)* Words of it.\n')   // the bug runner's inbox, both
+  const bug = unpark(k, 'bugs', 'A parked bug.', '**A parked bug.** *(S · bug)* Words of it.\n')
   assert.equal(bug.status, 0, bug.stderr)
-  assert.deepEqual(inbox(k, 'bugs'), ['01-a-parked-bug.item', 'remove-a-parked-bug.txt'])
-  assert.deepEqual(inbox(k), ['01-parked-feature.item', 'remove-parked-feature.txt', 'remove-tests-test-a-a-test-one-fails-on-v1-2-3.txt'])
+  assert.deepEqual(folder(k, 'bugs'), ['a-parked-bug.json'])
+  assert.ok(!existsSync(join(k.tools, 'inbox')))    // no remove file: it would drop the item just put back
 
   const none = unpark(k, 'app', 'Gone.')
   assert.equal(none.status, 1)
@@ -76,6 +73,6 @@ test('a parked pair of the app lane goes back to app/ through queuedir', (it) =>
   assert.ok(!existsSync(join(root, rel)))
   const back = JSON.parse(readFileSync(join(root, 'app', 'parked-feature.json'), 'utf8'))
   assert.equal(back.cut, undefined)
-  assert.deepEqual(inbox(k), [])                    // not through the inbox
+  assert.ok(!existsSync(join(k.tools, 'inbox')))    // not through the inbox
   assert.equal(git(join(root), 'log', '-1', '--format=%s'), 'unparked: Parked feature.')
 })

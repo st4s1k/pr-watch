@@ -169,7 +169,7 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
   assert.ok(!q.includes('remove-<name>'))
   assert.doesNotMatch(q, NO_LIST)
   assert.match(q, /\/t\/run-queue\.sh queue-add <name> <file> \[--lane bugs for a Bugs item\] --force/)
-  assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs\|waiting> /)
+  assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs> /)
   const tools = groomPrompt('/t', '/r', 'tools', ['N.'])
   assert.match(tools, /\/t\/run-queue\.sh queue-add <name> <file> --lane tools --force, then for each part still queued \/t\/run-queue\.sh groom drop tools /)
   assert.ok(!tools.includes('remove-<name>'))

@@ -1,5 +1,5 @@
-// The strings of tests/strings.sh, the check the commit hook and the suite run, put out of a queue item as it lands in
-// WORK.md, which that check reads: queue-add's items and the ones written straight into the inbox (inbox-apply).
+// The strings of tests/strings.sh, the check the commit hook and the suite run, put out of a queue item as queue-add
+// writes it, which that check reads.
 // 2026-10-06: queued items quoting a repo's name failed a suite; 2026-10-19: the bug runner's queue commit was refused
 // for a home path and a team repo's name and it sat idle two days, then for one hand-written inbox item three hours.
 // Pure: the tools read <repo>/tests/strings.sh and hand its text here.

@@ -1,12 +1,11 @@
 // The queue a build starts from (runner/ts/inbox.ts) on a made-up world: the inbox applied into the queue folder, the
 // titles of the items it added (never a removal); a file not applied said, never silent; an apply that failed whole
-// said; the first item of a list, a wrapped title read whole; what its builds are counted by: its text; Stop's base
-// pushed alone only when it is one old WORK.md-only commit on main. The bash side: buildreal.test.mjs. Run
-// by node's own test runner (devboard/check.sh runner):
+// said; the first item of a list, a wrapped title read whole; what its builds are counted by: its text. The bash side:
+// buildreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyInbox, firstItem, itemState, saveQueue } from '../inbox.ts'
+import { applyInbox, firstItem, itemState } from '../inbox.ts'
 
 // A made-up queue folder: what the inbox's apply says, and whether it went well
 function inbox({ out = '', ok = true } = {}) {
@@ -34,7 +33,7 @@ test('a file not applied is said, and the rest goes on', () => {
 test('an apply that failed whole is said; nothing new: no titles', () => {
   const w = inbox({ ok: false })
   assert.deepEqual(applyInbox(w), [])
-  assert.deepEqual(w.said, ['  inbox not applied: inbox-apply failed (its error above in queue.log)'])
+  assert.deepEqual(w.said, ['  inbox not applied: inbox-take failed (its error above in queue.log)'])
 })
 
 const WORK = `# Work
@@ -72,40 +71,4 @@ test("what an item's builds are counted by: its whole text on one line; a part b
   assert.equal(itemState(work(1), 'Bugs'), '1. **C.** y')
   assert.equal(itemState(WORK, 'Bugs'), '')
   assert.equal(itemState('# Work\n', 'Queue'), '')
-})
-
-// A made-up ../pr-watch for the save: the base's parent, main, the files the base changed
-function repo({ parent = 'main0', main = 'main0', changed = ['WORK.md'], pushed = true } = {}) {
-  const w = {
-    said: [], pushes: [],
-    fetch: () => {},
-    parentOf: () => parent,
-    mainHead: () => main,
-    changedIn: () => changed,
-    pushMain: (sha) => (w.pushes.push(sha), pushed),
-    say: (line) => w.said.push(line),
-  }
-  return w
-}
-
-test('a base that is one WORK.md-only commit on main is pushed, said', () => {
-  const w = repo()
-  assert.equal(saveQueue(w, 'base'), true)
-  assert.deepEqual(w.pushes, ['base'])
-  assert.deepEqual(w.said, ['  pushed the queue change (the build did not finish)'])
-})
-
-test("the tests runner's base, one dev/tests-work.md-only commit on main, is pushed too; the two files together are not", () => {
-  const w = repo({ changed: ['dev/tests-work.md'] })
-  assert.equal(saveQueue(w, 'base'), true)
-  assert.deepEqual(w.pushes, ['base'])
-  assert.equal(saveQueue(repo({ changed: ['WORK.md', 'dev/tests-work.md'] }), 'base'), false)
-})
-
-test('any other base is not pushed: main moved, more files, no parent, or the push failed', () => {
-  for (const r of [repo({ main: 'main1' }), repo({ changed: ['WORK.md', 'app.py'] }), repo({ parent: '', main: '' }),
-    repo({ pushed: false })]) {
-    assert.equal(saveQueue(r, 'base'), false)
-    assert.deepEqual(r.said, [])
-  }
 })

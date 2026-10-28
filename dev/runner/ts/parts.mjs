@@ -4,11 +4,9 @@
 import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueFlakes } from './bugitems.ts'
-import { saveWorld } from './buildworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
 import { hold } from './hold.ts'
-import { saveQueue } from './inbox.ts'
 import { lockWorld } from './lockworld.mjs'
 import { endLines, session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
@@ -63,8 +61,5 @@ export const PARTS = {
   'fix-tree': { args: '<sha>', run: ([sha]) => (shipWorld(f).fixTree(sha) ? 0 : 1) },   // the fix folder clean at <sha>
   'watch-look': { args: '', run: async () => {    // the watchdog's look at every lane, once (a doctor when it finds
     await lookOnce(watchWorld(f))                   // trouble)
-  } },
-  'save-queue': { args: '<sha>', run: ([sha]) => {   // that base pushed when it is one WORK.md-only commit on main
-    saveQueue(saveWorld(f), sha)
   } },
 }

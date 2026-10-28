@@ -69,7 +69,7 @@ Layout:
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `gate-override`) and the marks and caches (`.shipped`, `.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
-  `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
+  `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
   parked ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` (back with Unpark, its queued time new);
@@ -427,7 +427,7 @@ is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). The whole dev 
 listed in `specs/ts-kept.txt` (the pictures that drive PR Watch's own Python, and their tests); `devboard/check.sh
 readers` fails on any other `.py` under dev/. run-queue.sh's commands: `runner/ts/commands.mjs`;
 the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
-docs-day, replay, fix-tree, watch-look, save-queue; the groom session is the tool's, `run-queue.sh groom <queues|tools>`): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+docs-day, replay, fix-tree, watch-look; the groom session is the tool's, `run-queue.sh groom <queues|tools>`): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
 failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
@@ -623,10 +623,10 @@ no question. In flight says "then: <title> · by you" while another build runs (
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
 runner to run in parallel, and not pile up". The tests job's failing tests no longer queue as bug items in WORK.md's
 Bugs: they go to the tests runner's own queue, the folder `dev/queue/tests/` (one file per item, as in the other
-lanes; `queue-add --lane tests` puts one in `inbox/tests/`, said as "tests place N of M"). The fourth runner
+lanes; `queue-add --lane tests` puts one there, said as "tests place N of M"). The fourth runner
 (tmux `pr-watch-testfix`, `LANE=testfix`, "the tests runner") is the bug runner's loop on that list (`runner/ts/buildloop.ts`,
 the same machinery): its own folders `testfix`, `testfix-fix`, `queue-testfix`, `park-testfix` in `../pr-watch-work/`,
-`STOP-testfix`, `.shipped-testfix`, `.queue-base-testfix`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
+`STOP-testfix`, `.shipped-testfix`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
 empty queue waits ("no tests queued: waiting for one"), never stops. It has its own model and effort row, Pause and
 Watch on the board ("Tests in flight" over "Tests"), its own watchdog lane and Stop (`stop-testfix`). It builds in
 parallel with the feature, bug and tools runners: four builds at once, one full suite (DECISIONS.md).
@@ -668,7 +668,7 @@ finishes; then every loop ends (the three runners, the tests job and its suite, 
 watchdog) and every runner session with it, not kept for a resume, and the lock on origin is let go (another Mac
 may build). After the current items: each loop finishes its
 item and ends by itself, then the same. The inbox items a killed build had taken are on main already (pushed before
-it began; `inbox.ts`'s `saveQueue` still pushes a base that is one WORK.md-only commit on main); what a
+it began); what a
 build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,
 which ends the stop (and a Pause) and starts everything; interrupted items build again from scratch. Kept: the
 queues, the inbox, the logs, the branches. Never touched: your own sessions. Spec: `specs/stop-start.md`.
@@ -737,42 +737,37 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   line in queue.log for Errors), and refuses an orphan (a JSON with no `.md`, an `.md` no JSON names) with a line, never silently.
   A move of an old `.item` is refused until then ("not a pair yet").
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
-  the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the queue
-  folder at its next pass; no stop needed.
-  Position by the rule in DECISIONS (turns over size, S S S M M L, from the list's turn in `state/queue-turns.json`),
-  counted on the queue as it will be when the runner next looks (the item being built has removed itself by then).
+  the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner takes it into the queue
+  folder at its next pass (`inbox-take`); no stop needed. Its place is the rule's, not <pos>: turns over size,
+  S S S M M L, from the list's turn in `state/queue-turns.json`.
 - An item lands with the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`,
   shared with `queue-add`): a home path as ~, a team repo as "team-repo"; the commit hook would refuse the whole
   queue change for one.
-- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
-  the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs). With a "Why:" line the item is parked as cut; with none,
-  beside an item of its moment, it is the old version of that item (a remove+add) and leaves, no copy kept.
-- The runner applies the inbox with `run-queue.sh inbox-apply` (`runner/ts/tools/inbox-apply.mjs`; 2026-10-07: an item failed while the removal beside it
-  went through, and the queue lost an item; a pass now takes the hand-dropped items into the folder with `queue-migrate`): a file applied moves to `inbox/done/`; one
-  that is not moves there at once as `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item:
-  <why>", "  not dropped: ...") and a notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
+- `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop from the queue folder
+  (`inbox/bugs/remove-*.txt`: from the Bugs). The item is cut with the reason "removed by its remove file in the inbox".
+- Each pass takes the inbox into the queue folder with `run-queue.sh inbox-take <app|bugs|tests>` (`runner/ts/tools/inbox-take.mjs`;
+  2026-10-07: an item failed while the removal beside it went through, and the queue lost an item): an `.item` file
+  becomes a pair with its `Queued:` line, a remove file drops the item it names, and a file used moves to `inbox/done/`.
+  The counts go in queue.log; a count that differs removes what was written and nothing moves. It prints "took N", or
+  "nothing to take".
 - Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the one order
-  of a list (`run-queue.sh groom` sorts with it): items whose line says "Pinned: first" on top, another Pinned item
+  of a list (`queue-add` places with it, the runners read it): items whose line says "Pinned: first" on top, another Pinned item
   where it is, one with a line "Placed: last" (or "Pinned: last") at the bottom, its 3 days still counting, then the rule: turns
   over size, S S S M M L, from the list's turn in `state/queue-turns.json` (a size with no item passes its turn on;
   within a size bug > behaviour > feature > docs > polish, then the oldest, move-outs last), and an item whose
-  `Queued:` line (`inbox-apply` writes it) is over 3 days old goes right after the pinned ones ("  waited 3 days:
-  <title> goes next", said once). An item of PR Watch's WORK.md with no `Queued:` line gets one at the sort, the
-  time its title first came into the file in git (`runner/ts/groomsort.ts`' stamped; the maintainer, 2026-10-21: "Items already
-  queued get their stamp once, from git"; "  groomed: stamped from git: <title>", the commit's "Queued stamps from
-  git: N"). The board, `/progress`, and all four runners read the same order from the item files of `dev/queue/<lane>/` (migrated across `tools`, `app`, `bugs`, and `tests`): `devboard/hooks/reader/order.ts`, the same order. A runner that starts an item moves its list's turn on (`groom turn`). Each runner syncs `dev/queue/` at the start of its pass and takes the first item file by that order, without a queue commit on `main`.
+  `Queued:` line (`inbox-take` and `queue-add` write it) is over 3 days old goes right after the pinned ones. The board, `/progress`, and all four runners read the same order from the item files of `dev/queue/<lane>/` (migrated across `tools`, `app`, `bugs`, and `tests`): `devboard/hooks/reader/order.ts`, the same order. A runner that starts an item moves its list's turn on (`groom turn`). Each runner syncs `dev/queue/` at the start of its pass and takes the first item file by that order, without a queue commit on `main`.
   `queue-add` places a new item by the same order. Each time a pass adds an item (the maintainer, 2026-10-19: "groom the queues every time a new item is
   added, build and bugs go together, tools are another thing, groom it only when a tool item is added to the queue"),
-  one short `groom` session starts, once the change is on main. Two scopes: the Queue, the Bugs and Waiting for the
-  maintainer (the feature and bug runners share one session at a time) and the tools' queue (the tools runner's own).
+  one short `groom` session starts, once the change is on main. Two scopes: the Queue and the Bugs
+  (the feature and bug runners share one session at a time) and the tools' queue (the tools runner's own).
   A pass that adds several items starts one session; an add made while one runs starts one more after it, never two
   at once. What was added waits in `state/.groom-wanted` (the tools': `.groom-wanted-tools`) until a session takes it;
   the session's lock is `state/.groom.lock` (`.groom-tools.lock`; its pid, a dead holder's, or one held over 2 hours, is taken over), and a
   held lock keeps the wants for the holder or the next pass, and so does a session cut by the usage limit or the network. A removal or a reorder adds nothing, and a groom's own
   drops start no groom. The session reads the new items first and checks every item against DECISIONS.md and the
   newest decisions (the tools': README.md and specs/), and each new item against the others. It drops only what it
-  proves shipped or duplicated (`groom drop`: through each runner's inbox; the tools': its file to `later/tools/` on the `queue`
-  branch when it has a Valuable line, else deleted, git keeping it; the others parked as cut with the why, and a fold ("folded into …") leaves outright), and
+  proves shipped or duplicated (`groom drop`: the item's file to `later/<lane>/` on the `queue`
+  branch when it has a Valuable line, else deleted, git keeping it; a fold ("folded into …") leaves outright), and
   asks you about the rest, a decision against it, two items to merge, or an item whose code a queued spec's later step
   rewrites anyway, never dropped (`groom ask`). It also carries out three rules itself (2026-10-20, the
   maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with a removal file
@@ -881,9 +876,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   (CHANGELOG.md merged by `run-queue.sh changelog-merge`, tests/architecture.json by `ratchet-merge`:
   `runner/ts/mergedrivers.ts`), and again each time main moves while the push waits. Only a
   replay that cannot stops the runner: "stopping: the push could not land".
-- Helpers: `run-queue.sh queue-insert`, `run-queue.sh queue-remove` (only while the runner is stopped), `run-queue.sh unpark
-  <app|bugs|tests|tools> <title> [item file]` (a parked item back in its queue: `runner/ts/tools/unpark.mjs`);
-  they share `runner/ts/queuefile.ts`'s insert and remove with the runner's apply.
+- Helper: `run-queue.sh unpark <app|bugs|tests|tools> <title> [item file]` (a parked item back in its queue:
+  `runner/ts/tools/unpark.mjs`).
 - `usage/usage.ts` (`run-queue.sh usage`): live numbers from Anthropic (cached 5 min), else estimated forward from the last reading
   (`usage/usage-anchor.json`), else from the calibration; `--series` the week hour by hour for the board's chart,
   with when the week started (the Day view's hours). Anthropic's week is a whole %: each reading keeps when it last

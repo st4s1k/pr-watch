@@ -12,10 +12,10 @@
 //                                                   over 4 pages), a bullet per page with its drifts and its pictures
 //                                                   to re-shoot in it, through queue-add. A page under dev/ is never
 //                                                   queued (the maintainer, 2026-10-23). A page a waiting sweep item
-//                                                   names (WORK.md's Queue, Waiting for the maintainer, the inbox) is
-//                                                   left; when a sweep item waits in the Queue or the inbox, the new
-//                                                   pages fold into it: it goes out (its file deleted, or a removal
-//                                                   file) and the one new item holds both, every Confirmed line kept.
+//                                                   names (the queue folder, parked items, the inbox) is left; when
+//                                                   a sweep item waits in the queue or the inbox, the new
+//                                                   pages fold into it: it goes out (its file deleted) and the one
+//                                                   new item holds both, every Confirmed line kept.
 //                                                   --unfinished: the session did not end READY, so the next sweep
 //                                                   starts from this one's "from". Prints what it did, in one line for
 //                                                   queue.log
@@ -24,15 +24,14 @@
 // {"at": ISO, "from", "upto", "finished", "drifts": [{page, old, new, version}], "pictures": [{page, picture,
 // version}], "queued": [page], "waiting": [page], "failed": [{page, why}]}.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isoSeconds, ymd } from '../../../devboard/hooks/reader/clock.ts'
 import { bullets, isSweep, item, pictureLinks, pngSize, stillQueued, summary, swept, sweepPages } from '../docsitem.ts'
 import { deletePair, filesIn } from '../item.mjs'
 import { titleOf } from '../queuedir.ts'
-import { MARK, read, readable } from '../queuefile.ts'
-import { append, load as loadRecord, save, writeNew } from '../records.mjs'
+import { append, load as loadRecord, save } from '../records.mjs'
 import { folders } from '../world.mjs'
 
 const f = folders()
@@ -92,8 +91,7 @@ function picturesOn(page) {
 
 const sizeOf = (picture) => pngSize(onMain(picture) ?? new Uint8Array())
 
-// [{ title, text, path }] of the feature runner's lists asked (its Queue, Waiting for the maintainer: WORK.md of the
-// build folder), its queue folder (dev/queue/app/) and its inbox's pending files (path: the file; '' for one in a list)
+// [{ title, text, path }] of the .item files in an inbox folder (path: the file)
 function itemsIn(dir) {
   try {
     return readdirSync(dir).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort().map((n) => {
@@ -105,18 +103,19 @@ function itemsIn(dir) {
   }
 }
 
-// The queue folder's items (dev/queue/app/), the .item files and the pairs: itemsIn's shape, path the file's real one
-const queuedItems = (lane) => filesIn(join(f.t, 'queue'), join(f.t, 'queue', lane))
-  .map((i) => ({ title: titleOf(i.text), text: i.text, path: join(f.t, 'queue', lane, i.file) }))
+// The items in a queue folder (dev/queue/app/ or its parked/app/), the .item files and the pairs: itemsIn's shape, path
+// the file's real one
+const folderItems = (where) => filesIn(join(f.t, 'queue'), where)
+  .map((i) => ({ title: titleOf(i.text), text: i.text, path: join(where, i.file) }))
 
+// The feature runner's items asked: 'queue' (its queue folder and its inbox's pending files) and 'waiting' (the items
+// parked for the maintainer, dev/queue/parked/app/)
 function waitingItems(lists = ['queue', 'waiting']) {
-  const text = spawnSync('git', ['-C', f.work('dev'), 'show', 'HEAD:WORK.md'], { encoding: 'utf8' }).stdout ?? ''
-  const found = lists.filter((at) => text.includes(MARK[at]))
-    .flatMap((at) => read(text, at).items.map((b) => ({ title: readable(b), text: b.join('\n'), path: '' })))
-  return [...found, ...itemsIn(INBOX), ...(lists.includes('queue') ? queuedItems('app') : [])]
+  const queue = lists.includes('queue') ? [...folderItems(join(f.t, 'queue', 'app')), ...itemsIn(INBOX)] : []
+  return [...queue, ...(lists.includes('waiting') ? folderItems(join(f.t, 'queue', 'parked', 'app')) : [])]
 }
 
-// The docs-sweep item still in the Queue or the inbox (not Waiting for the maintainer), or null
+// The docs-sweep item still in the queue or the inbox (not parked), or null
 const waitingSweep = () => waitingItems(['queue']).find((i) => isSweep(i.title)) ?? null
 
 // <text> queued: '' when it went in, else why not
@@ -130,17 +129,12 @@ function put(text) {
   return (r.stderr ?? '').trim().split('\n').filter(Boolean).at(-1) ?? `queue-add exit ${r.status}`
 }
 
-// The waiting sweep item <old> goes out, the new one holds it: its inbox file deleted, or a removal file (its title
-// without the final period) in the inbox. What undoes it
+// The waiting sweep item <old> goes out, the new one holds it: its pair deleted, or its inbox file. What undoes it
 function retire(old) {
   const queue = join(f.t, 'queue')
   if (old.path.endsWith('.json')) return deletePair(queue, relative(queue, old.path))   // a pair: both files, its undo
-  if (old.path) {
-    unlinkSync(old.path)
-    return () => writeFileSync(old.path, old.text)
-  }
-  const path = writeNew(INBOX, 'remove-docs-sweep', '.txt', old.title.replace(/\.+$/, '') + '\n')
-  return () => rmSync(path, { force: true })
+  unlinkSync(old.path)
+  return () => writeFileSync(old.path, old.text)
 }
 
 function queue(finished) {

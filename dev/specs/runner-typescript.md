@@ -114,7 +114,7 @@ state with the board.
    change was pushed to main alone, `push.ts`'s `pushQueueChange`). ts hands each part its STOP file (STOP), so bash and node name it once. The groom runs in the loop
    after an add (groom.ts; `ts groom <queues|tools>` runs what is wanted, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
    statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
-   `save_queue` keeps its bash name for Stop's end (`ts save-queue`). The tools runner's land lock holds node's own
+   (Stop's `save_queue` and its `ts save-queue` went with the lists.) The tools runner's land lock holds node's own
    pid. Gone, as nothing calls them any more: run-queue.sh's `first_item` and `replay`, common.sh's `ready`, `hold`,
    `let_go` and `quiet_git` (`ts ready` and `ts hold` stay). A few small changes: the 30 s after an item or a park is
    a nap STOP ends (bash: a plain sleep); the feature runner no longer clears the bug runner's `.bugs-idle`, which
@@ -132,7 +132,7 @@ state with the board.
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
    (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom, replay, fix-tree,
-   watch-look, save-queue; tools-watch until 2026-10-08, when the watchdog took every lane: specs/watchdog.md); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
+   watch-look; tools-watch until 2026-10-08, when the watchdog took every lane: specs/watchdog.md); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
    names its answer file, and its item's title as its build started: a park finds the item by it). The answer files
    and the end files the bash read are gone, with them the bash retries: node runs the whole
    runner, so a node that went away no longer matters mid-run. The runner's folders come from where cli.mjs is, $HOME

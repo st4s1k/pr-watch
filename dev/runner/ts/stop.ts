@@ -35,7 +35,6 @@ export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {
   alive(pid: string): boolean
   takeSessions(): string[]                          // the runners' Claude sessions still alive (sessions/*.pid: a
   // "claude -p" that started before its file was written), each pid file gone
-  saveQueue(base: string): void                     // inbox.ts's: that base pushed when it is one WORK.md-only commit
   testsOff(): void                                  // tests-job.json: off
   clearFlight(): void                               // run-queue.sh tools-flight clear
   freeOrigin(): void                                // the lock on origin let go (originlock.ts): another Mac may build
@@ -114,11 +113,6 @@ export function endAll(w: StopWorld) {
   for (const name of [...LOOPS.map(([n]) => n), HEALTH]) w.kill(name)
   endSessions(w)
   w.freeOrigin()
-  for (const mark of ['.queue-base', '.queue-base-bugs', '.queue-base-testfix']) {   // its base: the inbox items applied
-    const base = w.read(mark).trim()
-    if (base) w.saveQueue(base)
-    w.remove(mark)
-  }
   for (const d of BUILDS) keep(w, w.work(d), d, STOPPED_BY_YOU)
   keep(w, w.work(TOOLS_TREE), 'tools', STOPPED_BY_YOU)
   w.testsOff()

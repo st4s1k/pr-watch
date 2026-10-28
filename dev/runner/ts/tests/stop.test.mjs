@@ -20,14 +20,13 @@ function stopWorld(opts = {}) {
   return Object.assign(w, {
     work: (name) => '/home/code/pr-watch-work/' + name,
     living: new Set(opts.living ?? []),
-    sessions: opts.sessions ?? [], saved: [], kept: [], testsJobOff: 0, cleared: 0, freed: [],
+    sessions: opts.sessions ?? [], kept: [], testsJobOff: 0, cleared: 0, freed: [],
     alive: (pid) => w.living.has(pid),
     takeSessions: () => w.sessions,
     keepWork: (dir, name, why) => {
       w.kept.push(`${dir} ${name} · ${why}`)
       return dir.endsWith('/dev') ? { branch: `stopped/${name}-20261007-180300`, ok: true } : null
     },
-    saveQueue: (base) => w.saved.push(base),
     testsOff: () => w.testsJobOff++,
     clearFlight: () => w.cleared++,
     freeOrigin: () => w.freed.push([...w.tmux]),     // the tmux sessions still there as it is let go
@@ -101,12 +100,10 @@ test('a Start meanwhile ends the wait with nothing ended', () => {
   assert.deepEqual(w.killed, ['pr-watch-restart'])
 })
 
-test('the end pushes the queue a killed build took, keeps each build folder work and clears the tools In flight', () => {
-  const w = stopWorld({ alive: [...LOOPS, 'pr-watch-health'], files: { STOPPED: '2026-10-07T18:02:00 now\n', '.queue-base': 'abc1234\n', '.queue-base-bugs': '', '.queue-base-testfix': 'def5678\n',
+test('the end keeps each build folder work and clears the tools In flight', () => {
+  const w = stopWorld({ alive: [...LOOPS, 'pr-watch-health'], files: { STOPPED: '2026-10-07T18:02:00 now\n',
     'tools-flight.json': '{\n "by": "runner",\n "stage": "check"\n}\n' } })
   endAll(w)
-  assert.deepEqual(w.saved, ['abc1234', 'def5678'])   // the tests runner's base too
-  assert.equal(w.there('.queue-base') || w.there('.queue-base-bugs') || w.there('.queue-base-testfix'), false)
   const folders = ['/home/code/pr-watch-work/dev dev', '/home/code/pr-watch-work/bugs bugs',
     '/home/code/pr-watch-work/testfix testfix', '/home/code/pr-watch-work/fix fix',
     '/home/code/pr-watch-work/bugfix bugfix', '/home/code/pr-watch-work/testfix-fix testfix-fix',

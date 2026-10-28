@@ -2964,6 +2964,9 @@ shipped is in `CHANGELOG.md`.
   This replaces "no AI answer, no Jira assign" above. Why: on API-5127, the maintainer's, both subtasks said
   "Nobody's" and "No subtask of yours"; the maintainer: "if a ticket is on me, and it hasn't been worked on, assign
   relevant subtask on me", then "yes" to sorting as soon as the story is yours.
+  The same look says what a subtask needs first ("after API-5159": tests after the code they test); Start takes
+  your subtasks by that need, then blockers, then Jira's rank. Why: on API-5127 the tests subtask started first and
+  neither subtask could finish; the maintainer: "Fix it, VIP".
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

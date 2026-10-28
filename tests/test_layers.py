@@ -43,6 +43,19 @@ class Layers(unittest.TestCase):
             "dashboard/server.py:3: errors.records: reaches into the feature errors's insides: only errors.api",
             "circle: errors -> shop -> errors"])
 
+    def test_only_the_door_sends_or_types_to_a_session(self):
+        self.assertEqual(layers.door_strays(), [], "a message to a session goes through reviews.tell (bin/reviews/tell.py)")
+        planted = {
+            "bin/reviews/tell.py": "messages.send(1)\npaneinput.type_into(1)\n",
+            "bin/core/paneinput.py": "paneinput.type_into(1)\n",
+            "bin/reviews/tests/test_x.py": "messenger.send(1)\n",
+            "bin/pausepass.py": "from core import paneinput\npaneinput.type_into(1)\npaneinput.key(1)\n",
+            "bin/threadsender.py": "reviews.send(1)\nmessenger.send(1)\nsocket.send(1)\n",
+        }
+        self.assertEqual(layers.door_strays(planted), [
+            "bin/pausepass.py:2: paneinput.type_into", "bin/threadsender.py:1: reviews.send",
+            "bin/threadsender.py:2: messenger.send"])
+
     def test_three_features_in_a_circle_are_one_circle(self):
         planted = {"bin/a/api.py": "from b import api\n", "bin/b/api.py": "from c.api import x\n",
                    "bin/c/api.py": "import a.api\n"}

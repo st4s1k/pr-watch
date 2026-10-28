@@ -522,6 +522,20 @@ class Sandbox:
         is still running would write into the folder after it was deleted."""
         stop_all(self.jobs(), timeout)
 
+    def at_prompt(self, name, session):
+        """Claude Code's session list shows tmux window `name` as the idle session `session` with no socket, and its
+        screen ends in an empty prompt: the one door (reviews.tell) types into such a window. A session the list
+        does not show is not reached."""
+        sleeper = subprocess.Popen(["sleep", "300"])
+        self.processes.append(sleeper)
+        folder = os.path.join(self.home, ".claude", "sessions")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, f"{sleeper.pid}.json"), "w") as out:
+            json.dump({"pid": sleeper.pid, "sessionId": session, "cwd": self.home, "name": name, "status": "idle",
+                       "tmux": name}, out)
+        with open(os.path.join(self.fake, "tmux", f"{name}.out"), "a") as pane:
+            pane.write("\n❯ \n")
+
     def close(self, keep=False):
         closers, self.closers = self.closers, []
         try:

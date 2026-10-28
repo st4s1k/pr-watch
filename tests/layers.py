@@ -198,3 +198,22 @@ def violations(files=None, names=None):
     return (found + add_on_violations(files, names, needs, offered) + unknown + deep_needs(needs)
             + ["needs circle: " + " -> ".join(circle) for circle in cycles(needs)]
             + ["circle: " + " -> ".join(circle) for circle in cycles(edges(files, names))])
+
+
+DOOR = {"send": ("messenger", "messages", "reviews"), "type_into": ("paneinput",)}   # attribute -> names it is read on
+DOOR_FILES = ("bin/reviews/tell.py", "bin/reviews/messages.py")
+
+
+def door_strays(files=None):
+    """["path:line: name.attr"] for every send to a session, or typing into its window, outside the one door
+    (bin/reviews/tell.py, its messenger bin/reviews/messages.py) and core: the tests' files are left out."""
+    files = sources() if files is None else files
+    found = []
+    for path, source in sorted(files.items()):
+        if path in DOOR_FILES or path.startswith("bin/core/") or "/tests/" in path or path.startswith("tests/"):
+            continue
+        for node in ast.walk(ast.parse(source, path)):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
+                    and node.value.id in DOOR.get(node.attr, ()):
+                found.append(f"{path}:{node.lineno}: {node.value.id}.{node.attr}")
+    return found

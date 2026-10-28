@@ -18,7 +18,6 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-from core import paneinput  # noqa: E402
 import background  # noqa: E402
 from health import login, probe  # noqa: E402
 import netpasses  # noqa: E402
@@ -26,7 +25,7 @@ import pausedstart  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402
 import server  # noqa: E402
-from kit import clocks  # noqa: E402
+from kit import clocks, door_types  # noqa: E402
 from netpause import api as netpause, pause  # noqa: E402
 from reviews import jobfiles, queue, ready, startsoon, startstep  # noqa: E402
 
@@ -132,11 +131,12 @@ class Top(unittest.TestCase):
         with mock.patch.object(pausedstart.health, "failing", return_value=[]), \
                 mock.patch.object(prwatch, "ask_check", return_value=False), \
                 mock.patch.object(background, "listing", return_value={"queue": {}}), \
-                mock.patch.object(background, "tell") as told, \
-                mock.patch.object(paneinput, "type_into", return_value=paneinput.SENT) as typed, \
-                mock.patch.object(pausepass.health, "transcript", return_value=None):
+                mock.patch.object(background, "tell") as told, door_types(typed := []):
             self.assertFalse(pausedstart.still_paused(manual, at(2)))
-        typed.assert_called_once_with(NAME, "continue", None, None)
+        self.assertEqual(len(typed), 1, "once")
+        self.assertEqual(typed[0][0], NAME)
+        self.assertTrue(typed[0][1].startswith("continue"))
+        self.assertIn("(go on after the pause of", typed[0][1])
         self.assertIn("goes on after its pause", told.call_args[0][1][0][0])
         self.assertNotIn("paused", background.load(path, {})[NAME])
         self.assertEqual(self.status(), "reviewing: step 3/6\nreading the diff\n")
@@ -181,12 +181,11 @@ class Top(unittest.TestCase):
             pausepass.turn(self.config, NAME, record, at(20))
         prwatch.write_json(background.home(self.config, "sessions.json"), {NAME: record})
         with clocks(stamp(21), 2260), mock.patch.object(background, "listing", return_value={"queue": {}}), \
-                mock.patch.object(paneinput, "type_into", return_value=paneinput.SENT) as typed, \
-                mock.patch.object(pausepass.health, "transcript", return_value=None):
+                door_types(typed := []):
             said = pausepass.go_on_next(self.config, set(), at(21))
             record = background.load(background.home(self.config, "sessions.json"), {})[NAME]
             self.assertEqual(pausepass.ends_at(record, self.config), at(46), "its 30 min, and the 16 it waited")
-        typed.assert_called_once_with(NAME, "continue", None, None)
+        self.assertEqual([(window, text.split("\n")[0]) for window, text in typed], [(NAME, "continue")])
         self.assertIn("goes on after its pause", said[0][0])
         self.assertEqual(record["pausedFor"], 60, "only the minute after the pause's end: the rest was not counted")
         self.assertEqual(self.status(), "reviewing: step 3/6\nreading the diff\n", "its status line as before")

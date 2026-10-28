@@ -13,7 +13,9 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import files, paneinput  # noqa: E402
+sys.path.insert(0, TESTS)
+from core import files  # noqa: E402
+from kit import door_types  # noqa: E402
 import ticketgoon  # noqa: E402
 from tickets import starts, work  # noqa: E402
 
@@ -39,6 +41,9 @@ class Turn(unittest.TestCase):
         self.hold(STARTED)
         self.step("plan")
         self.typed = []
+        typed = door_types(self.typed)
+        typed.start()
+        self.addCleanup(typed.stop)
         self.idle_since = T0 - timedelta(minutes=5)
 
     def hold(self, record):
@@ -50,22 +55,22 @@ class Turn(unittest.TestCase):
     def step(self, name):
         work.step(self.config["state_dir"], "ABC-11", name, T0 - timedelta(minutes=30))
 
-    def type_into(self, window, text, log, before):
-        self.typed.append((window, text))
-        return "sent"
-
     def turn(self, now=T0, busy=False):
         row = {"session": "s1", "pid": 1, "busy": busy, "waiting": "", "since": stamp(self.idle_since), "updated": 1,
                "started": 1}
         with mock.patch.object(ticketgoon.health, "sessions", return_value=[row]):
-            ticketgoon.turn(self.config, now, self.type_into)
+            ticketgoon.turn(self.config, now)
 
     def test_an_idle_planning_session_is_told_what_is_open_and_its_count_kept(self):
         self.turn()
-        self.assertEqual(self.typed, [("pr-watch+dev-api-ABC-1", "Your task still has open items: the plan in "
-                                       "plan.md, then the step planned. Continue with them. If one is blocked, say "
-                                       "what is blocking it.")])
+        self.assertEqual([(window, text.split("\n")[0]) for window, text in self.typed], [(
+            "pr-watch+dev-api-ABC-1", "Your task still has open items: the plan in plan.md, then the step planned. "
+            "Continue with them. If one is blocked, say what is blocking it.")])
         self.assertEqual((self.kept()["nudged"], self.kept()["nudgedAt"]), (1, stamp(T0)))
+        with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
+            lines = [line for line in log if "go on with its open items" in line]
+        self.assertEqual(len(lines), 1, "the door's one line for the nudge")
+        self.assertIn("(1 of 2)", lines[0])
 
     def test_at_most_twice_a_start(self):
         for minutes in (0, 10, 20, 30):
@@ -105,7 +110,6 @@ class Turn(unittest.TestCase):
         row = {"session": "s1", "pid": 1, "busy": False, "waiting": "", "since": stamp(self.idle_since), "updated": 1,
                "started": 1}
         with mock.patch.object(ticketgoon.health, "sessions", return_value=[row]), \
-                mock.patch.object(paneinput, "type_into", self.type_into), \
                 mock.patch.object(ticketgoon.prwatch, "report") as report:
             hooks["check"](self.config, self.config["state_dir"], stamp(T0))
         self.assertEqual(len(self.typed), 1)

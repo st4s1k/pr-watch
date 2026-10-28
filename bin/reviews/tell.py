@@ -1,11 +1,14 @@
 """The one door for a message to a Claude session: tell(config, record, text, mark). It picks the way by the session's
-state, sends once, and writes one line in actions.log (what, to whom, how, the result).
+state, sends once, and writes one line in actions.log (what, to whom, how, the result). A layers test
+(tests/test_layers.py) fails any other send to a session or typing into its window.
 
 - The session takes Claude Code's messages: the messenger (messages.py) sends it. A send that fails for another reason
   than a timeout is typed into the window once, when the session waits at its prompt.
 - It takes none (a terminal one, an older Claude Code): the text is typed into its tmux window, only while the window
   shows an empty-looking input line and the session waits on no question (the keys would answer it). PR Watch types
-  today for this: a "go on" after a pause and the end of a dev session, which reach a window with no socket.
+  today for this: a "go on" after a pause (bin/pausepass.py), a dev session told it no longer has its ticket
+  (bin/devend.py), the nudge to keep going (keepgoing.py) and your session's message to the review
+  (bin/threadreview.py): each reaches a window with no socket.
 - No process of it runs: "not reached", nothing is sent.
 
 The one retry rule: a failure that is not a timeout goes to the window once; a timeout goes nowhere. A send that timed

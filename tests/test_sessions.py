@@ -5523,9 +5523,10 @@ class ThreadWithTheReview(unittest.TestCase):
         return self.box.lines(os.path.join("tmux", "review-api-199.sent"))
 
     def test_a_reply_by_the_command_is_typed_into_the_reviews_window_and_shows_under_the_finding(self):
+        self.box.at_prompt("review-api-199", self.sessions()["review-api-199"]["session"])   # it takes no messages
         said = self.reply("f1", "fixed locally: three tries now")
         self.assertIn("(0, 'sent to the review: pr-watch types it into its window, and brings its answer here')", said)
-        self.assertIn("api PR 199: 1 message(s) of your session typed into the review's window (tmux review-api-199): "
+        self.assertIn("api PR 199: 1 message(s) of your session told to the review's window (tmux review-api-199): "
                       "sent", said)
         sent = self.sent()
         self.assertEqual(len(sent), 1)

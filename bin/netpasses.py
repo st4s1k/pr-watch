@@ -3,7 +3,7 @@
 Code's own "API Error" line for a connection that failed) is paused as Pause pauses one (bin/pausepass.py), by "the
 network drop": its worker is free, its session and folder kept, and on others' PRs its "reviewing" lock stays, line
 2 of its status file saying "paused: no network", so nothing merges half-reviewed. Once the pause ends, its turn comes:
-it goes on first in its queue, in its own session (pausepass.go_on_next() types "continue", after the sessions' lock).
+it goes on first in its queue, in its own session (pausepass.go_on_next() tells it "continue", after the sessions' lock).
 A pass Claude Code gives up on in the first minutes after the pause ended goes on the same way, once per pause. Its
 time limit does not count the pause (netpause.uncounted()).
 

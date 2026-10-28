@@ -4,8 +4,9 @@
 // and its source, a radio (the subscription, the API credit or a cloud session, runner/ts/cloud.ts). The credit and the
 // cloud each have a master switch at the card's foot: off, no runner uses that source (inEffect).
 // A pick from the board's model or effort dropdown of either line, or a press on workflows or a source, shows at
-// once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of a run of presses, whole, the latest
-// last; run-queue.sh settings reads it as each session starts. Pure, no $.
+// once; settingsio.ts has run-queue.sh set-setting write each one to state/sessions.json SETTINGS_MS after the last of
+// a run of presses (runner/ts/settingwrite.mjs, the file's one writer); run-queue.sh settings reads it as each session
+// starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings, RunStage, Source, StageSetting } from './model.ts'
 import { rowsOf, type Versions } from './models.ts'
 
@@ -50,18 +51,22 @@ export const inEffect = (pick: Source, api: boolean, cloud: boolean): Source =>
 
 // One part set: a line's model or effort to the value picked, workflows on and off, the source picked
 export function changed(s: SessionSetting, part: Part, value?: string): SessionSetting {
-  if (part === 'workflows') return { ...s, workflows: !s.workflows }
+  if (part === 'workflows') return { ...s, workflows: value === undefined ? !s.workflows : value === 'true' }
   if (part === 'source') return SOURCES.includes(value as Source) ? { ...s, source: value as Source } : s
   const [stage, key] = part.split('.') as [RunStage, 'model' | 'effort']
   return value ? { ...s, [stage]: { ...s[stage], [key]: value } } : s
 }
 
 // The settings the board's presses set, and their writes: `seq` counts the presses, `written` the last one on disk
-export const pending = { want: null as Settings | null, seq: 0, written: 0, writing: null as Promise<void> | null }
+// and `changes` the presses not yet handed to run-queue.sh set-setting (the file's one writer)
+export type Change = { lane: Lane; part: Part; value: string }
+export const pending = { want: null as Settings | null, seq: 0, written: 0, writing: null as Promise<void> | null,
+  changes: [] as Change[] }
 
 export function press(d: BoardData | null, lane: Lane, part: Part, value?: string) {
   const now = pending.want || shown(d)
   pending.want = { ...now, [lane]: changed(now[lane], part, value) }
+  if (part === 'workflows' || value) pending.changes.push({ lane, part, value: part === 'workflows' ? String(!now[lane].workflows) : value! })
   pending.seq += 1
   return d ? { ...d, settings: pending.want } : d
 }
@@ -76,4 +81,3 @@ export function settingsAfterRead(d: BoardData, settledAtStart: boolean): BoardD
   return d
 }
 
-export const settingsJson = (s: Settings) => JSON.stringify(s, null, 1) + '\n'

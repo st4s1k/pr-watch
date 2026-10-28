@@ -7,18 +7,23 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Settings, Source } from '../hooks/model.ts'
 import { DEFAULT } from '../hooks/settings.ts'
-import { changed, inEffect, options } from '../hooks/settings.ts'
+import { changed, inEffect, options, shown, type Lane, type Part } from '../hooks/settings.ts'
 import { MODEL_ROWS } from '../hooks/models.ts'
 import { RUNNING, WATCHED } from './fixtures.ts'
 import { place, type Node } from '../hooks/layout.ts'
 import { board, face, findAll, fits, must, opened, pick, runs, said, stubs, TOOLS, type Calls, type Ui } from './kit.tsx'
 
-const FILE = TOOLS + '/state/sessions.json'
 // What a line's dropdowns and button say, as drawn shut ("model: Default · Opus 5.5 ▾", "[ workflows off ]")
 const faces = (tree: Node, line: string) => findAll(must(tree, line), 'Button').map(face)
 const BY_SIZE = 'by size (S medium, else high)'
 const now = async (ui: Ui, line: string) => faces((await ui.drawn()) as unknown as Node, 'set-runner-' + line + '-line')
-const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === FILE + '.tmp').at(-1)?.[1] || 'null') as Settings | null
+const sets = (calls: Calls) => calls.runs.filter((a) => a[2] === 'set-setting')
+// What the runs of run-queue.sh set-setting leave in the file, from the defaults (null: none ran)
+const written = (calls: Calls): Settings | null => sets(calls).reduce<Settings | null>((all, a) => {
+  const lane = (a[3] === 'runner' ? '' : a[3]) as Lane
+  const now = all || shown(null)
+  return { ...now, [lane]: changed(now[lane], a[4] as Part, a[5]) }
+}, null)
 
 const lane = (plan: [string, string], build: [string, string], workflows = false, source: Source = 'api') =>
   ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, source })
@@ -122,7 +127,7 @@ test('the effort options: default, by size, low to max, the one set kept; a pick
     .toEqual(['subscription', 'subscription', 'cloud', 'subscription'])                              // a pick counts while its master is on
 })
 
-test('a press shows at once; state/sessions.json is written whole after the last of a run of presses', async ($, on) => {
+test('a press shows at once; state/sessions.json is written (run-queue.sh set-setting, one run per press) after the last of a run of presses', async ($, on) => {
   const { calls, clock } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
   await pick(ui, 'set-runner-plan-model', 'sonnet')
@@ -136,8 +141,8 @@ test('a press shows at once; state/sessions.json is written whole after the last
   expect(written(calls)).toEqual({ '': lane(['fable', 'by-size'], ['sonnet', 'by-size']),
     bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), testfix: lane(['opus', 'by-size'], ['sonnet', 'by-size']),
     tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, 'cloud') })
-  expect(calls.writes.filter(([p]) => p === FILE + '.tmp')).toHaveLength(1)
-  expect(calls.runs).toContainEqual(['/bin/mv', '-f', FILE + '.tmp', FILE])
+  expect(sets(calls).map((a) => a.slice(3))).toEqual([['runner', 'plan.model', 'sonnet'], ['runner', 'plan.model', 'fable'],
+    ['bugs', 'workflows', 'true'], ['tools', 'build.effort', 'high'], ['tools', 'source', 'cloud']])   // each press, in order
 })
 
 test('the source is a radio: a press picks it and unpicks the others, on every runner; a switched-off master shows the pick dim', async ($, on) => {

@@ -9,8 +9,8 @@ import { ship } from '../ship.ts'
 import { shipKit } from './shipkit.mjs'
 
 const TOP = 'top0'
-const item = (n) => `${n}. **Item ${n}.** *(S · bug)* Alone: \`tests/run.sh t.A.test_${n}\`.\n   Queued: 2026-10-24 10:00\n`
-const QUEUE = `## Queue (in order)\n\n${[1, 2, 3].map(item).join('\n')}\n## Done\n`
+const item = (n) => ({ title: `Item ${n}.`, text: `**Item ${n}.** *(S · bug)* Alone: \`tests/run.sh t.A.test_${n}\`.\nQueued: 2026-10-24 10:00` })
+const QUEUE = [1, 2, 3].map(item)
 
 function world(commits = [1, 2, 3]) {
   const w = shipKit()
@@ -80,7 +80,7 @@ test('a kept commit whose tests fail once the dropped one is gone: it goes back 
 
 test('a Retry alone item alone whose tests still fail parks', async () => {
   const w = world([1])
-  w.queues['c1^'] = `## Queue (in order)\n\n${item(1).replace('\n', '\nRetry alone: no commit.\n')}\n## Done\n`
+  w.queues['c1^'] = [{ ...item(1), text: item(1).text.replace('\n', '\nRetry alone: no commit.\n') }]
   w.failingTests = ['t.A.test_1']
   assert.equal(await ship(w, TOP, 'Item 1.'), 'parked')
   assert.deepEqual(pushes(w), [])

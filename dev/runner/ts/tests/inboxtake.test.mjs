@@ -1,6 +1,6 @@
 // run-queue.sh inbox-take tool (runner/ts/tools/inbox-take.mjs): a lane's inbox goes into dev/queue/<lane>/: an .item file
-// becomes a pair with its Queued line (stamped when it has none), a remove-*.txt file drops the folder item whose title
-// starts so, the files used go to done/; the counts are said in queue.log and a count that differs removes what was
+// becomes a pair with its Queued line (stamped when it has none), a remove-*.txt file is left where it is, the files used
+// go to done/; the counts are said in queue.log and a count that differs removes what was
 // written. Made-up clones with a bare origin (queuekit.mjs). Run:
 //   node --no-warnings --test runner/ts/tests/inboxtake.test.mjs
 import assert from 'node:assert/strict'
@@ -39,14 +39,13 @@ test('an item with no Queued line is stamped from its file\'s time', (t) => {
   assert.match(JSON.parse(k.read(k.tools, 'queue', 'bugs', 'plain-one.json')).queued, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)
 })
 
-test('a remove file drops the folder item whose title starts so, and its file goes to done/', (t) => {
-  const k = taking(t, { '01-old-one.item': item('Old one.'), '02-keep-one.item': item('Keep one.') }, 'tests')
-  assert.deepEqual(said(k.run('inbox-take', ['tests'])), [0, 'took 2'])
+test('a remove file in the inbox is left where it is: nothing is dropped', (t) => {
+  const k = taking(t, { '01-old-one.item': item('Old one.') }, 'tests')
+  assert.deepEqual(said(k.run('inbox-take', ['tests'])), [0, 'took 1'])
   writeFileSync(join(k.inbox, 'remove-old.txt'), 'Old one\n')
-  assert.deepEqual(said(k.run('inbox-take', ['tests'])), [0, 'took 0'])
-  assert.deepEqual(k.folder('tests'), ['keep-one.json'])
-  assert.deepEqual(k.onOrigin('tests'), ['keep-one.json'])
-  assert.deepEqual(readdirSync(join(k.inbox, 'done')).sort(), ['01-old-one.item', '02-keep-one.item', 'remove-old.txt'])
+  assert.deepEqual(said(k.run('inbox-take', ['tests'])), [0, 'nothing to take'])
+  assert.deepEqual(k.folder('tests'), ['old-one.json'])
+  assert.deepEqual(readdirSync(k.inbox).filter((n) => n.endsWith('.txt')), ['remove-old.txt'])
 })
 
 test('an item already in the folder is not written twice', (t) => {
@@ -76,15 +75,6 @@ console.log(JSON.stringify(m.take(lossy, 'app')))`
   assert.deepEqual(readdirSync(join(k.tools, 'queue', 'items')), [])   // the .md files made are taken back too
   assert.ok(k.log().includes('the counts differ: nothing taken'))
   assert.deepEqual(readdirSync(k.inbox).sort(), ['01-first.item', '02-second.item'])
-})
-
-test('a remove file and an item that replaces it: the old one goes, the new one lands', (t) => {
-  const k = taking(t, { '01-fix-card.item': item('Fix the card.') })
-  k.run('inbox-take', ['app'])
-  writeFileSync(join(k.inbox, 'remove-fix.txt'), 'Fix the card\n')
-  writeFileSync(join(k.inbox, '02-fix-card-top.item'), item('Fix the card top.'))
-  assert.deepEqual(said(k.run('inbox-take', ['app'])), [0, 'took 1'])
-  assert.deepEqual(k.folder('app'), ['fix-the-card-top.json'])
 })
 
 test('a file that cannot be an item moves to done/ as .failed, said, and the others still land', (t) => {

@@ -69,7 +69,6 @@ export function shipHome(it) {
   h.queueItems = async (...titles) => {
     await h.runQueue(['queuedir', 'ensure'])
     const root = join(h.t, 'queue')
-    write(join(root, 'migrated-app.txt'), 'migrated\n')
     for (const title of titles) {
       const id = slugOf(title)
       writePair(root, 'queued', { id, title, size: 'S', kind: 'feature', lane: 'app', content: [`items/${id}.md`], queued: ymdhm(new Date()),

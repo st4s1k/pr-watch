@@ -168,7 +168,7 @@ async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
 // The dev board's Tools lane and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
-  const q = toolsQueue((await folderItems(io, f, 'tools')) ?? [], record, io.tools)
+  const q = toolsQueue(await folderItems(io, f, 'tools'), record, io.tools)
   return { queue: { ...q, next: withVips(await specsFound(io, q.next), await vipTitles(io, f, 'tools')) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record),
     ...(await toolsDone(io, f, str(record?.stage) === 'live' ? plain(str(record?.item)) : '')) }
 }

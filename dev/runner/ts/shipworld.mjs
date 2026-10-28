@@ -19,6 +19,7 @@ import { releaseClock } from './releasetime.mjs'
 import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
 import { partFile, slugOf } from './names.ts'
 import * as queuedir from './queuedir.mjs'
+import { titleOf } from './queuedir.ts'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, logLines, ownEnv, quietGit, runInto, runTests,
   sayer, toolLogged } from './world.mjs'
@@ -165,8 +166,7 @@ export function shipWorld(f, end = '', queueLane = '') {
     markParked: (slug, sha) => {
       git(f.repo, 'update-ref', `refs/parked/${slug}`, sha)
     },
-    queueAt: () => '## Queue (in order)\n\n' +
-      queuedir.items(fl).map((i, n) => `${n + 1}. ${i.text.trim().replaceAll('\n', '\n   ')}`).join('\n') + '\n',
+    queueAt: () => queuedir.items(fl).map((i) => ({ title: titleOf(i.text), text: i.text.trim() })),
     queueDone: (item, sha) => {                      // '' when marked or nothing more to try; else why it failed
       const names = queuedir.exact(fl, item)
       if (names.length !== 1) {                      // a try again cannot help: said, settled

@@ -1,30 +1,25 @@
 // The board's Errors card: each PR Watch error record the runner's triage took (run-queue.sh errors; the store is
 // state/errors.json, runner/ts/errorstore.ts writes it), what it decided and how far that got, from the log lines the
-// read already holds and, for an item dropped and queued again, the bug runner's inbox (reader/requeued.ts); and how
-// many were handled today and are still in progress. Its follow() and status() are errorwatch's too (--list, --clear:
+// read already holds; and how many were handled today and are still in progress. Its follow() and status() are errorwatch's too (--list, --clear:
 // runner/ts/errorstore.ts), one following for both.
 import type { ErrorCounts, ErrorOutcome, ErrorRow } from '../model.ts'
 import { iso, stamp, when, ymd } from './clock.ts'
 import { asRecord, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
 import { landed } from './landed.ts'
-import { requeues, type Requeue } from './requeued.ts'
 
 type Entry = Record<string, unknown>
 const QUEUED = ['bug', 'back']                       // the kinds that queued an item, followed in queue.log
-const CHANGE = 'WORK.md: queued '                    // the bug runner's queue change: "dropped <title start>; <title>; …"
 const WEEK_MS = 7 * 24 * 3600 * 1000                 // "came back this week": the last 7 days
 const key = (title: unknown) => plain(str(title).trim()).trim()
 const outcomeOf = (e: Entry) => (e.outcome && typeof e.outcome === 'object' ? (e.outcome as Record<string, unknown>) : null)
-const matches = (name: string, t: string) => !!name && (name.startsWith(t) || t.startsWith(name))   // a title start or whole
 
-// Each followed title's state, and the title a dropped one was queued again as
+// Each followed title's state (moved: the title a dropped one was queued again as; the queue folder moves none)
 export type Followed = { state: Map<string, string>; moved: Map<string, string>; want: Map<string, number> }
 
 // Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z, parked
-// or dropped; one dropped and queued again in the same change under a new title is followed under that title from then
-// on; only the bug runner's lines after the record was taken count
-export function follow(entries: Entry[], log: string[], requeued: Requeue[]): Followed {
+// or dropped; only the bug runner's lines after the record was taken count
+export function follow(entries: Entry[], log: string[]): Followed {
   const want = new Map<string, number>()
   for (const e of entries) {
     const o = outcomeOf(e) || {}
@@ -43,29 +38,6 @@ export function follow(entries: Entry[], log: string[], requeued: Requeue[]): Fo
   let shipping = new Set<string>()
   let unreleased = new Set<string>()
   const fixed = (ts: Iterable<string>, v: string) => { for (const t of ts) state.set(t, 'fixed in ' + v) }
-  // A queue change that dropped a followed title: the item queued with it in that change (its removal's file in the
-  // bug runner's inbox, its title among what the change queued) is followed from then on; with none, it is dropped
-  const drop = (text: string, at: number) => {
-    const parts = text.slice(CHANGE.length).split('; ')
-    const names = parts.filter((p) => p.startsWith('dropped ')).map((p) => key(p.slice(8)))
-    const queued = parts.filter((p) => !p.startsWith('dropped ')).join('; ')
-    for (const t of [...want.keys()]) {
-      if (at < want.get(t)! || moved.has(t) || state.get(t)!.startsWith('fixed') || !names.some((n) => matches(n, t))) continue
-      const again = requeued.filter((r) => matches(key(r.start), t) && text.includes('dropped ' + r.start))
-        .flatMap((r) => r.titles).find((n) => queued.includes(n))
-      if (again !== undefined && key(again) === t) continue          // queued again under the same title
-      shipping.delete(t)
-      unreleased.delete(t)
-      if (again === undefined) {
-        state.set(t, 'dropped')
-        continue
-      }
-      const n = key(again)
-      moved.set(t, again)
-      if (!state.has(n)) state.set(n, 'queued')
-      want.set(n, Math.min(at, want.get(n) ?? at))
-    }
-  }
   for (const l of log) {
     const at = stamp(l)?.getTime()
     if (at === undefined) continue
@@ -98,8 +70,6 @@ export function follow(entries: Entry[], log: string[], requeued: Requeue[]): Fo
       for (const t of shipping) state.set(t, 'pushed')
       for (const t of shipping) unreleased.add(t)
       shipping = new Set()
-    } else if (text.startsWith(CHANGE)) {
-      drop(text, at)
     } else {
       const parked = /^\s+parked "(.+?)":/.exec(text)
       const name = parked ? key(parked[1]) : ''
@@ -153,11 +123,11 @@ const local = (at: unknown, now: Date) => {
   return t ? when(t, now) : ''
 }
 
-// The rows newest first, and the counts; <inbox> the bug runner's (inbox/bugs)
-export async function errors(io: Io, path: string, log: string[], inbox: string): Promise<[ErrorRow[], ErrorCounts]> {
+// The rows newest first, and the counts
+export async function errors(io: Io, path: string, log: string[]): Promise<[ErrorRow[], ErrorCounts]> {
   const found = await readJson(io, path)
   const entries = (Array.isArray(found) ? found : []).filter((e) => e && typeof e === 'object' && !Array.isArray(e)) as Entry[]
-  const followed = follow(entries, log, entries.some((e) => QUEUED.includes(str(outcomeOf(e)?.kind))) ? await requeues(io, inbox) : [])
+  const followed = follow(entries, log)
   // an item that landed or was dropped outside the bug runner (by hand, from the cloud): main's own commits say so
   const ids = recordsOf(entries, followed.moved)
   const open = new Map([...followed.want].filter(([t]) => ['queued', 'building'].includes(followed.state.get(t) ?? ''))

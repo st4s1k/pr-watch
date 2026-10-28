@@ -3,7 +3,7 @@
 // (originlock.ts: one Mac builds), the daily docs sweep (docsweep.ts), the inbox on the base (inbox.ts), the groom
 // after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
-// It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
+// It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's stateOf the same), or
 // after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending. A session
 // stopped by the account's usage limit or the network is built again later on the same base, never parked. The queue
 // is the folder dev/queue/<lane>/, so a pass puts nothing on main before its build. Before each build, what its build
@@ -13,11 +13,11 @@
 // starts nothing and pushes nothing while the Bugs queue has an item (bugswait.ts); a ship that found one is held:
 // its item stays in the queue and is built again once Bugs are empty. Pure: the runner's world comes
 // in as a BuildWorld, the real one in buildworld.mjs.
-import { sameTitle, tagOf } from '../../devboard/hooks/reader/items.ts'
+import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
 import { bugsLook, type BugsWorld } from './bugswait.ts'
 import type { CloudWorld } from './cloud.ts'
-import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
+import { applyInbox, stateOf, type InboxWorld, type Queued, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
@@ -45,7 +45,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   subjects(from: string, to: string): string[]      // the commit subjects after <from> up to <to>, oldest first
-  workAt(sha: string): string                       // the queue folder's items as a list, as of that commit
+  workAt(sha: string): Queued[]                     // the queue folder's items in order, as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
   planPrompt(): string                              // runner/prompt-plan.md
@@ -223,10 +223,10 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       if (base && !start && w.onMain(base)) base = ''   // its item shipped: main's list is the one to read
       const from = start || base || w.mainHead()
       start = ''
-      const added = applyInbox(w)                   // new items and removals, put into the queue folder
+      const added = applyInbox(w)                   // new items, put into the queue folder
       await w.groom(w.list, added)                  // an item added (or one left wanted): the groom looks
       const work = w.workAt(from)
-      const item = vip?.title ?? firstItem(work, w.list)   // the item being shipped removed itself there
+      const item = vip?.title ?? work[0]?.title ?? ''   // the item being shipped removed itself there
       if (w.lane === 'bugs' || w.lane === 'testfix') {
         if (!item) {                                // nothing waits: look again in 5 min, from main
           if (!(await finish())) return 'stopping'
@@ -238,7 +238,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         }
         w.setIdle(false)
       }
-      if (!item || (!vip && built.stuck(itemState(work, w.list)))) {
+      if (!item || (!vip && built.stuck(stateOf(work[0])))) {
         if (!(await finish())) return 'stopping'
         if (held) continue                          // the last item was held: it is built again, the queue is not empty
         w.say(item ? `no progress on "${item}" twice: stopping` : 'the queue is empty: done')
@@ -249,9 +249,9 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         start = from
         continue
       }
-      const picked = w.lane === 'testfix' && !vip ? pickBatch(work, w.list) : []
+      const picked = w.lane === 'testfix' && !vip ? pickBatch(work) : []
       const batch = recheck(w, picked, w.mainHead(), () => w.came(w.stop))   // the tests runner: items passing on main leave with no session
-      if (batch.length < picked.length || (picked.length && w.came(w.stop))) {   // or a STOP: the pass top ends it           // (their removals are applied and pushed by the next pass)
+      if (batch.length < picked.length || (picked.length && w.came(w.stop))) {   // or a STOP: the pass top ends it
         built.again()                               // a pass that drops an item is no build try of the first one
         if (!(await finish())) return 'stopping'
         continue
@@ -270,7 +270,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       const spec = w.itemSpec?.(item) ?? item
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
-        slug: slugOf(item), size: batch.length > 1 ? 'M' : tagOf(work, item)?.size ?? '',
+        slug: slugOf(item), size: batch.length > 1 ? 'M' : inboxItem(work.find((q) => sameTitle(q.title, item))?.text ?? '')?.size ?? '',
         planTask: (file, wrong) => planPrompt(w.planPrompt(), from, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
         buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testRules(from), spec,
           w.lane === 'testfix' ? '' : w.partPath(item)) +

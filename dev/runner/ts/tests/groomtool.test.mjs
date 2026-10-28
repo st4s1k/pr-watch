@@ -1,20 +1,18 @@
-// The tool groom (runner/ts/tools/groom.mjs, its pure part runner/ts/groomsort.ts) in temp folders: a list put in the
-// order by the fewest moves; the place a new item gets; the turns, saved and moved on past an item started (not a
-// pinned, placed-last or 3-day one; the tools' and a folder's own); the groom session's drops (a tools item's file
-// cut), asks, begin and summary. The order itself: devboard/tests/order.test.ts. Run:
+// The tool groom (runner/ts/tools/groom.mjs, its pure part runner/ts/groomsort.ts) in temp folders: the place a new item
+// gets; the turns, saved and moved on past an item started (not a
+// pinned, placed-last or 3-day one; the tools' and a folder's own); the groom session's drops (an item's file cut
+// in the queue, bugs and tools lanes), asks, begin and summary. The order itself: devboard/tests/order.test.ts. Run:
 //   node --no-warnings --test runner/ts/tests/groomtool.test.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
-import { groomed, place, summary } from '../groomsort.ts'
-import { readable } from '../queuefile.ts'
+import { place, summary } from '../groomsort.ts'
 import { tempDir } from './tempdir.mjs'
 import * as G from '../tools/groom.mjs'
 
 const item = (n, title, tag, more = '') => [`${n}. **${title}.** *(${tag})* Text.` + (more ? ` ${more}` : ''), '   More.']
-const titles = (blocks) => blocks.map((b) => readable(b).replace(/\.+$/, ''))
 const ago = (hours, now = new Date()) => `   Queued: ${ymdhm(new Date(now.getTime() - hours * 3600_000))}`
 const NOW = new Date(2026, 9, 21, 12, 0)
 
@@ -28,18 +26,19 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0 }) {
   const commits = []
   const cuts = []
   const errors = []
-  const tools = join(d, 'queue', 'tools')
+  const folder = (lane) => join(d, 'queue', lane)
+  const tools = folder('tools')
   Object.assign(G.at, {
     turns: join(d, 'state', 'queue-turns.json'), record: join(d, 'state', 'groom.json'),
     now: () => NOW,
     queue: {                                        // the tools' queue folder, no git: the commit's message is the check
-      find: (lane, start) => readdirSync(tools).map((n) => n.slice(0, -5))
-        .find((n) => readFileSync(join(tools, n + '.item'), 'utf8').startsWith('**' + start)) ?? null,
-      titleIn: (lane, name) => /^\*\*(.*?)\*\*/.exec(readFileSync(join(tools, name + '.item'), 'utf8'))[1],
+      find: (lane, start) => readdirSync(folder(lane)).map((n) => n.slice(0, -5))
+        .find((n) => readFileSync(join(folder(lane), n + '.item'), 'utf8').startsWith('**' + start)) ?? null,
+      titleIn: (lane, name) => /^\*\*(.*?)\*\*/.exec(readFileSync(join(folder(lane), name + '.item'), 'utf8'))[1],
       drop: (lane, name, why) => {                  // to later/ when valuable, else deleted (queuedir.mjs)
         if (why.includes('unsaved')) return { refused: `tools/${name}.json: not in git yet, kept` }
         cuts.push([name, why])
-        rmSync(join(tools, name + '.item'))
+        rmSync(join(folder(lane), name + '.item'))
         return { to: why.includes('valuable') ? 'later' : 'deleted' }
       },
       save: (message) => commits.push(message),
@@ -75,16 +74,6 @@ function captured(fn) {
   }
 }
 
-test('the fewest moves: equal ones keep the order they came in, a sorted list moves nothing', () => {
-  const blocks = [['1. **Move-out: a part.** *(S · bug)* Text.'], item(2, 'L feature', 'L · feature'), item(3, 'S polish', 'S · polish'),
-    item(4, 'S bug', 'S · bug'), item(5, 'S polish two', 'S · polish'), item(6, 'M bug', 'M · bug')]
-  assert.deepEqual(titles(groomed(blocks, 0, NOW)[0]), ['S bug', 'S polish', 'S polish two', 'M bug', 'L feature', 'Move-out: a part'])
-  const few = [item(1, 'A', 'M · feature'), item(2, 'B', 'M · feature'), item(3, 'C', 'M · feature'), item(4, 'D', 'S · behaviour')]
-  const [ordered, moves] = groomed(few, 0, NOW)
-  assert.deepEqual(moves, [['D.', 4, 1]])
-  assert.deepEqual(groomed(ordered, 0, NOW)[1], [])
-})
-
 test('a new item goes after the pinned ones and after its own size and kind; one pinned after an item, right after it', () => {
   const items = ['**Pinned L.** *(L · behaviour)* Pinned: first.', '**Pinned S.** *(S · polish)* Pinned: first.',
     '**M feature.** *(M · feature)* x', '**S polish.** *(S · polish)* x', '**S behaviour.** *(S · behaviour)* x']
@@ -96,18 +85,6 @@ test('a new item goes after the pinned ones and after its own size and kind; one
   assert.equal(place(three, '**New.** *(XL · polish)* x\nPinned: right after "M feature."', 0, NOW)[0], 3)   // not at the end
   const older = ['**Old one.** *(S · bug)* x', `**Old two.** *(S · bug)* x\nQueued: ${ymdhm(new Date(NOW - 3600_000))}`]
   assert.equal(place(older, '**New.** *(S · bug)* x', 0, NOW)[0], 3)   // after the older ones, stamped or not
-})
-
-test("queue-add's place is where the sort puts it, from each of the six turns", () => {
-  const items = ['**S one.** *(S · feature)* x', '**S two.** *(S · feature)* x', '**M one.** *(M · feature)* x',
-    '**L one.** *(L · feature)* x']
-  const fresh = '**New M.** *(M · bug)* x'
-  for (let turn = 0; turn < 6; turn++) {
-    const [spot, rest] = place(items, fresh, turn, NOW)
-    const names = titles(groomed([...items, fresh].map((i) => ['0. ' + i]), turn, NOW)[0])
-    assert.equal(names[spot - 1], 'New M', `turn ${turn}`)
-    assert.deepEqual(names.filter((n) => n !== 'New M'), rest.map((r) => r.split('**')[1].replace(/\.$/, '')))
-  }
 })
 
 // A queue folder of item files in <it>'s temp folder, its Old L stamped <stamp>
@@ -183,6 +160,19 @@ test("the groom's drops: a tools item's file cut; asks kept; begin keeps the oth
     '0 to later · 0 deleted · 1 cut: B (bugs: dup) · 0 asked')
   G.begin('tools')
   assert.deepEqual([h.record().dropped, h.record().asks], [[], []])
+})
+
+test("the groom's drops in the queue and bugs lanes: the item's file cut, committed and recorded", (it) => {
+  const h = home(it)
+  h.file('queue/app/old-feature.item', '**Old feature.** *(M · feature)* x\n')
+  h.file('queue/bugs/old-bug.item', '**Old bug.** *(S · bug)* x\n')
+  for (const [list, folder, name, title] of [['queue', 'app', 'old-feature', 'Old feature.'], ['bugs', 'bugs', 'old-bug', 'Old bug.']]) {
+    assert.equal(captured(() => G.drop(list, title.slice(0, 7), 'in abc1234')).value, true)
+    assert.deepEqual(readdirSync(join(h.d, 'queue', folder)), [])
+    assert.equal(h.commits.at(-1), `dropped: ${title}`)
+    assert.deepEqual(h.cuts.at(-1), [name, 'in abc1234'])
+    assert.deepEqual(h.record().dropped.at(-1), { list, title: title.slice(0, -1), why: 'in abc1234', to: 'deleted' })
+  }
 })
 
 test('a wrong call says how and exits 2', async () => {

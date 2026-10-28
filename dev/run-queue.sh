@@ -11,7 +11,6 @@
 #   run-queue.sh restart      each runner that runs, unless you stopped it, restarts after its item (new runner scripts)
 #   run-queue.sh status       running or not, who holds the lock on origin, and the log's last lines
 #   inbox/<pos>-<name>.item   a new queue item, put at <pos> before the next build (no stop needed);
-#   inbox/remove-<name>.txt   its first line: the title start of a queue item to drop
 #   tail -f state/live.log    each step of the running session as it happens
 #   run-queue.sh ship <sha>   the runner's second half by hand: the parse check, push, release
 #   run-queue.sh release      main's head cut as the next release (the watchdog, once a doctor fixed a failed one)

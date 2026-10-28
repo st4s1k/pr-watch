@@ -33,8 +33,7 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 - Build in a worktree on a branch, directly in a session opened here. No build workflow from a service-repo session.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
   named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
-- The item's text is the spec: its Where, its Fix steps, its Test. Tests first: write the test, see it fail, then the
-  smallest change that makes it pass (the maintainer, 2026-10-13: "TDD").
+- The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
   300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
@@ -42,10 +41,35 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
   the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
   never a visible window; sheets with `dev/pictures/mock.py --width 1400`; saved under `dev/mockups/<name>/`.
 - Before calling a feature done, check: can the user do this without leaving the dashboard?
-- Check: run the one test alone (`tests/run.sh <module or test>` with `TEST_JOBS=4` for the app; `dev/devboard/check.sh`
-  for the dev board), never the full suite, except a move-out, which runs the test modules of the code it moves. The
-  full `tests/run.sh` (about 13 min at `TEST_JOBS=4`) runs on each release tag in `../pr-watch-work/test` by the
-  runner's tests job, never in the build folder; what fails comes back as an S · bug item.
+- A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
+  (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
+  branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
+  over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
+- Kinds, for every queue-add and groom: bug: broken, lies, or needed a person to step in. behaviour: works differently.
+  feature: new. docs: words only. polish: looks only.
+
+### Tests
+
+- Every build: write each test first, run it alone, see it fail for the item's reason, then make the smallest change
+  that passes (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
+- A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
+  each behaviour and each "What you'll see" and "Expected" line gets a test; a look line gets its component or page
+  test too (the exception to the park on page tests). The runner refuses the commit (a fix session follows) when it
+  changes no test file, when a test you changed or added does not run each Python line you changed in bin/ or
+  dashboard/, or when no changed test names a dashboard/ui component you changed by its file name. Only code a test
+  runs in its own process counts (not the dashboard or script a test starts in its sandbox: test those functions
+  directly).
+- A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
+  looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
+- Run the one test alone (`tests/run.sh <module or test>` with `TEST_JOBS=4` for the app; `dev/devboard/check.sh` for
+  the dev board), never the full suite or a big module (test_sessions, test_pages, test_server, test_update: minutes
+  each). The runner runs the changed files' tests before the push; the tests job tests each release's changed files and
+  runs the full suite (about 13 min at `TEST_JOBS=4`) once a night in `../pr-watch-work/test`, never in the build
+  folder; what fails goes to the tests queue.
+- A move-out ("Move-out:" in its title) is the exception: after the move, run every test module that covers the code
+  it moves, big ones too, and say how long they took. No run before the move: run each test that fails after it
+  alone on your base commit; one that fails there the same way was broken before the move (the maintainer,
+  2026-10-13 and 2026-10-15: "yes").
 - Each test class may be split into parts that each set up again (an install is copied, one Chrome per part): a test
   never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun that module before calling it a failure.
@@ -53,12 +77,6 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
   LaunchAgent. Time-based features use the injectable clock, no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS
   asks for a keychain on the user's screen).
-- A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
-  (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
-  branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
-  over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
-- Kinds, for every queue-add and groom: bug: broken, lies, or needed a person to step in. behaviour: works differently.
-  feature: new. docs: words only. polish: looks only.
 
 ### Commit and push
 

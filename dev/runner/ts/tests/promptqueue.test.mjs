@@ -18,7 +18,7 @@ const PART = '/s/items/app-x.item'
 test('no prompt names the old lists or "one place down"', () => {
   const texts = ['prompt.md', 'prompt-plan.md', 'prompt-cloud-app.md', 'prompt-tools.md'].map(read)
   for (const lane of ['', 'bugs', 'testfix']) {
-    texts.push(buildPrompt('P', 'b', '/w/pr-watch-work/dev', lane, false, 'X.', PART))
+    texts.push(buildPrompt('P', 'b', '/w/pr-watch-work/dev', lane, '', 'X.', PART))
     texts.push(planPrompt('P', 'b', '/w/pr-watch-work/dev', lane, '/t/p.md', '', 'X.'))
   }
   texts.push(toolsPlanPrompt('P', '/w', 'b', 'abc1234', '/t/p.md', '', 'X.'))
@@ -29,8 +29,8 @@ test('no prompt names the old lists or "one place down"', () => {
 })
 
 test('a build is told where to write a part built', () => {
-  const p = buildPrompt('P', 'b', '/w/pr-watch-work/dev', '', false, 'X.', PART)
+  const p = buildPrompt('P', 'b', '/w/pr-watch-work/dev', '', '', 'X.', PART)
   assert.ok(p.includes(PART))
   assert.match(p, /Part N built/)
-  assert.doesNotMatch(buildPrompt('P', 'b', '/w/pr-watch-work/dev', 'testfix', false, 'X.'), /Part N built/)
+  assert.doesNotMatch(buildPrompt('P', 'b', '/w/pr-watch-work/dev', 'testfix', '', 'X.'), /Part N built/)
 })

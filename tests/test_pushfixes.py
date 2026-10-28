@@ -660,6 +660,30 @@ class Comments(WithComment):
         self.assertEqual(reply["ids"], ["c5"])
         self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["sha"], sha)
 
+    def test_a_push_pr_watch_did_not_make_that_the_review_read_still_posts_the_replies(self):
+        """Seen on orders#167: the fixes were pushed by hand, the review read that push, and the drafted replies
+        were never posted: only PR Watch's own push (offered) did."""
+        self.fix_the_comment()
+        self.assertNotIn("offered", fixpush.of(self.config["state_dir"], "api", 199))
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        [reply] = self.told()
+        self.assertEqual(reply["ids"], ["c5"])
+        [call] = self.posts
+        self.assertIn("body=Closed it with a with block.", call)
+        [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
+        self.assertEqual((shown["said"]["pushed"], shown["answered"]), (sha, True))
+
+    def test_a_fixed_word_on_a_head_the_pr_has_since_left_posts_after_a_push_the_review_read(self):
+        """Seen on orders#167: the word was said on 31439e2, PR Watch rebased, then the push: no head matched."""
+        self.fix_the_comment()
+        teamcomments.say(self.config["state_dir"], "api#199", "T5", "fixed", "closes the connection",
+                         "Closed it with a with block.", (datetime.now(timezone.utc) + timedelta(minutes=1)).strftime(
+                             prwatch.STAMP), head="31439e2", seen=5)
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        self.assertEqual(len(self.posts), 1)
+
     def test_a_push_the_review_did_not_carry_still_marks_the_fixed_comment_pushed_and_its_reply_posts(self):
         """Seen on team-repo #118: the push had one more change than the review read, so the review queued again,
         the word stayed unpushed and post-replies said "none drafted"."""

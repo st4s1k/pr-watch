@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Drafted replies post after any push the review read
+
+- **Fixed** Your session's drafted replies to a teammate's comments now post after any push the review read, also one
+  you made by hand. Before, only a push by PR Watch posted them, so replies stayed unposted and the session kept waiting.
+- **Fixed** A comment your session said fixed on an earlier head of the PR still counts. A rebase or another push in
+  between no longer keeps its reply from posting.
+
 ## v1.265.0 · 2026-10-29
 
 ### A subtask whose session went to another subtask says it waits for it

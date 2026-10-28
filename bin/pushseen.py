@@ -29,19 +29,21 @@ from thread import api as thread  # noqa: E402
 SOURCE = "my PRs"                                      # in the Errors panel
 
 
-def seen(config, repo_name, number, record, head, done, now=None, host=None):
-    """A push of `head` that moved the private review: record, the review before it moved (its "local": the work
-    read, at its "head"); done, the findings the push made done. True when it was the push PR Watch made; never raises (the watcher and the card go on)."""
+def seen(config, repo_name, number, record, head, done, now=None, host=None, read=False):
+    """A push of `head`: record, the review before it moved (its "local": the work read, at its "head"); done, the
+    findings the push made done. read: the review read that push (localreview.landed()): then it is also one PR Watch
+    did not make, and a comment said fixed on any earlier head of the PR is carried by it. True when it was a push of
+    the work offered or read; never raises (the watcher and the card go on)."""
     import postreplies                                    # here: it imports localreview, which calls this
     import pushfixes
     import takeover
     host, state_dir, local = host or prwatch.HOST, config["state_dir"], record.get("local") or {}
     try:
         if not pushfixes.active(config, repo_name, number) \
-                or not fixpush.of(state_dir, repo_name, number).get("offered"):
-            return False                                  # not PR Watch's push: it moves the review alone
+                or not (read or fixpush.of(state_dir, repo_name, number).get("offered")):
+            return False                                  # not PR Watch's push, nor one the review read: it moves the review alone
         now = now or prwatch.clock()
-        comments = teamcomments.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
+        comments = teamcomments.flow(state_dir, repo_name, number, record.get("head"), local.get("at"), anyhead=read)
         changes = handed.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
         labels = comments["fixed"] + [one for one in changes["fixed"] if one not in changes["unread"]]   # the push carries a comment's fix, read or not
         ids, own = [*done, *labels], takeover.fixing(config, repo_name, number)

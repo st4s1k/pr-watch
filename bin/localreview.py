@@ -354,7 +354,7 @@ def landed(config, repo, number, head, fetch=True, where=None):
     if carry:
         prwatch.log_action(config["state_dir"], f"{pushed}: the private review moved from {old[:7]}, no new review"
                            + (f"; {', '.join(done)} done" if done else ""))
-        pushseen.seen(config, repo["name"], number, record, head, done)   # Auto-push's: the card's line, the replies
+        pushseen.seen(config, repo["name"], number, record, head, done, read=True)   # Auto-push's: the card's line, the replies
     elif waiting:
         prwatch.log_action(config["state_dir"], f"{pushed}, but the review never answered {', '.join(waiting)} after "
                            "that read: reviewed again")

@@ -53,16 +53,17 @@ def waits(thread, mark, word):
     return CALLS if word.get("state") else WAITING
 
 
-def flow(state_dir, repo_name, number, head=None, since=None):
+def flow(state_dir, repo_name, number, head=None, since=None, anyhead=False):
     """{"calls": the open ones gone to you, "waiting": the open ones your session said nothing of, "fixed": the ones
     said fixed on `head` (the PR's head the review read at) and not pushed yet, "unread": of those, the ones said
-    after `since` (the review's last read of your local work)}, each a list of labels."""
+    after `since` (the review's last read of your local work)}, each a list of labels. anyhead: "fixed" holds the ones
+    said on any head (a rebase or another's push moved the PR since)."""
     found = {CALLS: [], WAITING: [], "fixed": [], "unread": []}
     for thread, mark, word in threads(state_dir, repo_name, number):
         name, waiting = read.label(thread), waits(thread, mark, word)
         if waiting:
             found[waiting].append(name)
-        if word.get("state") == said.FIXED and not word.get("pushed") and word.get("head") == head:
+        if word.get("state") == said.FIXED and not word.get("pushed") and (anyhead or word.get("head") == head):
             found["fixed"].append(name)
             if not since or str(word.get("at") or "") > since:
                 found["unread"].append(name)

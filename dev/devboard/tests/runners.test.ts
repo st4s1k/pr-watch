@@ -11,6 +11,7 @@ import { board, blocks, find, findAll, fits, keyOf, labels, must, opened, runs, 
 // The NOW card's lines under its title, as drawn, their trailing blanks left out
 const nowLines = (tree: Node) => inFlow(must(tree, 'now')).slice(1).map((l) => said(l).trimEnd())
 const LONG = 'waits for the ship lock the bug runner holds for its release'
+const LONG_CUT = 'waits for the ship lock the b…'                               // the state column's most: 30
 const longState = (d: BoardData): BoardData => ({ ...d, tools: { ...d.tools!, runner: { ...d.tools!.runner!, state: LONG } } })
 const queueRuns = (runs: string[][]) => runs.filter((argv) => argv[0] === '/bin/bash')
 const BUTTONS = '[ Pause ] [ Session ] '.length                                  // the room each NOW line keeps for them
@@ -57,8 +58,34 @@ test('NOW at 80 columns: a long state is cut with …, the name and the share wh
   expect(new Set(lines.slice(0, 4).map((l) => l.length)).size).toBe(1)
   expect(lines[0]).toMatch(/^● runner {8}running {2,}≈ 31 %$/)
   expect(nowLines(board(longState(WITH_SHARES), 60))[0]).toMatch(/^● runner {8}runn?i?… {2,}≈ 31 %$/)   // narrower: cut too
-  expect(nowLines(board(longState(WITH_SHARES), 140))[2]).toBe('● tools runner  ' + LONG + '   ≈ 4 %')  // room enough: whole
+  expect(nowLines(board(longState(WITH_SHARES), 140))[2]).toBe('● tools runner  ' + LONG_CUT + '   ≈ 4 %')  // room enough: 30 at most
   for (const cols of [60, 80, 140]) fits(board(longState(WITH_SHARES), cols), cols)
+})
+
+// The maintainer, 2026-10-27: "Buttons after the %": a state wider than 30 is cut, whole on hover, so each runner's Pause
+// and Session sit two columns after its %, in one column, near the left, not at the card's right edge
+const pauseAt = (b: Node, lane: string) => must(b, 'tb-now-pause-' + lane).props?.left as number
+
+test('NOW: a 60-column state on a 120-column card is cut at 30; Pause sits two columns after the %, one column on every row', () => {
+  expect(LONG.length).toBe(60)
+  const b = board(longState(SESSIONS), 120)
+  const lines = nowLines(b)
+  expect(lines[2]).toBe('● tools runner  ' + LONG_CUT + '   ≈ 4 %')
+  expect(pauseAt(b, 'tools')).toBe(pauseAt(board(SESSIONS, 120), 'tools') + 30 - 'paused by you'.length)   // only the state column grew
+  expect(pauseAt(b, 'tools')).toBe(2 + lines[2]!.length + 2)                    // the card's edge, the line, a blank and the gap: 58, not 93
+  expect(new Set(['queue', 'bugs', 'tools'].map((l) => pauseAt(b, l))).size).toBe(1)
+  for (const cols of [60, 80, 140]) fits(board(longState(SESSIONS), cols), cols)
+})
+
+test('NOW: the pointer on a cut state draws it whole, wrapped in its column, the buttons on its first line', () => {
+  const open = board(longState(SESSIONS), 120, { line: { card: 'now', line: 'now-tools' } })
+  const lines = inFlow(must(open, 'cl-now-tools'))
+  expect(lines.map((l) => said(l).trimEnd())).toEqual([
+    '● tools runner  waits for the ship lock the      ≈ 4 %', '                bug runner holds for its', '                release'])
+  expect([labels(open, 'now-tools'), labels(open, 'now-tools-0'), labels(open, 'now-tools-1')]).toEqual([['Pause', 'Session'], [], []])
+  expect(inFlow(must(board(longState(SESSIONS), 120), 'cl-now-tools')).length).toBe(1)    // away: one line, cut
+  expect(find(open, 'cl-now-runner')).toBe(undefined)                                     // a state that fits: a plain line
+  for (const cols of [60, 80, 140]) fits(board(longState(SESSIONS), cols, { line: { card: 'now', line: 'now-tools' } }), cols)
 })
 
 test('NOW with no shares read yet: the same columns without the last; a runner the board does not show has no line', () => {
@@ -133,8 +160,9 @@ test('NOW: a runner that holds for a ticket session says "holds: ABC-101 waits f
   const holding: BoardData = { ...WITH_SHARES, lane_pauses: {}, runner: { ...WITH_SHARES.runner, holds: WAIT },
     bugs: { ...WITH_SHARES.bugs!, runner: { ...WITH_SHARES.bugs!.runner!, holds: WAIT } },
     tools: { ...WITH_SHARES.tools!, runner: { ...WITH_SHARES.tools!.runner!, holds: WAIT } } }
+  const held = 'holds: ' + WAIT.slice(0, 22) + '…'                                // 32 columns, cut at 30
   expect(nowLines(board(holding, 140)).slice(0, 3).map((l) => l.replace(/\s+≈.*$/, ''))).toEqual([
-    '● runner        holds: ' + WAIT, '● bug runner    holds: ' + WAIT, '● tools runner  holds: ' + WAIT])
+    '● runner        ' + held, '● bug runner    ' + held, '● tools runner  ' + held])
   expect(runs(must(board(holding, 140), 'now-runner'))[0]?.[1]).toBe('warning')
   const mine = { ...holding, lane_pauses: { bugs: '21:04' } }
   expect(nowLines(board(mine, 140))[1]).toMatch(/^● bug runner {4}paused by you/)

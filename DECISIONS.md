@@ -4428,6 +4428,38 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-29, "double license yeah? if so - ok", to MIT OR Apache-2.0, the Rust ecosystem's
   usual pair (Apache-2.0 adds a patent grant); the repo had no license file, so its code was "all rights reserved".
 
+- **PR Watch's public interface is `prw <word> --json`; outside tools use only it, and PR Watch never names a tool
+  (2026-10-29).** Any tool outside PR Watch, the dev tools included, reads and acts on PR Watch only through `prw`
+  commands with `--json` (the tested way: `gh --json`, `kubectl -o json`, `docker events`), never through its files,
+  logs or folders. PR Watch never names a tool that uses it. Each command's JSON carries a version and a test pins its
+  shape; a change to the shape is a new version. The commands, each added with its piece of the Rust plan: `prw
+  health`, `prw cards`, `prw errors`, `prw state moves --since`, `prw tables`, `prw sessions`, and `prw events
+  --follow`, which streams moves, errors and session events as they happen. `prw` runs on Windows, Linux and macOS, so
+  whatever is built on them does too. Until a command exists, a dev tool keeps today's read; the piece that adds the
+  command moves the tool onto it.
+
+  Why: the maintainer, 2026-10-29: "pr watch app shouldn't know about dev tools, vice-versa, pr watch app should
+  expose 'something' for dev tools to use, this way, many things can be cross platform", then "go, record both and
+  queue the board". Found: the dev code reads six of PR Watch's own files (state-machine.log in 8 places, actions.log
+  in 9, dashboard-cards.json in 10, health.json, session-now.json, the dashboard's address); PR Watch names the dev
+  tools only in two code comments.
+
+- **The dev board is a window of its own, drawn with egui, not a Claude Code plugin (2026-10-29).** A small Rust app
+  under `dev/` (never shipped) shows the board in a native window, on any of the three systems. It reads the dev
+  side's own data through `progress.mjs --json` (the read stays TypeScript) and PR Watch's through its public
+  interface; its buttons run `run-queue.sh` commands; its charts are egui_plot's, so no picture is left behind in a
+  terminal. `/progress` becomes a skill that runs a command and prints its text; this session's name, `pr-watch-dev`,
+  comes from the smallest thing that can set it; the Claude Code plugin (dev/devboard's panes and its terminal
+  pictures) goes. The window's layout is drawn and shown before its panes are built. The board's terminal-layout rules
+  (about 80 columns, box-drawn lanes) give way to the window's own layout.
+
+  Why: the maintainer, 2026-10-29: "how about, making a tauri app for dev tools? seems like claude plugin doesn't give
+  much except a side panel interface for an app that could be external?", "you can even use some fancy rust UI library
+  that is high performance like egui", "progress can be a skill/command, that calls a binary returning the progress
+  data", then "go, record both and queue the board". The terminal cost the board: charts drawn as pictures Claude Code
+  places and deletes itself (the leftover chart lines), CPU and memory inside the Claude session's own process (17 to
+  90 % and about 1 GB with the board open), and an 80-column layout.
+
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
   would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a
@@ -4703,6 +4735,8 @@ shipped is in `CHANGELOG.md`.
   so that it is easy to read and navigate and improve, even for you", "for short - clean code", "go"): TSX components
   on the engine's own elements, one file per part of the board, shared pieces written once (`hooks/`, `ui/`), the data
   typed once (`hooks/model.ts`), no file over 300 lines.
+  Then (2026-10-29): PR Watch moves to Rust ("PR Watch moves to Rust one piece at a time"), and the dev board's
+  window is Rust (egui); the board's read and the runners stay TypeScript ("The dev board is a window of its own").
 - **New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.** A feature is
   built in `bin/<feature>/` (its `api.py`, `README.md`, `tests/`) the day it is written, never as a new loose file in
   `bin/` or a new block in `bin/watch-prs.py`, `bin/prwatch.py` or `dashboard/server.py` to be moved out later. A build
@@ -4732,6 +4766,8 @@ shipped is in `CHANGELOG.md`.
   maintainer, 2026-10-06: "I hope we don't need to hard couple PR Watch and devboard", then "you can access the code,
   it's important that PR Watch doesn't depend on devboard, devboard is for development only", then "so pr-watch-ctl.sh
   then? for the error ack", "yes".
+  Then (2026-10-29): the board and every dev tool depend only on PR Watch's public interface ("PR Watch's public
+  interface is `prw <word> --json`").
 - **Each visible item names its docs page and pictures; a daily docs sweep catches drift.** A queued item that adds
   something visible says in Expected where it goes in the docs (docs/using/…, README) and which pictures change; the
   same for the dev board (its README, preview.txt) and plugins. Once a day a short docs sweep queues one S · docs item

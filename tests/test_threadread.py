@@ -22,7 +22,7 @@ import newerreview  # noqa: E402
 import prwatch  # noqa: E402
 import readsnow  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 import selfreview  # noqa: E402
 import selftools  # noqa: E402
 import selfstart  # noqa: E402

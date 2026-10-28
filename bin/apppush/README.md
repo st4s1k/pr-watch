@@ -20,6 +20,7 @@ commits or pushes (the maintainer, 2026-10-27: "Yes, PR Watch pushes").
 | Name | What it does |
 |---|---|
 | `run(host, config, repo, number, record, now)` | pushes the staged fixes when the branch is free; True when pushed |
+| `after_rebase(config, repo, number, result, now)` | a rebase ended: its wait cleared; staged fixes that are another change on the new head are read again |
 | `staged.py` | the command `fixes-staged`: keeps the staged work, tells the review to read it, gives the branch back |
 
 `bin/pushfixes.py` calls `run()` from the threads' turn (`push_settled()`), after its checks of your checkout.
@@ -36,4 +37,5 @@ meanwhile: the review reads the new head".
 |---|---|
 | `api.py` | the names others may use |
 | `staged.py` | `fixes-staged`: the session's word that every fix is staged |
+| `rebased.py` | after a rebase: the review's read of the staged work kept or taken back |
 | `push.py` | the push: a worktree at the head reviewed, the change applied and folded, pushed with a lease, the note posted |

@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402
@@ -39,19 +39,26 @@ def carry(config, repo, number, old, new, main, base, moved):
 
 
 def keep_read(record, new):
-    """What the review read in your checkout was against the old head: its marks open again and the read goes. A diff
-    your session sent for findings with no file (a title or description fix) does not depend on the head: the read
-    stays, at `new`."""
+    """A rebase that changed no patch: what the review read in your checkout holds at `new`, its marks kept (the staged
+    work is checked against `new` at once: bin/apppush/rebased.py). A diff your session sent for a finding on a file may
+    not apply on `new`, and a record with no read has no marks to keep: those open again (drop_read())."""
     import localreview                                 # it imports this module
-    fixed = [item for item in record.get("findings") or []
-             if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY]
     local = record.get("local")
-    if local and local.get("folder") == localreview.SENT and not any(item.get("file") for item in fixed):
+    sent = local and local.get("folder") == localreview.SENT and any(
+        isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY and item.get("file")
+        for item in record.get("findings") or [])
+    if local and not sent:
         local["head"] = new
-        return
-    for item in fixed:
-        item["mark"] = ""
-        item.pop("why", None)
+    else:
+        drop_read(record)
+
+
+def drop_read(record):
+    """What the review read of your local work is gone: each finding fixed locally is open again and the read goes."""
+    for item in record.get("findings") or []:
+        if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY:
+            item["mark"] = ""
+            item.pop("why", None)
     record.pop("local", None)
 
 

@@ -230,7 +230,7 @@ def guarded(host, config, repo, key, work, what, hint):
 
 def run(host: Host, config: Dict[str, Any], keys: List[str], sessions: Sessions, review: steps.Review) -> None:
     """The run of one press, in its own process (bin/rebasenow.py). review: what becomes of a PR's private review
-    after its push (bin/selfcarry.py's review_after_rebase())."""
+    after its push (bin/myprs/selfcarry.py's review_after_rebase())."""
     asked, done, prepared, listed = parse(config, keys), [], {}, {}
     with auto.turn(config, wait=True):
         for repo, number in asked:

@@ -128,7 +128,7 @@ class Rebase(unittest.TestCase):
     def test_a_pr_whose_private_review_runs_waits_for_it(self):
         """Never during a review pass of the same PR: the watcher passes the PRs whose session is reviewing."""
         self.box.push_to("acme/api", {"other.txt": "x\n"})
-        code = ("import json, prwatch, selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
+        code = ("import json, prwatch; from myprs.api import selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
                 "repo = config['repos'][0]\n"
                 "sessions = {'api#199': {'phase': 'reviewing'}, 'api#7': {'phase': 'open'}, 'web#8': {'phase': 'reviewing'}}\n"
                 "busy = rebase.busy(sessions, 'api'); print(json.dumps(sorted(busy)))\n"
@@ -214,7 +214,7 @@ class Rebase(unittest.TestCase):
 class KeepsReview(unittest.TestCase):
     """A rebase that changes no patch keeps its review: Auto-rebase's push of api #199 with its patches unchanged
     moves the private review to the new head; changed patches get one private review that reads only what changed.
-    Your own rebase, pushed by hand, does the same (bin/selfcarry.py: carried()). Automatic review on, #199 the only
+    Your own rebase, pushed by hand, does the same (bin/myprs/selfcarry.py: carried()). Automatic review on, #199 the only
     PR."""
     pr = staticmethod(Rebase.pr)
     setUp_rebase, branch, remote_head, cycle, results, comments, actions = (

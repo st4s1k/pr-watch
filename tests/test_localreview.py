@@ -22,11 +22,12 @@ import background  # noqa: E402
 import devhands  # noqa: E402
 from myprs import difflines  # noqa: E402
 import localreview  # noqa: E402
+import mergefacts  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
 import pushready  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
 import selftools  # noqa: E402
@@ -37,6 +38,7 @@ import threadhint  # noqa: E402
 import threadreply  # noqa: E402
 import threadreview  # noqa: E402
 from thread import api as thread  # noqa: E402
+from tickets import prkeep  # noqa: E402
 
 T0 = datetime(2026, 10, 4, 9, 30, tzinfo=timezone.utc)
 REVIEWED = datetime(2026, 10, 9, 22, 3, tzinfo=timezone.utc)
@@ -677,11 +679,39 @@ class ThePush(Base):
         git(self.clone, "commit", "-q", "-am", "the fixes, spaced otherwise")
         self.assertEqual(localreview.news(self.config, self.repo, 199, git(self.clone, "rev-parse", "HEAD")), "pushed")
 
-    def test_auto_rebase_carrying_the_review_opens_a_finding_fixed_locally_again(self):
+    def test_auto_rebase_keeps_the_read_and_the_fixed_locally_marks(self):
+        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
+                                        lambda path, line: line))
+        record = self.record()
+        self.assertEqual((self.finding("f1")["mark"], record["head"], record["local"]["head"]),
+                         (selfreview.LOCALLY, "d" * 40, "d" * 40), "the staged fixes are still read")
+        self.assertTrue(localreview.current(record))
+        self.assertIn("f2", pushready.settled(self.config, "api", 199, record)[1], "f2 is the one still open")
+
+    def test_a_record_without_its_read_opens_the_marks_at_the_carry(self):
+        record = self.record()
+        record.pop("local")
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
         self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
                                         lambda path, line: line))
         self.assertEqual((self.finding("f1")["mark"], self.record()["head"]), ("", "d" * 40), "to be read again")
         self.assertNotIn("local", self.record())
+
+    def test_after_the_carry_the_card_says_pushing_not_fixing(self):
+        record = self.record()
+        record["findings"] = [item for item in record["findings"] if item["id"] == "f1"]
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        new = "d" * 40
+        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, new, "e" * 40, "main",
+                                        lambda path, line: line))
+        facts = dict(mergefacts.of({"head": new, "number": 199}, self.record(), [], {}, False, None),
+                     current=True, callIds=[], questions={})
+        self.assertEqual((facts["local"], facts["findings"]), (1, 0))
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record())[0], ["f1"])
+        found = ready.of(facts, self.record(), "main", [], {"fixer": "you", "checks": {}, "conflict": "you",
+                                                           "rebase": "you"}, [], None)
+        card = {"merge": {}, "ready": found, "fixPush": {"ready": True}}
+        self.assertEqual(prkeep.state_of(card)[0], "Pushing")
 
     def test_auto_rebase_keeps_a_sent_description_fix_the_review_read(self):
         record = self.record()
@@ -694,6 +724,15 @@ class ThePush(Base):
         self.assertEqual(self.finding("f2")["mark"], selfreview.LOCALLY)
         self.assertEqual(self.record()["local"]["head"], "d" * 40)
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record())[0], ["f2"])
+
+    def test_auto_rebase_does_not_keep_a_sent_diff_for_a_finding_on_a_file(self):
+        record = self.record()
+        record["local"] = {"folder": localreview.SENT, "head": self.head, "patch": "abc", "at": "2026-10-22T09:50:00Z"}
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
+                                        lambda path, line: line))
+        self.assertEqual(self.finding("f1")["mark"], "", "the diff may not apply on the new head: read again")
+        self.assertNotIn("local", self.record())
 
     def test_the_watcher_asks_through_the_read(self):
         with mock.patch.object(background, "active", return_value=(True, "")), \

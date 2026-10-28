@@ -186,6 +186,13 @@ class Move(unittest.TestCase):
         self.assertIn("a merge or a rebase is not finished there", self.said()[1])
         self.assertEqual(self.head(), self.old)
 
+    def test_the_staged_fixes_hear_of_every_rebase_that_ends_also_a_skip(self):
+        with mock.patch.object(fixmove.apppush, "after_rebase") as after:
+            self.move()
+            fixmove.move(self.config, API, 199, {"state": "skipped", "why": "conflicts", "main": self.main}, T0)
+        self.assertEqual([call.args[1:3] for call in after.call_args_list], [("api", 199), ("api", 199)])
+        self.assertEqual([call.args[3]["state"] for call in after.call_args_list], ["rebased", "skipped"])
+
     def test_a_skip_takes_the_branch_s_base_back(self):
         grants = devhands.grants_path(self.config, "s1")
         os.makedirs(os.path.dirname(grants))

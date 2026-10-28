@@ -2,8 +2,8 @@
 
     {"<repo>#<PR>": {"job": "fixes", "at": "<stamp>", "asked": {"conflict": "<stamp>"}}}
 
-job: the job that holds the branch now, since "at". asked: the jobs that found it held, and when: an earlier job in
-ORDER that asked in the last ASKED minutes goes before a later one."""
+job: the job that holds the branch now, since "at". asked: the jobs that found it held, and when: for a free branch, an
+earlier job in ORDER that asked in the last ASKED minutes goes before a later one; the holder keeps what it holds."""
 import os
 import sys
 
@@ -38,20 +38,20 @@ def holding(entry, now):
 
 
 def take(state_dir, repo_name, number, job, now):
-    """"" when `job` holds the branch now (it held it, or took it free), else the job that goes first: the holder, or
-    an earlier job that asked in the last ASKED minutes. The ask is kept for the earlier-first rule."""
+    """"" when `job` holds the branch now (it held it, or took it free), else the job that goes first: the holder, or,
+    for a free branch, an earlier job that asked in the last ASKED minutes. The ask is kept for that rule. The job that
+    holds the branch keeps it: an earlier job's ask never takes it away."""
     key = key_of(repo_name, number)
     with files.locked(path(state_dir)):
         data = files.read_tables(path(state_dir))
         entry = data.get(key) or {}
         holder, asked = holding(entry, now), dict(entry.get("asked") or {})
-        first = holder if holder and holder != job else next(
-            (one for one in ORDER[:ORDER.index(job)] if minutes(asked.get(one), now) < ASKED), "")
+        if holder == job:
+            return ""
+        first = holder or next((one for one in ORDER[:ORDER.index(job)] if minutes(asked.get(one), now) < ASKED), "")
         if first:
             asked[job] = now.strftime(STAMP)
             kept = {**entry, "asked": asked}
-        elif holder == job:
-            return ""
         else:
             asked.pop(job, None)
             kept = {"job": job, "at": now.strftime(STAMP), "asked": asked}

@@ -2,8 +2,8 @@
 
 One job holds a PR's branch at a time, in this order: conflict, rebase, fixes, check, push. A job takes the branch before
 it works and gives it back after; one that finds it held waits and tries again at its next turn (the card says "waits: the
-fixes job holds the branch"). A job earlier in the order that asked in the last 10 minutes goes before a later one. A
-hold lapses after 60 minutes, read from its stamp: a session that ended holds nothing for ever.
+fixes job holds the branch"). For a free branch, a job earlier in the order that asked in the last 10 minutes goes
+before a later one; the job that holds it keeps it. A hold lapses after 60 minutes, read from its stamp: a session that ended holds nothing for ever.
 
 ## What it takes
 

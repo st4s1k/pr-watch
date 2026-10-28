@@ -72,5 +72,5 @@ def changed_words(record: typing.Optional[typing.Dict[str, typing.Any]]) -> typi
 
 # ---------- the modules moved in whole (core/moved.py): `from myprs.api import difflines` ----------
 from core import moved  # noqa: E402
-MODULES = ("difflines", "findingwords", "interdiff")
+MODULES = ("difflines", "findingwords", "interdiff", "selfcarry")
 __getattr__ = moved.reach(__name__, MODULES)

@@ -24,7 +24,7 @@ from conflictsession import record, tools  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import prwatch  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402

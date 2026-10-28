@@ -14,7 +14,7 @@ pr-watch's own clone (never your checkout), at <state_dir>/checkouts/.rebase/<re
      with the new head and the old one; the PR it was built on that merged; or the PR it is built on that was
      rebased, and what that one is on now), whether the changes stayed the same (the files whose patches changed:
      git range-diff, rangediff.py) and the check, when one ran;
-  7. its private review, by the top's review() (bin/selfcarry.py's review_after_rebase()), when it was of the head the
+  7. its private review, by the top's review() (bin/myprs/selfcarry.py's review_after_rebase()), when it was of the head the
      rebase read: patches unchanged, the record moves to the new head (findings and marks kept, their lines moved
      with main's changes: linemap.py), so the watcher's next check sees the head it expects and queues nothing;
      patches changed (or not compared), the record keeps what the rebase did, and the private review the push gets
@@ -42,7 +42,7 @@ CHECK_SECONDS = int(os.environ.get("PR_WATCH_REBASE_CHECK_SECONDS") or 1800)   #
 TAIL = 20                                              # the check's last lines kept for the card's details
 
 Moved = Callable[[str, int], int]                      # where a line of a file at the old head is at the new one
-# what became of the PR's private review after the push, from the top (bin/selfcarry.py's review_after_rebase()):
+# what became of the PR's private review after the push, from the top (bin/myprs/selfcarry.py's review_after_rebase()):
 # review(config, repo, number, result, moved) -> "carried", "rebased" or None
 Review = Callable[[Dict[str, Any], Dict[str, Any], int, Dict[str, Any], Moved], Optional[str]]
 

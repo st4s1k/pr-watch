@@ -24,7 +24,7 @@ from core import caller  # noqa: E402
 from health import api as health  # noqa: E402
 import closedpr  # noqa: E402
 import prwatch  # noqa: E402
-import selfcarry  # noqa: E402
+from myprs.api import selfcarry  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 

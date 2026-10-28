@@ -52,7 +52,7 @@ suggests the resolution; finding it is code".
 - From the short passes' api: `wanted` and `decide` (the conflict pass decided as an event) and `Top`'s type.
 - From the top, as arguments:
   - `review(config, repo, number, result, moved)`: what becomes of a PR's private review after the push
-    (`bin/selfcarry.py`'s `review_after_rebase()`): `"carried"`, `"rebased"` or None. `moved(path, line)` is where
+    (`bin/myprs/selfcarry.py`'s `review_after_rebase()`): `"carried"`, `"rebased"` or None. `moved(path, line)` is where
     main's changes put a line of the old head.
   - `sessions()`: the review sessions that run now (`bin/background.py`'s `listing()["sessions"]`), for Rebase now;
     the watcher passes `busy` (`busy()` of them) to `run_repo`.
@@ -90,8 +90,8 @@ typed. The functions that need the host take it first.
 | `local_folder(repo)`, `local_tip(folder, branch)` | your own checkout's folder, and your branch's tip there, or None | `bin/devsession/fixhold.py` |
 | `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |
 | `RANGE_PAIRED` | git range-diff's flag that pairs each commit with its old self, however much its patch changed | `bin/selfrecheck.py` (a recheck's range line) |
-| `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/selfcarry.py` |
-| `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
+| `line_map(where, old, new, path, line)` | where a line of a file at `old` is at `new` | `bin/localreview.py`, `bin/myprs/selfcarry.py` |
+| `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/myprs/selfcarry.py` (`carried()`) |
 | `committer(where, repo)` | the git environment that names the committer of rebased commits: empty when your own checkout has an identity, else your login | `bin/fixmove.py` |
 | `conflict_card(config, repo_name, number, head)` | your card's conflict while it conflicts at this head, with its suggestions | `dashboard/mine.py` |
 | `conflict_start(host, config, repo, pr, base, review)`, `conflict_solved(…)` | the conflict session's rebase: (the files left to solve, None) while it is stopped, ([], the PR's result) once it went through and was pushed | `bin/conflictsession/` |
@@ -128,5 +128,5 @@ their tests with an install, the fake gh and the fake claude: `tests/test_rebase
 
 - `bin/rebasenow.py`: Rebase now's run keeps its path and command line (a press starts it; the tests run it). It
   reads the config and passes the review sessions and the private review's carry-over in.
-- `bin/selfcarry.py`: what becomes of your PR's private review after a rebase (`review_after_rebase()`,
+- `bin/myprs/selfcarry.py`: what becomes of your PR's private review after a rebase (`review_after_rebase()`,
   `carried()`): the private review's record is My PRs' (it moves with that feature's later parts).

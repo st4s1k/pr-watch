@@ -20,7 +20,8 @@ import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { originLock } from './originlock.ts'
 import { ownCosts } from './owncost.ts'
-import { exists, logLines, out, type Io } from './io.ts'
+import { asRecord, exists, logLines, out, readJson, type Io } from './io.ts'
+import { modeOf } from './gatemode.ts'
 import { failing, holds, lanes, notApplied, paused, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { laneDone } from './lanedone.ts'
 import { lanePark } from './lanepark.ts'
@@ -129,6 +130,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }
+  if (modeOf(asRecord(await readJson(io, f.gate))) === 'whole') data.runner.paused = null   // the whole week: the gate holds nothing, whatever an old line says
   data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
   const bugs: Bugs & { releasing?: unknown } = await laneRunner(io, bugLines, table, tree, people.own, items)
   const testfix: Bugs & { releasing?: unknown } = await laneRunner(io, testLines, table, testTree, people.own, items, TESTS_FILES)

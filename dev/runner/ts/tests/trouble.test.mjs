@@ -10,7 +10,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ended, lookOf, stopIn, stuckIn } from '../../../devboard/hooks/reader/lanehang.ts'
+import { ended, lifeFiles, lookOf, stopIn, stuckIn } from '../../../devboard/hooks/reader/lanehang.ts'
 import { LANES, laneLines } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { releaseIn } from '../trouble.ts'
 import { ago, NOW, proc } from './watchkit.mjs'
@@ -85,7 +85,7 @@ test('a runner said why it ended when its newest line of its own is a stop; the 
 
 test("the bug runner's ship is its own lane's: its tag taken off", () => {
   const bugs = SHIPS.map((l) => l.slice(0, 17) + '[bugs] ' + l.slice(17))
-  assert.equal(stuckIn(lane('bugs'), look('bugs', bugs, { procs: ship(240) }))?.stage, 'Check')
+  assert.equal(stuckIn(lane('runner'), look('bugs', bugs, { procs: ship(240) }))?.stage, 'Check')
   assert.equal(stuckIn(lane('runner'), look('runner', bugs, { procs: ship(240) }))?.usual, 1)   // no checks of its own
 })
 
@@ -162,4 +162,17 @@ test("a fix, a rebase or a triage session's steps keep it from stuck; another se
   assert.equal(stuckIn(lane('runner'), rebase('fix'))?.stage, 'Push')
   const triage = [ago(60, 'errors: 2 new: a, b')]
   assert.equal(stuckIn(lane('errors'), look('errors', triage, { steps: new Map([['triage', stepAgo(2)]]) })), null)
+})
+
+test("a ship's Tests 60 min old, its report gone, is not stuck while its tests log was written to a minute ago", () => {
+  const log = [ago(70, 'start: A.'), ago(61, '  build session: READY abc1234def A.'), ago(59, '  abc1234 runs its changed files\' tests')]
+  const dir = '/t/dev'
+  const table = [proc('101', '100', 3600, `node ${dir}/runner/ts/cli.mjs ship abc1234def`)]
+  const seen = { log, own: laneLines(log), table, held: false, now: new Date(NOW * 1000), pid: '', lock: '', asleep: [] }
+  const at = (path, minutes) => lookOf(lane('runner'), seen, () => new Set(['101']), () => '',
+    (p) => (p === path ? (NOW - minutes * 60) * 1000 : null))
+  assert.deepEqual(lifeFiles(table, new Set(['101'])), [`${dir}/sessions/tests-abc1234.log`, `${dir}/sessions/tests-abc1234-main.log`])
+  assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234-main.log`, 1)), null)
+  assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234.log`, 1)), null)
+  assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234.log`, 50))?.stage, 'Tests')
 })

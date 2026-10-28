@@ -101,3 +101,12 @@ up after that, no need zombie apps" … "I'm talking about one-offs".
 
 **How to apply:** when starting a one-off, plan its cleanup; when it ends, verify the result, then delete outright (git
 is the backup, see [[git-and-github]]) and say in one line what went. Lasting tools live in the repo instead.
+
+## Overnight: keep building, don't hold for the maintainer
+
+The maintainer, 2026-10-28, going to bed: "fix without asking, continue the work", "I like waking up and seeing
+progress after many hours of sleep, so please don't disappoint". When I parked lanes-table overnight because its item said
+"build while the maintainer is around": "why should I be back", "what do you need from me".
+**Why:** the night is the runners' best time; a hold "until they are around" wastes it unless something can really break.
+**How to apply:** before parking or pausing anything for the night, name the concrete harm; if it is only a lost night or
+usage, keep it queued. Set an hourly check (cron) that fixes stalls, and hand over before /clear.

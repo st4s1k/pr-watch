@@ -4260,6 +4260,11 @@ shipped is in `CHANGELOG.md`.
   orders#167's agreed fixes went Pushing → Behind main → Fixing as each check worked the state out again, and the
   push was lost when PR Watch's own rebase carried the review over without its staged part; API-4664's "done" from PR
   open was refused and dropped, and the ticket stayed in PR open for a week while Jira said Closed.
+  Then (2026-10-28, "all yes"): refusal for every move is switched on by a release after the flow watch reports 3
+  clean days and the maintainer says yes, never by itself; the fixed branch order (bin/branchhold/record.py ORDER,
+  rebase before fixes) goes, the owner asks for each job; Draft, Held and Your call stay owned by the maintainer; a
+  check sends only Merged and Closed as moves, every other fact is an event to the owner (today any row,
+  bin/core/statemachine.py allowed()). The spec's new step 4 has seven parts, riskiest first (dev/specs/state-machine.md).
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

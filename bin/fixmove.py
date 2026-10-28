@@ -196,7 +196,8 @@ def catch_up(config, repo, mine, now):
                 new = devhands.git(where, "rev-parse", "FETCH_HEAD").stdout.strip() or new
             key = f"{repo_name}#{int(number)}"
             seen = files.read_tables(seen_path)
-            if (seen.get(key) or {}).get("head") == new:                   # the same head as at the last check: a retarget, no push
+            before = (seen.get(key) or {}).get("head")
+            if before == new:                   # the same head as at the last check: a retarget, no push
                 continue
             files.write_json(seen_path, {**seen, key: {"head": new}})
             if made_here(where, new):
@@ -204,7 +205,7 @@ def catch_up(config, repo, mine, now):
             env = identity(where, repo)
             if unfinished(where, env):
                 continue                       # a handed rebase or a merge is running: its session knows
-            outcome, detail = follow(where, branch, None, new, env, "the push to")
+            outcome, detail = follow(where, branch, before, new, env, "the push to")
             told = files.read_tables(path)
             if not outcome or (outcome == LEFT and (told.get(key) or {}).get("head") == new):
                 continue

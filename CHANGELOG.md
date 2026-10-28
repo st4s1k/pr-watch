@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session held by a repo part of a ticket is no longer called rogue
+
+- **Fixed** A plan session in a repo part of a story no longer shows as a red rogue row in Sessions. Errors no
+  longer warns about it. The rogue check read only the story's own start, not its repo parts (`API-1@repo`). It now
+  reads both, and the Sessions sheet uses the same rule.
+
 ## v1.265.1 · 2026-10-29
 
 ### Drafted replies post after any push the review read

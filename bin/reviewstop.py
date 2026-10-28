@@ -153,7 +153,7 @@ def dev_records(config):
     from health import api as health
     records = [*(one for one in [*devstart.read(config).values(), *thread.chats(config["state_dir"])]
                  if health.live(one) is not False),
-               *tickets.started(config["state_dir"]).values()]           # a ticket's start: its state machine's word
+               *tickets.started_windows(config["state_dir"])]           # a ticket's start, its parts too: its state machine's word
     return [{"tmux": record.get("tmux"), "session": record.get("session")}
             for record in records if isinstance(record, dict) and record.get("tmux")]
 

@@ -121,13 +121,17 @@ EOF
   else say "written to $PLIST, not loaded"; need "launchctl bootstrap gui/$(id -u) $PLIST"; fi
 }
 
-# $REPO/.claude/skills/<name> a link to <target>; a link already right is said so, a real folder is left as it is
-# (moved into dev/skills/ first when it has no folder of that name there)
+# $REPO/.claude/skills/<name> a link to <target>; a link already right is said so. A real folder of a skill is moved
+# into dev/skills/ when it has none of that name, else its newer or missing files are merged there (rsync -u) and the
+# link replaces it (the maintainer, 2026-10-27: "yes, both"); any other folder is left as it is
 link_skill() {
   local name=$1 target=$2 what=$3 link="$REPO/.claude/skills/$1"
   if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then say "$what: $link -> $target"; return; fi
   if [ -e "$link" ] && [ ! -L "$link" ]; then
     if [ "$what" = skill ] && [ ! -e "$target" ]; then mv "$link" "$target" && say "$what: $link moved into $target"
+    elif [ "$what" = skill ]; then
+      rsync -au "$link/" "$target/" && rm -rf "$link" && say "$what: $link merged into $target"
+      [ -e "$link" ] && { say "$what: $link not merged: left as it is"; return; }
     else say "$what: $link is a folder of its own: left as it is"; return; fi
   fi
   mkdir -p "$(dirname "$link")"

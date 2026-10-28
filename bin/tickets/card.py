@@ -87,8 +87,8 @@ SAY = {   # situation.py's names: (the words (record, said, pr) -> str, True whi
     "blocked": (lambda record, said, pr: f"ask the {said['blocking'][0]['role']}: copy the question from Questions "
                 "for others, at the top of My tickets.", True),
     "done": (lambda record, said, pr: "the delivery is done.", False),
-    "finishing": (lambda record, said, pr: f"PR #{said['merged']} merged; its session finishes the delivery in Jira.",
-                  False),
+    "finishing": (lambda record, said, pr: f"#{said['merged']} merged \u00b7 after-merge waits \u00b7 "
+                  f"{record.get('name') or 'no session'}", False),   # an ended session says Resume first (situation.py)
 }
 
 

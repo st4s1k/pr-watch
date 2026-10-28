@@ -251,8 +251,8 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   one before. The skill makes the PR's description true, writes For QA in the story's one status comment, moves the
   ticket and says `step ABC-11 done`. Until then `mergedend.py` keeps the session and `subtasks.py` the next start
   back. Not done two hours after the word: one Errors record, and the session ends as below. A merge older than a day
-  (before the switch) is not finished. The row says "Nothing for you now: PR #199 merged; its session finishes the delivery
-  in Jira.", then "Nothing for you now: the delivery is done." (`delivery.py`); its own status in Jira is the row's status
+  (before the switch) is not finished. The row says "Nothing for you now: #199 merged · after-merge waits · <session>" (or "no session"; the ticket then has no card on
+  My PRs), then "Nothing for you now: the delivery is done." (`delivery.py`); its own status in Jira is the row's status
   line. Off: nothing of this.
 - **A story is done when GitHub and Jira say so** (`finish.py`, `delivered.py`): a ticket that left you or is Done in
   Jira gets an entry too, read back once for its PR (kept as `pr`, never told). A story built as itself whose every
@@ -384,7 +384,7 @@ read it: a label, "You:" while it waits for you or "Nothing for you now:", and t
 | answered, planning, building | Nothing for you now: it has your answer and goes on. / it reads the ticket and writes the plan. / it builds the change, 1 of 3 criteria. |
 | pr | Nothing for you now: PR #201 is open, on My PRs. |
 | blocked | You: ask the architect: copy the question from Questions for others, at the top of My tickets. |
-| finishing | Nothing for you now: PR #199 merged; its session finishes the delivery in Jira. |
+| finishing | Nothing for you now: #199 merged · after-merge waits · <session> |
 | done | Nothing for you now: the delivery is done. |
 | Ask me move (`move.py`) | You: its last subtask merged. Move it to Ready to Test? |
 

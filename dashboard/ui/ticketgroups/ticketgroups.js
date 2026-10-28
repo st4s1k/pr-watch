@@ -31,9 +31,10 @@ const ticketGroups = (() => {
     return {found, none};
   }
 
-  // the sessions without a PR: those that wait for you go first, the others after the groups that need you
+  // the sessions without a PR: those that wait for you go first, the others after the groups that need you; a ticket whose PRs
+  // all merged (card.over) has no group: a merged PR is done here
   function placed(found, tickets) {
-    const alone = Object.values(tickets).filter(t => t.running && !found.has(t.story)).map(t =>
+    const alone = Object.values(tickets).filter(t => t.running && !found.has(t.story) && !(t.card || {}).over).map(t =>
       ({key: t.story, story: t.story, xs: [], subs: new Map()}));
     const tone = g => ((tickets[g.key] || {}).card || {}).tone, order = [...found.values()];
     const lead = order.findIndex(g => !g.xs[0].s.needs), at = lead < 0 ? order.length : lead;

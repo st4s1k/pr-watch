@@ -64,7 +64,7 @@ class Sentence(unittest.TestCase):
             (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open.", "Nothing for you now:", "run"),
             (of(step="pr", pr=PR, asked="Squash it?", answer="Yes"),
              "its draft PR #201 is open: the private review runs on My PRs.", "Nothing for you now:", "run"),
-            (of(step="pr", merged=199), "PR #199 merged; its session finishes the delivery in Jira.",
+            (of(step="pr", merged=199), "#199 merged \u00b7 after-merge waits \u00b7 no session",
              "Nothing for you now:", "run"),
             (of(step="done"), "the delivery is done.", "Nothing for you now:", ""),
             (of(step="test", stopped="reassigned to Ana"),

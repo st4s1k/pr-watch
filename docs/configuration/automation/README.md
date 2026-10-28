@@ -109,10 +109,12 @@ Key `auto_rebase.on`, default `false`.
 
 ### Solve conflicts by itself
 
-A PR of yours in conflict with main goes to its session to rebase, fix the conflicts and push, as **Solve** on its
-card does, once per main and PR head. With nobody of yours on the ticket, PR Watch's own session takes it. Its review
-follows the push. Auto-rebase's skip for that conflict then tells the session no line of its own: Solve's message
-says it. Off: a conflict waits for your **Solve**.
+A PR of yours in conflict with main gets its own conflict session, as **Solve** on its card does, once per main and PR
+head. PR Watch rebases the PR in its own clone first; a conflict it has seen you solve before is replayed and pushed,
+no session. Any other starts a session named `conflict-<ticket>-<repo>-<pr>` with the conflict as its one job: it solves
+the files, stages them and says so, and PR Watch pushes with a lease. If it cannot tell which side should win, it gives
+the conflict back as a call. Nothing is sent to a session that is working on something else. Off: a conflict waits for
+your **Solve**.
 
 Key `solve_conflicts.on`, default `true`.
 
@@ -146,7 +148,8 @@ Key `auto_approve`, default `false`.
 ### Suggest how to resolve conflicts
 
 A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution, with a
-snippet; the author decides. Your own PRs get it on their My PRs card, nothing on GitHub. When main moves, pr-watch
+snippet; the author decides. Only for other people's PRs: a conflict on your own gets a conflict session
+([Solve conflicts by itself](#solve-conflicts-by-itself)). When main moves, pr-watch
 tries each open PR's merge into main itself, in its own clone, at no usage; only a PR in conflict gets a short pass
 (the review queue's, after the full reviews), once per conflict: main moving again with the same conflict starts
 nothing. No lock, approval or change request. The comment is replaced when the conflicting files change, and deleted

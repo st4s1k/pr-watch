@@ -655,13 +655,12 @@ rebase that counts comes when that PR merges, and Auto-rebase does it. A conflic
 rebase of it that skipped stays red. A base branch no open PR has is named in red: **Behind release** (a long name
 cut, whole in its hover).
 
-- **Suggested resolution**: when main moves and the branch conflicts with it, a short pass reads both sides and
-  writes, per file, what each changed and a suggested resolution, under the red line (Settings → Automation: Suggest
-  how to resolve conflicts, on by default). Only here: nothing goes to GitHub. Once per conflict; it goes
-  when the conflict does. Copy as prompt adds it.
-- **Solve** on the conflict's row sends it to the PR's session to rebase, fix and push; with nobody on it, PR Watch's
-  own session takes it. With **Solve conflicts by itself** on (Settings → Automation, on by default) PR Watch presses it
-  for you, once per main and PR head, and Auto-rebase's skip for that conflict tells the session no second line.
+- **Solve** on the conflict's row starts a conflict session for it: PR Watch rebases the branch in its own clone, replays
+  a resolution it has seen before (no session then), or starts `conflict-<ticket>-<repo>-<pr>`, which solves the files
+  and stages them. PR Watch pushes with a lease. The row says who is on it; if the session cannot tell which side
+  should win, or the branch moved on GitHub, the card shows a call. Nothing is sent to a session working on something
+  else, and your own PRs get no separate suggestion. With **Solve conflicts by itself** on (Settings → Automation, on by
+  default) PR Watch presses it for you, once per main and PR head.
 
 - Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
   is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are, with the suggested resolution when there is

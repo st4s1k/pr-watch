@@ -7,6 +7,9 @@ PR, and each open PR trial-merged into main so that only one in conflict gets a 
 - `auto.py`: Auto-rebase's switch and one repo's turn at the watcher's check; one run at a time on this Mac.
 - `steps.py`: one PR's rebase, step by step, in a worktree of pr-watch's clone: your checkout, someone else's
   commits, the rebase, the repo's check, the push with lease, the comment, the private review (the top's).
+- `conflictrebase.py`: the rebase of a PR in conflict with main for its conflict session (`bin/conflictsession/`), with
+  `git rerere` on: a resolution seen before is replayed and pushed; else it stays stopped at the files, and once the
+  session staged them it continues and pushes with a lease (`steps.finish()`).
 - `held.py`: a PR whose fix session holds the move unpushed in its worktree is left alone until its push.
 - `outcome.py`: what became of a PR at a turn: tried already, on main already, its result kept and said.
 - `results.py`: what Auto-rebase last did to each PR, and pr-watch's own pushes of it.
@@ -83,7 +86,6 @@ typed. The functions that need the host take it first.
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |
-| `session_head(config, repo_name, where, number, head)` | the head a new rebase hand starts from: the fix session's worktree head when an earlier hand left it ahead of GitHub's, else `head` | `bin/solverebase.py` |
 | `local_problem(repo, where, branch, head)` | (why, words) when your own checkout (the repo's Local folder) forbids a push of the branch, else None | `bin/devsession/fixhold.py` |
 | `local_folder(repo)`, `local_tip(folder, branch)` | your own checkout's folder, and your branch's tip there, or None | `bin/devsession/fixhold.py` |
 | `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |
@@ -92,6 +94,8 @@ typed. The functions that need the host take it first.
 | `same_patches(host, config, repo, number, old, read_base, head)` | (the clone, the base, the commit it sits on) when a push changed no patch, else None | `bin/selfcarry.py` (`carried()`) |
 | `committer(where, repo)` | the git environment that names the committer of rebased commits: empty when your own checkout has an identity, else your login | `bin/fixmove.py` |
 | `conflict_card(config, repo_name, number, head)` | your card's conflict while it conflicts at this head, with its suggestions | `dashboard/mine.py` |
+| `conflict_start(host, config, repo, pr, base, review)`, `conflict_solved(…)` | the conflict session's rebase: (the files left to solve, None) while it is stopped, ([], the PR's result) once it went through and was pushed | `bin/conflictsession/` |
+| `conflict_drop(config, repo_name, number)`, `conflict_folder(config, repo_name, number)` | gives that rebase up and removes its worktree; the worktree's folder | `bin/conflictsession/` |
 | `conflict_pass(host, top)` | the conflict pass, a kind of short pass: its words, its look at the watcher's check, its two commands, its check before a start, its prompt and allowed list | `bin/shortpass.py` (it registers it) |
 
 ## The files it owns
@@ -115,7 +119,7 @@ clean at the old one.
 no gh, no Chrome. `test_api.py` checks the contract: the names above, each typed, and pyright finds no fault in the
 modules (`tests/typecheck.py`, on this Mac only). `test_auto.py` (a rebase pushed to a local bare remote, its skip,
 the review the top gives, Rebase now's question), `test_conflicts.py` (the check and the pass's end),
-`test_conflictpass.py` (the pass built with a Top of the test's own: its decision, its commands, its check before a
+`test_conflictrebase.py` (a conflict stopped, solved and pushed with a lease, replayed by rerere), `test_conflictpass.py` (the pass built with a Top of the test's own: its decision, its commands, its check before a
 start, its prompt), `test_results.py`, `test_stack.py`, `test_linemap.py`, `test_words.py`. The top's parts keep
 their tests with an install, the fake gh and the fake claude: `tests/test_rebase.py`, `tests/test_rebasestack.py`,
 `tests/test_conflicts.py` (the whole conflict pass).

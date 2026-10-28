@@ -51,9 +51,10 @@ const EXIT = { shipped: 0, parked: 2, retried: 2, held: 1, unpushed: 1, stopping
 const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(toolsWorld(f))
   : buildLoop(buildWorld(f), process.env.FIRST ?? '')))
 
-// The health check every 30 s (the tool health-check writes state/health.json): the runners and the dev board read it;
-// and the lock on origin renewed while a runner runs, let go once none does (originlock.ts's keepLock). The check runs
-// as a node of its own, "cli.mjs health-check", which the board's Watch finds (devboard/hooks/reader/lanehang.ts)
+// The health loop (run-queue.sh health-loop): the health check every 30 s (the tool health-check writes
+// state/health.json): the runners and the dev board read it; and the lock on origin renewed while a runner runs, let
+// go once none does (originlock.ts's keepLock). The check runs as a node of its own, "cli.mjs health-check", which
+// the board's Watch finds (devboard/hooks/reader/lanehang.ts)
 function health() {
   for (;;) {
     spawnSync(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'health-check'],
@@ -100,7 +101,7 @@ export const COMMANDS = {
     vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
   unvip: { args: '<queue|bugs|testfix|tools> <item name or title start>', run: ([lane = '', ...start]) =>
     unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  health: by(health),
+  'health-loop': by(health),
   status: by(() => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
   // title: its item's as its build started, so a park finds the item

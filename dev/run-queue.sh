@@ -26,7 +26,8 @@
 #                             build first in their lane, in the order marked, past the usage gate and the Bugs wait only
 #                             (the board's [ VIP ]); your Pause, Pause here and Stop still hold them; runner/ts/vip.ts
 #   run-queue.sh pause|resume tests   the tests job's own: the suite running now ends, the newest release at Resume
-#   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
+#   run-queue.sh health-loop  the health loop (start starts it): state/health.json every 30 s
+#   run-queue.sh health [--json]   green, or the dev side's problems, one line each (runner/ts/devhealth.ts)
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
 # The runner runs in node: this file hands its arguments to runner/ts/cli.mjs (runner/ts.sh's run_node: the first
 # node that runs .ts files, 22.18 or newer), whose commands are runner/ts/commands.mjs (specs/runner-typescript.md).

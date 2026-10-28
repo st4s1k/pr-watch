@@ -21,7 +21,7 @@ every move with no row is refused".
    again at each check. Only what no one owns is read fresh: To Do, Waits its turn, Yours by hand, the merge's
    blockers.
 2. **One owner.** A PR is in one state at a time, and that state owns it. The owner is one session or one app job
-   (or you, for the states that wait for you). Only the owner moves it, and only to the few next states its row lists.
+   (or you, for the states that wait for you: Draft, Held, Your call). Only the owner moves it, and only to the few next states its row lists.
 3. **Done picks the next.** A session ends by reporting done with its outcome ("fixes staged", "nothing to fix",
    "solved", "your call"). An app job ends the same way ("pushed", "lease lost", "rebased"). The table picks the next
    state for that outcome, and the app starts its owner. This repeats until an end state: Merged or Closed. No session
@@ -31,14 +31,17 @@ every move with no row is refused".
    table says, per state, which events it takes now (it moves) and which it keeps for after its job (they wait in
    the PR's kept list, in order). Merged and Closed are taken by every state: they end the PR.
 5. **A rebase or a push is a job the owner asks for.** Pushing asks for its push; it does not leave Pushing while the
-   push runs. "Behind main" read during Pushing is kept, and taken after the push. Nothing takes the branch over.
-6. **The table.** Each row: from, event or outcome, to, who may send it (the owner, you, the app). Each plugin keeps
+   push runs. "Behind main" read during Pushing is kept, and taken after the push. Nothing takes the branch over; the fixed branch order (rebase before
+   fixes) goes: the owner asks for each job.
+6. **The table.** Each row: from, event or outcome, to, who may send it (the owner, you, the app). A check sends
+   only Merged and Closed as moves; every other fact it reads is an event to the owner. Each plugin keeps
    its own table and file; core gives the helper. Nothing writes a state outside it.
 7. **The door.** `move(key, event, by, version)`: allowed by the table, and the state is still the version the sender
    read, then written whole under the file's lock and one line logged (what, from, to, why, who, version). The same
    event twice changes nothing. Until the switch below, a move with no row is logged "would refuse" and kept.
 8. **Refused means parked.** Once the flow watch has gone 3 days with no "would refuse" line, the door refuses every
-   move with no row, not only your clicks. A refused move parks the key with one line on its card and in the log
+   move with no row, not only your clicks. It is switched on by a release, after the flow watch reports the 3
+   clean days and the maintainer says yes; never by itself. A refused move parks the key with one line on its card and in the log
    (`orders#167 is Pushing: Fixing is not a next state from there`). It never skips ahead, and it is never dropped
    without a line.
 

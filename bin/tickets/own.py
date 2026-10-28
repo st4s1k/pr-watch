@@ -189,12 +189,14 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         own_subtasks = list(record.get("subtasks") or [])
         if record["key"] == story:                        # the card's count of merged PRs (ticketgroups.js)
             words = dict(words, merged=prstand.counts(state_dir, story, own_subtasks, found)[1])
+        if said.get("merged") and not own_subtasks:       # its PR merged: nothing of it stays on My PRs (ticketgroups.js)
+            words = dict(words, over=True)
         stand = prstand.line(state_dir, story, own_subtasks, found, wait) \
             if record["key"] == story and (said.get("step") in ("pr", *states.FINISHED) or record.get("delivered")) else None
         mine = dict(line(record, said, pr, stand), card=words,
                     **({"live": found_live} if record.get("state") == "started"
                        and (found_live := live(state_dir, record)) else {}))
-        shown[record["key"]] = handed(mine, story) if record.get("state") == "started" else mine
+        shown[record["key"]] = handed(mine, story) if record.get("state") == "started" and not words.get("over") else mine
     return shown
 
 

@@ -167,9 +167,23 @@ class Words(unittest.TestCase):
         got = said(ended, "finishing")
         self.assertEqual((got["kind"], got.get("button", {}).get("label")), ("stopped", "Resume"))
 
-    def test_a_merged_pr_says_it_finishes_the_delivery(self):
-        self.assertEqual(lined(said(STARTED, "pr", merged=199)),
-                         "Nothing for you now: PR #199 merged; its session finishes the delivery in Jira.")
+    def test_a_merged_pr_says_what_waits_and_in_which_session(self):
+        self.assertEqual(lined(said(dict(STARTED, name="abc-8-api"), "pr", merged=199)),
+                         "Nothing for you now: #199 merged \u00b7 after-merge waits \u00b7 abc-8-api")
+
+    def test_a_ticket_whose_pr_merged_leaves_my_prs_and_one_with_no_pr_ever_stays(self):
+        """Bug (2026-10-27): API-4951's #121 merged; its card on My PRs read "No PR yet" until `step done`."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-8": dict(STARTED, name="abc-8-api")})
+        work.step(state, "ABC-8", "build", NOW)
+        got = own.lines(state, {})["ABC-8"]
+        self.assertEqual((got["card"].get("over"), got["onPrs"]), (None, "#my-prs/ticket/ABC-8"), "no PR ever")
+        work.step(state, "ABC-8", "pr", NOW)
+        files.write_json(finish.path(state), {"ABC-8": {"merged": {"number": 121}}})
+        got = own.lines(state, {})["ABC-8"]
+        self.assertEqual((got["card"]["over"], "onPrs" in got, got["text"]),
+                         (True, False, "#121 merged \u00b7 after-merge waits \u00b7 abc-8-api"))
 
     def test_lines_reads_the_merge_and_the_done_step(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
@@ -179,7 +193,7 @@ class Words(unittest.TestCase):
                                                       "subtask": False}]})
         work.step(state, "ABC-8", "pr", NOW)
         files.write_json(finish.path(state), {"ABC-8": {"merged": {"number": 199}}})
-        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "PR #199 merged; its session finishes the delivery in Jira.")
+        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "#199 merged \u00b7 after-merge waits \u00b7 no session")
         work.step(state, "ABC-8", "done", NOW)
         self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "the delivery is done.")
 

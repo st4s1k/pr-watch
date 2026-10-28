@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
+import { KINDS } from '../../devboard/hooks/reader/lanestate.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
@@ -13,6 +14,7 @@ import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
+import { setLaneMark } from './lanestate.mjs'
 import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
 import { keepLock } from './originlock.ts'
@@ -88,6 +90,11 @@ export const COMMANDS = {
   pause: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
   resume: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => resume(control(), lane) },
   'pause-at': { args: '<queue|bugs|testfix|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
+  // the board's Mark all seen: that lane's mark kept in state/lane-<lane>.json (one writer, under its lock)
+  'lane-mark': { args: '<lane> <kind> <text>', run: ([lane = '', kind = '', text = '']) => {
+    if (!KINDS.includes(kind)) return 2
+    setLaneMark(f.s, lane, kind, text + '\n')
+  } },
   // the board's [ VIP ]: the item builds first in its lane, in the order marked, past the gate and the Bugs wait only (vip.ts)
   vip: { args: '<queue|bugs|testfix|tools> <item name or title start>', run: ([lane = '', ...start]) =>
     vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },

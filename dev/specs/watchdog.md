@@ -58,8 +58,7 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   turned off by `stop-tests`, `stop-errors` or `unwatch` (`state/.off-<tmux>`, gone at `start`) or in a planned restart
   is left; a runner is looked at again after a push, ship, fix or park run by hand.
 
-Each lane has at most 3 doctors (or starts) in 12 h (`state/.watchdog-tries`, `-bugs`, `-tools`, `-tests`, `-errors`,
-`-health`); the 4th is "left for the maintainer". The dev board's Stuck says each lane out of them in a line: "tests
+Each lane has at most 3 doctors (or starts) in 12 h (the lane's `tries` in `state/lane-<lane>.json`); the 4th is "left for the maintainer". The dev board's Stuck says each lane out of them in a line: "tests
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
 while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
 running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (the maintainer,
@@ -68,7 +67,7 @@ later, since the watchdog looks at no lane while it waits. A login failure (`sta
 wait: the doctor is again, not counted, and its next session starts once the login works. A lane that stopped while it is there gets
 no doctor: it starts again and waits for the login.
 What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by whoever started it
-(`state/.watchdog-seen-<lane>` holds the last handled line itself, so a change in how the board splits the lanes finds nothing twice; gone at `unwatch`). After the dev board's Stop nothing starts again.
+(the lane's `seen` in `state/lane-<lane>.json` holds the last handled line itself, so a change in how the board splits the lanes finds nothing twice; gone at `unwatch`). After the dev board's Stop nothing starts again.
 
 ## The doctor
 

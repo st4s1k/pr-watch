@@ -6,9 +6,21 @@
 // The runner's folders come from where this file is, $HOME and the lane (LANE; world.mjs). A wrong call says how and
 // exits 2; node failing says its error in one line, never a traceback, and exits 1 (failed, below).
 import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { migrateLanes } from './lanestate.mjs'
 
 const [name = '', ...args] = process.argv.slice(2)
 mkdirSync(new URL('../../state/', import.meta.url), { recursive: true })   // the tools root's state/ (world.mjs's f.s)
+
+// The old mark files (.watchdog-seen-*, .shipped-*, ...) moved into the lane files, once; with it the plans of items
+// that shipped before their plans went are removed, and queue.log says so. Nothing to do once done: one readdir
+const moved = migrateLanes(join(process.env.PR_WATCH_TOOLS || fileURLToPath(new URL('../..', import.meta.url)), 'state'))
+if (moved) {
+  const { dropOldPlans } = await import('./queuedir.mjs')
+  const { folders, sayer } = await import('./world.mjs')
+  sayer(folders())(`state: ${moved} old marks moved into lane files, ${dropOldPlans()} old plans removed`)
+}
 
 // A tool: its own file, loaded alone (a hook runs it on every prompt: no command, part or world is loaded with it)
 const TOOLS = new URL('./tools/', import.meta.url)

@@ -89,7 +89,8 @@ async function openSuiteLog($: EngineInterface, tag: string) {
 }
 
 // Mark all seen on a lane's Done: the time it was pressed kept for the reader (reader/toolsdone.ts for the tools';
-// reader/lanedone.ts for the app lanes', with the newest release shown), and the list empty at once, so the card goes (a read under way is older:
+// reader/lanedone.ts for the app lanes', with the newest release shown) by run-queue.sh lane-mark, the one writer of the
+// lane's file (state/lane-<lane>.json), and the list empty at once, so the card goes (a read under way is older:
 // changedByPress drops it)
 async function doneSeen($: EngineInterface, lane: DoneLane) {
   const now = new Date(await $.clock.now())
@@ -101,7 +102,9 @@ async function doneSeen($: EngineInterface, lane: DoneLane) {
   $.ui.invalidate('ui.render')
   try {
     const kept = lane === 'tools' ? isoSeconds(now) : isoSeconds(now) + ' ' + (d?.done_release ?? '')
-    await $.fs.write(board.tools + (lane === 'tools' ? paths.doneSeen : paths.laneSeen(lane)), kept.trim() + '\n')
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, 'lane-mark', lane, 'doneSeen', kept.trim()],
+      { cwd: board.tools, timeoutMs: 20000 })
+    if (r.exitCode !== 0) throw new Error(r.stderr.trim() || r.stdout.trim() || 'exit ' + r.exitCode)
   } catch (err) {
     $.ui.toast('Could not keep the time for Mark all seen: ' + message(err))
   }

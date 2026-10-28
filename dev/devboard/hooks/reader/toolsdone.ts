@@ -3,16 +3,16 @@
 // its merge, and "part: <title> (<sha>)" for a part built. Each at its commit's time: when it merged, and so went live
 // (the board reloads by itself); newest first, as git gives them. One that still waits for the runners' restart to go live
 // is left out till then. Done holds every one since Mark all seen was last pressed (the maintainer, 2026-10-21: "can
-// we have this not time erased, but a button"), its time kept in state/.tools-done-seen; never pressed, since midnight.
+// we have this not time erased, but a button"), its time kept in the tools' lane file (state/lane-tools.json); never pressed, since midnight.
 import type { ToolsDone } from '../model.ts'
 import { iso, isoSeconds, mdhm, midnight, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
+import { laneFile, markIn } from './lanestate.ts'
 import type { Files } from './paths.ts'
 import { withSonar } from './sonarword.ts'
 import { plain } from './text.ts'
 
 const DONE = /^(?:done|part): (.+) \(([0-9a-f]{7,40})\)$/    // on the `queue` branch: an item done, or a part of one built
-export const SEEN = '.tools-done-seen'           // in state/: when Mark all seen was last pressed, an ISO time
 
 // `done`: the new ones; `last`: the newest today, seen or not (Last done); `seen`: when it was pressed ("11:42",
 // "yesterday 11:42"), '' never
@@ -36,7 +36,7 @@ export const doneSince = (log: string, since: Date, now: Date): ToolsDone[] =>
 // Read from the `queue` branch as GitHub has it (origin/queue) and as the clone has it, each sha once, from the earlier
 // of the press and midnight; `waits`: the item in flight that waits to go live (its title, or how it starts), none when none waits
 export async function toolsDone(io: Io, f: Files, waits = ''): Promise<DoneRead> {
-  const pressed = iso(((await io.read(f.at(SEEN))) ?? '').trim())
+  const pressed = iso(markIn(await io.read(f.at(laneFile('tools'))), 'doneSeen').trim())   // when Mark all seen was last pressed
   const day = midnight(io.now)
   const from = pressed && pressed < day ? pressed : day
   const log = await out(io, 'git', '-C', io.tools, 'log', '--branches=queue', '--remotes=origin/queue',

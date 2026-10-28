@@ -27,6 +27,7 @@ export type ControlWorld = TmuxWorld & {
   write(name: string, text: string): void
   append(name: string, line: string): void          // a line added to state/<name>
   named(start: string): string[]                    // the files in state/ whose names begin so, in name order
+  forgetSeen(): void                                // every lane's seen mark gone (lane-<lane>.json)
   pids(lane?: string): string[]                     // the pids the runners' sessions wrote (sessions/*.pid); with
   // <lane> (queue, bugs, testfix, tools), only that runner's: the sessions its own Pause holds
   end(pid: string): void                            // that process ended (kill)
@@ -145,7 +146,7 @@ export function turnOff(w: ControlWorld, command: string) {
   const off = OFFS[command]!
   w.touch(`.off-${off.name}`)
   w.kill(off.name)
-  if (off.name === WATCHDOG) for (const seen of w.named('.watchdog-seen-')) w.remove(seen)   // what goes wrong while
+  if (off.name === WATCHDOG) w.forgetSeen()         // what goes wrong while
   // it is off is yours: started again, it looks only at what comes after
   w.print(`${off.what} is off (start turns it on)`)
 }

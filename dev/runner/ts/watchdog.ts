@@ -51,17 +51,16 @@ export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<ReleaseWo
   again(): void                                     // the watchdog started again on the new files, in its own pane
 }
 
-const seenFile = (l: Lane) => `.watchdog-seen-${l.key}`   // the last of the lane's own lines the watchdog handled
 // Where to look on in <lines>: just after the saved line, found by its words, so a board change to how the lanes are
 // split moves nothing. Nothing saved is 0; a line no longer there, or a count saved by an older watchdog, is a count.
 function seen(w: WatchWorld, l: Lane, lines: string[]): number {
-  const saved = w.read(seenFile(l)).replace(/\n$/, '')
+  const saved = w.laneMark(l.key, 'seen').replace(/\n$/, '')   // the last of the lane's own lines the watchdog handled
   if (/^\d*$/.test(saved)) return Number(saved) || 0
   const at = lines.lastIndexOf(saved)
   return at < 0 ? lines.length : at + 1
 }
 // Handled up to <upto> lines: save the last of them (its time and words)
-const mark = (w: WatchWorld, l: Lane, lines: string[], upto: number) => w.write(seenFile(l), `${lines[upto - 1] ?? '0'}\n`)
+const mark = (w: WatchWorld, l: Lane, lines: string[], upto: number) => w.setLaneMark(l.key, 'seen', `${lines[upto - 1] ?? '0'}\n`)
 
 // The lane started again: a runner (a build first, when one was being shipped), else its loop
 function startLane(w: WatchWorld, l: Lane, first = '') {
@@ -256,7 +255,8 @@ export async function watch(w: WatchWorld): Promise<number> {
   const log = laneLines(w.lines())
   for (const l of LANES) {                          // what went wrong before it first started is settled by whoever
     const mine = log[l.key] ?? []                   // started it; a count saved before is made a line, once
-    if (!w.there(seenFile(l)) || /^\d+\n?$/.test(w.read(seenFile(l)))) mark(w, l, mine, w.there(seenFile(l)) ? seen(w, l, mine) : mine.length)
+    const saved = w.laneMark(l.key, 'seen')
+    if (!saved || /^\d+\n?$/.test(saved)) mark(w, l, mine, saved ? seen(w, l, mine) : mine.length)
   }
   for (;;) {
     w.sleep(LOOK)

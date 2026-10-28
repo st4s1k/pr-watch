@@ -8,14 +8,14 @@
 import { MOST, recentTries, triesIn } from '../../devboard/hooks/reader/tries.ts'
 import { LIMIT_WAIT, NO_RESET } from './limitwait.ts'
 import type { SessionEnd } from './session.ts'
-import { triesFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import type { Kind } from '../../devboard/hooks/reader/lanestate.ts'
+import type { Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 
 export type DoctorWorld = {
   t: string                                         // the tools root
   log: string                                       // state/queue.log
-  read(name: string): string                        // state/<name>, '' when none
-  write(name: string, text: string): void
-  append(name: string, line: string): void
+  laneMark(key: string, kind: Kind): string         // that lane's mark (state/lane-<lane>.json), '' when none
+  setLaneMark(key: string, kind: Kind, text: string): void
   say(line: string): void                           // a queue.log line
   lines(): string[]                                 // queue.log's lines
   seconds(): number                                 // the time now, in seconds since 1970
@@ -30,18 +30,19 @@ export type Cure = { how: 'done'; words: string; sha: string } | { how: 'again' 
 // One more try for the lane: false (said, left for the maintainer) when it had 3 in the last 12 h
 export function oneMore(w: DoctorWorld, lane: Lane, what: string): boolean {
   const now = w.seconds()
-  if (recentTries(w.read(triesFile(lane)), now) >= MOST) {
+  const tries = w.laneMark(lane.key, 'tries')
+  if (recentTries(tries, now) >= MOST) {
     w.say(`watchdog: ${lane.name} ${what}: left for the maintainer (the ${MOST + 1}th in 12 h)`)
     return false
   }
-  w.append(triesFile(lane), String(now))
+  w.setLaneMark(lane.key, 'tries', `${tries}${now}\n`)
   return true
 }
 
 // The try a doctor that could not do its work gives back
 function giveBack(w: DoctorWorld, lane: Lane) {
-  const kept = triesIn(w.read(triesFile(lane)))
-  w.write(triesFile(lane), kept.slice(0, -1).map((t) => `${t}\n`).join(''))
+  const kept = triesIn(w.laneMark(lane.key, 'tries'))
+  w.setLaneMark(lane.key, 'tries', kept.slice(0, -1).map((t) => `${t}\n`).join(''))
 }
 
 // The doctor's task: what went wrong (<said>), the log's last 40 lines, what it may do and its one last line

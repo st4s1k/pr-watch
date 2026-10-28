@@ -46,13 +46,13 @@ test('every heading says how many are done, 0 too', () => {
   expect(said(must(board(SHIPPING, 140), 'group-features-h'))).toMatch(/ · 0 done · 0 parked$/)
 })
 
-test('Mark all seen on Features: the time pressed and the newest release kept in its own file; its Done goes at once', async ($, on) => {
+test('Mark all seen on Features: the time pressed and the newest release kept in its lane file (lane-mark); its Done goes at once', async ($, on) => {
   const { calls } = stubs(on, [DONE])
   const ui = await opened($, 140)
   await has(ui, 'Released lists the newest release first')
   await ui.press({ key: 'queueDone-seen' })
-  const [path, when] = calls.writes.find(([p]) => p.endsWith('/state/.done-seen-queue')) || []
-  expect([path, when]).toEqual([TOOLS + '/state/.done-seen-queue', expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d 6c7800449f933b06b4f4136ae92fec10c86ea85e\n$/)])
+  expect(calls.runs.find((argv) => argv[2] === 'lane-mark')).toEqual(['/bin/bash', TOOLS + '/run-queue.sh', 'lane-mark', 'queue', 'doneSeen',
+    expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d 6c7800449f933b06b4f4136ae92fec10c86ea85e$/)])
   expect(await ui.find({ type: 'Text', text: 'Released lists the newest release first' })).toBeUndefined()
   await has(ui, 'A bug fixed')                                                               // the other lanes keep theirs
 })

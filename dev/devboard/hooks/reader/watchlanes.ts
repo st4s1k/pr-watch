@@ -22,7 +22,7 @@ export const HAND = runQueue('push|ship|fix|park')   // a step by hand: a runner
 export const QUEUE_RUNS = runQueue('loop|push|ship|fix')   // the runner's loop, or a push or ship by hand
 
 export type Lane = {
-  key: string                                       // its files' names: .watchdog-seen-<key>, .watchdog-tries-<key>
+  key: string                                       // its marks' file: state/lane-<key>.json (lanestate.ts; runner is queue)
   name: string                                      // as queue.log names it: "watchdog: the bug runner …"
   tmux: string
   runner: boolean                                   // a runner (it stops with a word of its own), else a loop
@@ -53,9 +53,6 @@ export const LANES: Lane[] = [
   { key: 'errors', name: 'the errors loop', tmux: ERRORS, runner: false },
   { key: 'health', name: 'the health loop', tmux: HEALTH, runner: false },
 ]
-
-// The doctors a lane had: state/<this>, one time a line (the feature runner's kept its old name)
-export const triesFile = (l: Lane) => (l.key === 'runner' ? '.watchdog-tries' : `.watchdog-tries-${l.key}`)
 
 // Each lane's own lines (its tag taken off), by its key; the health loop writes none
 export function laneLines(log: string[]): Record<string, string[]> {

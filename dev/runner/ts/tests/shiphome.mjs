@@ -4,6 +4,7 @@
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { writePair } from '../item.mjs'
+import { laneMark } from '../lanestate.mjs'
 import { slugOf } from '../names.ts'
 import { home, read, write } from './homekit.mjs'
 
@@ -78,7 +79,7 @@ export function shipHome(it) {
     h.git(root, 'commit', '-q', '-m', 'queue: items')
   }
   h.mainMoves = (files) => h.git(h.dev, 'push', '-q', 'origin', h.commit(files, 'Another item. On main.') + ':main')
-  h.shipped = () => read(h.state('.shipped')).trim()
+  h.shipped = () => laneMark(h.state(''), '', 'shipped').trim()
   h.released = () => read(h.env.RELEASED).split(/\s+/).filter(Boolean)
   return h
 }

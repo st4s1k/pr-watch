@@ -29,7 +29,6 @@
 // `errors-ack` (v1.89.0), the maintainer's choice ("so pr-watch-ctl.sh then? for the error ack", "yes"); PR Watch
 // knows nothing of the runner. Pure: the world comes in as an ErrorWatchWorld, the real one in tools/errorwatch.mjs.
 import { iso, isoSeconds, secondsBetween } from '../../devboard/hooks/reader/clock.ts'
-import type { Requeue } from '../../devboard/hooks/reader/requeued.ts'
 import { holds, opened, opening, updatesOf, versionOf } from './cameback.ts'
 import { clear, clearShown, decide, devLine, gone, giveBack, KINDS, listing, newest, pending, remember, type Entry, type Rec }
   from './errorstore.ts'
@@ -58,7 +57,6 @@ export type ErrorWatchWorld = {
   write(path: string, text: string): void
   queueAdd(name: string, item: string): { code: number; said: string }   // queue-add --force: what it said
   log(): string[]                                   // queue.log's lines
-  requeued: Requeue[]                               // the bug runner's removals and what came with them
   runnerErrors(): Rec[] | null                      // the runners' own red errors now (runnererrors.ts); null when the board cannot be read
   print(line: string): void
   fail(line: string): void                          // on stderr: the run fails (exit 1)
@@ -229,7 +227,7 @@ export function errorwatch(w: ErrorWatchWorld, argv: string[]) {
   else if (cmd === '--lines') for (const l of lines(w, args)) w.print(l)
   else if (cmd === '--ack') w.print(String(args.length ? ack(w, args) : 0))
   else if (cmd === '--untake') untake(w, args)
-  else if (cmd === '--list') w.print(pyJson(listing(w.store(), w.log(), w.requeued)))
+  else if (cmd === '--list') w.print(pyJson(listing(w.store(), w.log())))
   else if (cmd === '--clear-shown') {
     const kept = w.store()
     const n = clearShown(kept, args)
@@ -237,7 +235,7 @@ export function errorwatch(w: ErrorWatchWorld, argv: string[]) {
     w.print(String(n))
   } else if (cmd === '--clear-done' || (cmd === '--clear' && args.length)) {
     const kept = w.store()
-    const n = clear(kept, w.log(), cmd === '--clear' ? args[0]! : null, w.requeued)
+    const n = clear(kept, w.log(), cmd === '--clear' ? args[0]! : null)
     w.saveStore(kept)
     w.print(String(n))
   } else w.fail(USAGE)

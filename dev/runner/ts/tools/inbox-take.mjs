@@ -1,7 +1,6 @@
 // run-queue.sh inbox-take <app|bugs|tests>: the lane's inbox into dev/queue/<lane>/ (the maintainer, 2026-10-21: "queue
 // as a folder, ok"). Each .item file becomes one pair <slug>.json + items/<slug>.md, its words unchanged; one with no
-// Queued line gets one from its file's time. A remove-*.txt file drops the folder's item whose title starts as its first
-// line says. The inbox files used go to <inbox>/done/. The counts go in queue.log; a count that does not match removes
+// Queued line gets one from its file's time. The inbox files used go to <inbox>/done/. The counts go in queue.log; a count that does not match removes
 // the files made and exits 1: nothing taken. An item whose title is in the folder already is not written twice.
 // Prints "took <N>", or "nothing to take" (exit 0) when the inbox has no file.
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
@@ -31,7 +30,6 @@ function inbox(test, lane) {
   }
 }
 const inboxFiles = (lane) => inbox((n) => n.endsWith('.item'), lane)
-const removalFiles = (lane) => inbox((n) => n.startsWith('remove-') && n.endsWith('.txt'), lane)
 
 // An inbox item with its Queued: line (from the file's time when it has none)
 function stamped(path, text) {
@@ -58,12 +56,7 @@ function inboxItems(lane) {
   return texts
 }
 
-// The title starts the inbox's remove-*.txt files name
-const removals = (lane) => removalFiles(lane).map((p) => readFileSync(p, 'utf8').trim().split(/\r?\n/)[0] ?? '')
-  .filter((l) => l !== '').map((l) => noStop(l.trim()))
-
-// The texts to write: the inbox's, those in the folder already out (a removal drops the folder's item first, so an
-// item that replaces it is written)
+// The texts to write: the inbox's, those in the folder already out
 function planned(lane) {
   const have = queuedir.items(lane).map((i) => noStop(queuedir.titleOf(i.text)))
   return inboxItems(lane).filter((t) => !have.includes(noStop(queuedir.titleOf(t))))
@@ -89,19 +82,10 @@ export function take(add = queuedir.add, lane = 'app') {
   return [written, texts.length]
 }
 
-// The folder's items a remove-*.txt file names (its title start), cut with the reason: a removal drops what is in the
-// folder already, not only what would come in
-function dropRemoved(lane) {
-  for (const g of removals(lane)) {
-    const name = queuedir.items(lane).find((i) => noStop(queuedir.titleOf(i.text)).startsWith(g))?.name
-    if (name) queuedir.drop(lane, name, 'removed by its remove file in the inbox')
-  }
-}
-
 // The inbox files used, to <inbox>/done/
 function moveInbox(lane) {
   const dir = LANES[lane].inbox()
-  const files = [...inboxFiles(lane), ...removalFiles(lane)]
+  const files = inboxFiles(lane)
   if (!files.length) return
   mkdirSync(join(dir, 'done'), { recursive: true })
   for (const path of files) renameSync(path, join(dir, 'done', path.slice(dir.length + 1)))
@@ -118,12 +102,11 @@ export function main(args) {
     return 1
   }
   queuedir.sync()                                   // the branch as origin has it: another Mac may have moved it
-  if (!inboxFiles(lane).length && !removalFiles(lane).length) {
+  if (!inboxFiles(lane).length) {
     console.log('nothing to take')
     return 0
   }
   const said = queuedir.locked(() => {              // the runner's sync waits: no half-made folder is committed
-    dropRemoved(lane)
     const [written, count] = take(queuedir.add, lane)
     if (!written.length && count) return `inbox-take: ${count} items planned, the folder did not match: nothing taken`
     moveInbox(lane)

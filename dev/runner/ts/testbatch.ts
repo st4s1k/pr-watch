@@ -2,12 +2,12 @@
 // by one, why can't we do multiple before release"): an item whose tests pass on main is done with no session; the
 // first item and the S items after it go to one session, up to 5 items or every item of the first one's test file.
 // Pure: the runner's world comes in as a RecheckWorld, the real one in buildworld.mjs.
-import { blocks, itemOf, NUMBERED, sameTitle } from '../../devboard/hooks/reader/items.ts'
-import { section } from '../../devboard/hooks/reader/queue.ts'
+import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
+import { words } from '../../devboard/hooks/reader/item.ts'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { failedOf, fileOf, isPageTest } from './bugitems.ts'
 import { short } from './names.ts'
-import { BOLD } from './queuefile.ts'
+import type { Queued } from './inbox.ts'
 
 // The tests runner's notes in the build and plan prompts (moved out of buildloop.ts)
 export const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the ' +
@@ -39,7 +39,7 @@ export type BatchItem = { title: string; size: string; text: string; tests: stri
 
 export type RecheckWorld = {
   recheck(sha: string, tests: string[]): string[] | null   // the tests that still fail on <sha>; null: no test ran
-  dropItem(title: string, why: string): void        // the item out of the queue (inbox/tests/remove-<slug>.txt)
+  dropItem(title: string, why: string): void        // the queue folder takes it out (queuedir drop)
   say(line: string): void
 }
 
@@ -60,12 +60,12 @@ const alone = (i: BatchItem) => retried(i.text) || i.tests.some((t) => isPageTes
 
 // The items one session takes, from the top of the list: the first always; the S items after it while the first is S,
 // at most 5 unless the next one has the first one's test file; never an M, L or XL one, nor one that goes alone
-export function pickBatch(work: string, list: string): BatchItem[] {
+export function pickBatch(work: Queued[]): BatchItem[] {
   const all: BatchItem[] = []
-  for (const text of blocks(section('\n' + work, `${list} (in order)`), NUMBERED)) {
-    const found = itemOf(text)
-    const title = new RegExp(String.raw`^\d+\. ` + BOLD).exec(text)?.[1] ?? ''   // as written: its commit's subject
-    if (found) all.push({ title, size: found.size, text, tests: testsOf(text) })
+  for (const q of work) {
+    const found = inboxItem(q.text)
+    const text = words(q.text)                      // on one line: its title is as written, its commit's subject
+    if (found) all.push({ title: q.title, size: found.size, text, tests: testsOf(text) })
   }
   const [first, ...rest] = all
   if (!first) return []
@@ -81,8 +81,8 @@ export function pickBatch(work: string, list: string): BatchItem[] {
 }
 
 // The text of the queue item a commit subject names (its trailing period and markup do not count); '' when none
-export const textOf = (queue: string, subject: string) =>
-  blocks(queue, NUMBERED).find((t) => sameTitle(itemOf(t)?.title ?? '', subject)) ?? ''
+export const textOf = (queue: Queued[], subject: string) =>
+  words(queue.find((q) => sameTitle(q.title, subject))?.text ?? '')
 
 // Which of <tests> a run's log says still fail (<lines>, the exit <status>); null when no test ran (no "Ran N tests"
 // line). A run that failed and named none of them: all of them

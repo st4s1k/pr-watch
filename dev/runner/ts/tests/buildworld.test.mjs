@@ -33,7 +33,6 @@ ${code}`], { encoding: 'utf8', env: envOf(k.tools) })
 function appClone(it) {
   const k = queueClone(it)
   k.run('queuedir', ['ensure'])
-  writeFileSync(join(k.tools, 'queue', 'migrated-app.txt'), 'x\n')
   return k
 }
 
@@ -44,7 +43,7 @@ test('the item being shipped is hidden from the next pick though its commit subj
   git(k.clone, 'commit', '-q', '--allow-empty', '-m', 'The title column')
   const sha = git(k.clone, 'rev-parse', 'HEAD')
   const out = inWorld(k, `
-const pick = () => w.workAt('${sha}').split('\\n').filter((l) => /^\\d+\\. /.test(l)).map((l) => l.replace(/^\\d+\\. \\*\\*|\\*\\*.*$/g, ''))
+const pick = () => w.workAt('${sha}').map((q) => q.title)
 const before = pick()
 const shipping = w.ship('${sha}', ${JSON.stringify(long)})
 const during = pick()
@@ -55,14 +54,14 @@ console.log(JSON.stringify([before, during]))`)
   assert.deepEqual(during, ['Other one.'])
 })
 
-test("a pass in folder mode applies the lane's inbox: a hand-dropped item comes in, a remove file takes an item out", (it) => {
+test("a pass in folder mode applies the lane's inbox: a hand-dropped item comes in, a remove file is left", (it) => {
   const k = appClone(it)
   k.node(`q.add('app', 'old-one', ${JSON.stringify(item('Old one.'))}); q.save('add')`)
   mkdirSync(join(k.tools, 'inbox'), { recursive: true })
   writeFileSync(join(k.tools, 'inbox', '01-new.item'), item('A new one.'))
   writeFileSync(join(k.tools, 'inbox', 'remove-old.txt'), 'Old one\n')
   inWorld(k, 'console.log(JSON.stringify(w.applyInbox()))')
-  assert.deepEqual(k.folder('app'), ['a-new-one.json'])
+  assert.deepEqual(k.folder('app'), ['a-new-one.json', 'old-one.json'])
 })
 
 test("a part built: the ship puts the new text in the item's file and it stays queued", (it) => {
@@ -90,5 +89,5 @@ test('the next item comes from the folder: workAt reads no WORK.md, whatever its
   git(k.clone, 'commit', '-q', '-m', 'a WORK.md with the old lists')
   const sha = git(k.clone, 'rev-parse', 'HEAD')
   const out = inWorld(k, `console.log(JSON.stringify(w.workAt('${sha}')))`)
-  assert.equal(JSON.parse(out), `## Queue (in order)\n\n1. **Only one.** *(S · bug)*\n   Words of Only one..\n`)
+  assert.deepEqual(JSON.parse(out), [{ title: 'Only one.', text: '**Only one.** *(S · bug)*\nWords of Only one..' }])
 })

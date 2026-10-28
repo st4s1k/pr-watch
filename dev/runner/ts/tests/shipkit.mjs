@@ -30,7 +30,7 @@ export function shipKit() {
     cuts: [],                                        // each cut's outcome, true when none left
     heads: [],                                       // origin/main at each look, main0 when none left
     base: [],                                        // the item's base commits ({ sha, subject })
-    queues: {},                                      // sha → the queue folder's list as of that commit (shipeach.ts)
+    queues: {},                                      // sha → the queue folder's items as of that commit (shipeach.ts)
     item: { name: 'First item.', slug: 'first-item' },   // what the queue folder finds by a name it matches
     matches: () => true,                             // the queue folder has an item by that name
     parked: true,                                    // the queue folder took the park
@@ -140,7 +140,7 @@ export function shipKit() {
     },
     subject: () => 'First item. What it does.',
     baseCommits: () => w.base,
-    queueAt: (sha) => w.queues[sha] ?? '',
+    queueAt: (sha) => w.queues[sha] ?? [],
     queueParked: (names, why, build) => {            // the first name that matches; each one tried is a step
       if (!w.parked) return null
       for (const name of names) {

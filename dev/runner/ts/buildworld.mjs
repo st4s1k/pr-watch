@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { sameTitle } from '../../devboard/hooks/reader/items.ts'
+import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
 import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
@@ -121,7 +121,7 @@ export function buildWorld(f, shipHow = undefined) {
     },
     groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, folderAdded.splice(0)),
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
-    // the hand-dropped items and the remove files, into the queue folder
+    // the hand-dropped items, into the queue folder
     applyInbox: () => {
       toolLogged(f.log, 'inbox-take', fl)
       toolLogged(f.log, 'queuedir', 'sync')
@@ -145,20 +145,16 @@ export function buildWorld(f, shipHow = undefined) {
       const ran = runTests(log, f.dev, tests, { TEST_JOBS: '4' })
       return existsSync(log) ? failingOf(tests, logLines(log), ran.status) : null
     },
-    dropItem: (title, why) => {                      // the queue folder moves it to parked/
+    dropItem: (title, why) => {                      // the queue folder takes it out
       toolLogged(f.log, 'queuedir', 'drop', fl, title, why)
     },
-    workAt: (sha) => {                               // the queue folder's items as a list, minus the ones in flight
+    workAt: (sha) => {                               // the queue folder's items in order, minus the ones in flight
       const inFlight = sha !== gitOut(f.repo, 'rev-parse', 'origin/main')
         ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []
-      const files = queuedir.items(fl).filter((i) => !inFlight.some((s) => sameTitle(titleOf(i.text), s)) &&
+      const files = queuedir.items(fl).filter((i) => inboxItem(i.text) && !inFlight.some((s) => sameTitle(titleOf(i.text), s)) &&
         ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)))
       const sorted = order(files.map((i) => i.text.trim().split('\n')), turnNow(), new Date())
-      const body = sorted.map((idx, n) => {
-        const lines = files[idx].text.trim().split('\n')
-        return [`${n + 1}. ${lines[0]}`, ...lines.slice(1).map((l) => (l ? `   ${l}` : ''))].join('\n')
-      }).join('\n')
-      return `## ${lane.list} (in order)\n\n${body ? body + '\n' : ''}`
+      return sorted.map((idx) => ({ title: titleOf(files[idx].text), text: files[idx].text.trim() }))
     },
     pull: () => {
       quietGit(f.repo, 'pull', '-q', '--ff-only')

@@ -10,13 +10,14 @@
 // EachWorld, the real one in shipworld.mjs.
 import { KEPT, type ParkWorld } from './park.ts'
 import type { PushWorld } from './push.ts'
+import type { Queued } from './inbox.ts'
 import { flaky, retried, testsOf, textOf } from './testbatch.ts'
 
 export type EachWorld = Pick<PushWorld, 'lane' | 'fix' | 'fixTree' | 'rebase' | 'head' | 'abort'> &
   Pick<ParkWorld, 'baseCommits'> & {
   itemTests(tests: string[], log: string): string[] | null   // the tests that still fail in the fix folder; null: none ran
   itemsLog(sha: string): string                     // where that run's output goes
-  queueAt(sha: string): string                      // the queue folder's items as a list (the folder keeps no history: <sha> is not read)
+  queueAt(sha: string): Queued[]                    // the queue folder's items (the folder keeps no history: <sha> is not read)
 }
 
 const relative = (path: string) => path.replace(/^\/(Users|home)\/[^/]+/, '~')   // no home folder in a note (the strings check)

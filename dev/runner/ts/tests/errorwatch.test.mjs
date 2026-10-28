@@ -1,12 +1,12 @@
 // The error records (runner/ts/errorwatch.ts, errorstore.ts, cameback.ts) on the tool's real world (tools/errorwatch.mjs)
 // in a temp folder: what the errors loop takes for its triage and when, what it keeps of each (state/errors.json), how
-// far a bug it queued got from made-up queue.log lines, one that came back after its fix shipped (from a made-up PR
-// Watch actions.log), and a bug dropped and queued again under a new title (made-up inbox files). PR Watch's command
+// far a bug it queued got from made-up queue.log lines, and one that came back after its fix shipped (from a made-up PR
+// Watch actions.log). PR Watch's command
 // and queue-add are made up: nothing real is read or written. The board's rows: devboard/tests/reader-errors.test.ts.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { holds, opened, opening, updatesOf, versionOf } from '../cameback.ts'
@@ -14,9 +14,8 @@ import { follow, status } from '../../../devboard/hooks/reader/errors.ts'
 import { landed } from '../../../devboard/hooks/reader/landed.ts'
 import { sizeKind } from '../../../devboard/hooks/reader/shipping.ts'
 import { folderItems } from '../../../devboard/hooks/reader/queuefolder.ts'
-import { requeues } from '../../../devboard/hooks/reader/requeued.ts'
 import { errorwatch, take, untake, ack, records } from '../errorwatch.ts'
-import { errorWatchWorld, requeuedIn } from '../tools/errorwatch.mjs'
+import { errorWatchWorld } from '../tools/errorwatch.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const NOW = new Date(2026, 9, 6, 21, 0)
@@ -42,8 +41,8 @@ function kit(it) {
   mkdirSync(join(home, 'Library', 'Application Support', 'PR Watch'), { recursive: true })
   mkdirSync(prw)
   writeFileSync(join(home, 'Library', 'Application Support', 'PR Watch', 'config.json'), JSON.stringify({ state_dir: prw }))
-  const k = { dir, actions: join(prw, 'actions.log'), inbox: join(dir, 'inbox-bugs'), records: [], log: [], calls: [], queued: [],
-    added: { code: 0, said: QUEUED }, requeued: [], runner: [] }
+  const k = { dir, actions: join(prw, 'actions.log'), records: [], log: [], calls: [], queued: [],
+    added: { code: 0, said: QUEUED }, runner: [] }
   writeFileSync(k.actions, UPDATES)
   k.world = (minutes = 0, out = []) => errorWatchWorld({ state: join(dir, 'state'), log: join(dir, 'queue.log'), home }, {
     now: new Date(NOW.getTime() + minutes * 60000),
@@ -55,7 +54,6 @@ function kit(it) {
     },
     queueAdd: (name, item) => (k.queued.push([name, readFileSync(item, 'utf8')]), k.added),
     log: () => k.log,
-    requeued: k.requeued,
     runnerErrors: () => k.runner,                   // the runners' own red errors (runnererrors.ts)
     print: (line) => out.push(line),
     fail: (line) => out.push('FAILED ' + line),
@@ -236,7 +234,7 @@ test("one on the fix's version or later came back: its item opens with that fix 
   assert.deepEqual(k.store()[0].outcome, { kind: 'back', text: AGAIN, title: AGAIN, at: '2026-10-06T21:00:00', fix: FIX,
     fixedIn: 'v1.156.0', commit: 'abcdef1234567' })
   const e = k.store()[0]
-  assert.deepEqual(status(e, follow([e], [`2026-10-06 21:10 [bugs] start: ${AGAIN}`], [])), ['building', false, ''])
+  assert.deepEqual(status(e, follow([e], [`2026-10-06 21:10 [bugs] start: ${AGAIN}`])), ['building', false, ''])
   assert.equal(k.cli('--settle', 'a'), '1 came back')
 })
 
@@ -268,7 +266,7 @@ test('a queue-add that fails records nothing, and the item opens once when tried
 
 // How far a queued bug got, from the bug runner's lines
 const entry = (taken = '2026-10-06T21:00:00') => ({ id: 'a', taken, outcome: { kind: 'bug', text: TITLE, title: TITLE, at: taken } })
-const statusOf = (...lines) => status(entry(), follow([entry()], lines, [])).slice(0, 2)
+const statusOf = (...lines) => status(entry(), follow([entry()], lines)).slice(0, 2)
 
 test("a queued bug is followed through the bug runner's lines, only its lines after it was taken", () => {
   const start = `2026-10-06 21:10 [bugs] start: ${TITLE}`
@@ -289,97 +287,11 @@ test("a queued bug is followed through the bug runner's lines, only its lines af
   assert.deepEqual(statusOf(`2026-10-06 21:10 [bugs] start: ${TITLE.slice(0, -1)}`), ['building', false])   // its . or not
 })
 
-// A bug dropped and queued again under a new title (2026-10-13: api #196's two errors said "bug queued" for ever)
-const OLD = 'A long message from your session still reaches the review.'
-const NEW = 'A review or a message from your session starts.'
-const SHIP = [`2026-10-06 21:40 [bugs] start: ${NEW}`, `2026-10-06 21:50 [bugs]   build session: READY abcdef1234 ${NEW} · 1.00 M`,
-  '2026-10-06 21:55 [bugs]   released v1.152.2']
-const dropped = (...queued) => `2026-10-06 21:29 [bugs] WORK.md: queued dropped ${OLD.slice(0, -1)}; ${queued.join('; ')}`
-
-function inbox(k) {
-  const file = (name, text, at = null, folder = 'done') => {
-    mkdirSync(join(k.inbox, folder), { recursive: true })
-    const path = join(k.inbox, folder, name)
-    writeFileSync(path, text)
-    if (at !== null) utimesSync(path, at, at)
-  }
-  const followed = async (...lines) => {
-    const e = { id: 'a', taken: '2026-10-06T21:00:00', outcome: { kind: 'bug', text: OLD, title: OLD, at: 'x' } }
-    return status(e, follow([e], lines, await requeuedIn(k.inbox)))
-  }
-  return { file, followed }
-}
-
-test('a drop and its same-named item follow the new title to its release; --list and --clear-done say the same', async (it) => {
-  const k = kit(it)
-  const { file, followed } = inbox(k)
-  file('remove-tmux-long.txt', OLD.slice(0, -1) + '\n')
-  file('02-tmux-long.item', `**${NEW}** *(S · bug)* Why.\n`)
-  file('03-other.item', '**Another bug.** *(S · bug)* x\n')
-  assert.deepEqual(await followed(dropped(NEW, 'Another bug.')), ['queued', false, NEW.slice(0, -1)])
-  assert.deepEqual(await followed(dropped(NEW, 'Another bug.'), ...SHIP), ['fixed in v1.152.2', true, NEW.slice(0, -1)])
-  k.log = [dropped(NEW), ...SHIP]
-  k.requeued.push(...(await requeuedIn(k.inbox)))
-  k.world().saveStore([{ id: 'a', taken: '2026-10-06T21:00:00', outcome: { kind: 'bug', text: OLD, title: OLD, at: 'x' } }])
-  assert.deepEqual(k.list().map((r) => [r.status, r.done, r.queuedAs]), [['fixed in v1.152.2', true, NEW.slice(0, -1)]])
-  assert.equal(k.cli('--clear-done'), '1')
-})
-
-test('a drop and an item of another name written in the same moment; a drop alone is dropped', async (it) => {
-  const k = kit(it)
-  const { file, followed } = inbox(k)
-  const at = new Date(2026, 9, 6, 21, 27).getTime() / 1000
-  file('remove-worktree-read.txt', OLD.slice(0, -1), at)
-  file('08-fix-sent.item', `**${NEW}** *(M · bug)* x`, at)
-  file('01-later.item', '**Another bug.** *(S · bug)* x', at + 3600)
-  assert.deepEqual(await followed(dropped('Another bug.', NEW), ...SHIP), ['fixed in v1.152.2', true, NEW.slice(0, -1)])
-  assert.deepEqual(await followed(dropped('Another bug.')), ['dropped', true, ''])   // not in that change
-})
-
-test('a drop of another title, or before it was taken, changes nothing; one queued again as it was, or the old item named like its removal, is no new title', async (it) => {
-  const k = kit(it)
-  const { file, followed } = inbox(k)
-  assert.deepEqual(await followed('2026-10-06 21:29 [bugs] WORK.md: queued dropped Something else; Another bug.',
-    `2026-10-06 21:40 [bugs] start: ${OLD}`), ['building', false, ''])
-  assert.deepEqual(await followed(dropped('x').replace('21:29', '20:29')), ['queued', false, ''])
-  file('remove-a.txt', OLD.slice(0, -1))
-  file('01-a.item', `**${OLD}**`)
-  assert.deepEqual(await followed(dropped(OLD)), ['queued', false, ''])
-  rmSync(join(k.inbox, 'done', '01-a.item'))
-  file('remove-tell.txt', 'A long message')                 // a short title start is enough
-  file('30-tell.item', `**${OLD}** *(S · bug)* x`)
-  file('02-tell-again.item', `**${NEW}** *(S · bug)* x`)
-  assert.deepEqual(await followed(`2026-10-06 21:29 [bugs] WORK.md: queued dropped A long message; ${NEW}`),
-    ['queued', false, NEW.slice(0, -1)])
-})
-
-test("the groom's removal comes with no item; a change not yet in done/ is read in the inbox; dropped twice, the last title",
-  async (it) => {
-    const k = kit(it)
-    const { file, followed } = inbox(k)
-    file('remove-groom-a-long.txt', OLD.slice(0, -1))
-    file('02-x.item', `**${NEW}**`)
-    assert.deepEqual(await followed(dropped(NEW)), ['dropped', true, ''])
-    file('remove-tmux-long.txt', OLD.slice(0, -1), null, '')
-    file('02-tmux-long.item', `**${NEW}**`, null, '')
-    assert.deepEqual(await followed(dropped(NEW)), ['queued', false, NEW.slice(0, -1)])
-    const last = 'Long messages reach the review whole.'
-    file('remove-b.txt', NEW)
-    file('01-b.item', `**${last}**`)
-    const ship = SHIP.map((l) => l.replaceAll(NEW, last))
-    assert.deepEqual(await followed(dropped(NEW), `2026-10-06 21:35 [bugs] WORK.md: queued dropped ${NEW}; ${last}`, ...ship),
-      ['fixed in v1.152.2', true, last.slice(0, -1)])
-  })
-
-test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and migrated-<lane>.txt', async () => {
+test('landed, sizeKind and folderItems read dev/queue/<lane>/', async () => {
   const files = {
-    '/t/queue/migrated-app.txt': 'migrated\n',
-    '/t/queue/migrated-bugs.txt': 'migrated\n',
     '/t/queue/bugs/01-bug.item': '**A bug in the folder.** *(M · bug)* Error record: 1247a2c96ec2.\n',
-    '/t/inbox/bugs/done/remove-old.txt': 'Old bug title\n',
   }
   const mtimes = {
-    '/t/inbox/bugs/done/remove-old.txt': 1000,
     '/t/queue/bugs/01-bug.item': 1000,
   }
   const io = {
@@ -395,7 +307,7 @@ test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and mig
     work: '', workMd: '/t/work.md', flaky: '/t/state/flaky.log', at: (n) => `/t/state/${n}`, workDir: (n) => `/w/${n}`,
   }
   assert.deepEqual(await folderItems(io, f, 'app'), [])
-  assert.equal(await folderItems(io, f, 'tests'), null)
+  assert.deepEqual(await folderItems(io, f, 'tests'), [])
   assert.deepEqual(await sizeKind(io, 'A bug in the folder.', 'pr-watch-bugs'), ['M', 'bug'])
   const open = new Map([
     ['A bug in the folder', { taken: 1000, ids: [], queued: true }],
@@ -404,8 +316,6 @@ test('landed, sizeKind, folderItems, and requeues read dev/queue/<lane>/ and mig
   const res = await landed(io, open)
   assert.equal(res.get('A bug in the folder'), undefined)
   assert.equal(res.get('Gone bug'), 'dropped')
-  const req = await requeues(io, '/t/inbox/bugs')
-  assert.deepEqual(req, [{ start: 'Old bug title', titles: ['A bug in the folder'] }])
 })
 
 

@@ -2,8 +2,7 @@
 // got, read from the bug runner's lines in queue.log (the maintainer, 2026-10-06: "I wanna see errors acked in devboard
 // and the status of their processing, and I want to be able to purge ... those that have been processed").
 // tools/errorwatch.mjs writes it, under its lock; the dev board reads it (devboard/hooks/reader/errors.ts, whose
-// follow() and status() this uses too: one following for both). An item dropped and queued again under a new title is
-// followed under that title (devboard/hooks/reader/requeued.ts: the bug runner's inbox).
+// follow() and status() this uses too: one following for both).
 //
 // Each entry: the record as taken (id, severity, source, message, detail, link, failingSince, and the PR Watch version
 // it happened on: cameback.ts), when (taken), when it was given back (untaken: the triage did not finish), and what the
@@ -12,7 +11,6 @@
 // (toldDev). A record that fails again is a new entry. Pure: the entries come in and are changed in place.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { follow, status } from '../../devboard/hooks/reader/errors.ts'
-import type { Requeue } from '../../devboard/hooks/reader/requeued.ts'
 import { words } from './pyform.ts'
 import { cut } from './queuefile.ts'
 
@@ -90,8 +88,8 @@ export function gone(entries: Entry[], stillOpen: Set<unknown>, now: Date) {
 
 // Every entry with its status, whether it is finished and the title it is queued under now (queuedAs, only when
 // dropped and queued again), newest first: errorwatch --list and --clear
-export function listing(entries: Entry[], log: string[], requeued: Requeue[] = []) {
-  const followed = follow(entries, log, requeued)
+export function listing(entries: Entry[], log: string[]) {
+  const followed = follow(entries, log)
   const rows = entries.map((e): Entry & { status: string; done: boolean } => {
     const [s, done, now] = status(e, followed)
     return { ...e, status: s, done, ...(now ? { queuedAs: now } : {}) }
@@ -107,8 +105,8 @@ export function listing(entries: Entry[], log: string[], requeued: Requeue[] = [
 const taken = (e: Entry) => JSON.stringify([e.id, e.taken ?? null])
 
 // The finished entries out of the store (record <i>'s only, with <i>); how many
-export function clear(entries: Entry[], log: string[], i: string | null = null, requeued: Requeue[] = []) {
-  const drop = new Set(listing(entries, log, requeued).filter((r) => r.done && (i === null || r.id === i)).map(taken))
+export function clear(entries: Entry[], log: string[], i: string | null = null) {
+  const drop = new Set(listing(entries, log).filter((r) => r.done && (i === null || r.id === i)).map(taken))
   entries.splice(0, entries.length, ...entries.filter((e) => !drop.has(taken(e))))
   return drop.size
 }

@@ -39,7 +39,7 @@ test("PR Watch's lanes and the tools' queue: each item with its spec, in the too
     ['Its spec on the next line', TOOLS + '/specs/wrapped.md'], ['My tickets, part 2', TOOLS + '/specs/mytickets.md']])
   expect(lists.bugs.map((i) => i.spec)).toEqual([undefined])
   expect((await tools(io, filesOf(io), [], [])).queue.next.map((i) => i.spec)).toEqual([undefined, TOOLS + '/specs/board-ghostty.md'])
-  const found = (await folderItems(io, filesOf(io), 'tools'))!
+  const found = (await folderItems(io, filesOf(io), 'tools'))
   expect(toolsQueue(found, { item: 'Block bars in Ghostty', size: 'M', kind: 'feature', stage: 'build' }, TOOLS).next[0])
     .toEqual({ n: 1, title: 'Block bars in Ghostty', size: 'M', kind: 'feature', building: true, spec: TOOLS + '/specs/board-ghostty.md' })
 })

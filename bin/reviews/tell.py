@@ -156,8 +156,12 @@ def deliver(config: Dict[str, Any], record: Record, text: str, mark: str, hands:
         marks = dict(unknown_marks(config, now), **{mark: now})
         files.write_json(os.path.join(config["state_dir"], UNKNOWN_FILE), marks)
         return BY_MESSENGER, UNKNOWN, NO_ANSWER
+    if arrived(session_log, mark):                     # the send failed after the message got there (2026-10-27)
+        return BY_MESSENGER, "sent", ""
     result = typed(record, row, text, session_log, hands)
-    return (BY_TYPING, result[0], result[1]) if result else (BY_MESSENGER, status, notice)
+    if not result:
+        return BY_MESSENGER, status, notice
+    return BY_TYPING, result[0], (f"{result[1]} (the socket send said: {notice})" if result[0] == "failed" else result[1])
 
 
 def typed(record: Record, row: Dict[str, Any], text: str, session_log: Optional[str], hands: Hands) -> Optional[Result]:

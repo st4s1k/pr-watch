@@ -1,14 +1,15 @@
 // run-queue.sh queue-migrate <tools|app|bugs|tests>: the queue moves into dev/queue/<lane>/, once (the maintainer,
 // 2026-10-21: "queue as a folder, ok"). Every item of the file's section as main has it on GitHub, with the lane's
-// inbox put on it first (the removals taken out, the new items in), becomes one file <slug>.item: its words
-// unchanged, the number before its title dropped, so its Pinned and Queued lines stay. An inbox item with no Queued line
+// inbox put on it first (the removals taken out, the new items in), becomes one pair <slug>.json + items/<slug>.md: its words
+// unchanged, the number before its title dropped. An inbox item with no Queued line
 // gets one from its file's time. The counts before and after go in queue.log; a count that does not match removes the
 // files made and exits 1: nothing moved. The inbox files used go to <inbox>/done/. An item whose title is in the folder
 // already is not written twice. Nothing left to move: "already moved", exit 0. Else it prints "moved <N>".
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { isRefused } from '../../../devboard/hooks/reader/item.ts'
 import * as queuedir from '../queuedir.mjs'
 import { MARK, numbered, QUEUED, read, readable, unbulleted } from '../queuefile.ts'
 import { folders } from '../world.mjs'
@@ -81,12 +82,16 @@ function planned(text, lane = 'tools') {
 // queue folder's (a test's own loses one)
 export function migrate(text, add = queuedir.add, lane = 'tools') {
   const texts = planned(text, lane)
-  const before = queuedir.items(lane).length
-  const written = texts.map((t) => add(lane, queuedir.slug(queuedir.titleOf(t)), t))
+  const total = () => queuedir.items(lane).length + queuedir.itemsIn(join(queuedir.ROOT, 'later', lane)).length   // later/ too
+  const before = total()
+  const written = texts.map((t) => add(lane, queuedir.slug(queuedir.titleOf(t)), t)).filter((id) => !isRefused(id))   // a refused one is not written
   const noun = LANES[lane].noun
   queuedir.say(`migration of ${noun}: ${texts.length} planned, ${written.length} written`)
-  if (queuedir.items(lane).length !== before + texts.length) {
-    for (const name of written) if (existsSync(queuedir.pathOf(lane, name))) unlinkSync(queuedir.pathOf(lane, name))
+  if (total() !== before + texts.length) {
+    for (const id of written) {                     // the pairs it wrote, taken back (an .md whose JSON is gone too)
+      queuedir.remove(lane, id)
+      rmSync(join(queuedir.ROOT, 'items', id + '.md'), { force: true })
+    }
     queuedir.say(`migration of ${noun}: the counts differ: nothing moved`)
     return [[], texts.length]
   }

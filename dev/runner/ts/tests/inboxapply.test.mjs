@@ -154,15 +154,17 @@ test('a removal with a why parks its item as cut; a shipped or passing one and a
   k.put('remove-held.txt', 'A feature\n')           // held: the item of its moment is refused
   k.put('01-bad.item', '1. **Bad.** *(S · bug)* x\n')
   k.apply()
-  const parked = (lane, name) => readFileSync(join(k.d, 'queue', 'parked', lane, name), 'utf8')
-  assert.match(parked('bugs', 'a-small-bug.item'),
-    /^\*\*A small bug\.\*\* \*\(S · bug\)\* Text\.\nParked: \d{4}-\d\d-\d\d \d\d:\d\d · cut: dropped\n$/)
-  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'bugs', 'a-big-bug.item')))
-  assert.match(parked('app', 'a-question.item'),
-    /^\*\*A question\.\*\* Should it\?\nMore words\.\nParked: [\d -:]+ · cut: removed through the inbox \(remove-ask\.txt\)\n$/)
-  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-polish.item')))   // a rewrite leaves no copy
+  const parked = (lane, id) => ({ ...JSON.parse(readFileSync(join(k.d, 'queue', 'parked', lane, id + '.json'), 'utf8')),
+    md: readFileSync(join(k.d, 'queue', 'items', id + '.md'), 'utf8') })
+  const bug = parked('bugs', 'a-small-bug')
+  assert.deepEqual([bug.title, bug.cut.why, bug.md], ['A small bug.', 'dropped', 'Text.\n'])
+  assert.match(bug.cut.at, /^\d{4}-\d\d-\d\d \d\d:\d\d$/)
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'bugs', 'a-big-bug.json')))
+  const ask = parked('app', 'a-question')
+  assert.deepEqual([ask.title, ask.cut.why, ask.md], ['A question.', 'removed through the inbox (remove-ask.txt)', 'Should it?\nMore words.\n'])
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-polish.json')))   // a rewrite leaves no copy
   assert.match(readFileSync(join(k.d, 'state', 'queue.log'), 'utf8'), /app: A polish\. left the queue: queued in the same commit/)
-  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-feature.item')))
+  assert.ok(!existsSync(join(k.d, 'queue', 'parked', 'app', 'a-feature.json')))
   assert.ok(!existsSync(join(k.d, 'queue', 'archive')))
   assert.ok(k.text().includes('**A feature.**') && !k.text().includes('**A small bug.**') && !k.text().includes('**A big bug.**'))
 

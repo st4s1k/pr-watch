@@ -2,7 +2,7 @@
 // with a runner). The board and /progress read it in the groom's order (order.ts); dev/queue/done/<lane>/ keeps the
 // finished ones, and an item's size and kind are read from its file (or its pair's JSON).
 import { asRecord, exists, readJson, type Io } from './io.ts'
-import { checkItem, isRefused, textOf } from './item.ts'
+import { checkItem, isRefused, textOf, type Item as ItemFile } from './item.ts'
 import { inboxItem, sameTitle, type Item } from './items.ts'
 import { order } from './order.ts'
 import type { Files } from './paths.ts'
@@ -19,15 +19,17 @@ export type Found = { item: Item; text: string }
 export async function folderFiles(io: Io, f: Files, sub: string): Promise<{ name: string; file: string; text: string }[]> {
   const out: { name: string; file: string; text: string }[] = []
   const dir = f.queue + '/' + sub
+  const pairs: { item: ItemFile; file: string; md: string }[] = []
   for (const { name: file } of await io.list(dir)) {
     if (file.startsWith('.')) continue
     if (file.endsWith('.item')) out.push({ name: file.slice(0, -5), file, text: (await io.read(dir + '/' + file)) ?? '' })
     else if (file.endsWith('.json')) {
       const item = checkItem(await readJson(io, dir + '/' + file), sub + '/' + file)
-      if (isRefused(item)) continue
-      out.push({ name: item.id, file, text: textOf(item, (await io.read(f.queue + '/' + item.content[0]!)) ?? '') })
+      if (!isRefused(item)) pairs.push({ item, file, md: (await io.read(f.queue + '/' + item.content[0]!)) ?? '' })
     }
   }
+  const titles = new Map(pairs.map((p) => [p.item.id, p.item.title]))   // a need whose item is here: Pinned: after its title
+  for (const { item, file, md } of pairs) out.push({ name: item.id, file, text: textOf(item, md, (id) => titles.get(id)) })
   return out.sort((a, b) => (a.file < b.file ? -1 : 1))     // by the real name, as before
 }
 

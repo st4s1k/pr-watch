@@ -1,6 +1,6 @@
 // run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests]: puts a new queue item
-// in its queue at the place the queue rule gives it. --lane tools: the dev tools' queue, a file in dev/queue/tools/
-// (runner/ts/queuedir.mjs: committed and pushed on the `queue` branch, main never moves), for an item of the runners,
+// in its queue at the place the queue rule gives it. --lane tools: the dev tools' queue, a pair in dev/queue/tools/
+// (<id>.json + dev/queue/items/<id>.md, written by code; runner/ts/queuedir.mjs: committed and pushed on the `queue` branch, main never moves), for an item of the runners,
 // the board or the usage code; it needs the size tag, gets a Queued: line, and an item with its title already there is
 // refused. --lane tests: the tests runner's queue (inbox/tests/, dev/tests-work.md), for a failing test. Another lane
 // is refused (exit 2). The app's lanes still use the inbox until the queue folder takes them (work.md: the queue is a
@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { isRefused } from '../../../devboard/hooks/reader/item.ts'
 import { order, queued, rank } from '../../../devboard/hooks/reader/order.ts'
 import { place } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
@@ -130,18 +131,19 @@ function addFolder(lane, name, text, dry) {
   const found = queuedir.items(lane)
   const want = title(text).replace(/\.+$/, '')
   const same = found.find((i) => titleOf(i.text).replace(/\.+$/, '') === want)
-  if (same) return fail(`not queued: already queued as ${same.name}.item`)
+  if (same) return fail(`not queued: already queued as ${same.name}`)
   const turn = Number(turns()[TURN_KEY[lane] ?? 'queue'] ?? 0) || 0
   const sorted = order(found.map((i) => i.text.split('\n')), turn)
   const [spot, items] = place(sorted.map((i) => found[i].text.trim()), text, turn)
   console.log(placeLine(NOUN[NOUN_KEY[lane] ?? 'queue'] ?? '', spot, items))
   if (dry) return 0
   const got = queuedir.locked(() => {
-    const stem = queuedir.add(lane, name, text)
-    queuedir.save(`added: ${title(text)}`)
-    return stem
+    const id = queuedir.add(lane, name, text)
+    if (!isRefused(id)) queuedir.save(`added: ${title(text)}`)
+    return id
   })
-  console.log(`wrote ${join('dev', 'queue', lane, got + '.item')}`)
+  if (isRefused(got)) return fail(`not queued: ${got.refused}`)
+  console.log(`wrote ${join('dev', 'queue', lane, got + '.json')}`)
   return 0
 }
 

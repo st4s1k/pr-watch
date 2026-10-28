@@ -61,20 +61,6 @@ test('unpark of a features item writes inbox/NN-<slug>.item and inbox/remove-<sl
   assert.match(missing.stderr, /unpark: no item file to read/)
 })
 
-test("a cut app item's file in queue/parked/app goes back through queue-add without its Parked line; the file is gone, no removal is written", (it) => {
-  const k = clone(it)
-  const where = join(k.tools, 'queue', 'parked', 'app')
-  mkdirSync(where, { recursive: true })
-  const file = join(where, 'parked-feature.item')
-  writeFileSync(file, FEATURE + 'Parked: 2026-10-24 09:12 · cut: not now\n')
-  const ran = spawnSync(process.execPath, ['--no-warnings', CLI, 'unpark', 'app', 'Parked feature.', file],
-    { encoding: 'utf8', env: envOf(k.tools, { PR_WATCH_WORK: k.work }) })
-  assert.equal(ran.status, 0, ran.stderr)
-  assert.deepEqual(inbox(k), ['01-parked-feature.item'])
-  assert.ok(!readFileSync(join(k.tools, 'inbox', '01-parked-feature.item'), 'utf8').includes('Parked:'))
-  assert.ok(!existsSync(file))
-})
-
 test('a parked pair of the app lane goes back to app/ through queuedir', (it) => {
   const k = clone(it)
   const origin = join(k.tmp, 'origin.git')            // the queue branch is pushed there

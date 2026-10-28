@@ -151,12 +151,16 @@ export function toJson(item: Item): string {
 
 // An item and its .md as the old .item text, for the readers that still parse lines until part 2c (group and steps have no
 // line: no old reader knows them). Done or Shipped, then Parked, come last: lanepark.ts reads the last line. Code never
-// parses the .md.
-export function textOf(item: Item, md: string): string {
+// parses the .md. <titleOf>: the title of an item id (what it knows), so a need is written Pinned: after "<title>" and
+// order.ts keeps its place until part 2c; else "Needs: item <id> done".
+export function textOf(item: Item, md: string, titleOf: (id: string) => string | undefined = () => undefined): string {
   const lines = [`**${item.title}** *(${item.size} · ${item.kind})*`]
   if (item.queued !== undefined) lines.push(`Queued: ${item.queued}`)
   if (item.pinned) lines.push('Pinned: first')
-  for (const id of item.needs) lines.push(`Needs: item ${id} done`)
+  for (const id of item.needs) {
+    const title = titleOf(id)
+    lines.push(title === undefined ? `Needs: item ${id} done` : `Pinned: after "${title}"`)
+  }
   for (const wait of item.waits) lines.push(`Waits: ${wait}`)
   if (item.valuable !== undefined) lines.push(`Valuable: ${item.valuable}`)
   for (const said of item.confirmed) lines.push(`Confirmed: ${said}`)
@@ -171,21 +175,27 @@ export function textOf(item: Item, md: string): string {
 
 export type Converted = { item: Item; md: string; later: boolean; notes: string[] }
 
+const KIND_OF: Record<Lane, Item['kind']> = { app: 'behaviour', tools: 'behaviour', bugs: 'bug', tests: 'bug' }   // an item with no tag
 const WHEN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}'
 
 // An old .item text as the pair: the item's fields and the .md. <titles>: a title with its full stops off, its item's id
-// (what "Pinned: after <title>" names). A line it cannot map stays in the .md and adds a note.
+// (what "Pinned: after <title>" names). The tag sits right after the title, else it is the first one anywhere (taken out of
+// the .md); none gives size S and the lane's kind, with a note. A line it cannot map stays in the .md and adds a note.
 export function fromText(id: string, lane: Lane, text: string, titles: Map<string, string>): Converted | Refused {
   const title = titleOf(text)
   if (title === '') return refused(`${id}: no bold title`)
   const afterTitle = text.replace(new RegExp('^\\s*(?:- |\\d+\\. )?\\*\\*[\\s\\S]*?\\S\\*\\*'), '')
-  const tag = new RegExp('^\\s*' + TAG.source).exec(afterTitle)         // the tag sits right after the title
-  if (!tag) return refused(`${id}: no tag like *(S · bug)* after the title`)
-  const rest = afterTitle.slice(tag[0].length)
-  const rec: Record<string, unknown> = { id, title, size: tag[1], kind: tag[2], lane, content: [`items/${id}.md`] }
-  const lists: Record<string, string[]> = { confirmed: [], waits: [], needs: [] }
   const notes: string[] = []
-  let later = false
+  const first = new RegExp('^\\s*' + TAG.source).exec(afterTitle)         // the tag sits right after the title
+  const later = first ? null : TAG.exec(afterTitle)                        // else the first one anywhere
+  let rest = first ? afterTitle.slice(first[0].length) : afterTitle
+  if (later) rest = afterTitle.slice(0, later.index).replace(/ $/, '') + afterTitle.slice(later.index + later[0].length)
+  const tag = first ?? later
+  const kind = tag?.[2] ?? KIND_OF[lane]
+  if (!tag) notes.push(`${id}: no tag, made S · ${kind}`)
+  const rec: Record<string, unknown> = { id, title, size: tag?.[1] ?? 'S', kind, lane, content: [`items/${id}.md`] }
+  const lists: Record<string, string[]> = { confirmed: [], waits: [], needs: [] }
+  let toLater = false
   let queuedAgain = false
   const set = (key: string, value: unknown) => {      // a one-value field: the first line wins
     if (rec[key] !== undefined) return false
@@ -199,7 +209,7 @@ export function fromText(id: string, lane: Lane, text: string, titles: Map<strin
       return set('queued', m[1])
     }
     if (/^Pinned:\s*first\b/.test(line)) return set('pinned', true)
-    if (/^(?:Pinned|Placed):\s*last\b/.test(line)) return (later = true)
+    if (/^(?:Pinned|Placed):\s*last\b/.test(line)) return (toLater = true)
     if ((m = /^Pinned:\s*(?:right )?after\s+"(.*)$/.exec(line))) {
       const named = [...m[1]!.matchAll(/"/g)].map((q) => titles.get(noDots(m![1]!.slice(0, q.index)))).find((x) => x !== undefined)
       if (named !== undefined) lists.needs!.push(named)
@@ -234,7 +244,7 @@ export function fromText(id: string, lane: Lane, text: string, titles: Map<strin
   filled(rec)
   const bad = fault(rec)
   if (bad !== null) return refused(`${id}: ${bad}`)
-  return isItem(rec) ? { item: rec, md: kept.join('\n').trim() + '\n', later: later && !rec.done, notes } : refused(`${id}: not an item`)
+  return isItem(rec) ? { item: rec, md: kept.join('\n').trim() + '\n', later: toLater && !rec.done, notes } : refused(`${id}: not an item`)
 }
 
 // The lines of what does not fit: an .md under items/ (<mds>: their paths) no item names, a content path with no .md,

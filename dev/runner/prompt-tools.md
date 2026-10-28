@@ -15,8 +15,9 @@ never start, stop, signal or restart a runner or a tmux session; never run a run
 ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
 --peek; never push, never add a remote, never merge into main.
 
-1. Read README.md and specs/ for your item, if it has one. Your item is the first file of the tools'
-   queue folder (dev/queue/tools/, one file per item); its title and the path of its file are at the end of this task.
+1. Read README.md and specs/ for your item, if it has one. Your item is the first item of the tools'
+   queue folder (dev/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under
+   dev/queue/items/); its title and the path of its file are at the end of this task.
    Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
 2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item), with the house rules:
    - Plain short words in comments and docs (the maintainer reads them aloud): what it does, not how clever it is; the

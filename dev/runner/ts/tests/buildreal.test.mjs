@@ -62,10 +62,10 @@ test('an item built from the queue folder on main, shipped beside; STOP ends the
   assert.ok(log.endsWith('stopped (STOP file)\n'), log)   // after the ship's lines
   assert.equal(read(h.state('.queue-base')).trim(), h.base)
   assert.ok(!existsSync(h.env.STOP_FILE))
-  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.item'))
-  assert.ok(done.includes(`Shipped: ${built.slice(0, 7)}`), done)
-  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
-  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.item')))
+  const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.json'))
+  assert.equal(JSON.parse(done).done.sha, built.slice(0, 7), done)
+  assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.json')))
 })
 
 test('what the build folder has uncommitted goes on a branch before the build, said', async (it) => {
@@ -90,8 +90,8 @@ test('a build that did not finish: stopping, its item still queued, nothing new 
   const log = await h.loop(1)
   assert.equal(h.main(), h.base)                  // the queue is a folder: nothing was pushed for it
   assert.ok(log.endsWith('stopping: the build session did not finish\n'), log)
-  assert.ok(existsSync(join(h.t, 'queue', 'app', 'first-item.item')))
-  assert.ok(existsSync(join(h.t, 'queue', 'app', 'a-new-polish.item')))   // the inbox's item went into the folder
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
+  assert.ok(existsSync(join(h.t, 'queue', 'app', 'a-new-polish.json')))   // the inbox's item went into the folder
 })
 
 test('the bug runner waits for a bug, said once', async (it) => {

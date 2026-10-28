@@ -62,7 +62,8 @@ def run(state_dir, args, session, at):
 
 
 def main():
-    code, text = run(home.state_dir(), sys.argv[1:], caller.session_id(health), clock.now())
+    clearing = "--clear" in sys.argv[1:]                   # a clear needs no session: its lookup (ps, session list) is slow under load
+    code, text = run(home.state_dir(), sys.argv[1:], None if clearing else caller.session_id(health), clock.now())
     print(text)
     sys.exit(code)
 

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### `now --clear` answers at once
+
+- **Fixed** `pr-watch-ctl.sh now <key> --clear` no longer looks up the session first. It only removes the line, so it answers
+  in under a second even when the Mac is busy.
+- **Fixed** `pr-watch-ctl.sh now` skips the config reads before it runs. A busy Mac made them the slow part.
+
 ## v1.261.43 · 2026-10-28
 
 ### A review that reads a handed change is told it owes no reply

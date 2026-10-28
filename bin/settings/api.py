@@ -49,6 +49,8 @@ RULE_PAGE, rules_table = rulecheck.PAGE, rulecheck.table
 SWITCH_ACTIONS, PAGE_SWITCHES, page_name, flip = (switches.SWITCHES, switches.PAGE_NAMES, switches.page_name,
                                                   switches.flip)
 switch_words, switch_name, switch_row = switchhelp.words, switchhelp.name, switchhelp.row
+# every switch is kept as {"on": …}: the one reader, an older config in the new shape, and the update's one move of it
+switch_on, switches_moved, move_switches = switches.on, switches.moved, save.move_switches
 
 # ---------- the modules moved in whole (core/moved.py): `from settings.api import intervals` ----------
 from core import moved  # noqa: E402

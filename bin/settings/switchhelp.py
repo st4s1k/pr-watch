@@ -8,7 +8,8 @@ shows no circle.
 
 A row's name is the one the PR card shows (Auto-fix, Auto-push, Auto-rebase, Auto-merge); a switch not on the card keeps
 its Settings name. `step` is the short name the flow gives it (Review, Fix, Push, Merge; My tickets' Plan, Build).
-`key` is the config key (dotted), None for a repo's, a PR's or a ticket's own switch. A row's default is None, read
+`key` is the config key (dotted), None for a repo's, a PR's or a ticket's own switch; a key that is a switch of config.json
+ends in `.on` (every switch is kept as `{"on": …}`, read by switches.on()). A row's default is None, read
 from `key` in config.json's defaults (defaults.py), so the words follow a changed default, or True/False for a switch
 kept outside them: a repo's two switches are on unless turned off there (switches.py), a PR's own Auto-fix and
 Auto-push start off, on at first sight for a PR of a Fully automatic ticket (Start's dialog,
@@ -39,14 +40,14 @@ class Switch(NamedTuple):
 
 
 SWITCHES = (
-    Switch("auto_review", "auto_review.enabled", "Automatic review", "", None,
+    Switch("auto_review", "auto_review.on", "Automatic review", "", None,
            "A new PR or push of a teammate's gets a review by itself.",
            "Claude reviews new PRs and new pushes by itself, in the repos whose own Auto review is on: its comments on "
            "others' PRs go to GitHub, your own PRs get a private review on My PRs. It uses your Claude plan.",
            "PRs are reviewed only when you ask: no review starts by itself (no usage), and Review now still runs one. A "
            "rule in Settings that gives Full review or Comments only still starts its PRs. A review already running "
            "finishes."),
-    Switch("notifications", "notifications", "Notifications", "", None, "",
+    Switch("notifications", "notifications.on", "Notifications", "", None, "",
            "A macOS notification for each new PR event and each error.",
            "None, but a critical error still notifies."),
     Switch("working_hours", "working_hours.on", "Working hours", "", None, "",
@@ -137,19 +138,19 @@ SWITCHES = (
            "A PR of yours in conflict with main gets its own conflict session, as Solve on its card does, once per "
            "main and PR head. It solves and stages; PR Watch pushes with a lease.",
            "A conflict waits for your Solve."),
-    Switch("auto_approve", "auto_approve", "Approve when clear", "", None,
+    Switch("auto_approve", "auto_approve.on", "Approve when clear", "", None,
            "A review with nothing outstanding approves by itself.",
            "The review approves by itself. Rules (in Repos & rules) can set it per repo or author.",
            "You approve yourself; the review prepares it. A review that finds nothing outstanding says so in a "
            "comment, and its card moves to Ready for your approval, with an Approve button."),
-    Switch("suggest_conflicts", "suggest_conflicts", "Suggest conflict fixes", "", None,
+    Switch("suggest_conflicts", "suggest_conflicts.on", "Suggest conflict fixes", "", None,
            "A PR in conflict with main gets one comment on how to resolve it.",
            "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; "
            "the author decides. Other people's PRs only. PR Watch finds the conflicts itself when main moves, at no "
            "usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment "
            "goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.",
            "A conflict gets no comment."),
-    Switch("investigate_checks", "investigate_checks", "Look into failing checks", "", None,
+    Switch("investigate_checks", "investigate_checks.on", "Look into failing checks", "", None,
            "A failing check gets a short pass: what failed, why, and a suggested fix.",
            "A PR whose required check fails gets a short pass that reads the job's log, its attempts and main's last "
            "runs, and says per check what failed, why (the PR, a flaky test, or infra) and a suggested fix; the author "

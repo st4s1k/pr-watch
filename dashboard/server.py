@@ -830,7 +830,7 @@ def status():
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebase.now_state(prwatch.HOST, config), on=rebase.on(config))   # and Rebase now's run
     data.update(mine.title_switches(config))          # My PRs' switches
-    data["autoReview"] = {"enabled": bool(settings.get("enabled", True)), "maxLines": settings.get("max_lines"),
+    data["autoReview"] = {"enabled": prwatch.settings_api.switch_on(config, "auto_review"), "maxLines": settings.get("max_lines"),
                           "maxPerDay": settings.get("max_per_day"), "today": done_today,
                           "hours": dict(prwatch.working_hours(config), afterEvery=prwatch.after_hours_every(config))}
     quiet = prwatch.raise_quiet(config)                  # a higher number saves without the warning until then
@@ -1807,7 +1807,7 @@ def setup_state():
             raw = None
     config = settings_now()
     email, token, mode = setup.jira_saved()
-    return {"configured": config_exists(), "config": prwatch.hours_moved(raw), "checks": setup.checks(raw),
+    return {"configured": config_exists(), "config": prwatch.hours_moved(prwatch.settings_api.switches_moved(raw)), "checks": setup.checks(raw),
             "defaults": setup.page_defaults(raw), "rules": setup.RULES, "hosts": setup.gh_hosts(), "repoDir": REPO_DIR,
             "home": HOME, "configPath": prwatch.config_path(),
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],

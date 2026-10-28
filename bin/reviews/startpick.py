@@ -15,9 +15,11 @@ from core.files import locked, write_json  # noqa: E402
 from core.log import one_line  # noqa: E402
 from reviews import passstates, queueorder, ready, records, sessionend, switchoff  # noqa: E402
 from reviews.top import Said, Top  # noqa: E402
+from settings import api as settings  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
 
 Picked = Tuple[Dict[str, Any], Dict[str, Any]]         # (the repo's entry in the config, the queue entry)
+AUTO_REVIEW_KEY = str(settings.switch_row("auto_review").key)   # the switch's key in settings.log
 
 
 def take_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int]], now: datetime, pick: bool = True,
@@ -39,7 +41,7 @@ def take_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int]
         (on, why), asks = ready.active(config), ready.active(config, asked=True)[0]   # off: what waits is dropped
         dropped = [entry for entry in entries if not on and not (asks and entry.get("asked"))]   # but a Review now while asks
         said += [(f"{entry.get('repo')} PR {entry.get('pr')}: background review not started: {why}"   # (a session you open follows)
-                  f"{switchoff.since(config, 'auto_review.enabled') if why == 'automatic review is off' else ''}", None)
+                  f"{switchoff.since(config, AUTO_REVIEW_KEY) if why == 'automatic review is off' else ''}", None)
                  for entry in dropped]
         entries = [entry for entry in entries if entry not in dropped and entry.get("repo") in by_name   # your own PR's private review
                    and (entry["repo"] not in needs or entry.get("pr") in needs[entry["repo"]] or entry.get("private")
@@ -104,7 +106,7 @@ def switched_off(top: Top, config: Dict[str, Any], repo: Optional[Dict[str, Any]
         return "its repo is no longer watched"
     on, why = ready.active(config, asked=bool(entry.get("asked")))
     if not on:
-        return str(why) + (switchoff.since(config, "auto_review.enabled") if why == "automatic review is off" else "")
+        return str(why) + (switchoff.since(config, AUTO_REVIEW_KEY) if why == "automatic review is off" else "")
     if top.switch_off(config, repo, entry):              # its author's rules: a switch off decides
         return top.switch_reason(config, repo, entry)
     if top.mine_off(config, entry):

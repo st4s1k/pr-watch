@@ -43,9 +43,13 @@ shipped is in `CHANGELOG.md`.
   Merge; Plan, Build), which are the table's `step`. No name and no help text is written anywhere else; a test greps for
   one. The Settings fields of Notifications and Working hours keep their own help line, and the setup page its own
   first-run texts. It replaces the names "Enable Auto-fix", "Enable Auto-push", "Rebase when main moves", "Merge when
-  approved", "Look into checks" and "My PRs Auto review".
+  approved", "Look into checks" and "My PRs Auto review". Each switch with a config key keeps it as `{"on": …}`, read by
+  one reader (`switches.on`); an update moves an older config once (a boolean becomes `{"on": …}`, auto_review's
+  `enabled` becomes `on`), with a settings.log line. A rule's or a repo's own `auto_approve`, `suggest_conflicts` and
+  `investigate_checks` stay booleans: they are rule values, not switches.
   Why: the maintainer (2026-10-27), "Queue in bugs", after the order audit: `auto_fix.on` was "Enable Auto-fix" and
   "Fix", and `investigate_checks` had four names. You turned on "Fix"; the card and the log said "Auto-fix".
+  The maintainer (2026-10-27), "Fold into the switch table item": the stored shape of a switch is one too.
 - **A config.json that does not parse takes nothing down.** The dashboard starts and shows the settings it had (at
   start, config.json.bak, else the defaults); its red line says what is wrong, with Open Settings and Undo last save;
   it is one critical record until it reads again. Settings shows only that problem, no form of defaults, and saves

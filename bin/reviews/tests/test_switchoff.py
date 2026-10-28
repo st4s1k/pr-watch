@@ -98,6 +98,13 @@ class Since(unittest.TestCase):
         self.log("2026-10-06T14:02:00Z config changed: auto_review.enabled: true → false (dashboard: Settings)",
                  "2026-10-06T15:00:00Z config changed: auto_review.enabled: false → true (dashboard: Settings)")
         self.assertEqual(api.off_since(self.config, "auto_review.enabled"), "", "on again: its last line counts")
+        self.log("2026-10-06T14:02:00Z config changed: auto_review.enabled: true → false (dashboard: Settings)",
+                 "2026-10-07T09:00:00Z config moved: auto_review.enabled: false → auto_review.on (update)")
+        self.assertTrue(api.off_since(self.config, "auto_review.on").startswith(" since "),
+                        "a line from before the key was renamed counts, and the update's move line does not")
+        self.log("2026-10-06T14:02:00Z config changed: auto_review.enabled: true → false (dashboard: Settings)",
+                 "2026-10-08T15:00:00Z config changed: auto_review.on: false → true (dashboard: Settings)")
+        self.assertEqual(api.off_since(self.config, "auto_review.on"), "", "on again under the new key")
         self.log("not a stamp config changed: auto_review.enabled: true → false")
         self.assertEqual(api.off_since(self.config, "auto_review.enabled"), "", "a line that does not read")
 

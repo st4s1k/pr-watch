@@ -12,7 +12,7 @@ const automationSettings = (() => {
     "auto_push", "post_every_reply", "ask_again", "auto_rebase", "solve_conflicts", "auto_merge", "auto_review",
     "auto_approve", "suggest_conflicts", "investigate_checks"];
   const FIELDS = IDS.map(id => switchHelp.row(id)).map(r => [r.key, r.name, "checkbox", `${r.short} ${r.on} Off: ${r.off}`, "automation"]);
-  const GROUPS = [[FIELDS[0][0], "Your tickets"], ["auto_review.mine.on", "Your PRs"], ["auto_review.enabled", "Teammates' PRs"]];
+  const GROUPS = [[FIELDS[0][0], "Your tickets"], ["auto_review.mine.on", "Your PRs"], [switchHelp.row("auto_review").key, "Teammates' PRs"]];
   const mount = form => GROUPS.forEach(([key, name]) => {
     const row = form.querySelector(`#sec_automation [data-key="${key}"]`);
     if (row) row.closest(".field").insertAdjacentHTML("beforebegin", `<div class="agroup">${name}</div>`);

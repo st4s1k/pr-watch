@@ -57,7 +57,7 @@ the app, while the dashboard is not running, the click opens the PR on GitHub. A
 it off if you only want to look at the dashboard. A critical error
 (nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.
 
-Key `notifications`, default `true`.
+Key `notifications.on`, default `true`.
 
 ### Still failing after (min)
 

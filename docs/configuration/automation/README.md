@@ -134,7 +134,7 @@ review or Comments only still starts its PRs: the switch is the lowest rule for 
 ([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
 running finishes (Stop on its card ends it). The switch is also on the dashboard and in the menu-bar panel.
 
-Key `auto_review.enabled`, default `true`.
+Key `auto_review.on`, default `true`.
 
 ### Approve when clear
 
@@ -143,7 +143,7 @@ one who signs off. A review that finds nothing says "ready for approval", and th
 approval with **Approve**, which approves only the head that was reviewed. On (auto approve): the review approves by
 itself.
 
-Key `auto_approve`, default `false`.
+Key `auto_approve.on`, default `false`.
 
 ### Suggest conflict fixes
 
@@ -156,7 +156,7 @@ nothing. No lock, approval or change request. The comment is replaced when the c
 when the conflict is gone. It counts toward the daily limit; the size limit counts only the PR's diff in the
 conflicting files. A Not reviewed PR gets nothing.
 
-Key `suggest_conflicts`, default `true`; rules may set it per repo or author.
+Key `suggest_conflicts.on`, default `true`; rules may set it per repo or author.
 
 ### Look into failing checks
 
@@ -169,4 +169,4 @@ that turns green leaves it, and it goes when none is left. Your own PRs: under t
 nothing on GitHub. Once per failing check and head, counted toward the daily limit; it waits after the full reviews
 of its queue. A Not reviewed PR gets nothing.
 
-Key `investigate_checks`, default `true`; rules may set it per repo or author.
+Key `investigate_checks.on`, default `true`; rules may set it per repo or author.

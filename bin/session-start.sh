@@ -53,7 +53,7 @@ BACKGROUND=$("$PY" "$HERE/background.py" active 2>&1)
 if [ "$BACKGROUND" = on ]; then
   echo "Automatic review runs in background sessions: the watcher starts one per PR, in tmux (review-<repo>-<pr>)."
   echo "Do NOT arm the monitor. Review only when the person asks; the list below is for reference."
-elif [ "$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.load()["auto_review"].get("enabled", True))' "$HERE")" = True ]; then
+elif [ "$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import prwatch; print(prwatch.settings_api.switch_on(prwatch.load(), "auto_review"))' "$HERE")" = True ]; then
   case $BACKGROUND in
     *"not installed") echo "No background review sessions (${BACKGROUND#off: }), so this session follows the events." ;;
   esac

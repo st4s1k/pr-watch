@@ -244,7 +244,7 @@ class Dashboard(ReadOnly):
         _, saved = self.api.call("/api/config")
         self.assertEqual(saved["rowRules"]["group_empty"], {"rule": "group {}: add at least one login"},
                          "each row's rule comes with the config, as each field's does: the page checks a row as you type")
-        self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("comments", False))
+        self.assertEqual((saved["defaults"]["review_level"], saved["defaults"]["auto_approve"]), ("comments", {"on": False}))
         self.assertEqual([value for value, _ in saved["rules"]["review_level"]["choices"]], ["full", "comments", "none"])
         self.assertEqual([value for value, _ in saved["rules"]["auto_review.when_busy"]["choices"]],
                          ["ask", "pause", "add", "wait"], "a PR sent to the front of a full queue: Settings → Reviews")
@@ -288,11 +288,11 @@ class Dashboard(ReadOnly):
                 self.assertEqual((code, answer["errors"]), (200, {}))
                 self.assertEqual({key: answer["config"][key] for key in keys}, {key: defaults[key] for key in keys})
         nulls = dict(saved["config"], working_hours={"from": None, "to": " "}, after_hours_interval=" ",
-                     auto_review={"enabled": None, "max_lines": None, "max_per_day": " ", "background": None,
+                     auto_review={"on": None, "max_lines": None, "max_per_day": " ", "background": None,
                                                    "session_minutes": "", "stay_open_minutes": None,
                                                    "quiet_minutes": " ", "max_wait": None, "model": None, "effort": ""})
         code, answer = self.api.call("/api/config", {"config": nulls, "check": True})
-        self.assertEqual(answer["config"]["auto_review"], {"enabled": True, "max_lines": None, "max_per_day": None,
+        self.assertEqual(answer["config"]["auto_review"], {"on": True, "max_lines": None, "max_per_day": None,
                                                            "background": True,
                                                            "session_minutes": 30, "stay_open_minutes": 30,
                                                            "quiet_minutes": 5, "max_wait": 900, "model": "", "effort": "",

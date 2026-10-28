@@ -189,7 +189,7 @@ $("dialog").addEventListener("click", e => { if (e.target.id === "dialog") finis
 
 // ---------- state ----------
 function initialAnswers() {
-  const c = S.config || {}, d = S.defaults || {}, auto = (c.auto_review || {}).enabled !== false;
+  const c = S.config || {}, d = S.defaults || {}, auto = (c.auto_review || {}).on !== false;
   const hosts = S.hosts || [];
   const host = c.github_host || (hosts[0] && hosts[0].host) || "github.com";
   const known = hosts.find(h => h.host === host);
@@ -197,7 +197,7 @@ function initialAnswers() {
     host, me: c.me && c.me !== "your-github-login" ? c.me : (known && known.login) || "",
     repos: (c.repos || []).filter(r => !/^(team-rocket|rocket-labs)\//.test(r.repo)).map(r => Object.assign({}, r)),
     title: c.title && c.title !== "Team Rocket PR watch" ? c.title : d.title,
-    notifications: c.notifications !== false, autoReview: auto,
+    notifications: (c.notifications || {}).on !== false, autoReview: auto,
     maxLines: (c.auto_review || {}).max_lines || "", maxPerDay: (c.auto_review || {}).max_per_day || "",
     hoursOn: savedHours(c).on === true,                 // off for a new install: always working
     hoursFrom: savedHours(c).from || d.working_hours.from,   // a config from before: auto_review.hours
@@ -208,7 +208,7 @@ function initialAnswers() {
     // one switch for every watched repo; an older install that hooked a repo's folder had it on (S.oldHooks)
     sessionList: c.session_list === undefined ? !!S.oldHooks : c.session_list === true,
     skills: auto || extrasRows.anySkills(S), skillsTouched: false, ...extrasRows.start(S),   // the review skills follow automatic review until switched
-    autoApprove: c.auto_approve === true,               // off by default: you sign off, pr-watch prepares it
+    autoApprove: (c.auto_approve || {}).on === true,               // off by default: you sign off, pr-watch prepares it
     groups: c.groups || {}, rules: c.rules || [],       // who gets which review (a preset fills them; ⚙ Settings edits them)
   };
 }
@@ -219,13 +219,13 @@ function buildConfig() {
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
   Object.assign(c, {
     title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : a.interval === "?" ? "?" : Number(a.interval),   // "?": Install says why
-    notifications: a.notifications, auto_update: a.autoUpdate, session_list: a.sessionList, usage: Object.assign({}, c.usage, {read: a.usageRead}),
+    notifications: {on: a.notifications}, auto_update: a.autoUpdate, session_list: a.sessionList, usage: Object.assign({}, c.usage, {read: a.usageRead}),
     jira_site: a.jiraOn ? (a.jira.site || "").replace(/\/$/, "") : "", jira_team: (a.jiraTeam || "").trim(),
     tickets_dir: (a.ticketsDir || "").trim() || d.tickets_dir,
-    auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
+    auto_review: Object.assign({}, c.auto_review, {on: a.autoReview,   // keys this page does not ask (background, ...) stay
                   max_lines: a.maxLines ? Number(a.maxLines) : null, max_per_day: a.maxPerDay ? Number(a.maxPerDay) : null}),
     working_hours: {on: a.hoursOn, from: a.hoursFrom.trim(), to: a.hoursTo.trim()},
-    auto_approve: a.autoApprove, groups: a.groups, rules: a.rules,
+    auto_approve: {on: a.autoApprove}, groups: a.groups, rules: a.rules,
     repos: a.repos.map(r => {
       const e = Object.assign({}, r);                   // its local folder, if any, stays (⚙ Settings sets it)
       delete e.blocker; delete e.stale_main_guard;      // the old Stale-main guard's switch: gone

@@ -15,6 +15,7 @@ from settings.fields import Rule, creatable, rule_broken, whole  # noqa: E402
 from settings.hours import hhmm, hours_of, hours_on  # noqa: E402
 from settings.rows import repo_problem, review_rules  # noqa: E402
 from settings.rules import LEVEL_NAMES, ON_BY_DEFAULT, RULE_SWITCHES  # noqa: E402
+from settings.switches import moved  # noqa: E402
 
 Errors = Dict[str, str]                                # {field: what it says under it}
 
@@ -37,6 +38,7 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     and Settings when it opens): the shape only."""
     blocks = host.settings()
     errors: Errors = {}
+    raw = moved(raw)                                    # a form from before every switch was {"on": …}
     clean = {key: value for key, value in dict(raw).items() if not key.startswith("_")}
 
     def given(key, source=raw, defaults=DEFAULTS):   # left out, null, "" or only spaces: its default
@@ -63,7 +65,7 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     check("me", text("me"))
     check("label", text("label"))
     clean["check_interval"] = number("check_interval")
-    for switch in ("notifications", "auto_update", "update_beta", "update_show_whats_new", "session_list",
+    for switch in ("auto_update", "update_beta", "update_show_whats_new", "session_list",
                    "phone_access"):
         clean[switch] = bool(given(switch))
     if not creatable(text("tickets_dir")):
@@ -93,10 +95,8 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     clean["auto_review"] = parts.auto_review(raw, given, number, check)   # automatic review's (bin/reviewsave.py)
     clean["review_level"] = level = str(given("review_level")).strip()
     check("review_level", level)
-    clean["auto_approve"] = bool(given("auto_approve"))
-    clean.update({key: given(key) is not False for key in ON_BY_DEFAULT})   # on by default
-    for key in ("auto_rebase", "auto_fix", "auto_push", "ask_again", "post_every_reply",   # My PRs': left out, default
-                "solve_conflicts"):
+    for key in ("notifications", "auto_approve", *ON_BY_DEFAULT, "auto_rebase", "auto_fix", "auto_push", "ask_again",
+                "post_every_reply", "solve_conflicts"):                # each {"on": …}: left out, its default
         switch = raw[key] if isinstance(raw.get(key), dict) else {}
         clean[key] = {part: given(part, switch, DEFAULTS[key]) is True for part in DEFAULTS[key]}
     groups, rules, problem = review_rules(raw)

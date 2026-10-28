@@ -55,15 +55,20 @@ def drop_from_line(config: Mapping[str, Any], which: Stops, why: str) -> None:
                                         f"from the queue: {why}")
 
 
+RENAMED = {"auto_review.on": "auto_review.enabled"}   # a key's name in the lines written before an update moved it
+
+
 def since(config: Mapping[str, Any], key: str) -> str:
-    """" since 17:43": when settings.log last says `key` went off; "" when it does not say."""
+    """" since 17:43": when settings.log last says `key` (or its name before RENAMED) went off; "" when it does not
+    say. The update's own "config moved" line says nothing about a switch going off."""
     try:
         with open(os.path.join(config["state_dir"], SETTINGS_LOG)) as log:
             lines = log.read().splitlines()
     except OSError:
         return ""
-    line = next((line for line in reversed(lines) if key in line), "")
-    if f"{key}: true → false" not in line:
+    keys = [key] + ([RENAMED[key]] if key in RENAMED else [])
+    line = next((line for line in reversed(lines) if "config moved:" not in line and any(name in line for name in keys)), "")
+    if not any(f"{name}: true → false" in line for name in keys):
         return ""
     try:
         return f" since {clock.when(line.split(' ', 1)[0], datetime.now(timezone.utc))}"   # the log's own clock

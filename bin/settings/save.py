@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import home  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.log import SETTINGS_LOG  # noqa: E402
+from settings import switches  # noqa: E402
 from settings.loading import config_path, expand, read_raw, repo_entry  # noqa: E402
 
 Change = Tuple[str, Any, Any]                          # (key, old value, new value)
@@ -53,6 +54,22 @@ def save_config(host: Host, raw: Dict[str, Any], backup: bool = False, by: Optio
         said = said if len(said) <= 900 else said[:899] + "…"   # the line's end (who) stays: lines stop at 1000
         host.log(config["state_dir"], f"config changed: {said} ({by})", SETTINGS_LOG)
         host.fire("save.done", config, changed)
+
+
+def move_switches(host: Host, dry: bool = False) -> Optional[str]:
+    """The update's one move of an older config.json to {"on": …} for every switch (switches.moved()), with the
+    previous version in config.json.bak and one line in settings.log; None when nothing moves (so it runs once). dry:
+    what it would do, nothing written."""
+    raw = read_raw()
+    found = switches.moves(raw)
+    if not found:
+        return None
+    if dry:
+        return "would move " + ", ".join(key for key, *_ in found) + " to {\"on\": …}"
+    save_config(host, switches.moved(raw), backup=True, by="update")   # expand() reads both shapes alike: no line
+    host.log(home.state_dir(), "config moved: " + ", ".join(change_text(*one) for one in found) + " (update)",
+             SETTINGS_LOG)
+    return "switches moved to {\"on\": …}"
 
 
 def written(raw: Dict[str, Any], path: str) -> Dict[str, Any]:

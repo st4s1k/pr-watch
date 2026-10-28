@@ -41,16 +41,16 @@ class Switch(unittest.TestCase):
         self.assertFalse(minereview.stopped({"auto_review": {}}, MINE), "on: nothing is stopped")
 
     def test_the_flip_writes_auto_review_mine_on_and_keeps_the_rest(self):
-        raw = {"auto_review": {"enabled": True, "quiet_minutes": 5}}
+        raw = {"auto_review": {"on": True, "quiet_minutes": 5}}
         self.assertEqual(settings.flip(raw, "set-mine-review", False), "Private review off")
-        self.assertEqual(raw["auto_review"], {"enabled": True, "quiet_minutes": 5, "mine": {"on": False}})
+        self.assertEqual(raw["auto_review"], {"on": True, "quiet_minutes": 5, "mine": {"on": False}})
         self.assertTrue(settings.flip(raw, "set-mine-review", True).startswith("Private review on. "))
         self.assertEqual(raw["auto_review"]["mine"], {"on": True})
         with self.assertRaises(SystemExit):
             settings.flip(raw, "set-mine-review", False, "api")             # no switch per repo
         raw = {}
         settings.flip(raw, "set-auto-review", False)                        # the others, as before
-        self.assertEqual(raw, {"auto_review": {"enabled": False}})
+        self.assertEqual(raw, {"auto_review": {"on": False}})
 
 
 class Dropped(unittest.TestCase):
@@ -91,8 +91,8 @@ class Dropped(unittest.TestCase):
         self.turned_off(config, "repos.api.auto_review")
         self.assertEqual(self.left(), [198])
         prwatch.write_json(self.queue, [MINE, ASKED, CONFLICT, OTHERS])
-        config = self.saved(auto_review={"enabled": False})
-        self.turned_off(config, "auto_review.enabled")
+        config = self.saved(auto_review={"on": False})
+        self.turned_off(config, "auto_review.on")
         self.assertEqual(self.left(), [198], "since 2026-10-08 the switch off is Only when you ask: Review now runs")
 
     def test_a_switch_turned_on_takes_nothing(self):

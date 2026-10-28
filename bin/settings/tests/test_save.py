@@ -78,6 +78,21 @@ class Save(unittest.TestCase):
                          "Undo last save never puts back a file that does not read")
         self.assertEqual(len(self.done), 1, "no change is known from a file that did not read")
 
+    def test_an_update_moves_old_switches_once_and_logs_it(self):
+        self.write(dict(self.old, notifications=False, auto_approve=True, auto_review={"enabled": False}))
+        self.assertIn("would move", api.move_switches(self.kit, dry=True))
+        self.assertEqual(json.loads(self.read())["notifications"], False, "a dry run writes nothing")
+        self.assertEqual(api.move_switches(self.kit), "switches moved to {\"on\": …}")
+        moved = json.loads(self.read())
+        self.assertEqual((moved["notifications"], moved["auto_approve"], moved["auto_review"]),
+                         ({"on": False}, {"on": True}, {"on": False}))
+        self.assertEqual(len(self.kit.lines), 1)
+        self.assertRegex(self.kit.lines[0], r"^config moved: notifications.*auto_review\.enabled.*\(update\)$")
+        self.assertEqual(self.done, [], "the switches read the same: nothing for the save.done point")
+        stamp = os.stat(self.path).st_mtime_ns
+        self.assertIsNone(api.move_switches(self.kit))
+        self.assertEqual((len(self.kit.lines), os.stat(self.path).st_mtime_ns), (1, stamp), "once")
+
 
 if __name__ == "__main__":
     unittest.main()

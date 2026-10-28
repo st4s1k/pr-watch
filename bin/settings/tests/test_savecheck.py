@@ -28,7 +28,7 @@ class Save(unittest.TestCase):
         self.parts = api.SaveParts(
             rules=dict(api.FIELDS, **{"auto_merge.method": MERGE_RULE}),
             auto_review=lambda raw, given, number, check: self.calls.append("auto_review") or {
-                "enabled": bool(given("enabled", raw.get("auto_review") or {}, {"enabled": True}))},
+                "on": bool(given("on", raw.get("auto_review") or {}, {"on": True}))},
             branch=lambda config: self.calls.append(("branch", config["update_branch"])) or (
                 NO_BRANCH if config["update_branch"] != "main" else None),
             github=lambda clean: self.calls.append("github") or dict(self.github))
@@ -38,6 +38,19 @@ class Save(unittest.TestCase):
     def check(self, remote=False, **more):
         return api.validate(self.kit, self.parts, dict(self.base, **more), remote)
 
+    def test_save_keeps_each_switch_as_on(self):
+        errors, clean = self.check(notifications=False, auto_approve=True, suggest_conflicts=False,
+                                   investigate_checks=False, auto_review={"enabled": False})
+        self.assertEqual(errors, {})
+        self.assertEqual({key: clean[key] for key in ("notifications", "auto_approve", "suggest_conflicts",
+                                                      "investigate_checks")},
+                         {"notifications": {"on": False}, "auto_approve": {"on": True},
+                          "suggest_conflicts": {"on": False}, "investigate_checks": {"on": False}})
+        self.assertIs(clean["auto_review"]["on"], False)
+        errors, clean = self.check()
+        self.assertEqual((clean["notifications"], clean["suggest_conflicts"]), ({"on": True}, {"on": True}),
+                         "left out: the default")
+
     def test_a_field_left_out_takes_its_default_and_each_part_gives_what_it_keeps(self):
         errors, clean = self.check()
         self.assertEqual(errors, {})
@@ -46,7 +59,7 @@ class Save(unittest.TestCase):
         self.assertEqual(clean["auto_fix"], {"on": True}, "a new install: Enable Auto-fix on")
         self.assertEqual(clean["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
         self.assertEqual(clean["errors"], {"still_failing_minutes": 30}, "its default from the host's settings point")
-        self.assertEqual(clean["auto_review"], {"enabled": True}, "automatic review's settings: the part's")
+        self.assertEqual(clean["auto_review"], {"on": True}, "automatic review's settings: the part's")
         self.assertEqual(clean["repos"], [{"repo": "acme/api", "name": "api"}])
         self.assertEqual(self.calls, ["auto_review"], "no branch to look for, GitHub not asked")
 

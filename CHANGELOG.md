@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed every switch being stored in its own shape
+
+- **Fixed** Every switch in `config.json` is now kept the same way, as `{"on": …}`. Before, Notifications, Approve when clear, Suggest conflict fixes and Look into failing checks were plain true or false, and Automatic review used `enabled`.
+- **Changed** The update moves an older `config.json` once: `.bak` keeps the last version, and `settings.log` gets one `config moved:` line. Your switches keep the values they had.
+- **Changed** One reader, `switches.on`, reads every switch. `settings.log` now names Automatic review `auto_review.on`.
+
 ## v1.261.47 · 2026-10-28
 
 ### A PR rebased but not pushed yet says so, with the fix session as owner

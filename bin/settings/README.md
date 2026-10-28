@@ -70,6 +70,8 @@ read through the feature; patch `prwatch.settings_or_defaults` to reach `config(
 | `pr_settings`, `auto_off`, `anyone_on` | a PR's settings and what decided each; why it waits for you to ask; whether any PR starts by itself | prwatch (kept): `bin/background.py`, `bin/watch-prs.py`, `bin/autotakes.py`, …; `bin/shortpasses/`, `bin/rebase/` |
 | `RULE_PAGE`, `rules_table(config)` | the page's words for the four groups; the rules' check and the effective grid | `dashboard/pages.py`, `tests/test_rules.py` |
 | `SWITCH_ACTIONS`, `flip`, `PAGE_SWITCHES`, `page_name` | the switches the commands flip, the flip, the pages' names of them (table ids) and the name settings.log gives one | `prwatch.py set-auto-…`, `dashboard/server.py` |
+| `switch_on(config, id)`, `switches_moved(raw)` | the one reader of a switch kept as `{"on": …}`; an older config (a boolean, auto_review's `enabled`) in the new shape | `bin/prwatch.py`, `dashboard/server.py`, `dashboard/settingsread.py` |
+| `move_switches(host, dry)` | the update's one move of an older config.json to `{"on": …}`, one line in settings.log; None when nothing moves | `bin/reapply.py` |
 | `switch_words()`, `switch_name(id)`, `switch_row(id)` | the switch table for the page; one switch's name; one switch's row | `dashboard/pages.py`, `bin/prswitches.py`, `bin/tickets/statemap.py`, `bin/checksteps/acts.py` |
 
 ## The files it owns

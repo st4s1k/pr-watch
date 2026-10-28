@@ -4266,6 +4266,23 @@ shipped is in `CHANGELOG.md`.
   check sends only Merged and Closed as moves, every other fact is an event to the owner (today any row,
   bin/core/statemachine.py allowed()). The spec's new step 4 has seven parts, riskiest first (dev/specs/state-machine.md).
 
+- **Everything PR Watch writes on the user's Mac has one owner and a lifetime; logs hold today, archives a week
+  (2026-10-28).** Whoever creates a file or folder under the state folder removes it when its PR, ticket, session or
+  update ends: a ticket's checkout once its PRs merged or closed and no session runs in it (its branch kept), a
+  review's background folder once its PR is merged or closed, an update's `.update-*` download once the update ended.
+  A log (actions.log, errors.log, errors-history.log, events.log, sessions.log, state-machine.log, the rest) holds
+  only today: after midnight the past day moves to a dated archive beside it, and archives older than 7 days go. One
+  test lists every path PR Watch writes with its owner and lifetime, and fails on a path that has none. The health
+  check names the state folder's size and says so when it passes a limit. This replaces "kept 4 weeks" for the
+  Sessions sheet's history: a week.
+
+  Why: the maintainer, 2026-10-28, after the Mac froze (fseventsd at 70 GB on 32 GB, swap 68.5 of 69.6 GB, load 28 on
+  10 cores): "worktrees should be removed when PR is merged", "this is sort of a 'memory leak' that will impact the
+  users machine whoever uses my app, no bueno", "logs should be archived after the day passes and only today's logs
+  should be in actions.log and should exist for a week max". Found that night: 13 ticket checkouts never removed
+  (1.2 GB, some 5 days after their PRs merged), 18 `.update-*` folders since 2026-10-06 (50 MB), review folders of
+  merged PRs (220 MB), logs with no limit.
+
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
   would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a

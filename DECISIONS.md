@@ -480,6 +480,8 @@ shipped is in `CHANGELOG.md`.
   Typing stays in Open terminal, on the Mac only. Why: the maintainer, "I want to be able to click on any session
   mention and open a tmux view in UI view-only", "a generalized component … single point of truth"; picked A
   after the argument (rows and screen side by side), "Yes, view-only on the phone".
+  Then (2026-10-29): typing moves to your own terminal (`prw attach`), and the viewer shows the screen as HTML
+  ("Sessions run in `prw host` and open in your own terminal").
 - **A done review's open session is ended by "End session", never "Close".** Hover: "The review is done; this ends
   its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
   closes the terminal); a recheck running there gets Stop, which asks first.
@@ -4364,13 +4366,34 @@ shipped is in `CHANGELOG.md`.
   route moves to Rust (`prw`, axum), it returns the HTML of its card or part, rendered from the same state and enums
   the state machine keeps, with templates checked when the code compiles (askama); the page asks for it and swaps it
   in with htmx (one file, vendored as Preact is today, so no build step). The Preact part it replaces goes in the same
-  item. Small islands stay JavaScript: the session terminals (xterm.js), charts, drag and drop. The page stays a web
+  item. Small islands stay JavaScript: the session terminals (xterm.js), charts, drag and drop. Then (2026-10-29): no terminal
+  island: the page only watches sessions, as HTML ("Sessions run in `prw host` and open in your own terminal"). The page stays a web
   page, so Tauri shows it on all three systems and the phone keeps working. This replaces "the page in Preact TSX
   built by Vite" (2026-10-13, and "PR Watch runs on Windows, Linux and macOS").
 
   Why: the maintainer, 2026-10-29, after Tauri, Dioxus and Slint were compared: "also there's HTMLX in rust I think",
   then "htmx, card by card". No display logic written twice (the repo already moved the "ready" lines server-side for
   that, bin/myprs/ready.py); the page moves with its routes instead of in a second project; no build step.
+
+- **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
+  (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden
+  terminal (the portable-pty library from the WezTerm project: ConPTY on Windows, a pseudo-terminal on macOS and
+  Linux). It keeps running with no window open and through PR Watch's updates; it ends when its job is done and comes
+  back with its memory (`claude --resume`) when needed; one Claude process per session. `prw attach <id>` connects any
+  terminal to it, live, mid-step and typing included; closing the window detaches and the session goes on; `prw
+  sessions` lists them. Open terminal (on the computer, not the phone) starts the terminal named in Settings ›
+  Terminal running `prw attach <id>`: by default Windows Terminal on Windows, Terminal on macOS, the system's default
+  on Linux, or any terminal by its command (PowerShell, Ghostty, WezTerm, kitty ...). The page only watches: Rust
+  renders a session's screen as HTML and htmx refreshes it every 2 s, on the computer and the phone. xterm.js, the
+  page's terminal (bin/terminal/, POST /api/terminal/open) and keys sent through the page go, and with them the
+  token and Origin rules for typing in the page. Claude Code's hooks report to prw (Stop, Notification, SessionEnd,
+  the PreToolUse guard), and a state's time limit catches a session that stalls. This is the app's sessions; the dev
+  tools' runners are decided apart.
+
+  Why: the maintainer, 2026-10-29: "what if we drop the idea of in app terminals? when opening a terminal open the
+  native terminal (or the terminal by choice in settings) window with the session", "and I could open a terminal in
+  let's say powershell on windows?", then "go, replace tmux with prw host and attach". tmux has no Windows build, and
+  the maintainer's main machine is Windows; one way on all three systems instead of two.
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

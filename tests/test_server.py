@@ -1269,7 +1269,8 @@ class Health(unittest.TestCase):
 
     def test_its_times_name_their_day_as_the_pages_do(self):
         """On a fixed clock in Tokyo (Monday 28 Sept, 12:00; no summer time there): shut down since Saturday, a repo
-        failing since yesterday, background reviews none started since Friday."""
+        failing since yesterday, background reviews none started since Friday. `health` says the red line alone: the
+        others stay on the Errors panel's Health section."""
         box = self.box
         load_plist(box, install_plist(box))
         box.background_on()
@@ -1283,11 +1284,8 @@ class Health(unittest.TestCase):
         with open(os.path.join(box.state, "background", "failing.json"), "w") as out:
             json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": "2026-09-25T00:30:00Z"}}, out)
         result = box.run(["bin/prwatch.py", "health"], env={"PR_WATCH_NOW": "2026-09-28T03:00:00Z", "TZ": "Asia/Tokyo"})
-        lines = result.stdout.splitlines()
-        for line in ("warn  Watcher: off since Sat 03:11: no PR checks, no reviews, no updates",
-                     "FAIL  web: watch failing since yesterday 14:41 (last good check 22 h ago): gh: Server Error (HTTP 500)",
-                     "FAIL  Background reviews: none started since Fri 09:30: Claude Code is not logged in (claude auth login)"):
-            self.assertIn(line, lines, result.stdout)
+        self.assertEqual(result.stdout.splitlines()[0], "Background reviews: none started since Fri 09:30: Claude Code is "
+                         "not logged in (claude auth login) · app · background", result.stdout)
 
     def test_in_manual_only_a_check_now_that_started_no_check_is_late(self):
         box = self.box
@@ -1392,7 +1390,8 @@ class Health(unittest.TestCase):
         self.assertEqual(self.api.call("/api/activity")[0], 200)
         result = box.run(["/usr/bin/python3", "bin/prwatch.py", "health"])
         self.assertEqual((result.returncode, result.stderr), (1, ""))
-        self.assertTrue(result.stdout.startswith("FAIL  Config: config.json does not parse: "), result.stdout)
+        self.assertTrue(result.stdout.startswith("Config: config.json does not parse: "), result.stdout)
+        self.assertTrue(result.stdout.endswith(" · app · config\n"), result.stdout)
 
 class BrokenConfig(unittest.TestCase):
     """From the error audit: one typo in config.json and the page loaded nothing, a restarted server died at start

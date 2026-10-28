@@ -14,6 +14,7 @@ ERRORS_FILE, errors_path, read_errors, resolved, errors_summary, error_text = (
     records.error_text)
 error_key, redact, notice_text, notices = (records.error_key, records.redact, announcing.notice_text,
                                           announcing.notices)
+group_key = records.group_key                          # the key of a group's one record (report(group=...))
 # every occurrence, one line each (the Logs sheet's Errors tab)
 HISTORY_FILE, HISTORY_FIELDS, history_path = history.HISTORY_FILE, history.FIELDS, history.history_path
 SCRIPTS_GONE = model.SCRIPTS_GONE                     # the LaunchAgent's guard writes this record itself

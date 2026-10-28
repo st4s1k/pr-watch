@@ -140,10 +140,10 @@ keeps it up while someone looks at it.
                            the page shows the changes first, then saves the merged config its normal way (Install,
                            or Settings' Save through /api/config)
     GET  /api/health       the health self-check (setup.health: watcher, repos, gh logins, background reviews,
-                           state folder, config, updates), one line each, for the Errors panel's Health section;
-                           ?fresh=1 asks gh again. A problem it finds goes to errors.log. The server runs it every
-                           5 min too (PR_WATCH_HEALTH_EVERY seconds in the tests). First it starts the review timer
-                           again when it died while review sessions are open (background.revive_timer)
+                           state folder, config, updates), one line each, for the Errors panel's Health section,
+                           and the verdict (bin/healthctl.py: green, problems); ?fresh=1 asks gh again. A problem
+                           it finds goes to errors.log. The server runs it every 5 min too. It first starts the
+                           review timer again if it died (background.revive_timer)
     GET  /logs             the Logs window of before: to the dashboard's Logs sheet (/#logs/events)
     GET  /api/logs         ?name=events|errors[&after=<end>|&before=<n>][&limit=1000]: the Logs sheet's events.log or
                            errors-history.log, oldest first (bin/activity/logread.py)
@@ -271,7 +271,7 @@ from phone import api as phone_api  # noqa: E402
 from refs import api as refs_api  # noqa: E402
 sys.path.insert(0, HERE)
 from activity.api import logread  # noqa: E402
-import chatroutes, mytickets, newticketroutes, pages, ticketchatroutes  # noqa: E402,E401
+import chatroutes, healthctl, mytickets, newticketroutes, pages, ticketchatroutes  # noqa: E402,E401
 import support  # noqa: E402
 import looks  # noqa: E402
 from cards.api import recency  # noqa: E402
@@ -2088,7 +2088,7 @@ def health_answer(fresh=False):
     """The health check's lines (setup.health), its problems recorded in errors.log; a review timer missing while
     review sessions are open is started again first."""
     if not config_exists():
-        return {"ok": True, "checks": [], "at": stamp()}
+        return {"ok": True, "checks": [], "at": stamp(), "green": True, "problems": []}
     config = settings_now()
     try:
         background.revive_timer(config)                  # a review timer that died: started again, and said
@@ -2096,7 +2096,7 @@ def health_answer(fresh=False):
         report(background.SOURCE, "warning", f"The review timer could not be checked: {failure}", traceback.format_exc())
     lines = setup.health(config, fresh=fresh)
     setup.health_report(lines, WATCH_DIR)
-    return {"ok": True, "checks": lines, "at": stamp()}
+    return {"ok": True, "checks": lines, **healthctl.answer(config, lines, prwatch.clock())}
 
 
 def health_loop(turn=HEALTH_EVERY):

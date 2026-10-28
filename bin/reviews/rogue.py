@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, commands, files, tmux, tools  # noqa: E402
+from errors import api as errors  # noqa: E402
 from core.log import log_action, one_line  # noqa: E402
 from reviews import history, jobfiles, records as held_records, sessionend  # noqa: E402
 from reviews.records import TIMER  # noqa: E402
@@ -202,7 +203,7 @@ def check(top: Top, config: Dict[str, Any], now: datetime) -> None:
         seen, before = rogues(top, config, found, now), set(held_records.load(path, {}).get("seen") or [])
         shown = [rogue for rogue in seen if words(rogue) in before]
         files.write_json(path, {"at": now.strftime(clock.STAMP), "count": len(shown),
-                                "seen": [words(rogue) for rogue in seen]})
+                                "shown": [words(rogue) for rogue in shown], "seen": [words(rogue) for rogue in seen]})
         when = now.strftime(clock.STAMP)
         if not shown:
             top.recovered(top.SOURCE, "", group=GROUP, state_dir=config["state_dir"], at=when)
@@ -220,6 +221,15 @@ def count(config: Dict[str, Any]) -> int:
     """The rogue sessions the last check found (background/rogue.json)."""
     kept = held_records.load(held_records.home(config, "rogue.json"), {}).get("count")
     return kept if isinstance(kept, int) else 0
+
+
+def look(config: Dict[str, Any]) -> Dict[str, Any]:
+    """The last check's look: {"at" (None before the first), "shown" (the rogue sessions it counted, in words(): each
+    seen by two checks), "group" (the key of their one record in Errors)}."""
+    kept = held_records.load(held_records.home(config, "rogue.json"), {})
+    shown = kept.get("shown")
+    return {"at": kept.get("at"), "shown": [one for one in shown if isinstance(one, str)] if isinstance(shown, list) else [],
+            "group": errors.group_key("", GROUP)}
 
 
 def end_it(top: Top, config: Dict[str, Any], window: Optional[str] = None, pid: Optional[int] = None,

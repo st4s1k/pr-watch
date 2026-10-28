@@ -221,6 +221,21 @@ class Pick(unittest.TestCase):
         self.assertEqual(pick.pick(watched, ticket("Retry the [Orders] call", ["Payments"]), [], {}, NO_CLONE),
                          ("api", pick.FIRST), "a tag inside the title, a component not watched: no clue")
 
+    def test_a_subtask_with_no_clue_takes_its_storys_title_a_name_bar_tag_counting_like_a_bracket_tag(self):
+        story = dict(row("ABC-5", parent=None), title="Orders | Pass Player Session Token", description="")
+
+        def sub(title, key="ABC-9"):
+            return dict(row(key, parent="ABC-5"), title=title, parent={"key": "ABC-5", "title": story["title"]})
+        watched, rows = ["api", "orders", "trading"], [story]
+        self.assertEqual(pick.pick(watched, sub("Send the token"), rows, {}, NO_CLONE),
+                         ("orders", "its story's title names orders"))
+        self.assertEqual(pick.pick(watched, sub("Send the token"), [], {}, NO_CLONE),
+                         ("orders", "its story's title names orders"), "the parent's title on the row is enough")
+        self.assertEqual(pick.pick(watched, sub("[Trading] Send the token"), rows, {}, NO_CLONE),
+                         ("trading", "the title names trading"), "its own title first")
+        self.assertEqual(pick.pick(watched, sub("Send the token"), [dict(story, title="Pass the token")], {}, NO_CLONE)[1],
+                         pick.FIRST, "no clue anywhere: the first repo, said so")
+
     def test_the_code_names_the_ticket_uses_then_the_linked_tickets_merged_prs_pick_the_repo(self):
         text = "Add event_name, selection_name and market_type_code to order_legs"
         ticket = dict(row("ABC-9", parent=None), title="Legs", description=text, linked=["ABC-5"])

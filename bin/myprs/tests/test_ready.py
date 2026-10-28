@@ -18,8 +18,8 @@ FACTS = {"number": 107, "base": "main", "branch": "feature/a", "reviewDecision":
 RECORD = {"findings": [], "acs": [{"ac": "1", "verdict": "met"}, {"ac": "2", "verdict": "out of scope"}]}
 
 
-def of(facts=None, record=RECORD, stack=(), who=WHO):
-    return ready.of(dict(FACTS, **(facts or {})), record, "main", list(stack), who)
+def of(facts=None, record=RECORD, stack=(), who=WHO, handed=(), merge=None):
+    return ready.of(dict(FACTS, **(facts or {})), record, "main", list(stack), who, list(handed), merge)
 
 
 def alone(facts=None, record=RECORD, **more):
@@ -29,10 +29,47 @@ def alone(facts=None, record=RECORD, **more):
     return tuple(found["missing"][0][key] for key in ("kind", "say", "owner"))
 
 
+CHANGE = {"id": "h1", "what": "Rename the flag\nand its test", "by": "Fixing #107", "done": None, "closed": ""}
+
+
+class TheLine(unittest.TestCase):
+    """The one line the card and the panel say (the maintainer, 2026-10-27): ready.py counts, the browser only shows."""
+
+    def test_nothing_left_is_ready(self):
+        self.assertEqual(of()["line"], {"state": "ready", "left": 0, "checks": False, "items": []})
+
+    def test_only_a_handed_change_open_is_not_ready_one_left(self):
+        found = of(handed=[CHANGE])
+        self.assertEqual((found["ready"], found["line"]["state"], found["line"]["left"]), (True, "not", 1))
+        self.assertEqual([(one["kind"], one["say"], one["owner"]) for one in found["line"]["items"]],
+                         [("change", "Rename the flag", "Fixing #107")])
+
+    def test_a_refused_merge_is_one_left_and_a_merge_that_waits_is_none(self):
+        refused = of(merge={"kind": "refused", "text": "GitHub refused the merge"})["line"]
+        self.assertEqual((refused["state"], refused["left"], refused["items"][0]["kind"]), ("not", 1, "merge"))
+        self.assertEqual(of(merge={"kind": "waiting", "text": "Merges at 17:00"})["line"]["state"], "ready")
+
+    def test_no_approval_with_nothing_else_is_ready_for_review(self):
+        found = of({"reviewDecision": None})["line"]
+        self.assertEqual((found["state"], found["left"], found["checks"]), ("review", 1, False))
+        self.assertEqual(found["items"][0]["short"], "an approval")
+
+    def test_a_running_required_check_and_no_approval_is_ready_for_review_with_checks(self):
+        ci = dict(GREEN, runningChecks=[{"name": "build", "required": True}])
+        found = of({"reviewDecision": None, "ci": ci})["line"]
+        self.assertEqual((found["state"], found["left"], found["checks"]), ("review", 2, True))
+
+    def test_the_points_come_first_in_order_then_the_rest_and_a_point_counts_each_of_its_things(self):
+        found = of({"reviewDecision": None, "comments": 3, "calls": 2}, handed=[CHANGE])["line"]
+        self.assertEqual([one["point"] for one in found["items"]], [2, 7, 8, 10])
+        self.assertEqual((found["state"], found["left"]), ("not", 3 + 2 + 1 + 1))
+
+
 class TheSevenPoints(unittest.TestCase):
 
     def test_all_seven_met_is_ready(self):
-        self.assertEqual(of(), {"ready": True, "approval": True, "missing": [], "headsUp": []})
+        found = of()
+        self.assertEqual((found["ready"], found["approval"], found["missing"], found["headsUp"]), (True, True, [], []))
 
     def test_a_ready_one_without_an_approval_waits_for_it_only_by_a_flag(self):
         found = of({"reviewDecision": None})

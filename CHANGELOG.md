@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.261.37 · 2026-10-28
 
 ### One door for a pause's go on, a nudge, a given-back ticket and your session's message to the review
 - **Fixed** Four messages to a session now go through one path. These are a paused review's "continue", a nudge to

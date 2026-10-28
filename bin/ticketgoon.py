@@ -36,9 +36,9 @@ def items(state_dir, record):
     return OPEN[said.get("step")]
 
 
-def turn(config, now, type_into=None):
-    """One message to each such session due (reviews.keep_going()); its count kept in its start, a line in
-    actions.log for each sent."""
+def turn(config, now, hands=None):
+    """One message to each such session due (reviews.keep_going()); its count kept in its start; the door writes a line
+    in actions.log for each sent."""
     state_dir, listed = config["state_dir"], None
     for story, record in tickets.started(state_dir).items():
         if not record.get("session") or int(record.get("nudged") or 0) >= reviews.KEEP_GOING_LIMIT:
@@ -48,12 +48,9 @@ def turn(config, now, type_into=None):
             continue
         listed = health.sessions() if listed is None else listed
         changed = dict(record)
-        sent = reviews.keep_going(changed, record.get("tmux") or "", open_items, now, listed or [], type_into)
-        if sent is None or not tickets.settle_start(state_dir, story, record, changed):
-            continue
-        prwatch.log_action(state_dir, f"{record['key']}: PR Watch's session on it went idle with its steps open; "
-                           f"told to go on with {open_items} ({changed['nudged']} of {reviews.KEEP_GOING_LIMIT}, "
-                           f"{sent})")
+        sent = reviews.keep_going(config, changed, record.get("tmux") or "", open_items, now, listed or [], hands)
+        if sent is not None:
+            tickets.settle_start(state_dir, story, record, changed)
 
 
 def after_check(config, now):

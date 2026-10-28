@@ -16,7 +16,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
-from core import paneinput  # noqa: E402
+from kit import door_types  # noqa: E402
 import test_devstart as devstart_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 import claims  # noqa: E402
 import devend  # noqa: E402
@@ -161,8 +161,7 @@ class End(devstart_tests.Setup):
         self.own = hands.launched[0]
         self.found = [session("ABC-120 · Auto-fix", self.where, sid=self.own["session"])]
         self.typed = []
-        typed = mock.patch.object(paneinput, "type_into", side_effect=lambda name, text: self.typed.append(
-            (name, text)) or paneinput.SENT)
+        typed = door_types(self.typed)
         typed.start()
         self.addCleanup(typed.stop)
         self.ended = f"api#199: the session Auto-fix started for ABC-120 ended: {devend.PUSHED}"
@@ -277,7 +276,7 @@ class End(devstart_tests.Setup):
         self.assertEqual(claims.claim(self.config, "api", 199, own, T0 + 2 * MIN), (1, given))
         self.found[0]["busy"] = True
         self.assertEqual(self.due(T0 + 2 * MIN), [], "told; it closes once idle")
-        self.assertEqual(self.typed, [(self.own["window"], given)])
+        self.assertEqual([(window, text.split("\n")[0]) for window, text in self.typed], [(self.own["window"], given)])
         self.due(T0 + 3 * MIN)
         self.assertEqual(len(self.typed), 1, "told once")
         self.found[0]["busy"] = False

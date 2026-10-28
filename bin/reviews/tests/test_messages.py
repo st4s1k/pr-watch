@@ -22,7 +22,7 @@ class Send(unittest.TestCase):
         config = {"state_dir": "/s", "auto_review": {"models": {api.ANSWERING: {"model": "opus", "effort": "high"},
                                                                 "full": {"model": "sonnet", "effort": "low"}}}}
         with mock.patch.object(messages.messenger, "send", return_value=("sent", "")) as sent:
-            self.assertEqual(api.send(config, TARGET, "hi", found=[]), ("sent", ""))
+            self.assertEqual(messages.send(config, TARGET, "hi", found=[]), ("sent", ""))
         self.assertEqual(sent.call_args.args, (TARGET, "hi", "/s", health, ["--model", "opus", "--effort", "high"],
                                                [], "dontAsk"), "the answering kind's model, never a full review's")
 
@@ -37,7 +37,7 @@ class Send(unittest.TestCase):
             modes = []
             for session in ("id-ticket", "id-fixer", "id-API-12"):
                 with mock.patch.object(messages.messenger, "send", return_value=("sent", "")) as sent:
-                    api.send({"state_dir": state}, dict(TARGET, session=session), "PR Watch: Build it.", found=[])
+                    messages.send({"state_dir": state}, dict(TARGET, session=session), "PR Watch: Build it.", found=[])
                 modes.append(sent.call_args.args[-1])
         self.assertEqual(modes, ["auto", "dontAsk", "dontAsk"])
 

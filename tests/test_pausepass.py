@@ -6,21 +6,49 @@ worker for the higher item", then "a button somewhere in the queue on the job sh
 with the fake gh, tmux and claude; PR_WATCH_NOW is the clock file the sessions read."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from datetime import timedelta
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+import background  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402
 import test_sessions as sessions_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 
+from reviews import api as reviews  # noqa: E402
+
 PAUSEPASS = os.path.join(REPO, "bin", "pausepass.py")
+
+
+class GoOnByMessenger(unittest.TestCase):
+    """A paused pass whose session takes Claude Code's messages is told "continue" through them, not typed."""
+
+    def test_go_on_reaches_a_paused_session_by_messenger_when_it_takes_messages(self):
+        folder = tempfile.mkdtemp(prefix="pausepass-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        config = {"state_dir": folder, "repos": [], "check_interval": 60}
+        record = {"name": "review-api-215", "repo": "api", "pr": 215, "session": "s-215", "startedAt": "2026-10-06T10:00:00Z",
+                  "limit": 30, "paused": "2026-10-06T10:05:00Z", "resume": True, "where": folder}
+        prwatch.write_json(background.home(config, "sessions.json"), {"review-api-215": record})
+        sent, typed = [], []
+        row = {"session": "s-215", "messaging": True, "waiting": ""}
+        with mock.patch.object(background, "listing", return_value={"queue": {}}), \
+                mock.patch.multiple(reviews.TellHands, row=lambda hands, session: row,
+                                    send=lambda hands, cfg, target, text: sent.append((target["session"], text))
+                                    or ("sent", "")), \
+                mock.patch.object(pausepass.paneinput, "type_into", side_effect=lambda *args: typed.append(args)):
+            said = pausepass.go_on_next(config, set(), prwatch.parse_stamp("2026-10-06T10:30:00Z"))
+        self.assertEqual([(session, text.split("\n")[0]) for session, text in sent], [("s-215", "continue")])
+        self.assertEqual(typed, [], "nothing typed: the session takes messages")
+        self.assertEqual(said, [("api PR 215: background review goes on after its pause (tmux review-api-215)", None)])
 
 
 class Paused(unittest.TestCase):
@@ -34,6 +62,7 @@ class Paused(unittest.TestCase):
 
     def setUp(self):
         sessions_tests.Background.setUp(self)
+        self.prompted = set()
         self.box.reference_repo("acme/api", {"README.md": "api\n"})
 
     def in_bin(self, code, **env):
@@ -45,10 +74,19 @@ class Paused(unittest.TestCase):
 
     def by_hand(self, what, number, **env):
         """`pausepass.py pause|resume api <number>`, as the dashboard's row does it."""
+        self.at_its_prompt(f"review-api-{number}")
         return self.box.run(["/usr/bin/python3", PAUSEPASS, what, "api", str(number)],
                             env=dict({"PR_WATCH_NOW": self.clock, "FAKE_CLAUDE": "hang", "PR_WATCH_SENT_WAIT": "3"}, **env))
 
+    def at_its_prompt(self, name="review-api-215"):
+        """The pass's session in Claude Code's list, its window at an empty prompt (Sandbox.at_prompt), once."""
+        record = self.sessions().get(name)
+        if record and name not in self.prompted:
+            self.prompted.add(name)
+            self.box.at_prompt(name, record["session"])
+
     def start_step(self):
+        self.at_its_prompt()
         self.in_bin("import background, prwatch; background.start_now(prwatch.load())")
 
     def listing(self):
@@ -62,7 +100,7 @@ class Paused(unittest.TestCase):
         """The lines Enter sent into a session's window (the fake tmux keeps them)."""
         try:
             with open(os.path.join(self.box.fake, "tmux", f"{name}.sent")) as sent:
-                return [json.loads(line) for line in sent if line.strip()]
+                return [json.loads(line).split("\n")[0] for line in sent if line.strip()]   # its mark follows
         except FileNotFoundError:
             return []
 

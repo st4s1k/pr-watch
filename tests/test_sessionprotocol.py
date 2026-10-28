@@ -27,7 +27,7 @@ from devsession import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 from core import caller, messenger  # noqa: E402
-from reviews import api as reviews  # noqa: E402
+from reviews import api as reviews, messages  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import owners  # noqa: E402
 import selfreview  # noqa: E402
@@ -205,7 +205,7 @@ class Protocol(Setup):
                 dict(session("API-12-copy", pid=3, started=3, socket="/tmp/cc-socks/3.sock"), name="API-12")]
         self.assertEqual(messenger.socket_of({"session": "id-API-12"}, health, rows), "/tmp/cc-socks/2.sock",
                          "the newest process of that id, never another session with the same name")
-        self.assertEqual(reviews.send(self.config, {"session": "id-gone", "name": "API-9", "cwd": "/w"}, "hi",
+        self.assertEqual(messages.send(self.config, {"session": "id-gone", "name": "API-9", "cwd": "/w"}, "hi",
                                       found=rows), ("not reached", messenger.GONE))
         self.assertNotIn("ListAgents", messenger.TOOLS)
 

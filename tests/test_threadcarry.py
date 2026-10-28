@@ -16,10 +16,12 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
+sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 from core import messenger, paneinput, tmux  # noqa: E402
-from reviews import api as reviews  # noqa: E402
+from kit import door_hands  # noqa: E402
+from reviews import api as reviews, messages  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -368,7 +370,7 @@ class Carry(unittest.TestCase):
         self.run_once(T0 + timedelta(minutes=1))          # the stop, said once
         self.reply_from("API-12", "f1", "why does it never stop?", T0 + timedelta(minutes=1))
         with self.window():
-            self.run_once(T0 + timedelta(minutes=2), type_into=lambda *args: paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=2), hands=door_hands([]))
         self.review_answers("f1", "it retries on every error", T0 + timedelta(minutes=3))
         threadsays.reviewed(self.config, "api", 199, self.review, T0 + timedelta(minutes=3))
         tellcard.owe(self.config, "api", 199, ["f1", "f2"])   # what a Send press or Auto-fix turned on owes
@@ -422,7 +424,7 @@ class Carry(unittest.TestCase):
         typed = []
         with self.window():
             self.run_once(T0 + timedelta(minutes=1),
-                          type_into=lambda name, text, log, before: typed.append((name, text)) or paneinput.SENT)
+                          hands=door_hands(typed))
         self.assertEqual(len(typed), 1)
         name, text = typed[0]
         self.assertEqual(name, WINDOW)
@@ -432,7 +434,7 @@ class Carry(unittest.TestCase):
         self.assertEqual(len(self.sent), 1, "your own message is not told back to you")
         self.say(thread.REVIEW, ["f1"], "read it: f1 fixed locally against 1111111")
         with self.window():
-            self.run_once(T0 + timedelta(minutes=2), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=2), hands=door_hands(typed))
         self.assertEqual(len(typed), 1, "the review's own message is not typed back into it")
         self.assertIn("review (f1): read it: f1 fixed locally against 1111111", self.sent[1][1])
         self.assertEqual([one["text"] for one in thread.threads(thread.of(self.config["state_dir"], "api", 199))["f1"]],
@@ -468,15 +470,15 @@ class Carry(unittest.TestCase):
         typed = []
         with self.window():
             self.run_once(T0 + timedelta(minutes=1),
-                          type_into=lambda name, text, log, before: typed.append(text) or paneinput.SENT)
+                          hands=door_hands(typed))
         self.assertEqual(len(typed), 1)
-        return typed[0]
+        return typed[0][1]
 
     def test_your_message_on_findings_is_one_asked_line_each_and_a_check_is_none(self):
         self.run_once()
         self.say(thread.YOU, ["f1", "check:ci"], "fixed locally: the loop stops after three tries", who="API-12")
         with self.window():
-            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=1), hands=door_hands([]))
         with open(os.path.join(self.config["state_dir"], "state-machine.log")) as source:
             lines = [line.split(" ", 1)[1] for line in source.read().splitlines() if " finding " in line]
         self.assertEqual(lines, ["finding api#199/f1: none → asked by session v1"])
@@ -530,23 +532,37 @@ class Carry(unittest.TestCase):
         self.say(thread.YOU, ["f1"], "why?", who="API-12")
         typed = []
         with self.window(), mock.patch.object(threadreview, "busy", return_value=True):
-            self.run_once(type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.run_once(hands=door_hands(typed))
             self.assertEqual(self.due(T0 + timedelta(minutes=10), found=[]), [], "nothing to start while it runs")
         self.assertEqual(typed, [])
         with self.window():
-            self.run_once(T0 + timedelta(minutes=11), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=11), hands=door_hands(typed))
         self.assertEqual(len(typed), 1, "typed once the pass ended")
 
-    def test_a_message_typed_but_not_sent_or_refused_by_tmux_says_why_on_the_card(self):
+    def test_a_message_the_door_could_not_place_says_why_on_the_card(self):
+        self.run_once()                                   # told the findings first
         self.say(thread.YOU, ["f1"], "why?", who="API-12")
-        with self.window():
-            self.run_once(type_into=lambda *args: paneinput.NOT_SENT)
-        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["nobody"], threadreview.NOT_SENT)
+        row = {"session": REVIEW_SESSION, "pid": 1, "messaging": True, "waiting": ""}
+        timed_out = reviews.TellHands(send=lambda config, target, text: ("failed", "timed out sending to the socket"),
+                                      found=[row])
+        with self.window(), mock.patch.object(reviews.TellHands, "pause", lambda hands, seconds: None), \
+                mock.patch.object(reviews.TellHands, "log", lambda hands, session: None):
+            self.run_once(T0 + timedelta(minutes=1), hands=timed_out)
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["nobody"], threadreview.UNHEARD)
         self.say(thread.YOU, ["f1"], "and now?", who="API-12")
         with self.window():
-            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: paneinput.REFUSED)
-        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["nobody"],
-                         "nobody answers: tmux did not take the message")
+            self.run_once(T0 + timedelta(minutes=2), hands=door_hands([], answer=paneinput.REFUSED))
+        self.assertIn("nobody answers: neither the send to its socket nor its window", thread.of(
+            self.config["state_dir"], "api", 199)["nobody"])
+
+    def test_a_review_window_whose_session_is_gone_reopens_it(self):
+        self.run_once()                                   # told the findings first
+        self.say(thread.YOU, ["f1"], "why?", who="API-12")
+        typed = []
+        with self.window(), mock.patch.object(background, "reopen", return_value="review-api-199-again") as reopened:
+            self.run_once(T0 + timedelta(minutes=1), hands=door_hands(typed, row=None))
+        self.assertEqual(typed, [], "no process of it: nothing typed")
+        reopened.assert_called_once()
 
     def test_a_conflict_pass_in_the_prs_window_is_no_review_to_answer_in(self):
         path = background.home(self.config, "sessions.json")
@@ -564,7 +580,7 @@ class Carry(unittest.TestCase):
         self.say(thread.YOU, ["f1"], "why?", who="API-12")
         typed = []
         with self.window():
-            self.run_once(review=False, type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.run_once(review=False, hands=door_hands(typed))
         self.assertEqual((typed, thread.due(thread.of(self.config["state_dir"], "api", 199), thread.REVIEW)[1]),
                          ([], 1))
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199).get("given", {}).get("review"), None,
@@ -578,13 +594,13 @@ class Carry(unittest.TestCase):
         held = {"limit": "5 h window", "until": "2026-10-06T12:10:00Z"}
         typed = []
         with self.window(), mock.patch.object(threadcarry.prwatch.HOST, "held", return_value=held) as asked:
-            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=1), hands=door_hands(typed))
             self.assertEqual(typed, [], "the review is not given your question while a limit holds it")
             self.assertIn("read it: f2 fixed", self.sent[-1][1], "what the review said still goes to your session")
             self.assertEqual(self.due(T0 + timedelta(minutes=2)), [], "no run of its own for the review")
         asked.assert_called_with(self.config, reviews.ANSWERING, T0 + timedelta(minutes=2))
         with self.window():
-            self.run_once(T0 + timedelta(minutes=3), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=3), hands=door_hands(typed))
         self.assertEqual(len(typed), 1, "lifted: it is given")
 
     def test_a_finding_whose_send_timed_out_is_sent_once_and_told_as_unknown(self):
@@ -809,7 +825,7 @@ class Carry(unittest.TestCase):
         self.run_once()                                   # API-12, the ticket's own, told the findings
         self.reply_from("API-7", "f1", "why does it never stop?", T0)
         with self.window():
-            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: paneinput.SENT)
+            self.run_once(T0 + timedelta(minutes=1), hands=door_hands([]))
         self.review_answers("f1", "it retries on every error", T0 + timedelta(minutes=2))
         self.run_once(T0 + timedelta(minutes=3))
         self.assertEqual([name for name, _ in self.sent], ["API-12", "API-7"])
@@ -916,7 +932,7 @@ class Carry(unittest.TestCase):
                       "echo 'Sending it now.'\necho 'HELD: the message waits for an approval in API-12'\n")
         os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
         with mock.patch.dict(os.environ, {"PR_WATCH_CLAUDE": fake}):
-            status = reviews.send(self.config, session("API-12"), "the message", found=running)
+            status = messages.send(self.config, session("API-12"), "the message", found=running)
         self.assertEqual(status, ("held", "the message waits for an approval in API-12"))
         with open(calls) as source:
             lines = source.read().split("\n")

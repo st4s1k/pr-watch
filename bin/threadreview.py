@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """The review answers your session: what your session says about a finding (bin/threadreply.py) reaches the session of
-the PR's private review that found it. Typed into its window while one of its sessions runs there (its pass's,
-finished and open for questions, or a reopened one: core/paneinput.py), else its latest session reopened with its
+the PR's private review that found it. Told through the door (reviews.tell) while one of its sessions runs there (its
+pass's, finished and open for questions, or a reopened one), else its latest session reopened with its
 memory and the message as its first (background.reopen()), else a new session with the review's record and the
 PR's diff (fresh_session()). While a pass of the PR runs, the message waits: that pass answers once it ends.
 The review answers with the same command, which pr-watch brings to your session (bin/threadcarry.py); asks(): what a
@@ -25,7 +25,7 @@ from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import selftools  # noqa: E402
 import shortpass  # noqa: E402
-from core import launchsettings, paneinput, sessionfile, tmux, tools  # noqa: E402
+from core import launchsettings, sessionfile, tmux, tools  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -58,7 +58,7 @@ CLOSED_RULES = ("You are the review of {repo} #{pr}: answer questions about your
 CLOSED = "(already closed by the pass at {head}: answer with the reply only, no mark, no settle)"
 BRINGS = ("pr-watch brings {count} from {who}, the Claude session on the branch of {repo} #{pr}:\n\n{messages}\n\n"
           "{rules}")
-NOT_SENT = "typed into its window but not sent: Open terminal and press Enter"   # the card's words, as NOBODY's
+UNHEARD = "sent to its session with no answer in time: it may still arrive"   # the card's words, as NOBODY's
 NOBODY = "nobody answers: {why}"
 FRESH = (" Your findings are in {record}; read the PR with gh pr view {pr} and gh pr diff {pr}. This is a new session: "
          "the review's own could not be opened again ({why}).")
@@ -138,23 +138,30 @@ def asks(session):
     return sessionfile.question(health.transcript(session)) if session else ""
 
 
-def give(config, repo_name, number, messages, now, type_into=None):
-    """Your session's messages to the review: typed into its window, else its session reopened with them, else a new
-    session. Returns (what to log, why the review does not have them, in the card's words: "" when it has them)."""
+def give(config, repo_name, number, messages, now, hands=None):
+    """Your session's messages to the review: told through the door (reviews.tell) to the session of its window, else
+    its session reopened with them, else a new session. hands: the door's (reviews.TellHands), for the tests. Returns
+    (what to log, why the review does not have them, in the card's words: "" when it has them)."""
     text, tag = text_of(config, repo_name, number, messages), f"{repo_name} PR {number}"
     settle.asked(config["state_dir"], repo_name, number, [one for message in messages for one in message.get("ids") or []
                                                            if not thread.is_check(one)])   # the findings it asks about
     found = window(config, repo_name, number)
     if found:
         name, record = found
-        log = health.transcript(record["session"]) if record.get("session") else None
-        typed = (type_into or paneinput.type_into)(name, text, log, paneinput.size(log))
-        if typed == paneinput.REFUSED:
-            return [f"{tag}: tmux did not take your session's message to the review (tmux {name})"], \
-                NOBODY.format(why="tmux did not take the message")
-        background.touched(config, name, now)             # a reopened window: its close counts from now
-        return [f"{tag}: {len(messages)} message(s) of your session typed into the review's window (tmux {name}): "
-                f"{typed}"], NOT_SENT if typed == paneinput.NOT_SENT else ""
+        # Typed since 6af9c2f0a (2026-10-07), before the messenger: the door sends by it when the session takes
+        # messages, types when it does not, and says "not reached" for a window with no session of it.
+        status, notice = reviews.tell(config, {
+            "name": name, "session": record.get("session"), "where": record.get("where"), "tmux": name, "key": tag,
+            "what": f"{len(messages)} message(s) of your session to the review"}, text, hands=hands)
+        told = f"{tag}: {len(messages)} message(s) of your session told to the review's window (tmux {name}): {status}"
+        if status in reviews.TOLD:
+            background.touched(config, name, now)         # a reopened window: its close counts from now
+            return [told], ""
+        if status == reviews.UNKNOWN:
+            return [told], UNHEARD
+        if status != reviews.UNREACHED:
+            return [f"{tag}: the review's window did not take your session's message (tmux {name}): {notice}"], \
+                NOBODY.format(why=notice)
     try:
         name = background.reopen(config, repo_name, number, now, first=text)
         return [f"{tag}: the review's session reopened with its memory to answer your session (tmux {name})"], ""

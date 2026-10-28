@@ -161,7 +161,7 @@ def go_on(config: Dict[str, Any], name: str, record: Dict[str, Any], now: dateti
     if record.get("asking") or frozen.still(record):
         return []
     items = keepgoing.review_items(records.home(config, name, "status"))
-    sent = keepgoing.nudge(record, name, items, now) if items else None
+    sent = keepgoing.nudge(config, record, name, items, now) if items else None
     if sent is None:
         return []
     return [(f"{tag}: {what} went idle with its steps open; told to go on with {items} "

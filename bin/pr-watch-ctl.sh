@@ -49,6 +49,9 @@
 #                                        as the Errors panel's Acknowledge; prints how many
 #                   states [--json]                      every state table (bin/statesctl.py) with its time limits
 #                                        and expected next steps, and the path of the move log (state-machine.log)
+#                   health [--json]                      PR Watch's own answer to "am I healthy?" (bin/healthctl.py):
+#                                        "PR Watch: green", or one line per problem with its time, owner and rule;
+#                                        exit 1 when not green; --json: {"green", "problems", "at"}
 #                   report "<what went wrong>" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem its caller
 #                                        noticed, for a terminal, a script or any session (bin/errorsctl.py): one
 #                                        warning in the Errors panel, "reported by" the session that runs it (else
@@ -306,6 +309,7 @@ case "$1" in
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;
   states)      shift; "$PY" -B "$HERE/statesctl.py" "$@" ;;
+  health)      shift; "$PY" -B "$HERE/healthctl.py" "$@" ;;
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
@@ -343,6 +347,7 @@ case "$1" in
                echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
                echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
                echo "       $me states [--json]   every state table, its time limits and next steps, and the move log's path"
+               echo "       $me health [--json]   \"PR Watch: green\", or one line per problem; exit 1 when not green"
                echo "       $me report \"<what went wrong>\" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem"
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|- | --folder <path>]   about a private review's findings"
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"] [--folder <path> | --diff <file>|-]   about a teammate's comment"

@@ -1060,7 +1060,7 @@ class Unbuilt(unittest.TestCase, App):
             os.path.join(self.box.home, "none"), DRY_RUN="1")    # no main of its own: one dry run
         health = self.box.run(["/usr/bin/python3", "-c", probe, "__main__", os.path.join(inside, "bin", "prwatch.py"),
                                "health"], env=env, cwd=self.box.home)   # imports setup, background and update
-        self.assertIn("gh", health.stdout + health.stderr)
+        self.assertRegex(health.stdout, r"^PR Watch: green|· (app|you) · \w+", health.stdout + health.stderr)   # the verdict
         self.assertEqual([where for where, folders, _ in os.walk(self.app) if "__pycache__" in folders], [])
 
     def test_a_read_only_app_is_never_written(self):

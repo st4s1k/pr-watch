@@ -28,7 +28,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "past_session", "placed", "private_folder", "private_pass", "private_record", "private_record_path",
          "project_flags", "prompt_of", "prune_links", "put_in_line", "queue_events", "read_status", "reads_now",
          "recheck_ended", "record_stamp", "refused", "register", "reopened_name", "reopened_why", "reorder",
-         "repo_of", "review_moved", "review_plan", "rogue_check", "rogue_count", "rogue_rows", "rogue_scan",
+         "repo_of", "review_moved", "review_plan", "rogue_check", "rogue_count", "rogue_look", "rogue_rows", "rogue_scan",
          "rogue_windows", "running_body", "running_jobs", "sample_memory", "save_run", "save_starts", "say_mended",
          "script_tools", "send", "session_at", "session_book", "session_ended", "session_env", "session_folder",
          "session_name", "session_started", "sessions_of", "sessions_on", "settle", "settle_one", "shown_in_line",

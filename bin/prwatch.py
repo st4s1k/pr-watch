@@ -49,9 +49,9 @@ As a command (used by the shell scripts):
     prwatch.py report <source> <severity> <message> [<fix hint> [<detail file>]]   one error into errors.log,
                                          as report() does it, for a shell script (bin/release.sh); also before
                                          the config exists (then into the default state folder, if it is there)
-    prwatch.py health                    the health self-check, one line each (watcher, repos, gh logins, state
-                                         folder, config, updates), as the Errors panel's Health section shows it;
-                                         a problem found goes to errors.log. Exit 1 when a line is red
+    prwatch.py health [--json]           PR Watch's answer to "am I healthy?": "PR Watch: green", or one line per
+                                         problem (bin/healthctl.py); what the health self-check finds goes to
+                                         errors.log. Exit 1 when not green
 
 The Stale-main check is not pr-watch's: it lives in each repo as a GitHub workflow ("Stale main", a commit
 status on the PR's head), which the dashboard shows on the card. The guard pr-watch had before left its holds on
@@ -91,7 +91,7 @@ import time
 import zipfile
 from datetime import date, timedelta, timezone
 
-sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
+sys.dont_write_bytecode = True                         # `prwatch.py health` imports healthctl and setup: no __pycache__ in an app
 # Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
 from core import ghreads, github, jira, pagelink, runlocks, tmux  # noqa: E402
@@ -1505,24 +1505,6 @@ def render_plist(config, repo_dir=REPO_DIR):
     return text
 
 
-def print_health():
-    """`prwatch.py health`: the health check, one line each, what it found recorded in errors.log. A config.json that
-    does not parse gives only its own line: the others need it. Returns the exit code: 1 when a line is red."""
-    import setup                                        # setup.py holds the checks (and Settings' validate)
-    try:
-        config = load()
-    except Exception:                                   # does not parse, or not an object
-        lines = [setup.config_line()]
-    else:
-        lines = setup.health(config, fresh=True)
-        setup.health_report(lines, config["state_dir"])
-    for line in lines:
-        print(f"{setup.HEALTH_WORDS[line['level']]:<5} {line['name']}: {line['text']}")
-        if line["level"] != "green" and line.get("fix"):
-            print(f"      fix: {line['fix']}")
-    return 1 if any(line["level"] == "red" for line in lines) else 0
-
-
 # ---------- the host: core's services and the features plugged into it (ARCHITECTURE.md) ----------
 
 def kept_answers(host, args):
@@ -1594,7 +1576,8 @@ def main():
         report(sys.argv[2], sys.argv[3], sys.argv[4], detail, hint or None)
         return
     if action == "health":
-        sys.exit(print_health())
+        import healthctl                               # the verdict, as pr-watch-ctl.sh health
+        sys.exit(healthctl.main(sys.argv[2:]))
     config = load()
     if action == "session-repo":                       # every Claude session start runs it: fast, and silent when not
         repo = session_repo(config, sys.argv[2] if len(sys.argv) > 2 else os.getcwd())

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch answers "am I healthy?" itself
+
+- **Added** `pr-watch-ctl.sh health` prints "PR Watch: green" and exits 0, or one line per problem and exits 1.
+  `--json` gives the same as a list. Each line says what is wrong, since when, who owns it and which rule found it.
+  For example: "session orders#167 waits for PR Watch since 21:10 UTC: replies not posted · app · waits".
+- **Added** `GET /api/health` carries the same answer as `green` and `problems`, beside the `checks` lines of the Errors panel.
+- **Added** The rules look at the check loop and the logins, a failing step, an error open over an hour and a rogue session.
+  They also look at a session that waits for PR Watch over 30 minutes.
+  They flag a key past its state's time limit, a step that did not come, and a state that GitHub or Jira contradicts.
+- **Changed** `bin/prwatch.py health` now prints this answer, not every line of the health check. Those lines stay in the Errors
+  panel's Health section.
+
 ## v1.263.4 · 2026-10-29
 
 ### The PR table has a row from In review to Pushing

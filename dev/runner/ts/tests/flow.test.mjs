@@ -1,6 +1,6 @@
 // The flow watch (runner/ts/flow.ts, flowlook.ts) on made-up samples of PR Watch's move log: three signals, from the
 // log and the tables only (a move with no row, a key past its state's time limit, an expected next step that did not
-// come), one line each to pr-watch-dev once, a signal closed when its key moves on, no states command: only the
+// come; the fourth, truth, is in flowtruth.test.mjs), one line each to pr-watch-dev once, a signal closed when its key moves on, no states command: only the
 // first signal and the day's first line says why, a look at most every 10 min, the Mac's sleep no time in a state.
 // Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/flow.test.mjs
@@ -195,7 +195,7 @@ test('tables with a field of the wrong kind are read as far as they go', () => {
     { name: 'step', limits: { finishing: 'x', done: 3 }, expects: { merged: [['pr', 'rebased', 3], ['pr'], 'x'] } }] })
   const got = tablesOf(bad).tables
   assert.deepEqual(got.map((t) => t.name), ['pr', 'step'])
-  assert.deepEqual(got[0], { name: 'pr', owners: {}, labels: {}, limits: {}, expects: {} })
+  assert.deepEqual(got[0], { name: 'pr', owners: {}, labels: {}, limits: {}, expects: {}, truth: {} })
   assert.deepEqual([got[1].limits, got[1].expects], [{ done: 3 }, { merged: [['pr', 'rebased', 3]] }])
   assert.deepEqual(lines(CONFLICT, bad), [])
 })

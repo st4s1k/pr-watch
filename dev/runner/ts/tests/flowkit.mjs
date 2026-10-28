@@ -36,6 +36,33 @@ export const TICKET_TABLES = JSON.stringify({
   ],
 })
 
+// The tables with the truth column: the facts of GitHub or Jira each kept state allows (a few of the app's)
+export const TRUTH_TABLES = (() => {
+  const got = JSON.parse(TICKET_TABLES)
+  const table = (name) => got.tables.find((t) => t.name === name)
+  Object.assign(table('step'), { labels: { pr: 'PR open', finishing: 'Finishing' },
+    truth: { pr: ['new', 'indeterminate'], finishing: ['indeterminate', 'done'] } })
+  Object.assign(table('pr'), { labels: { 'In review': 'In review', Merged: 'Merged' },
+    truth: { 'In review': ['open', 'conflicts', 'failing'], 'Waits for GitHub': ['open'], Merged: ['merged', 'gone'] } })
+  return JSON.stringify(got)
+})()
+
+// The app's own files the truth signal reads, by name (made-up: repo shop, PR 108, ticket ABC-101), as they are at
+// <now>: <prs>: the state myprs/states.json keeps shop#108 in (none: no PR kept); <mine>: the open PRs of mine in
+// dashboard-cards.json; <merged>: shop#108 is in merged/read.json; <step>: the state tickets/states.json keeps
+// ABC-101 in; <row>: its row in tickets/read.json; <age>: minutes since the cards and the rows were read
+export function appFiles({ prs, mine = [], merged = false, step, row, age = 2 }, now = NOW) {
+  const ago = (minutes) => new Date((now - minutes * 60) * 1000).toISOString()
+  return {
+    'dashboard-cards.json': JSON.stringify({ fetchedAt: ago(age), repos: { shop: { error: null, mine } } }),
+    'merged/read.json': JSON.stringify(merged ? { 'shop#108': { number: 108, mergedAt: ago(30) } } : {}),
+    'myprs/states.json': JSON.stringify({ pr: prs ? { 'shop#108': { state: prs, at: ago(60), version: 2 } } : {} }),
+    'tickets/states.json': JSON.stringify({ step: step ? { 'ABC-101': { state: step, at: ago(60), version: 2 } } : {} }),
+    'tickets/read.json': JSON.stringify({ at: ago(age), rows: row ? [{ key: 'ABC-101', ...row }] : [] }),
+  }
+}
+export const OPEN_108 = { number: 108, mergeable: 'MERGEABLE', ci: { state: 'green' } }   // a card of dashboard-cards.json
+
 // The ticket's checks saw the merge first: its step and Jira moves came before the PR's Merged line
 export const STEP_FIRST = [
   line(40, 'pr shop#120: Waits for GitHub → Fixing by check v1'),
@@ -79,9 +106,11 @@ export const QUIET = [
 
 // <lines>: the log; <tables>: what the states command prints (null: it prints none); <tells>: what pr-watch-dev's
 // session answers, one a message ({ status, why }, a function of the world, or none: sent)
-export function flowWorld({ lines = [], tables = TABLES, tells = [] } = {}) {
+// <files>: the app's state files by name (appFile); the queue's text is queueText, the bug items queued are bugs
+export function flowWorld({ lines = [], tables = TABLES, tells = [], files = {} } = {}) {
   const w = controlWorld()
   return Object.assign(w, {
+    appFiles: files, queueText: '', bugs: [],
     clock: NOW, logText: lines.map((l) => l + '\n').join(''), tablesText: tables, tells, told: [], reads: 0,
     seconds: () => w.clock,
     states: () => w.tablesText,
@@ -90,6 +119,13 @@ export function flowWorld({ lines = [], tables = TABLES, tells = [] } = {}) {
       return w.logText
     },
     appState: () => '/app',
+    appFile: (name) => w.appFiles[name] ?? '',
+    queued: () => w.queueText,
+    clean: (text) => text,
+    queueBug: (item) => {
+      w.bugs.push(item)
+      return { ok: true, said: 'queued' }
+    },
     tell: (name, text) => {
       w.told.push({ name, text })
       const next = w.tells.shift() ?? { status: 'sent', why: '' }

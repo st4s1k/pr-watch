@@ -8,9 +8,9 @@ state); "moves" is the entry's last MOVES moves, [{"from" (None: the first, or t
 "at", "why"}]; the log is LOG in the state folder, one
 line per move: "<table> <key>: <from|none> → <to> by <by> v<n>[ · why the move would be refused][ · why it was made]",
 a flag's "<table> <key>: <word> in <state|none> by <by> v<n>". log.log_action puts the time before each line:
-"<time> [would refuse |refused ]<table> <key>: ...". A table's two columns, for a watch that reads the log: `limits`
-({state: minutes it may stay}) and `expects` ({state: ((table, state, minutes), ...)}, the next step another table
-must make within those minutes); as_json() gives both.
+"<time> [would refuse |refused ]<table> <key>: ...". A table's three columns, for a watch that reads the log: `limits`
+({state: minutes it may stay}), `expects` ({state: ((table, state, minutes), ...)}, the next step another table
+must make within those minutes) and `truth` ({state: the facts of GitHub or Jira the state allows}); as_json() gives all.
 Every state but an end has a limit, at most LONG. The diagram of a table is core/statedraw.py's."""
 from __future__ import annotations
 
@@ -49,7 +49,8 @@ class Table:
     "app", "you", "github" or "stopped", which colours its box in the diagram)}; `labels`: {state: the name its box shows}
     where the state's own name is no label; `flags`: {word: the states it may be said in (None: no state yet)}, words
     that change no state but count a version (flag()); `limits`: {state: the minutes it may stay}; `expects`:
-    {state: ((table, state, minutes), ...)}, the moves that must follow in those minutes."""
+    {state: ((table, state, minutes), ...)}, the moves that must follow in those minutes; `truth`: {state: (the
+    outside facts it allows)}, what GitHub or Jira may say while the state is kept (a state not in it is not checked)."""
     name: str
     rows: list
     owners: dict = field(default_factory=dict)
@@ -57,6 +58,7 @@ class Table:
     flags: dict = field(default_factory=dict)
     limits: dict = field(default_factory=dict)
     expects: dict = field(default_factory=dict)
+    truth: dict = field(default_factory=dict)
 
 
 def allowed(table: Table, frm: Optional[str], to: str, by: str) -> Optional[Row]:
@@ -223,12 +225,13 @@ def taken(entries: List[Tuple[Table, Dict[str, Any]]]) -> List[str]:
 
 
 def as_json(table: Table) -> dict:
-    """The table as a script reads it: its rows, owners, the label of each state, its limits and expects."""
+    """The table as a script reads it: its rows, owners, the label of each state, its limits, expects and truth."""
     return {"name": table.name,
             "rows": [{"from": list(row.frm), "to": row.to, "by": list(row.by)} for row in table.rows],
             "owners": {state: list(owner) for state, owner in table.owners.items()},
             "labels": {state: label(table, state) for state in states(table)},
             "limits": dict(table.limits),
-            "expects": {state: [list(step) for step in steps] for state, steps in table.expects.items()}}
+            "expects": {state: [list(step) for step in steps] for state, steps in table.expects.items()},
+            "truth": {state: list(facts) for state, facts in table.truth.items()}}
 
 

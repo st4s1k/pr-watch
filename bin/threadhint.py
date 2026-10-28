@@ -2,11 +2,9 @@
 """What a Claude session in your repo hears when its PR's own Auto-fix is on and pr-watch has not told it yet
 (through Claude Code's messaging: bin/devtell.py): pr-watch's one hook in ~/.claude/settings.json
 (bin/session-start.sh) runs this at a session's start and at each prompt, and prints the PR's open findings with the
-command that answers them, as devtell's first message says it; once every finding is settled, with Enable Auto-push
-and the PR's Auto-push on, and its checkout clear, the word to push them in the PR's one commit (bin/pushfixes.py), as
-pr-watch's message says it. Nothing to set: the session's folder gives the repo (its git origin, a watched repo,
+command that answers them, as devtell's first message says it. Nothing to set: the session's folder gives the repo (its git origin, a watched repo,
 with "Show waiting PRs when you start Claude" on) and its branch the PR (the head branch its private review read).
-Once per review head per session (the push: once per work the review read; heard.json in the state folder); a
+Once per review head per session (heard.json in the state folder); a
 session on another branch, or in another folder, hears nothing, and so does one that is not the PR's ticket's own
 session (the first to hear becomes it: bin/ticketsession.py). After PR Watch's own session pushed the PR, any session
 of yours on the branch whose checkout lacks that push first hears to pull it, once (bin/pullnote.py). With Enable
@@ -103,18 +101,16 @@ def line(config, session, folder, now=None):
 
 
 def told(config, repo, number, review, session, folder, branch, now, key):
-    """line()'s findings, or the word to push, for a session on the PR's branch; "" when it has nothing to hear."""
+    """line()'s findings for a session on the PR's branch; "" when it has nothing to hear."""
     import pushfixes                                      # here: its import is heavy, and most prompts need none of it
     if devtell.told_it(config, repo["name"], number, session):
-        return ""                                         # pr-watch's messages reach it: the push's too
+        return ""                                         # pr-watch's messages reach it
     if devtell.stopped_for(devtell.of(config, repo["name"], number), session):
         return ""                                         # you stopped telling it (Stop telling on the card)
     if not ticketsession.hears(config, repo["name"], number, review, session, now):
         return ""                                         # another session is the ticket's own
     if not findingwords.open_findings(settle.work(review, settle.of(config["state_dir"], repo["name"], number))):
-        ids = pushfixes.ready(config, repo["name"], number, review, now)   # all settled: the push, once per work read
-        return pushfixes.hint(config, repo["name"], number, review, ids) if ids and first_time(
-            config, f"{key} {review.get('head')} push {review['local']['patch']}", session, now) else ""
+        return ""                                         # all settled: PR Watch pushes what was staged, none is told to
     if not first_time(config, f"{key} {review.get('head')}", session, now):
         return ""
     if health.messaging(session):                       # pr-watch tells it each new message from now on

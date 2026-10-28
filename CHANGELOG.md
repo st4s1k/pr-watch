@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch pushes the fixes your session staged
+
+- **Changed** Your session no longer pushes. It stages its fixes and runs `pr-watch-ctl.sh fixes-staged <repo> <pr>`, and PR Watch pushes them while Auto-push is on.
+- **Changed** PR Watch folds the fixes into the PR's one commit in its own clone. It pushes with a lease on the head the review read, then posts the session's note and its replies.
+- **Changed** No "push now" word is sent to any session. A change handed with `pr-watch-ctl.sh change` gets none either.
+- **Changed** A push refused because someone pushed meanwhile overwrites nothing. The PR goes back to review, and the card says "pushed meanwhile".
+- **Added** One job holds a PR's branch at a time, in this order: conflict, rebase, fixes, check, push. A job that waits shows "waits: the rebase job holds the branch". A hold ends after 60 minutes.
+- **Fixed** A change sent under another PR's comment ids was refused or left waiting with no line. It is now pushed, and the card names those ids in one line.
+
 ## v1.261.33 · 2026-10-28
 
 ### Review windows are named like the other sessions

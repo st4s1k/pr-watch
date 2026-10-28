@@ -40,7 +40,7 @@ PR = Table(
      Row(("Pushing",), "Fixing"),
      Row(("Fixing",), "Your call"),
      Row(("Your call",), "Fixing"),
-     Row(("Staged",), "Pushing", words="push word"),
+     Row(("Staged",), "Pushing", words="Auto-push turned on"),
      Row(("Pushing",), "In review", words="review reads it"),
      Row(("In review",), "Waits for GitHub", words="nothing open"),
      Row(("Waits for GitHub",), "In review", words="a new head to read"),

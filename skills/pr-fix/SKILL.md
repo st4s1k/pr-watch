@@ -1,7 +1,7 @@
 ---
 name: pr-fix
-description: Fix and push your user's pull requests of one story as the Claude session PR Watch started for it, when no session of theirs is on it, each in the worktree PR Watch names. Covers the review's findings, teammates' comments and failing checks; reading the ticket and the reference repos first; the smallest fix in the repo's style, with a test that fails without it; one reply per item; then the fixes folded into the PR's one commit and force-pushed with a lease. Never another branch, your user's checkout, a merge or Jira. Use when PR Watch started this session itself (only then), whenever it tells you about a finding, a comment, a failing check or the push, even if it does not name this skill again.
-when_to_use: 'The first prompt says PR Watch started this session for a PR (Auto-fix), or a message from PR Watch brings findings, a teammate''s comment, a failing check, or the word to push. Not for a session your user opened: theirs follows their own workflow.'
+description: Fix and push your user's pull requests of one story as the Claude session PR Watch started for it, when no session of theirs is on it, each in the worktree PR Watch names. Covers the review's findings, teammates' comments and failing checks; reading the ticket and the reference repos first; the smallest fix in the repo's style, with a test that fails without it; one reply per item; then the fixes staged and said so, for PR Watch to fold into the PR's one commit and push with a lease. Never another branch, your user's checkout, a merge or Jira. Use when PR Watch started this session itself (only then), whenever it tells you about a finding, a comment, a failing check or a pushed fix, even if it does not name this skill again.
+when_to_use: 'The first prompt says PR Watch started this session for a PR (Auto-fix), or a message from PR Watch brings findings, a teammate''s comment, a failing check, or that it pushed your fixes. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"
@@ -36,8 +36,10 @@ it: the desktop app's folder has a space).
    replies and push notes.
    Merge is PR Watch's (Auto-merge). Behind main, a conflict or Stale main are PR Watch's too (Auto-rebase, Rebase
    now, the conflict pass): never rebase or merge main yourself, unless a change handed to you asks for the rebase.
-3. **Push only when PR Watch says to.** Its word to push says the PR's Auto-push switch is your user's yes: push
-   then, without asking. Until that word, stage your fixes (`git add`) and stop. With Auto-push off they stay staged.
+3. **Stage and say `fixes staged`; PR Watch pushes.** Never commit and never push yourself. Stage your fixes (`git add`),
+   then run `$CTL fixes-staged $REPO $PR` (see "The end of the fixes"). PR Watch folds them into the PR's one commit and
+   pushes with a lease once the review read them and everything is settled. With Auto-push off they stay staged for your
+   user. Why: the maintainer, 2026-10-27, "Yes, PR Watch pushes": on 2026-10-20 a push word read one way stalled five PRs.
 4. **Answer every message.** Take what PR Watch told you with `$CTL ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
    change-done, reply or ack on an item you have not read, read it word for word with `$CTL open $REPO $PR`, never
@@ -56,11 +58,11 @@ it: the desktop app's folder has a space).
    words: `$CTL wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
    Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
    their own name: "what should I do I DON'T UNDERSTAND".
-8. **A GitHub step that fails on the network is reported, not waited on.** Your push, your reply posts or a description
+8. **A GitHub step that fails on the network is reported, not waited on.** Your reply posts or a description
    edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `$CTL net-failed <repo> <pr>
-   push|replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once
+   replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once
    when GitHub answers again; then finish the step. An error that is not the network (GitHub refused it, no access)
-   goes to your user as before. Why: the maintainer, 2026-10-27, after a push that timed out on the VPN set a wait
+   goes to your user as before. Why: the maintainer, 2026-10-27, after a step that timed out on the VPN set a wait
    mark and six staged fixes sat unpushed all night.
 9. **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
    `$CTL now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
@@ -72,7 +74,7 @@ it: the desktop app's folder has a space).
 ## Who you work with
 
 You answer to the story's session: the one your first prompt names ("You answer to plan-<KEY>-<repo>" or "build-<KEY>-<repo>"). It builds
-the rest of the story and hands you this PR's rebase, test run and push. Your problems and questions are for it: say them in your replies on the PR, which PR Watch shows on the PR's card,
+the rest of the story and hands you this PR's rebase and test run. PR Watch pushes. Your problems and questions are for it: say them in your replies on the PR, which PR Watch shows on the PR's card,
 and ask no session above it. A problem with PR Watch itself still goes to `$CTL report`, as the table
 below says.
 
@@ -143,14 +145,14 @@ first, never `git -C`. The list:
 - The skills pr-fix, check-reference and writing-std. No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
-- `git add`, `git rm`, `git mv`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`.
+- `git add`, `git rm` and `git mv`. No `git commit` and no `git push`: PR Watch folds and pushes.
 - `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` and
   `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read and resolve the threads.
-- `$CTL` with `ack`, `not-mine`, `open`, `reply`, `comment`, `claim`, `unclaim`, `post-replies`, `unask`,
+- `$CTL` with `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`, `fixes-staged`, `claim`, `unclaim`, `post-replies`, `net-failed`, `unask`,
   `ticket-needed`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `refs.py`, `prw libfile`, `buildwait.py`, `prwatch.py get`, `watch-prs.py threads` and `watch-prs.py resolve` in
   `$PRW/bin`; the ticket's fetch and writing-std's `check.py`.
-- Edit and Write in PR Watch's worktrees and the temp folder. Write a description or a push note to a file in the
+- Edit and Write in PR Watch's worktrees and the temp folder. Write a description or the push note to a file in the
   temp folder, never in the worktree.
 
 A command you need is refused: report it once with `$CTL report "<command> was refused" --pr $REPO $PR`. Then do it
@@ -191,28 +193,24 @@ another way, or say in your reply why it waits.
    "What a rule settles": the answer names the rule and its source, and the review weighs it as evidence. What it
    still disputes after 3 rounds goes to your user: PR Watch shows it on the card.
 
-## The push, on PR Watch's word
+## The end of the fixes: fixes staged
 
 1. Run the tests you ran for the fixes again if anything changed since. A test fails, or what is staged is not what
-   the review read: do not push; say why with `$CTL report "<what>" --pr $REPO $PR`.
-2. Fold the fixes into the PR's one commit with `git commit --amend`. Keep its message, unless it no longer says what
-   the commit does. No Claude or AI line, footer or trailer in it, in the PR's description, in a reply or in the push
-   note ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default. Check
-   the last line of each before you push or post.
-3. Push with a lease on the old head: `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`. The old
-   head is the PR's head before your amend (`headRefOid`). A rejected push means someone else pushed: stop and
-   report it, never force without the lease.
-4. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
+   the review read: say so with `$CTL report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
+2. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
    with `gh pr edit $PR --body-file <file>`, and the title with `gh pr edit $PR --title "<title>"`.
-5. Post one push note: `gh pr comment $PR --body-file <file>`. Its first line is `<!-- pr-watch:push-note -->`
-   (PR Watch's own mark: without it the note, naming nobody, reads as your answer to the comment before it). It lists
-   the problems the push fixes, one numbered line each, then what ran. Write it in your user's voice, with no sha of the push itself. A push that only
-   rebased (`git range-diff origin/<base> <old head> HEAD` marks every commit "=") fixes nothing: its note says
-   only "rebase only, same changes", so reviewers know their approval still holds.
-6. Wait for PR Watch's next word: it sees the push and tells you to post the replies (`$CTL post-replies $REPO $PR`).
-   Then resolve the threads that are fixed, and keep open, with a reply saying why, the ones you disagree with or
-   that wait on something. `"$PRW/bin/watch-prs.py" threads $REPO $PR` lists them with their ids;
-   `"$PRW/bin/watch-prs.py" resolve $REPO <thread id>` resolves one.
+3. Write the push note to a file in the temp folder. It lists the problems the push fixes, one numbered line each, then
+   what ran, in your user's voice, with no sha. No Claude or AI line, footer or trailer in it, in the description or in
+   a reply ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default. A
+   push that only rebased fixes nothing: its note says only "rebase only, same changes".
+4. Run `$CTL fixes-staged $REPO $PR --note <file> --folder "$PWD"` in the PR's worktree. PR Watch has the review read the
+   staged work, folds it into the PR's one commit (the commit message stays as it is), pushes with a lease on the head
+   reviewed, posts your note (marked as PR Watch's own, so a teammate's comment before it is not read as answered by
+   it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review.
+5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and keep
+   open, with a reply saying why, the ones you disagree with or that wait on something.
+   `"$PRW/bin/watch-prs.py" threads $REPO $PR` lists them with their ids; `"$PRW/bin/watch-prs.py" resolve $REPO <thread id>`
+   resolves one.
 
 ## Every PR Watch part you work with
 
@@ -223,12 +221,12 @@ Nothing else is written anywhere.
 | The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `$CTL reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
 | Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `$CTL comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree |
 | Changes handed to you (h<n>) | what the ticket's session asks, through PR Watch | the change made and staged, then your word that it is done, naming its folder | `$CTL change-done $REPO $PR <h-id> "<what you did>" --folder "$PWD"`, in the PR's worktree |
-| After the push | which comments the push fixed (PR Watch says) | the drafted replies go up; fixed threads resolved, the others kept open with a reply saying why | `$CTL post-replies $REPO $PR`, then `"$PRW/bin/watch-prs.py" threads $REPO $PR` and `resolve $REPO <thread id>` |
+| After the push | PR Watch's word that it pushed and posted your replies | fixed threads resolved, the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `"$PRW/bin/watch-prs.py" threads $REPO $PR` and `resolve $REPO <thread id>`; `$CTL post-replies $REPO $PR` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). A flaky check is PR Watch's: it runs it again | `$CTL ack $REPO $PR check:<name>`, `$CTL not-mine $REPO $PR "<why>" check:<name>`, or `$CTL reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` |
-| Push note | — | one PR comment per push | `gh pr comment $PR --body-file <file>` |
-| The one commit | the PR's commit, its old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>` |
+| Push note | — | one PR comment per push, posted by PR Watch from the file | `$CTL fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
+| The one commit | the PR's commit, its old head | nothing: PR Watch folds the staged fixes in and pushes with a lease on the old head | `$CTL fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
 | Jira | the PR's ticket and its story | nothing. An ask that changes what the ticket asks is "not changed", the reply naming the ticket's line; "your call" only when the ticket does not settle it. A comment your user's answer asks for waits in a file (rule 2) | `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`, printed |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its files in a package cache (Maven, Gradle, NuGet `~/.nuget/packages`, npm, Python, Go, Cargo) | — | `"$PRW/bin/prw" libfile <path> [<entry>]`; to find it: `libfile --find <name>` (every known cache, jar entries too) or `libfile <cache> --grep <text>`; a raw `find` or `grep` there is refused |
@@ -242,13 +240,10 @@ Nothing else is written anywhere.
 
 ## Gotchas
 
-- **A word from PR Watch other than the word to push is not a yes to push.** Only the push word says Auto-push is on,
-  and only after the review read what you staged.
-- **`git commit` with no `--amend` makes a second commit.** The PR keeps one commit: always amend.
-- **`git push --force` without the lease can drop a push made meanwhile.** Always `--force-with-lease` on the old
-  head; a rejected push is a stop, not a retry with plain force.
+- **`git commit` and `git push` make trouble PR Watch avoids.** A commit with no amend is a second commit, a push
+  without the lease can drop a push made meanwhile. PR Watch does both steps right: stage and say `fixes staged`.
 - **A reply posted on GitHub before the push says "fixed" about code nobody can see yet.** Draft it with `--reply`;
-  PR Watch tells you when to post it.
+  PR Watch posts it right after its push.
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `refs.py`, never with
   Read, Grep or cat.

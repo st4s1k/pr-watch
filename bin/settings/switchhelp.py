@@ -57,12 +57,12 @@ SWITCHES = (
      "over its switch."),
     ("pr_auto_fix", "Auto-fix for this PR", False,
      "The PR's ticket's Claude session is told each open finding and fixes it in your checkout: it runs the "
-     "tests and stages the change; with Auto-push on, it pushes once all is settled.",
+     "tests and stages the change; with Auto-push on, PR Watch pushes it once all is settled.",
      "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything. "
      "On by itself for a fully automatic ticket's PRs."),
     ("pr_auto_push", "Auto-push for this PR", False,
-     "Once all is settled, the session is told to push the fixes in the PR's one commit, then to post its replies "
-     "to the comments fixed.",
+     "Once all is settled and the session said its fixes are staged, PR Watch pushes them in the PR's one commit, "
+     "then posts the session's replies to the comments fixed.",
      "The settled fixes stay staged for your push. On by itself for a fully automatic ticket's PRs."),
     ("ticket_plan", "My tickets' Plan", False,
      "PR Watch plans each To Do ticket of your active sprints that nobody is on and nothing blocks, inside the "

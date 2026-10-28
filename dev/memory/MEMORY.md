@@ -7,3 +7,5 @@
 - [Usage](usage.md) — week only, in %; gate points read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
 - [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused
 - [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
+- [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool or pattern before designing; build our own only when none fits
+- [GitHub settings out of reach](github-settings-out-of-reach.md) — company repo settings cannot change; PR Watch keeps its own rebase, merge, clean-up

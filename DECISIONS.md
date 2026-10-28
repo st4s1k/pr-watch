@@ -2956,6 +2956,14 @@ shipped is in `CHANGELOG.md`.
   their open PRs. It replaces `startmode.json`'s last pick: Start's dialog opens on the switch. Why: the maintainer,
   2026-10-23: "add a global fully automatic toggle here, after build connected to it", then "ok" to the mockup and
   to Start opening on the switch.
+  Then (2026-10-28) a story of yours that nobody has worked on gets its subtasks sorted at once, not at its Start
+  (the spec's T2, `dev/specs/ticket-states.md`): each open subtask with no assignee gets one AI answer, once, "for
+  you", "for someone else" (who) or "unsure"; code assigns a "for you" one to you and leaves its status, "for someone
+  else" shows as Left with who, "unsure" asks you on My tickets. Nobody worked on it: no claim, PR or branch names
+  the story or a subtask, and no subtask is in progress. Your team's rules come from Your instructions, never code.
+  This replaces "no AI answer, no Jira assign" above. Why: on API-5127, the maintainer's, both subtasks said
+  "Nobody's" and "No subtask of yours"; the maintainer: "if a ticket is on me, and it hasn't been worked on, assign
+  relevant subtask on me", then "yes" to sorting as soon as the story is yours.
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

@@ -16,7 +16,7 @@ Nothing here is queued. The maintainer reviews it first.
 | # | State | The row says | It comes in when | Code writes to Jira | Longest, then amber |
 |---|---|---|---|---|---|
 | 1 | Yours | "To Do" | Jira assigns it to you, or triage says "for you" | nothing | Plan on: 15 min once a session is free. Plan off: none, Start is yours |
-| 2 | Triage (a subtask only) | "Sorting · yours or someone else's" | its story starts, by your Start or by Plan | a "for you" subtask is assigned to you, its status left as it is | 10 min |
+| 2 | Triage (a subtask only) | "Sorting · yours or someone else's" | its story is yours and nobody has worked on it (no claim, PR, branch or subtask in progress) | a "for you" subtask is assigned to you, its status left as it is | 10 min |
 | 3 | Queued | "Queued · 1st", "Waits for API-4814's PR" | Plan's sessions are all busy, or a subtask before it holds the story | nothing | none while what it waits for moves; 15 min after that ends |
 | 4 | Starting | "Starting its session" | Start, Resume, Plan, or the subtask before it is over | nothing | 5 min. At 20 min it is "Could not start", as today |
 | 5 | Planning | "Planning · reading the ticket" | its session runs | To Do to In Progress at the next check (T1), and its story (T12) | 60 min |
@@ -58,7 +58,8 @@ session. Once its record says "started", the next check moves the ticket from To
 the transition named In Progress, else the first into "in progress". Build it moves nothing. A switch, "In Progress
 when it starts", is on by default.
 
-**T2. A story of yours starts: its open subtasks go through triage** (inbox 04). Each open subtask with no assignee
+**T2. A story of yours that nobody has worked on: its open subtasks go through triage** (inbox 04; at once, not at
+its Start, the maintainer 2026-10-28). Each open subtask with no assignee
 gets one AI answer, once: "for you", "for someone else" with who (devops, another team), or "unsure". The start's
 record keeps it. Then code acts:
 

@@ -4419,6 +4419,15 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-29: "yeah, it's an open source free app, I'm not paying for a certificate, if someone
   doesn't trust my app, they can read my code".
 
+- **PR Watch is licensed MIT OR Apache-2.0, at the user's choice (2026-10-29).** `LICENSE-MIT` and `LICENSE-APACHE` sit
+  at the repo's root (the Rust way, as Tauri does); the Rust crates say `license = "MIT OR Apache-2.0"`; the public
+  copy and every installer carry both files. The MIT file's copyright line names the maintainer by the public handle
+  `st4s1k` and "the PR Watch contributors": the strings check keeps the maintainer's name out of the repo. Third-party
+  code keeps its own license beside it (dashboard/vendor/LICENSE-*).
+
+  Why: the maintainer, 2026-10-29, "double license yeah? if so - ok", to MIT OR Apache-2.0, the Rust ecosystem's
+  usual pair (Apache-2.0 adds a patent grant); the repo had no license file, so its code was "all rights reserved".
+
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
   would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a

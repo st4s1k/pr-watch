@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a fix session's worktree not following an amended PR
+
+- **Fixed** You amend and force push a PR. A fix session's worktree still on the old head now moves to the new one.
+  It no longer warns "it has commits not on GitHub". Your staged changes are kept.
+
 ## v1.261.35 · 2026-10-28
 
 ### A conflict with main gets its own session

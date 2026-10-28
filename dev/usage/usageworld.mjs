@@ -5,7 +5,7 @@
 // published API: it may change with a Claude Code update. A test gives its own folders, clock and numbers.
 import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, opendirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fromTimestamp } from './py.ts'
 
 const ADDRESS = 'https://api.anthropic.com/api/oauth/usage'
@@ -71,6 +71,17 @@ function mtimeOf(stat) {
   return Number(stat.mtimeNs / 1000000000n) + Number(stat.mtimeNs % 1000000000n) * 1e-9
 }
 
+// The leftovers of earlier writes to <path> that died, <path>.<pid>.tmp over an hour old (a younger one may be under way)
+function dropOldTmp(path) {
+  const [dir, mine] = [dirname(path), basename(path) + '.']
+  for (const name of readdirSync(dir)) {
+    if (!name.startsWith(mine) || !name.endsWith('.tmp')) continue
+    try {
+      if (Date.now() - statSync(join(dir, name)).mtimeMs > 3_600_000) rmSync(join(dir, name), { force: true })
+    } catch { /* gone meanwhile */ }
+  }
+}
+
 // The world of usage.ts for the tools root `tools` (usage/, state/, sessions/) and the home `home`
 export function usageWorld({ tools, home = process.env.HOME ?? '', now = () => Date.now() * 1000, fetchUsage = fetchRaw,
   out = (line) => process.stdout.write(line + '\n'), err = (text) => process.stderr.write(text) }) {
@@ -95,6 +106,7 @@ export function usageWorld({ tools, home = process.env.HOME ?? '', now = () => D
     write: (path, text) => writeFileSync(path, text),
     replace: (path, text) => {                      // its own tmp: the gate and the board's run may write at once
       mkdirSync(dirname(path), { recursive: true })
+      dropOldTmp(path)
       const tmp = `${path}.${process.pid}.tmp`
       writeFileSync(tmp, text)
       renameSync(tmp, path)

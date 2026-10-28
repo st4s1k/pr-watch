@@ -206,13 +206,13 @@ const items = (folder) => {                          // the inbox's item files, 
 }
 
 // What each lane (LANE: '' the feature runner, bugs, testfix the tests runner, tools) has of its own: its build and fix
-// folders, its Pause's name (state/PAUSED-<pauses>), the file of the last sha it shipped, its STOP file (a loop ends
-// after its item) and the start of its queue.log lines
+// folders, its Pause's name (state/PAUSED-<pauses>), the lane whose file keeps the last sha it shipped (marks: lanestate.mjs;
+// the tools runner shares the feature runner's), its STOP file (a loop ends after its item) and the start of its queue.log lines
 const LANES = {
-  '': { dev: 'dev', fix: 'fix', pauses: 'queue', shipped: '.shipped', stop: 'STOP', tag: '' },
-  bugs: { dev: 'bugs', fix: 'bugfix', pauses: 'bugs', shipped: '.shipped-bugs', stop: 'STOP-bugs', tag: '[bugs] ' },
-  testfix: { dev: 'testfix', fix: 'testfix-fix', pauses: 'testfix', shipped: '.shipped-testfix', stop: 'STOP-testfix', tag: '[testfix] ' },
-  tools: { dev: 'dev', fix: 'fix', pauses: 'tools', shipped: '.shipped', stop: 'STOP-tools', tag: '[tools] ' },
+  '': { dev: 'dev', fix: 'fix', pauses: 'queue', marks: '', stop: 'STOP', tag: '' },
+  bugs: { dev: 'bugs', fix: 'bugfix', pauses: 'bugs', marks: 'bugs', stop: 'STOP-bugs', tag: '[bugs] ' },
+  testfix: { dev: 'testfix', fix: 'testfix-fix', pauses: 'testfix', marks: 'testfix', stop: 'STOP-testfix', tag: '[testfix] ' },
+  tools: { dev: 'dev', fix: 'fix', pauses: 'tools', marks: '', stop: 'STOP-tools', tag: '[tools] ' },
 }
 
 // The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..: the clone's dev/),
@@ -232,7 +232,7 @@ export function folders(env = process.env) {
   const lane = env.LANE ?? ''
   const own = LANES[lane] ?? LANES['']
   return { t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
-    dev: work(own.dev), fix: work(own.fix), shipped: join(s, own.shipped), stop: join(s, own.stop), tag: own.tag, lane,
+    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: join(s, own.stop), tag: own.tag, lane,
     held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 

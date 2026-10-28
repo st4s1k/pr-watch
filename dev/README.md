@@ -67,8 +67,8 @@ Layout:
 - `queue.log`'s cost on each session line is that session's own: its transcript and its agents' (`run-queue.sh usage --session`,
   by its session id), the same as `run-queue.sh buildcost` and the dev board show; `usage --since` stays for all use.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
-  `gate-override`) and the marks and caches (`.shipped`, `.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
+  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate-override`) and the marks and caches (`.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-up`, `.watchdog-stuck`, `.watchdog-cut`, `.watchdog-claude-quiet`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
@@ -176,7 +176,7 @@ Layout:
   to main" lines name, each live at the next release commit on main, `hooks/reader/lanedone.ts`): the items gone live
   since its Mark all seen was last pressed (never pressed: today's), newest first, "10-24 15:30  <title>  Sonar: <clean / N fixed / skipped>  <commit>" (the build commit's "Sonar:" word, `hooks/reader/sonarword.ts`; none for a commit without it),
   with the same dropdown, 4 at first; [ Mark all seen ] on its title line, folded too, the press kept in
-  `state/.done-seen-<lane>` (the tools': `state/.tools-done-seen`); an empty Done is not drawn; every heading says "N
+  the lane's file (`state/lane-<lane>.json`, written by `run-queue.sh lane-mark`); an empty Done is not drawn; every heading says "N
   done", 0 too (`hooks/components/Done.tsx`). Every lane's last part is its Parked ("10-24 09:12  <title>  <why>", newest
   first, the same dropdown): the lane's parks, the files of `dev/queue/parked/<lane>/` (`hooks/reader/lanepark.ts`); the row under the pointer ends
   with [ Unpark ] (`run-queue.sh unpark`), a queue row with [ Park ] (`run-queue.sh park - "parked by you" <title> <lane>`;
@@ -303,8 +303,6 @@ Layout:
 - `runner/rebase-resolve.sh <worktree>`: finishes a stopped rebase whose conflicts are only docs pictures (main's kept); the
   runner calls it, and for any other clash `rebase_fix` (`runner/ts/rebase.ts`) starts one short session that settles it
   (a parse check of what it resolved, no test run: the tests job tests each release).
-- `old/restart-on-rebase-stop.sh`: a one-shot guard (2026-10-02) that rebased a stopped item and restarted the runner;
-  superseded by `rebase_fix` (`runner/ts/rebase.ts`).
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
@@ -498,7 +496,7 @@ board's "default (Opus 5.5)" and "default (xhigh)".
 Plan and build (2026-10-15, the maintainer: "those lower models can be good with a good plan, and faster and cheaper";
 specs/plan-build-split.md): each lane has a plan line (default Opus) and a build line (default Sonnet), the effort "by
 size" (S medium, else high). For an item of size M or larger a plan session (`runner/prompt-plan.md`, label `plan`, the
-plan line; the doctors, triage and groom use that line too) writes the plan to `state/plans/<lane>-<slug>.md` and the
+plan line; the doctors, triage and groom use that line too) writes the plan to `state/plans/<lane>-<slug>.md` (removed when its item ships or is parked) and the
 build session (the build line, also fixes, rebases, docs sweeps) follows it, test first (`ts/plan.ts`, used by
 `ts/buildloop.ts` and `ts/toolsloop.ts`); an S item has no plan session. A build that finds the plan wrong ends
 "plan wrong: <why>" and gets one more plan and one more build. A build or fix that fails (FAILED, PARKED or no result;
@@ -622,7 +620,7 @@ Bugs: they go to the tests runner's own queue, the folder `dev/queue/tests/` (on
 lanes; `queue-add --lane tests` puts one there, said as "tests place N of M"). The fourth runner
 (tmux `pr-watch-testfix`, `LANE=testfix`, "the tests runner") is the bug runner's loop on that list (`runner/ts/buildloop.ts`,
 the same machinery): its own folders `testfix`, `testfix-fix`, `queue-testfix`, `park-testfix` in `../pr-watch-work/`,
-`STOP-testfix`, `.shipped-testfix`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
+`STOP-testfix`, `lane-testfix.json`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
 empty queue waits ("no tests queued: waiting for one"), never stops. It has its own model and effort row, Pause and
 Watch on the board ("Tests in flight" over "Tests"), its own watchdog lane and Stop (`stop-testfix`). It builds in
 parallel with the feature, bug and tools runners: four builds at once, one full suite (DECISIONS.md).

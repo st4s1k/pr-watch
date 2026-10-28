@@ -251,9 +251,9 @@ test('restart-wait leaves a mark a stop took away after it listed the marks: nev
 })
 
 test('unwatch forgets what the watchdog saw; a restart leaves a watchdog you turned off', () => {
-  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-watchdog', 'pr-watch-bugs'], files: { '.watchdog-seen-runner': '12\n', '.watchdog-up': '' } })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-watchdog', 'pr-watch-bugs'], files: { '.watchdog-up': '' }, marks: { runner: { seen: '12\n' } } })
   turnOff(w, 'unwatch')
-  assert.deepEqual([w.there('.watchdog-seen-runner'), w.there('.off-pr-watch-watchdog')], [false, true])
+  assert.deepEqual([w.laneMark('runner', 'seen'), w.there('.off-pr-watch-watchdog')], ['', true])
   restart(w)
   w.files.delete('STOP-bugs')                       // the bug runner ended after its item
   w.tmux.delete('pr-watch-bugs')

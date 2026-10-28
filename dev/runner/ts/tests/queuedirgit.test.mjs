@@ -603,3 +603,17 @@ test('a delete of an item changed since its commit is refused and kept; a queue-
   ok(k.run('queuedir', ['drop', 'tools', 'One thing.', 'not now']))
   assert.deepEqual(k.folder('later/tools'), ['one.json'])
 })
+
+test("a shipped or parked item's plan file goes; dropOldPlans removes the plans of no queued item", (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  for (const [id, title] of [['one', 'One thing.'], ['two', 'Two things.'], ['three', 'Three things.']]) k.add(id, item(title))
+  const plans = join(k.tools, 'state', 'plans')
+  mkdirSync(plans, { recursive: true })
+  for (const name of ['tools-one-thing', 'tools-two-things', 'tools-three-things', 'tools-no-such-item']) writeFileSync(join(plans, name + '.md'), 'plan')
+  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
+  ok(k.run('queuedir', ['park', 'tools', 'Two things.', 'why']))
+  assert.deepEqual(readdirSync(plans).sort(), ['tools-no-such-item.md', 'tools-three-things.md'])
+  assert.equal(k.node('console.log(q.dropOldPlans())'), '1')
+  assert.deepEqual(readdirSync(plans), ['tools-three-things.md'])
+})

@@ -12,6 +12,7 @@ import { codeStamp, mtime } from './codestamp.mjs'
 import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { flowWorld } from './flowworld.mjs'
+import { laneMark, setLaneMark } from './lanestate.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
@@ -45,6 +46,8 @@ export function watchWorld(given) {
     ...controlWorld(f),
     ...flowWorld(f),
     ...releaseClock(f.repo),
+    laneMark: (key, kind) => laneMark(f.s, key, kind),
+    setLaneMark: (key, kind, text) => setLaneMark(f.s, key, kind, text),
     stopped: loop.stopped,
     lines: () => splitLines(readText(f.log)),
     nap: loop.nap,

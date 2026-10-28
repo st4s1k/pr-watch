@@ -73,8 +73,8 @@ test('Mark all seen: kept as the time pressed, the Done card goes at once, Last 
   await clickTitle(ui, 'group-tools-title')
   await has(ui, "The queues' pause line says when builds go on")
   await ui.press({ key: 'dn-seen' })
-  const [path, when] = calls.writes.find(([p]) => p.endsWith('/state/.tools-done-seen')) || []
-  expect([path, when]).toEqual([TOOLS + '/state/.tools-done-seen', expect.stringMatching(/^\d{4}-\d\d-\d\dT(\d\d:\d\d):\d\d\n$/)])
+  expect(calls.runs.find((argv) => argv[2] === 'lane-mark')).toEqual(['/bin/bash', TOOLS + '/run-queue.sh', 'lane-mark', 'tools', 'doneSeen',
+    expect.stringMatching(/^\d{4}-\d\d-\d\dT(\d\d:\d\d):\d\d$/)])
   await has(ui, /^Last done /)
   expect(await ui.find({ type: 'Text', text: 'The In flight bar is one unbroken bar' })).toBeUndefined()
 })

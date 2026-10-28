@@ -9,6 +9,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
+import { setLaneMark } from './lanestate.mjs'
 import { lockWorld } from './lockworld.mjs'
 import { macWaits } from './macworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
@@ -146,7 +147,7 @@ export function shipWorld(f, end = '', queueLane = '') {
       git(ship, 'reset', '-q', '--hard')
     },
     push: (sha) => quietGit(f.repo, 'push', '-q', 'origin', `${sha}:main`),
-    shipped: (sha) => writeFileSync(f.shipped, sha + '\n'),
+    shipped: (sha) => setLaneMark(f.s, f.marks, 'shipped', sha + '\n'),
     mainHead: () => out(f.repo, 'rev-parse', 'origin/main'),
     ...releaseClock(f.repo),
     kindLeft: () => (existsSync(kindFile) ? readFileSync(kindFile, 'utf8').trim() : ''),   // the bump the pushes asked for

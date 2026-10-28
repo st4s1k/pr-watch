@@ -1,4 +1,4 @@
-// The watchdog's tries for a lane (state/.watchdog-tries, -bugs, -tools, …): one time a line, in seconds since 1970;
+// The watchdog's tries for a lane (the tries mark in state/lane-<lane>.json): one time a line, in seconds since 1970;
 // those in the last 12 h count, at most 3 a lane (runner/ts/doctor.ts sends no 4th). Read by the watchdog and the
 // board. Pure.
 

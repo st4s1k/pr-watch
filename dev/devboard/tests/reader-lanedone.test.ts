@@ -4,9 +4,12 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { isoSeconds } from '../hooks/reader/clock.ts'
-import { laneDone, liveCommits, pushedShas, SEEN_FILES } from '../hooks/reader/lanedone.ts'
+import { laneDone, liveCommits, pushedShas } from '../hooks/reader/lanedone.ts'
+import { laneFile } from '../hooks/reader/lanestate.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { fakeIo, REPO, STATE } from './world.ts'
+
+const seen = (lane: string, press: string) => ({ [STATE + '/' + laneFile(lane)]: JSON.stringify({ doneSeen: press + '\n' }) })   // the lane's file
 
 const NOW = new Date(2026, 9, 24, 16, 0)
 const at = (day: number, h: number, m: number) => isoSeconds(new Date(2026, 9, day, h, m, 10))
@@ -68,18 +71,18 @@ test('a tests fix released by a features release counts under Tests, not Feature
 })
 
 test('pressed: only what went live after it, kept past midnight until pressed again', async () => {
-  const today = await read({ [STATE + '/' + SEEN_FILES.queue]: '2026-10-24T12:30:00\n' }).done
+  const today = await read(seen('queue', '2026-10-24T12:30:00')).done
   expect([today.done.queue.map((x) => x.sha), today.seen.queue, today.done.bugs.length]).toEqual([['7777777'], '12:30', 1])
-  const next = await read({ [STATE + '/' + SEEN_FILES.bugs]: '2026-10-24T09:00:00\n' }, new Date(2026, 9, 25, 10, 0)).done
+  const next = await read(seen('bugs', '2026-10-24T09:00:00'), new Date(2026, 9, 25, 10, 0)).done
   expect([next.done.bugs.map((x) => [x.title, x.time]), next.seen.bugs]).toEqual([[['A bug fixed', 'yesterday 12:00']], 'yesterday 09:00'])
   expect(next.done.queue).toEqual([])                                              // never pressed: since this midnight
 })
 
 test('pressed while a release was being cut: the release the board had not shown yet still counts as new', async () => {
-  const cut = await read({ [STATE + '/' + SEEN_FILES.queue]: '2026-10-24T12:30:00 ' + sha('2') + '\n' }).done
+  const cut = await read(seen('queue', '2026-10-24T12:30:00 ' + sha('2'))).done
   expect(cut.done.queue.map((x) => x.sha)).toEqual(['7777777', '3333333'])           // v1.70.1, made at 12:00, pushed after
   expect([cut.seen.queue, cut.release]).toEqual(['12:30', sha('8')])                 // the newest release, for the next press
-  const gone = await read({ [STATE + '/' + SEEN_FILES.queue]: '2026-10-24T12:30:00 ' + sha('f') + '\n' }).done
+  const gone = await read(seen('queue', '2026-10-24T12:30:00 ' + sha('f'))).done
   expect(gone.done.queue.map((x) => x.sha)).toEqual(['7777777'])                     // a release not in the log read: by time
 })
 

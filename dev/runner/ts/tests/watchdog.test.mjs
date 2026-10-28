@@ -40,7 +40,7 @@ test('a stop of its own gets one doctor; READY with a commit starts the runner a
   assert.deepEqual(w.started, [`pr-watch-queue FIRST=1234567890abc ${NICE} /t/run-queue.sh loop`])
   assert.deepEqual(w.said, ['watchdog: the runner stopped (stopping: the build session did not finish): a doctor session is on it',
     'watchdog: the runner stopped (stopping: the build session did not finish): rebased it onto main; started again, 1234567 first'])
-  assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)
+  assert.equal(w.laneMark('runner', 'tries'), `${NOW}\n`)
 })
 
 test("the bug runner's stop gets its own doctor, never the feature runner's; the maintainer's stop is no trouble", async () => {
@@ -52,7 +52,7 @@ test("the bug runner's stop gets its own doctor, never the feature runner's; the
   assert.deepEqual(w.said, ['watchdog: the bug runner stopped (stopping: x): a doctor session is on it',
     'watchdog: the bug runner stopped (stopping: x): settled; started again'])
   assert.deepEqual(w.started, [`pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`])
-  assert.equal(w.read('.watchdog-tries-bugs'), `${NOW}\n`)
+  assert.equal(w.laneMark('bugs', 'tries'), `${NOW}\n`)
 })
 
 test("a runner paused by you gets no doctor until Resume, the others still do; the header's Pause holds every runner", async () => {
@@ -83,19 +83,19 @@ test('the tests job paused by you is left alone, gone too; under the header\'s P
 test('a stop before it started is settled by whoever started it', async () => {
   const w = watchWorld({ lines: [ago(5, 'stopping: x')], stopAt: 2 })
   assert.equal(await watch(w), 0)
-  assert.deepEqual([w.tasks, w.read('.watchdog-seen-runner')], [[], `${w.lines()[0]}\n`])
+  assert.deepEqual([w.tasks, w.laneMark('runner', 'seen')], [[], `${w.lines()[0]}\n`])
 })
 
 test('a handled trouble is remembered by its line: the same log split another way finds it once', async () => {
   const failed = ago(5, '  release v1.80.0 failed (see x)')
-  const w = watchWorld({ lines: [ago(6, '  pushed abc1234 to main'), failed], stopAt: 4, files: { '.watchdog-seen-runner': `${failed}\n` } })
+  const w = watchWorld({ lines: [ago(6, '  pushed abc1234 to main'), failed], stopAt: 4, marks: { runner: { seen: `${failed}\n` } } })
   await watching(w, () => {
     w.logLines = [ago(9, 'a'), ago(8, 'b'), ago(7, 'c'), ago(6, '  pushed abc1234 to main'), failed, ago(1, 'next item')]
   })
   assert.deepEqual([w.tasks, w.started], [[], []])
-  const old = watchWorld({ lines: [ago(6, 'x'), failed], stopAt: 2, files: { '.watchdog-seen-runner': '2\n' } })   // an older count
+  const old = watchWorld({ lines: [ago(6, 'x'), failed], stopAt: 2, marks: { runner: { seen: '2\n' } } })   // an older count
   await watch(old)
-  assert.deepEqual([old.tasks, old.read('.watchdog-seen-runner')], [[], `${failed}\n`])
+  assert.deepEqual([old.tasks, old.laneMark('runner', 'seen')], [[], `${failed}\n`])
 })
 
 test('a failed release gets a doctor and is cut again, in its own lane and its own tmux session', async () => {
@@ -191,7 +191,7 @@ test('a doctor saying not stuck, ending nothing, leaves the lane running though 
 })
 
 test('a fourth hang in 12 h is left for the maintainer, said once', async () => {
-  const w = watchWorld({ ...HUNG, files: { '.watchdog-tries-bugs': `${NOW - 60}\n${NOW - 30}\n${NOW - 10}\n${NOW - 50000}\n` } })
+  const w = watchWorld({ ...HUNG, marks: { bugs: { tries: `${NOW - 60}\n${NOW - 30}\n${NOW - 10}\n${NOW - 50000}\n` } } })
   await lookOnce(w)
   await lookOnce(w)
   assert.deepEqual(w.tasks, [])
@@ -217,7 +217,7 @@ test('the usage limit stopping the doctor is no try: the same stop again once th
   assert.deepEqual(w.said.filter((s) => !s.includes('is on it')), ['watchdog: the runner stopped (stopping: x): the usage limit ' +
     'stopped the doctor: again at 20:51 (the limit resets 20:50)',
     'watchdog: the runner stopped (stopping: x): left for the maintainer (FAILED doctor · cannot)'])
-  assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)
+  assert.equal(w.laneMark('runner', 'tries'), `${NOW}\n`)
 })
 
 test('the login failing stops the doctor: no try, no \'left for the maintainer\', the same stop again', async () => {
@@ -229,7 +229,7 @@ test('the login failing stops the doctor: no try, no \'left for the maintainer\'
   assert.deepEqual(w.said.filter((s) => !s.includes('is on it')), ['watchdog: the runner stopped (stopping: x): the login failed ' +
     'in the doctor: again once it works',
     'watchdog: the runner stopped (stopping: x): left for the maintainer (FAILED doctor · cannot)'])
-  assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)                // the first try was given back
+  assert.equal(w.laneMark('runner', 'tries'), `${NOW}\n`)                // the first try was given back
 })
 
 test('a lane that stopped while the login fails gets no doctor: it starts again and waits for the login', async () => {
@@ -241,7 +241,7 @@ test('a lane that stopped while the login fails gets no doctor: it starts again 
   assert.deepEqual(w.started, [`pr-watch-queue FIRST= ${NICE} /t/run-queue.sh loop`])
   assert.deepEqual(w.said, ['watchdog: the runner stopped (stopping: the build session did not finish): the login fails, no ' +
     'doctor; started again, it waits for the login'])
-  assert.equal(w.read('.watchdog-tries'), '')
+  assert.equal(w.laneMark('runner', 'tries'), '')
 })
 
 test('a limit that resets more than 30 min away: the doctor again in 30 min, the watchdog looking meanwhile', async () => {
@@ -325,7 +325,7 @@ test('the tests job gone with its file at running starts again at one look, said
 
 test('a tools runner gone while it waited for an item starts again', async () => {
   const w = watchWorld({ lines: [ago(9, '[tools] stopping: x'), ago(5, "[tools] the tools' queue is empty: waiting for an item")],
-    files: { '.watchdog-up': 'pr-watch-tools-runner\n', '.watchdog-seen-tools': '1\n' } })
+    files: { '.watchdog-up': 'pr-watch-tools-runner\n' }, marks: { tools: { seen: '1\n' } } })
   await lookOnce(w)
   assert.deepEqual(w.started.map((s) => s.split(' ')[0]), ['pr-watch-tools-runner'])
 })

@@ -1,6 +1,7 @@
 // One doctor session for one trouble of one lane (the maintainer, 2026-10-08: "fixing is your responsibility, or
 // rather orchestrators responisiblity, the main runner"): at most 3 in 12 h per lane, no usage gate (only the
-// account's limit: then again once it resets, at most 30 min later, no try). Its task names what went wrong, the
+// account's limit: then again once it resets, at most 30 min later, no try; nor on a login failure: the lanes wait
+// for the login, login.ts, then it is again, no try). Its task names what went wrong, the
 // log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug item, the tools as
 // a tools item in dev/queue/tools/). Each step one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor did>".
 // Pure: the world comes in as a DoctorWorld (watchdog.ts's).
@@ -23,7 +24,7 @@ export type DoctorWorld = {
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ../pr-watch
 }
 
-// How a doctor ended: done (its words), again (the usage limit stopped it), left (for the maintainer), stopped (Stop)
+// How a doctor ended: done (its words), again (the usage limit or the login stopped it), left (for the maintainer), stopped (Stop)
 export type Cure = { how: 'done'; words: string; sha: string } | { how: 'again' | 'left' | 'stopped' }
 
 // One more try for the lane: false (said, left for the maintainer) when it had 3 in the last 12 h
@@ -35,6 +36,12 @@ export function oneMore(w: DoctorWorld, lane: Lane, what: string): boolean {
   }
   w.append(triesFile(lane), String(now))
   return true
+}
+
+// The try a doctor that could not do its work gives back
+function giveBack(w: DoctorWorld, lane: Lane) {
+  const kept = triesIn(w.read(triesFile(lane)))
+  w.write(triesFile(lane), kept.slice(0, -1).map((t) => `${t}\n`).join(''))
 }
 
 // The doctor's task: what went wrong (<said>), the log's last 40 lines, what it may do and its one last line
@@ -81,9 +88,13 @@ export async function doctor(w: DoctorWorld, lane: Lane, what: string, said: str
     // 30 min later: the watchdog looks at no lane while it naps
     const wait = end.limitWait.seconds <= LIMIT_WAIT ? end.limitWait : NO_RESET
     w.say(`watchdog: ${lane.name} ${what}: the usage limit stopped the doctor: ${wait.again}`)
-    const kept = triesIn(w.read(triesFile(lane)))
-    w.write(triesFile(lane), kept.slice(0, -1).map((t) => `${t}\n`).join(''))
+    giveBack(w, lane)
     w.nap(wait.seconds)
+    return { how: 'again' }
+  }
+  if (end.login) {                                  // the login is gone: the next doctor waits for it (waits.ts)
+    w.say(`watchdog: ${lane.name} ${what}: the login failed in the doctor: again once it works`)
+    giveBack(w, lane)
     return { how: 'again' }
   }
   w.say(`watchdog: ${lane.name} ${what}: left for the maintainer (${end.result || 'no result line'})`)

@@ -51,7 +51,7 @@ export function shipKit() {
       step(`session ${label}`)
       w.opts.push(opts)
       w.tasks.push(task)
-      return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, credit: false, limitWait: NO_RESET,
+      return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET,
         model: 'opus', ...w.sessions.shift() }       // opus: no retry unless a test says another model
     },
     hold: (doing) => {

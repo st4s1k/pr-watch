@@ -14,7 +14,7 @@ import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, mcpWithout, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
+import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, mcpWithout, cutOffPrompt, endLines, limited, limitLine, loginEnd, NO_WAKEUPS, sessionName,
   offline, resultOf, session, settingsOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { asked } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
@@ -69,7 +69,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off'])
-  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false, credit: false,
+  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false, login: false, credit: false,
     limitWait: NO_RESET, model: 'opus', stopped: false })
 })
 
@@ -143,7 +143,7 @@ test('cut off by the network: it goes on in the same session after a minute, tol
   assert.deepEqual(w.calls[1].args.slice(0, 4), ['-p', cutOffPrompt(false), '--resume', 's1'])
   assert.match(cutOffPrompt(false), /^You were cut off mid-work \(the network or Claude's servers dropped\); it is back now\./)
   assert.deepEqual(w.slept, [60])
-  assert.equal(w.said[0], '  build session cut off (the network, the API or the login): it goes on in the same session when it is green')
+  assert.equal(w.said[0], '  build session cut off (the network or the API): it goes on in the same session when it is green')
   assert.equal(end.result, 'READY abc build')
 })
 
@@ -191,7 +191,7 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const w = world({ runs: Array(9).fill(cut) })
   const end = await session(w, 'x', 'build')
   assert.equal(w.calls.length, 7)
-  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, credit: false, limitWait: NO_RESET, model: 'opus', stopped: false })
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, login: false, credit: false, limitWait: NO_RESET, model: 'opus', stopped: false })
   assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
   const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
   await session(noSid, 'x', 'build')
@@ -225,25 +225,43 @@ test('a session the usage limit stopped ends with the wait until it resets', asy
 
 test('the network: the last 3 lines of its answer or its stderr, any case', () => {
   assert.equal(offline('', "API Error: Can't reach the API\n"), true)
-  for (const said of ['ENOTFOUND', 'ECONNRESET', 'ETIMEDOUT', 'Overloaded', 'a network error', 'Not logged in · Please run /login']) {
+  for (const said of ['ENOTFOUND', 'ECONNRESET', 'ETIMEDOUT', 'Overloaded', 'a network error']) {
     assert.equal(offline(said, ''), true, said)
   }
   assert.equal(offline('ECONNRESET\n1\n2\n3\n', ''), false)        // too far up
   assert.equal(offline('READY abc build', ''), false)
 })
 
-test("a login that expired is the login down too: claude -p's own words (2026-10-15 02:35)", () => {
+test("a login that expired is the login down: claude -p's own words (2026-10-15 02:35), not the network", () => {
   // the build lane stopped and a tools build parked on this line, though the login came back at 02:47
-  assert.equal(offline('Failed to authenticate: OAuth session expired and could not be refreshed\n', ''), true)
-  assert.equal(offline('', 'Failed to authenticate: API Error: 401\n'), true)
+  assert.equal(loginEnd('Failed to authenticate: OAuth session expired and could not be refreshed\n', ''), true)
+  assert.equal(loginEnd('', 'Failed to authenticate: API Error: 401\n'), true)
+  assert.equal(offline('Failed to authenticate: API Error: 401\n', ''), false)
 })
 
-test('a login lost partway (2026-10-22 17:32) is the login down: access disabled, "run /login", invalid key', () => {
+test('a login lost partway (2026-10-22 17:32) is the login down: access disabled, "run /login", invalid key, OAuth token', () => {
   for (const said of ['Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead',
-    'Please run /login', 'Invalid API key']) {
-    assert.equal(offline(said, ''), true, said)
-    assert.equal(offline('', said + '\n'), true, said)
+    'Please run /login', 'Invalid API key', 'Not logged in · Please run /login', 'OAuth token has expired']) {
+    assert.equal(loginEnd(said, ''), true, said)
+    assert.equal(loginEnd('', said + '\n'), true, said)
   }
+  assert.equal(loginEnd('Invalid API key\n1\n2\n3\n', ''), false)  // too far up
+  assert.equal(loginEnd('READY abc build', ''), false)
+})
+
+test('a session that ends on the login: not resumed, not a failure, state/login-failed written; a result line wins', async () => {
+  const said = 'Your organization has disabled Claude subscription access for Claude Code\n'
+  const w = world({ runs: [{ answer: said, sid: 's1' }, { answer: 'READY abc1234 build\n' }] })
+  const wrote = []
+  w.login = { read: () => wrote.at(-1) ?? '', write: (t) => wrote.push(t), clear: () => {}, seconds: () => 1000, clock: () => '17:32',
+    probe: () => false, say: (line) => w.said.push(line) }
+  const end = await session(w, 'x', 'build')
+  assert.equal(w.calls.length, 1)                                   // no go on, though it has a session id
+  assert.deepEqual([end.result, end.login, end.offline, end.limited], ['', true, false, false])
+  assert.deepEqual(wrote, ['17:32\n1000\n'])
+  assert.match(endLines(end), /\nlogin\n$/)
+  const done = world({ runs: [{ answer: 'Invalid API key\nREADY abc1234 build\n' }] })
+  assert.equal((await session(done, 'x', 'build')).login, false)
 })
 
 test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for its caller', () => {

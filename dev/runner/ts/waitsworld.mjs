@@ -1,6 +1,6 @@
 // The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED, state/PAUSED and the runner's own
 // state/PAUSED-<lane> (f.pauses), the health check (the tool health-check), the clock, a loop's STOP file, the usage gate
-// and its idle mark, the ticket sessions that wait for the Mac (macworld.mjs). Its folders: world.mjs's folders(). The
+// and its idle mark, the login wait (loginworld.mjs), the ticket sessions that wait for the Mac (macworld.mjs). Its folders: world.mjs's folders(). The
 // lock's world: lockworld.mjs.
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { codeStamp } from './codestamp.mjs'
 import { controlWorld } from './controlworld.mjs'
 import { askRestart } from './restart.ts'
 import { askGate } from './gateask.mjs'
+import { loginWorld } from './loginworld.mjs'
 import { macWaits } from './macworld.mjs'
 import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
@@ -54,6 +55,7 @@ export function waitsWorld(f) {
       const ran = tool('health-check', '--cached', '90')
       return ran.ok ? null : ran.out
     },
+    login: loginWorld(f),                           // state/login-failed and its probe (loginworld.mjs)
     macWaits,                                       // the ticket sessions that wait for the Mac (macworld.mjs)
     say: sayer(f),
     sleep,

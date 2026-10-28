@@ -18,7 +18,7 @@ export const step = (minutes, words) => `${hm(new Date((NOW - minutes * 60) * 10
 // A process: its pid, its parent, how long it runs (minutes), its command
 export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes * 60, command })
 
-// <results>: the doctors' ends, one a session ({ result, limited, limitWait }, or a function of the world); <stopAt>:
+// <results>: the doctors' ends, one a session ({ result, limited, login, limitWait }, or a function of the world); <stopAt>:
 // Stop at that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer
 // file; <tests>: false: the tests job is gone; <asleep>: the seconds the Mac's clocks slept since it started;
 // <claude>: the newest Claude transcript write, seconds (null: not read); <dark>: the Mac is in dark wake; <macs>: the
@@ -44,7 +44,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
       w.prompts.push(task)
       const next = w.results.shift() ?? { result: '' }
       const end = typeof next === 'function' ? next(w) : next
-      return { result: end.result ?? '', answer: '/a', limited: end.limited ?? false, offline: false,
+      return { result: end.result ?? '', answer: '/a', limited: end.limited ?? false, offline: false, login: end.login ?? false,
         limitWait: end.limitWait ?? NO_RESET }
     },
     table: () => w.procs,

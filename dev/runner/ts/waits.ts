@@ -1,9 +1,11 @@
 // The waits before a Claude session starts, and between two looks (they were runner/common.sh's ready and nap): not
 // while the maintainer paused the runners (state/PAUSED, the dev board's Pause), not while Stop now ends everything
 // (state/STOPPED, stop.ts; a step that holds a lock goes on: it finishes first), not while the health check is
-// red (run-queue.sh health-check; tmux pr-watch-health), not while a ticket session waits for the Mac (macwait.ts). Pure: the
-// runner's world comes in as a WaitsWorld, the real one in waitsworld.mjs.
+// red (run-queue.sh health-check; tmux pr-watch-health), not while a login failure waits for its probe (state/login-failed,
+// login.ts), not while a ticket session waits for the Mac (macwait.ts). Pure: the runner's world comes in as a
+// WaitsWorld, the real one in waitsworld.mjs.
 
+import { loginWhy, type LoginWorld } from './login.ts'
 import { holds, POLL, type Hold, type MacWait } from './macwait.ts'
 
 export const LOOK = 30                              // seconds between two looks while a session may not start
@@ -21,6 +23,7 @@ export type WaitsWorld = {
   paused(): boolean                                 // state/PAUSED
   came(file: string): boolean                       // that file is there ('': never)
   red(): string | null                              // the health check: null when green, else its "red: <why>"
+  login?: LoginWorld                                // state/login-failed and its probe (a made-up world may have none)
   macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
   say(line: string): void                           // a queue.log line
   sleep(seconds: number): void
@@ -37,7 +40,7 @@ export function whyNot(w: WaitsWorld, held: string) {
   if (w.paused()) return 'paused by you: no Claude session starts until Resume'
   const red = w.red()
   if (red !== null) return `paused: ${red.replace(/^red: /, '')}; goes on by itself when green`
-  return ''
+  return w.login ? loginWhy(w.login) : ''
 }
 
 // Returns once a Claude session may start: true; false when <file> came first (a loop's STOP). Each new reason to wait

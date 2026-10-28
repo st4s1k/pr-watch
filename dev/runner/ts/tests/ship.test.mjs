@@ -194,6 +194,15 @@ test('a fix ending on the API credit: no Opus retry, no park; the check goes on 
   assert.deepEqual(w.opts, [{ retry: false }, { retry: false }])
 })
 
+test('a fix ending on the login: no Opus retry, no park; the check goes on at once (the login wait holds its start)', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'x = 1\n' })
+  w.sessions = [{ login: true, model: 'sonnet' }, { result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual(w.opts, [{ retry: false }, { retry: false }])
+  assert.ok(w.said.includes('  the fix session was cut off (the login): the check again once it works'))
+  assert.deepEqual(w.slept, [])
+})
+
 test('a ticket session waits for the Mac: no check starts until it ends, a fix\'s re-check too', async () => {
   const w = world()
   w.macs = [[WAITS], [WAITS], []]

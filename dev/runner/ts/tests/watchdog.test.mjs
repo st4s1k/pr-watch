@@ -220,6 +220,30 @@ test('the usage limit stopping the doctor is no try: the same stop again once th
   assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)
 })
 
+test('the login failing stops the doctor: no try, no \'left for the maintainer\', the same stop again', async () => {
+  const w = watchWorld({ results: [{ login: true }, { result: 'FAILED doctor · cannot' }], stopAt: 4 })
+  await watching(w, () => {
+    w.logLines = [ago(1, 'stopping: x')]
+  })
+  assert.deepEqual(w.tasks, ['doctor', 'doctor'])
+  assert.deepEqual(w.said.filter((s) => !s.includes('is on it')), ['watchdog: the runner stopped (stopping: x): the login failed ' +
+    'in the doctor: again once it works',
+    'watchdog: the runner stopped (stopping: x): left for the maintainer (FAILED doctor · cannot)'])
+  assert.equal(w.read('.watchdog-tries'), `${NOW}\n`)                // the first try was given back
+})
+
+test('a lane that stopped while the login fails gets no doctor: it starts again and waits for the login', async () => {
+  const w = watchWorld({ files: { 'login-failed': '17:32\n1000\n' }, stopAt: 3 })
+  await watching(w, () => {
+    w.logLines = [ago(1, 'stopping: the build session did not finish')]
+  })
+  assert.deepEqual(w.tasks, [])
+  assert.deepEqual(w.started, [`pr-watch-queue FIRST= ${NICE} /t/run-queue.sh loop`])
+  assert.deepEqual(w.said, ['watchdog: the runner stopped (stopping: the build session did not finish): the login fails, no ' +
+    'doctor; started again, it waits for the login'])
+  assert.equal(w.read('.watchdog-tries'), '')
+})
+
 test('a limit that resets more than 30 min away: the doctor again in 30 min, the watchdog looking meanwhile', async () => {
   const far = { limited: true, limitWait: { seconds: 3 * 3600, again: 'again at 23:51 (the limit resets 23:50)' } }
   const w = watchWorld({ results: [far, { result: 'FAILED doctor · cannot' }], stopAt: 4 })

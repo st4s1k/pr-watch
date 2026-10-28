@@ -30,6 +30,7 @@ const ALWAYS = [TESTS]                              // loops that start again wh
 const CLAUDE_QUIET = '.watchdog-claude-quiet'        // the stuck one it said "Claude is not answering" for: "<lane> <stage> <id>"
 const NOT_STUCK = 'not stuck'                       // what a doctor says of a build that runs fine
 const CUT_TRIED = '.watchdog-cut'                  // when it last started a cut: not again within the hour
+const LOGIN_FAILED = 'login-failed'                 // state/login-failed: a session ended on the login (login.ts)
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
@@ -113,12 +114,18 @@ function cutLeft(w: WatchWorld) {
   w.say('watchdog: unreleased commits on main: release cut')
 }
 
-// A runner that stopped with a word of its own: one doctor, then it starts again; one gone with no word starts again
+// A runner that stopped with a word of its own: one doctor, then it starts again (not while the login fails: no doctor,
+// it starts again and waits for the login, login.ts); one gone with no word starts again
 async function down(w: WatchWorld, l: Lane, k: Look, wasUp: boolean): Promise<boolean> {
   const stop = l.runner ? stopIn(k.lines, seen(w, l, k.lines)) : null
   if (stop) {
     mark(w, l, k.lines, stop.n + 1)
     const what = `stopped (${said(stop.line).trim()})`
+    if (w.read(LOGIN_FAILED)) {                     // a session ended on the login: nothing a doctor can fix
+      startLane(w, l)
+      w.say(`watchdog: ${l.name} ${what}: the login fails, no doctor; started again, it waits for the login`)
+      return true
+    }
     const cure = await doctor(w, l, what, `${l.name} stopped; its last word: "${said(stop.line).trim()}"`)
     if (cure.how === 'again') mark(w, l, k.lines, stop.n)
     if (cure.how !== 'done') return true

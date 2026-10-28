@@ -12,6 +12,7 @@
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
+import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
 import { SCREEN_RULE } from './screen.ts'
 import { ready, type WaitsWorld } from './waits.ts'
@@ -43,11 +44,11 @@ export type SessionWorld = WaitsWorld & {
   usage(sids: string[]): string                     // what they cost, these sessions alone: run-queue.sh usage --session
 }
 
-// How a session ended: its result line ('' when none), its answer file, whether the account's usage limit or the
-// network stopped it, and how long to wait for that limit (limitwait.ts)
+// How a session ended: its result line ('' when none), its answer file, whether the account's usage limit, the
+// network or its login stopped it, and how long to wait for that limit (limitwait.ts)
 // and the model it ran on (the lane's; for "default" the one Claude Code said it started on, tools/live.mjs's
 // <answer>.model, '' when none: the one more session is not asked when that was Opus already)
-export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; credit: boolean; limitWait: LimitWait
+export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; login: boolean; credit: boolean; limitWait: LimitWait
   model: string; stopped: boolean }   // stopped: its STOP came while it waited to start again
 
 // What a caller says of the session it starts: the item's size (S, M, L, XL; the settings' "by size"), a retry (Opus,
@@ -84,11 +85,15 @@ export const BACKGROUND_PROMPT = 'Your session ended while something you started
   'with its one last line.'
 
 const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
-// No network, VPN off, an outage; "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too")
-// "Failed to authenticate": claude -p's words for a login that expired (2026-10-15 02:35: the build lane stopped and a
-// tools build parked on it, though the login came back at 02:47)
-// Access taken away partway (2026-10-22 17:32: "disabled Claude subscription access"), "Please run /login", "Invalid API key"
-const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in|failed to authenticate|disabled claude subscription access|please run \/login|invalid api key/i
+// No network, VPN off, an outage
+const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network/i
+
+// The login is gone: "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too"), "Failed to
+// authenticate" for one that expired (2026-10-15 02:35: the build lane stopped and a tools build parked on it, though
+// the login came back at 02:47), access taken away partway (2026-10-22 17:32: "disabled Claude subscription access"),
+// "Please run /login", "Invalid API key", "OAuth token". The runners wait for the login (login.ts), the maintainer,
+// 2026-10-22: "yes". The API credit gone has its own flag (CREDIT, below): that wait needs no probe.
+const LOGIN = /not logged in|failed to authenticate|disabled claude subscription access|please run \/login|invalid api key|oauth token/i
 
 // The API credit is gone (HTTP 400 invalid_request_error, "Your credit balance is too low ..."; claude -p ends with
 // "Credit balance is too low", its message error billing_error: the maintainer, 2026-10-22: "yes, queue the fallback")
@@ -107,8 +112,11 @@ export function limitLine(answer: string, err: string) {
   return said.find((l) => /\bresets?\b|\|\d{10}\b/i.test(l)) ?? said[0] ?? ''
 }
 
-// The session died on the network, the API or its login: the last 3 lines of its answer and of its stderr
+// The session died on the network or the API: the last 3 lines of its answer and of its stderr
 export const offline = (answer: string, err: string) => anyLine([answer, err], 3, OFFLINE)
+
+// The session died on its login: the last 3 lines of its answer and of its stderr
+export const loginEnd = (answer: string, err: string) => anyLine([answer, err], 3, LOGIN)
 
 // The session ended on the API credit being gone: the last 5 lines of its answer and of its stderr
 export const creditGone = (answer: string, err: string) => anyLine([answer, err], 5, CREDIT)
@@ -121,7 +129,7 @@ export const backgroundStopped = (err: string) => anyLine([err], 3, /^Background
 // before it goes on
 const GOES_ON = {
   paused: { said: 'cut off (paused by you)', prompt: cutOffPrompt(true), wait: 0 },
-  offline: { said: 'cut off (the network, the API or the login)', prompt: cutOffPrompt(false), wait: AFTER_DROP },
+  offline: { said: 'cut off (the network or the API)', prompt: cutOffPrompt(false), wait: AFTER_DROP },
   background: { said: 'ended while its background task ran (claude -p stopped it)', prompt: BACKGROUND_PROMPT,
     wait: 0 },
 }
@@ -185,9 +193,10 @@ export function settingsOf(said: string): Settings {
 }
 
 // The session's end in the part's end file (node cli.mjs session): its answer file, its result line, then the words
-// limited, offline and credit when they hold
+// limited, offline, login and credit when they hold
 export const endLines = (end: SessionEnd) => [end.answer, end.result,
-  [end.limited ? 'limited' : '', end.offline ? 'offline' : '', end.credit ? 'credit' : ''].filter(Boolean).join(' ')].join('\n') + '\n'
+  [end.limited ? 'limited' : '', end.offline ? 'offline' : '', end.login ? 'login' : '', end.credit ? 'credit' : '']
+    .filter(Boolean).join(' ')].join('\n') + '\n'
 
 // One session of <task> named <label> (plan, build, fix, rebase, doctor, triage, groom), until it answers or stops for
 // good
@@ -209,7 +218,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   for (let cuts = 0; ; cuts++) {
     if (!ready(w, opts.ends ?? '', w.held, true)) {  // a STOP while paused: what the item left stays
       w.say(`  ${label} session: not started again, the runner's STOP came while it waited`)
-      return { result: '', answer, limited: false, offline: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
+      return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
     answer = w.answerFile(label)
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
@@ -232,6 +241,10 @@ export async function session(w: SessionWorld, task: string, label: string, opts
       cuts--
       continue
     }
+    if (loginEnd(w.read(answer), w.read(answer + '.err'))) {   // the login is gone: the lanes wait for it, nothing is resumed
+      if (w.login) loginFailed(w.login)
+      break
+    }
     const on = goesOn(w, answer)
     if (!on || cuts >= MOST_CUTS || !sidText) break
     sid = own
@@ -241,7 +254,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   }
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(sids)} · ${stage === label ? ran : how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
-  return { result, answer, limited: limited(text, err), offline: offline(text, err),
+  return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),
     credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),
     stopped: false }
 }

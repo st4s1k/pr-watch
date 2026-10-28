@@ -161,12 +161,13 @@ export async function buildItem(w: ToolsWorld, item: string, text = '', name = '
     w.dropTree(branch)
     w.flight(['clear'])
     return 'again'
-  } else if (end.limited || end.offline || end.credit) {          // nothing kept: built afresh
+  } else if (end.limited || end.offline || end.login || end.credit) {   // nothing kept: built afresh
     w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
-      : '  the network, the API or the login is down: the same item again in 30 min')
+      : end.login ? '  the login failed: the same item again once it works'   // no nap: the login wait holds the start
+      : '  the network or the API is down: the same item again in 30 min')
     w.dropTree(branch)
     w.flight(['clear'])
-    nap(w, end.limited ? end.limitWait.seconds : AGAIN_WAIT, w.stop)
+    nap(w, end.limited ? end.limitWait.seconds : end.login ? 0 : AGAIN_WAIT, w.stop)
     return 'again'
   } else parkItem(w, item, branch, 'the build session did not finish (no result line)')
   return 'built'

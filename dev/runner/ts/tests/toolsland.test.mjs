@@ -181,6 +181,16 @@ test('a fix session that did not finish parks; one cut off: the check again in 3
   assert.ok(landed(limited))
 })
 
+test('a fix session ending on the login: no Opus retry, no park; the check again once it works', async () => {
+  const w = toolsKit()
+  w.checks = [false, false]
+  w.sessions = [{ login: true }, { result: 'READY abc fix' }]
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.said.includes('  the fix session was cut off (the login): the check again once it works'))
+  assert.equal(w.slept, 0)   // no wait
+  assert.ok(landed(w))
+})
+
 test('a fix session ending on the API credit: no Opus retry, no park; the check again in 30 min', async () => {
   const w = toolsKit()
   w.checks = [false, false]

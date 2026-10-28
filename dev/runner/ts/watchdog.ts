@@ -192,6 +192,8 @@ async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise
 
 // The Mac's sleep, noted now (state/.mac-sleep, read by the board too), its dark wake counted as sleep
 // (state/.mac-dark): its notes, the newest now; the notes as they were when the reading failed
+const HELD_FILE = '.watchdog-held'                // in state/: seconds since 1970 of the last look that saw the sessions held
+
 function noteSleep(w: WatchWorld) {
   const old = notes(w.read(SLEEP_FILE))
   const slept = w.asleep()
@@ -211,7 +213,11 @@ function seeNow(w: WatchWorld) {
   const pid = w.read('.ship.lock/pid').trim()
   const holder = table.find((p) => p.pid === pid)?.command.split('\n')[0]!.slice(0, 160) ?? 'a process that is gone'
   const note = w.read('.ship.lock/for').trim()       // who and what for (hold.ts): "the bug runner: release v1.154.3"
-  return { log, own: laneLines(log), table, held: w.held(), now: new Date(w.seconds() * 1000), pid,
+  const now = new Date(w.seconds() * 1000)
+  const held = w.held()
+  if (held) w.write(HELD_FILE, `${w.seconds()}\n`)    // the last look that saw a hold: when it ends, the sessions' quiet time starts
+  const heldAt = Number(w.read(HELD_FILE).trim()) || 0
+  return { log, own: laneLines(log), table, held, now, pid, heldAt: heldAt ? new Date(heldAt * 1000) : null,
     lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w),
     yields: (w.macWaits() ?? []).length > 0 }   // a hold is no hang (macwait.ts)
 }

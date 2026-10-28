@@ -235,7 +235,8 @@ Layout:
   Notifications card until dismissed (a long one is cut with … to one row, and wraps whole under its text, the × on its first line, while the pointer is on it).
   Every cut line of the board does so on hover: In flight's title, Released's, Errors' and their → lines, the Queue's building row, Done's and Parked's rows (`hooks/components/rowhover.tsx`, its hit layer `hooks/rowhit.tsx`). Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; run-queue.sh
-  usage at most once a minute). The status line shows only while the board is open, or in a session named pr-watch-dev
+  usage at most once a minute). A read that finds nothing new draws nothing; git answers are kept until the repo's HEAD
+  or refs change (`hooks/reader/gitkept.ts`). The status line shows only while the board is open, or in a session named pr-watch-dev
   (`hooks/sessionname.ts`). `/progress` says the same read in named sections, one line per thing, with no Claude turn
   (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each
   for Build, Tests, Tools and Bugs, and Errors when an error came back after its fix shipped this week; Needs your answer, the groom's asks and every parked item, each its question; Usage

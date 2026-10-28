@@ -4239,6 +4239,28 @@ shipped is in `CHANGELOG.md`.
   separate door, not tied to these steps. The maintainer: "step 3 = the table decides the clicks", "the subtask's own
   key", "Build it moves the state; the answer doesn't", "step 5, as the spec says".
 
+- **A PR's state is kept and owned; facts are events; every move with no row is refused (2026-10-28).** Like
+  ownership in Rust: a PR is in one state at a time, and that state owns it. Only the owner moves it, to one of the
+  few next states its table lists; when the owner's session ends, it reports done with its outcome, and the table
+  picks the next state, whose owner the app starts, until an end state (Merged, Closed). The state is kept, not worked
+  out again at each check: what the check reads on GitHub and Jira (merged, closed, a new comment, behind main, a red
+  check, a Jira status) is an event sent to the state that owns the PR, which takes it or keeps it for after its own
+  job. A rebase or a push is a job the owner asks for, never a takeover by another part. This replaces the spec's "the
+  PR itself ... worked out at each check, never kept" (dev/specs/state-machine.md, The parts, 1) and turns its step 4
+  (the check's repair) into "the check sends facts as events". The door refuses every move with no row, not only your
+  clicks, once the flow watch has gone 3 days with no "would refuse" line; a refused move parks the key with one line
+  and never skips ahead.
+
+  Why: the maintainer, 2026-10-28: "a PR can have only one state at a time, and that state/session holds the ownership
+  of the PR, after it finishes, it knows who to pass the ownership onto, next state that will start the next session,
+  it is a flow, not a random set of states ... the state machine should drive the process, it should be in code, it
+  spawns sessions, and when a session is finished, it should call a (something) part of code that will start the next
+  state, until we reach one of the final states"; then "A and A" to "the PR's state kept and owned, facts as events"
+  and "refused for every move once 3 days pass with no would-refuse". The same evening showed the cost of the old way:
+  orders#167's agreed fixes went Pushing → Behind main → Fixing as each check worked the state out again, and the
+  push was lost when PR Watch's own rebase carried the review over without its staged part; API-4664's "done" from PR
+  open was refused and dropped, and the ticket stayed in PR open for a week while Jira said Closed.
+
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
   would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a

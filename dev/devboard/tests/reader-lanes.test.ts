@@ -81,6 +81,14 @@ test("the usage gate's note, which has no stamp, goes with the pause line after 
   expect(tagged(log, TOOLS)).toEqual([note('06:59'), '2026-10-20 03:25 paused by the usage gate; looking again in 30 min'])
 })
 
+test('the feature runner shows a gate wait only when the gate is not "the whole week"', async () => {
+  const wait = '2026-10-06 01:50 paused by the usage gate; looking again in 30 min'
+  const log = { '/check/queue.log': [...LOG, wait].join('\n') + '\n' }
+  const budget = await wholeRead({ ...log, [STATE + '/gate.json']: '{"mode": "budget"}' })
+  const whole = await wholeRead({ ...log, [STATE + '/gate.json']: '{"mode": "whole"}' })
+  expect([!!budget.runner.paused, whole.runner.paused]).toEqual([true, null])
+})
+
 test("a planned restart is each runner's own mark", async () => {
   expect(await planned(fakeIo(), 'pr-watch-bugs')).toBe(false)
   const io = fakeIo({ files: { [STATE + '/.restart-pr-watch-bugs']: '' } })

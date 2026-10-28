@@ -137,6 +137,7 @@ export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 export PR_WATCH_BY=${PR_WATCH_BY:-pr-watch-ctl}           # settings.log says who changed a setting
 [ "${1:-}" != paths ] || exec "$PY" "$HERE/prwatch.py" paths     # before the config is read: it is asked also without one
+[ "${1:-}" != now ] || { shift; exec "$PY" -B "$HERE/devsession/sessionnow.py" "$@"; }   # before the config calls: a line answers at once
 cfg() { "$PY" "$HERE/prwatch.py" get "$1"; }
 LABEL=$(cfg label) || exit 1
 STATE=$(cfg state_dir)
@@ -315,7 +316,6 @@ case "$1" in
   net-failed)  shift; "$PY" -B "$HERE/fixpush/netfail.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
-  now)         shift; "$PY" -B "$HERE/devsession/sessionnow.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   open)        "$PY" -B "$HERE/openlist.py" "$@" ;;
   step|ask|unask|repo|question|decided) "$PY" -B "$HERE/ticketctl.py" "$@" ;;

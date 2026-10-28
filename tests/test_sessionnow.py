@@ -1,12 +1,15 @@
 """A PR Watch session says what it does and what it waits for (bin/devsession/sessionnow.py, `pr-watch-ctl.sh now`): the command
 keeps and clears its one line, and the Stop hook of its launch settings (bin/devsession/nowhook.py) sends a turn that ends with
 background runs going and no line set this turn back once. Temporary folders; milliseconds."""
+import contextlib
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
@@ -53,6 +56,16 @@ class Line(unittest.TestCase):
         self.run_now("API-12", "second", at=T1)
         self.assertEqual(nowlines.read(self.tmp)["API-12"], {"doing": "second", "waits": "", "on": "", "at": T1,
                                                               "session": "s1"})
+
+    def test_clear_does_not_look_up_the_session(self):
+        self.run_now("API-12", "working")
+        looked = []
+        with mock.patch.object(sessionnow.home, "state_dir", return_value=self.tmp), \
+                mock.patch.object(sessionnow.caller, "session_id", side_effect=lambda *_: looked.append(1)), \
+                mock.patch.object(sys, "argv", ["now", "API-12", "--clear"]), \
+                self.assertRaises(SystemExit) as out, contextlib.redirect_stdout(io.StringIO()):
+            sessionnow.main()
+        self.assertEqual((out.exception.code, looked, nowlines.read(self.tmp)), (0, [], {}))
 
     def test_clear_drops_the_line_and_a_missing_one_is_no_fault(self):
         self.run_now("API-12", "working")

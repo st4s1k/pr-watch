@@ -41,7 +41,7 @@
 # job on the release tag or something, and you can add bugfixes to the queue later"): the full suite on each new
 # release tag in ../pr-watch-work/test (one at a time: a newer tag waits, tags in between are covered by it); failed tests
 # are rerun alone; a flake goes to flaky.log, a real failure becomes an S · bug queue item ("<test> fails on vX.Y.Z").
-# Its state is in tests-job.json for the devboard. Builders write tests and run none while .test-later exists.
+# Its state is in tests-job.json for the devboard.
 # The bug runner (tmux pr-watch-bugs, LANE=bugs; the maintainer, 2026-10-06: "I want a separate queue for the bugs,
 # given that we have a separate runner for them"): the same loop on WORK.md's "## Bugs (in order)" list, beside the
 # feature runner, in its own folders (../pr-watch-work/bugs, ../pr-watch-work/bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);

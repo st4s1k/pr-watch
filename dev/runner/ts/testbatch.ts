@@ -17,7 +17,7 @@ export const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder i
   'CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to ' +
   'fix; dev/ is otherwise not.'
 
-// What the tests runner does instead of TEST_LATER: its item is one failing test (or one test file), so it runs that file
+// What the tests runner does instead of WORK.md's Tests section: its item is one failing test (or one test file), so it runs that file
 // and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a fix, never the full
 // suite"; the full suite is the tests job's)
 export const TESTS_NOTE = '\n\nRUN ONE FILE, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-21, on the tests ' +

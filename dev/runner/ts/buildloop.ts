@@ -18,13 +18,13 @@ import { appCloud } from './appcloud.ts'
 import { bugsLook, type BugsWorld } from './bugswait.ts'
 import type { CloudWorld } from './cloud.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
-import { FEATURE_TESTS } from './featuretests.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { batchNote, pickBatch, planBatchNote, recheck, retried, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
   type BatchItem, type RecheckWorld } from './testbatch.ts'
+import { TESTS_HEAD } from './testrules.ts'
 import type { VipMark } from './vip.ts'
 import { nap, ready } from './waits.ts'
 
@@ -50,7 +50,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
   planPrompt(): string                              // runner/prompt-plan.md
-  testLater(): boolean                              // state/.test-later: builders write tests and run none
+  testRules(base: string): string                   // WORK.md's Tests section at <base> (testrules.ts)
   ship(sha: string, title: string, past?: boolean): Promise<string>   // shipped beside the next build: shipped, parked,
                                                     // unpushed or else; <title>: its item's as the build started ('': by
                                                     // its subject); <past>: a VIP item, not held for Bugs
@@ -75,23 +75,10 @@ const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work
 // The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
 const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
 
-const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-13: "should we ' +
-  'use TDD", then "yes, queue both", after the bug list filled with tests written but never run): write each new or ' +
-  'changed test first, run only it (`TEST_JOBS=4 tests/run.sh <module>.<Class>.<test>`), see it fail for the item\'s ' +
-  'reason, make the change, run it again and see it pass; a test that cannot fail first says why in the commit. No ' +
-  'full suite, no whole module, not the tour\'s page test: the runner checks that your scripts parse, then releases; ' +
-  'the tests job tests each release beside the builds (its changed files\' tests, the full suite once a night) and ' +
-  'queues what fails as bug items. Two exceptions: a move-out (its title starts "Move-out:") runs every test module ' +
-  'that covers the code it moves, after the move, big ones too, and each one that fails runs again alone on your ' +
-  'base commit: one that fails there the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15); ' +
-  'the item "The full suite runs in under 15 min" runs tests, as its spec says.'
-
-// The lane's words on tests: the tests runner's, the feature runner's (always: a feature ships fully covered), else
-// TEST_LATER when the setting holds
-const testNote = (lane: string, testLater: boolean) => {
+// The lane's words on tests: the tests runner's own, else WORK.md's Tests section, pasted word for word
+const testNote = (lane: string, tests: string) => {
   if (lane === 'testfix') return TESTS_NOTE
-  if (lane === '') return FEATURE_TESTS
-  return testLater ? TEST_LATER : ''
+  return tests ? TESTS_HEAD + tests : ''
 }
 
 // Where a build writes its item's new text: its file in the lane's queue folder is read only (a part built)
@@ -101,12 +88,12 @@ const PART_NOTE = (part: string) => ' Its file in dev/queue/<lane>/ is read only
   'stays queued. The last part writes no file: the item goes to dev/queue/done/ when it ships.'
 
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
-export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, testLater: boolean,
+export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, tests: string,
   item: string, part = '') => `${prompt.trimEnd()}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
   `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${LANE_NOTE[lane] ?? ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
-  `${testNote(lane, testLater)}\n\nYour item: ${item}${part ? PART_NOTE(part) : ''}`
+  `${testNote(lane, tests)}\n\nYour item: ${item}${part ? PART_NOTE(part) : ''}`
 
 const PLAN_NOTE: Record<string, string> = {
   bugs: 'You are the BUG runner: your folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev, ' +
@@ -287,7 +274,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
         slug: slugOf(item), size: batch.length > 1 ? 'M' : tagOf(work, item)?.size ?? '',
         planTask: (file, wrong) => planPrompt(w.planPrompt(), from, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
-        buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testLater(), spec,
+        buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testRules(from), spec,
           w.lane === 'testfix' ? '' : w.partPath(item)) +
           batchNote(batch, w.mainHead()) +
           (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),

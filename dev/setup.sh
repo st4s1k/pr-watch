@@ -9,7 +9,7 @@
 #         worktree of this clone at origin/main: dev, bugs, testfix, fix, bugfix, testfix-fix, park, park-bugs,
 #         park-testfix, queue, queue-bugs, queue-testfix, release, ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
 #         And dev/queue, the queue's item files: the worktree of the branch `queue` (run-queue.sh queuedir ensure).
-# state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json, .test-later) where it has none. A
+# state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none. A
 #         Mac whose runner never ran also gets STOPPED: its runner waits for Start on the dev board, since another Mac
 #         may run the queue now and the two take no turns yet.
 # agent   the LaunchAgent local.pr-watch-runner: at login `run-queue.sh boot`, which starts the runners unless you
@@ -90,7 +90,7 @@ state() {
   mkdir -p "$T/state"
   local fresh="" name
   [ -n "$ran_before" ] || fresh=1                 # this Mac's runner never ran
-  for name in gate.json sessions.json .test-later; do
+  for name in gate.json sessions.json; do
     if [ -e "$T/state/$name" ]; then say "$name: there"; else cp "$T/defaults/$name" "$T/state/$name"; say "$name: the default"; fi
   done
   if [ -n "$fresh" ] && [ ! -e "$T/state/STOPPED" ]; then

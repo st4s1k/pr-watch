@@ -16,6 +16,7 @@ import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { planNote } from '../plan.ts'
 import { POLL } from '../macwait.ts'
 import { TESTS_NOTE } from '../testbatch.ts'
+import { TESTS_HEAD, testsSection } from '../testrules.ts'
 import { LOOK } from '../waits.ts'
 import { asked, WAITS } from './mackit.mjs'
 
@@ -101,7 +102,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     pauseHere: (item) => (w.pauseHereAt ? item === w.pauseHereAt : false),
     pull: () => {},
     prompt: () => 'PROMPT\n',
-    testLater: () => false,
+    testRules: (base) => `RULES@${base}`,
     planFile: (slug) => `/t/state/plans/${lane || 'runner'}-${slug}.md`,
     planPrompt: () => 'PLANPROMPT\n',
     read: () => w.plan,
@@ -161,7 +162,7 @@ test('an item built on main and shipped beside the next pass; the queue empty: d
   assert.deepEqual(w.steps, ['dev tree', 'docs', 'groom Queue', 'base main0', 'session build', 'ship sha1', 'docs',
     'groom Queue', 'base sha1'])
   assert.deepEqual(w.said, ['start: First.', 'the queue is empty: done'])
-  assert.equal(w.tasks[0], buildPrompt('PROMPT\n', 'main0', DEV, '', false, 'First.'))
+  assert.equal(w.tasks[0], buildPrompt('PROMPT\n', 'main0', DEV, '', 'RULES@main0', 'First.'))
 })
 
 test('the next item builds on the one being shipped, said so', async () => {
@@ -394,32 +395,33 @@ test('a commit to ship first: said, and the first item builds on it', async () =
   assert.equal(w.said[1], 'start: A. (while the item before is tested)')
 })
 
-test('the build prompt: runner/prompt.md, then the runner note; the bug note and TEST FIRST when they hold', () => {
-  const plain = buildPrompt('PROMPT\n\n', 'base1', DEV, 'tools', false, 'An item.')
+test('the build prompt: runner/prompt.md, then the runner note; the bug note when it holds', () => {
+  const plain = buildPrompt('PROMPT\n\n', 'base1', DEV, 'tools', '', 'An item.')
   assert.equal(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C " +
     '../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and ' +
     'pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the ' +
     "checkout (this folder's may be one item behind).\n\nYour item: An item.")
-  const both = buildPrompt('P', 'b', '/w/pr-watch-work/bugs', 'bugs', true, 'X.')
+  const both = buildPrompt('P', 'b', '/w/pr-watch-work/bugs', 'bugs', 'RULES', 'X.')
   assert.match(both, /`git -C \.\.\/pr-watch-work\/bugs checkout -B <branch> b`\. You are the BUG runner: /)
-  assert.match(both, /one item behind\)\.\n\nTEST FIRST, overrides steps 3 and 5 on running tests /)
-  assert.match(both, /write each new or changed test first, run only it \(`TEST_JOBS=4 tests\/run\.sh <module>\.<Class>\.<test>`\), see it fail/)
-  assert.match(both, /No full suite, no whole module, not the tour's page test/)
-  assert.match(both, /a move-out \(its title starts "Move-out:"\) runs every test module that covers the code it moves, after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there the same way was broken before \(the maintainer, 2026-10-13 and 2026-10-15\)/)
-  assert.doesNotMatch(both, /before and after/)
-  assert.match(both, /runs in under 15 min" runs tests, as its spec says\.\n\nYour item: X\.$/)
+  assert.match(both, /one item behind\)\.\n\nTESTS, WORK\.md's Rules for building, word for word:\nRULES\n\nYour item: X\.$/)
 })
 
-test("the feature runner's prompt asks for one test per What you'll see / Expected line, whatever the setting", () => {
-  for (const later of [false, true]) {
-    const p = buildPrompt('PROMPT\n', 'base1', DEV, '', later, 'An item.')
-    assert.match(p, /\n\nTESTS FOR A FEATURE, overrides steps 3 and 5 on tests, and the "tests may wait" and "write no page test" words /)
-    assert.match(p, /"What you'll see" and "Expected" lines each get a test that fails without your change, written first/)
-    assert.match(p, /refuses the commit \(a fix session follows\) when it changes no test file/)
-    assert.doesNotMatch(p, /TEST FIRST/)
+test("the build prompt holds WORK.md's tests section verbatim, for the feature and the bug runner", () => {
+  for (const lane of ['', 'bugs']) {
+    const p = buildPrompt('P', 'b', DEV, lane, 'SECTION X', 'X.')
+    assert.ok(p.includes(`${TESTS_HEAD}SECTION X\n\nYour item: X.`), lane)
+    assert.doesNotMatch(p, /TEST FIRST|TESTS FOR A FEATURE/, lane)
   }
-  for (const lane of ['bugs', 'tools']) assert.doesNotMatch(buildPrompt('P', 'b', DEV, lane, true, 'X.'), /TESTS FOR A FEATURE/)
-  assert.doesNotMatch(buildPrompt('P', 'b', DEV, 'testfix', true, 'X.'), /TESTS FOR A FEATURE/)
+  const fix = buildPrompt('P', 'b', DEV, 'testfix', 'SECTION X', 'X.')
+  assert.ok(fix.includes(TESTS_NOTE))
+  assert.doesNotMatch(fix, /SECTION X/)
+  assert.doesNotMatch(buildPrompt('P', 'b', DEV, '', '', 'X.'), /word for word/)   // no section: no TESTS part
+})
+
+test('a loop run pastes the section of the base commit into the build task', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(w.tasks[0].includes(`${TESTS_HEAD}RULES@main0`))
 })
 
 test('cut off by the usage limit: the next try builds on the same base', async () => {
@@ -487,7 +489,7 @@ test('an M item: a plan session first (the base to read at, the plan file), then
   assert.deepEqual(w.steps.slice(4, 7), ['session plan', 'session build', 'ship sha1'])
   assert.equal(w.tasks[0], planPrompt('PLANPROMPT\n', 'main0', DEV, '', file, '', 'First.'))
   assert.match(w.tasks[0], /git -C \.\.\/pr-watch-work\/dev checkout --detach main0.* Write the plan to \/t\/state\/plans\/runner-first\.md\./)
-  assert.equal(w.tasks[1], buildPrompt('PROMPT\n', 'main0', DEV, '', false, 'First.') +
+  assert.equal(w.tasks[1], buildPrompt('PROMPT\n', 'main0', DEV, '', 'RULES@main0', 'First.') +
     planNote('THE PLAN', 'FAILED <your item\'s title> · '))
   assert.deepEqual(w.opts.map((o) => o.size), ['M', 'M'])
   assert.deepEqual(w.opts[1].plans, ['a.txt'])                    // the plan's answer file, for the build's cost
@@ -634,14 +636,13 @@ test('a ticket session waits for the Mac: no item starts until it ends, said onc
 })
 
 test("the tests runner's prompt runs one file, never the suite", () => {
-  const p = buildPrompt('PROMPT\n', 'base1', '/w/pr-watch-work/testfix', 'testfix', true, 'x.a.A.test_b fails on v1.')
+  const p = buildPrompt('PROMPT\n', 'base1', '/w/pr-watch-work/testfix', 'testfix', 'RULES', 'x.a.A.test_b fails on v1.')
   assert.match(p, /`git -C \.\.\/pr-watch-work\/testfix checkout -B <branch> base1`\. You are the TESTS runner: /)
   assert.match(p, /first of the tests queue \(dev\/queue\/tests\/\)/)
   assert.match(p, /no `--changelog` in `run-queue\.sh ship-docs`/)
   assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone'))
   assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>`'))
   assert.match(p, /Never the whole suite and never a whole other module/)
-  assert.doesNotMatch(p, /TEST FIRST/)               // not the TEST_LATER text, whatever the setting
   assert.doesNotMatch(p, /full suite once a night/)
   assert.match(p, /\n\nYour item: x\.a\.A\.test_b fails on v1\.$/)
   assert.match(planPrompt('P', 'b', '/w/pr-watch-work/testfix', 'testfix', '/t/p.md', '', 'X.'),
@@ -667,9 +668,11 @@ test('the tests runner starts its item at once, whatever the load', async () => 
 
 test('the build prompts carry the no-page-test line', async () => {
   const { readFileSync } = await import('node:fs')
-  for (const f of ['prompt.md', 'prompt-cloud-app.md', 'prompt-plan.md'])
+  for (const f of ['prompt-cloud-app.md', 'prompt-plan.md'])
     assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /Write no page test/, f)
-  assert.match(buildPrompt('P', 'b', DEV, 'testfix', false, 'X.'), /Write no page test/)
+  const rules = testsSection(readFileSync(new URL('../../../../WORK.md', import.meta.url), 'utf8'))
+  assert.match(buildPrompt('P', 'b', DEV, '', rules, 'X.'), /Write no page test/)
+  assert.match(buildPrompt('P', 'b', DEV, 'testfix', '', 'X.'), /Write no page test/)
   assert.doesNotMatch(TESTS_NOTE, /do not fix one/)
 })
 

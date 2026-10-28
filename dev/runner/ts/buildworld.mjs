@@ -28,6 +28,7 @@ import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
+import { testsSection } from './testrules.ts'
 import { passWorld, vipWorld } from './waitsworld.mjs'
 import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readText, runTests, sayer, tool, toolLogged }
   from './world.mjs'
@@ -175,7 +176,7 @@ export function buildWorld(f, shipHow = undefined) {
     },
     // the build and its ship
     prompt: () => readText(runner('prompt.md')),
-    testLater: () => existsSync(join(f.s, '.test-later')),
+    testRules: (base) => testsSection(gitOut(f.repo, 'show', `${base}:WORK.md`)),
     session: sessionIn(f, f.repo, f.stop),
     ship: (sha, title, past = false) => {
       shipTitles.add(title)

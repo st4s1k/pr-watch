@@ -31,7 +31,7 @@ Layout:
 - `run-queue.sh` at the top: the one entry the hooks and skills call (the queue runner, below); `run-queue.sh boot`
   is what the LaunchAgent `local.pr-watch-runner` runs at login: `start`, unless you stopped the runners.
 - `setup.sh`: a Mac ready to develop from this clone (above, "Continue on another Mac"); `defaults/`: the runner's
-  state a new Mac starts from (`gate.json`, `sessions.json`, `.test-later`).
+  state a new Mac starts from (`gate.json`, `sessions.json`).
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
   rebase-resolve, changelog-merge and ratchet-merge, live, health-check, errorwatch with errorstore and cameback; `follow`, a runner
@@ -68,7 +68,7 @@ Layout:
   by its session id), the same as `run-queue.sh buildcost` and the dev board show; `usage --since` stays for all use.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
-  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
+  `gate-override`) and the marks and caches (`.shipped`, `.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
@@ -402,7 +402,7 @@ pictures in it: on a new release, or on the newest one when none came (`state/.n
 ("tests vX: no checkout, trying again: <what git said>"); an index.lock there that no git holds, older than 10 min, is
 removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
 `state/tests-job.json` (written by `runner/ts/testsjob.ts`, with each run's kind: changed or nightly); the last tag tested: `state/.tested-tag`; `stop-tests`
-ends it. While `state/.test-later` exists the build prompt says to write tests and run none; since 2026-10-26 a feature build (lane app) ships fully covered by its own tests: its prompt (`runner/ts/featuretests.ts`) asks for one test per "What you'll see" and "Expected" line, whatever `.test-later` says (DECISIONS "Shipping never waits for tests").
+ends it. The build prompt carries WORK.md's Tests section, pasted by code (`runner/ts/testrules.ts`); DECISIONS "Tests" has the table per lane.
 After each run, passed or failed, the tests job scans origin/main with SonarQube once (the maintainer, 2026-10-24: "run
 sonar before every release"; `runner/ts/sonar.ts`, `sonarworld.mjs`), after the release is counted, so a scan never holds a
 release; the same main is not scanned twice, and a ticket session that waits for the Mac skips it. Docker or the server

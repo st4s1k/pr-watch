@@ -9,6 +9,7 @@ import { WEEK_MS } from '../hooks/curve.ts'
 import type { ApiCredit, Usage, WeekSeries } from '../hooks/model.ts'
 import { RUNNING, SHIPPING } from './fixtures.ts'
 import { board, find, fits, must, said } from './kit.tsx'
+import type { Node } from '../hooks/layout.ts'
 
 const START = new Date(2026, 9, 19)                                   // Monday 00:00, this Mac's
 const at = (h: number, m = 0) => new Date(2026, 9, 19, h, m).getTime()
@@ -89,4 +90,10 @@ test("the card's Bar view and Day view say the words; the Bar view has the day b
   expect(said(must(bar, 'u-credit'))).toMatch(/^CREDIT +[▁▂▃▄▅▆▇█]{7} +API credit +\$1\.80 this week/)
   const day = board({ ...RUNNING, usage: USAGE, api_credit: true, credit: CREDIT }, 140, { pictures: true, chart: 'day' })
   expect(said(must(day, 'u-credit'))).toMatch(/^API credit +\$1\.80 this week/)
+})
+
+test('the week picture is in the flow of its box; only the hit layer is overlaid (no ghost pixels when the card moves)', () => {
+  const box = must(board({ ...RUNNING, usage: USAGE }, 100, { pictures: true }), 'week-pic')
+  const kids = box.children as Node[]
+  expect(kids.map((k) => [k.type, k.props?.position ?? null])).toEqual([['Image', null], ['Box', 'absolute']])
 })

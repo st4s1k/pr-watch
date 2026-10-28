@@ -126,18 +126,19 @@ function dayBox(u: Usage & { series: WeekSeries }, hover: number, room: Room | n
 }
 
 // The week's picture in a box of its own, a hit layer over it (dayhit.tsx) that tells the pointer's day: the columns of
-// each day offered, where its hours are, lit while the pointer is on it
+// each day offered, where its hours are, lit while the pointer is on it. The picture is in the flow and the layer is
+// the overlaid one: an overlaid picture left its pixels behind when the card moved (ghost chart lines)
 function weekPic(u: Usage & { series: WeekSeries }, width: number, days: ReturnType<typeof offered>, hover: number | null) {
   const { el, palette } = drawing()
   const lit = days.find((d) => d.start === hover)
   const hit: HitDay[] = days.map((d) => ({ left: Math.round((d.from / 100) * width), right: Math.round((Math.min(100, d.to) / 100) * width), start: d.start }))
   return (
     <el.Box key="week-pic" height={CHART_ROWS} width={width}>
-      <el.Box position="absolute">
-        <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS, pressing(), lit ? [lit.from, Math.min(100, lit.to)] : null)}
-          columns={width} rows={CHART_ROWS} alt={'The week: ' + u.week + ' % used'} />
+      <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS, pressing(), lit ? [lit.from, Math.min(100, lit.to)] : null)}
+        columns={width} rows={CHART_ROWS} alt={'The week: ' + u.week + ' % used'} />
+      <el.Box key="week-hit" position="absolute">
+        <el.Client key="hit-week" module="../dayhit.tsx" props={{ days: hit, ...(hover != null ? { hover } : {}) }} width={width} height={CHART_ROWS} />
       </el.Box>
-      <el.Client key="hit-week" module="../dayhit.tsx" props={{ days: hit, ...(hover != null ? { hover } : {}) }} width={width} height={CHART_ROWS} />
     </el.Box>
   )
 }

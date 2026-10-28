@@ -3368,7 +3368,7 @@ class Components(ReadOnly):
 
         panel = self.page("/panel", "!!state && document.body.classList.contains('panel')")
         self.move_the_mouse(panel)
-        last = "document.querySelector('#panelMineReviewSw .swhelp')"   # Auto-review my PRs: the last switch row
+        last = "document.querySelector('#panelMineReviewSw .swhelp')"   # Private review: the last switch row
         panel.js(over.format(last))
         self.assertEqual(panel.js(tip), [True, panel.js("switchHelp.text('mine_review')")])
         self.assertTrue(panel.js(inside), "the panel's last switch row: its words inside the panel")

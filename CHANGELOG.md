@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Each switch has one name and one help text
+
+- **Fixed** Each switch has one name everywhere, and its help says the same in the flow, Settings, the panel, the tour and the log.
+  Before, you turned on "Fix" or "Rebase when main moves", and the card and `settings.log` said "Auto-fix" and "Auto-rebase".
+- **Changed** Settings › Automation names the switches as the PR card does: Auto-fix, Auto-push, Auto-rebase and Auto-merge.
+  Two others are shorter now: Approve when clear and Suggest conflict fixes. The panel's rows are Auto-rebase and Private review.
+- **Changed** The flow keeps its short step names: Review, Fix, Push and Merge on My PRs, Plan and Build on My tickets.
+- **Changed** `pr-watch-ctl.sh switches --json` gives the step that holds a switch in `held_by`, for example `Push`, not `Enable Auto-push`.
+  The field stays. The command's lines and the `settings.log` lines use the new names, for example "Auto-fix on". Old log lines stay as written.
+
 ## v1.261.37 · 2026-10-28
 
 ### One door for a pause's go on, a nudge, a given-back ticket and your session's message to the review

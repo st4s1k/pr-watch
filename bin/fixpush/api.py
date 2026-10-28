@@ -1,7 +1,7 @@
 """The Auto-push feature: once every finding of your PR's private review is settled and your session said its fixes are
 staged, PR Watch pushes them, folded into the PR's one commit (README.md beside it: what it takes, what it gives, the
 file it owns). It hooks nothing: the push (bin/pushfixes.py, bin/apppush/), the push seen (bin/pushseen.py), the threads' turn
-(bin/threadcarry.py), the card and the title's Enable Auto-push (dashboard/mine.py) and its switch
+(bin/threadcarry.py), the card and the title's Auto-push (dashboard/mine.py) and its switch
 (dashboard/minethread.py) call these."""
 import sys
 

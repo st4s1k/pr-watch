@@ -32,7 +32,7 @@ criteria_gaps = criteria.gaps                          # {ac: verdict} of the cr
 TEXT_ONLY, TEXT_KIND, ONLY_TEXT = textpass.KEY, textpass.KIND, textpass.ONLY_TEXT
 text_refusal, text_instead, text_lines = textpass.refusal, textpass.instead, textpass.start_lines
 is_text, kept_code = textpass.is_text, textpass.kept
-# Auto-fix: Enable Auto-fix, and each PR's own switch (<state_dir>/autofix.json)
+# Auto-fix: Auto-fix, and each PR's own switch (<state_dir>/autofix.json)
 auto_fix_enabled, auto_fix_on, auto_fixes, auto_fix_switch = autofix.enabled, autofix.active, autofix.read, autofix.card
 put_auto_fix, drop_auto_fixes = autofix.put, autofix.drop
 FULLY_AUTOMATIC = autofix.NEW                          # who turns a PR's Auto-fix on for a Fully automatic ticket

@@ -8,7 +8,7 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
 - `criteria.py`: the ticket, criterion by criterion, in a private review: the prompt's parts, the record's table,
   each finding's severity.
 - `textpass.py`: the short pass on a PR's title and description alone, at the head reviewed.
-- `autofix.py`: Enable Auto-fix, and each PR's own Auto-fix switch.
+- `autofix.py`: Auto-fix, and each PR's own Auto-fix switch.
 - `findingids.py`: the ids of a private review's findings: a new one numbers on from the highest the record has,
   open or fixed.
 - `findingtitle.py`: a private review's finding's title, at most 8 words, the words its row on the card shows.
@@ -51,7 +51,7 @@ the api when their callers (the private review's record and passes) move in.
 | `criteria_lines`, `fetch_starts` | self-start's lines about the ticket, the fetch command's allowed starts | `bin/selfstart.py`, `bin/selfreview.py` |
 | `TEXT_ONLY`, `TEXT_KIND`, `ONLY_TEXT` | the text pass's key, its prompt's parts, self-end's refusal of a finding with a file | `bin/background.py`, `bin/selfreview.py`, … |
 | `text_refusal`, `text_instead(queue, …)`, `text_lines`, `is_text`, `kept_code` | why self-start refuses a text pass, the review put in line instead, its lines, the findings it keeps | `bin/selfstart.py`, `bin/selfreview.py` |
-| `auto_fix_enabled(config)` | Enable Auto-fix (`auto_fix.on`), on unless turned off | `bin/threadhint.py`, the My PRs cards |
+| `auto_fix_enabled(config)` | Auto-fix (`auto_fix.on`), on unless turned off | `bin/threadhint.py`, the My PRs cards |
 | `auto_fix_on`, `auto_fixes`, `auto_fix_switch` | a PR's Auto-fix on, the PRs whose Auto-fix is on, the card's switch | `bin/devtell.py`, `bin/threadcarry.py`, `dashboard/minethread.py`, … |
 | `put_auto_fix`, `drop_auto_fixes` | a PR's switch set (a `settings.log` line), the switches of PRs merged or closed gone | `dashboard/minethread.py`, `bin/threadcarry.py` |
 | `meet_auto_fixes(config, prs, full)`, `known_auto_fixes` | each open PR of yours not seen before kept, its Auto-fix on when its `<repo>#<PR>` is in `full` (its ticket is Fully automatic); every PR seen, on or off; `meet_auto_fixes` returns the keys of the new ones | `bin/threadcarry.py` |

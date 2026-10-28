@@ -10,14 +10,15 @@ import sys
 from typing import Any, Collection, Dict, List, Optional, Sequence, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from settings import switchhelp  # noqa: E402
 from settings.rules import (ASK, GLOBAL, LEVEL_NAMES, LEVELS, OWN, REVIEWED, RULE_KEYS, RULE_SWITCHES,  # noqa: E402
                             Config, Layer, global_values, groups_of, matching, repo_values, rule_rank, rule_repo,
                             valid)
 
 Grid = Dict[Tuple[str, str], List[Layer]]            # table()'s: (repo, column) -> its layers, matching()'s
-WORDS = {"auto_approve": ("approval", "auto", "manual", "Approve by itself when nothing is outstanding"),   # a setting
-         "suggest_conflicts": ("conflicts", "on", "off", "Suggest how to resolve conflicts with main"),   # in a rule's
-         "investigate_checks": ("checks", "on", "off", "Investigate failing checks")}   # sentence: its word, on, off, said
+WORDS = {"auto_approve": ("approval", "auto", "manual"),   # a setting in a rule's sentence: its word, on, off (its
+         "suggest_conflicts": ("conflicts", "on", "off"),   # name, said when the picker is asked, is the table's)
+         "investigate_checks": ("checks", "on", "off")}
 GROUPS = [  # the list's groups, the most specific on top: (key, title, its line, the ranks it holds, logins first)
     ("pair", "Repo + author", "wins over everything below", (5, 4)),
     ("authors", "Authors", "wins over Each repo and Everyone · a login above a group", (3, 2)),
@@ -52,7 +53,8 @@ def refused(rank: int, to: int) -> str:
 
 
 PAGE = {"groups": [{"key": key, "title": title, "line": line, "ranks": list(ranks)} for key, title, line, ranks in GROUPS],
-        "help": HELP, "levels": LEVELS, "words": WORDS, "verbs": VERBS, "said": SAID,
+        "help": HELP, "levels": LEVELS,
+        "words": {key: [*words, switchhelp.name(key)] for key, words in WORDS.items()}, "verbs": VERBS, "said": SAID,
         "refused": {f"{rank}>{to}": refused(rank, to) for rank in range(1, 6) for to in range(6) if rank != to}}
 
 

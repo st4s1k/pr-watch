@@ -165,7 +165,7 @@ class MyTickets(unittest.TestCase):
         page.wait("!document.querySelector('.tkflow .switch.busy')")
         self.assertEqual(json.loads(self.box.read("config.json")).get("tickets"), {"auto_plan": True})
         with open(os.path.join(self.box.state, "settings.log")) as log:
-            self.assertIn("(dashboard: My tickets' Plan switch)", log.read().splitlines()[-1])
+            self.assertIn("(dashboard: Plan by itself switch)", log.read().splitlines()[-1])
         page.click(".tkflow .flowstep:nth-child(2) input")
         page.wait("!document.querySelector('.tkflow .switch.busy') && document.querySelectorAll('.tkflow .flowstep.on').length === 2")
         self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": True, "auto_build": True})

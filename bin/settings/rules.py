@@ -25,9 +25,9 @@ REVIEWED = ("full", "comments")                        # the answers automatic r
 DEFAULT_LEVEL = "comments"                             # Everyone's answer when config.json never set one: an approval
                                                        # needs a rule someone chose to write
 ASKED = ("off", "repo off", "rule")                    # auto_off()'s: Only when you ask, a Review now still runs
-SWITCH_WORDS = {"auto_approve": ("auto approve", "manual approve"),   # a rule's switch on, off: in a rule's line
-                "suggest_conflicts": ("suggest conflict fixes", "no conflict fixes"),
-                "investigate_checks": ("investigate failing checks", "no check investigation")}
+SWITCH_OFF_WORDS = {"auto_approve": "manual approve",    # a rule's switch off, in a rule's line (api.SWITCH_WORDS adds
+                    "suggest_conflicts": "no conflict fixes",   # the on word: the switch's name in the table)
+                    "investigate_checks": "no check investigation"}
 GLOBAL, OWN = "global", "repo"                         # the sources of the built-in rules (matching())
 
 

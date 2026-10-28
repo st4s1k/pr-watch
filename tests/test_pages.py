@@ -1642,7 +1642,7 @@ class Pages(unittest.TestCase):
 
     def test_my_prs_fix_switch_in_the_flow_saves_at_once_and_logs_the_flip(self):
         """Item: "Findings reach your Claude session in the repo by themselves", then "Auto-fix per PR", then "My PRs'
-        switches as one flow". Fix (Enable Auto-fix, on by default) is the flow's second step, after Review; a flip
+        switches as one flow". Fix (Auto-fix, on by default) is the flow's second step, after Review; a flip
         saves auto_fix.on at once, one settings.log line."""
         box = Sandbox()
         self.addCleanup(box.close)
@@ -1652,7 +1652,7 @@ class Pages(unittest.TestCase):
         box_js = "document.querySelector('[data-switch=auto-fix]')"
         self.assertEqual(page.js(f"[{box_js}.checked, !!{box_js}.closest('.mineflow'), {box_js}.closest('.switch').querySelector('b').textContent,"
                                  f" {box_js}.closest('.switch').querySelector('.swhelp').dataset.help, {box_js}.getAttribute('aria-label')]"),
-                         [True, True, "Fix", "auto_fix", "Enable Auto-fix"], "on by default, in the flow, its name says what it does")
+                         [True, True, "Fix", "auto_fix", "Auto-fix"], "on by default, in the flow, its name says what it does")
         fixing = lambda: json.loads(box.read("config.json")).get("auto_fix")   # noqa: E731
         page.click("[data-switch=auto-fix] + .track")
         self.assertEqual(box.wait_for(fixing), {"on": False}, page.js("$('toastText').textContent"))
@@ -1765,7 +1765,7 @@ class Pages(unittest.TestCase):
         behind main asks first (the push, main, what follows, the check; Cancel focused, a red Rebase), then sends the
         press; the card says Rebasing… while it runs. Two behind: Rebase all behind (2) in the title. Item: "Auto-rebase
         has one switch, not one per repo": Repos has no Auto-rebase switch and the server takes no repo's. The panel:
-        Auto-rebase my PRs after Notifications, Rebase now on the row."""
+        Auto-rebase after Notifications, Rebase now on the row."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -1817,7 +1817,7 @@ class Pages(unittest.TestCase):
         panel = self.page(f"{base}/panel?t={token}", box=box, ready="document.querySelectorAll('#panelBody .ptile').length === 4")
         self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id)"),
                          ["autoSw", "notifySw", "panelRebaseSw", "panelMineReviewSw"])
-        self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase my PRs?", "its name, then its ?")
+        self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase?", "its name, then its ?")
         self.assertTrue(panel.js("panelPick = 'mine', renderPanel(), !!document.querySelector('#panelBody [data-rebasenow]')"))
         panel.click("#panelRebaseSw input")
         self.assertTrue(box.wait_for(lambda: json.loads(box.read("config.json")).get("auto_rebase") == {"on": True}))
@@ -1829,7 +1829,7 @@ class Pages(unittest.TestCase):
     def test_my_prs_review_switch_first_in_the_flow_and_in_the_panel(self):
         """Item: "My PRs gets its own Auto review switch", then "My PRs' switches as one flow". On by default, Review
         is the flow's first step; a click saves auto_review.mine.on at once, logged as the switch; the panel's
-        "Auto-review my PRs" row after Auto-rebase my PRs shows it and flips it back (Settings → Reviews: the
+        "Private review" row after Auto-rebase shows it and flips it back (Settings → Reviews: the
         sections' layout test)."""
         box = Sandbox()
         self.addCleanup(box.close)
@@ -1844,16 +1844,16 @@ class Pages(unittest.TestCase):
         self.assertEqual(box.wait_for(lambda: mine() == {"on": False} and mine()), {"on": False},
                          page.js("$('toastText').textContent"))
         page.wait("state.mineReview.on === false && !locks.size")
-        self.assertIn("auto_review.mine.on: true → false (dashboard: My PRs Auto review switch)", box.state_file("settings.log"))
+        self.assertIn("auto_review.mine.on: true → false (dashboard: Private review switch)", box.state_file("settings.log"))
         self.assertFalse(page.js("$('mineReview').checked"))
         panel = self.page(f"{base}/panel?t={token}", box=box, ready="!!state && document.body.classList.contains('panel')")
         self.assertEqual(panel.js("[...$('panelSwitches').children].map(e => e.id).slice(-2)"), ["panelRebaseSw", "panelMineReviewSw"])
         self.assertEqual(panel.js("[$('panelMineReviewSw').textContent.trim(), $('panelMineReviewSw').querySelector('input').checked]"),
-                         ["Auto-review my PRs?", False], "its name, then its ?; off, as saved")
+                         ["Private review?", False], "its name, then its ?; off, as saved")
         panel.click("#panelMineReviewSw input")
         self.assertTrue(box.wait_for(lambda: mine() == {"on": True}), mine())
         panel.wait("state.mineReview.on && !locks.size")   # the log line is written after config.json: wait for the answer
-        self.assertIn("auto_review.mine.on: false → true (panel: My PRs Auto review switch)", box.state_file("settings.log"))
+        self.assertIn("auto_review.mine.on: false → true (panel: Private review switch)", box.state_file("settings.log"))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors() + panel.errors(), [])
 
@@ -1905,7 +1905,7 @@ class Pages(unittest.TestCase):
         page.click("[data-switch=auto-merge] + .track")
         self.assertTrue(box.wait_for(merging), page.js("$('toastText').textContent"))
         page.wait("state.autoMerge.on && !locks.size")
-        self.assertIn("auto_merge.on: false → true (dashboard: Merge switch)", box.state_file("settings.log"))
+        self.assertIn("auto_merge.on: false → true (dashboard: Auto-merge switch)", box.state_file("settings.log"))
         self.assertEqual(page.js(links), [True, True, True])
         self.assertEqual(page.js("state.myPrs.find(p => p.repo === 'api' && p.number === 199).merge"),
                          {"kind": "waits", "text": "waits for an approval"})
@@ -2072,7 +2072,7 @@ class Pages(unittest.TestCase):
         os.makedirs(os.path.join(box.state, "self-review", "api"))
         with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
-        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # Enable Auto-fix and the PR's own on
+        box.edit_config(lambda c: c.update(auto_fix={"on": True}))   # Auto-fix and the PR's own on
         with open(os.path.join(box.state, "autofix.json"), "w") as out:
             json.dump({"api#199": True}, out)
         said = lambda minute, sender, ids, text: {"at": f"2026-10-03T15:{minute:02d}:00Z", "from": sender, "ids": ids,
@@ -4181,7 +4181,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(help_line), ["A new PR or push of a teammate's gets a review by itself.", True, "More"])
         page.click(".field:has(#f_auto_review_enabled) .more")
         self.assertEqual(page.js(help_line)[1:], [False, "Less"], "the rest, in place")
-        self.assertIn("Off: you only get notified", page.js("document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.hmore').textContent"))
+        self.assertIn("Off: PRs are reviewed only when you ask", page.js("document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.hmore').textContent"))
         for link, section, focus in (("#settings/check_interval", "checking", "f_check_interval_n"),
                                      ("#settings/reviews", "reviews", "cfgTitle"), ("#settings", "general", "f_title")):
             page.click("#cfgClose")
@@ -10507,7 +10507,7 @@ class Pages(unittest.TestCase):
         self.assertLessEqual(page.js("Math.max(...[...document.querySelectorAll('.pr')].map(r => r.offsetHeight))"), 26, "one line a row")
         self.assertEqual(page.js("[...document.querySelectorAll('#panelFoot .mi')].filter(e => e.getClientRects().length)"
                                  ".map(e => e.textContent.trim().replace(/\\s+/g, ' ').replace(/\\d+$/, ''))"),
-                         ["Automatic review?", "Notifications?", "Auto-rebase my PRs?", "Auto-review my PRs?", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
+                         ["Automatic review?", "Notifications?", "Auto-rebase?", "Private review?", "Open the dashboard⌘D", "Logs", "Errors", "Sessions", "Settings…⌘,"])
         self.assertTrue(page.js("$('panelQuitRow').hidden"), "a browser has no app to quit")
         self.assertEqual(page.js("[$('panelDash').getAttribute('href'), $('panelSettings').getAttribute('href')]"),
                          [f"/?t={self.token}", f"/?t={self.token}#settings"])

@@ -14,8 +14,8 @@ import typecheck  # noqa: E402
 
 GIVES = ["SaveParts", "anyone_on", "auto_off", "broken", "change_text", "config_broken", "config_changes",
          "config_path", "expand", "flip", "hhmm", "hours_moved", "hours_of", "hours_on", "last_good", "load", "one_of",
-         "pr_settings", "read_raw", "register", "repo_entry", "reread", "review_rules", "rules_table", "save_config",
-         "settings_or_defaults", "switch_words", "validate", "working_hours"]
+         "page_name", "pr_settings", "read_raw", "register", "repo_entry", "reread", "review_rules", "rules_table", "save_config",
+         "settings_or_defaults", "switch_name", "switch_row", "switch_words", "validate", "working_hours"]
 
 
 class Contract(unittest.TestCase):

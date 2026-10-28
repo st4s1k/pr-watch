@@ -16,7 +16,7 @@ settings per repo and author) and the switches. One job per module:
 - `rulecheck.py`: the rules' check and the effective grid, and the page's words for the four groups.
 - `rulesroute.py`: `POST /api/rules/check`, that check for the Settings form as edited.
 - `switches.py`: the switches the pages, the panel and pr-watch-ctl.sh flip.
-- `switchhelp.py`: what each switch's "?" says.
+- `switchhelp.py`: the one switch table: every switch's name, flow step, config key and words ("?" and Automation).
 
 DECISIONS.md: "Settings resolve per repo and author", "The rules are four groups, checked as they are edited",
 "An empty setting means its default", "A config.json that does not parse takes nothing down", "Settings shows Save
@@ -69,8 +69,8 @@ read through the feature; patch `prwatch.settings_or_defaults` to reach `config(
 | `LEVEL_NAMES`, `RULE_KEYS`, `RULE_SWITCHES`, `SWITCH_WORDS`, `AUTO`, `ASKED` | the four answers, the keys a rule may set, its switches and their words, the key of "reviewed by itself", why one waits | prwatch (kept): `bin/watch-prs.py`, `bin/pr-watchd.py`, `dashboard/server.py`, `dashboard/pages.py` |
 | `pr_settings`, `auto_off`, `anyone_on` | a PR's settings and what decided each; why it waits for you to ask; whether any PR starts by itself | prwatch (kept): `bin/background.py`, `bin/watch-prs.py`, `bin/autotakes.py`, …; `bin/shortpasses/`, `bin/rebase/` |
 | `RULE_PAGE`, `rules_table(config)` | the page's words for the four groups; the rules' check and the effective grid | `dashboard/pages.py`, `tests/test_rules.py` |
-| `SWITCH_ACTIONS`, `flip`, `PAGE_SWITCHES` | the switches the commands flip, the flip, the pages' names of them | `prwatch.py set-auto-…`, `dashboard/server.py` |
-| `switch_words()` | each switch's name and "?" words | `dashboard/pages.py` |
+| `SWITCH_ACTIONS`, `flip`, `PAGE_SWITCHES`, `page_name` | the switches the commands flip, the flip, the pages' names of them (table ids) and the name settings.log gives one | `prwatch.py set-auto-…`, `dashboard/server.py` |
+| `switch_words()`, `switch_name(id)`, `switch_row(id)` | the switch table for the page; one switch's name; one switch's row | `dashboard/pages.py`, `bin/prswitches.py`, `bin/tickets/statemap.py`, `bin/checksteps/acts.py` |
 
 ## The files it owns
 

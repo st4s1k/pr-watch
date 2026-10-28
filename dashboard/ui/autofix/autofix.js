@@ -18,9 +18,12 @@ const autofixUi = (() => {
     ...${data} aria-label=${label} checked=${on} disabled=${disabled} onChange=${e => onFlip(e.currentTarget)}/><span class="track"></span><span>${
     name}<${switchHelp.Circle} id=${help}/></span></label>`;
 
-  const FIX = {name: "Auto-fix", help: "pr_auto_fix", data: "data-autofix-pr"};
-  const PUSH = {name: "Auto-push", help: "pr_auto_push", data: "data-autopush-pr"};
-  const named = ({name, help, data}, pr) => ({name, label: `${name} ${pr}`, help, data: {[data]: pr}});   // pr: "api#199"
+  const FIX = {help: "pr_auto_fix", data: "data-autofix-pr"};
+  const PUSH = {help: "pr_auto_push", data: "data-autopush-pr"};
+  const named = ({help, data}, pr) => {                // pr: "api#199"
+    const name = switchHelp.name(help);
+    return {name, label: `${name} ${pr}`, help, data: {[data]: pr}};
+  };
 
   function AutoFix({on, onFlip, pr, push, onPush}) {   // push: Auto-push's state, not a boolean: no switch
     const fix = html`<${Switch} ...${named(FIX, pr)} on=${on} onFlip=${onFlip}/>`;

@@ -35,6 +35,17 @@ shipped is in `CHANGELOG.md`.
 - **Every option says what it gives and when you need it, first, in plain words.** The technical detail (paths,
   files it touches, backups) comes after it, smaller.
   Why: the maintainer went through the setup's Extras step without being told why each part was there.
+- **One switch table names every switch.** `bin/settings/switchhelp.py` holds, per switch, its one name, the flow step
+  it belongs to, its config key and its words (one sentence, what on gives, what off means, the default). The dashboard,
+  the panel, Settings › Automation, the tour, settings.log, `pr-watch-ctl.sh switches` and the PR card read it; the
+  server sends it to the page. A switch keeps the name the PR card shows (Auto-fix, Auto-push, Auto-rebase,
+  Auto-merge); one not on the card keeps its Settings name. The flow keeps its short step names (Review, Fix, Push,
+  Merge; Plan, Build), which are the table's `step`. No name and no help text is written anywhere else; a test greps for
+  one. The Settings fields of Notifications and Working hours keep their own help line, and the setup page its own
+  first-run texts. It replaces the names "Enable Auto-fix", "Enable Auto-push", "Rebase when main moves", "Merge when
+  approved", "Look into checks" and "My PRs Auto review".
+  Why: the maintainer (2026-10-27), "Queue in bugs", after the order audit: `auto_fix.on` was "Enable Auto-fix" and
+  "Fix", and `investigate_checks` had four names. You turned on "Fix"; the card and the log said "Auto-fix".
 - **A config.json that does not parse takes nothing down.** The dashboard starts and shows the settings it had (at
   start, config.json.bak, else the defaults); its red line says what is wrong, with Open Settings and Undo last save;
   it is one critical record until it reads again. Settings shows only that problem, no form of defaults, and saves
@@ -1036,11 +1047,11 @@ shipped is in `CHANGELOG.md`.
   your session's word (fixed, read by the review after it was said, or not changed; none "your call", none with no
   word) before the word to push, and the message names them with the findings ("c812: lena at src/db.py:42: <why>");
   bin/pushready.py says what waits.
-- **Auto-push has its own Enable switch, beside Enable Auto-fix on the My PRs title, on by default.** The card's
-  switch is named Auto-push (it was Push by itself). Enable Auto-push (`auto_push.on`, each flip a settings.log line)
-  shows while Enable Auto-fix is on. Off: no card shows its Auto-push, the settled fixes stay staged for your push
+- **Auto-push has its own switch in the flow, beside Auto-fix, on by default.** The card's switch is named
+  Auto-push (it was Push by itself), the same name as the one in Settings. Auto-push (`auto_push.on`, each flip a
+  settings.log line) shows while Auto-fix is on. Off: no card shows its Auto-push, the settled fixes stay staged for your push
   ("all agreed · ready to push") and your session is not told to push. On again, each PR's Auto-push is as you left it (its switch in `fixpush.json` untouched). It shows
-  where Enable Auto-fix does.
+  where Auto-fix does.
   Why: the maintainer (2026-10-07): "Push by itself should be Auto-push with a global toggle as well", "in my PRs".
 - **Auto-push needs no dev session: the switch is your yes, and PR Watch's own session pushes when yours is not
   there.** With a PR's Auto-fix and Auto-push on. Your dev session open and on the PR: it fixes and pushes, as before.
@@ -1369,7 +1380,7 @@ shipped is in `CHANGELOG.md`.
   lease, because nothing told it pr-watch had rebased; ticket-workflow now rebases only when Auto-rebase is off or
   pr-watch skipped the PR, so it must hear both.
 - **Auto-rebase is one switch for every repo, none per repo.** The switch next to the My PRs title (the same as
-  Settings → Reviews and the panel's "Auto-rebase my PRs" row) alone turns it on or off; Repos and Settings → Repos &
+  Settings → Reviews and the panel's "Auto-rebase" row) alone turns it on or off; Repos and Settings → Repos &
   rules have no Auto-rebase switch, and `set-auto-rebase` with a repo is refused. A `repos[].auto_rebase.on` an
   earlier version wrote is ignored and dropped on Save; `repos[].auto_rebase.check` stays. Rebase now and Rebase all
   behind stay. Every flip is a settings.log line.
@@ -1378,9 +1389,9 @@ shipped is in `CHANGELOG.md`.
   per repo read as if it might touch others'. It replaces "Each repo has its own Auto-rebase switch".
 - **My PRs' switches are one flow: Review, Fix, Push, Merge; Auto-rebase stays by the title.** The title and its
   count on one line, never wrapped, Auto-rebase at its right end; under the summary line, in a soft inset, Review
-  (Auto review for My PRs), Fix (Enable Auto-fix), Push (Enable Auto-push) and Merge, each a slim switch with its
+  (Private review), Fix (Auto-fix), Push (Auto-push) and Merge (Auto-merge), each a slim switch with its
   name under it, the line between two that are on green, else dashed grey. Push shows greyed and
-  cannot be turned while Fix is off (it replaces "shows while Enable Auto-fix is on"); Merge does not depend on
+  cannot be turned while Fix is off (it replaces "shows while Auto-fix is on"); Merge does not depend on
   Push. A step's name shows its "?" words on hover and focus. On a phone one step per row, the lines vertical. Each
   switch keeps its config key, its settings.log line and what it does. The summary line no longer says what
   Auto-rebase pushes (its "?" does).

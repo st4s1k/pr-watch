@@ -77,7 +77,7 @@ def starts_by_itself(config, repo, pr, hands):
 
 
 def title_switches(config):
-    """My PRs' flow, as the page reads it: Auto review, Enable Auto-fix, Enable Auto-push and Merge."""
+    """My PRs' flow, as the page reads it: Private review, Auto-fix, Auto-push and Auto-merge."""
     return {"autoFix": {"on": myprs.auto_fix_enabled(config)}, "autoPush": {"on": fixpush.enabled(config)},
             "mineReview": {"on": minereview.on(config)}, "autoMerge": {"on": automerge.on(config)}}
 
@@ -100,7 +100,7 @@ def cards(config, repos, sessions, past):
     the title and description it read ("current"; "edited": of its head, but the watcher saw them changed since:
     the cards' read never reads the descriptions), its pass running or in line, "startsByItself" (the check that
     read it queues it: no Review now), its
-    own Auto-fix switch (bin/myprs/; None while Enable Auto-fix is off) the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
+    own Auto-fix switch (bin/myprs/; None while Auto-fix is off) the threads of its findings (dashboard/threadcard.py), where each finding's debate stands (bin/settle/: its
     line, and the card's top line), its Auto-push (bin/pushfixes.py: the switch, pushed or why not), what
     waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
     teammates' open comments with your session's word on each and change requests ("fromReviewers":

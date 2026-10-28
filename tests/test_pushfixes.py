@@ -1495,9 +1495,9 @@ class Words(unittest.TestCase):
     def test_the_switch_is_off_by_default_and_explained(self):
         from settings import api as settings
         self.assertIn("pr_auto_push", settings.switch_words())
-        self.assertTrue(settings.switch_words()["pr_auto_push"]["text"].endswith("Off by default."))
-        self.assertEqual(settings.switch_words()["pr_auto_push"]["name"], "Auto-push for this PR")
-        self.assertIn("in the PR's one commit", settings.switch_words()["pr_auto_push"]["text"])
+        self.assertIs(settings.switch_words()["pr_auto_push"]["default"], False)
+        self.assertEqual(settings.switch_words()["pr_auto_push"]["name"], "Auto-push")
+        self.assertIn("in the PR's one commit", settings.switch_words()["pr_auto_push"]["on"])
 
     def test_enable_auto_push_is_on_by_default_explained_and_flipped_like_the_others(self):
         import setup
@@ -1507,12 +1507,12 @@ class Words(unittest.TestCase):
                          [True, True, True, False], "on unless turned off")
         self.assertEqual(prwatch.DEFAULTS["auto_push"], {"on": True})
         help_words = settings.switch_words()["auto_push"]
-        self.assertEqual(help_words["name"], "Enable Auto-push")
-        self.assertTrue(help_words["text"].endswith("On by default."))
+        self.assertEqual(help_words["name"], "Auto-push")
+        self.assertIs(help_words["default"], True)
         raw = {}
-        self.assertEqual(settings.flip(raw, "set-auto-push", False), "Enable Auto-push off")
+        self.assertEqual(settings.flip(raw, "set-auto-push", False), "Auto-push off")
         self.assertEqual(raw, {"auto_push": {"on": False}})
-        self.assertTrue(settings.flip(raw, "set-auto-push", True).startswith("Enable Auto-push on: "))
+        self.assertTrue(settings.flip(raw, "set-auto-push", True).startswith("Auto-push on. "))
         with self.assertRaises(SystemExit):
             settings.flip(raw, "set-auto-push", False, "api")                # no switch per repo
         base = {"me": "octo", "repos": []}

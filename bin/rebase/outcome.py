@@ -72,8 +72,7 @@ def record(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int
         moves = AGAIN.get(kind, "main moves")
         host.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
                     fix_hint=("Nothing was pushed. Its My PRs card shows a suggested resolution once the "
-                              "conflict pass has run (Settings → Reviews: Suggest how to resolve conflicts with "
-                              "main). " if result.get("why") == "conflicts" and not stacked
+                              "conflict pass has run (Settings › Automation: Suggest conflict fixes). " if result.get("why") == "conflicts" and not stacked
                               else "Nothing was pushed. ")
                              + "Copy as prompt on its My PRs card gives the branch's state as text; it is tried "
                              f"again by itself once {moves} or the branch moves.",

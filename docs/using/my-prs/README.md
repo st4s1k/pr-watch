@@ -265,8 +265,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits.
-- **Review**, the flow's first step (Auto review for My PRs; on by default; also in Settings → Automation, and
-  as **Auto-review my PRs** in the menu-bar panel), turns that off for your PRs alone: no private review starts by
+- **Review**, the flow's first step (Private review; on by default; also in Settings → Automation, and
+  in the menu-bar panel), turns that off for your PRs alone: no private review starts by
   itself, the ones in the queue leave it at once, and a running one goes on. **Review now** on a card still runs one.
   On again, each PR of yours new or pushed meanwhile goes in the queue at the next check. Automatic review off stops
   them too.
@@ -425,7 +425,7 @@ fix session the change through PR Watch, never as its own message: `pr-watch-ctl
 pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
-- **Fix**, the flow's second step (Enable Auto-fix; on by default; `auto_fix.on`), sends nothing
+- **Fix**, the flow's second step (Auto-fix; on by default; `auto_fix.on`), sends nothing
   itself: on, each card gets its own **Auto-fix** switch, at the left of its bar, with **Auto-push** beside it, also
   with nothing open. A new PR of yours starts with both off, so you read its findings and decide. The PR of a ticket you
   started **Fully automatic** (My tickets, Start) starts with both on, the moment PR Watch first sees it: it is fixed
@@ -612,7 +612,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   field” and 1 handed change ›"*, or why PR Watch did not push: your checkout is off the PR's branch, or has changes the
   review did not read (put them away and it pushes). After the push, your session settles the threads by its own rules.
   Off: the fixes stay staged for your push, into the PR's one commit.
-- **Push**, the flow's step after Fix (Enable Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
+- **Push**, the flow's step after Fix (Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
   (*"all agreed · ready to push"*), and PR Watch pushes nothing. On again, each card's Auto-push is as you
   left it.
@@ -669,8 +669,8 @@ cut, whole in its hover).
 
 ## Auto-rebase
 
-The **Auto-rebase** switch at the right of the **My PRs** title (off by default; also in Settings → Automation, and as
-**Auto-rebase my PRs** in the menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
+The **Auto-rebase** switch at the right of the **My PRs** title (off by default; also in Settings → Automation, and in the
+menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
 each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
 the repo dismisses approvals on push, it drops them. It is one switch for every repo, with none per repo: it only
 ever rebases your own PRs.

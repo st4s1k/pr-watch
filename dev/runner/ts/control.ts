@@ -67,7 +67,7 @@ const once = (w: ControlWorld, name: string, command: string) => {
 // The loops beside the runners and their tmux commands: the health check every 30 s (the runners and the dev board
 // read health.json), PR Watch's new error records triaged, the full suite on each release
 const LOOPS: Record<string, (t: string) => string> = {
-  [HEALTH]: (t) => `${t}/run-queue.sh health`,
+  [HEALTH]: (t) => `${t}/run-queue.sh health-loop`,
   [ERRORS]: (t) => `nice -n 10 ${t}/run-queue.sh errors`,
   [TESTS]: (t) => testsCommand(t),
 }

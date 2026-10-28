@@ -111,7 +111,7 @@ test('the tests job, the errors triage and the health check stuck', () => {
   const triage = [ago(60, 'errors: 2 new: a, b')]
   assert.equal(stuckIn(lane('errors'), look('errors', triage))?.stage, 'triage')
   assert.equal(stuckIn(lane('errors'), look('errors', [...triage, ago(50, 'errors:   triage session: READY')])), null)
-  const health = (minutes) => [proc('101', '100', 600, 'node cli.mjs health'),
+  const health = (minutes) => [proc('101', '100', 600, 'node cli.mjs health-loop'),
     proc('102', '101', minutes, '/opt/homebrew/bin/node --no-warnings /t/runner/ts/cli.mjs health-check')]
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11) }))?.stage, 'health check')
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(1) })), null)

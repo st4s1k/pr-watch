@@ -7,7 +7,7 @@
 //   health-check --cached N use health.json when it is younger than N s, else check now
 //
 // state/health.json: {"green", "at", "failing": [what did not answer], "red_since": when it went red (null while green)}.
-// The health loop (run-queue.sh health) runs it every 30 s as a process of its own, which the board's Watch finds
+// The health loop (run-queue.sh health-loop) runs it every 30 s as a process of its own, which the board's Watch finds
 // (devboard/hooks/reader/lanehang.ts). Pure: tools/health-check.mjs asks and writes.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 

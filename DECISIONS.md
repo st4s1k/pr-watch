@@ -3704,7 +3704,7 @@ shipped is in `CHANGELOG.md`.
   add-ons: a plugin may offer its own hook points; an add-on is a flat plugin with `NEEDS`, off when what it needs is
   off, two levels at most; reviews splits into reviews, reviewlock and reviewcard, and sessions becomes its own
   plugin. Then (2026-10-29): the maintainer's word came: the backend moves to Rust, one piece at a time ("PR Watch
-  moves to Rust one piece at a time").
+  moves to Rust one piece at a time"); Windows and Linux too, the window in Tauri; the page in htmx, not Preact TSX.
 - **A feature's api is typed, and its own tests check the types.** Each move-out types its feature's api as it
   moves: types on each function's arguments and answer, for the Mac's Python 3.9. Its tests fail a function without
   types and run pyright, a fast Python type checker, on its modules (`tests/typecheck.py`; ARCHITECTURE.md, "Typed
@@ -4352,12 +4352,25 @@ shipped is in `CHANGELOG.md`.
   macOS-only code is written. What differs per system (a session's terminal, starting at login, notifications, the
   state folder's place, the updater, watching files) sits behind one core adapter each, with a stand-in for tests. The
   window moves to Tauri, the stack agreed on 2026-10-13 (the system's own web view; the menu bar on the Mac, the tray
-  on Windows and Linux), with the page in Preact TSX built by Vite; it replaces the Swift app. Windows and Linux work
+  on Windows and Linux), with the page in Preact TSX built by Vite; it replaces the Swift app. Then (2026-10-29): the page moves to htmx
+  instead, card by card ("The page moves to htmx, card by card"). Windows and Linux work
   once the backend's Python and the Swift app are gone; the order is in dev/specs/rust-migration.md.
 
   Why: the maintainer, 2026-10-29: "no not macos only, I want it to work on windows and linux as well, my main machine
   is windows, and rust is cross-platform, so I want to take advantage of that". It replaces "pr-watch is macOS-only"
   (the desktop app's entry) and the window part of "PR Watch moves to Rust one piece at a time".
+
+- **The page moves to htmx, card by card: Rust renders each card's HTML and the page swaps it in (2026-10-29).** As a
+  route moves to Rust (`prw`, axum), it returns the HTML of its card or part, rendered from the same state and enums
+  the state machine keeps, with templates checked when the code compiles (askama); the page asks for it and swaps it
+  in with htmx (one file, vendored as Preact is today, so no build step). The Preact part it replaces goes in the same
+  item. Small islands stay JavaScript: the session terminals (xterm.js), charts, drag and drop. The page stays a web
+  page, so Tauri shows it on all three systems and the phone keeps working. This replaces "the page in Preact TSX
+  built by Vite" (2026-10-13, and "PR Watch runs on Windows, Linux and macOS").
+
+  Why: the maintainer, 2026-10-29, after Tauri, Dioxus and Slint were compared: "also there's HTMLX in rust I think",
+  then "htmx, card by card". No display logic written twice (the repo already moved the "ready" lines server-side for
+  that, bin/myprs/ready.py); the page moves with its routes instead of in a second project; no build step.
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

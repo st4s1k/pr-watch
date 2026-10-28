@@ -10,7 +10,8 @@ line per move: "<table> <key>: <from|none> → <to> by <by> v<n>[ · why the mov
 a flag's "<table> <key>: <word> in <state|none> by <by> v<n>". log.log_action puts the time before each line:
 "<time> [would refuse |refused ]<table> <key>: ...". A table's two columns, for a watch that reads the log: `limits`
 ({state: minutes it may stay}) and `expects` ({state: ((table, state, minutes), ...)}, the next step another table
-must make within those minutes); as_json() gives both. The diagram of a table is core/statedraw.py's."""
+must make within those minutes); as_json() gives both.
+Every state but an end has a limit, at most LONG. The diagram of a table is core/statedraw.py's."""
 from __future__ import annotations
 
 import os
@@ -25,6 +26,8 @@ LOG = "state-machine.log"                              # in the state folder: on
 FOLDER = "states"                                      # in the state folder: a table kept by seen() has a file in it
 LOG_ONLY = True                                        # step 1: a move with no row is logged, never refused
 MOVES = 20                                             # the moves kept in each entry
+LONG = 12 * 60                                         # minutes: the limit of a state that may wait on a person;
+                                                       # under the flow watch's day
 CHECK = "check"                                        # the sender of a fact read at a check: any row takes it
 
 

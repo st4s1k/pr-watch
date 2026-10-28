@@ -10,7 +10,7 @@ from typing import Iterable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import statemachine  # noqa: E402
-from core.statemachine import Row, Table  # noqa: E402
+from core.statemachine import LONG, Row, Table  # noqa: E402
 from thread.api import key_of  # noqa: E402
 
 SESSION, YOU = "session", "you"
@@ -25,7 +25,8 @@ FINDING = Table(
      Row(("your call",), "agreed", (YOU,), "your pick on the card")],
     {"asked": ("review · answers", "session"), "debating": ("review and your session", "session"),
      "agreed": ("your session · builds the fix", "session"), "not a problem": ("nobody", "stopped"),
-     "left as is": ("nobody", "stopped"), "your call": ("you · pick on the card", "you")})
+     "left as is": ("nobody", "stopped"), "your call": ("you · pick on the card", "you")},
+    limits={"asked": 10, "debating": 30, "your call": LONG})
 
 
 def log(state_dir: str, repo_name: str, number: int, finding: str, to: str, by: str, why: str = "") -> None:

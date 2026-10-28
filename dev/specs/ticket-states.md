@@ -41,10 +41,8 @@ Four side states can happen in states 4 to 10:
 The clock, for every state:
 
 - It counts inside the working hours only. Each state keeps its "since" in the start's record.
-- The limits are not set yet. The numbers in the tables were first guesses: PR Watch has run two tickets so far
-  (API-4900, API-4664). Each row records how long each state took, and the limits come from those times once ten
-  tickets have run. Until then only Ended and Could not start turn a row amber, as today (the maintainer,
-  2026-10-15, had never heard of the guessed limits).
+- The limits in the state tables (`bin/tickets/states.py` and its siblings) come from the move log: three times each
+  state's usual time, 12 h where a person waits (2026-10-28). The numbers above were first guesses.
 - Past its limit, the row turns amber and says how long it waited and why, if known ("a build is running", "the
   usage gate"). One Errors record names the ticket only when PR Watch is the one stuck: a wait on you (Asks you,
   Plan ready) or on a teammate (In review) turns the row amber and makes no record. Errors holds what PR Watch got

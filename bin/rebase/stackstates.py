@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import statemachine  # noqa: E402
-from core.statemachine import Row, Table  # noqa: E402
+from core.statemachine import LONG, Row, Table  # noqa: E402
 
 APP = "app"
 CHECK = statemachine.CHECK
@@ -27,7 +27,7 @@ STACK = Table(
     {"below merged": ("app · moves it onto main", "app"), "rebased": ("app", "app"), "retargeted": ("app", "app"),
      "skipped": ("you", "you"), "handed": ("its session · rebases it", "session"),
      "kept": ("nobody · its base lives on", "stopped")},
-    limits={"below merged": 3})
+    limits={"below merged": 3, "skipped": LONG, "handed": 60})
 
 
 def log(state_dir: str, repo_name: str, number: int, to: str, by: str, why: str) -> None:

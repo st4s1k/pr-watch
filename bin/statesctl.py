@@ -17,6 +17,7 @@ import prwatch  # noqa: E402
 
 
 def tables() -> tuple:
+    """Every table that keeps a state, in the order states --json prints them."""
     return (*tickets.TABLES, rebase.STACK_STATES, reviews.REVIEW_STATES, reviews.PASS_STATES, settle.FINDING_STATES)
 
 

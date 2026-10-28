@@ -1,9 +1,9 @@
-// run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests]: puts a new queue item
+// run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]: puts a new queue item
 // in its queue folder at the place the queue rule gives it: a pair dev/queue/<lane>/<id>.json + dev/queue/items/<id>.md,
 // written by code (runner/ts/queuedir.mjs: committed and pushed on the `queue` branch, main never moves). It needs the
 // size tag, gets a Queued: line, and an item with its title already there is refused. With no --lane the item's own
-// kind says: a bug goes to bugs, the rest to app. --lane tests: the tests runner's queue, for a failing test. Another
-// lane is refused (exit 2).
+// kind says: a bug goes to bugs, the rest to app. --lane tests: the tests runner's queue, for a failing test.
+// --lane rust: the Rust lane's queue (one piece of PR Watch moving into `prw`). Another lane is refused (exit 2).
 //
 // An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own
 // item (the maintainer, 2026-10-22).
@@ -21,7 +21,7 @@ import { place } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
 import { NOUN, placeLine, TESTS, title, withRecord } from '../queueadd.ts'
 import * as queuedir from '../queuedir.mjs'
-import { titleOf } from '../queuedir.ts'
+import { noDots, titleOf } from '../queuedir.ts'
 import { cut, laneOf, unbulleted, unconfirmed, unreadable } from '../queuefile.ts'
 import { said, scrub, stringsPattern } from '../stringscrub.ts'
 import { folders } from '../world.mjs'
@@ -29,7 +29,7 @@ import { turns } from './groom.mjs'
 
 const f = folders()
 
-const USAGE = 'usage: run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests]'
+const USAGE = 'usage: run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]'
 
 const readText = (path) => {
   try {
@@ -53,7 +53,7 @@ function flakesParked() {
   return PARK_UNTIL.some((t) => texts.some((x) => x.includes('**' + t)))
 }
 
-// (args without --lane and its value, the lane named or ''); a lane that is none of the four: null (said, exit 2)
+// (args without --lane and its value, the lane named or ''); a lane that is none of the five: null (said, exit 2)
 function laneFlag(args) {
   const i = args.indexOf('--lane')
   if (i < 0) return [args, '']
@@ -67,14 +67,14 @@ function laneFlag(args) {
 
 // An item as a file in dev/queue/<lane>/: its Queued: line written, its place counted on the files as the runner will
 // read them (the saved turn), committed and pushed on the `queue` branch; the place printed. Exit status
-const TURN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: 'testfix' }
-const NOUN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: TESTS }
+const TURN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: 'testfix', rust: 'rust' }
+const NOUN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: TESTS, rust: 'rust' }
 function addFolder(lane, name, text, dry) {
   if (queued(text) === null) text += `\nQueued: ${ymdhm(new Date())}`
   if (!queuedir.ensure()) return fail('not queued: the queue folder dev/queue is not there (see queue.log)')
   const found = queuedir.items(lane)
-  const want = title(text).replace(/\.+$/, '')
-  const same = found.find((i) => titleOf(i.text).replace(/\.+$/, '') === want)
+  const want = noDots(title(text))
+  const same = found.find((i) => noDots(titleOf(i.text)) === want)
   if (same) return fail(`not queued: already queued as ${same.name}`)
   const turn = Number(turns()[TURN_KEY[lane] ?? 'queue'] ?? 0) || 0
   const sorted = order(found.map((i) => i.text.split('\n')), turn)

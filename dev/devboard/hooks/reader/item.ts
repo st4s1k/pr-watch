@@ -33,7 +33,7 @@ const only = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).ever
 const oneOf = <T extends string>(set: readonly T[]) => (v: unknown): v is T => set.some((s) => s === v)
 const matches = (re: RegExp) => (v: unknown): v is string => typeof v === 'string' && re.test(v)
 
-export const LANES = ['app', 'bugs', 'tools', 'tests'] as const
+export const LANES = ['app', 'bugs', 'tools', 'tests', 'rust'] as const
 const SIZES = ['S', 'M', 'L'] as const
 const KINDS = ['bug', 'behaviour', 'feature', 'docs', 'polish'] as const
 export type Lane = (typeof LANES)[number]
@@ -177,7 +177,7 @@ export function textOf(item: Item, md: string, titleOf: (id: string) => string |
 
 export type Converted = { item: Item; md: string; later: boolean; notes: string[] }
 
-const KIND_OF: Record<Lane, Item['kind']> = { app: 'behaviour', tools: 'behaviour', bugs: 'bug', tests: 'bug' }   // an item with no tag
+const KIND_OF: Record<Lane, Item['kind']> = { app: 'behaviour', tools: 'behaviour', rust: 'behaviour', bugs: 'bug', tests: 'bug' }   // an item with no tag
 const WHEN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}'
 
 // An old .item text as the pair: the item's fields and the .md. <titles>: a title with its full stops off, its item's id

@@ -7,7 +7,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -60,7 +60,9 @@ test('board: each folder of dev/skills/ is linked into the clone\'s .claude/skil
   mkdirSync(join(t, 'devboard'), { recursive: true })
   for (const name of ['ux-check', 'progress']) write(join(t, 'skills', name, 'SKILL.md'), name)
   write(join(clone, '.claude', 'skills', 'mine', 'SKILL.md'), 'a folder of its own, not in dev/skills')
-  write(join(clone, '.claude', 'skills', 'progress', 'SKILL.md'), 'a real folder, dev/skills has one too: left')
+  write(join(clone, '.claude', 'skills', 'progress', 'SKILL.md'), 'a stale copy')
+  utimesSync(join(clone, '.claude', 'skills', 'progress', 'SKILL.md'), 1e9, 1e9)   // older than dev/skills' file
+  write(join(clone, '.claude', 'skills', 'progress', 'extra.md'), 'only in the copy: kept')
   cpSync(join(TOOLS, 'setup.sh'), join(t, 'setup.sh'))
   cpSync(join(TOOLS, 'runner', 'ts.sh'), join(t, 'runner', 'ts.sh'))
   const setup = () => spawnSync('/bin/bash', [join(t, 'setup.sh'), 'board'], { encoding: 'utf8',
@@ -68,15 +70,15 @@ test('board: each folder of dev/skills/ is linked into the clone\'s .claude/skil
   const ran = setup()
   const skills = join(clone, '.claude', 'skills')
   assert.equal(readlinkSync(join(skills, 'ux-check')), join(t, 'skills', 'ux-check'), ran.stdout + ran.stderr)
-  assert.equal(lstatSync(join(skills, 'progress')).isSymbolicLink(), false, ran.stdout)   // a real folder is left
-  assert.equal(read(join(skills, 'progress', 'SKILL.md')), 'a real folder, dev/skills has one too: left')
+  assert.equal(readlinkSync(join(skills, 'progress')), join(t, 'skills', 'progress'), ran.stdout)   // the copy is now a link
+  assert.equal(read(join(t, 'skills', 'progress', 'SKILL.md')), 'progress')   // dev/skills' newer text stays
+  assert.equal(read(join(t, 'skills', 'progress', 'extra.md')), 'only in the copy: kept')
   assert.equal(read(join(skills, 'mine', 'SKILL.md')), 'a folder of its own, not in dev/skills')
-  rmSync(join(skills, 'progress'), { recursive: true })
   const second = setup()
   assert.equal(readlinkSync(join(skills, 'progress')), join(t, 'skills', 'progress'), second.stdout)
   assert.ok(second.stdout.includes(`skill: ${join(skills, 'ux-check')} -> `), second.stdout)   // already right: said so
-  const third = setup()
-  assert.ok(third.stdout.includes(`skill: ${join(skills, 'progress')} -> ${join(t, 'skills', 'progress')}\n`), third.stdout)
+  assert.ok(second.stdout.includes(`skill: ${join(skills, 'progress')} -> ${join(t, 'skills', 'progress')}\n`), second.stdout)
+  assert.equal(second.stdout.includes('merged'), false, second.stdout)   // a second run changes nothing
 })
 
 test('board: a real skill folder in the clone moves into dev/skills when it has none there', (it) => {

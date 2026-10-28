@@ -67,6 +67,7 @@ PR = Layout(
             ("In review", "Waits for GitHub"): [(350, 698), (350, 676), (870, 676), (870, 696)],
             ("Waits for GitHub", "In review"): [(910, 698), (910, 650), (410, 650), (410, 696)],
             ("Fixing", "Waits for GitHub"): [(640, 761), (640, 786), (870, 786), (870, 754)],
+            ("In review", "Pushing"): [(260, 728), (240, 728), (240, 872), (260, 872)],
             ("Staged", "In review"): [(600, 848), (600, 780), (312, 780), (312, 756)],
             ("Your call", "In review"): [(830, 848), (830, 826), (280, 826), (280, 756)],
             ("Waits for GitHub", "Merging"): [(960, 726), (1030, 726), (1030, 1146), (962, 1146)],
@@ -81,7 +82,7 @@ PR = Layout(
             ("Conflicts with main", "Held"): [(600, 1068), (600, 1092), (251, 1092), (251, 862), (200, 862)],
             ("Check failing", "Held"): [(900, 1068), (900, 1104), (257, 1104), (257, 852), (200, 852)],
             ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)]},
-    sides={("Reworking", "Pushing"): -1})
+    sides={("Reworking", "Pushing"): -1, ("Pushing", "In review"): 1, ("In review", "Pushing"): 1})
 
 VIEWS = {"pr": (10, 612, 1064, 692), "step": (0, 0, 1290, 430)}   # a part's own top and size, for its picture alone
 ALONE = {"step": [("step", states.STEP, TICKET)]}      # a part's own layout, where the picture of it alone is not the big one's

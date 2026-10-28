@@ -30,7 +30,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import (automode, branches, clonefiles, door, flow, pick, read, repoclues, search, situation,  # noqa: E402
-                     sprintmove, settle, starts, states, storywork, view, who, work)
+                     sprintmove, settle, startlog, starts, states, storywork, view, who, work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -364,8 +364,11 @@ def sweep(host: Host, state_dir: str, acts: Acts) -> None:
     for story, record in starts.every(state_dir).items():   # a part's too (parts.py)
         if record.get("state") == "started":
             change = settle.change(host, acts, config, record) or None
-        elif record.get("state") == "starting" and now >= clock.parse_stamp(record["at"]) + STARTING:
-            change = {"state": "failed", "error": "its start did not finish"}
+        elif record.get("state") == "starting":
+            died = startlog.stopped(state_dir, record["key"])   # its process is gone: no waiting out STARTING
+            if not died and now < clock.parse_stamp(record["at"]) + STARTING:
+                continue
+            change = {"state": "failed", "error": died or "its start did not finish"}
         else:
             continue
         if change and starts.settle(state_dir, story, record, dict(record, **change, at=now.strftime(clock.STAMP))):

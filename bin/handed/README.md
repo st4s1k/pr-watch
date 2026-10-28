@@ -33,11 +33,13 @@ anything: only the fix session's own command counts.
 | `fixes`, `pushed` | each one done in a few words for the push's message; the ones the push carried |
 | `card(state_dir, repo, number, head)` | the card's list; `closed` says why a hand needs no answer |
 | `replace_moves(state_dir, repo, number, new_id)` | a new move hand closes the older open ones |
+| `rebased(state_dir, repo, number, head, now)` | a rebase done and not pushed: `{"id", "sha", "at", "by", "ends"}`, else None |
+| `local_sha(what, folder, head)` | the sha of the rebase a done change made in its folder, "" for none |
 
 ## The file it owns
 
 - `<state_dir>/handed/changes.json` (and its `.lock`): `{"<repo>#<n>": {"h1": {what, why, by, at, finding (when given), done: {did, at,
-  head, folder | diff, asked, pushed}}}}`. A diff goes once the review is asked to read it.
+  head, folder | diff, rebased, asked, pushed, pushed_at}}}}`. A diff goes once the review is asked to read it.
 
 ## Its parts
 
@@ -46,3 +48,4 @@ anything: only the fix session's own command counts.
 | `api.py` | the names others may use |
 | `store.py` | the file |
 | `settled.py` | where each change stands, and the card's list |
+| `rebased.py` | a rebase done while the PR's head is still the old one: its sha, and when its push is expected |

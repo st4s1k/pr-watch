@@ -183,6 +183,13 @@ class TheSevenPoints(unittest.TestCase):
         still = of(stacked, stack=[under], who=on)["missing"]
         self.assertEqual([one["owner"] for one in still if one["kind"] == "conflict"], ["you"], "its base PR is still open")
 
+    def test_a_conflict_solved_and_not_pushed_yet_is_the_fix_sessions(self):
+        """Trading #201: rebased at 16:40, the push held for the build; the card still asked you to fix the conflict."""
+        facts = {"mergeable": "CONFLICTING", "rebased": {"sha": "1a7e4fc90123"}}
+        self.assertEqual(alone(facts, who=dict(WHO, conflict="you")),
+                         ("rebased", "Conflict solved, not pushed yet · Fixing #107", "Fixing #107"))
+        self.assertEqual(alone({"rebased": None, "mergeable": "CONFLICTING"})[0], "conflict", "a push clears it")
+
     def test_a_conflict_the_trial_merge_found(self):
         self.assertEqual(alone({"behindMain": {"conflicts": True}})[0], "conflict")
 

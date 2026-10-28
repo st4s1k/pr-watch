@@ -41,7 +41,7 @@ const mineItems = (() => {
     severity: "", soft: !c.required, title: `${c.name} failed${(c.found || {}).failingTest ? `: ${c.found.failingTest}` : ""}`, fresh: false, where: c.required ? "required" : "not required", call: false, word: "", item: c});
   function conflict(pr) {                               // in conflict with its base: one item, yours
     const m = pr.behindMain, files = rebaseUi.conflictFiles(pr), branch = m.branch || "main";
-    return {kind: "conflict", id: "conflict", ref: branch, mark: "conflict", severity: "", title: `Conflicts with ${branch}`,
+    return {kind: "conflict", id: "conflict", ref: branch, mark: "conflict", severity: "", title: pr.unpushed ? "Conflict solved, not pushed yet" : `Conflicts with ${branch}`,
       fresh: false, where: files.length === 1 ? base(files[0]) : files.length ? `${files.length} files` : "", call: false, word: "", item: m};
   }
 

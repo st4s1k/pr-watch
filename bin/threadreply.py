@@ -39,6 +39,8 @@ import closedpr  # noqa: E402
 import devtell  # noqa: E402
 from myprs.api import findingwords  # noqa: E402
 import fixplace  # noqa: E402
+import handchange  # noqa: E402
+from handed import api as handed  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -125,12 +127,30 @@ def refusal(repo_name, number, review, said, record, sender, failing=()):
 def foreign_ids(review, said, record, failing, placed):
     """(the ids `said` names that are none of this PR's, `said` without them): only for your side's reply that brings
     its fix's place (`placed`: a diff, a folder, or the folder a reply that says fixed runs in). Such an id is no wait:
-    the change is read as it is (bin/apppush/), the ids named in one line (fixpush.foreign()). Only a comment's id (c<number>) can be another PR's."""
+    the change is read as the PR's one open handed change done (sole_hand()), else as it is (bin/apppush/), the ids
+    named in one line (fixpush.foreign()). Only a comment's id (c<number>) can be another PR's."""
     if not placed or said == "all":
         return [], said
     named = split_ids(said, failing)
     foreign = [one for one in named if OTHER_PR.match(one) and not kept_as(review, one, record, failing)]
     return foreign, ",".join(one for one in named if one not in foreign)
+
+
+def sole_hand(state_dir, repo_name, number):
+    """The PR's one open handed change (h1) a change sent under another PR's ids is taken as done; "" with none or
+    more than one (which one it is would be a guess)."""
+    opened = handed.open_all(state_dir).get(thread.key_of(repo_name, number)) or {}
+    return next(iter(opened)) if len(opened) == 1 else ""
+
+
+def keep_foreign(state_dir, repo_name, number, foreign, text, under="this change"):
+    """The card's one line naming the ids of another PR the change came under, kept with their comments for the push's
+    list (a second reply keeps the first's); returns the line."""
+    line = fixpush.foreign(foreign, number, under)
+    kept = [one for one in fixpush.of(state_dir, repo_name, number).get("others") or [] if one["id"] not in foreign]
+    fixpush.change(state_dir, repo_name, number,
+                   {"foreign": line, "others": kept + fixpush.other_comments(state_dir, foreign, text)})
+    return line
 
 
 def checks_only(said, failing=()):
@@ -179,6 +199,15 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     who = "review" if sender == thread.REVIEW else named(config, repo_name, number, session)
     checks, findings = [one for one in ids if thread.is_check(one)], [one for one in ids if not thread.is_check(one)]
     plain = bool(foreign) and not findings                # all foreign: the change alone, with no finding to answer
+    hand = plain and sole_hand(config["state_dir"], repo_name, number)
+    if hand:                                              # taken as the open hand's change-done: the push waits on it
+        code, done = handchange.finish(config, repo_name, number, hand, text, now, (session or {}).get("session"),
+                                       diff, folder, here)
+        if code:
+            return code, done
+        line = keep_foreign(config["state_dir"], repo_name, number, foreign, text, hand)
+        prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {line}")
+        return 0, f"{done}; {line}"
     kept, why = fixplace.place(config, repo_name, review, text, diff, folder, here) \
         if (findings or plain) and sender == thread.YOU else ("", "")
     if why:
@@ -191,11 +220,7 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
             thread.say(config["state_dir"], repo_name, number, sender, side, about, text, now or prwatch.clock(),
                        who=who, diff=diff or "", session=(session or {}).get("session") or "", goes_to=asker or "",
                        folder=where)
-    line = fixpush.foreign(foreign, number) if foreign else ""
-    if line:
-        kept = [one for one in fixpush.of(config["state_dir"], repo_name, number).get("others") or [] if one["id"] not in foreign]
-        fixpush.change(config["state_dir"], repo_name, number,       # a second reply keeps the first's comments for the push's list
-                       {"foreign": line, "others": kept + fixpush.other_comments(config["state_dir"], foreign, text)})
+    line = keep_foreign(config["state_dir"], repo_name, number, foreign, text) if foreign else ""
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids) or 'the change'}: "
                                             f"{prwatch.one_line(text, 160)}" + (f" ({line})" if line else ""))
     other = health.named(asker) if asker else ""        # the session the answer goes back to, by its name now

@@ -33,7 +33,7 @@ test('the Tests heading at 78 columns: no last run, whole, one gap before [ Paus
 // is empty"): the runner's own count (state/.queue-bugs-wait) is on the Features heading; the board counts nothing
 test('the Features heading says the runner waits for Bugs, by its own count; the other headings never do', () => {
   const waiting = { ...SHIPPING, runner: { ...SHIPPING.runner, bugs_wait: 8 } }
-  expect(text(headWords(GROUPS[0]!, waiting))).toMatch(/^waits: 8 bugs queued · /)
+  expect(text(headWords(GROUPS[0]!, waiting))).toMatch(/^waits for Bugs \(8\) · /)
   expect(text(headWords(GROUPS[0]!, SHIPPING))).not.toMatch(/bugs queued/)
   for (const g of GROUPS.slice(1)) expect(text(headWords(g, waiting))).not.toMatch(/bugs queued/)
   const stopped = { ...STOPPED, runner: { ...STOPPED.runner, bugs_wait: 8 } }

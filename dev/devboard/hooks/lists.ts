@@ -1,5 +1,6 @@
 // The lists that scroll (each lane's Queue, Done and Parked, Released), each drawn by the one list card (ui/List.tsx):
 // their items, how many show at once, their ▲ ▼ buttons, their dropdown's picks. Pure, no $.
+import { bugsWait } from './bugswait.ts'
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import type { ParkedRow } from './reader/lanepark.ts'
@@ -136,12 +137,13 @@ function onSubscription(all: Cuts, d: BoardData | null): Cuts {
 // A runner the usage gate holds now stands before its first item: its pause line sits over item 1 and says when the
 // gate's note gave room, in place of a line further down worked out from the week. The maintainer, 2026-10-20: "builds
 // pause here · go on ≈ Tue 13:40" under item 3 while the feature runner was held before item 1 (room about 12:43)
-function withHeld(all: Cuts, d: BoardData | null): Cuts {
+export function withHeld(all: Cuts, d: BoardData | null): Cuts {
   const runner = { queue: d?.runner, bugs: d?.bugs?.runner, testfix: d?.testfix?.runner, tools: d?.tools?.runner }
   for (const key of QUEUES) {
     const held = runner[key]?.paused
-    if (!d || !held || !runner[key]?.running || heldByYou(d, key) || !LISTS[key].items(d).length) continue
-    const words = 'builds pause here' + (held.until ? ' · go on ≈ ' + held.until : '')
+    const bugs = held || key !== 'queue' ? 0 : d?.runner.bugs_wait ?? 0                      // the Bugs-first rule holds the feature runner
+    if (!d || !(held || bugs) || !runner[key]?.running || heldByYou(d, key) || !LISTS[key].items(d).length) continue
+    const words = held ? 'builds pause here' + (held.until ? ' · go on ≈ ' + held.until : '') : bugsWait(bugs)
     all[key] = [{ at: 0, words, faint: 'week', gate: true }, ...all[key].filter((c) => !c.gate && c.at > 0)]
   }
   return all

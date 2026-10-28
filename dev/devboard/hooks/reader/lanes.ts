@@ -116,8 +116,9 @@ export function notApplied(log: string[], now: Date): NotApplied[] {
 // said it before ("Build paused: ... On pace again about Thu 14:20")
 export function paused(log: string[]): GatePause | null {
   // The pause line need not be the last: the lane holds other lines after it (a release, a groom). The maintainer,
-  // 2026-10-20: "Nothing builds or ships now" at 11:56 while the feature runner was paused since 11:25. It ends at a start
-  const edge = log.findLastIndex((l) => l.includes('paused by the usage gate') || /^.{17}start/.test(l))
+  // 2026-10-20: "Nothing builds or ships now" at 11:56 while the feature runner was paused since 11:25. It ends at a start, a resume,
+  // a "goes on", a "gate open" or the Bugs wait's line
+  const edge = log.findLastIndex((l) => l.includes('paused by the usage gate') || /^.{17}(start|resume pressed|goes on|gate open|gate changed|waits: \d+ bugs)/.test(l))
   const last = log[edge]
   if (!last || !last.includes('paused by the usage gate')) return null
   const note = log.slice(0, edge).reverse().find((l) => /^Build (paused|waits for room):/.test(l)) || ''

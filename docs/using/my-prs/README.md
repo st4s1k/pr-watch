@@ -162,7 +162,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - A session's name in the fold is a menu: pick another session there, or **Stop telling** or **Tell again**. Its hover
   says when it was told and what it does now (*"Fixing #107 · working · 2 runs going"*, what the session set with
   `pr-watch-ctl.sh now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
-  API-12."* Under the fold, small, what Auto-push did (*"pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›"*, the › lists each one).
+  API-12."* What Auto-push did sits in the **Push** step (*"pushed 4a1b2c3 · fixed 3 ⌄"*; on a phone *"pushed ⌄"*): the ⌄ opens a small panel hanging from the step, a row for each fix with the session's own words for it; a click on a row shows the teammate's comment, then the fix, code as the chat shows it. No hover box.
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
@@ -608,8 +608,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   holds a PR's branch at a time (conflict, rebase, fixes, check, push, in that order); a push that waits says *"waits:
   the rebase job holds the branch"*. A session that sent its change under another PR's comment ids is not stopped:
   the card names the ids in one line and the change is read as it is. A push's change over the head reviewed that is the
-  change the review read counts as reviewed. Under the card's sentence: *"pushed 4a1b2c3 · fixed “Rename the amount
-  field” and 1 handed change ›"*, or why PR Watch did not push: your checkout is off the PR's branch, or has changes the
+  change the review read counts as reviewed. The Push step says *"pushed 4a1b2c3 · fixed 3 ⌄"*
+  and the ⌄ lists each fix (a handed change and another PR's comments too); under the card's sentence, why PR Watch did not push: your checkout is off the PR's branch, or has changes the
   review did not read (put them away and it pushes). After the push, your session settles the threads by its own rules.
   Off: the fixes stay staged for your push, into the PR's one commit.
 - **Push**, the flow's step after Fix (Auto-push; on by default, greyed while Fix is off; `auto_push.on`,

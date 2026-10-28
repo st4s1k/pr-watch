@@ -45,10 +45,11 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
         changes = handed.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
         labels = comments["fixed"] + [one for one in changes["fixed"] if one not in changes["unread"]]   # the push carries a comment's fix, read or not
         ids, own = [*done, *labels], takeover.fixing(config, repo_name, number)
-        fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": head, "ids": ids, "from": record["head"],
-                                                                 "at": fixpush.stamp(now),
+        others = fixpush.of(state_dir, repo_name, number).get("others") or []
+        fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": head, "ids": ids, "others": others,
+                                                                 "from": record["head"], "at": fixpush.stamp(now),
                                                                  **({"own": own["session"]} if own else {})},
-                                                      "held": None})
+                                                      "held": None, "others": None})
         teamcomments.pushed(state_dir, repo_name, number, labels, head)
         handed.pushed(state_dir, repo_name, number, labels, head, fixpush.stamp(now))
         waiting = teamcomments.replies(state_dir, repo_name, number,

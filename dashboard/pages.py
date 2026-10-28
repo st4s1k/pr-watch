@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import settings.api as settings_api  # noqa: E402
 
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
-UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui/scrollhold/scrollhold.js", "ui/caret/caret.js", "ui/foldlast/foldlast.js", "ui/pager/pager.js",   # each may use the ones before it
+UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui/scrollhold/scrollhold.js", "ui/caret/caret.js", "ui/chat/chattext.js", "ui/foldlast/foldlast.js", "ui/pager/pager.js",   # each may use the ones before it
          "ui/tipplace/tipplace.js", "ui/realinput/realinput.js", "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/bgline/bgline.js", "ui/bell/bell.js",
          "ui/thememenu/thememenu.js", "ui/themetiles/themetiles.js", "ui/motionfield/motionfield.js", "ui/sidegrip/sidegrip.js",
          "ui/cidot/cidot.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
@@ -42,7 +42,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/settingsgithub/settingsgithub.js",
          "ui/instructions/instructions.js", "ui/jiramoves/jiramoves.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js", "ui/usagechart/usagechart.js", "ui/usagetab/usagetab.js", "ui/heldpass/heldpass.js", "ui/settingssections/settingssections.js",
          "ui/minesettings/minesettings.js")
-UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
+UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/chat/chattext.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
@@ -64,7 +64,7 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
                        "ui/questions/questions.css",
                        "ui/foldpiece/foldpiece.js", "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/commentbody/commentbody.js", "ui/jiracomment/jiracomment.js", "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's comments (a thread of comments, each body drawn from Jira's format)
-                       "ui/chat/chattext.js", "ui/chat/chatmenu.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
+                       "ui/chat/chatmenu.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
                        "ui/sidechat/sidechat.js", "ui/ticketside/ticketside.js",   # the side column of My tickets: the opened ticket, the New ticket chat (and the pane a card's Chat opens beside it, sidechat.js) (before the chat it holds)
                        "ui/ticketchat/ticketchat.js",   # a ticket's chat on My PRs (bin/ticketchat/)
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)

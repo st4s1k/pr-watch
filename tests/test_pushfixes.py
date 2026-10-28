@@ -1032,6 +1032,37 @@ class AppPush(Staging, Base):
         with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
             self.assertIn(line, log.read())
 
+    def test_a_push_carrying_another_prs_comments_lists_them_with_their_pr_and_fix(self):
+        """The card's rows for a change sent under #200's comment: who said it, which PR, and the fix in the session's
+        own words (2026-10-27: "pushed · fixed N comments" lists what was fixed)."""
+        folder = os.path.join(self.config["state_dir"], teamcomments.FOLDER)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "read.json"), "w") as out:
+            json.dump({"api#200": {"updatedAt": "2026-10-07T09:00:00Z", "readAt": "2026-10-07T09:00:00Z",
+                                   "changesRequested": [], "threads": [{
+                                       "id": "T9", "path": "src/stake.py", "line": 3, "outdated": False, "url": "u",
+                                       "by": "roman", "name": "Roman Kay", "answered": False, "comments": [{
+                                           "id": 15502, "by": "roman", "name": "Roman Kay", "at": "2026-10-07T09:00:00Z",
+                                           "url": "u", "text": "Keep the scale at 2 decimals.\nUse `quantize`.",
+                                           "mine": False}]}]}}, out)
+
+        def under_other_ids():
+            code, said = threadreply.reply(self.config, "api", 199, "c15502", "fixed locally, staged", thread.YOU,
+                                           here=self.clone)
+            self.assertEqual(code, 0, said)
+            code, said = threadreply.reply(self.config, "api", 199, "c15503", "fixed too", thread.YOU, here=self.clone)
+            self.assertEqual(code, 0, said)
+        with mock.patch.object(self, "name_the_fix", under_other_ids):
+            self.settle_all()
+        self.assertTrue(pushfixes.push_settled(self.config, "api", 199, T0))
+        entry = fixpush.of(self.config["state_dir"], "api", 199)
+        self.assertNotIn("others", entry, "kept with the push, not left beside it")
+        self.assertEqual(fixpush.shown(entry, self.record(), self.remote_head())["others"], [{
+            "id": "c15502", "pr": 200, "by": "roman", "name": "Roman Kay", "words": "Keep the scale at 2 decimals.",
+            "text": "Keep the scale at 2 decimals.\nUse `quantize`.", "fix": "fixed locally, staged"},
+            {"id": "c15503", "pr": None, "by": "", "name": "", "words": "", "text": "", "fix": "fixed too"}],
+            "a second reply keeps the first's comment; one no PR has is listed with no PR")
+
     def test_the_threads_turn_pushes_what_was_staged(self):
         self.settle_all()
         threadcarry.due(self.config, T0, start=lambda *args: None, found=[])
@@ -1474,7 +1505,14 @@ class Words(unittest.TestCase):
         names the ids in words (dashboard/ui/itemwords/)."""
         sha = "aa8e194" + "0" * 33
         line = fixpush.shown({"pushed": {"sha": sha, "ids": ["f1", "h1"]}}, {}, sha)
-        self.assertEqual(line, {"text": "pushed aa8e194", "needs": False, "sha": sha, "ids": ["f1", "h1"]})
+        self.assertEqual(line, {"text": "pushed aa8e194", "needs": False, "sha": sha, "ids": ["f1", "h1"],
+                                "others": []})
+
+    def test_a_push_carrying_a_hand_off_and_another_prs_comments_sends_all_of_them(self):
+        sha, other = "aa8e194" + "0" * 33, {"id": "c15502", "pr": 200, "by": "roman", "name": "Roman Kay",
+                                            "words": "Keep the scale.", "text": "Keep the scale.", "fix": "quantized"}
+        line = fixpush.shown({"pushed": {"sha": sha, "ids": ["f1", "h1"], "others": [other]}}, {}, sha)
+        self.assertEqual((line["ids"], line["others"]), (["f1", "h1"], [other]))
 
     def test_your_session_hears_who_pushes(self):
         self.assertTrue(findingwords.ask(True).endswith("leave the push to your user. " + fixpush.ONE_COMMIT))

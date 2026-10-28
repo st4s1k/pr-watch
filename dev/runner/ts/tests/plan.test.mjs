@@ -18,7 +18,7 @@ function kit({ size = 'M', ends = [], plan = 'THE PLAN', fresh = [] } = {}) {
   w.session = async (task, label, opts = {}) => {
     w.calls.push({ task, label, opts: { ...opts, plans: [...(opts.plans ?? [])], before: [...(opts.before ?? [])] } })
     const n = w.calls.length
-    return { result: '', answer: `/t/sessions/${n}-${label}.txt`, limited: false, offline: false, credit: false, limitWait: NO_RESET,
+    return { result: '', answer: `/t/sessions/${n}-${label}.txt`, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET,
       model: label === 'plan' ? 'opus' : 'sonnet', ...ends.shift() }
   }
   w.run = {
@@ -73,11 +73,11 @@ test('no plan came (FAILED, or an empty file): the build goes on without one, sa
 })
 
 test('a plan session stopped by the limit or the network: no build, its end back', async () => {
-  for (const made of [{ limited: true }, { offline: true }, { credit: true }]) {
+  for (const made of [{ limited: true }, { offline: true }, { login: true }, { credit: true }]) {
     const w = kit({ ends: [made] })
     const end = await planAndBuild(w, w.run)
     assert.deepEqual(labels(w), ['plan'])
-    assert.equal(end.limited || end.offline || end.credit, true)
+    assert.equal(end.limited || end.offline || end.login || end.credit, true)
   }
 })
 
@@ -126,7 +126,7 @@ test('the retry keeps the plan; no retry after READY, a question, the limit or t
   const w = kit({ ends: [{ result: 'READY /s/plan.md' }, { result: 'FAILED x · red' }, ready] })
   await planAndBuild(w, w.run)
   assert.equal(w.calls[2].task, 'BUILD THE PLAN')
-  for (const done of [ready, { result: 'WAITING x · q' }, { limited: true }, { offline: true },
+  for (const done of [ready, { result: 'WAITING x · q' }, { limited: true }, { offline: true }, { login: true },
     { result: 'FAILED x · red', model: 'opus' }]) {
     const one = kit({ size: 'S', ends: [done] })
     await planAndBuild(one, one.run)

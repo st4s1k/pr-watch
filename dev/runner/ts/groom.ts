@@ -118,7 +118,7 @@ export async function groomOn(w: GroomWorld, list: string, added: string[]): Pro
       w.say(`groom: ${startedBy(lines)}`)
       const end = await w.session(groomPrompt(w.t, w.repo, w.scope, lines.map((l) => l.split('\t')[1] ?? l)), 'groom')
       w.say(`groom: ${w.summary()}`)
-      if (end.limited || end.offline) {             // cut by the usage limit or the network: wanted again, the next
+      if (end.limited || end.offline || end.login) {   // cut by the usage limit, the network or the login: wanted again, the next
         w.want(lines)                               // pass tries it (no loop here: it would spin)
         break
       }

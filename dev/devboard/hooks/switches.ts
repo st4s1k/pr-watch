@@ -23,7 +23,7 @@ export const STOP_QUESTION = 'Stop everything the development flow runs? Stop no
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 // run-queue.sh with `args`: '' when it went, else why not
-async function runQueue($: EngineInterface, args: string[]) {
+export async function runQueue($: EngineInterface, args: string[]) {
   try {
     const r = await $.process.run(['/bin/bash', board.tools + paths.queue, ...args], { cwd: board.tools, timeoutMs: 20000 })
     return r.exitCode === 0 ? '' : r.stderr.trim() || 'exit ' + r.exitCode

@@ -3,7 +3,8 @@
 // subscription. Made-up folders only.
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { creditUsedUp } from '../apikey.mjs'
@@ -75,4 +76,32 @@ test('run-queue.sh source and cloud: "runner" is the feature runner\'s lane; a w
   for (const bad of [['x', 'api'], ['bugs', 'x'], ['bugs'], []]) await assert.rejects(() => run('source', bad), /usage/)
   await assert.rejects(() => run('cloud', ['maybe']), /usage/)
   assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['cloud', 'api', 'api'])   // nothing else written
+})
+
+// setSetting in a node of its own (a second writer, as the board's presses and the runner are)
+const writer = (t, lane, part, value) => new Promise((ok, bad) => {
+  const url = new URL('../settingwrite.mjs', import.meta.url).href
+  const code = `import(${JSON.stringify(url)}).then((m) => m.setSetting(...${JSON.stringify([t, lane, part, value])}))`
+  execFile(process.execPath, ['--input-type=module', '-e', code], (err) => (err ? bad(err) : ok()))
+})
+
+test('two changes to different keys at almost the same time both land', async (it) => {
+  const t = root(it)
+  const jobs = []
+  for (let i = 0; i < 6; i++) jobs.push(writer(t, 'bugs', 'build.model', 'm' + i), writer(t, 'tools', 'build.effort', 'high'), writer(t, '', 'workflows', 'true'))
+  await Promise.all(jobs)
+  const all = picks(t)
+  assert.deepEqual([all.bugs.build.model.startsWith('m'), all.tools.build.effort, all[''].workflows], [true, 'high', true])
+})
+
+test('a write while another holds the lock waits, then applies on the newest file', async (it) => {
+  const t = root(it)
+  const file = join(t, 'state', 'sessions.json')
+  mkdirSync(file + '.lock')                                 // another writer holds it
+  setTimeout(() => {
+    writeFileSync(file, JSON.stringify({ tools: { source: 'cloud' } }))   // that writer's result, then it lets go
+    rmSync(file + '.lock', { recursive: true })
+  }, 300)
+  await writer(t, 'bugs', 'workflows', 'true')
+  assert.deepEqual([picks(t).bugs.workflows, picks(t).tools.source], [true, 'cloud'])   // the newest file, plus the change
 })

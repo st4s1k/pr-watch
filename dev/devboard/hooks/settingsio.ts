@@ -1,29 +1,24 @@
 // The runners' session settings written: after the press that set one (a dropdown's option or the workflows button,
-// register.tsx, then this hook), state/sessions.json is written SETTINGS_MS after the last of a run of them, one write
-// at a time, the latest last, whole (a temp file, then a rename). A write that fails says so; the next read shows what
-// is on disk.
+// register.tsx, then this hook), each press not yet written goes to run-queue.sh set-setting (runner/ts/settingwrite.mjs,
+// state/sessions.json's one writer, under a lock) SETTINGS_MS after the last of a run of them, one at a time, in order.
+// A write that fails says so; the next read shows what is on disk.
 import type { EngineInterface, On, Timer } from 'claude-code'
-import { pending, SETTINGS_MS, settingsJson } from './settings.ts'
-import { board, PANE, paths } from './state.ts'
+import { pending, SETTINGS_MS } from './settings.ts'
+import { runQueue } from './switches.ts'
+import { PANE } from './state.ts'
 
 let timer: Timer | null = null
 
 async function write($: EngineInterface) {
   if (pending.writing) return pending.writing                // the write after it takes the latest
   pending.writing = (async () => {
-    while (pending.written < pending.seq && pending.want) {
+    while (pending.written < pending.seq) {
       const seq = pending.seq
-      const path = board.tools + paths.sessions
-      try {
-        await $.fs.write(path + '.tmp', settingsJson(pending.want))
-        const r = await $.process.run(['/bin/mv', '-f', path + '.tmp', path], { timeoutMs: 10000 })
-        if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
-        pending.written = seq
-      } catch (err) {
-        $.ui.toast('Could not save the session settings: ' + (err instanceof Error ? err.message : String(err)))
-        pending.want = null
-        pending.written = pending.seq
+      for (const { lane, part, value } of pending.changes.splice(0)) {
+        const failed = await runQueue($, ['set-setting', lane || 'runner', part, value])
+        if (failed) $.ui.toast('Could not save the session settings: ' + failed)
       }
+      pending.written = seq
     }
   })().finally(() => { pending.writing = null })
   return pending.writing

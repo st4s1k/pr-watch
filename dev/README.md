@@ -488,7 +488,7 @@ commit on main naming the record ends it "fixed in vX.Y.Z" under any title, and 
 item files (the inboxes, `dev/queue/<lane>/`, `parked/`), by title and by record, says "dropped" (the board's `reader/landed.ts`).
 Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
-and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `run-queue.sh settings`, `runner/ts/settingsline.ts`) as it
+and the tools runner their own) reads its lane's settings from `state/sessions.json` (one writer, `run-queue.sh set-setting` under a lock, used by the dev board's presses and the runner's source switch; `run-queue.sh settings`, `runner/ts/settingsline.ts`) as it
 starts and keeps them to its end: `--model` and `--effort` (none for default: Claude Code's own); with workflows on, a build's prompt
 allows one workflow, for its review step only. No session may set a wakeup or a timer (`--disallowedTools`
 ScheduleWakeup, CronCreate, CronDelete): `claude -p` stays up until a wakeup fires, so the runner waits for nothing

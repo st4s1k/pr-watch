@@ -124,6 +124,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     }
     if (argv[2] === 'errorwatch') return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear-shown
     if (argv[2] === 'endsession') return ok(opts.ends ?? '')   // what it printed: ended <pid>, gone <pid>
+    if (argv[2] === 'set-setting') return ok('', opts.mv ? 1 : 0, opts.mv || '')   // run-queue.sh set-setting <runner> <part> <value>
     if (argv[0] === '/bin/mv') return opts.slowMv ? clock.sleep(opts.slowMv).then(() => ok('')) : ok('', opts.mv ? 1 : 0, opts.mv || '')
     if (argv.includes('rev-list')) return opts.suite === undefined ? ok('', 128, 'unknown revision') : ok(SUITE_SHA + '\n')
     return ok(opts.world?.runs?.(argv) ?? '')       // any other command: it ran and printed what the world says

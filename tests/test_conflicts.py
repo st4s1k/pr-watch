@@ -128,7 +128,8 @@ class Conflicts(unittest.TestCase):
         self.assertEqual((self.record()["files"], self.record().get("comment")), ([], None))
         self.assertEqual(len(self.started()), 2)
 
-    def test_your_own_pr_gets_its_suggestions_on_the_card_and_nothing_on_github(self):
+    def test_your_own_pr_gets_no_suggestion_pass(self):
+        """Its conflict is the conflict session's (bin/conflictsession/): the check still notes the files."""
         head = self.branch("mine", {"other.txt": "mine\n"})
         self.box.repo("acme/api", lambda d: [p.update(headRefOid=head, headRefName="mine", baseRefName="main")
                                              for p in d["prs"] if p["number"] == 199])
@@ -137,13 +138,10 @@ class Conflicts(unittest.TestCase):
         self.cycle()
         self.box.push_to("acme/api", {"other.txt": "main\n"}, "Other on main (#12)")
         self.cycle()
-        self.assertIn("suggestions kept on the My PRs card, the whole file", self.ended(1))
+        self.assertEqual(self.record(199)["files"], ["other.txt"], "noted for its card")
         self.assertEqual(self.posts(199), [], "nothing on GitHub")
-        kept = self.record(199)["suggested"]
-        self.assertEqual((kept["head"], kept["files"]), (head, ["other.txt"]))
-        self.assertIn("## other.txt", kept["text"])
-        launched = [line for line in self.box.lines("claude.log") if "args" in line][-1]["args"]
-        self.assertIn("conflict pass api #199", launched)
+        self.assertFalse([line for line in self.box.lines("claude.log") if "conflict pass api #199" in str(line)],
+                         "no suggestion pass")
 
     def test_a_conflict_pass_in_line_is_apart_from_review_now_and_go_first(self):
         conflict = {"head": self.head, "main": "b" * 40, "files": ["app.txt"], "after": []}

@@ -151,7 +151,7 @@ def auto_push(config, repos, request):
 
 
 def solve(config, repos, request):
-    """Solve on a conflict's row: the conflict to the PR's session, or PR Watch's own (bin/solveconflict.py)."""
+    """Solve on a conflict's row: the conflict gets its own session (bin/solveconflict.py)."""
     try:
         repo, _, pr = yours(config, repos, request)
     except Refused as why:

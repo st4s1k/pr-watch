@@ -73,6 +73,9 @@
 #                   fixes-staged <repo> <pr> [--note <file>] [--folder <path> | --diff <file>|-]   every fix staged
 #                                        (bin/apppush/staged.py): the review reads it, then PR Watch folds it into
 #                                        the PR's one commit, pushes with a lease and posts the note and the replies
+#                   conflicts-solved <repo> <pr>         the conflict session staged every file: PR Watch continues the
+#                                        rebase and pushes with a lease (bin/conflictsession/solved.py)
+#                   conflicts-call <repo> <pr> "<why>"   the conflict is not the session's to settle: the maintainer is asked
 #                   post-replies <repo> <pr>             posts the replies the session drafted to the comments a push
 #                                        fixed (PR Watch does it after its push; bin/postreplies.py)
 #                   net-failed <repo> <pr> replies|description "<the error>"   a fix session's GitHub step
@@ -307,6 +310,8 @@ case "$1" in
   change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   fixes-staged) shift; "$PY" -B "$HERE/apppush/staged.py" "$@" ;;
+  conflicts-solved) shift; "$PY" -B "$HERE/conflictsession/solved.py" solved "$@" ;;
+  conflicts-call) shift; "$PY" -B "$HERE/conflictsession/solved.py" call "$@" ;;
   net-failed)  shift; "$PY" -B "$HERE/fixpush/netfail.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
@@ -343,6 +348,7 @@ case "$1" in
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"] [--folder <path> | --diff <file>|-]   about a teammate's comment"
                echo "       $me change <repo> <pr> \"<what>\" [--why <link>] | change-done <repo> <pr> <h-id> \"<what it did>\" [--folder <path> | --diff <file>|-]   a change handed to the PR's fix session"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
+               echo "       $me conflicts-solved <repo> <pr> | conflicts-call <repo> <pr> \"<why>\"   the conflict session: every file staged (PR Watch pushes) | not its to settle"
                echo "       $me fixes-staged <repo> <pr> [--note <file>] [--folder <path> | --diff <file>|-]   every fix staged: PR Watch pushes"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
                echo "       $me net-failed <repo> <pr> replies|description \"<the error>\"   a step of a fix session failed on the network: told again once GitHub answers"

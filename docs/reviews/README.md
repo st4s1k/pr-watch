@@ -348,7 +348,7 @@ makes theirs wait, and theirs never make yours wait.
 When main moves, the watcher's check tries each open PR's merge into main in pr-watch's own clone
 (`git merge-tree`, `bin/rebase/`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
 is one event (*"conflicts with main after #12 merged: app.py"*) and, with **Suggest how to resolve conflicts** (Settings › Automation)
-on, one short pass in its queue (PR reviews, or My PRs for yours), after the full reviews there:
+on, one short pass in its queue (PR reviews; none for your own PRs, whose conflict gets a conflict session), after the full reviews there:
 
 - Its session may run only `watch-prs.py conflict-start` (per file: the PR's change, main's change since the PR's
   base, the merge's conflict hunks) and `conflict-end`, and read; it writes one file in its own folder.

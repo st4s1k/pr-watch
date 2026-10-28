@@ -96,9 +96,17 @@ class Kind(unittest.TestCase):
 
     def test_outside_the_working_hours_it_waits_for_their_start(self):
         self.top.decision = (False, OUTSIDE)
-        decided, pr = self.decider(), {"number": 230, "lines": 2, "author": "lena", "mine": True}
+        decided, pr = self.decider(), {"number": 230, "lines": 2, "author": "mia", "mine": False}
         self.assertEqual(decided.decide(pr, CONFLICT), f"conflict pass {OUTSIDE}")
-        self.assertEqual(self.queued, [(API, 230, 2, "hours", CONFLICT, True)], "nothing counted")
+        self.assertEqual(self.queued, [(API, 230, 2, "hours", CONFLICT, False)], "nothing counted")
+
+    def test_your_own_pr_gets_no_suggestion_pass(self):
+        """Its conflict is the conflict session's (bin/conflictsession/): the trial merge still notes it, free."""
+        self.config["suggest_conflicts"] = False
+        decided, pr = self.decider(), {"number": 230, "lines": 2, "author": "lena", "mine": True}
+        self.assertTrue(decided.wanted(pr), "the check still looks: the card names the files")
+        self.assertIsNone(decided.decide(pr, CONFLICT))
+        self.assertEqual((self.top.calls, self.queued), ([], []))
 
     def test_a_not_reviewed_pr_of_another_gets_nothing_and_the_top_is_not_asked(self):
         self.config["review_level"] = "none"
@@ -138,6 +146,8 @@ class Kind(unittest.TestCase):
                           "the PR moved on")
         self.assertIsNone(self.kind.still_due(self.config, API, dict(entry, conflict=dict(CONFLICT, files=["b.py"]))),
                           "another conflict replaced it")
+        self.assertIsNone(self.kind.still_due(self.config, API, dict(entry, private=True)),
+                          "one queued for your own PR before the update")
         self.config["suggest_conflicts"] = False
         self.assertIsNone(self.kind.still_due(self.config, API, entry), "its switch is off now")
 

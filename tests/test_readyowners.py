@@ -40,7 +40,8 @@ class TheOwners(unittest.TestCase):
 
     def test_the_session_told_is_the_fixer_of_the_rest(self):
         found = self.owners({"tell": tell()})
-        self.assertEqual((found["fixer"], found["conflict"], found["rebase"]), ("Fixing #107",) * 3)
+        self.assertEqual((found["fixer"], found["rebase"]), ("Fixing #107",) * 2)
+        self.assertEqual(found["conflict"], "you", "a conflict is the conflict session's, never handed to this one")
 
     def test_a_session_that_did_not_get_the_message_is_not_the_fixer(self):
         self.assertEqual(self.owners({"tell": tell("stopped")})["fixer"], "you")
@@ -79,16 +80,12 @@ class OneRow(unittest.TestCase):
         self.assertEqual(mine.listed_changes([mine_open, other, finished], solve), [other, finished])
         self.assertEqual(mine.listed_changes([mine_open, other, finished], None), [mine_open, other, finished])
 
-    def test_the_conflict_names_the_live_session_over_pr_watchs_own(self):
-        solve = {"who": "PR Watch's own session", "at": "t"}
+    def test_the_conflict_is_the_conflict_sessions_else_yours(self):
+        solve = {"who": "conflict-ABC-1-web-201", "at": "t"}
         found = mine.ready_owners(REBASE_OFF, "web", {}, solve, False, "Fixing #201")
-        self.assertEqual(found["conflict"], "Fixing #201")
-        found = mine.ready_owners(REBASE_OFF, "web", {}, solve, False, None)
-        self.assertEqual(found["conflict"], "PR Watch's own session")
-        yours = {"who": "ABC-1-web", "at": "t"}
-        self.assertEqual(mine.ready_owners(REBASE_OFF, "web", {}, yours, False, "Fixing #201")["conflict"], "ABC-1",
-                         "a Solve to your own session stays with it")
-
+        self.assertEqual(found["conflict"], mine.owners.short(solve["who"], "web"))
+        found = mine.ready_owners(REBASE_OFF, "web", {}, None, False, "Fixing #201")
+        self.assertEqual(found["conflict"], "you", "no conflict session: waiting for you, whoever fixes")
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,7 @@ const rebaseUi = (() => {
     const buttons = [{label: "Cancel", value: "cancel"}, {label: prs.length === 1 ? "Rebase" : "Rebase all", value: "go", danger: true}];
     let shown;
     if (PANEL) shown = ask({title, buttons, sub: [...prs.map(p => `${short(p.key)} · ${p.branch} · behind ${p.behind}`
-      + (p.approvals.length ? ` · drops ${p.approvals.join(", ")}` : "") + followWords(p)), "CI reruns; pushed with --force-with-lease", left].filter(Boolean).map(esc).join("<br>")});
+      + (p.approvals.length ? ` · drops ${p.approvals.join(", ")}` : "") + followWords(p)), "CI reruns; pushed with --force-with-lease", left].filter(Boolean).map(line => esc(line)).join("<br>")});
     else { shown = ask({title, sub: esc(left), body: '<div id="rbaskBody"></div>', buttons, focus: "cancel"}); draw($("rbaskBody"), {prs}); }
     if (await shown === "go") act("rebase-now", null, {prs: prs.map(p => p.key)});
   }
@@ -111,7 +111,7 @@ const rebaseUi = (() => {
   }
   function solve(pr) {                                  // Solve (bin/solveconflict.py), or who has it since
     if (pr.solve) return `<span class="rbsolve">${esc(pr.solve.who)} is on it · ${esc(when(pr.solve.at))}</span>`;
-    return `<button class="linkbtn" data-rebasesolve="${esc(keyOf(pr))}" title="Your session on the PR's ticket rebases on main, fixes the conflicts, runs the tests and pushes with a lease; with none, PR Watch's own session does">Solve</button>`;
+    return `<button class="linkbtn" data-rebasesolve="${esc(keyOf(pr))}" title="A conflict session rebases on main, solves the conflicts and runs the tests; PR Watch pushes with a lease">Solve</button>`;
   }
   function suggested(pr) {                              // the conflict pass's (bin/rebase/), never on GitHub
     const c = pr.conflict;

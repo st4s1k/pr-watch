@@ -58,7 +58,7 @@ class Told(unittest.TestCase):
         self.addCleanup(patched.stop)
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
                        "auto_fix": {"on": True}, "repos": [API],
-                       "solve_conflicts": {"on": False}}      # off: the skip tests below keep their meaning
+                       "solve_conflicts": {"on": False}}
         os.makedirs(self.config["state_dir"])
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
@@ -98,17 +98,16 @@ class Told(unittest.TestCase):
         self.assertEqual(len(self.sent), 1, "the same (main head, PR head): nothing more")
 
     def test_a_skip_tells_why_and_a_new_pair_is_told_again(self):
-        self.tell(skipped("conflicts", "conflicts with main in src/X.java"))
+        self.tell(skipped("dirty", "your checkout of feature/retry has uncommitted changes"))
         self.carry()
-        self.assertEqual(self.sent[0][1], f"pr-watch, api #199 ({BRANCH}): not rebased: conflicts with main in "
-                                          "src/X.java, yours to do")
-        self.tell(skipped("conflicts", "conflicts with main in src/X.java", main="d" * 40))   # main moved on
+        self.assertEqual(self.sent[0][1], f"pr-watch, api #199 ({BRANCH}): not rebased: your checkout of "
+                                          "feature/retry has uncommitted changes, yours to do")
+        self.tell(skipped("dirty", "your checkout of feature/retry has uncommitted changes", main="d" * 40))   # main moved on
         self.carry(T0 + timedelta(minutes=1))
         self.assertEqual(len(self.sent), 2, "a new main head: told again")
 
-    def test_with_solve_by_itself_on_a_conflict_skip_tells_no_line(self):
-        """Solve's message to the session says the conflict; a rebase line too would tell it twice."""
-        self.config["solve_conflicts"] = {"on": True}
+    def test_a_conflict_skip_tells_no_line_with_the_switch_off_too(self):
+        """A conflict with main has its own conflict session (bin/conflictsession/): no running session is told it."""
         self.tell(skipped("conflicts", "conflicts with main in src/X.java"))
         self.tell(skipped("dirty", "your checkout of feature/retry has uncommitted changes"))
         under = {"kind": "moved", "number": 198}
@@ -116,7 +115,7 @@ class Told(unittest.TestCase):
         self.assertEqual([one["text"] for one in thread.of(self.config["state_dir"], "api", 199)["log"]],
                          ["not rebased: your checkout of feature/retry has uncommitted changes, yours to do",
                           "not rebased: conflicts with #198's new head in src/X.java, yours to do"],
-                         "only a conflict with main is Solve's; a dirty checkout and a conflict under a PR are not")
+                         "only a conflict with main has its own session; a dirty checkout and a conflict under a PR do not")
 
     def test_a_push_after_a_skip_at_the_same_heads_is_told(self):
         """Rebase now after Auto-rebase skipped: the session must hear the branch moved, or it rebases it too."""

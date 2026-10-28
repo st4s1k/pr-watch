@@ -69,6 +69,7 @@ export function gateWait(w: PassWorld) {
   }
   if (w.came(w.stop)) w.say(STOP_WAIT)
   else if (now !== was) w.say('gate changed: going on')
+  else w.say('gate open: going on')                       // the wait ran out: the board ends the pause here
 }
 
 export const STOP_WAIT = 'STOP file: the wait ends'

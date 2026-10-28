@@ -358,6 +358,12 @@ test('the usage gate switched off while it waits: the wait ends at the next look
   assert.ok(w.said.includes('gate changed: going on'))
 })
 
+test('the usage gate opens by itself after its wait: one line says so, for the board to end the pause', async () => {
+  const w = world({ items: [''], gates: [false] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(w.said.includes('gate open: going on'))
+})
+
 test('a STOP while the gate waits ends the wait at the next look and says so', async () => {
   const w = world({ items: [''], gates: [false] })
   w.sleep = (s) => {

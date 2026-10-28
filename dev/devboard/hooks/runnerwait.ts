@@ -50,6 +50,7 @@ export function buildWait(d: BoardData): Said[] {
   if (p?.by === 'you') return say('pause', 'Paused by you.', 'No build starts until Resume.')
   if (p) return say('pause', 'Paused: no network.', 'It goes on by itself when the health check is green.')
   if (r.paused) return gateSaid(r.paused)
+  if (r.bugs_wait) return say('bugs', 'Waits for Bugs (' + r.bugs_wait + ')', 'No new item starts until the Bugs queue is empty.')
   return [NOTHING]
 }
 

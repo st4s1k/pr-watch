@@ -11,6 +11,7 @@ import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { cut, pad, padStart, width, type TextSeg } from './text.ts'
 import { toolsState } from './toolsrunner.ts'
 import { bugState } from './lanes.ts'
+import { bugsWait } from './bugswait.ts'
 import { weekShare } from './weekshare.ts'
 
 // A runner's state: its word, and its dot's tone (green when none)
@@ -44,6 +45,7 @@ function runner(d: BoardData): RowState {
       : finished(r.stopped) ? { word: 'done', tone: 'inactive' } : { word: 'stopped', tone: 'error' })
     : r.restarting ? { word: 'restarts after this item', tone: 'inactive' }
     : r.paused ? { word: 'paused', tone: 'warning' }
+    : r.bugs_wait ? { word: bugsWait(r.bugs_wait), tone: 'warning' }
     : r.stopping ? { word: 'stopping', tone: 'warning' } : { word: 'running' }
   return byYou(d, 'queue', stoppedByYou(r.stopped, s), !r.running, r.holds)
 }

@@ -20,7 +20,7 @@ FILE = "states.json"
 BY_APP, BY_SESSION, BY_YOU = "app", "session", "you"   # who sends a move (CHECK: a fact read at a check)
 WORKING = ("read", "plan", "planned", "build", "test", "pr")   # the steps a ticket leaves for "left" and returns to
 FINISHED = ("finishing", "done")                       # the steps after the last PR step
-SHOWN = (*WORKING, *FINISHED)                          # the steps a story's card says (storywork.kept_step())
+SHOWN = (*WORKING, "waits", *FINISHED)                # the steps a story's card says (storywork.kept_step())
 ASKS = (*WORKING, "finishing")                         # the steps the session may ask its question in
 UNASKS = (None, *ASKS, "done", "left", "over")         # and take it back in: any state, never refused
 REFUSED = "{key} is in {state}: {word} is not a step from there"
@@ -50,6 +50,8 @@ STEP = Table(
      Row(("read",), "plan", (BY_SESSION,)),
      Row(("plan",), "planned", (BY_SESSION,), "written"),
      Row(("planned",), "plan", (BY_SESSION,), "changes"),
+     Row(("plan",), "waits", (BY_APP,), "it took a subtask"),
+     Row(("waits",), "plan", (BY_SESSION, CHECK), "its PR opens"),
      Row(("planned",), "build", (BY_SESSION, BY_YOU), "Build it"),
      Row(("build",), "planned", (BY_APP,), "its session did not get Build it", drawn=False),
      Row(("build",), "test", (BY_SESSION,)),
@@ -63,16 +65,17 @@ STEP = Table(
      Row(("over",), "done", (BY_SESSION,), "finished late"),
      Row(("pr", "finishing", "over"), "done", (CHECK,), "every PR merged or closed, every subtask Done in Jira"),
      Row(WORKING, "left", (CHECK, BY_YOU), "reassigned, Done, out of sprint, or you claimed it"),
+     Row(("waits",), "left", (CHECK, BY_YOU), "reassigned, Done, out of sprint, or you claimed it", drawn=False),
      *[Row(("left",), step, (CHECK, BY_YOU, BY_SESSION), "back on it") for step in WORKING]],
     {"read": ("plan session", "session"), "plan": ("plan session", "session"), "planned": ("you", "you"),
      "build": ("build session", "session"), "test": ("build session", "session"), "pr": ("its PR's sessions", "app"),
      "finishing": ("build session · delivery", "session"), "done": ("session ends after 30 min", "session"),
-     "left": ("you", "you"), "over": ("app · next subtask", "stopped")},
-    {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "build": "Building", "test": "Testing",
-     "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"},
+     "waits": ("the subtask it waits for", "session"), "left": ("you", "you"), "over": ("app · next subtask", "stopped")},
+    {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "waits": "Waits for a subtask", "build": "Building",
+     "test": "Testing", "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"},
     {"ask": ASKS, "unask": UNASKS},
-    limits={"read": 60, "plan": 60, "planned": LONG, "build": 75, "test": 60, "pr": LONG, "finishing": 120},
-    truth={**{step: ("new", "indeterminate") for step in WORKING},   # Jira's category while a step is kept
+    limits={"read": 60, "plan": 60, "planned": LONG, "waits": LONG, "build": 75, "test": 60, "pr": LONG, "finishing": 120},
+    truth={**{step: ("new", "indeterminate") for step in (*WORKING, "waits")},   # Jira's category while a step is kept
            "finishing": ("indeterminate", "done"), "done": ("indeterminate", "done")})
 
 
@@ -99,11 +102,11 @@ def session_state(kept: dict) -> Optional[str]:
     return FROM_START.get(str((kept or {}).get("state")))
 
 
-def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False) -> Optional[str]:
+def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False, waiting: bool = False) -> Optional[str]:
     """The STEP state today's files imply for one ticket: `record` is work.record() (its "step", "stopped"), `entry` its
     finish.json entry ({} with none; "delivered" once a story's subtasks are all Done in Jira and merged or over),
     `claimed` whether you claimed it or its story, `done` whether the kept read has it Done in Jira (a working step
-    leaves; at "pr" finish.py decides). None before any step or entry."""
+    leaves; at "pr" finish.py decides), `waiting` whether it waits for a subtask (its plan stays "plan"). None before any step or entry."""
     if not record.get("step") and not entry:
         return None
     step = record.get("step")
@@ -115,6 +118,8 @@ def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False) ->
             return "over"
         if entry.get("merged"):
             return "finishing"
+    if waiting and step == "plan" and not claimed:
+        return "waits"
     return "left" if (claimed or record.get("stopped") or (done and step != "pr")) and step in WORKING else step
 
 

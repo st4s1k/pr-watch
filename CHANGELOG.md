@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A subtask whose session went to another subtask says it waits for it
+
+- **Fixed** When the story's session moves on to another subtask, the one it left no longer stays in Planning with no
+  session. Its row says "Waits for a subtask", and its plan is kept.
+- **Fixed** It goes back to Planning once that other subtask's PR is open. The flow watch no longer counts it as stuck.
+
 ## v1.264.0 · 2026-10-29
 
 ### PR Watch answers "am I healthy?" itself

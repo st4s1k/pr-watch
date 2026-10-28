@@ -34,6 +34,7 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 | Ticket's step | PR open | its PR's sessions | 12 h |
 | Ticket's step | Finishing | build session · delivery | 2 h |
 | Ticket's step | Done | session ends after 30 min | none |
+| Ticket's step | Waits for a subtask | the subtask it waits for | 12 h |
 | Ticket's step | Not yours | you | none |
 | Ticket's step | Over | app · next subtask | none |
 | PR | In review | review session · reads it | 10 min |

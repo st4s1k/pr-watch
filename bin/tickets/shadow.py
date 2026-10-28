@@ -13,6 +13,12 @@ from core.host import Host  # noqa: E402
 from tickets import claims, finish, read, starts, states, work  # noqa: E402
 
 
+def _waiting(state_dir: str, key: str) -> bool:
+    """Whether `key` waits for the subtask the story's session took (waitsFor) and that one has no PR yet."""
+    kept = states.step_entry(state_dir, key)
+    return kept.get("state") == "waits" and not finish.number(finish.kept(state_dir).get(kept.get("waitsFor")) or {})
+
+
 def ticket(state_dir: str, key: str, by: str, done_keys: set | None = None) -> None:
     """Ticket `key`'s step, as its files say it now, seen by `by` ("session", "check" or "you"). `done_keys`: the
     tickets the kept read has Done in Jira (read.done_keys()), read here when not given. A move keeps the number of the
@@ -21,7 +27,8 @@ def ticket(state_dir: str, key: str, by: str, done_keys: set | None = None) -> N
         entry = finish.kept(state_dir).get(key) or {}
         done = key in (read.done_keys(state_dir) if done_keys is None else done_keys)
         said = states.derive_step(work.record(state_dir, key), entry,
-                                  claims.claimed(state_dir, key, read.story_of(state_dir, key)), done)
+                                  claims.claimed(state_dir, key, read.story_of(state_dir, key)), done,
+                                  _waiting(state_dir, key))
         extra = {**({"pr": number} if (number := finish.number(entry)) else {}),
                  **({"delivered": entry["delivered"]} if entry.get("delivered") else {})}
         if said == "planned" and states.step_entry(state_dir, key).get("state") == "build":

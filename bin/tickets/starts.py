@@ -140,6 +140,9 @@ def settle(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
         states.seen(state_dir, states.SESSION, before, None, states.BY_APP)
         return True
     if before != now and states.session_state(was) in ("starting", "running"):
-        states.seen(state_dir, states.SESSION, before, "ended", states.BY_APP, why=f"the story's session takes {now}")
+        why = f"the story's session takes {now}"
+        states.seen(state_dir, states.SESSION, before, "ended", states.BY_APP, why=why)
+        if states.step_entry(state_dir, before).get("state") == "plan":   # its plan stays; it waits for that subtask
+            states.seen(state_dir, states.STEP, before, "waits", states.BY_APP, why=why, extra={"waitsFor": now})
     states.seen(state_dir, states.SESSION, now, states.session_state(value), states.BY_APP)
     return True

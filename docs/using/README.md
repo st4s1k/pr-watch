@@ -162,8 +162,10 @@ review, **Planning a ticket**; at Build it it goes on in the same conversation o
 (its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
 step still needs your yes, its row says *"Approve in its session"* in amber: press **Open terminal** on its card.
 
+A story of yours that nobody has worked on gets its subtasks with no assignee sorted at once, by one look at each, kept: a subtask for you is assigned to you in Jira (its status stays), one for someone else says *"For devops"*, and one PR Watch is unsure of says *"Unsure if yours: assign it in Jira if it is"*; until then it says *"Sorting · yours or someone else's"*. Your Instructions give the team's rules for this. A subtask with an assignee, or a story with a PR, claim or branch, is left alone.
+
 A story's subtasks go one at a time, in its one session. Start and Resume sit on the story's line, never on a subtask's.
-The first subtask of yours starts, the one that blocks others first, then in Jira's order. The others wait: *"Waits for
+The first subtask of yours starts: the one the others need first (a tests subtask comes after the code it tests), then the one that blocks others, then Jira's order. The others wait: *"Waits for
 ABC-11's PR"*. Once that PR is open, the next one starts by itself, in a worktree of its own: on that PR's branch when
 it needs that PR's code (a Jira "depends on" or "is blocked by" link, or code only that PR has), else on main. When
 that PR merges, PR Watch's rebase moves the next one's PR onto main. Subtasks someone else has are skipped. A

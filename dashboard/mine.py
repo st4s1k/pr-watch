@@ -149,6 +149,7 @@ def cards(config, repos, sessions, past):
                 config, repo["name"], pr)
             handed_now = listed_changes(handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"]),
                                         solve)
+            unpushed = handedchanges.rebased(config["state_dir"], repo["name"], pr["number"], pr["head"], prwatch.clock())
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
                                   waits.waits_for(wait["mark"]), automerge.same_as(rebased_since, key, pr["head"]),
@@ -168,7 +169,7 @@ def cards(config, repos, sessions, past):
                               rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=thread, ready=myprs.ready(
-                                  dict(facts, current=current, callIds=[one["id"] for one in calls],
+                                  dict(facts, current=current, rebased=unpushed, callIds=[one["id"] for one in calls],
                                        waitsWhat=(wait["mark"] or {}).get("what"),
                                        questions=deciders(config["state_dir"], ticket_of(pr))),
                                   record, repo.get("branch"), stack, who,
@@ -178,7 +179,7 @@ def cards(config, repos, sessions, past):
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait, ticket=ticket_of(pr),
                               handed=handed_now,
-                              solve=solve,
+                              solve=solve, unpushed=unpushed,
                               live=live))
     tickets.keep_pr_states(config["state_dir"], found, {repo["name"]: repo.get("fetchedAt") for repo in repos})
     ownerclash.report_cards(prwatch.HOST, config, clashes, [repo["name"] for repo in repos])

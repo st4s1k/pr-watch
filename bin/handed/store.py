@@ -4,7 +4,7 @@
     {"<repo name>#<number>": {"h1": {"what", "why" (a link or a few words, "" for none), "by" (the session that handed
                                      it), "at", "done" (none while open: {"did", "at", "head" (the PR's head the fix is
                                      staged on), "folder" or "diff" (where it is: bin/fixplace.py), "asked" (the head
-                                     the review was asked to read it at), "read" (when it counted as read: done with no new code), "pushed" (the push that carried it)}), "closed" (a newer move replaced it: "replaced by h3"),
+                                     the review was asked to read it at), "read" (when it counted as read: done with no new code), "rebased" (the sha of the rebase it did, still local), "pushed" (the push that carried it), "pushed_at")}), "closed" (a newer move replaced it: "replaced by h3"),
                                      "finding" (the finding it rides with: f1)}}}
 
 Ids run h1, h2, … per PR, never reused while the PR is open."""
@@ -77,14 +77,15 @@ def mark(state_dir, repo_name, number, change_id, **done):
     return edit(state_dir, repo_name, number, put)
 
 
-def done(state_dir, repo_name, number, change_id, did, at, head, folder="", diff=None):
-    """The fix session staged it: what it did, on which head, where (a new word replaces the last); False when the
-    change is not there."""
+def done(state_dir, repo_name, number, change_id, did, at, head, folder="", diff=None, rebased=""):
+    """The fix session staged it: what it did, on which head, where (a new word replaces the last), the sha of the
+    rebase it made when it made one; False when the change is not there."""
     def put(changes):
         if change_id not in changes:
             return False
         place = {"folder": folder} if folder else {"diff": diff} if diff else {}
-        changes[change_id] = dict(changes[change_id], done={"did": did, "at": at, "head": head, **place})
+        changes[change_id] = dict(changes[change_id], done={"did": did, "at": at, "head": head, **place,
+                                                            **({"rebased": rebased} if rebased else {})})
         return True
     return edit(state_dir, repo_name, number, put)
 

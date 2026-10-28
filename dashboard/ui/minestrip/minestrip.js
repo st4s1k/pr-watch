@@ -53,6 +53,8 @@ const mineStrip = (() => {
   }
 
   const PUSH = [                                        // the fixes made here and not pushed yet
+    [pr => pr.unpushed, "run", (pr, v) => `rebased ${pr.unpushed.sha.slice(0, 7)} · push waits for the build${
+      pr.unpushed.ends ? `, ≈ ${v.when(pr.unpushed.ends)}` : ""}`],
     [pr => !(pr.review.findings || []).some(f => f.mark === "fixed locally"), "done", pr => pr.head ? `pushed ${pr.head.slice(0, 7)}` : "nothing to push"],
     [pr => ((pr.fixPush || {}).line || {}).needs, "you", () => "held"],
     [pr => pr.autoFix && pr.autoFix.on && (pr.fixPush || {}).on, "run", () => "Auto-push"],
@@ -93,7 +95,7 @@ const mineStrip = (() => {
   function stages(pr, view = ownerUi.view()) {          // [{name, state, fact, since, person, life}], Review to Merge
     const reviewed = first(REVIEW, pr, view), done = s => s[0] === "done";
     const fixed = done(reviewed) ? fix(pr, view) : ["wait", "after the review"];
-    const pushed = done(fixed) ? first(PUSH, pr) : ["wait", "after the fixes"];
+    const pushed = done(fixed) ? first(PUSH, pr, view) : ["wait", "after the fixes"];
     return [["Review", reviewed], ["Fix", fixed], ["Push", pushed], ["Merge", merge(pr, done(pushed))]]
       .map(([name, [state, fact, more]]) => Object.assign({name, state, fact}, more)).map(st => Object.assign(st, {life: life(pr, st)}));
   }

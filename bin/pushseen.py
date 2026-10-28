@@ -50,7 +50,7 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
                                                                  **({"own": own["session"]} if own else {})},
                                                       "held": None})
         teamcomments.pushed(state_dir, repo_name, number, labels, head)
-        handed.pushed(state_dir, repo_name, number, labels, head)
+        handed.pushed(state_dir, repo_name, number, labels, head, fixpush.stamp(now))
         waiting = teamcomments.replies(state_dir, repo_name, number,
                                        postreplies.unchanged_too(config, repo_name, number))
         still = teamcomments.unanswered(host, state_dir, config, thread.key_of(repo_name, number), waiting)

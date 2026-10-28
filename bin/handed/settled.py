@@ -44,11 +44,11 @@ def fixes(state_dir, repo_name, number):
             for change_id, change in store.of(state_dir, repo_name, number).items() if change.get("done")}
 
 
-def pushed(state_dir, repo_name, number, ids, sha):
-    """The push `sha` the fix session was told to make carried these changes (other ids are left alone)."""
+def pushed(state_dir, repo_name, number, ids, sha, at=None):
+    """The push `sha` (made at `at`) the fix session was told to make carried these changes (other ids are left alone)."""
     for change_id in ids:
         if change_id.startswith(store.PREFIX):
-            store.mark(state_dir, repo_name, number, change_id, pushed=sha)
+            store.mark(state_dir, repo_name, number, change_id, pushed=sha, pushed_at=at)
 
 
 def moved_onto(what):

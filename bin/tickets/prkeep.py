@@ -22,7 +22,7 @@ SHORT = 7                                              # characters of a commit'
 # the state each kind of missing point makes, first match first (the merge line's kind: "merged", "ready")
 BY_KIND = (("draft", "Draft"), ("conflict", "Conflicts with main"), ("failing", "Check failing"),
            ("behind", "Behind main"), ("wait", "Held"), ("readers", "Held"), ("reviewing", "In review"),
-           ("unreviewed", "In review"), ("local", None), ("calls", "Your call"), ("findings", "Fixing"),
+           ("unreviewed", "In review"), ("local", None), ("rebased", None), ("calls", "Your call"), ("findings", "Fixing"),
            ("comments", "Fixing"), ("gap", "Fixing"))
 
 

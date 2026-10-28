@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A message that reached its session is no longer reported as not sent
+
+- **Fixed** A message that arrived but whose send said "failed" now counts as sent. Before, the door typed it into the
+  window and reported it lost, with an Errors record, while the session already had it.
+- **Fixed** When a message is lost, `actions.log` now keeps what the socket send said.
+
 ## v1.261.41 · 2026-10-28
 
 ### A story of yours nobody has worked on gets its subtasks sorted at once

@@ -144,6 +144,17 @@ class Door(unittest.TestCase):
         self.assertEqual(self.tell(hands), ("sent", tell.TYPED))
         self.assertEqual((len(hands.sent), len(hands.windows)), (1, 1))
 
+    def test_a_send_that_fails_but_whose_mark_is_in_the_log_is_sent_and_typed_nowhere(self):
+        hands = Hands(self.log, [("failed", "the socket closed")], reachable(), lands={1})
+        self.assertEqual(self.tell(hands), ("sent", ""))
+        self.assertEqual((len(hands.sent), hands.windows), (1, []), "it arrived: nothing is typed")
+        self.assertIn("by messenger, sent", self.lines()[0])
+
+    def test_a_lost_message_keeps_the_messengers_notice_in_the_action_line(self):
+        hands = Hands(self.log, [("failed", "the socket closed")], reachable(), typed=paneinput.NOT_SENT)
+        self.assertEqual(self.tell(hands)[0], "failed")
+        self.assertIn("the socket closed", self.lines()[0])
+
     def test_a_send_that_fails_to_a_window_not_at_its_prompt_says_so(self):
         hands = Hands(self.log, [("failed", "Claude Code is not installed")], reachable(), screen="working...\n")
         status, _ = self.tell(hands)

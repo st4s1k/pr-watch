@@ -34,6 +34,7 @@ import devtell  # noqa: E402
 from myprs import findingwords  # noqa: E402
 import fixplace  # noqa: E402
 import handchange  # noqa: E402
+import threadreview  # noqa: E402
 import localreview  # noqa: E402
 import mergefacts  # noqa: E402
 import needsyou  # noqa: E402
@@ -1292,6 +1293,15 @@ class Handed(Base):
         with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
             code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
+
+    def test_the_review_told_to_read_a_handed_change_owes_no_reply(self):
+        """A handed change has no id: reading it is all PR Watch waits for, so the review is told no "ready to push"
+        reply is owed and the rules' reply command is not for it (Errors record bba71dde22c4)."""
+        text = handchange.READ_IT.format(by="Solve", what="rebase on ee426f3", did="rebased")
+        self.assertIn("Your read is all PR Watch waits for", text)
+        self.assertIn("send no reply and no \"ready to push\"", text)
+        self.assertNotIn("threadreply", text)
+        self.assertIn("a message that says it has no id to answer owes no reply", threadreview.RULES)
 
     def test_a_change_handed_and_done_is_pushed_with_no_finding_open(self):
         self.nothing_to_fix()

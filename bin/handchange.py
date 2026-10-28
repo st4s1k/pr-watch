@@ -47,7 +47,8 @@ HANDED = "{id} · {by} hands you a change{why}{with_}:\n{what}"
 AC_WORDS = re.compile(r"(?i)\bAC[\s#:-]*(\d[\w.]*)")       # "the AC 9 fix": the criterion a hand names
 READ_IT = ("fixed locally, a change {by} handed (not one of your findings, and with no id to answer: only the fix "
            "session answers it): {what}. Done: {did}. It is staged with the rest: read the local work again before "
-           "PR Watch pushes it.")
+           "PR Watch pushes it. Your read is all PR Watch waits for: send no reply and no \"ready to push\" "
+           "(there is no id to send it with); only a finding you raise on that work is told.")
 DONE = "{id}: done, staged · on its My PRs card; the review reads your local work again"
 DONE_ON_THE_PR = "{id}: done, on the PR at {head} · on its My PRs card"
 NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"

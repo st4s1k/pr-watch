@@ -1357,6 +1357,23 @@ class Handed(Base):
         [shown] = handed.card(self.config["state_dir"], "api", 199)
         self.assertEqual((shown["done"]["did"], shown["done"]["pushed"]), ("the lock waits with no timer", sha))
 
+    def test_a_change_sent_under_another_prs_ids_is_taken_under_the_open_hand(self):
+        """Trading #201 (Errors record bba71dde22c4): the fix session sent its rebase for a read under #200's comment
+        ids c15502 and c15503 with h1 open; h1 stayed open and the push waited, silently."""
+        self.nothing_to_fix()
+        self.hand()
+        self.write("src/db.py", DB.replace("db line 9\n", "no timer\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        line = "c15502, c15503 are not #199's: read as part of h1"
+        code, said = threadreply.reply(self.config, "api", 199, "c15502,c15503", "fixed locally, staged", thread.YOU,
+                                       now=later, here=self.clone)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(said, f"{handchange.DONE.format(id='h1')}; {line}", "the session gets the line")
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["foreign"], line, "the card gets it too")
+        self.read_again(later)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["h1"], None))
+
     def test_a_change_not_done_holds_the_push(self):
         self.settle_all()
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["f1"], None))

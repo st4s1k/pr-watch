@@ -956,7 +956,8 @@ shipped is in `CHANGELOG.md`.
   with a lease on the head reviewed and posts the note and the drafted replies. No session gets a push word, and the
   fixer's list has no `git commit` or `git push`. A lease refused (someone pushed meanwhile) overwrites nothing and
   sends the PR back to In review. Ids that are not this PR's, sent with a change, are one line on the card, never a
-  wait. One job holds a PR's branch at a time, in the order conflict, rebase, fixes, check, push (`bin/branchhold/`):
+  wait: with one handed change open (h1), the change counts as its `change-done`, so the push does not wait on h1
+  (Errors bba71dde22c4). One job holds a PR's branch at a time, in the order conflict, rebase, fixes, check, push (`bin/branchhold/`):
   an earlier job that asked in the last 10 min goes first, and a hold lapses after 60 min.
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`

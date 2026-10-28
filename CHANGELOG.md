@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A change sent under another PR's comment ids no longer waits on its hand-off
+
+- **Fixed** A fix session may send its change under another PR's comment ids while one handed change (`h1`) is
+  open. The change now counts as `h1` done, so PR Watch reads it and pushes it.
+- **Fixed** The session and the card get one line, such as "c15502, c15503 are not #201's: read as part of h1".
+  Before, `h1` stayed open and the push waited with no word.
+
 ## v1.263.1 · 2026-10-28
 
 ### Fixed a background review's answer with a `$` being refused

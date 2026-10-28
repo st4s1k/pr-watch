@@ -66,9 +66,10 @@ def held(entry):
     return f"not pushed: {entry['why']}"
 
 
-def foreign(ids, number):
-    """The card's one line for ids of another PR a staged change was sent under (bin/threadreply.py)."""
-    return f"{', '.join(ids)} {'is' if len(ids) == 1 else 'are'} not #{int(number)}'s: read as part of this change"
+def foreign(ids, number, under="this change"):
+    """The card's one line for ids of another PR a staged change was sent under (bin/threadreply.py); under: the PR's
+    open handed change it was taken as (h1), else the change itself."""
+    return f"{', '.join(ids)} {'is' if len(ids) == 1 else 'are'} not #{int(number)}'s: read as part of {under}"
 
 
 def waits(job):

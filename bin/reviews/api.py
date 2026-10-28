@@ -128,8 +128,8 @@ waiting_short, window_of, window_wait, WAITS = (sessionend.waiting_short, sessio
 finished_line, window_ended, forget_ended, past_session, end_when_clean = (
     sessionend.finished, sessionend.ended, sessionend.forget, sessionend.past, sessionend.now)
 # the rogue sessions: looked for at every check and on the Sessions sheet, End it on a red row
-rogue_windows, rogue_scan, rogue_rows, rogue_check, rogue_count = (rogue.windows, rogue.scan, rogue.rogues,
-                                                                   rogue.check, rogue.count)
+rogue_windows, rogue_scan, rogue_rows, rogue_check, rogue_count, rogue_look = (
+    rogue.windows, rogue.scan, rogue.rogues, rogue.check, rogue.count, rogue.look)
 own_parts, held_sessions, end_rogue = rogue.own, rogue.records, rogue.end_it
 # whether review sessions may start, why not (the fix for each), a pass's minutes, a record's time stamp
 sessions_on, skill_path, minutes_of, record_stamp = ready.active, ready.skill_file, ready.minutes, ready.stamp

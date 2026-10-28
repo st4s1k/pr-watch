@@ -147,11 +147,15 @@ class SessionFiles(unittest.TestCase):
         top = Top()
         with mock.patch("reviews.rogue.scan", return_value=found):
             api.rogue_check(top, self.config, NOW)
+            self.assertEqual(api.rogue_look(self.config)["shown"], [], "seen once: not counted yet")
             api.rogue_check(top, self.config, NOW)
         reported = top.called("report")
         self.assertEqual(len(reported), 1, "found again by the second check")
         self.assertEqual(reported[0][:2], ("background reviews", "warning"))
         self.assertEqual(api.rogue_count(self.config), 1)
+        look = api.rogue_look(self.config)
+        self.assertEqual((look["shown"], look["group"], bool(look["at"])),
+                         (["tmux review-api-212 (its window is gone)"], "|group|rogue sessions", True))
 
     def test_the_timer_and_the_server_are_said_as_pr_watch_s_own(self):
         found = {"windows": {api.TIMER: {"since": "x", "pid": 9}}, "processes": [{"pid": 4, "since": "y",

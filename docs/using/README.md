@@ -278,4 +278,4 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 | List the open errors | `pr-watch-ctl.sh errors` (`--all`: every one; `--json`: one list for a script) |
 | Acknowledge errors | `pr-watch-ctl.sh errors-ack <id> ...` (`--all`: every one); prints how many |
 | Report a PR Watch problem | `pr-watch-ctl.sh report "<what went wrong>" [--pr web 77] [--detail <text>]`; prints its id |
-| Run the health check | `bin/prwatch.py health` |
+| Ask PR Watch if it is healthy | `pr-watch-ctl.sh health` (`--json`: one answer for a script): "PR Watch: green", or one line per problem with its time, owner and rule; exit 1 when not green |

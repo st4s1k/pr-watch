@@ -83,10 +83,20 @@ test('cut off by the usage limit or the network: nothing kept, the same item onc
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said.filter((l) => l.includes(': the same item again')), [
     "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
-    '  the network, the API or the login is down: the same item again in 30 min'])
+    '  the network or the API is down: the same item again in 30 min'])
   assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 3)   // twice cut, once merged
   assert.deepEqual(w.flights.filter((f) => f === 'clear'), ['clear', 'clear'])
   assert.equal(w.slept, 1500 + AGAIN_WAIT + 3 * 30)
+})
+
+test('cut off by the login: nothing kept, the same item at once (the login wait holds its start), no nap, not a try', async () => {
+  const w = toolsKit()
+  w.items = [ITEM, ITEM]
+  w.sessions = [{ login: true }, { result: 'READY abc x' }]
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.deepEqual(w.said.filter((l) => l.includes(': the same item again')), ['  the login failed: the same item again once it works'])
+  assert.equal(w.steps.filter((s) => s === 'drop tree tools/first-item').length, 2)   // once cut, once merged
+  assert.equal(w.slept, 2 * 30)                       // only the pauses between two items
 })
 
 test('another Mac holds the lock on origin: no queue change and no build while it does, said once; then the build', async () => {

@@ -298,7 +298,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       // a build cut off (the limit, the network, a STOP) is the same build again: its mark stays; a READY one's goes with
       // its ship (shipReady); else it is over
       if (vip && !end.result.startsWith('READY') && (end.result.startsWith('WAITING') || cannotCheck(end.result) ||
-        !(end.stopped || end.limited || end.offline || end.credit))) w.vipDone?.(vip.item)
+        !(end.stopped || end.limited || end.offline || end.login || end.credit))) w.vipDone?.(vip.item)
       if (end.result.startsWith('READY')) {
         if (batch.length > 1 && !(await parkUnbuilt(batch, from, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
         if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item, vip?.item))) return 'stopping'
@@ -319,15 +319,16 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         start = from
         built.again()
         continue
-      } else if (end.limited || end.offline || end.credit) {      // nothing is lost: the item is built again on the same base
+      } else if (end.limited || end.offline || end.login || end.credit) {   // nothing is lost: the item is built again on the same base
         w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
           : end.credit ? '  the API credit ran out: the same item again'
-          : `  the network, the API or the login is down: the same item again in ${netWait / 60} min`)
+          : end.login ? '  the login failed: the same item again once it works'   // no nap: the login wait holds the start
+          : `  the network or the API is down: the same item again in ${netWait / 60} min`)
         w.setAside(from)
         start = from
         built.again()
-        nap(w, end.limited ? end.limitWait.seconds : netWait, w.stop)
-        if (!end.limited) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)
+        nap(w, end.limited ? end.limitWait.seconds : end.login ? 0 : netWait, w.stop)
+        if (!end.limited && !end.login) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)
         continue
       } else {
         if (!(await finish())) return 'stopping'

@@ -55,9 +55,10 @@ export async function rebaseFix(w: RebaseWorld, sha: string, onto: string, from:
     const moved = end.result.startsWith('READY') ? end.result.split(/\s+/)[1] ?? '' : ''
     if (moved && w.isAncestor(target, moved)) return moved
     w.abort(w.fix)
-    if (!end.offline) return ''
-    w.say(`  the network, the API or the login is down: the rebase again in ${wait / 60} min`)
-    w.sleep(wait)
+    if (!end.offline && !end.login) return ''
+    w.say(end.login ? '  the login failed: the rebase again once it works'   // the login wait holds the next session
+      : `  the network or the API is down: the rebase again in ${wait / 60} min`)
+    if (!end.login) w.sleep(wait)
     w.fetch()
   }
 }

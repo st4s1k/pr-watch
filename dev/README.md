@@ -853,6 +853,14 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   after the last turn ("Background tasks still running" in its .err), and the session is told to run it again in the
   foreground (found 2026-10-09: a build's review agent stopped so, no READY line, the runner stopped). Suites, parse
   checks and git steps go on; Pause lets a running suite finish and starts no new one.
+- Login failed (2026-10-22, the maintainer: "yes"; the account lost Claude Code access for 26 min, the health check stayed
+  green and every runner stopped): a session that ends on the login's words ("disabled Claude subscription access", "Please
+  run /login", "Invalid API key", "OAuth token", "Not logged in", "Failed to authenticate"; `runner/ts/session.ts`) is a wait,
+  never a failure: its item is set aside and built again, no try counted, no Opus retry, no park, no stop. The first such end
+  writes `state/login-failed` ("<time>"); while it is there no Claude session starts, as for a red health check
+  (`runner/ts/waits.ts`). A probe, `claude -p "Say ok"` on haiku, low effort, no tools, at most every 5 min
+  (`runner/ts/login.ts`, `loginworld.mjs`), finds when it works: the file goes and queue.log says "login failed at 17:32,
+  waiting; started again at 17:58". The API credit gone has its own wait, with no probe.
 - Each runner pauses on its own (2026-10-09, the maintainer: "I wish I could choose which runners to leave going
   overnight", "pause not stop"): an In flight card's Pause (`run-queue.sh pause queue|bugs|tools`, `resume <runner>`)
   writes `state/PAUSED-<runner>`; only that runner's Claude session ends (its pid's `.how` names its runner), it starts

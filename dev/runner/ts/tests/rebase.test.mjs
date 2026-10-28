@@ -54,8 +54,17 @@ test('the network dropped the session: the same rebase again in 5 min, then 10, 
   assert.equal(await rebaseFix(w, 'item', 'shipped0', 'base0'), "item'")
   assert.deepEqual(w.slept, [300, 600])
   assert.equal(w.steps.filter((s) => s === 'fetch').length, 2)
-  assert.equal(w.said[1], '  the network, the API or the login is down: the rebase again in 5 min')
-  assert.equal(w.said[3], '  the network, the API or the login is down: the rebase again in 10 min')
+  assert.equal(w.said[1], '  the network or the API is down: the rebase again in 5 min')
+  assert.equal(w.said[3], '  the network or the API is down: the rebase again in 10 min')
+})
+
+test('the login failed: the same rebase again at once, the login wait holds the next session', async () => {
+  const w = shipKit()
+  w.rebases = [false]                               // the second goes
+  w.sessions = [{ login: true }]
+  assert.equal(await rebaseFix(w, 'item', 'shipped0', 'base0'), "item'")
+  assert.deepEqual(w.slept, [])
+  assert.equal(w.said[1], '  the login failed: the rebase again once it works')
 })
 
 test('the waits double up to an hour', async () => {

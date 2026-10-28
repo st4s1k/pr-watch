@@ -110,7 +110,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       step(`session ${label}`)
       w.tasks.push(task)
       w.opts.push(opts)
-      const end = { result: '', answer: '/t/a.txt', limited: false, offline: false, limitWait: NO_RESET, model: 'opus',
+      const end = { result: '', answer: '/t/a.txt', limited: false, offline: false, login: false, limitWait: NO_RESET, model: 'opus',
         ...sessions.shift() }
       if (end.stop) w.stopping = true
       return end
@@ -290,10 +290,19 @@ test("the usage limit: the same item once it resets, not a try; the network: in 
   assert.deepEqual(w.said.filter((l) => l.startsWith('  the')), [
     "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
     "  the account's usage limit: the same item again in 30 min",
-    '  the network, the API or the login is down: the same item again in 5 min',
-    '  the network, the API or the login is down: the same item again in 10 min'])
+    '  the network or the API is down: the same item again in 5 min',
+    '  the network or the API is down: the same item again in 10 min'])
   assert.equal(w.steps.filter((s) => s === 'set aside main0').length, 4)
   assert.equal(w.slept, 1500 + NO_RESET.seconds + NET_WAIT + 2 * NET_WAIT + 30)   // and 30 s after the item that shipped
+})
+
+test('cut off by the login: the same item at once, set aside, no wait, no stop, no park', async () => {
+  const w = world({ items: ['A.', 'A.', ''], sessions: [{ result: '', login: true }, ready('a')] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.said.filter((l) => l.startsWith('  the')), ['  the login failed: the same item again once it works'])
+  assert.equal(w.steps.filter((s) => s === 'set aside main0').length, 1)
+  assert.ok(!w.said.some((l) => l.startsWith('stopping')))
+  assert.equal(w.slept, 30)                           // only the 30 s after the item that shipped
 })
 
 test("the inbox's new items are named to the groom before the build; nothing is pushed to main for them", async () => {

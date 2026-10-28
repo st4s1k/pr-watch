@@ -120,7 +120,7 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
     }
     let end = await mend(tried === false)           // false: the first fix did not make it pass
     let last = tried === false || /opus/i.test(end.model)
-    if (!last && !end.limited && !end.offline && !end.credit && !end.result.startsWith('READY')) {
+    if (!last && !end.limited && !end.offline && !end.login && !end.credit && !end.result.startsWith('READY')) {
       w.say('  the fix session did not finish: one more, on Opus, high')
       end = await mend(true)
       last = true
@@ -130,10 +130,11 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
       sha = end.result.split(/\s+/)[1] || sha
       continue
     }
-    if (end.limited || end.credit) {
+    if (end.limited || end.login || end.credit) {
       w.say(end.limited ? `  the usage limit stopped the fix session: the check ${end.limitWait.again}`
+        : end.login ? '  the fix session was cut off (the login): the check again once it works'   // the login wait holds its start
         : '  the fix session was cut off (the API credit): the check again in 30 min')
-      w.sleep(end.limited ? end.limitWait.seconds : CUT_WAIT)
+      if (!end.login) w.sleep(end.limited ? end.limitWait.seconds : CUT_WAIT)
       fixed.delete(wrong.check)                     // it gets a fix session of its own again
       continue
     }

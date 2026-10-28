@@ -2,13 +2,14 @@
 // its state and its own use of the week, then the others' use; a runner the board does not show has no row. Laid in
 // columns, one row a line (the maintainer, 2026-10-13: "can the runners be stacked vertically? so that their
 // indicators line up, easier to make a quick visual evaluation"): the names padded to the longest, the states in one
-// column, the shares right-aligned in the last ("< 1 %" lines up on its "%"); no share read yet, no last column. Where
-// a line is too narrow, the state is cut with …, never the name, the share or the room kept for its buttons (Now.tsx).
+// column, at most 30 wide, the shares right-aligned in the last ("< 1 %" lines up on its "%"); no share read yet, no last
+// column. A longer state, or one on too narrow a line, is cut with … (whole on hover), never the name, the share or the
+// room kept for its buttons (Now.tsx).
 // Pure, no $.
 import { byYou as youStopped, byYouWords, finished } from './finished.ts'
 import type { BoardData, CloneWait, Shares, Stopped, Tone } from './model.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
-import { cut, pad, padStart, width, type TextSeg } from './text.ts'
+import { cut, pad, padStart, width, wrap, type TextSeg } from './text.ts'
 import { toolsState } from './toolsrunner.ts'
 import { bugState } from './lanes.ts'
 import { bugsWait } from './bugswait.ts'
@@ -23,6 +24,7 @@ export type RunnerRow = { key: string; name: string; dot?: Tone; word: string; s
 const BY_YOU: RowState = { word: 'paused by you', tone: 'warning' }
 const DOWN = ['stopped', 'off']   // a runner that stopped or is not running says so, paused or not
 const GAP = '  '                  // between two columns
+const STATE_MOST = 30             // the state column's most columns
 
 // Paused by you: by the RUNNERS card's Pause (state/PAUSED) or its In flight card's (state/PAUSED-<lane>). The
 // maintainer, 2026-10-10, on the row saying "running" while two runners were paused: "maybe here should be displayed as
@@ -71,17 +73,27 @@ export function runnerRows(d: BoardData): RunnerRow[] {
 
 const widest = (words: string[]) => Math.max(0, ...words.map((w) => width(w)))
 
+// A row's line: its segments; `cut` when its state does not fit its column; `more`, the lines after it of a state drawn
+// whole on hover
+export type RowLine = { key: string; segs: TextSeg[]; cut: boolean; more: TextSeg[][] }
+
 // The rows in columns on lines of `w`, `kept` columns of each left for its buttons: each line its dot (two blanks for
-// none), its name, its state, its share
-export function rowLines(rows: RunnerRow[], w: number, kept = 0): { key: string; segs: TextSeg[] }[] {
+// none), its name, its state, its share. The state column at most STATE_MOST, so the % and its buttons stay near the
+// left (the maintainer, 2026-10-27: "Buttons after the %"); the row `open` (the pointer on it) draws its cut state
+// whole, wrapped in its column
+export function rowLines(rows: RunnerRow[], w: number, kept = 0, open = ''): RowLine[] {
   const names = widest(rows.map((r) => r.name))
   const shares = widest(rows.map((r) => r.share))
   const last = shares ? GAP.length + shares : 0
-  const states = Math.max(1, Math.min(widest(rows.map((r) => r.word)), w - kept - 2 - names - GAP.length - last))
-  return rows.map((r) => ({ key: r.key, segs: [
-    r.dot ? { t: '●', c: r.dot } : { t: ' ' }, { t: ' ' + pad(r.name, names) + GAP, c: 'inactive' },
-    { t: shares ? pad(cut(r.word, states), states) : cut(r.word, states), c: 'inactive' },
-    ...(shares ? [{ t: GAP + padStart(r.share, shares), c: 'inactive' as const }] : [])] }))
+  const lead = 2 + names + GAP.length                                     // where the state column starts
+  const states = Math.max(1, Math.min(widest(rows.map((r) => r.word)), STATE_MOST, w - kept - lead - last))
+  return rows.map((r) => {
+    const long = width(r.word) > states
+    const [first = '', ...more] = long && r.key === open ? wrap(r.word, states) : [cut(r.word, states)]
+    return { key: r.key, cut: long, more: more.map((t) => [{ t: ' '.repeat(lead) }, { t, c: 'inactive' }]), segs: [
+      r.dot ? { t: '●', c: r.dot } : { t: ' ' }, { t: ' ' + pad(r.name, names) + GAP, c: 'inactive' },
+      { t: pad(first, states), c: 'inactive' }, ...(shares ? [{ t: GAP + padStart(r.share, shares), c: 'inactive' as const }] : [])] }
+  })
 }
 
 // The watchdog's line: on or off, the doctors it started in the last 12 h

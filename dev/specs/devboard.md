@@ -100,8 +100,10 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    The NOW card holds the runner's, the bug runner's and the tools runner's state, one line each, in columns (the
    maintainer, 2026-10-13: "can the runners be stacked vertically? so that their indicators line up"): the names
    padded to the longest shown, the states at one x, the shares right-aligned in the last column ("< 1 %" lines up on
-   its "%"); then the others' share, then the watchdog's line. On a narrow board the state is cut with …, never the
-   name or the share; with no share read yet, no last column; a runner the board does not show has no line. The
+   its "%"), each runner's Pause and Session two columns after its % (the maintainer, 2026-10-27: "Buttons after the
+   %"); then the others' share, then the watchdog's line. The state column is at most 30 wide: a longer state, or one
+   on a narrow board, is cut with … and shows whole, wrapped under it, while the pointer is on it; never the name, the
+   share or a button is cut; with no share read yet, no last column; a runner the board does not show has no line. The
    states: "building", "waiting for an
    item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
    Each runner says "paused by you" with an amber dot while you paused it: the RUNNERS card's Pause (state/PAUSED) or its

@@ -97,8 +97,9 @@ Layout:
   (its name and live time; no Close button, the pane's own ✕ or Escape closes it) the RUNNERS card
   (`hooks/components/Runners.tsx`), across the board: Pause or Resume for every runner, and Stop, at the right end of
   its title line (stopped by you, Start); in it the NOW card, each runner's state a line, in columns: the names
-  padded, the states at one x, its own use of the week right-aligned, then Pause (Resume while you paused it) and Session
-  (while it runs one) as on its In flight card since v1.177.3, the others' use, then the
+  padded, the states at one x (at most 30 wide, a longer one cut with … and whole on hover), its own use of the week
+  right-aligned, then two columns after it Pause (Resume while you paused it) and Session (while it runs one) as on its
+  In flight card since v1.177.3, the others' use, then the
   watchdog's line (`hooks/runnerrows.ts`, `hooks/components/Now.tsx`); under it the SETTINGS card, the runners'
   session settings, each runner in its own thin box (`SettingsBox.tsx`), with a plan line and a
   build line: model and effort, the build line's workflows too, each

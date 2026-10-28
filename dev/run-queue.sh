@@ -43,19 +43,19 @@
 # are rerun alone; a flake goes to flaky.log, a real failure becomes an S · bug queue item ("<test> fails on vX.Y.Z").
 # Its state is in tests-job.json for the devboard.
 # The bug runner (tmux pr-watch-bugs, LANE=bugs; the maintainer, 2026-10-06: "I want a separate queue for the bugs,
-# given that we have a separate runner for them"): the same loop on WORK.md's "## Bugs (in order)" list, beside the
+# given that we have a separate runner for them"): the same loop on the queue folder dev/queue/bugs/, beside the
 # feature runner, in its own folders (../pr-watch-work/bugs, ../pr-watch-work/bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);
 # its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. run-queue.sh queue-add puts an item tagged
-# *(<size> · bug)* in inbox/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
+# *(<size> · bug)* in dev/queue/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
 # over what the other pushed.
 # The tests runner (tmux pr-watch-testfix, LANE=testfix; the maintainer, 2026-10-21: "I basically want to take the tests
 # from the bug runner queue and put them in a separate runner to run in parallel, and not pile up"): the same loop on its
-# own queue, dev/tests-work.md, in its own folders (../pr-watch-work/testfix, testfix-fix, queue-testfix, park-testfix,
+# own queue, the folder dev/queue/tests/, in its own folders (../pr-watch-work/testfix, testfix-fix, queue-testfix, park-testfix,
 # inbox/tests/, STOP-testfix, .shipped-testfix); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
 # The tests job's failures go there (queue-add --lane tests), no longer to the Bugs. It runs only the failing test's file, never the full suite, and starts an
 # item only while the load average is under its limit (state/sessions.json's testfix load, default 20; "waiting: load N").
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools, runner/tools-runner.sh; the maintainer, 2026-10-07: "I
-# hoped it would be automated", then a third runner): the tools' own queue (work.md), one item at a time, in a worktree
+# hoped it would be automated", then a third runner): the tools' own queue (dev/queue/tools/), one item at a time, in a worktree
 # of the tools, merged into the tools' main; its queue.log lines start "[tools] "; it shares the session and the waits
 # (runner/ts/session.ts, waits.ts), the start, stop and restart (runner/ts/control.ts, restart.ts), and the watchdog
 # (runner/ts/watchdog.ts).
@@ -68,9 +68,9 @@
 # One line per step in queue.log, with each session's cost.
 # Each Claude session takes its lane's settings from the dev board (state/sessions.json, run-queue.sh settings) as it
 # starts: --model, --effort, and with workflows on a build may run its review as one workflow.
-# Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): each pass puts its list in order
-# (run-queue.sh groom: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
-# tools runner the tools' work.md; after each add one short groom session (runner/ts/groom.ts) drops what it proves
+# Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): the lists are read in one order
+# (devboard/hooks/reader/order.ts: "Pinned: first" items on top, then size, then kind, move-outs last), the
+# tools runner's too; after each add one short groom session (runner/ts/groom.ts) drops what it proves
 # shipped or there twice, and asks the maintainer about the rest (state/groom.json, the dev board's Waiting on the side).
 # Paused (the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
 # "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require

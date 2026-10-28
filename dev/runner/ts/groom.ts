@@ -50,7 +50,7 @@ function foldRules(t: string, repo: string, scope: Scope): string {
     `${t}/run-queue.sh queue-add <name> <file> ${lane} --force, then for each part still queued ${t}/run-queue.sh groom ` +
     `drop ${drop} "<part title start>" "folded into <the merged title>"` +
     (scope === 'tools' ? '.' : ' (a part still pending in the inbox: delete its file instead).')
-  const ask = scope === 'tools' ? 'tools' : '<queue|bugs|waiting>'
+  const ask = scope === 'tools' ? 'tools' : '<queue|bugs>'
   return 'Then carry out these rules yourself. ' +
     '(a) two or more S · docs items fold into one docs item. ' +
     '(b) two or more small refactor items (title starting "Move-out:", S or M) fold into an open wave of at most 6 ' +
@@ -98,7 +98,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
     "or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and " +
     `proven: ${t}/run-queue.sh groom drop <queue|bugs> "<title start>" "<the proof in a few words: the commit, ` +
     'the release or the other item>". Against a decision, or two items to merge: ' +
-    `${t}/run-queue.sh groom ask <queue|bugs|waiting> "<title start>" "<the decision or the other item, in a few ` +
+    `${t}/run-queue.sh groom ask <queue|bugs> "<title start>" "<the decision or the other item, in a few ` +
     `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
 }
 

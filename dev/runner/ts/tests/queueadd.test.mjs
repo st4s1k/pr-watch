@@ -1,65 +1,50 @@
 // queue-add (runner/ts/tools/queue-add.mjs, its pure parts queueadd.ts and stringscrub.ts) in made-up clones: a failing
-// test's item goes to the tests runner's inbox alone, said as "tests place N of M" (the maintainer, 2026-10-21: "I
+// test's item goes to the tests runner's folder alone, said as "tests place N of M" (the maintainer, 2026-10-21: "I
 // basically want to take the tests from the bug runner queue and put them in a separate runner"); a bug with no lane to
-// the bug runner's; a tools item is one file in dev/queue/tools/ (branch `queue`) with its Queued line, at the place
-// the rule gives it; a lane that is none of the four, a title already there, an item with no tag or a number first is
-// refused; an error item names its record; the strings check's words are put out. Nothing real is read or written:
-// the tool runs in a node of its own on the temp folders (PR_WATCH_TOOLS, PR_WATCH_REPO, PR_WATCH_WORK). Run:
-//   node --test runner/ts/tests/queueadd.test.mjs
+// the bug runner's; an item is a pair in dev/queue/<lane>/ (branch `queue`) with its Queued line, at the place the rule
+// gives it; a lane that is none of the four, a title already there, an item with no tag or a number first is refused;
+// an error item names its record; the strings check's words are put out; a new flaky test is parked while the two items
+// it waits for are queued. Nothing real is read or written: the tool runs in a node of its own on the temp folders
+// (PR_WATCH_TOOLS, PR_WATCH_REPO). Run:
+//   node --no-warnings --test runner/ts/tests/queueadd.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { placeLine, withRecord } from '../queueadd.ts'
 import { said, scrub, stringsPattern } from '../stringscrub.ts'
+import { STRINGS } from './queueaddkit.mjs'
 import { git, item, queueClone } from './queuekit.mjs'
-import { clone, STRINGS } from './queueaddkit.mjs'
 
 const HOME = '/Users/' + 'sgirl' + 'ea'               // written in pieces: the strings check reads this file too
 const REPO = 'acme' + '-api'
 const TESTS_ITEM = '**tests.test_a.A.test_one fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n'
 const OTHER = '**tests.test_b.B.test_two fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n'
 
-test("a failing test's item goes to inbox/tests alone, said as tests place, the second counting the first", (it) => {
-  const k = clone(it)
+// A queue clone and the tool run by hand on it: its add(<name>, <text>, ...flags)
+function adding(t) {
+  const k = queueClone(t)
+  mkdirSync(join(k.clone, 'tests'))
+  writeFileSync(join(k.clone, 'tests', 'strings.sh'), STRINGS)
+  return { ...k, add: (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags]) }
+}
+
+test("a failing test's item goes to dev/queue/tests alone, said as tests place, the second counting the first", (t) => {
+  const k = adding(t)
   const ran = k.add('bug-a', TESTS_ITEM, '--lane', 'tests')
   assert.equal(ran.status, 0, ran.stderr)
-  assert.match(ran.stdout, /^tests place 1 of 1: after '\(top\)', before '\(end\)'\n/)
-  assert.deepEqual([k.files('tests'), k.files('bugs'), k.files()], [['01-bug-a.item'], [], []])
+  assert.match(ran.stdout, /^tests place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/tests\/bug-a\.json\n$/)
+  assert.deepEqual([k.folder('tests'), k.folder('bugs')], [['bug-a.json'], []])
   assert.match(k.add('bug-b', OTHER, '--force', '--lane', 'tests').stdout, /tests place 2 of 2/)
-  assert.deepEqual(k.files('tests'), ['01-bug-a.item', '02-bug-b.item'])
+  assert.deepEqual(k.folder('tests'), ['bug-a.json', 'bug-b.json'])
   const plain = k.add('bug-c', TESTS_ITEM)          // with no lane: the bug runner's, as before
   assert.equal(plain.status, 0, plain.stderr)
-  assert.deepEqual(k.files('bugs'), ['01-bug-c.item'])
+  assert.deepEqual(k.folder('bugs'), ['bug-c.json'])
+  assert.deepEqual(k.onOrigin('tests'), ['bug-a.json', 'bug-b.json'])   // pushed on `queue`
 })
 
-test('a queue with no tests file is empty', (it) => {
-  const k = clone(it)
-  git(k.repo, 'rm', '-q', 'dev/tests-work.md')
-  git(k.repo, 'commit', '-q', '-m', 'gone')
-  git(join(k.work, 'dev'), 'pull', '-q')
-  const ran = k.add('bug-a', TESTS_ITEM, '--lane', 'tests')
-  assert.equal(ran.status, 0, ran.stderr)
-  assert.match(ran.stdout, /tests place 1 of 1/)
-})
-
-test('a pending item at or after the new place moves one down; the item being built and a removal are not counted', (it) => {
-  const k = clone(it)
-  writeFileSync(join(k.repo, 'WORK.md'), '## Queue (in order)\n\n## Bugs (in order)\n\n1. **Being built.** *(S · bug)* x\n' +
-    '2. **Removed.** *(S · bug)* x\n3. **Big.** *(L · bug)* x\n')
-  git(k.repo, 'commit', '-q', '-am', 'bugs')
-  git(join(k.work, 'dev'), 'pull', '-q')
-  writeFileSync(join(k.tools, 'state', 'queue.log'), '2026-10-23 09:00 [bugs] start: Being built.\n')
-  mkdirSync(join(k.tools, 'inbox', 'bugs'), { recursive: true })
-  writeFileSync(join(k.tools, 'inbox', 'bugs', 'remove-x.txt'), 'Removed\n')
-  writeFileSync(join(k.tools, 'inbox', 'bugs', '02-later.item'), '**Later.** *(L · bug)* x\n')
-  const ran = k.add('urgent', '**Urgent.** *(M · bug)* x\nPinned: first\n')
-  assert.match(ran.stdout, /^bugs place 1 of 3: after '\(top\)', before 'Big\.'\n/)
-  assert.deepEqual(k.files('bugs'), ['01-urgent.item', '03-later.item'])
-})
-
-test('a numbered item, one with no tag, and an unconfirmed visible one are refused with why, and nothing is written', (it) => {
-  const k = clone(it)
+test('a numbered item, one with no tag, and an unconfirmed visible one are refused with why, and nothing is written', (t) => {
+  const k = adding(t)
   const numbered = k.add('numbered', '1. **A numbered one.** *(S · bug)* Text.\n')
   assert.equal(numbered.status, 1)
   assert.match(numbered.stderr, /^not queued: its first line starts with a number; begin it with its bold title/)
@@ -72,16 +57,29 @@ test('a numbered item, one with no tag, and an unconfirmed visible one are refus
   const lane = k.add('z', TESTS_ITEM, '--lane', 'nonsense')
   assert.equal(lane.status, 2)
   assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tools, tests\n")
+  assert.deepEqual([k.folder('app'), k.folder('bugs'), k.folder('tests')], [[], [], []])
   assert.ok(!existsSync(join(k.tools, 'inbox')))
 })
 
-test('an item lands with the strings check\'s words put out of it, said; an error item names its record', (it) => {
-  const k = clone(it)
+test('an item lands with the strings check\'s words put out of it, said; an error item names its record', (t) => {
+  const k = adding(t)
   const ran = k.add('error-1247a2c96ec2', `- **A path ${HOME}/Workspace/x is named.** *(S · bug)* And ${REPO} fails.\n`)
   assert.equal(ran.status, 0, ran.stderr)
   assert.match(ran.stdout, /^scrubbed 2 personal or company strings \(tests\/run\.sh's check\)\nbugs place 1 of 1/)
-  assert.equal(readFileSync(join(k.tools, 'inbox', 'bugs', '01-error-1247a2c96ec2.item'), 'utf8'),
-    '**A path ~/Workspace/x is named.** *(S · bug)* And team-repo fails.\nError record: 1247a2c96ec2.\n')
+  assert.equal(JSON.parse(k.read(k.tools, 'queue', 'bugs', 'error-1247a2c96ec2.json')).title, 'A path ~/Workspace/x is named.')
+  assert.equal(k.read(k.tools, 'queue', 'items', 'error-1247a2c96ec2.md'), 'And team-repo fails.\nError record: 1247a2c96ec2.\n')
+})
+
+test('a new flaky test is only named while the in-place writes item is in a queue folder; not once it is gone', (t) => {
+  const k = adding(t)
+  const add = k.add('held', item('Tests never write a file a running app reads in place.'), '--lane', 'app')
+  assert.equal(add.status, 0, add.stderr)
+  const flaky = k.add('flaky-test_a', item('tests.test_a.A.test_one is flaky.'))
+  assert.match(flaky.stdout, /^parked: named in flaky\.log, not queued/)
+  assert.deepEqual(k.folder('bugs'), [])
+  k.run('queuedir', ['drop', 'app', 'held', 'built'])
+  assert.equal(k.add('flaky-test_a', item('tests.test_a.A.test_one is flaky.')).status, 0)
+  assert.deepEqual(k.folder('bugs'), ['flaky-test_a.json'])
 })
 
 test('the strings check\'s words: a home path as ~, a team repo as team-repo, a number as …; none without the check', () => {
@@ -135,10 +133,9 @@ test('a tools item is a pair in the queue folder with a queued time, at the rule
   assert.equal(git(k.origin, 'rev-parse', 'main'), main)
 })
 
-test('once a lane is in dev/queue/<lane>/, queue-add writes and pushes its pair on `queue` for app, bugs and tests', (t) => {
+test('queue-add writes and pushes its pair on `queue` for app, bugs and tests', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
-  for (const l of ['app', 'bugs', 'tests']) writeFileSync(join(k.tools, 'queue', `migrated-${l}.txt`), 'migrated\n')
   const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
   const appRes = add('feat', item('An app feature.', 'S', 'feature', 'Confirmed: the maintainer, 2026-10-26: "yes".\n'))
   assert.equal(appRes.status, 0, appRes.stderr)

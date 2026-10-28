@@ -1,9 +1,9 @@
 // The tests job run for real: run-queue.sh tests by node (testsloop.ts, suite.ts, testpick.ts, bugitems.ts, the real
 // world in testsworld.mjs, pickworld.mjs and world.mjs's bugWorld) in a temp HOME (homekit.mjs) with git and a fake
 // tests/run.sh: a first release tested in ../pr-watch-work/test by the full suite (the night's run) and passed; a
-// failure that fails in the rerun too queued as a bug item in the tests runner's inbox (the real queue-add), a flake
+// failure that fails in the rerun too queued as a bug item in the tests runner's queue folder (the real queue-add), a flake
 // in flaky.log and an item; tests-job.json, .tested-tag; a later release's changed files' tests as a fake
-// tests/changed.py names them, the pictures left out; queue-bugs: each failure an item, none in the bug runner's inbox,
+// tests/changed.py names them, the pictures left out; queue-bugs: each failure an item, none in the bug runner's queue,
 // one queued already said and not queued again. The parts on made-up worlds: suite.test.mjs, testsloop.test.mjs,
 // testpick.test.mjs, bugitems.test.mjs. It was devboard/tests/test_testsjob.py and test_bugitems.py.
 // Run by node's own test runner (devboard/check.sh runner):
@@ -15,7 +15,6 @@ import { test } from 'node:test'
 import { isoSeconds } from '../../../devboard/hooks/reader/clock.ts'
 import { home, read, SAID, STAMP, write } from './homekit.mjs'
 
-const WORK = '# Work\n\n## Bugs (in order)\n\n## Queue (in order)\n\n1. **Something.** *(S · feature)* Text.\n'
 // A fake tests/run.sh: its call in ~/runs.log, its output the next file in ~/outputs (none left: passed); after the
 // last one, Stop is pressed, so the job ends at its next look
 const RUN = `#!/bin/sh
@@ -49,7 +48,6 @@ function testsHome(it) {
   const origin = join(h.home, 'origin.git')
   h.git(h.home, 'init', '-q', '--bare', '-b', 'main', origin)
   write(join(h.repo, 'tests', 'run.sh'), RUN, 0o755)
-  write(join(h.repo, 'WORK.md'), WORK)
   h.git(h.repo, 'init', '-q', '-b', 'main')
   h.git(h.repo, 'add', '-A')
   h.git(h.repo, 'commit', '-q', '-m', 'v1.2.0')
@@ -58,7 +56,7 @@ function testsHome(it) {
   h.git(h.repo, 'push', '-q', '--tags', 'origin', 'main')
   h.git(h.repo, 'fetch', '-q', 'origin')
   h.git(h.repo, 'worktree', 'add', '-q', '--detach', h.test)
-  h.git(h.repo, 'worktree', 'add', '-q', '--detach', join(h.work, 'dev'))   // the build's WORK.md
+  h.git(h.repo, 'worktree', 'add', '-q', '--detach', join(h.work, 'dev'))   // the build folder
   h.sha = h.git(h.repo, 'rev-parse', 'v1.2.0')
   write(h.state('queue.log'), '')
   // origin/main scanned already: the SonarQube look (sonar.ts) scans nothing, never the live server; again after a
@@ -70,9 +68,9 @@ function testsHome(it) {
   h.job = () => JSON.parse(read(h.state('tests-job.json')))
   h.runs = () => read(join(h.home, 'runs.log')).split('\n').filter(Boolean)
   h.suiteLog = () => join(h.t, 'sessions', `suite-${h.sha.slice(0, 7)}.log`)
-  h.items = () => {
-    const dir = join(h.t, 'inbox', 'tests')
-    return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.item')).sort() : []
+  h.items = (lane = 'tests') => {                    // the lane's items in the queue folder
+    const dir = join(h.t, 'queue', lane)
+    return existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.json')).sort() : []
   }
   return h
 }
@@ -94,7 +92,7 @@ test('a new release is tested in ../pr-watch-work/test by the full suite and pas
   assert.equal(read(h.suiteLog()), 'ALL CHECKS PASSED (Ran 3 tests)\n')
 })
 
-test('a test that fails alone too becomes a bug item in the tests runner\'s inbox', async (it) => {
+test('a test that fails alone too becomes a bug item in the tests runner\'s queue folder', async (it) => {
   const h = testsHome(it)
   h.outputs(FAILED, AGAIN)
   await h.ok(h.runQueue(['tests']))
@@ -103,7 +101,7 @@ test('a test that fails alone too becomes a bug item in the tests runner\'s inbo
   assert.match(log, new RegExp(SAID + `  suite ${h.sha.slice(0, 7)} \\(0 min\\): failed test_x - rerunning 1, 4 at a time\n` +
     STAMP + '    FAIL test_x\\.A\\.test_a: AssertionError: 1 != 2\n'))
   assert.match(log, new RegExp(SAID + '  tests v1\\.2\\.0: test_x\\.A\\.test_a: tests place 1 of 1: '))
-  assert.ok(read(join(h.t, 'inbox', 'tests', '01-bug-test_x-A-test_a.item')).includes('First error: AssertionError: 1 != 3.'))
+  assert.ok(read(join(h.t, 'queue', 'items', 'bug-test_x-A-test_a.md')).includes('First error: AssertionError: 1 != 3.'))
   const job = h.job()
   assert.deepEqual([job.lastDone.state, job.failed, job.queued], ['failed', ['test_x.A.test_a'], ['test_x.A.test_a']])
   assert.equal(read(h.suiteLog() + '.rerun'), AGAIN)
@@ -115,7 +113,7 @@ test('a test that passes alone is a flake: flaky.log and an item', async (it) =>
   await h.ok(h.runQueue(['tests']))
   assert.match(h.log(), new RegExp(SAID + '  rerun passed: flakes under load\n' + STAMP + '  flaky test_a: tests place '))
   assert.match(read(h.state('flaky.log')), new RegExp(`^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d ${h.sha.slice(0, 7)} test_x\\.A\\.test_a\n$`))
-  assert.deepEqual(h.items(), ['01-flaky-test_a.item'])
+  assert.deepEqual(h.items(), ['flaky-test_a.json'])
   assert.equal(h.job().lastDone.state, 'passed')
 })
 
@@ -142,21 +140,20 @@ test("a later release runs only its changed files' tests, the pictures left out"
   assert.deepEqual([h.job().lastDone.kind, read(h.state('.tested-tag'))], ['changed', 'v1.2.1\n'])
 })
 
-test('queue-bugs: each failure an item in the tests inbox, none in the bug runner\'s; one queued already is said, not again',
+test('queue-bugs: each failure an item in the tests queue folder, none in the bug runner\'s; one queued already is said, not again',
   async (it) => {
     const h = testsHome(it)
     const suite = join(h.t, 'sessions', 'suite-abc1234.log')
     write(suite, SUITE)
     const r = await h.ok(h.runQueue(['queue-bugs', 'v1.2.0', suite]))
-    assert.deepEqual(h.items(), ['01-bug-test_x-A-test_a.item', '02-bug-test_y-C-setUpClass.item', '03-bug-check-syntax.item'])
-    assert.ok(read(join(h.t, 'inbox', 'tests', '01-bug-test_x-A-test_a.item')).startsWith(
-      '**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job on release v1.2.0 ('))
+    assert.deepEqual(h.items(), ['bug-check-syntax.json', 'bug-test_x-A-test_a.json', 'bug-test_y-C-setUpClass.json'])
+    assert.ok(read(join(h.t, 'queue', 'items', 'bug-test_x-A-test_a.md')).startsWith(
+      'Found by the tests job on release v1.2.0 ('))
     assert.ok(r.out.includes('  tests v1.2.0: check.syntax: tests place'))   // on the tmux pane too
     const names = ['test_x.A.test_a', 'test_y.C.setUpClass', 'check.syntax']
     assert.deepEqual([h.job().state, h.job().failed, h.job().queued], ['failed', names, names])
     await h.ok(h.runQueue(['queue-bugs', 'v1.2.1', suite]))
     assert.equal(h.items().length, 3)
     assert.match(h.log(), new RegExp(SAID + '  tests v1\\.2\\.1: test_x\\.A\\.test_a already queued(\n|$)'))
-    assert.deepEqual([existsSync(join(h.t, 'inbox', 'bugs')) ? readdirSync(join(h.t, 'inbox', 'bugs')) : [],
-      readdirSync(join(h.t, 'inbox')).filter((n) => n.endsWith('.item'))], [[], []])
+    assert.deepEqual([h.items('bugs'), h.items('app'), existsSync(join(h.t, 'inbox'))], [[], [], false])
   })

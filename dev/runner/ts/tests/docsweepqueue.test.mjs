@@ -3,36 +3,19 @@
 // listed for re-shooting at their size; one item, a bullet per page, its drifts bundled; a page under dev/ never
 // queued; a page whose sweep item still waits is left, a sweep item that waits folds into the new one; nothing queued
 // when nothing drifted; begin starts from the release the last sweep saw. The session around it: docsweep.test.mjs.
-// Everything in temp folders (a tools root, a made-up clone and build folder), never the live inbox, state/ or WORK.md.
+// Everything in temp folders (a tools root, a made-up clone), never the live inbox, state/ or queue folder.
 // Run: node --test runner/ts/tests/docsweepqueue.test.mjs
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { crc32, deflateSync } from 'node:zlib'
+import { filesIn } from '../item.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
-const WORK = (more = '', waiting = '') => `# Work
-
-## Waiting for the maintainer
-
-What waits.
-
-${waiting}
-## Bugs (in order)
-
-1. **A bug.** *(S · bug)* Text.
-
-## Queue (in order)
-
-1. **A polish.** *(S · polish)* Text.
-2. **A feature.** *(M · feature)* Text.
-${more}
-## Later
-`
 const CARDS = '# Cards\n\nPress **Check** to look again.\n\n![The cards](cards.png)\n\n<img src="cards-open.png" width="400">\n' +
   '\n![Gone](gone.png) and `![a ticket\'s file](attachment/content/123)`\n'
 const CARDS_PAGE = 'docs/using/cards/README.md'
@@ -80,29 +63,34 @@ function sweeping(it) {
     'docs/using/dashboard.png': png(64, 32), 'dev/devboard/README.md': '# The dev board\n\n![The board](board.png)\n',
     'dev/devboard/board.png': png(20, 10) })
   git(clone, 'tag', 'v1.3.1')
-  const work = join(d, 'pr-watch-work')
-  const env = { ...process.env, HOME: d, PR_WATCH_TOOLS: t, PR_WATCH_REPO: clone, PR_WATCH_WORK: work }
+  const env = { ...process.env, HOME: d, PR_WATCH_TOOLS: t, PR_WATCH_REPO: clone }
   for (const k of ['LANE', 'HELD', 'WHO']) delete env[k]
   const s = {
     t, clone, env,
-    queuedInWork: (more = '', waiting = '') => {
-      rmSync(join(work, 'dev'), { recursive: true, force: true })
-      repo(join(work, 'dev'), { 'WORK.md': WORK(more, waiting) })
+    // <text> queued in the queue folder (queue-add), then parked when <park>: what waits for the sweep to see
+    queued: (name, text, park = false) => {
+      const file = join(d, name + '.txt')
+      put(file, text)
+      const run = (...args) => spawnSync(process.execPath, ['--no-warnings', CLI, ...args], { encoding: 'utf8', env })
+      const added = run('queue-add', name, file, '--force', '--lane', 'app')
+      assert.equal(added.status, 0, name + added.stderr)
+      if (park) {
+        run('queuedir', 'park', 'app', name, 'waits')   // its push fails (no origin here): the move is made all the same
+        assert.ok(existsSync(join(t, 'queue', 'parked', 'app', name + '.json')), name)
+      }
     },
     sweep: (...args) => {
       const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'docsweep', ...args], { encoding: 'utf8', env })
       assert.equal(r.status, 0, r.stdout + r.stderr)
       return r.stdout.trim()
     },
-    items: (folder = 'inbox') => {               // { name: text } of the folder's .item files
-      const where = join(t, folder)
-      return Object.fromEntries((existsSync(where) ? readdirSync(where) : []).filter((n) => n.endsWith('.item')).sort()
-        .map((n) => [n, readFileSync(join(where, n), 'utf8')]))
+    items: (lane = 'app') => {                   // { id: text } of the items in the lane's queue folder
+      const root = join(t, 'queue')
+      return Object.fromEntries(filesIn(root, join(root, lane)).map((i) => [i.name, i.text]))
     },
+    inbox: () => (existsSync(join(t, 'inbox')) ? readdirSync(join(t, 'inbox')) : []),   // what is left in the inbox
     record: () => JSON.parse(readFileSync(join(t, 'state', 'docsweep.json'), 'utf8')),
-    removals: () => (existsSync(join(t, 'inbox')) ? readdirSync(join(t, 'inbox')) : []).filter((n) => n.startsWith('remove-')),
   }
-  s.queuedInWork()
   return s
 }
 const only = (s) => {
@@ -116,7 +104,7 @@ test('a release that renamed a button queues one item for the page that names it
   s.sweep('begin')
   s.sweep('drift', CARDS_PAGE, 'Press Check', 'Check now', 'v1.3.1')
   assert.equal(s.sweep('queue'), `1 queued: ${CARDS_PAGE}`)
-  assert.deepEqual(Object.keys(s.items()), ['01-docs-sweep.item'])   // a docs item first among the S, by the turns
+  assert.deepEqual(Object.keys(s.items()), ['docs-sweep'])   // a docs item first among the S, by the turns
   const text = only(s)
   assert.ok(text.startsWith(`**Docs sweep: ${CARDS_PAGE}.** *(S · docs)*\n`), text)
   assert.ok(text.includes(`\n- ${CARDS_PAGE}\n  - It still says Press Check; it is Check now since v1.3.1.\n`), text)
@@ -174,7 +162,7 @@ test('a page under dev/ is never queued: neither its drift nor its pictures (the
   s.sweep('picture', 'dev/devboard/README.md', 'dev/devboard/board.png', 'v1.3.1')
   assert.equal(s.sweep('queue'), 'nothing drifted')
   assert.deepEqual(s.items(), {})
-  assert.deepEqual(s.items(join('queue', 'tools')), {})
+  assert.deepEqual(s.items('tools'), {})
   s.sweep('begin')
   s.sweep('drift', './dev/devboard/README.md', 'the Gate box', 'the Gate room', 'v1.3.1')
   s.sweep('drift', 'README.md', 'Check', 'Check now', 'v1.3.1')
@@ -190,15 +178,12 @@ test('new pages fold into the sweep item that waits in the Queue, a maintainer l
     'the app.\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n' +
     'Change only what drifted; the page\'s other words stay.\nConfirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep "\n' +
     'Confirmed: the maintainer, 2026-10-20: "fold them"\n'
-  const lines = old.split('\n')
-  s.queuedInWork('3. ' + [lines[0], ...lines.slice(1, -1).map((l) => '   ' + l)].join('\n') + '\n')
+  s.queued('docs-sweep-old', old)
   s.sweep('begin')
   s.sweep('drift', CARDS_PAGE, 'Press Check', 'Check now', 'v1.3.1')
   s.sweep('drift', 'README.md', 'other', 'new', 'v1.3.1')   // waits already: left
   assert.equal(s.sweep('queue'), `1 queued: ${CARDS_PAGE} · 1 already queued: README.md`)
-  const [removal] = s.removals()
-  assert.equal(readFileSync(join(s.t, 'inbox', removal), 'utf8'), 'Docs sweep: README.md\n')
-  const text = only(s)
+  const text = only(s)                              // the old pair went out, the new one holds both
   assert.ok(text.startsWith(`**Docs sweep: README.md, ${CARDS_PAGE}.** *(S · docs)*\n`), text)
   assert.ok(text.includes('\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n'), text)
   assert.ok(!text.includes('it is new since'))
@@ -215,7 +200,6 @@ test('new pages fold into a sweep item that waits in the inbox, its file gone; a
   s.sweep('begin')
   s.sweep('drift', CARDS_PAGE, 'Press Check', 'Check now', 'v1.3.1')
   assert.equal(s.sweep('queue'), `1 queued: ${CARDS_PAGE}`)
-  assert.deepEqual(s.removals(), [])
   let text = only(s)
   assert.ok(text.startsWith(`**Docs sweep: README.md, ${CARDS_PAGE}.** *(S · docs)*\n`), text)
   assert.ok(text.includes('\n- README.md\n  - It still says Check;'))
@@ -227,20 +211,22 @@ test('new pages fold into a sweep item that waits in the inbox, its file gone; a
   older.sweep('drift', CARDS_PAGE, 'Press Check', 'Check now', 'v1.3.1')
   older.sweep('queue')
   text = only(older)
+  assert.deepEqual(older.inbox(), [])               // the old file is gone
   assert.ok(text.startsWith(`**Docs sweep: README.md, ${CARDS_PAGE}.**`), text)
   assert.ok(text.includes('\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n'), text)
 })
 
-test('a page whose sweep item still waits (Queue, Waiting, inbox) is left', (t) => {
-  const s = sweeping(t)
+test('a page whose sweep item still waits (queue folder, parked, inbox) is left', (t) => {
   const queued = `**${CARDS_PAGE} still says Press Check; it is Check now since v1.3.1.** *(S · docs)* x\n`
-  for (const where of ['queue', 'waiting', 'inbox']) {
-    s.queuedInWork(where === 'queue' ? `3. ${queued}` : '', where === 'waiting' ? `- ${queued}` : '')
+  for (const where of ['queue', 'parked', 'inbox']) {
+    const s = sweeping(t)
     if (where === 'inbox') put(join(s.t, 'inbox', '02-docs-cards.item'), queued)
+    else s.queued('docs-cards', queued, where === 'parked')
     s.sweep('begin')
     s.sweep('drift', CARDS_PAGE, 'Press Check', 'Check now', 'v1.3.1')
     assert.equal(s.sweep('queue'), `0 queued · 1 already queued: ${CARDS_PAGE}`, where)
-    assert.deepEqual(Object.keys(s.items()), where === 'inbox' ? ['02-docs-cards.item'] : [], where)
+    assert.deepEqual(Object.keys(s.items()), where === 'queue' ? ['docs-cards'] : [], where)
+    assert.deepEqual(s.inbox(), where === 'inbox' ? ['02-docs-cards.item'] : [], where)
   }
 })
 

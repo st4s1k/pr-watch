@@ -45,7 +45,6 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   subjects(from: string, to: string): string[]      // the commit subjects after <from> up to <to>, oldest first
-  queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
   workAt(sha: string): string                       // the queue folder's items as a list, as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
@@ -226,7 +225,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       start = ''
       const added = applyInbox(w)                   // new items and removals, put into the queue folder
       await w.groom(w.list, added)                  // an item added (or one left wanted): the groom looks
-      w.queueBase(from)
       const work = w.workAt(from)
       const item = vip?.title ?? firstItem(work, w.list)   // the item being shipped removed itself there
       if (w.lane === 'bugs' || w.lane === 'testfix') {

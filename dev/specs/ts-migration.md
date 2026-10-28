@@ -97,7 +97,8 @@ is called through `run-queue.sh <part>` (the one entry hooks and skills call) or
 1. No new Python in dev/: the ratchet, the boy-scout port, items written in TypeScript (S)
 2. groom.py (M) · 3. queuedir.py, queue-migrate.py (M) · 4. queue-add.py, tools-work.py (M)
    — then "The queue is a folder of item files", parts 3 and 4 (part 4 deletes inbox-apply, queuefile, queue-insert,
-   queue-remove, workmd-merge, queue-order)
+   queue-remove, workmd-merge, queue-order). Done in "list-era code goes", part 1: inbox-apply, queue-insert and
+   queue-remove are deleted, queue-migrate became inbox-take, queuefile is cut to an item's text helpers
 5. usage: report and readers (M) · 6. usage: the gate (M) · 7. sessions: live, endsession, follow (M)
 8. errors: errorstore, cameback, requeued (M) · 9. errorwatch (M) · 10. settings, tools-flight, health (M)
 11. docsweep (M) · 12. the pictures' checks (M) · 13. ship.py and its checks (M) · 14. the last runner helpers (M)

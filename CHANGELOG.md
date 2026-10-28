@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a background review's answer with a `$` being refused
+
+- **Fixed** A background review no longer leaves a question open when its answer quotes code. The `pr-review` skill
+  now puts text arguments of `review-plan.py` (`answer`, `ask`, `limit`) in single quotes, so a `$` or a backtick
+  stays plain text. In double quotes, `${IN_PLAY_ENABLED:false}` was read as a variable and the call was refused.
+
 ## v1.263.0 · 2026-10-28
 
 ### My PRs: what a push fixed sits in the Push step, one row per fix

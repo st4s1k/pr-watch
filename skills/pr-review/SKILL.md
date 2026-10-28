@@ -378,6 +378,9 @@ argument (`-L '/a == b/,+1'`). So each call is one command with its values writt
 `<prw>` the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they
 have a space; never a path built from a folder: the list does not match it), and what an earlier call printed
 (`<head>`, `<marker-id>`).
+**Text arguments go in single quotes** (an answer, a question, a limit, a finding): a `$`, a backtick or `!` from the code
+is then plain text. In double quotes Bash reads `${IN_PLAY_ENABLED:false}` as a variable and the call is refused. Why: record
+f1788571a255, an answer left its question open on the lock. A single quote inside the text is written as `'\''`, or left out.
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
 prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
 there first. Search with `grep` or `rg` in Bash (or the Grep tool where there is one); look for files and folders
@@ -628,7 +631,7 @@ lock's fold "What the review checked", where the author reads what is checked on
 
 <!-- one plain command per Bash call -->
 ```bash
-<review-plan.py> ask <status-file> <source> <question>
+<review-plan.py> ask <status-file> <source> '<question>'
 ```
 
 It prints the question's number. A private review writes none.
@@ -727,10 +730,10 @@ argument: the lock links it. Before the verdict, write the broad search and each
 
 <!-- one plain command per Bash call -->
 ```bash
-<review-plan.py> answer <status-file> <n> yes <answer>
-<review-plan.py> answer <status-file> <n> no <answer> <comment-link>
+<review-plan.py> answer <status-file> <n> yes '<answer>'
+<review-plan.py> answer <status-file> <n> no '<answer>' <comment-link>
 <review-plan.py> searched <status-file> <files> <lines> <found> [<earlier-comments>]
-<review-plan.py> limit <status-file> <not-checked>
+<review-plan.py> limit <status-file> '<not-checked>'
 ```
 
 `searched` takes the changed files and lines you read for anything else, and how many new problems that found.

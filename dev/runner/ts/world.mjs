@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync,
   renameSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
@@ -15,6 +16,10 @@ import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
 import { filesIn, onceTo } from './item.mjs'
 import { testsJobNext } from './testsjob.ts'
+
+const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', join(homedir(), '.local', 'bin')]    // fixed folders, never the PATH
+export const chop = (s, ch) => { let e = s.length; while (e > 0 && s[e - 1] === ch) e--; return s.slice(0, e) }    // <s> without <ch> at its end
+export const bin = (name) => BIN_DIRS.map((d) => join(d, name)).find((p) => existsSync(p)) ?? name    // a program's full path
 
 export const readJson = (path) => {                         // none or bad JSON: undefined
   try {
@@ -91,7 +96,7 @@ export const darkWake = () =>
 
 const runPython = (args, err) => {
   const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', err] })
-  return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
+  return { ok: ran.status === 0, out: chop(ran.stdout ?? '', '\n') }
 }
 
 // A Python part of the runner run: its exit status and what it printed; its errors go to the tmux pane, as from bash
@@ -116,7 +121,7 @@ const runTool = (name, args, err) => {
   const ran = spawnSync(process.execPath, ['--no-warnings', CLI, name, ...args],
     { encoding: 'utf8', stdio: ['inherit', 'pipe', err], maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, QUEUE_BY: process.env.QUEUE_BY || 'the runner' } })   // queue.log says who moved an item
-  return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
+  return { ok: ran.status === 0, out: chop(ran.stdout ?? '', '\n') }
 }
 
 // One of the dev side's tools run (runner/ts/tools/<name>.mjs, as run-queue.sh <name> runs it), in a node of its own:

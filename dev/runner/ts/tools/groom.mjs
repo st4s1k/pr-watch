@@ -28,7 +28,7 @@ import { EMPTY, EMPTY_TURNS, LISTS, SCOPES, summary, turnKey, turnPast } from '.
 import { pyRepr } from '../pyform.ts'
 import * as queuedir from '../queuedir.mjs'
 import { append, load, save, update } from '../records.mjs'
-import { folders } from '../world.mjs'
+import { chop, folders } from '../world.mjs'
 
 const f = folders()
 
@@ -68,7 +68,7 @@ export function find(lane, start) {
   return name ? at.queue.titleIn(fl, name) : null
 }
 
-const note = (kind, lane, title, why, to) => append(at.record, EMPTY, kind, { list: lane, title: title.replace(/\.+$/, ''), why, ...(to && { to }) })
+const note = (kind, lane, title, why, to) => append(at.record, EMPTY, kind, { list: lane, title: chop(title, '.'), why, ...(to && { to }) })
 
 // That session drops an item it proved shipped or duplicated, or cut; false (said) when no item starts so, or the move was
 // refused (an item git never saw is kept)

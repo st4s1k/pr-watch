@@ -284,11 +284,12 @@ export function bugWorld(f) {
     // what is queued: the queue folders' items and the inbox, the bug runner's and the tests runner's
     queue: () => [...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests')),
       ...queued(f, 'app'), ...queued(f, 'bugs'), ...queued(f, 'tests')].join('\n'),
-    add: (item, lane = 'tests') => {                 // the item file in sessions/, then queue-add on it, in the tests queue
+    // the item file in sessions/, then queue-add on it, in the tests queue; <timeout>: ms it may take (none: no limit)
+    add: (item, lane = 'tests', timeout) => {
       const file = join(f.t, 'sessions', item.name + '.item')
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, item.text)
-      const ran = spawnSync(join(f.t, 'run-queue.sh'), ['queue-add', item.name, file, '--lane', lane], { encoding: 'utf8' })
+      const ran = spawnSync(join(f.t, 'run-queue.sh'), ['queue-add', item.name, file, '--lane', lane], { encoding: 'utf8', timeout })
       const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
       return { ok: ran.status === 0, said }
     },

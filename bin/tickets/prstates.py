@@ -19,6 +19,10 @@ SIDE = ("Held", "Behind main", "Conflicts with main", "Check failing", "Your cal
 
 ANY = ("Draft", "Merging", *OPEN, *(state for state in SIDE if state not in OPEN))   # every state but Merged, Closed
 
+TRUTH = {**{state: ("open", "conflicts", "failing") for state in ANY},   # what GitHub may say while a state is kept
+         "Waits for GitHub": ("open",), "Merging": ("open", "merged", "gone"), "Merged": ("merged", "gone"),
+         "Closed": ("gone",)}
+
 
 def _back(frm: str, words: str) -> list:
     """Rows from `frm` to each open state: back to where it was."""
@@ -77,4 +81,4 @@ PR = Table(
     limits={"Draft": LONG, "In review": 10, "Waits for GitHub": LONG, "Fixing": 70, "Staged": LONG, "Pushing": 55,
             "Your call": LONG, "Held": LONG, "Behind main": 25, "Conflicts with main": 200, "Check failing": 60,
             "Chat": LONG, "Reworking": 60, "Merging": 10, "Merge refused": LONG},
-    expects={"Merged": (("step", "finishing", 10), ("jira", "merge|story|asked", 10))})
+    expects={"Merged": (("step", "finishing", 10), ("jira", "merge|story|asked", 10))}, truth=TRUTH)

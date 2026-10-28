@@ -1,14 +1,15 @@
 // The flow watch's signals, from PR Watch's move log (state-machine.log) and its tables (`pr-watch-ctl.sh states
-// --json`): the maintainer, 2026-10-21: "a monitoring of some sort, to catch bugs in flow in time". Three signals, from
+// --json`): the maintainer, 2026-10-21: "a monitoring of some sort, to catch bugs in flow in time". Four signals, from
 // table data only, no rule per case: (1) a move logged "would refuse" or "refused" (the tables have no row for it),
-// (2) a key in one state past that state's time limit, (3) an expected next step that did not come in its time. A
-// signal is open until its key moves on. The Mac's sleep never counts as time in a state (reader/sleep.ts). Pure, no $:
-// flowlook.ts reads the world and tells the dev session.
+// (2) a key in one state past that state's time limit, (3) an expected next step that did not come in its time, (4) a
+// kept PR or ticket step that GitHub or Jira contradicts (flowtruth.ts). A signal is open until its key moves on. The
+// Mac's sleep never counts as time in a state (reader/sleep.ts). Pure, no $: flowlook.ts reads the world and tells the
+// dev session.
 import { hm, iso, isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes } from '../../devboard/hooks/reader/hang.ts'
 import type { Note } from '../../devboard/hooks/reader/sleep.ts'
 
-// What `pr-watch-ctl.sh states --json` prints (the contract, dev/specs/watchdog.md); limits and expects may be left out
+// What `pr-watch-ctl.sh states --json` prints (the contract, dev/specs/watchdog.md); limits, expects and truth may be left out
 export type Table = {
   name: string
   owners: Record<string, string[]>                  // state: [words, kind]
@@ -16,6 +17,7 @@ export type Table = {
   limits: Record<string, number>                    // state: minutes it may stay
   expects: Record<string, [string, string, number][]>   // state: [[table, state, minutes], ...] that must follow; a
                                                     // table's state may be several split by |, any of them counts
+  truth: Record<string, string[]>                   // state: the facts of GitHub or Jira it allows; a state not in it is not checked
 }
 export type States = { log: string; tables: Table[] }
 
@@ -25,7 +27,7 @@ export type Move = {
   refused: 'would' | 'refused' | ''; why: string
 }
 
-export type Kind = 'refused' | 'late' | 'missed'
+export type Kind = 'refused' | 'late' | 'missed' | 'truth'
 export type Signal = { id: string; kind: Kind; key: string; table: string; state: string; since: string; line: string }
 export type Saved = Signal & { first: string; said: boolean }
 
@@ -61,6 +63,8 @@ export function tablesOf(stdout: string | null): States | null {
       limits: only(t.limits, (v) => typeof v === 'number'),
       expects: Object.fromEntries(Object.entries(only<unknown[]>(t.expects, (v) => Array.isArray(v)))
         .map(([k, v]) => [k, v.filter(triple)])),
+      truth: Object.fromEntries(Object.entries(only<unknown[]>(t.truth, (v) => Array.isArray(v)))
+        .map(([k, v]) => [k, v.filter((f) => typeof f === 'string')])),
     }))
     return { log: typeof got.log === 'string' ? got.log : '', tables }
   } catch {

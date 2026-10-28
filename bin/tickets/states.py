@@ -71,7 +71,9 @@ STEP = Table(
     {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "build": "Building", "test": "Testing",
      "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"},
     {"ask": ASKS, "unask": UNASKS},
-    limits={"read": 60, "plan": 60, "planned": LONG, "build": 75, "test": 60, "pr": LONG, "finishing": 120})
+    limits={"read": 60, "plan": 60, "planned": LONG, "build": 75, "test": 60, "pr": LONG, "finishing": 120},
+    truth={**{step: ("new", "indeterminate") for step in WORKING},   # Jira's category while a step is kept
+           "finishing": ("indeterminate", "done"), "done": ("indeterminate", "done")})
 
 
 class Refused(ValueError):

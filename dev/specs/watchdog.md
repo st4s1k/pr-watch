@@ -96,7 +96,8 @@ a time limit and an expected next step in its table" must print it): `pr-watch-c
     {"log": "<full path of state-machine.log>",
      "tables": [{"name": ..., "rows": [{"from": [null|state...], "to": ..., "by": [...]}],
                  "owners": {state: [words, kind]}, "labels": {state: words},
-                 "limits": {state: minutes}, "expects": {state: [[table, state, minutes], ...]}}]}
+                 "limits": {state: minutes}, "expects": {state: [[table, state, minutes], ...]},
+                 "truth": {state: [fact, ...]}}]}
 
 An expected state may be several, split by `|` ("merge|story|asked"): any of them counts, the line names the first.
 
@@ -104,7 +105,7 @@ A log line is "<time> [would refuse |refused ]<table> <key>: <from> → <to> by 
 keys in full as logged ("· shop#109 merged", "· ABC-101"). Output that is no JSON with a `tables` list means no tables
 (the command prints its usage today): the log is then `state-machine.log` in PR Watch's state folder.
 
-Three signals, from the log and the tables only, no rule per case:
+Four signals, from the log, the tables and the app's own files, no rule per case:
 
 - Refused: a move marked "would refuse" or "refused" in the last 24 h, its key not moved on since.
   "Flow: shop#111/f2 settled → asked by session (finding)".
@@ -116,7 +117,22 @@ Three signals, from the log and the tables only, no rule per case:
   expects nothing: the merge of a ticket's last open PR carries the expects. "Flow: ABC-101 pr Merged 09:03, no step
   finishing after 10 min".
 
-All three look back 24 h; a missed one also closes when its key moves on. The Mac's sleep never counts as time in a
+- Truth: a kept PR or ticket step that GitHub or Jira contradicts (`runner/ts/flowtruth.ts`; the maintainer,
+  2026-10-28: "stuck flows and unfulfilled expectations of the state flow in my prs and my tickets relative to
+  GitHub/jira states, all of those could be coded"). The facts come from PR Watch's state folder, no API call. GitHub,
+  per kept PR (`myprs/states.json`, "pr"), from `dashboard-cards.json`: in the repo's open PRs of mine the facts are
+  "open", plus "conflicts" (mergeable CONFLICTING) and "failing" (ci red); not there: "merged" when `merged/read.json`
+  has it, else "gone". Jira, per kept step (`tickets/states.json`, "step"): the `category` of its row in
+  `tickets/read.json` (new, indeterminate, done), its `status` as the words. A state's `truth` lists the facts it
+  allows; a fact it does not list is the signal, a state not in `truth` is not checked, a table with none gives none.
+  A side whose file is over 10 min old is skipped (unknown, no signal). The app's two checks write at different
+  times, so a truth signal is told only on the look after the one that first saw it (10 min later, still true).
+  "Flow: shop#108: the app says In review, GitHub says merged". The watch also queues it as an S · bug item
+  (`flow-truth-<table>-<key>`, title "<key>: the app says X, GitHub says Y."), unless that title is queued already; a
+  refused add is one queue.log line, "watchdog: flow: not queued (<why>)".
+
+The first three look back 24 h; a missed one also closes when its key moves on; a truth one closes when the facts
+agree again. The Mac's sleep never counts as time in a
 state (`reader/sleep.ts`, as the stuck rule). A look whose states command failed keeps the last look's late and missed
 signals as they were (not told again); a table field of the wrong kind is left out, never a stop of the watchdog (a look
 that throws is one queue.log line, "watchdog: flow look failed (<why>)").

@@ -830,11 +830,14 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   flow look" in `specs/watchdog.md`): every 10 min the watchdog reads PR Watch's move log (`state-machine.log`) and its
   tables (`pr-watch-ctl.sh states --json`) and tells the dev session `pr-watch-dev` one line per new signal, once:
   a move with no row ("would refuse", "refused"), a key past its state's time limit, an expected next step that did
-  not come in its time. The open signals are in `state/flow.json` (said or not; a signal closes when its key moves
-  on). A session that cannot be reached leaves them unsaid for the next look. No AI runs for a quiet look; the send
-  is one Haiku run. Nothing on the dev board. Until PR Watch prints the tables only the first signal comes, and the
-  day's first line says why. The dev session triages: a real bug goes to the bugs lane (`run-queue.sh queue-add`), the
-  ticket through its own session; a false signal is an app item on the tables' limits or expects.
+  not come in its time, and a kept PR or ticket step that GitHub or Jira contradicts (truth, from the app's own
+  files, told on the second look; the watch queues that one as a bug itself, no triage; a false one is a change to
+  the truth column in `bin/tickets/prstates.py` or `states.py`). The open signals are in `state/flow.json` (said or
+  not; a signal closes when its key moves on). A session that cannot be reached leaves them unsaid for the next
+  look. No AI runs for a quiet look; the send is one Haiku run. Nothing on the dev board. Until PR Watch prints the
+  tables only the first signal comes, and the day's first line says why. The dev session triages the other signals:
+  a real bug goes to the bugs lane (`run-queue.sh queue-add`), the ticket through its own session; a false signal is
+  an app item on the tables' limits or expects.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): `run-queue.sh health-check` (`runner/ts/healthcheck.ts`) checks GitHub,
   Claude's servers and Claude's login (`state/health.json`, every 30 s from tmux `pr-watch-health`); while it is red,

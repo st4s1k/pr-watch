@@ -4407,6 +4407,18 @@ shipped is in `CHANGELOG.md`.
   name somewhere in task manager or activity, what would it communicate?", then "go, name them PR Watch and PR Watch
   Session". Several unexplained `prw` entries, each with Claude under it, would look suspicious rather than polished.
 
+- **PR Watch is free and open source; its installers are not signed with paid certificates (2026-10-29).** No Windows
+  code-signing certificate and no paid Apple developer membership: the Windows installer is unsigned and the Mac app
+  is signed ad hoc, as bin/build-app.sh does without an identity. Trust comes from the code being open. Each release
+  lists a SHA-256 checksum per file, and updates are still signed, with PR Watch's own free updater key (Tauri's
+  updater checks it), so an update cannot be swapped on the way. The README and each release say how to open it the
+  first time: on Windows "More info", then "Run anyway"; on the Mac, System Settings › Privacy & Security › "Open
+  Anyway"; on Linux nothing. A free signing service for open source (such as the SignPath Foundation's) may come later,
+  never a paid one.
+
+  Why: the maintainer, 2026-10-29: "yeah, it's an open source free app, I'm not paying for a certificate, if someone
+  doesn't trust my app, they can read my code".
+
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
   would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a

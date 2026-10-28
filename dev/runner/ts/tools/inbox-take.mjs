@@ -12,7 +12,12 @@ import { QUEUED, unbulleted, unreadable } from '../queuefile.ts'
 import { folders } from '../world.mjs'
 
 const f = folders()
-const noStop = (s) => s.replace(/\.+$/, '')
+function stripEnd(s, ch) { // s without the ch characters at its end
+  let n = s.length
+  while (n > 0 && s[n - 1] === ch) n--
+  return s.slice(0, n)
+}
+const noStop = (s) => stripEnd(s, '.')
 
 const LANES = {
   app: { inbox: () => join(f.t, 'inbox'), noun: "the app's queue" },
@@ -34,7 +39,7 @@ const inboxFiles = (lane) => inbox((n) => n.endsWith('.item'), lane)
 // An inbox item with its Queued: line (from the file's time when it has none)
 function stamped(path, text) {
   if (QUEUED.test(text)) return text
-  return text.replace(/\n+$/, '') + `\nQueued: ${ymdhm(new Date(statSync(path).mtimeMs))}`
+  return stripEnd(text, '\n') + `\nQueued: ${ymdhm(new Date(statSync(path).mtimeMs))}`
 }
 
 // The inbox's .item files' texts, in file-name order, a "- " before the title dropped. A file that cannot be an item (no

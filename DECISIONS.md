@@ -3702,7 +3702,8 @@ shipped is in `CHANGELOG.md`.
   (Humble Object: a thin screen), screen checks stay end-to-end; coverage aims at 100 %. Then (2026-10-15, "yes"):
   add-ons: a plugin may offer its own hook points; an add-on is a flat plugin with `NEEDS`, off when what it needs is
   off, two levels at most; reviews splits into reviews, reviewlock and reviewcard, and sessions becomes its own
-  plugin.
+  plugin. Then (2026-10-29): the maintainer's word came: the backend moves to Rust, one piece at a time ("PR Watch
+  moves to Rust one piece at a time").
 - **A feature's api is typed, and its own tests check the types.** Each move-out types its feature's api as it
   moves: types on each function's arguments and answer, for the Mac's Python 3.9. Its tests fail a function without
   types and run pyright, a fast Python type checker, on its modules (`tests/typecheck.py`; ARCHITECTURE.md, "Typed
@@ -4110,6 +4111,8 @@ shipped is in `CHANGELOG.md`.
   directory that holds `.git`. This does not reopen "PR Watch stays Python": the trial measures, the maintainer decides.
   Why: the maintainer, 2026-10-19, "trial", after asking for PR Watch to assume only Git, GitHub, Jira and the tools it
   runs on; a Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.
+  Then (2026-10-29): the trial ends in Rust's favour: every piece PR Watch moves out of Python becomes a `prw`
+  subcommand ("PR Watch moves to Rust one piece at a time").
 - **Jira moves map each point of a ticket's work to a status, by itself or asked first (2026-10-19).** Settings ›
   Tickets › Jira moves (`tickets.jira_moves`, `bin/tickets/jiramoves.py`) has four rows: Work starts (the subtask, and
   its story while it is in To Do), Its PR opens, Its PR merges, A story's last subtask merges. Each is a Jira status of
@@ -4316,6 +4319,30 @@ shipped is in `CHANGELOG.md`.
   even enable the delete merged branch option, we hand to make an workaround with a github action". Found: 37 JSON
   state files and 29 lock files in ~/.pr-watch, 170 code files that read log text, no use of Python's logging, 69 code
   files that write actions.log from many processes; API-4664 stayed a week in PR open over one lost "done".
+
+- **PR Watch moves to Rust one piece at a time, in a lane of its own; every piece becomes a `prw` subcommand
+  (2026-10-29).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
+  (2026-10-19): the backend moves to Rust. A lane of its own (`rust`: its queue folder, runner and dev board card, a
+  quarter of each week) moves one piece per item: one of the 33 `pr-watch-ctl.sh` commands, one of about 60 dashboard
+  routes, a step of the check, the state machine. The piece becomes a subcommand of the one binary `prw` (`rust/`),
+  its Python caller switches to it, and the Python code goes in the same item, so the app works after every item.
+  Each item first writes a test that drives the piece from outside and passes on the Python; the Rust must then pass
+  it. Its spec is its DECISIONS entries and docs, with the Python as reference. The Rust keeps ARCHITECTURE.md's layers
+  (core adapters with stand-ins for tests, features, the top that wires) and the test rules (no cap, coverage aims at
+  100 %); states and events are enums the compiler checks case by case. New big parts are written in Rust from the
+  start: first the state machine and its SQLite store (the spec's step 4, moved out of Bugs into the lane). Fixes users
+  need now stay in Python while their piece is Python. The window (Swift) and the page (dashboard JS) stay; the stack
+  agreed on 2026-10-13 for them (Tauri, the page in Preact TSX built by Vite) is decided when the backend is done.
+  Cargo is called by its path (`$HOME/.cargo/bin/cargo`, as bin/build-app.sh does), never through PATH.
+
+  Why: the maintainer, 2026-10-29: "I imagine migrating the backend to rust will consume all the usage in the
+  world... I love rust though", "consider a plain rewrite, given that many decisions re already recorded, and also
+  anoter queue in QUEUES that gradually migrates the app, working with binaries instead of python", then "yes to all
+  four" (a migration lane instead of a plain rewrite; step 4 written in Rust; a quarter of each week; Rust installed),
+  and "rust has channels and cool enums, and Arc<Mutex<T> and shit, all that can be useful for our state machine and
+  overall stability". A plain rewrite was set aside: 364 of the 374 test files import the Python code, so no test
+  could check a new program, and nothing would ship until the switch. Measured: builds cost about 8 M units per 1,000
+  lines; the move is roughly 1 to 2 weeks of a whole week's usage, 4 to 8 weeks at a quarter.
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

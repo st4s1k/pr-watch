@@ -3397,6 +3397,7 @@ shipped is in `CHANGELOG.md`.
   queue both": builders write each test first and run it alone, red then green; pr-implement goes test-first per
   criterion. And (2026-10-08), asked whether builders should test again now that the suite takes 13 min (it took 44):
   "keep testing later".
+  Then (2026-10-27): see Tests.
 - **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the
   maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they have their own queue,
   below); a second runner works it beside the feature runner, in its own folders, and the two take turns to push and
@@ -4636,6 +4637,7 @@ shipped is in `CHANGELOG.md`.
   Also (2026-10-23): short horizons: no week-long plans or trials; compare after a handful of builds or the next day.
   The maintainer: "a week after? how long do you think I'm planning into the future? please don't make such big
   plans". Before proposing a process, a check or a guard, ask whether a pet project needs it.
+  Then (2026-10-27): see Tests.
 - **Page tests are parked as a whole until the app is in maintenance; until then the maintainer checks the page by
   looking at it.** They come back when the maintainer is mostly satisfied with the app, the queues are small and the
   changes small. Tests never draw the dashboard or the panel in a
@@ -4654,6 +4656,20 @@ shipped is in `CHANGELOG.md`.
   rule "a feature ships fully covered by its own tests". The tests job still queues no new bug for a page test's
   failure. A batch item with no commit, or whose fix cannot leave the batch, is built again alone first ("Retry alone"); a
   second miss parks it (2026-10-26).
+  Then (2026-10-27): see Tests.
+- **Tests: one rule, a table per lane (2026-10-27).** The builder's copy is WORK.md's "Tests" section; the runner pastes
+  it into the app and bugs build prompts from the base commit (`dev/runner/ts/testrules.ts`). The app and bugs build prompts hold no other copy.
+
+  | Lane | Rule |
+  | --- | --- |
+  | app (features) | Fully covered: each behaviour, each "What you'll see" and "Expected" line gets a test, written first and seen failing; a look line gets its component or page test too. |
+  | bugs and tools | A test that fails without the change, only where a break hurts (pushes, merges, replies, state, a runner, the queue); none for looks. |
+  | page tests | Parked until maintenance, apart from the feature exception above and the tests queue fixing old ones. |
+  | tests job | Tests each release's changed files and runs the full suite once a night; a failure goes to the tests queue. |
+
+  Why: the item's own words, the maintainer, 2026-10-27: "no, drop test-later, queue it". The rule sat in eight places, so
+  the 2026-10-26 "features fully covered" change reached builders by a side note. The `.test-later` switch (builders write
+  tests and run none) is gone: builders always run the tests they write.
 - **A My PRs card says "Not ready · N left before merge" and lists only what is not green (2026-10-22).** Closed,
   the card is its title row and that one line; opened: the title, the step bar (Built, Review, Fix, Push, Merge),
   then the fold. Its rows are the points not green, one each, with who acts in one right column (a session's name

@@ -45,7 +45,7 @@ def review(facts: Facts, record: Optional[Dict[str, Any]], gaps: Dict[str, str],
     left = [one for one in (record or {}).get("findings") or []
             if isinstance(one, dict) and not one.get("mark") and str(one.get("id")) not in sent
             and (one.get("where") or one.get("ac") not in gaps)]
-    found = [item(1, "findings", plural(len(left), "finding"), who["fixer"])] if left else []
+    found = [dict(item(1, "findings", plural(len(left), "finding"), who["fixer"]), n=len(left))] if left else []
     if facts.get("local"):
         found.append(item(1, "local", "Fixes not pushed", who.get("pusher", YOU)))
     return found
@@ -59,7 +59,8 @@ def comments(facts: Facts, who: Dict[str, Any]) -> List[Item]:
                                f"{'waits' if facts['comments'] == 1 else 'wait'} for the push", who.get("pusher", YOU)),
                           act="Push"))
     elif facts.get("comments"):
-        found.append(item(2, "comments", f"{plural(facts['comments'], 'comment')} open", who["fixer"]))
+        found.append(dict(item(2, "comments", f"{plural(facts['comments'], 'comment')} open", who["fixer"]),
+                          n=facts["comments"]))
     for login in facts.get("readers") or []:
         found.append(item(2, "readers", f"Waits for {login} to read your reply", login, False))
     return found
@@ -154,12 +155,38 @@ def left_by_merge(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]
 def calls(facts: Facts) -> List[Item]:
     """Point 7: what waits for your call."""
     count = int(facts.get("calls") or 0)
-    return [item(7, "calls", f"{count} {'needs' if count == 1 else 'need'} your call", YOU)] if count else []
+    return [dict(item(7, "calls", f"{count} {'needs' if count == 1 else 'need'} your call", YOU), n=count)] if count else []
+
+
+def beyond(facts: Facts, handed: List[Dict[str, Any]], merge: Optional[Dict[str, Any]]) -> List[Item]:
+    """What the card lists beyond the seven points, each its own row: the changes handed to the fix session and not
+    done (8), Merge's line when GitHub refuses or blocks it (9), the teammates' approval when none is given (10).
+    They are not points: a PR with only these left is still "ready" for the points, and has them in its line."""
+    found = [item(8, "change", str(one.get("what") or "").strip().split("\n")[0], str(one.get("by") or "its session"), False)
+             for one in handed]
+    if (merge or {}).get("kind") in ("refused", "blocked"):
+        found.append(item(9, "merge", str(merge["text"]), "GitHub", False))
+    if facts.get("reviewDecision") != "APPROVED":
+        found.append(dict(item(10, "approval", "a teammate's approval", "a teammate", False), short="an approval"))
+    return found
+
+
+def line(left: List[Item]) -> Dict[str, Any]:
+    """The card's and the panel's one line: its state ("ready", "review": only a teammate's approval left, with or
+    without checks still running, "not"), how many things are left (a point of several findings counts each) and its
+    items, in the points' order. The browser only says it."""
+    state = "ready" if not left else "review" if all(one["kind"] in ("approval", "running") for one in left) \
+        and any(one["kind"] == "approval" for one in left) else "not"
+    return {"state": state, "left": sum(one.get("n", 1) for one in left),
+            "checks": any(one["kind"] == "running" for one in left), "items": left}
 
 
 def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stack: List[Dict[str, Any]],
-       who: Dict[str, Any]) -> Dict[str, Any]:
-    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner", "act"?}], "headsUp"} for one PR of yours;
+       who: Dict[str, Any], handed: Optional[List[Dict[str, Any]]] = None,
+       merge: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner", "act"?}], "line", "headsUp"} for one PR of
+    yours; "line": line() over the points, the handed changes not done ("handed": their "what" and "by"), Merge's
+    refusal ("merge": its line) and the approval, which the card and the panel only say;
     "act": what you do, on a point that is yours; "headsUp": a line per decision the architecture has yet to catch up
     with (a doc lag: no point, the PR stays ready).
     facts: mergefacts.of() with "current" (the private review read this head and its title and description) and
@@ -176,4 +203,5 @@ def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stac
         if one["owner"] == YOU:
             one.setdefault("act", ACTS[one["kind"]])
     return {"ready": not missing, "approval": facts.get("reviewDecision") == "APPROVED", "missing": missing,
+            "line": line(sorted(missing, key=lambda one: one["point"]) + beyond(facts, handed or [], merge)),
             "headsUp": decisioncheck.lags(record) if facts.get("current") else []}

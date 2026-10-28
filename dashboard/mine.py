@@ -153,6 +153,7 @@ def cards(config, repos, sessions, past):
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
                                   waits.waits_for(wait["mark"]), automerge.same_as(rebased_since, key, pr["head"]),
                                   wait["after"])
+            merge = automerge.line(config, merges, repo["name"], facts, repo.get("branch"))
             live = sessionlive.card(config, repo["name"], pr["number"], running, listed, prwatch.clock())
             fixing = next((one["name"] for one in live if one.get("fix")), None)
             who = ready_owners(config, repo["name"], thread, solve, bool(push["on"]), fixing)
@@ -170,9 +171,10 @@ def cards(config, repos, sessions, past):
                                   dict(facts, current=current, callIds=[one["id"] for one in calls],
                                        waitsWhat=(wait["mark"] or {}).get("what"),
                                        questions=deciders(config["state_dir"], ticket_of(pr))),
-                                  record, repo.get("branch"), stack, who),
+                                  record, repo.get("branch"), stack, who,
+                                  [one for one in handed_now if not one["done"] and not one["closed"]], merge),
                               settle=pushfixes.top(debates, push, open_on_card(facts, handed_now, conflict)), fixPush=push,
-                              calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
+                              calls=calls, merge=merge,
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait, ticket=ticket_of(pr),
                               handed=handed_now,

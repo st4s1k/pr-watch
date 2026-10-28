@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The PR card and the panel list say the same ready line
+
+- **Fixed** A PR with only a handed change open now says "Not ready · 1 left" on its card. The menu-bar panel no
+  longer says "ready" for it.
+- **Changed** `bin/myprs/ready.py` now works out the whole line once: the points, the handed changes, a refused
+  merge and the approval. The card and the panel only show it.
+
 ## v1.261.44 · 2026-10-28
 
 ### `now --clear` answers at once

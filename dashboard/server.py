@@ -2712,7 +2712,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(400, {"error": "unknown action"})
             return
-        switch = settings_api.PAGE_SWITCHES.get(action.removeprefix("repo-").rsplit("-", 1)[0])
+        switch = settings_api.page_name(action.removeprefix("repo-").rsplit("-", 1)[0])
         page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"   # settings.log: who
         by = f"{page}: {'Repos' if action in REPO_ACTIONS else switch} switch" if switch else f"{page}: {action}"
         result = subprocess.run(command, capture_output=True, text=True, timeout=90 if action == "shutdown" else 60,

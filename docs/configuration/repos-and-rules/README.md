@@ -26,7 +26,7 @@ it. Each row has:
   - **Stop watching**: takes it off the list at the next Save; **Undo** brings it back.
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?}`; `"auto_review": false` keeps
-it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Rebase when main moves**, one switch in
+it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
 Settings › Automation; an `"on"` there from an earlier version is ignored and dropped on the next Save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped on the next Save. Your login and at least one repo are required.
 

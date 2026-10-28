@@ -59,6 +59,29 @@ class Words(unittest.TestCase):
                 self.assertIn(f"const WORDS = {json.dumps(settings.switch_words())};", served)
 
 
+class Table(unittest.TestCase):
+    def test_the_page_and_tour_read_the_table(self):
+        served = pages.page("index.html", {}, "PR Watch")
+        words = settings.switch_words()
+        self.assertIn(f"const WORDS = {json.dumps(words)};", served)
+        for switch_id, row in words.items():
+            with self.subTest(switch=switch_id):
+                self.assertEqual(sorted(row), ["default", "key", "name", "off", "on", "short", "step"])
+        sources = {}
+        for name in ("automation/automation.js", "toursettings/toursettings.js"):
+            with open(os.path.join(REPO, "dashboard", "ui", name), encoding="utf-8") as source:
+                sources[name] = source.read()
+        listed = re.findall(r'"(\w+)"', re.search(r"const IDS = \[(.*?)\]", sources["automation/automation.js"], re.S).group(1))
+        self.assertEqual(len(listed), 17)
+        for switch_id in listed:
+            for name, text in sources.items():
+                with self.subTest(switch=switch_id, file=name):
+                    self.assertNotIn(f'"{words[switch_id]["name"]}', text, "the name is the table's, not written here")
+                    self.assertNotIn(words[switch_id]["short"], text)
+        self.assertLess(served.index("/* ui/automation/automation.js */"), served.index("/* ui/toursettings/toursettings.js */"),
+                        "the tour's Settings chapter builds at load from Automation's IDS")
+
+
 class Circles(unittest.TestCase):
     def test_every_switch_of_the_dashboard_and_the_panel_has_its_circle(self):
         for path, text in markup().items():

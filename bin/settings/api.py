@@ -40,13 +40,15 @@ ROW_RULES, HOST_OK, NAME_OK, REPO_OK = rows.ROW_RULES, rows.HOST_OK, rows.NAME_O
 one_of, review_rules = rows.one_of, rows.review_rules
 # the rules: a PR's settings resolved per repo and author, the most specific winning; why one waits for you to ask
 LEVEL_NAMES, RULE_KEYS, RULE_SWITCHES = rules.LEVEL_NAMES, rules.RULE_KEYS, rules.RULE_SWITCHES
-SWITCH_WORDS, AUTO, ASKED = rules.SWITCH_WORDS, rules.AUTO, rules.ASKED
+AUTO, ASKED = rules.AUTO, rules.ASKED
+SWITCH_WORDS = {key: (switchhelp.lowered(key), off) for key, off in rules.SWITCH_OFF_WORDS.items()}   # a rule's switch: on, off
 pr_settings, auto_off, anyone_on = rules.pr_settings, rules.auto_off, rules.anyone_on
 # the rules' check and the effective grid (POST /api/rules/check answers it), and the page's words for the groups
 RULE_PAGE, rules_table = rulecheck.PAGE, rulecheck.table
 # the switches the pages, the panel and pr-watch-ctl.sh flip, and their "?" words
-SWITCH_ACTIONS, PAGE_SWITCHES, flip = switches.SWITCHES, switches.PAGE_NAMES, switches.flip
-switch_words = switchhelp.words
+SWITCH_ACTIONS, PAGE_SWITCHES, page_name, flip = (switches.SWITCHES, switches.PAGE_NAMES, switches.page_name,
+                                                  switches.flip)
+switch_words, switch_name, switch_row = switchhelp.words, switchhelp.name, switchhelp.row
 
 # ---------- the modules moved in whole (core/moved.py): `from settings.api import intervals` ----------
 from core import moved  # noqa: E402

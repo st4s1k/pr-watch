@@ -4,10 +4,10 @@
     pr-watch-ctl.sh switches <repo> <pr> [--json]    one line per switch, or one object (--json) for a script
     prswitches.py status                             My PRs' Enable switches on one line, for status
 
-Each switch in plain words, the PR's own value where there is one (Auto-fix, Auto-push: the card's) and the Enable
-switch behind it: "Auto-push on, but Enable Auto-push is off" while that one holds it. The others are one switch for
-every PR of yours: Auto-review (My PRs' Auto review), Auto-merge (with its method), Auto-rebase (with the working
-hours). A PR that is not yours, not open or not read from GitHub: one line why, exit 1; an unknown repo too.
+Each switch in plain words, with the name the table gives it (bin/settings/switchhelp.py), the PR's own value where
+there is one (Auto-fix, Auto-push: the card's) and the flow step behind it: "Auto-push on, but the Push step is off"
+while that one holds it. The others are one switch for every PR of yours: Private review (the Review step),
+Auto-merge (with its method), Auto-rebase (with the working hours). A PR that is not yours, not open or not read from GitHub: one line why, exit 1; an unknown repo too.
 --json keeps a stable shape: a field is added, never renamed or removed.
 
 Why: a ticket-workflow session (2026-10-13) had to check whether PR Watch rebases, pushes and merges a PR
@@ -25,12 +25,10 @@ from core import github  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from settings.api import switch_row  # noqa: E402
 from thread.api import key_of  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
-
-ENABLE_FIX, ENABLE_PUSH = "Enable Auto-fix", "Enable Auto-push"
-
 
 def own_fix(config, repo_name, number):
     return myprs.auto_fixes(config).get(key_of(repo_name, number)) is True    # a PR not seen yet: off
@@ -60,22 +58,23 @@ def rebase_more(config, now, on):
     return {"hours": {"window": window, "inside": hours["active"]}}, " (all repos)" + (f" · {when}" if on else "")
 
 
-# key: (name, its value (config, repo name, number), the Enable switches that hold it, in order: (name, on(config)),
-#       its more fields and words (config, now, on) -> (fields, words))
-SWITCHES = {"auto_review": ("Auto-review", everywhere(minereview.on), (), no_more),
-            "auto_fix": ("Auto-fix", own_fix, ((ENABLE_FIX, myprs.auto_fix_enabled),), no_more),
-            "auto_push": ("Auto-push", own_push, ((ENABLE_PUSH, fixpush.enabled), (ENABLE_FIX, myprs.auto_fix_enabled)),
+# key: (its row in the switch table, its value (config, repo name, number), the flow steps that hold it, in order:
+#       (table id, on(config)), its more fields and words (config, now, on) -> (fields, words))
+SWITCHES = {"auto_review": ("mine_review", everywhere(minereview.on), (), no_more),
+            "auto_fix": ("auto_fix", own_fix, (("auto_fix", myprs.auto_fix_enabled),), no_more),
+            "auto_push": ("auto_push", own_push, (("auto_push", fixpush.enabled), ("auto_fix", myprs.auto_fix_enabled)),
                           no_more),
-            "auto_merge": ("Auto-merge", everywhere(automerge.on), (), merge_more),
-            "auto_rebase": ("Auto-rebase", everywhere(rebase.on), (), rebase_more)}
+            "auto_merge": ("auto_merge", everywhere(automerge.on), (), merge_more),
+            "auto_rebase": ("auto_rebase", everywhere(rebase.on), (), rebase_more)}
 
 
 def switch(config, key, repo_name, number, now):
-    name, value, holders, more = SWITCHES[key]
+    switch_id, value, holders, more = SWITCHES[key]
     on = value(config, repo_name, number)
-    held = next((holder for holder, enabled in holders if not enabled(config)), None) if on else None
+    held = next((switch_row(holder).step for holder, enabled in holders if not enabled(config)), None) if on else None
     fields, more_words = more(config, now, on)
-    words = f"{name} {'on' if on else 'off'}{more_words}" + (f", but {held} is off" if held else "")
+    words = (f"{switch_row(switch_id).name} {'on' if on else 'off'}{more_words}"
+             + (f", but the {held} step is off" if held else ""))
     return {"on": on, "held_by": held, "active": on and not held, "words": words, **fields}
 
 
@@ -92,9 +91,10 @@ def lines(shown):
 
 def status_line(config):
     """My PRs' Enable switches, for pr-watch-ctl.sh status."""
-    said = [("Auto-fix", myprs.auto_fix_enabled), ("Auto-push", fixpush.enabled), ("Auto-merge", automerge.on),
-            ("Auto-rebase", rebase.on)]
-    return "My PRs: " + " · ".join(f"{name} {'on' if on(config) else 'off'}" for name, on in said)
+    said = [("auto_fix", myprs.auto_fix_enabled), ("auto_push", fixpush.enabled), ("auto_merge", automerge.on),
+            ("auto_rebase", rebase.on)]
+    return "My PRs: " + " · ".join(f"{switch_row(switch_id).name} {'on' if on(config) else 'off'}"
+                                  for switch_id, on in said)
 
 
 def refusal(repo, number, read_pr):

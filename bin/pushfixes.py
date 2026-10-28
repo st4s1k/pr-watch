@@ -3,7 +3,7 @@ says `fixes-staged` (bin/apppush/staged.py); once every finding of your PR's pri
 by the review on the staged change, or agreed not a problem) and every teammate's open comment too (your session said it
 fixed, the review read since, or not changed: bin/pushready.py), and the review read what was staged after the session
 said so, PR Watch folds the fixes into the PR's one commit in its own clone and force-pushes it with a lease on the head
-reviewed (push_settled(), from the threads' turn: bin/threadcarry.py; bin/apppush/push.py), with Enable Auto-push and the
+reviewed (push_settled(), from the threads' turn: bin/threadcarry.py; bin/apppush/push.py), with Auto-push and the
 PR's Auto-fix and Auto-push on. No session is told to push, and none commits or pushes. The push is seen as any push
 (bin/pushseen.py). It waits, and the card says why (it needs your call), while your checkout is not on the PR's branch
 or its change over the head reviewed is not the one the review read, or, for PR Watch's own session, while your own
@@ -37,7 +37,7 @@ class Held(Exception):
 
 
 def active(config, repo_name, number):
-    """True when PR Watch pushes the settled fixes: Enable Auto-push on, the PR's Auto-fix, and its
+    """True when PR Watch pushes the settled fixes: Auto-push on, the PR's Auto-fix, and its
     Auto-push."""
     return off(config, repo_name, number) is None
 
@@ -134,7 +134,7 @@ def push_settled(config, repo_name, number, now):
 
 
 def card(config, repo_name, number, record, head):
-    """The My PRs card's part: {"on": the PR's Auto-push (None while Enable Auto-push is off: no switch; the card
+    """The My PRs card's part: {"on": the PR's Auto-push (None while Auto-push is off: no switch; the card
     greys it while the PR's Auto-fix is off), "ready": PR Watch may push them now (pushable()), "line":
     fixpush.shown() (pushed, or why not)}."""
     on = fixpush.on(config["state_dir"], repo_name, number) if fixpush.enabled(config) else None

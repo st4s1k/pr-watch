@@ -1,4 +1,4 @@
-"""Auto-fix, per PR: a switch on each My PRs card with open findings (or with its own on), shown while Enable Auto-fix
+"""Auto-fix, per PR: a switch on each My PRs card with open findings (or with its own on), shown while Auto-fix
 (auto_fix.on, Fix in My PRs' flow) is on; on by default. On, pr-watch sends that PR's open findings (none
 marked Done, Not relevant, Left as is or fixed locally) to the Claude session on its branch now
 (dashboard/minethread.py), then each new wave of that PR by itself (bin/threadcarry.py, bin/devtell.py, the hook:
@@ -36,7 +36,7 @@ NEW = "My tickets: Fully automatic"                    # who turned a new PR's A
 
 
 def enabled(config: Dict[str, Any]) -> bool:
-    """Enable Auto-fix (auto_fix.on): on unless turned off. Off, pr-watch tells your sessions nothing by itself."""
+    """Auto-fix (auto_fix.on): on unless turned off. Off, pr-watch tells your sessions nothing by itself."""
     return (config.get("auto_fix") or {}).get("on") is not False
 
 
@@ -65,14 +65,14 @@ def known(config: Dict[str, Any]) -> Dict[str, bool]:
 
 
 def active(config: Dict[str, Any], repo_name: str, number: Any, kept: Optional[Dict[str, bool]] = None) -> bool:
-    """True when pr-watch tells the session on this PR's branch each new finding by itself: Enable Auto-fix on, and
+    """True when pr-watch tells the session on this PR's branch each new finding by itself: Auto-fix on, and
     the PR's own Auto-fix on (kept: read(), when several PRs are asked at once)."""
     return enabled(config) and \
         (read(config) if kept is None else kept).get(thread.key_of(repo_name, number)) is True
 
 
 def card(config: Dict[str, Any], repo_name: str, number: Any) -> Optional[Dict[str, bool]]:
-    """The card's switch: {"on": the PR's Auto-fix}, or None while Enable Auto-fix is off (no switch)."""
+    """The card's switch: {"on": the PR's Auto-fix}, or None while Auto-fix is off (no switch)."""
     return {"on": active(config, repo_name, number)} if enabled(config) else None
 
 

@@ -6,7 +6,7 @@ flow at its top) and on **My PRs** (the flow under its summary line): one state 
 lists stay in [Reviews](../reviews/README.md), [My PRs](../my-prs/README.md) and [Tickets](../tickets/README.md).
 
 Open it with ⚙, or the link `#settings/automation`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
-change Approve when nothing is outstanding, Suggest how to resolve conflicts and Look into failing checks per repo or
+change Approve when clear, Suggest conflict fixes and Look into failing checks per repo or
 author.
 
 ![Settings, Automation](settings-automation.png)
@@ -65,13 +65,13 @@ panel. More in [My PRs](../../using/my-prs/README.md#the-private-review).
 
 Key `auto_review.mine.on`, default `true`.
 
-### Fix
+### Auto-fix
 
 Each of your PRs gets its own **Auto-fix** switch; with it on, the PR's findings, teammates' comments and failing checks go to its session to fix ([My PRs → Auto-fix](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). Off: no Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it. The same switch as **Fix** in My PRs' flow.
 
 Key `auto_fix.on`, default `true`.
 
-### Push the fixes
+### Auto-push
 
 Each of your PRs gets its own **Auto-push** switch, next to its **Auto-fix** and off for a new PR unless its ticket was started **Fully automatic** (My tickets → Start): PR Watch pushes the fixes once your session said they are staged and the review has read them. It is greyed while the PR's Auto-fix is off. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it. The same switch as **Push** in My PRs' flow.
 
@@ -98,7 +98,7 @@ Activity: *"asked lena to review again: a push since their review"*. Off: nobody
 
 Key `ask_again.on`, default `true`.
 
-### Rebase when main moves
+### Auto-rebase
 
 A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
 today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
@@ -118,7 +118,7 @@ your **Solve**.
 
 Key `solve_conflicts.on`, default `true`.
 
-### Merge when approved
+### Auto-merge
 
 Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). Off: nothing is merged by itself; you merge on GitHub. The same switch as **Merge** in My PRs' flow.
 
@@ -136,7 +136,7 @@ running finishes (Stop on its card ends it). The switch is also on the dashboard
 
 Key `auto_review.enabled`, default `true`.
 
-### Approve when nothing is outstanding
+### Approve when clear
 
 Only for PRs that get Full review: by default reviews leave comments only. Off (manual approve): you stay the
 one who signs off. A review that finds nothing says "ready for approval", and the card waits under Ready for your
@@ -145,7 +145,7 @@ itself.
 
 Key `auto_approve`, default `false`.
 
-### Suggest how to resolve conflicts
+### Suggest conflict fixes
 
 A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution, with a
 snippet; the author decides. Only for other people's PRs: a conflict on your own gets a conflict session

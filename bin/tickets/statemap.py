@@ -22,6 +22,7 @@ from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from settings import api as settings  # noqa: E402
 from tickets import family, prkeep, prstates, read, statelayout, states  # noqa: E402
 
 MAP = "/api/map"
@@ -29,8 +30,9 @@ SCOPE = ".smap svg"                                    # where the page puts the
 DIAGRAM = "/api/map/diagram"                           # the PR's picture, one for every PR, lit by the page
 RUNNING = ("session", "app")                           # the owner kinds that mean something works on it now
 TITLES = {"pr": "A PR's states", "step": "A ticket's steps"}                       # a picture's name for a screen reader, by part
-SWITCH_NAMES = {"Merging": "Auto-merge", "Behind main": "Auto-rebase", "Staged": "Auto-push", "Pushing": "Auto-push",
-                "Fixing": "Auto-fix"}                  # the PR states an Auto switch takes
+SWITCH_NAMES = {state: settings.switch_name(switch) for state, switch in {   # the PR states an Auto switch takes
+    "Merging": "auto_merge", "Behind main": "auto_rebase", "Staged": "auto_push", "Pushing": "auto_push",
+    "Fixing": "auto_fix"}.items()}
 ENDED = ("Merged", "done")                             # the states nothing works on any more, a PR's and a ticket's
 NOT_STARTED = "not started"                            # a subtask of a story with no step kept
 OPENED = ("Draft", "In review")                        # the states a PR's history starts in when kept from its opening

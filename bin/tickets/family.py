@@ -2,7 +2,8 @@
 whoever's, and Start and Plan act on the unit (storystart.py, autoplan.py). A subtask of yours sits under its story.
 The story's row is yours, the family read's (search.family(): someone else's, grey with whose it is), or one made from
 the subtask's parent field (stub()), when the story was not read. Under it come your subtasks, then its other
-subtasks, a teammate's or nobody's: listed only, PR Watch starts nothing on them and writes nothing to them.
+subtasks, a teammate's or nobody's: listed only, PR Watch starts nothing on them and writes nothing to them, but
+the nobody's of a story nobody has worked on, which triage.py sorts and assigns to you when they are yours.
 What may start (opened()), plain rules (the maintainer, 2026-10-15: "basically any ticket in my tickets should list
 all it's subtasks, even if the're not mine, but implement only mine"): a story of yours starts its open subtasks of
 yours, one at a time; a ticket of yours with no subtasks at all starts as itself; a story with subtasks, none of them

@@ -1,6 +1,6 @@
 """Start and Resume on a story: its one PR Watch session takes its subtasks of yours one at a time. A subtask's row has
 no Start of its own; the story's row has it (buttons()). Start on a story (start()) asks start.start() for each of its
-To Do subtasks of yours, blockers first, then Jira's rank (order.py): the first that nobody is on starts the story's
+To Do subtasks of yours, what each needs first (triage.py), then blockers, then Jira's rank (order.py): the first that nobody is on starts the story's
 session, the others wait for its PR, as before (start.py, subtasks.py). Resume goes first: a session of the story's
 that ended, or could not start, on a subtask still open starts again; refused, nothing else starts. A ticket of yours
 with no subtasks at all starts as itself; a story with subtasks, none of them yours and open, or a story someone else
@@ -14,7 +14,7 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import door, family, order, own, read, search, start as single, starts, who, work  # noqa: E402
+from tickets import door, family, order, own, read, search, start as single, starts, triage, who, work  # noqa: E402
 
 AGAIN = {"ended": "Resume", "failed": "Start"}         # the story's session on a subtask still open: its button
 
@@ -84,7 +84,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.A
         if status != 200:
             return status, said
     fresh = [key for key in todo(held, left, work.worked(state_dir)) if only is None or key in only]
-    answers = [single.start(host, state_dir, on, acts, one, auto, full) for one in order.ordered(fresh, rows)]
+    answers = [single.start(host, state_dir, on, acts, one, auto, full) for one in order.ordered(fresh, rows, triage.after(state_dir))]
     if first:
         return 200, {"ok": True}
     if not answers and held.get("state") in starts.RUNNING:

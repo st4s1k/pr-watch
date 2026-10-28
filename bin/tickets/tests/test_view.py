@@ -16,7 +16,7 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from tickets import view  # noqa: E402
+from tickets import triage, view  # noqa: E402
 
 NOW = datetime(2026, 10, 9, 12, 41, tzinfo=timezone.utc)
 UTC = mock.patch.dict(os.environ, {"TZ": "UTC"})     # the words' local times: the tests' in UTC
@@ -297,6 +297,17 @@ class View(unittest.TestCase):
                          ("No subtask of yours", None, ["A-5", "A-6"]))
         lone = self.answer(kept(row("A-8", S42)))["groups"][0]["rows"][0]
         self.assertEqual((lone["now"], lone["button"]["label"]), (None, "Start"), "no subtasks: as itself")
+
+    def test_a_subtask_nobody_has_says_what_sorting_found_and_its_story_says_sorting(self):
+        story = {"key": "A-1", "title": "The story"}
+        family = [dict(sub("A-5", story, S42), assignee=""), dict(sub("A-6", story, S42), assignee="")]
+        read = kept(row("A-1", S42), family=family)
+        shown = view.view(read, True, {}, NOW, sorting={"A-5": triage.SORTING, "A-6": "For devops"})
+        head = shown["groups"][0]["rows"][0]
+        self.assertEqual((head["now"]["text"], [one["now"]["text"] for one in head["subtasks"]]),
+                         (triage.SORTING, [triage.SORTING, "For devops"]))
+        left = view.view(read, True, {}, NOW, sorting={"A-5": "For devops", "A-6": "For devops"})
+        self.assertEqual(left["groups"][0]["rows"][0]["now"]["text"], "No subtask of yours")
 
     def test_no_start_on_a_subtask_s_row_the_story_s_row_has_it(self):
         story = {"key": "A-1", "title": "The story"}

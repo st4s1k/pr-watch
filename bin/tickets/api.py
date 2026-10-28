@@ -31,7 +31,7 @@ from tickets import (answer as answers, architectask, autobuild, automode, autop
                      decisions, dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow,
                      flowtables, groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move,
                      mysession, own, parts, pick, plan, prkeep, prs, prstates, questions, read, repomove, reviewers,
-                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, testing, view,
+                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, testing, triage, view,
                      who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -101,7 +101,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
     said = move.said(state_dir, host.clock())
-    marked = statemap.mark(view.view(kept, login, found, host.clock(), mine, menus, heads, said), state_dir)
+    sorting = triage.words(state_dir, kept, found)
+    marked = statemap.mark(view.view(kept, login, found, host.clock(), mine, menus, heads, said, sorting), state_dir)
     return dict(decisions.mark(marked, state_dir),
                 flow=flow.switches(config), startFull=mode, versions=versions, questions=asked)
 

@@ -9,23 +9,38 @@ the rival's designs that shaped it: `dev/specs/state-machine-draft.md` (the riva
 
 ## The parts
 
-1. **The states.** Kept: each ticket's session (starting, running, stopped(why), ended(why)), kept under the
-   ticket's own key, a subtask's too (the maintainer, 2026-10-27: "the subtask's own key"), each subtask's step
-   (read, plan, planned, build, test, pr, finishing, done, left(why), over), and each item of a PR: finding, comment,
-   handed change, failing check, conflict, rebase. A question for you and a prompt to approve are flags on the step,
-   not states. Worked out at each check, never kept: the PR itself (draft, review, findings, comments, checks, behind
-   main, approval, as `bin/myprs/ready.py` does), To Do, Waits its turn, Yours by hand, the merge's blockers.
-2. **The table.** Each row: from, event, to, who may send it (app, a session, you, a fact). Each plugin keeps its own
-   table and file; core gives the helper. Nothing writes a state outside it.
-3. **The door.** `move(key, event, by, version)`: allowed by the table, and the state is still the version the sender
-   read, then written whole under the file's lock and one line logged (what, from, to, why, who, version). Else
-   refused and logged with both versions. The same event twice changes nothing. During the shadow week: logged only.
-4. **The owners.** Each state names one owner with one job (the list below). The app's code orchestrates; no session
-   orchestrates others, and sessions hand nothing to each other: each reports "done" to the app.
-5. **The check's repair.** Each check compares the kept states with GitHub, Jira and the session list and sends the
-   moves the facts imply through the door. "Session gone" only after two checks in a row. Time limits are moves read
-   from stamps. Jira moves are read from their own records first, never undone. Today's `sweep()`, `mergedend.py`,
-   `finish.py` and `subtasks.py` become these rules.
+The maintainer, 2026-10-28: "a PR can have only one state at a time, and that state/session holds the ownership of
+the PR ... it is a flow, not a random set of states". DECISIONS: "A PR's state is kept and owned; facts are events;
+every move with no row is refused".
+
+1. **The states, all kept.** Each ticket's session (starting, running, stopped(why), ended(why)), kept under the
+   ticket's own key, a subtask's too (the maintainer, 2026-10-27: "the subtask's own key"); each subtask's step (read,
+   plan, planned, build, test, pr, finishing, done, left(why), over); the PR itself (Draft, In review, Fixing,
+   Pushing, Behind main, ... Merged, Closed); each item of a PR: finding, comment, handed change, failing check,
+   conflict. A question for you and a prompt to approve are flags on the step, not states. Nothing is worked out
+   again at each check. Only what no one owns is read fresh: To Do, Waits its turn, Yours by hand, the merge's
+   blockers.
+2. **One owner.** A PR is in one state at a time, and that state owns it. The owner is one session or one app job
+   (or you, for the states that wait for you). Only the owner moves it, and only to the few next states its row lists.
+3. **Done picks the next.** A session ends by reporting done with its outcome ("fixes staged", "nothing to fix",
+   "solved", "your call"). An app job ends the same way ("pushed", "lease lost", "rebased"). The table picks the next
+   state for that outcome, and the app starts its owner. This repeats until an end state: Merged or Closed. No session
+   starts another or hands it work.
+4. **Facts are events.** What the check reads on GitHub and Jira (merged, closed, a new comment, new findings,
+   behind main, a red check, a Jira status) is not a move. It is an event sent to the state that owns the PR. The
+   table says, per state, which events it takes now (it moves) and which it keeps for after its job (they wait in
+   the PR's kept list, in order). Merged and Closed are taken by every state: they end the PR.
+5. **A rebase or a push is a job the owner asks for.** Pushing asks for its push; it does not leave Pushing while the
+   push runs. "Behind main" read during Pushing is kept, and taken after the push. Nothing takes the branch over.
+6. **The table.** Each row: from, event or outcome, to, who may send it (the owner, you, the app). Each plugin keeps
+   its own table and file; core gives the helper. Nothing writes a state outside it.
+7. **The door.** `move(key, event, by, version)`: allowed by the table, and the state is still the version the sender
+   read, then written whole under the file's lock and one line logged (what, from, to, why, who, version). The same
+   event twice changes nothing. Until the switch below, a move with no row is logged "would refuse" and kept.
+8. **Refused means parked.** Once the flow watch has gone 3 days with no "would refuse" line, the door refuses every
+   move with no row, not only your clicks. A refused move parks the key with one line on its card and in the log
+   (`orders#167 is Pushing: Fixing is not a next state from there`). It never skips ahead, and it is never dropped
+   without a line.
 
 ## Sessions (the whole list, fixed in code)
 
@@ -42,11 +57,12 @@ Names: `<job>-<ticket>-<repo>-<pr>`; no PR yet: no PR part; no ticket: no ticket
 session for the same job adds its round (`fix-ABC-11-api-201-2`), a fix session Auto-fix starts again too. Ticket keys keep their case, the rest lower case.
 Sessions running under an old name keep it until they end (the maintainer, 2026-10-27: "Yes to both").
 Each job session starts from a brief the app writes (the ticket in short, `plan.md`, the PR description, its own
-input) and ends by adding 3 to 5 lines to the PR's notes file, read first by the next.
+input) and ends by adding 3 to 5 lines to the PR's notes file, read first by the next. Its "Ends when" is its done:
+the outcome it reports, from which the table picks the next state.
 
 The app's code, no AI: Starting, Waits its turn, Staged, Pushing (one commit, push with a lease, post the replies the
-fix session wrote), Behind main (rebase when clean), Merging. One job holds the branch at a time, in this order:
-conflict, rebase, fixes, check, push.
+fix session wrote), Behind main (rebase when clean), Merging. The state that owns the PR holds its branch. A rebase
+runs only in Behind main, after the owner before it is done; it is never put ahead of staged fixes.
 No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
 "Yes, PR Watch pushes"). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a
 running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders
@@ -100,13 +116,34 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
    Stop and Build it are each one move by you, with the page's version, written before they act; one with no row is
    refused with one line and nothing starts or stops. Build it moves Plan ready to Building. The answer is a message,
    not a move: checked for its version only. Queue item bugs/sm-step3.
-4. The repair rules replace sweep, mergedend, finish and subtasks, one per release.
-5. One owner per job: the conflict and check sessions, the app's push, the new names, the reminders, the chat's Reworking and the merge hold.
-   Its goal (the maintainer, 2026-10-20, "yes"): no orders mid-session. Each session gets one job when it starts
-   (its findings and comments, a conflict, a failing check), reports facts back through the table ("fixes staged",
-   "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push now", no handed
-   command sent into a running session. Why: on 2026-10-20 most stalls of API-4664's five PRs were orders read one
-   way, a command not lent, or an old note. Six parts, each ships alone: the names, the app's push, the conflict
-   session, the check session, the reminders, Reworking (queue items sm-step5-1 to sm-step5-6).
+4. The PR's state kept and owned (DECISIONS, 2026-10-28). It replaces "the check's repair". Seven parts, each ships
+   alone, the two failures of 2026-10-28 first:
+   1. Nothing is dropped. A move the table refuses parks the key with one line on its card and in the log. A
+      session's done said where it is not the owner is kept as an event for the owner, never thrown away. Why:
+      API-4664's "done" from PR open was refused and dropped; it stayed in PR open a week while Jira said Closed.
+      Queue item sm-step4-1.
+   2. Pushing owns the branch. No rebase starts while fixes are staged or pushing; "behind main" waits for the push.
+      A rebase that lands anyway (yours) parks the push with one line, never a silent wait. Why: orders#167 went
+      Pushing, Behind main, Fixing, and PR Watch's own rebase dropped the review's read of the staged work, so the
+      push waited for ever. Queue item sm-step4-2.
+   3. Facts become events, log-only. The check sends each fact it reads as an event to the PR's owner; the table says
+      take now or keep for later. The state is still worked out as today; a line is logged where the two differ.
+      Queue item sm-step4-3.
+   4. The kept state decides. The working-out goes (`prkeep.state_of()`); the card, the push and the jobs read the
+      kept state. Queue item sm-step4-4.
+   5. Done picks the next, for a PR. Each owner of a PR state ends with done(outcome); the table picks the next
+      state and the app starts its owner. Queue item sm-step4-5.
+   6. Done picks the next, for a ticket's step. Today's `sweep()`, `mergedend.py`, `finish.py` and `subtasks.py`
+      become rows of the step table, taken from events and outcomes. Queue item sm-step4-6.
+   7. The door refuses every move with no row, once the flow watch has gone 3 days with no "would refuse" line.
+      Queue item sm-step4-7.
+5. One owner per job: the conflict and check sessions, the app's push, the new names, the reminders, the chat's
+   Reworking and the merge hold. Its goal (the maintainer, 2026-10-20, "yes"): no orders mid-session. Each session gets
+   one job when it starts (its findings and comments, a conflict, a failing check), reports done with its outcome
+   ("fixes staged", "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push
+   now", no handed command sent into a running session. Why: on 2026-10-20 most stalls of API-4664's five PRs were
+   orders read one way, a command not lent, or an old note. Six parts, each ships alone: the names, the app's push,
+   the conflict session (shipped, sm-step5-1 to 5-3), the check session (sm-step5-4), the reminders (sm-step5-5),
+   Reworking (sm-step5-6, after step 4 part 4: "change asked" is an event to the PR's owner).
 6. The PR items behind the door; the duplicate fields go. Three parts: one session record and a ticket's step kept
-   once (parked bugs/session-owner-one-record, after step 5), then a PR's items behind the door (sm-step6-3).
+   once (parked bugs/session-owner-one-record, after step 5), then a PR's items as its kept events (sm-step6-3).

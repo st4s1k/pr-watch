@@ -3,6 +3,7 @@ name = "prw"
 version = "0.1.0"
 edition = "2021"
 description = "PR Watch's own commands"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]

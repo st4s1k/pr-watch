@@ -49,15 +49,16 @@ test('every commit failing: nothing is pushed, each item parks alone', async () 
   assert.equal(w.steps.filter((s) => s.startsWith('park.py')).length, 3)
 })
 
-test('a drop that does not rebase parks that fix alone, the other two stay queued; a commit no item names parks the batch', async () => {
+test('a drop that does not rebase sends that fix back alone, the other two stay queued; a commit no item names parks the batch', async () => {
   const w = world()
   w.failingTests = ['t.A.test_2']
   w.rebases = [false]
-  assert.equal(await ship(w, TOP, 'Item 1.'), 'parked')
+  assert.equal(await ship(w, TOP, 'Item 1.'), 'retried')
   assert.deepEqual(pushes(w), [])
-  const parks = w.steps.filter((s) => s.startsWith('park.py'))
-  assert.equal(parks.length, 1)
-  assert.match(parks[0], /^park\.py Item 2\. · /)
+  assert.ok(!w.steps.some((s) => s.startsWith('park.py')))
+  const retries = w.steps.filter((s) => s.startsWith('retry.py'))
+  assert.equal(retries.length, 1)
+  assert.match(retries[0], /^retry\.py Item 2\. · its tests still fail and the commit could not be dropped from the batch/)
   const named = world()
   named.base[3].subject = 'Renamed by the build.'
   assert.equal(await ship(named, TOP, 'Item 1.'), 'parked')
@@ -65,15 +66,31 @@ test('a drop that does not rebase parks that fix alone, the other two stay queue
   assert.ok(named.steps.some((s) => s.includes('no item of the queue names the commit "Renamed by the build."')))
 })
 
-test('a kept commit whose tests fail once the dropped one is gone: it parks alone', async () => {
+test('a kept commit whose tests fail once the dropped one is gone: it goes back alone', async () => {
   const w = world()
   const dropped = () => w.steps.some((s) => s.startsWith('rebase'))
   w.itemTests = (tests) => tests.filter((t) => t === (dropped() ? 't.A.test_3' : 't.A.test_2'))
+  assert.equal(await ship(w, TOP, 'Item 1.'), 'retried')
+  assert.deepEqual(pushes(w), [])
+  assert.ok(!w.steps.some((s) => s.startsWith('park.py')))
+  const retries = w.steps.filter((s) => s.startsWith('retry.py'))
+  assert.equal(retries.length, 1)
+  assert.match(retries[0], /^retry\.py Item 3\. · its tests fail once Item 2\. is dropped/)
+})
+
+test('a Retry alone item alone whose tests still fail parks', async () => {
+  const w = world([1])
+  w.queues['c1^'] = `## Queue (in order)\n\n${item(1).replace('\n', '\nRetry alone: no commit.\n')}\n## Done\n`
+  w.failingTests = ['t.A.test_1']
   assert.equal(await ship(w, TOP, 'Item 1.'), 'parked')
   assert.deepEqual(pushes(w), [])
   const parks = w.steps.filter((s) => s.startsWith('park.py'))
   assert.equal(parks.length, 1)
-  assert.match(parks[0], /^park\.py Item 3\. · its tests fail once Item 2\. is dropped/)
+  assert.match(parks[0], /^park\.py Item 1\. · its tests still fail at the batch's head: t\.A\.test_1/)
+  assert.ok(!w.steps.some((s) => s.startsWith('retry.py')))
+  const pass = world([1])                           // the same, tests passing: it ships as a lone item does
+  pass.queues['c1^'] = w.queues['c1^']
+  assert.equal(await ship(pass, TOP, 'Item 1.'), 'shipped')
 })
 
 test('one item whose build made two commits is one item\'s flow, and a title without its period still matches', async () => {

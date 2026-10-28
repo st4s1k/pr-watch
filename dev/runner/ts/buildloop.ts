@@ -23,7 +23,7 @@ import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
-import { batchNote, pickBatch, planBatchNote, recheck, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
+import { batchNote, pickBatch, planBatchNote, recheck, retried, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
   type BatchItem, type RecheckWorld } from './testbatch.ts'
 import type { VipMark } from './vip.ts'
 import { nap, ready } from './waits.ts'
@@ -58,6 +58,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
   park(sha: string, why: string, title: string): boolean   // park.ts's: to dev/queue/parked/<lane>/, the queue
                                                     // goes on; the item found by <title>, as the build started
+  retryAlone(title: string, why: string): boolean   // park.ts's: the item back at the top marked Retry alone
   partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
@@ -152,6 +153,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       start = ''                                    // a base with the held item in it is no base
     }
     else if (shipped === 'parked') return parked()
+    else if (shipped === 'retried') {}              // back at the top to be built alone: no count toward MOST_PARKS
     else {                                          // the push named when it was the push (2026-10-14)
       w.say(`stopping: ${shipped === 'unpushed' ? 'the push could not land' : 'the item being tested failed'}`)
       return false
@@ -167,11 +169,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     base = ''
     return true
   }
-  const parkUnbuilt = async (batch: BatchItem[], from: string, to: string) => {   // a batch item its build made no
-    const made = w.subjects(from, to)               // commit for parks alone, no count toward MOST_PARKS
-    const none = batch.filter((i) => !made.some((m) => sameTitle(m, i.title)))
+  const retryUnbuilt = async (batch: BatchItem[], from: string, to: string) => {   // a batch item its build made no
+    const made = w.subjects(from, to)               // commit for goes back to the top, built alone next; no count
+    const none = batch.filter((i) => !made.some((m) => sameTitle(m, i.title)))   // toward MOST_PARKS
     if (none.length && !(await finish())) return false
-    for (const i of none) w.park('-', 'its batch build made no commit for it', i.title)
+    for (const i of none) w.retryAlone(i.title, 'its batch build made no commit for it')
     return true
   }
   const shipReady = async (built: string, item: string, vipItem = '') => {   // a built commit, shipped beside the next build
@@ -300,7 +302,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       if (vip && !end.result.startsWith('READY') && (end.result.startsWith('WAITING') || cannotCheck(end.result) ||
         !(end.stopped || end.limited || end.offline || end.login || end.credit))) w.vipDone?.(vip.item)
       if (end.result.startsWith('READY')) {
-        if (batch.length > 1 && !(await parkUnbuilt(batch, from, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
+        if (batch.length > 1 && !(await retryUnbuilt(batch, from, end.result.split(/\s+/)[1] ?? ''))) return 'stopping'
         if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item, vip?.item))) return 'stopping'
       } else if (end.result.startsWith('WAITING')) {
         if (!(await finish())) return 'stopping'
@@ -330,6 +332,10 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         nap(w, end.limited ? end.limitWait.seconds : end.login ? 0 : netWait, w.stop)
         if (!end.limited && !end.login) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)
         continue
+      } else if (w.lane === 'testfix' && retried(batch[0]?.text ?? '')) {   // built alone too: the second miss parks it
+        if (!(await finish())) return 'stopping'
+        const why = `built alone too, its build did not finish: ${end.result || 'no result line'}`
+        if (!parkIt('-', why, item, `stopping: could not park ${item}`)) return 'stopping'
       } else {
         if (!(await finish())) return 'stopping'
         w.say('stopping: the build session did not finish')

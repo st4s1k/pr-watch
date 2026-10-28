@@ -15,6 +15,7 @@ import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { planNote } from '../plan.ts'
 import { POLL } from '../macwait.ts'
+import { TESTS_NOTE } from '../testbatch.ts'
 import { LOOK } from '../waits.ts'
 import { asked, WAITS } from './mackit.mjs'
 
@@ -129,6 +130,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       return w.replays.shift() ?? `${sha}'`
     },
     park: (sha, why, title) => (step(`park ${sha}: ${why}`), w.titles.push(title), w.parks),
+    retryAlone: (title, why) => (step(`retry ${title}: ${why}`), w.titles.push(title), true),
     partPath: () => '',
     setAside: (base) => step(`set aside ${base}`),
     keepWork: (dir, name, why) => (w.kept.push(`${dir} ${name} · ${why}`), left.shift() ?? null),
@@ -643,7 +645,7 @@ test("the tests runner's prompt runs one file, never the suite", () => {
   assert.doesNotMatch(p, /full suite once a night/)
   assert.match(p, /\n\nYour item: x\.a\.A\.test_b fails on v1\.$/)
   assert.match(planPrompt('P', 'b', '/w/pr-watch-work/testfix', 'testfix', '/t/p.md', '', 'X.'),
-    /You are the TESTS runner: your folder is \.\.\/pr-watch-work\/testfix .* never the full suite\. Read WORK\.md/)
+    /You are the TESTS runner: your folder is \.\.\/pr-watch-work\/testfix .* never the full suite\. (?:A page test .* like any test\. )?Read WORK\.md/)
 })
 
 test('the tests runner: an empty queue waits for a test, then builds the one that came', async () => {
@@ -668,6 +670,7 @@ test('the build prompts carry the no-page-test line', async () => {
   for (const f of ['prompt.md', 'prompt-cloud-app.md', 'prompt-plan.md'])
     assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /Write no page test/, f)
   assert.match(buildPrompt('P', 'b', DEV, 'testfix', false, 'X.'), /Write no page test/)
+  assert.doesNotMatch(TESTS_NOTE, /do not fix one/)
 })
 
 test('a build that cannot check here parks the item with its words; no retry, the lane goes on', async () => {
@@ -692,7 +695,7 @@ test('the tests runner: every item passes on main: no session, the next pass pus
   assert.ok(w.said.includes('  passes on main main0: done, no session (A test.)'))
 })
 
-test('the tests runner: three S items go to one plan and one build session, an item with no commit parks alone', async () => {
+test('the tests runner: three S items go to one plan and one build session, an item with no commit goes back to the top, to be built alone', async () => {
   const w = world({ lane: 'testfix', sessions: [{ result: 'READY /t/plan.md' }, { ...ready('sha1'), stop: true }] })
   w.rawWork = `## Queue (in order)\n\n${TESTED(1)}${TESTED(2)}${TESTED(3)}`
   w.commitSubjects = ['WORK.md: queued x', 'Item 1.', 'Item 3.']
@@ -700,9 +703,19 @@ test('the tests runner: three S items go to one plan and one build session, an i
   assert.match(w.tasks[0], /Plan these 3 items as one; name each item's cause with file:line/)
   assert.match(w.tasks[1], /Your items, in this order: 1\. Item 1\. \(still failing on main main0: t\.A\.test_1\) 2\. Item 2\./)
   assert.deepEqual(w.opts[0], { size: 'M' })
-  assert.deepEqual(w.steps.filter((s) => /^(park|ship)/.test(s)),
-    ['park -: its batch build made no commit for it', 'ship sha1'])
+  assert.deepEqual(w.steps.filter((s) => /^(park|retry|ship)/.test(s)),
+    ['retry Item 2.: its batch build made no commit for it', 'ship sha1'])
   assert.deepEqual(w.titles, ['Item 2.', 'Item 1.'])
+})
+
+test('a Retry alone item whose lone build does not finish parks, the lane goes on', async () => {
+  const w = world({ lane: 'testfix', sessions: [{ result: 'FAILED x', model: 'opus' }] })
+  w.rawWork = `## Queue (in order)\n\n${TESTED(1).replace('\n', '\nRetry alone: no commit.\n')}`
+  const parkTo = w.park
+  w.park = (...a) => (w.rawWork = '', w.stopping = true, parkTo(...a))   // the item leaves the queue
+  assert.notEqual(await buildLoop(w, ''), 'stopping')
+  assert.ok(w.steps.includes('park -: built alone too, its build did not finish: FAILED x'), w.steps.join('\n'))
+  assert.ok(!w.said.includes('stopping: the build session did not finish'))
 })
 
 test('the tests runner: passes that drop items are no build tries: three in a row, then the item builds', async () => {

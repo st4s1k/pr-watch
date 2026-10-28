@@ -1,8 +1,9 @@
 // ---------- My PRs: ready, or what is missing and who acts ----------
 // The maintainer (2026-10-19): "the question is when it is really ready, when there are no comments, no gaps, no
 // dependencies, nothing to discuss with architector, everything is green and it satisfies everything". The server
-// decides (bin/myprs/ready.py, pr.ready: {ready, approval, missing: [{point, kind, say, owner, act?}]}); this part only says
-// it. points(): the open points in ready.py's order, then the approval, each with its short words: the one source of
+// decides (bin/myprs/ready.py, pr.ready: {ready, approval, missing: [{point, kind, say, owner, act?}], line: {state, left,
+// items}}); this part only says it. points(): ready.py's line items (the open points in its order, the handed changes, a
+// refused merge, then the approval), each with its short words: the one source of
 // the closed row's line, Merge's label (ui/minestrip/) and the Not ready fold (ui/readyfold/). row(): the closed
 // row's line under its state's words, "ready" or the first missing point; "" where the state's own line stays (a review
 // that runs or waits in line has its queue's); a required check that runs says it as ui/cirunning/ does. yours(): a
@@ -13,13 +14,11 @@ const mineReady = (() => {
   const OWN_LINE = ["reviewing", "unreviewed"];        // their states say it themselves: the queue, the run (ui/minerow/)
   const first = pr => ((pr.ready || {}).missing || [])[0] || null;
   const bare = m => m.say.endsWith(` · ${m.owner}`) ? m.say.slice(0, -(m.owner.length + 3)) : m.say;   // the words without their owner
-  const APPROVAL = {kind: "approval", say: "a teammate's approval", short: "an approval", owner: "teammate"};
   const SHORT = {base: m => `after ${m.owner}`, fixed: m => m.say.split(" \u00b7 ")[0]};   // Merge's label for a point, by kind; else its words
   function points(pr) {                                 // the open points in the checklist's order, then the approval: the one source of the header and Merge's label; null while the server has not said
     const r = pr.ready;
     if (!r) return null;
-    const open = [...r.missing].sort((a, b) => a.point - b.point).map(m => Object.assign({short: (SHORT[m.kind] || bare)(m)}, m));
-    return r.approval ? open : [...open, APPROVAL];
+    return r.line.items.map(m => Object.assign({short: (SHORT[m.kind] || bare)(m)}, m));
   }
   function header(pr, when) {                           // "Waits for #109 to merge, then a teammate's approval"
     const [one, ...more] = points(pr);
@@ -31,7 +30,7 @@ const mineReady = (() => {
   function row(pr, when) {                              // plain text: the closed row's line, or ""
     const r = pr.ready;
     if (!r) return "";
-    if (r.ready && r.approval) return "ready";
+    if (r.line.state === "ready") return "ready";
     if (ownLine(pr)) return "";
     return header(pr, when);
   }

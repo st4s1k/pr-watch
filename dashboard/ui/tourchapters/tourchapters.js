@@ -72,8 +72,12 @@ const TOUR = (() => {
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."},
       {id: "f3", severity: "minor", file: "src/payments/names.py", line: 3, problem: "A name is unclear.", mark: "fixed"}]},
-    ready: {ready: false, approval: false, missing: [{point: 1, kind: "findings", say: "2 findings \u00b7 PAY-12", owner: "PAY-12"},
-      {point: 6, kind: "running", say: "test running", owner: "GitHub"}]},   // its fold's rows (ui/readyfold/)
+    ready: (() => {                                    // its fold's rows (ui/readyfold/), as ready.py's line says them
+      const missing = [{point: 1, kind: "findings", say: "2 findings \u00b7 PAY-12", owner: "PAY-12", n: 2},
+        {point: 6, kind: "running", say: "test running", owner: "GitHub"}];
+      const items = [...missing, {point: 10, kind: "approval", say: "a teammate's approval", short: "an approval", owner: "a teammate"}];
+      return {ready: false, approval: false, missing, line: {state: "not", left: 4, checks: true, items}};
+    })(),
     wait: {ticket: "PAY-12", mark: null},              // its ⋯ menu's Waits for someone… (ui/waitmark/)
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},

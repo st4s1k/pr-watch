@@ -246,6 +246,12 @@ def started(state_dir: str) -> dict:
             if isinstance(record, dict) and record.get("state") == "started"}
 
 
+def started_windows(state_dir: str) -> list:
+    """The starts as kept, a story's and each part's ("<STORY>@<repo>"), whose session runs: who holds a window."""
+    return [record for record in starts.every(state_dir).values()
+            if isinstance(record, dict) and record.get("state") == "started"]
+
+
 INLINE = answers.INLINE                                # characters an answer may have to go in the message itself
 send_answer = answers.answer                           # (host, state_dir, acts, key, text) -> (status, answer): Send on a card (answer.py)
 story_of = read.story_of                               # (state_dir, key) -> the story of a subtask in the kept read, else None

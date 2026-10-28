@@ -16,10 +16,12 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
   what changed in Jira since ("ABC-123 edited"): the mark that makes the review out of date and queues a recheck.
 - `refschange.py`: the reference-repo files a private review read, and which of them a repo's main changed since
   ("architecture changed"): the mark that makes the review out of date and queues a short pass on the change.
+- `selfcarry.py`: what becomes of a private review after a rebase of the PR: it moves to the new head with its read of
+  the staged fixes (`carry()`), or keeps what the rebase did for the next pass.
 - `ready.py`: when a PR of yours is ready on its head (seven points), else each point missing in a few words with
   who must act.
 
-Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`, `bin/selfcarry.py`),
+Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`),
 its passes (`bin/selfstart.py`, `bin/selfrecheck.py`, `bin/passfound.py`, `bin/localreview.py`) and the My PRs card
 (`dashboard/mine.py`). DECISIONS.md: "Auto-fix is per PR", "The first private review goes through the ticket
 criterion by criterion, critical first", "An edit of only the title or description gets a short pass on the text".

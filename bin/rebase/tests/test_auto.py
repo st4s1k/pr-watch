@@ -1,7 +1,7 @@
 """Auto-rebase on the test kit (bin/rebase/auto.py, steps.py): a PR of yours behind main is rebased in pr-watch's own
 clone and pushed with lease to a local bare remote; its comment goes through the host's GitHub, its skip to the
 host's errors point, its line to the host's log; what becomes of its private review is the top's, given as review()
-(bin/selfcarry.py's review_after_rebase()). Rebase now's dialog asks the top's sessions() which PRs a review runs
+(bin/myprs/selfcarry.py's review_after_rebase()). Rebase now's dialog asks the top's sessions() which PRs a review runs
 on. git in folders of the test's own, the kit's fake GitHub: no install, no gh, no Chrome. Seconds."""
 import os
 import shutil

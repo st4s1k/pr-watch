@@ -20,7 +20,7 @@ GitHub) is a call, never an overwrite. The session is closed a minute after it e
   its push, `bin/rebase/conflictrebase.py`), `default_branch`. From `branchhold`: the conflict job takes the branch and
   gives it back. From `sessions`: the session's name. From `guard` and `reviews`: its limits and its model.
 - From the top: `bin/devhands.py` (Claude Code's window), `bin/devstart.py` (the ticket in a name), `bin/ticketsession.py`,
-  `bin/selfreview.py`, `bin/selfcarry.py` (the private review after the push).
+  `bin/selfreview.py`, `bin/myprs/selfcarry.py` (the private review after the push).
 
 ## What it gives
 

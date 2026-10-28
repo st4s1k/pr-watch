@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settled fixes are pushed also after a rebase
+
+- **Fixed** A PR whose findings are all agreed and whose fixes are staged now gets PR Watch's push, also when
+  Auto-rebase rebased it first. Before, its card went back to Fixing and nothing was pushed.
+- **Fixed** PR Watch's own push of staged fixes no longer waits an hour while Auto-rebase asks for the branch. The job
+  that holds the branch keeps it.
+- **Fixed** A rebase that changes none of the PR's patches keeps the review's read of your staged fixes. The card says
+  Fixes not pushed, not Fixing. If the rebase changed the staged work, the review reads it again.
+
 ## v1.263.2 · 2026-10-28
 
 ### A change sent under another PR's comment ids no longer waits on its hand-off

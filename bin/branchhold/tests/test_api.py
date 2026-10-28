@@ -48,6 +48,12 @@ class Hold(unittest.TestCase):
         self.assertEqual(self.take("push", 2), "conflict", "it asked in the last 10 min: it goes before the push")
         self.assertEqual(self.take("conflict", 3), "", "and takes it")
 
+    def test_the_holder_keeps_the_branch_while_an_earlier_job_asks(self):
+        self.assertEqual(self.take("push"), "")
+        self.assertEqual(self.take("rebase", 1), "push", "the rebase asks and waits")
+        self.assertEqual(self.take("push", 2), "", "the push holds it: an earlier ask goes first only for a free branch")
+        self.assertEqual(self.take("rebase", 3), "push", "and the rebase still waits for it")
+
     def test_an_ask_older_than_10_min_is_forgotten(self):
         self.take("fixes")
         self.take("conflict", 1)

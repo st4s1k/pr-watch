@@ -958,7 +958,8 @@ shipped is in `CHANGELOG.md`.
   sends the PR back to In review. Ids that are not this PR's, sent with a change, are one line on the card, never a
   wait: with one handed change open (h1), the change counts as its `change-done`, so the push does not wait on h1
   (Errors bba71dde22c4). One job holds a PR's branch at a time, in the order conflict, rebase, fixes, check, push (`bin/branchhold/`):
-  an earlier job that asked in the last 10 min goes first, and a hold lapses after 60 min.
+  for a free branch, an earlier job that asked in the last 10 min goes first; the job that holds
+  it keeps it; and a hold lapses after 60 min.
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
   for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a
@@ -1164,8 +1165,9 @@ shipped is in `CHANGELOG.md`.
   read (marked fixed locally, not relevant or open again, a verdict on your session's answer, an agreed fix only once
   marked, or raised in that work; one gone to you needs none), moves the review to the new head with no pass ("reviewed before the push", its summary
   "At <head read>, before the push: …"; seen by the watcher, the card's read or Review now, automatic review off
-  too); any other push is a recheck, which opens a finding fixed locally again if it is still there; so does an
-  Auto-rebase carry-over. A test run on another head is of the "same patch" only when git range-diff marks every
+  too); any other push is a recheck, which opens a finding fixed locally again if it is still there. An Auto-rebase
+  that changed no patch carries the read with the review: the staged work is checked against the new head, the same
+  change keeps the read, another change takes it back and the review is asked to read it again. A test run on another head is of the "same patch" only when git range-diff marks every
   commit "=".
   Why: the maintainer: "maybe we don't need to check PRs if my session can tell the reviewer where the local repo
   is, so that I won't have to push multiple times into the PR, but fix locally until the reviewer is satisfied".
@@ -1173,6 +1175,9 @@ shipped is in `CHANGELOG.md`.
   carried over with no pass and f1 stayed open at its old line, and its summary said "same patch" of a changed one.
   2026-10-08: a session amended its fix on the PR's branch in its clone, then checked out another branch; the read
   skipped that clone, read PR Watch's own checkout at the head and said "no change".
+  2026-10-28, orders#167: the push job held the branch, an Auto-rebase asked, and the push's own turns yielded to that
+  ask for an hour; the rebase then carried the review and dropped its read, so the settled fixes were never pushed and
+  the card said Fixing (the maintainer: "you should fix the problem permanently").
   2026-10-09: a session fixed a PR in a clone in its own scratchpad and sent the fix with `--diff`. The read found
   no folder and marked nothing fixed locally. It named a removed worktree "not a clone".
   Then (2026-10-12): "The review cannot find your session's local fix" came 6 times in 4 days, each time from a new

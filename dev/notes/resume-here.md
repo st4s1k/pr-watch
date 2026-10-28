@@ -8,7 +8,7 @@
 - Queued tonight: rebased-not-pushed (bugs), recent-once (bugs, merge clean-up lines written twice), board-queue-counts (bugs), sprint-status-groups and settings-claude-section (app; the maintainer: not VIP), merged-row got #201's sighting. DECISIONS 0c12839fc: sprint groups by Jira status up to Pending open; instructions move to Claude Code.
 - After step 3 ships: the state log "would refuse Held → Merging" (#201 at 21:03Z) is a missing row in the table; check it.
 - PRs: #201 merged 23:04 (API-3939 Ready to Test); its after-merge runs in API-3939 · Implementing. #126 (API-5169) open. Never End tmux …-API-4951 (API-5169's live session).
-- A Plan start died at 11:43 in the wrong repo; I moved it to the story's repo and ran it in the open 12:00: its session runs. VIP bugs: start-dies, subtask-repo-from-story; queued subtask-triage (DECISIONS 900650d6a). Left: the dead start's empty worktree.
+- A Plan start died at 11:43 in the wrong repo; I moved it to the story's repo and ran it in the open 12:00: its session ran, but the tests subtask went before the code it tests (deadlock); 12:12 I swapped them: the code subtask plans now, the tests one waits for its PR with its plan kept. VIP bugs: start-dies, subtask-repo-from-story; queued subtask-triage (DECISIONS 900650d6a). Left: the dead start's empty worktree.
 - WAITS for the maintainer: nothing.
 - RULES kept: decisions as quizzes, my pick first; mockups before UI items; agents do the work (Sonnet, Opus for design). Queue: `dev/run-queue.sh queue-add <name> <file> --lane …`; `queuedir park|unpark`; edit items in dev/queue + commit + push origin HEAD:queue. DECISIONS: fetch, rebase --autostash origin/main, push origin HEAD:main. zsh: never `echo ===` (=cmd expansion). Private notes never in dev/notes.
 

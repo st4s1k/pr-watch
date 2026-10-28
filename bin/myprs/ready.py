@@ -21,7 +21,7 @@ YOU = "you"
 FIXED = ("done", "fixed locally")                      # selfreview's marks of a fix
 ACTS = {"findings": "Send to my session", "gap": "Send to my session", "comments": "Send to my session",
         "local": "Push", "draft": "Mark it ready on GitHub", "failing": "Re-run", "conflict": "Rebase now",
-        "behind": "Rebase now", "calls": "Answer it in its box",
+        "rebased": "Push", "behind": "Rebase now", "calls": "Answer it in its box",
         "afterClosed": "Clear", "go": "Clear"}         # what a point of yours asks you to do; a wait on you: its what
 
 
@@ -128,7 +128,7 @@ def asks(facts: Facts, record: Optional[Dict[str, Any]]) -> List[Item]:
 
 def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
     """Point 6: a required check that fails (its session's name, else the fixer's), one that still runs (GitHub's),
-    a conflict with its base branch, else a head that lacks main's commits (the rebase's owner: PR Watch while Auto-rebase is on)."""
+    a conflict with its base branch (solved by the fix session and not pushed yet: its), else a head that lacks main's commits (the rebase's owner: PR Watch while Auto-rebase is on)."""
     ci, found = facts.get("ci") or {}, []
     for check in ci.get("failing") or []:
         if check.get("required"):
@@ -139,7 +139,10 @@ def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
             found.append(item(6, "running", f"{check['name']} running", "GitHub", False))
     if (facts.get("behindMain") or {}).get("conflicts") or facts.get("mergeable") == "CONFLICTING":
         branch = (facts.get("behindMain") or {}).get("branch") or "main"
-        found.append(item(6, "conflict", f"Conflicts with {branch}", who["conflict"]))
+        if facts.get("rebased"):                           # handed/rebased.py: the fix session's, waiting for its build
+            found.append(item(6, "rebased", "Conflict solved, not pushed yet", who["fixer"]))
+        else:
+            found.append(item(6, "conflict", f"Conflicts with {branch}", who["conflict"]))
     elif (facts.get("behindMain") or {}).get("branch") or (facts.get("staleMain") or {}).get("state") == "red" \
             or (facts.get("behind") or 0) > 0:
         found.append(item(6, "behind", "Behind main", who["rebase"]))

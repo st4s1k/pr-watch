@@ -93,6 +93,7 @@ class Keep(unittest.TestCase):
                            ("Held", card(item("readers"), item("reviewing"))),
                            ("In review", card(item("unreviewed"), item("local"))),
                            ("Staged", card(item("local"), item("calls"))),
+                           ("Staged", card(item("rebased"), item("calls"))),
                            ("Your call", card(item("calls"), item("findings"))),
                            ("Fixing", card(item("comments"))), ("Fixing", card(item("gap"))),
                            ("Merging", card(merge="ready")), ("Waits for GitHub", card(item("running"))),

@@ -5086,3 +5086,13 @@ shipped is in `CHANGELOG.md`.
   was sent with no answer in time, is not sent again; one line in `actions.log` says what, to whom, how and the result.
   `tests/test_layers.py` fails any `messenger.send`, `messages.send`, `reviews.send` or `paneinput.type_into` outside
   the door and `bin/core/`. The maintainer: "queue it whole".
+- **A rebase done and not pushed shows as "solved, not pushed yet", the fix session's (2026-10-28).** When the fix
+  session runs `change-done` on a change that asked for a rebase, PR Watch keeps the sha of its folder's head
+  (`done.rebased`, `bin/handed/rebased.py`). While the PR's head on GitHub is still the one it was done on: the
+  checklist's conflict row reads "Conflict solved, not pushed yet" with the fix session as owner (kind `rebased`, the
+  state Staged or Pushing, never "Conflicts with main"), and the Push step reads "rebased <sha> · push waits for the
+  build, ≈ <time>", the time being when it was done plus the last wait from a change done to its push
+  (`done.pushed_at`; none known: no time). A push moves the head and both go back to normal.
+  Why: the maintainer, 2026-10-27, trading #201: the fix session rebased at 16:40 and held the push for its build (about
+  80 min); the card kept "Conflicts with main · You" the whole time, asking him to fix a conflict already fixed. Flow
+  watch flagged it at 11 min (limit 3).

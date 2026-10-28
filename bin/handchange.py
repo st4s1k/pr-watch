@@ -156,7 +156,7 @@ def finish(config, repo_name, number, change_id, did, now=None, session=None, di
     if refused:
         return 1, f"{repo_name} #{number}: nothing sent: {refused}"
     handed.done(state_dir, repo_name, number, change_id, " ".join(did.split()), now.strftime(prwatch.STAMP), head,
-                folder=kept, diff=diff)
+                folder=kept, diff=diff, rebased=handed.local_sha(changes[change_id].get("what"), kept, head))
     if unchanged(config, repo_name, number, review, diff, kept):
         handed.mark(state_dir, repo_name, number, change_id, read=now.strftime(prwatch.STAMP))
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {devtell.who(config, repo_name, number)} did "

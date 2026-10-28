@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR rebased but not pushed yet says so, with the fix session as owner
+- **Added** A PR the fix session has rebased, with the push still waiting for its build, no longer asks you to fix the
+  conflict. The conflict row reads "Conflict solved, not pushed yet" and names the fix session.
+- **Added** The Push step reads "rebased <sha> · push waits for the build, ≈ <time>". The time is the rebase's time
+  plus the last wait from a change done to its push. With none known, it shows no time.
+- **Changed** The state map files such a PR as Staged or Pushing, not "Conflicts with main". Flow watch no longer counts
+  the build's wait as a stuck conflict. A push brings both rows back to normal.
+
 ## v1.261.46 · 2026-10-28
 
 ### A ticket whose PR merged leaves My PRs

@@ -1365,6 +1365,21 @@ class Handed(Base):
         code, said = handchange.finish(self.config, "api", 199, "h1", "the PR's description says it", here=self.clone)
         self.assertEqual((code, said), (0, f"h1: done, on the PR at {self.head[:7]} · on its My PRs card"))
 
+    def test_a_rebase_done_names_its_new_sha_until_the_push_moves_the_head(self):
+        """Trading #201 (2026-10-27): rebased at 16:40, the push held for the build; the card kept the conflict."""
+        self.settle_all()
+        handchange.hand(self.config, "api", 199, "PR 199 conflicts with main: rebase on main, fix the conflicts",
+                        "", self.BY, now=T0)
+        self.write("src/db.py", DB.replace("db line 9\n", "rebased\n"))
+        git(self.clone, "commit", "-qam", "rebased on main")
+        sha = git(self.clone, "rev-parse", "HEAD").strip()
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        self.assertEqual(handchange.finish(self.config, "api", 199, "h1", "rebased, tests running", now=later,
+                                           here=self.clone)[0], 0)
+        found = handed.rebased(self.config["state_dir"], "api", 199, self.head, later)
+        self.assertEqual((found["id"], found["sha"]), ("h1", sha))
+        self.assertIsNone(handed.rebased(self.config["state_dir"], "api", 199, sha, later), "pushed: the head moved")
+
     def test_a_change_done_with_new_code_waits_for_the_review_to_read_that_code(self):
         self.settle_all()
         self.hand()

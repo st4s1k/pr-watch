@@ -56,7 +56,7 @@ export const skipped = (file: string) => file.startsWith('dev/specs/') || file.s
 // a line per issue under its file, rule, line and message
 export function sonarItem(list: Issue[], tag: string, at: string, lane: string): Item {
   const title = `SonarQube: ${list.length} new finding${list.length === 1 ? '' : 's'} on ${tag}.`
-  const files = [...new Set(list.map((i) => i.file))].sort()
+  const files = [...new Set(list.map((i) => i.file))].sort((a, b) => a.localeCompare(b))
   const groups = files.map((f) => `\n**${f}**\n` + list.filter((i) => i.file === f)
     .map((i) => `- ${i.rule}, line ${i.line}, ${i.quality.toLowerCase()}: ${i.message}`).join('\n')).join('\n')
   const text = `**${title}** *(S · bug)* Found by SonarQube's scan of release ${tag} (${at}). Fix the code so each ` +

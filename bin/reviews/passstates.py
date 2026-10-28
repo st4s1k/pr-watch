@@ -26,7 +26,8 @@ REVIEW = Table(
      Row(("ended",), "running", (SESSION, APP), "a pass at the same head, for what came since"),
      Row(("running",), "ended", (SESSION,), "its session said so"),
      Row(("running",), "stopped", (APP,), "stopped, time limit, or its session died")],
-    {"running": ("review session", "session"), "ended": ("nobody", "stopped"), "stopped": ("app · next try", "app")})
+    {"running": ("review session", "session"), "ended": ("nobody", "stopped"), "stopped": ("app · next try", "app")},
+    limits={"running": 10, "stopped": 15})
 
 PASS = Table(
     "pass",
@@ -39,7 +40,7 @@ PASS = Table(
     {"queued": ("app · starts it", "app"), "waits": ("app · after the review's window", "app"),
      "running": ("short pass session", "session"), "ended": ("nobody", "stopped"), "stopped": ("app", "app"),
      "dropped": ("nobody", "stopped")},
-    {"waits": "Waits for the review's window"}, limits={"waits": 5})
+    {"waits": "Waits for the review's window"}, limits={"queued": 10, "waits": 5, "running": 10, "stopped": 30})
 
 
 def review(state_dir: str, repo: str, number: int, head: Optional[str], to: str, by: str, why: str = "") -> None:

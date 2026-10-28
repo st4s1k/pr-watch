@@ -5,7 +5,9 @@
 // Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/flow.test.mjs
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { hm } from '../../../devboard/hooks/reader/clock.ts'
 import { DEV, movesIn, NO_TABLES, signalsOf, tablesOf } from '../flow.ts'
 import { flowLook } from '../flowlook.ts'
@@ -239,4 +241,19 @@ test('a refused move is no state its key is in; an old state is no signal; a key
   assert.deepEqual(lines([`${at(30 * 24 * 60)} pr shop#50: open → conflicts by github v1`]), [])
   assert.deepEqual(lines([line(20, 'pr shop#109: open → merged by github v3'), line(10, 'step shop#109: none → finishing by jira v1'),
     line(9, 'pr shop#109: merged → closed by github v4')]), [])
+})
+
+const REPO = fileURLToPath(new URL('../../../../', import.meta.url))
+const APP_TABLES = spawnSync('python3', ['-I', '-c', [
+  'import json, sys',
+  `sys.path.insert(0, ${JSON.stringify(`${REPO}bin`)})`,
+  'import statesctl',
+  'from core import statemachine',
+  'print(json.dumps({"log": "", "tables": [statemachine.as_json(t) for t in statesctl.tables()]}))',
+].join('\n')], { encoding: 'utf8' }).stdout
+
+test('the app\'s own tables: a PR past its new limit gives the late line', () => {
+  assert.deepEqual(lines([line(70, 'pr shop#130: Fixing → Pushing by app v3')], APP_TABLES),
+    ['Flow: shop#130 Pushing 1 h 10 min (limit 55), owner app · one commit'])
+  assert.deepEqual(lines([line(40, 'pr shop#130: Fixing → Pushing by app v3')], APP_TABLES), [])
 })

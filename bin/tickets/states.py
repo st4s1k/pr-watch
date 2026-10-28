@@ -13,7 +13,7 @@ from typing import Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, log, statemachine  # noqa: E402
-from core.statemachine import CHECK, Row, Table  # noqa: E402
+from core.statemachine import CHECK, LONG, Row, Table  # noqa: E402
 from tickets import fields  # noqa: E402
 
 FILE = "states.json"
@@ -40,7 +40,8 @@ SESSION = Table(
      Row(("stopped",), "starting", (BY_YOU, BY_APP), "Resume, Start again, or Plan"),
      Row(("ended",), "starting", (BY_YOU, BY_APP), "Resume")],
     {"starting": ("app", "app"), "running": ("the story's session", "session"), "stopped": ("you · Resume", "stopped"),
-     "ended": ("you · Resume", "stopped")})
+     "ended": ("you · Resume", "stopped")},
+    limits={"starting": 10, "running": LONG, "stopped": LONG})
 
 STEP = Table(
     "step",
@@ -69,7 +70,8 @@ STEP = Table(
      "left": ("you", "you"), "over": ("app · next subtask", "stopped")},
     {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "build": "Building", "test": "Testing",
      "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"},
-    {"ask": ASKS, "unask": UNASKS}, limits={"finishing": 120})
+    {"ask": ASKS, "unask": UNASKS},
+    limits={"read": 60, "plan": 60, "planned": LONG, "build": 75, "test": 60, "pr": LONG, "finishing": 120})
 
 
 class Refused(ValueError):

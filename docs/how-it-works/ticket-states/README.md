@@ -20,39 +20,39 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 
 ## Who owns each state
 
-| Part | State | Owner |
-|---|---|---|
-| Ticket's session | Starting | app |
-| Ticket's session | Running | the story's session |
-| Ticket's session | Stopped | you · Resume |
-| Ticket's session | Ended | you · Resume |
-| Ticket's step | Reading | plan session |
-| Ticket's step | Planning | plan session |
-| Ticket's step | Plan ready | you |
-| Ticket's step | Building | build session |
-| Ticket's step | Testing | build session |
-| Ticket's step | PR open | its PR's sessions |
-| Ticket's step | Finishing | build session · delivery |
-| Ticket's step | Done | session ends after 30 min |
-| Ticket's step | Not yours | you |
-| Ticket's step | Over | app · next subtask |
-| PR | In review | review session · reads it |
-| PR | Fixing | your session first |
-| PR | Waits for GitHub | CI, teammates · approve |
-| PR | Pushing | app · one commit |
-| PR | Staged | app · waits |
-| PR | Your call | you · 3 rounds, no deal |
-| PR | Behind main | app |
-| PR | Conflicts with main | conflict session |
-| PR | Check failing | check session |
-| PR | Draft | you |
-| PR | Held | you |
-| PR | Reworking | build session |
-| PR | Chat | you and build session |
-| PR | Closed | nobody |
-| PR | Merge refused | you |
-| PR | Merging | app · Auto-merge |
-| PR | Merged | ticket goes to Finishing |
+| Part | State | Owner | Limit |
+|---|---|---|---|
+| Ticket's session | Starting | app | 10 min |
+| Ticket's session | Running | the story's session | 12 h |
+| Ticket's session | Stopped | you · Resume | 12 h |
+| Ticket's session | Ended | you · Resume | none |
+| Ticket's step | Reading | plan session | 1 h |
+| Ticket's step | Planning | plan session | 1 h |
+| Ticket's step | Plan ready | you | 12 h |
+| Ticket's step | Building | build session | 75 min |
+| Ticket's step | Testing | build session | 1 h |
+| Ticket's step | PR open | its PR's sessions | 12 h |
+| Ticket's step | Finishing | build session · delivery | 2 h |
+| Ticket's step | Done | session ends after 30 min | none |
+| Ticket's step | Not yours | you | none |
+| Ticket's step | Over | app · next subtask | none |
+| PR | In review | review session · reads it | 10 min |
+| PR | Fixing | your session first | 70 min |
+| PR | Waits for GitHub | CI, teammates · approve | 12 h |
+| PR | Pushing | app · one commit | 55 min |
+| PR | Staged | app · waits | 12 h |
+| PR | Your call | you · 3 rounds, no deal | 12 h |
+| PR | Behind main | app | 25 min |
+| PR | Conflicts with main | conflict session | 200 min |
+| PR | Check failing | check session | 1 h |
+| PR | Draft | you | 12 h |
+| PR | Held | you | 12 h |
+| PR | Reworking | build session | 1 h |
+| PR | Chat | you and build session | 12 h |
+| PR | Closed | nobody | none |
+| PR | Merge refused | you | 12 h |
+| PR | Merging | app · Auto-merge | 10 min |
+| PR | Merged | ticket goes to Finishing | none |
 
 ## Sessions
 
@@ -79,5 +79,5 @@ A name is `<job>-<ticket>-<repo>-<pr>`. The repo is there because PR numbers rep
 - When two parts disagree about who owns the next step of a PR, you get one error in Errors, with the source `state machine`. It clears when the parts agree.
 - A line reads `<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
 - Six more tables log their moves the same way: `stack` (a PR built on another, after the one below merged or moved), `review` (a review of one head) and `pass` (a short pass in the review queue), `finding` (your session and the review settling one finding), `jira` (a Jira move reached or asked of you) and `question` (a session's question on a ticket).
-- A table can also say how long a state may last (`limits`, in minutes) and which move must follow (`expects`: a table, a state, minutes). PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
+- Every state but an end has a time limit (`limits`, in minutes): about three times its usual time in the log, 12 hours where it waits on a person. `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
 - `pr-watch-ctl.sh states --json` prints every table with its limits and next steps, and the log's path.

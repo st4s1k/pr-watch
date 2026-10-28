@@ -264,6 +264,12 @@ class Page(unittest.TestCase):
         self.assertIn("state-machine.log", text)
         self.assertNotIn("mermaid", text)
 
+    def test_the_owners_table_says_each_states_limit(self):
+        text = statepage.page()
+        self.assertIn("| PR | Pushing | app · one commit | 55 min |", text)
+        self.assertIn("| Ticket's step | Finishing | build session · delivery | 2 h |", text)
+        self.assertIn("| PR | Merged | ticket goes to Finishing | none |", text)
+
     def test_every_state_has_its_place_and_nothing_crosses_a_box(self):
         self.assertEqual(statecheck.check(statelayout.PARTS), [])
 

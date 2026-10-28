@@ -61,6 +61,15 @@ Layout:
   `.claude/skills/progress`, a link to `skills/progress`, and calls it; `dev/setup.sh` links each folder of `skills/` there as it links the board): it hands its arguments to `devboard/progress.mjs`, the board's own read run
   by node. The readers that were in `board/` (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
   2026-10-07: `devboard/hooks/reader/` (below).
+- `run-queue.sh health [--json]` (`runner/ts/devhealth.ts`, the facts in `healthworld.mjs`, `runner/ts/tools/health.mjs`): the dev
+  side answers "am I healthy?" itself (the maintainer, 2026-10-28: "the dev board checks its own numbers"). Green is
+  `dev: green` and exit 0; else one line per problem, `<what>[ since HH:MM] · <owner>`, and exit 1; `--json` gives
+  `{"green", "problems": [{rule, what, since, owner, line}]}`, the same lines. No AI, reads only (the board with `--peek`).
+  Five rules, each a function and a test (`runner/ts/tests/devhealth.test.mjs`): (1) the watchdog looked in 10 min; (2) every
+  lane that should run runs (a stop, a pause or an off of yours is no problem); (3) nothing "left for the maintainer" and no
+  item parked by the runner since you last saw the board; (4) the board's counts, running and building agree with
+  `dev/queue/<lane>/`, the tmux sessions and the log's last start; (5) the runners' health check not red over 30 min. The
+  health loop (tmux `pr-watch-health`, `state/health.json`) is `run-queue.sh health-loop`.
 - `usage/`: `usage.ts` (`run-queue.sh usage`: the usage hook, the get-usage skill, the dev board; its parts `logs.ts`, `reading.ts`, `watch.ts` and `words.ts`, its reads and writes in `usageworld.mjs`, Python's rounding and times in `py.ts`), `builds.ts` and `budget.ts` (the builds' own use and budget; `--series` gives the week, the builds' and PR Watch's use as courses, your sessions are the rest), `curve.ts` (the builds' and the pause curves), `pieces.ts` (auto (daily)'s line in pieces), `workday.ts`, `tenths.ts`, `buildcost.mjs` (`run-queue.sh buildcost`), `limit-alert.mjs` (`run-queue.sh limit-alert`) and its data, `usage-*.json` (not in git).
 - `hooks/`: the dev session's hooks: `sessionsize.ts` (`run-queue.sh session-size-reminder`, on each prompt) and
   `resumeclear.ts` (`run-queue.sh resume-after-clear`, after /clear), each with its `.mjs`.

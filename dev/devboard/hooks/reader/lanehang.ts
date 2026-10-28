@@ -80,8 +80,8 @@ export type Stuck = { stage: string; since: Date; usual: number; sha: string; id
 // A line's words, after its time
 export const said = (line: string) => line.slice(17)
 
-const STOP = /^(?! ).*(stopping|stopped \(STOP|the queue is empty|no progress on)/   // the maintainer's too
-const MAINTAINERS = /stopped \(STOP|the queue is empty/   // the maintainer's stop, or the end: no trouble
+export const STOP = /^(?! ).*(stopping|stopped \(STOP|the queue is empty|no progress on)/   // the maintainer's too
+export const MAINTAINERS = /stopped \(STOP|the queue is empty/   // the maintainer's stop, or the end: no trouble
 
 // The newest stop in <lines> from line <from> on (from 0): its number and line; null when none, or the maintainer's
 export function stopIn(lines: string[], from: number): { n: number; line: string } | null {

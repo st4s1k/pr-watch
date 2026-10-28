@@ -5,7 +5,7 @@
 // session now (bin/ticketsession.py), then each new wave by itself, to fix them, run the repo's tests and stage the change; off stops
 // that, so you read a wave and mark what you do not want first. Beside it Auto-push (bin/pushfixes.py; off for a
 // new PR unless its ticket is Fully automatic), greyed while the PR's Auto-fix is off: once every finding is settled
-// the session is told to push them in the PR's one commit, and pushLine() says the push under the card's sentence
+// and the session said its fixes are staged, PR Watch pushes them in the PR's one commit, and pushLine() says the push under the card's sentence
 // ("pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›", in words: ui/itemwords/, drawn by drawPush();
 // or why not); off, the fixes stay staged for your push. Push, after Fix in the flow
 // (auto_push.on, on by default, greyed while Fix is off): off,

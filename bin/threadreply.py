@@ -28,6 +28,7 @@ session Auto-fix started has the PR (bin/takeover.py: it is taken), and for a PR
 your side's session is told where the ticket's open items are).
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,9 +45,11 @@ import selfreview  # noqa: E402
 import checktell  # noqa: E402
 import takeover  # noqa: E402
 import threadcarry  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
+OTHER_PR = re.compile(r"c\d+$")                         # a teammate's comment id: not this PR's when its thread is not read here
 GOES = {thread.REVIEW: "sent to {other}: pr-watch brings it to the Claude session on the PR's branch",
         thread.YOU: "sent to the review: pr-watch types it into its window, and brings its answer here"}
 KEPT = "kept under {checks} on the PR's My PRs card; no review answers a check, so it goes nowhere else"
@@ -119,6 +122,17 @@ def refusal(repo_name, number, review, said, record, sender, failing=()):
             + (f"; failing checks: {', '.join(failing) or 'none'}" if checks else ""))
 
 
+def foreign_ids(review, said, record, failing, placed):
+    """(the ids `said` names that are none of this PR's, `said` without them): only for your side's reply that brings
+    its fix's place (`placed`: a diff, a folder, or the folder a reply that says fixed runs in). Such an id is no wait:
+    the change is read as it is (bin/apppush/), the ids named in one line (fixpush.foreign()). Only a comment's id (c<number>) can be another PR's."""
+    if not placed or said == "all":
+        return [], said
+    named = split_ids(said, failing)
+    foreign = [one for one in named if OTHER_PR.match(one) and not kept_as(review, one, record, failing)]
+    return foreign, ",".join(one for one in named if one not in foreign)
+
+
 def checks_only(said, failing=()):
     """True when `said` names only checks: it needs no private review, and nothing goes to the review, so no run is
     started for it."""
@@ -142,7 +156,13 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     review = selfreview.read(config, repo_name, number)
     record = teamcomments.found(config["state_dir"]).get(thread.key_of(repo_name, number))
     failing = checks_named(config, repo_name, number, sender)
-    ids = ids_of(review, said, nameable(record, sender), failing)
+    foreign, left = foreign_ids(review, said, record, failing, sender == thread.YOU and (
+        diff is not None or folder is not None or bool(here) and fixplace.says_fixed(text)))
+    if foreign:
+        ids = ids_of(review, left, nameable(record, sender), failing) if left else []
+        said = left or said                              # all foreign: the change alone, as a staged one is read
+    else:
+        ids = ids_of(review, said, nameable(record, sender), failing)
     if not review and not checks_only(said, failing):   # a check's word needs no review
         return 1, f"{repo_name} #{number}: no private review of it is recorded"
     taken = sender == thread.YOU and session and takeover.refusal(config, repo_name, number, session.get("session"))
@@ -158,20 +178,27 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     asker = thread.asker(thread.of(config["state_dir"], repo_name, number), ids) if sender == thread.REVIEW else None
     who = "review" if sender == thread.REVIEW else named(config, repo_name, number, session)
     checks, findings = [one for one in ids if thread.is_check(one)], [one for one in ids if not thread.is_check(one)]
+    plain = bool(foreign) and not findings                # all foreign: the change alone, with no finding to answer
     kept, why = fixplace.place(config, repo_name, review, text, diff, folder, here) \
-        if findings and sender == thread.YOU else ("", "")
+        if (findings or plain) and sender == thread.YOU else ("", "")
     if why:
         return 1, f"{repo_name} #{number}: nothing sent: {why}"
-    for about, side, where in ((findings, to, kept), (checks, thread.PR_WATCH, "")):   # a check's word: the card's
-        if about:
+    if plain and not (kept or diff):
+        return 1, refusal(repo_name, number, review, ",".join(foreign), record, sender, failing)
+    for about, side, where, due in ((findings, to, kept, bool(findings)), (checks, thread.PR_WATCH, "", bool(checks)),
+                                    ([], to, kept, plain)):    # a check's word: the card's; the change alone: no id
+        if due:
             thread.say(config["state_dir"], repo_name, number, sender, side, about, text, now or prwatch.clock(),
                        who=who, diff=diff or "", session=(session or {}).get("session") or "", goes_to=asker or "",
                        folder=where)
-    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids)}: "
-                                            f"{prwatch.one_line(text, 160)}")
+    line = fixpush.foreign(foreign, number) if foreign else ""
+    if line:
+        fixpush.change(config["state_dir"], repo_name, number, {"foreign": line})
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids) or 'the change'}: "
+                                            f"{prwatch.one_line(text, 160)}" + (f" ({line})" if line else ""))
     other = health.named(asker) if asker else ""        # the session the answer goes back to, by its name now
-    printed = ([GOES[sender].format(other=other or devtell.who(config, repo_name, number))] if findings else []) \
-        + ([KEPT.format(checks=", ".join(checks))] if checks else [])
+    printed = ([GOES[sender].format(other=other or devtell.who(config, repo_name, number))] if findings or plain else []) \
+        + ([KEPT.format(checks=", ".join(checks))] if checks else []) + ([line] if line else [])
     return 0, "; ".join(printed)
 
 

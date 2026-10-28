@@ -82,9 +82,9 @@ HANDED = ("A message that \"hands you a change\" comes from the ticket's session
           "make the change in this checkout, run the repo's tests and stage it (git add); {ends} Then say it is done, "
           "one command each: {command} <h-id> \"<what you did, one line>\" [--folder <your worktree> | --diff "
           "<file>]: the review reads it there, and it shows as done on the My PRs card.")
-# the replies you drafted; True: the PR's Auto-push on, pr-watch says when to post a fix's after your session's push
+# the replies you drafted; True: the PR's Auto-push on, PR Watch posts a fix's right after its own push
 POSTS = {False: "",
-         True: " Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it fixed."}
+         True: " PR Watch posts the replies you drafted to the comments it fixed once its push is made."}
 
 
 def path(config):
@@ -204,7 +204,8 @@ def protocol(repo_name, number, fixer=False):
     """The protocol: ack, not-mine or a reply, claim and unclaim; then wait and unwait (bin/waitmark.py), but for
     PR Watch's own fixer (`fixer`: bin/devcheckouts.py is_fixer()), whose pr-fix skill tells it."""
     said = PROTOCOL.format(ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
-                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number))
+                           claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number)) \
+        + fixpush.staged(ctl("fixes-staged", repo_name, number))
     return said if fixer else said + WAITS.format(wait=ctl("wait", repo_name, number),
                                                   unwait=ctl("unwait", repo_name, number))
 

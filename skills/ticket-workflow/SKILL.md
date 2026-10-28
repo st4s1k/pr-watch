@@ -530,7 +530,7 @@ stacks on gets a new head (an amend, a rebase onto main, anyone's push, the user
 above it at once: `git rebase --onto origin/<parent> <old parent head> <branch>`, confirm with `git range-diff`
 that the commit itself is unchanged, force-push with a lease (no CI run: a stacked PR gets none and needs none,
 see §11), and post a push note ("Rebased on #<n> `<sha>`, which is now on main `<sha>`. This PR's diff is
-unchanged."). That push of an unchanged commit needs no go-ahead; any other change still does (PR Watch's word to push with Auto-push on is one). Check for it whenever
+unchanged."). That push of an unchanged commit needs no go-ahead; any other change still does (PR Watch's own push with Auto-push on is one). Check for it whenever
 a head moves: after every fetch, every message that names a new head, and every push of a lower branch
 (`gh pr view <upper> --json mergeStateStatus`: `DIRTY` or `BEHIND` means late).
 
@@ -762,13 +762,13 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   when the person presses Send to my session. Answer a finding with `pr-watch-ctl.sh reply <repo> <pr> <id> "<text>"`.
   Before saying a PR's review is clear, read that file: its `head` must be the PR's head, and a later pass may have
   filed a new finding after you replied "fixed".
-- **With a PR's Auto-push on, PR Watch's word to push is the user's yes.** The user turned that switch on so the
-  settled fixes go up without them. When PR Watch says to push them, fold the staged fixes into the PR's one commit,
-  run the tests it names, force-push with a lease, post the push note and the replies, in the same step, without
-  asking. Ask only when what is staged is not what PR Watch's review read, or a test fails. With Auto-push off, the
-  push waits for the user as any other.
+- **With a PR's Auto-push on, PR Watch pushes the staged fixes.** The user turned that switch on so the settled fixes
+  go up without them. Stage them and say so with `pr-watch-ctl.sh fixes-staged <repo> <pr> [--note <file>]`: PR Watch
+  folds them into the PR's one commit, pushes with a lease and posts the push note and the replies. Never push them
+  yourself. With Auto-push off, the push waits for the user as any other.
   Why: a PR once sat with its fix staged and settled, waiting for a "yes" after PR Watch said push, with Auto-fix,
-  Auto-push and Auto-merge on: "I expect it to be resolved by itself and yet something is stuck".
+  Auto-push and Auto-merge on: "I expect it to be resolved by itself and yet something is stuck". The maintainer,
+  2026-10-27: "Yes, PR Watch pushes".
 - **Every push to an open PR gets a PR comment: what changed and why.** Name the commit, then one numbered line
   per change, led by the problem it fixes, then what was run. Post it in the same step as the push, not when asked.
 - **A follow-up PR on a merged subtask opens with why it exists.** Name the earlier PR that merged, then what

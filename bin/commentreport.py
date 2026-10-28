@@ -16,8 +16,8 @@ fix's, and with Post every reply on (Settings › Automation) a "not changed" on
 The word shows under the comment on its card, and "your call" needs your user's call (bin/needsyou.py: the card,
 Needs you, the menu bar, one notification). A fix goes to the review as "fixed locally" with that folder or diff
 (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads that local work again
-(bin/localreview.py): your session is told to push it with the findings' fixes once everything is settled
-(bin/pushready.py). Run
+(bin/localreview.py): PR Watch pushes it with the findings' fixes once everything is settled and your session said
+`fixes-staged` (bin/pushready.py, bin/apppush/). Run
 in a window pr-watch started (a review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or
 a word it does not know, and for a session while one Auto-fix started has the PR (bin/takeover.py: it is taken).
 """
@@ -49,7 +49,7 @@ SAID = {teamcomments.FIXED: "{label}: fixed, staged · on its My PRs card; the r
         teamcomments.UNCHANGED: "{label}: not changed · on its My PRs card"}
 POST, AFTER_PUSH, NOW = "post", "after the push", "now"   # who posts the reply, and when: draft()
 DRAFT = {POST: "; your reply waits there for your user's Post",
-         AFTER_PUSH: "; pr-watch tells you to post your reply once your push is seen",
+         AFTER_PUSH: "; PR Watch posts your reply once it pushed",
          NOW: "; your reply is posted now, as Post every reply is on:"}
 
 
@@ -116,7 +116,7 @@ def report(config, repo_name, number, name, state, why, reply="", now=None, sess
                      diff=diff if state == teamcomments.FIXED else None)
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {who} on {found.get('by')}'s comment {label}: {state}: "
                                   f"{prwatch.one_line(why, 160)}")
-    if state == teamcomments.FIXED:                   # the review reads it before your session pushes it
+    if state == teamcomments.FIXED:                   # the review reads it before PR Watch pushes it
         teamcarry.ask_review(config, repo_name, number, now)
     if state == teamcomments.CALL:
         needsyou.announce(config, repo_name, number)

@@ -1,5 +1,5 @@
-"""A fix session's GitHub step that failed on the network (its push, its replies, a description edit): the session says
-so (`pr-watch-ctl.sh net-failed <repo> <pr> push|replies|description "<the error>"`, report()) instead of setting a wait
+"""A fix session's GitHub step that failed on the network (its replies, a description edit): the session says
+so (`pr-watch-ctl.sh net-failed <repo> <pr> replies|description "<the error>"`, report()) instead of setting a wait
 mark for your user. PR Watch pauses as for any drop (DECISIONS.md: "No network is a pause, not errors"), and once the
 health check is green the session is told again, once, to finish it (go_on(), from bin/pausedstart.py), the wait mark
 the failure left cleared. An error that is not the network (GitHub refused it) is not taken: it goes to your user."""
@@ -22,7 +22,7 @@ def report(config, repo_name, number, what, failure, now=None):
     """(exit code, what to print): the step `what` of the PR's fix session failed with `failure`. On the network it is
     kept for green, and the pause begins; anything else is not taken (exit 1)."""
     if what not in fixpush.NET_RETRY:
-        return 1, f"{what} is not a step I know: say push, replies or description"
+        return 1, f"{what} is not a step I know: say replies or description"
     if github.failure_kind(failure) != "offline":
         return 1, (f"{repo_name} #{number}: that is not the network ({prwatch.one_line(failure, 120)}). Nothing kept: "
                    "tell your user what GitHub said.")
@@ -37,7 +37,7 @@ def report(config, repo_name, number, what, failure, now=None):
 
 
 def clear_wait(config, repo_name, number):
-    """The wait mark on your user that the failure left (a session's "Check the VPN, then tell the session to push")
+    """The wait mark on your user that the failure left (a session's "Check the VPN, then tell the session to post")
     goes; a wait for anyone else stays."""
     import waitmark                                    # here: it loads the cards' parts
     from waits import api as waits
@@ -54,7 +54,10 @@ def go_on(config, now=None):
     now, state_dir, told = now or prwatch.clock(), config["state_dir"], []
     for key, entry in fixpush.read(state_dir).items():
         failed, (repo_name, number) = entry.get("netFailed"), thread.pr_of(key)
-        if not failed or failed.get("what") not in fixpush.NET_RETRY or not repo_name:
+        if failed and failed.get("what") not in fixpush.NET_RETRY and repo_name:
+            fixpush.change(state_dir, repo_name, number, {"netFailed": None})   # a step no session has any more (push)
+            continue
+        if not failed or not repo_name:
             continue
         try:
             fixpush.change(state_dir, repo_name, number, {"netFailed": None})   # first: told once

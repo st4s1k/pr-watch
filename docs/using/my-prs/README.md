@@ -384,7 +384,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   (green; *"fixed, pushed 4a1b2c3"* once the push **Auto-push** asked for carried it, *"· replied"* once its reply is
   up), *"your call"* (amber: the card shows **needs your call**, and it counts in **Needs you**, the panel and the
   menu bar) or *"not changed"*, each with why. A fix goes to the review, which reads your local work again;
-  **Auto-push** waits for every open comment as for every finding, then your session pushes their fixes together.
+  **Auto-push** waits for every open comment as for every finding, then PR Watch pushes their fixes together.
 - A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
   your session what to do, and its next word replaces the call. A teammate's comment your session had not seen when
   it spoke opens the comment again, and it waits for your session's next word.
@@ -416,7 +416,7 @@ fix session the change through PR Watch, never as its own message: `pr-watch-ctl
   then says it is done in its worktree: `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>"
   [--folder <path> | --diff <file>]`. The review reads that local work again, as it does a teammate's comment fixed.
 - **Auto-push** waits for every handed change as for every finding: one not done holds the push (*"h1 waits for the
-  fix session to say it is done"*). Once it is done and read, the fix session gets the same word to push, also with
+  fix session to say it is done"*). Once it is done and read, and the fix session said its fixes are staged, PR Watch pushes it, also with
   no finding fixed, and the push names it: *"h1: handed by ABC-10 · Implementing: Drop the lock's timer"*. The
   card then says *"pushed"* for it.
 
@@ -595,25 +595,26 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   card. Under each finding: *"debating · round 2"*, *"agreed: <the fix> · your session builds it"*, then
   *"agreed: <the fix> · fixed, checked by the review"* once the review read the staged change, *"agreed: not a problem
   (<why>)"*, *"left as is: <what stays open>"*, or *"your call"*. The card's state says what is left for you:
-  *"all agreed · ready to push"* (*"all agreed · your session pushes it"* with Auto-push on); a finding gone to
+  *"all agreed · ready to push"* (*"all agreed · PR Watch pushes it"* with Auto-push on); a finding gone to
   you adds the amber *"needs your call"* under it; a settled finding waits for nobody's answer. A finding fixed is
   Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot change
   it, and your session is told.
 - **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled, and
-  every teammate's open comment (your session said it fixed, read by the review since, or not changed), your session
-  is told once to push the fixes once its tests pass, folded into the PR's one commit and force-pushed with a lease
-  on the old head, not added as a second commit; any PR comment follows its own rules. The message names each fix in
-  a few words, and no commit message or git command. The switch is your yes: your session pushes without asking
-  you, unless what is staged is not what the review read, or a test fails.
-  PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
-  as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. Under
-  the card's sentence: *"pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›"*, or why your session was not told: your checkout is off the PR's
-  branch, or has changes the review did not read (put them away and your session is told). After the push, your
-  session posts its replies to the comments it fixed and settles their threads by its own rules. Off: the fixes stay
-  staged for your push, into the PR's one commit.
+  every teammate's open comment (your session said it fixed, read by the review since, or not changed), and your
+  session said its fixes are staged (`fixes-staged`) and the review read them, PR Watch pushes them: folded into the
+  PR's one commit in its own clone and force-pushed with a lease on the head the review read, not added as a second
+  commit. It posts the session's push note and its replies to the comments fixed. No session is told to push, and none
+  commits or pushes. A push made meanwhile by someone else is never overwritten: the PR goes back to review. One job
+  holds a PR's branch at a time (conflict, rebase, fixes, check, push, in that order); a push that waits says *"waits:
+  the rebase job holds the branch"*. A session that sent its change under another PR's comment ids is not stopped:
+  the card names the ids in one line and the change is read as it is. A push's change over the head reviewed that is the
+  change the review read counts as reviewed. Under the card's sentence: *"pushed 4a1b2c3 · fixed “Rename the amount
+  field” and 1 handed change ›"*, or why PR Watch did not push: your checkout is off the PR's branch, or has changes the
+  review did not read (put them away and it pushes). After the push, your session settles the threads by its own rules.
+  Off: the fixes stay staged for your push, into the PR's one commit.
 - **Push**, the flow's step after Fix (Enable Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
-  (*"all agreed · ready to push"*), and your session is not told to push. On again, each card's Auto-push is as you
+  (*"all agreed · ready to push"*), and PR Watch pushes nothing. On again, each card's Auto-push is as you
   left it.
 - **What needs your call.** A finding gone to you, a teammate's comment your session left to you, or a push only you
   can clear: under the card's state, an

@@ -1,7 +1,7 @@
 """What PR Watch's own fixer (Auto-fix's session: bin/devstart.py) may run: one list, fixed at its launch, in don't-ask
 mode as a review pass's is (bin/reviewtools.py): what is not on it is refused, and nothing waits on a prompt. The
-repo's build and test commands (bin/guard/buildcommands.py), git's reads, git add, git commit --amend and the push with a
-lease as pr-fix writes it, gh's reads of the PR and its runs, its description and push note from a file, PR Watch's
+repo's build and test commands (bin/guard/buildcommands.py), git's reads, git add (no commit and no push: PR Watch
+folds the staged fixes and pushes them, bin/apppush/), gh's reads of the PR and its runs, its description and push note from a file, PR Watch's
 own command with only pr-fix's words (CTL_WORDS) and its reads (its threads and their resolving too), the ticket
 printed, the skills pr-fix leans on, and writing only in PR Watch's dev worktrees and the temp folders. PR Watch's
 guard (bin/guard/) stays on top: it keeps the push to the session's own branches, the writes to its own worktrees,
@@ -27,10 +27,9 @@ TOOLS = ("Read", "Grep", "Glob", "TaskStop", "Agent")
 # run anything); the ticket is printed by its fetch instead (myprs.fetch_starts(), as a private review reads it)
 SKILLS = ("pr-fix", "check-reference", "writing-std")
 CHECK = "~/.claude/skills/writing-std/check.py"        # writing-std's check of a text, as that skill writes it
-# git's writes, whole rules: the fixes staged, folded into the PR's one commit, and pushed with a lease (the guard keeps
-# the push on origin, to the session's own branch). Never a rule ending in ":*": Claude Code reads that as the old
-# literal prefix, with no wildcard, and refused the push (Claude Code 2.1.296)
-GIT = ("git add *", "git rm *", "git mv *", "git commit --amend", "git commit --amend *", "git push --force-with-lease=*")
+# git's writes, whole rules: the fixes staged; PR Watch folds them into the PR's one commit and pushes (bin/apppush/).
+# Never a rule ending in ":*": Claude Code reads that as the old literal prefix, with no wildcard (Claude Code 2.1.296)
+GIT = ("git add *", "git rm *", "git mv *")
 # gh: the PR and its runs read, its description and the push note from a file, its title inline; no gh api: PR Watch's own commands
 # read and resolve its threads (SCRIPTS)
 GH = ("gh pr view *", "gh pr diff *", "gh pr checks *", "gh run view *", "gh pr edit * --body-file *",
@@ -38,10 +37,10 @@ GH = ("gh pr view *", "gh pr diff *", "gh pr checks *", "gh run view *", "gh pr 
       "gh pr comment * --body-file *")
 GH_NEVER = {"gh pr edit": ("--base", "-B")}           # options of an allowed gh write it may never use: another base
 # PR Watch's command, only the words pr-fix answers with: its answers, replies and words on comments, a claim, the
-# replies posted after the push, a problem reported, a ticket asked for. Each its own rule; don't-ask mode refuses the
+# replies posted again, a step that failed on the network, the fixes staged, a problem reported, a ticket asked for. Each its own rule; don't-ask mode refuses the
 # rest: with any word, a teammate's comment could talk it into `auto-merge-on` or `shutdown` (the maintainer, 2026-10-13:
 # limit it)
-CTL_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
+CTL_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "fixes-staged", "claim", "unclaim", "post-replies", "net-failed", "unask",
              "report", "now", "ticket-needed", "wait", "unwait", "question", "decided")
 # PR Watch's reads and its thread steps, (script, its one command or "" for any): the reference repos, a file of a
 # pinned library, the wait for a running build, the config, the PR's review threads and the resolving of one

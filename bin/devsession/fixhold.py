@@ -3,8 +3,8 @@
 the config, repos[].folder) has commits on the PR's branch that are not on GitHub, uncommitted changes in a checkout of
 that branch, or a rebase of it under way (the rebase feature's local_problem(), as Auto-rebase reads it), Auto-fix
 does not start its own session for the PR's ticket (bin/devstart.py: a held start, while any PR of the ticket is held)
-and does not tell a running one to push (bin/pushfixes.py: a held push). Either is a call on the card (Needs you) that
-says why; once it is cleared, the next turn starts the session or tells it to push. A branch of yours that is only
+and does not push what a running one staged (bin/pushfixes.py: a held push). Either is a call on the card (Needs you) that
+says why; once it is cleared, the next turn starts the session, and PR Watch pushes what it stages. A branch of yours that is only
 behind, at a commit GitHub had (PR Watch's clone holds it: a head before a force-push, PR Watch's own among them), is
 not held: nothing of it is lost. A repo with no folder set, or no clone of PR Watch's yet: nothing to look at.
 

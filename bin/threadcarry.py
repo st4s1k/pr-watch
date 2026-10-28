@@ -11,8 +11,8 @@ for all its PRs in the repo (bin/ticketsession.py); the review's answer to a rep
 - due(): the turn (the review timer's, and the dashboard's read): a PR with a message not given yet, something owed
   (Stop telling, a Send), a question a closed window of its review owed (bin/reviewowes.py: its session reopened)
   or, with its Auto-fix on, a session on its ticket to tell gets one run, claimed once. First,
-  a PR whose findings are all settled, with its Auto-push on, tells your side to push them in the PR's one commit
-  (bin/pushfixes.py: offer()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
+  a PR whose findings are all settled and whose fixes your side staged, with its Auto-push on, is pushed by PR Watch in
+  the PR's one commit (bin/pushfixes.py: push_settled()), and a teammate's new comment goes to your side (bin/teamcarry.py). A PR with its
   Auto-fix on and nobody on its ticket gets its session started
   (bin/devstart.py).
 - What pr-watch says by itself, a private review's result, a mark you set on the card and your pick for a finding
@@ -58,6 +58,7 @@ import threadreview  # noqa: E402
 import threadsender  # noqa: E402
 import ticketsession  # noqa: E402
 import waitmark  # noqa: E402
+from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -100,8 +101,8 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         said += checktell.again(config, now)              # a flaky check re-run that failed again: to your side
         said += answerclock.due(config, now, sessions)    # no answer in 10 min: a nudge; in 20: red, a notification
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
-        for key in myprs.auto_fixes(config):              # all settled: your side is told to push them
-            pushfixes.offer(config, *thread.pr_of(key), now)
+        for key in myprs.auto_fixes(config):              # all settled and staged: PR Watch pushes them
+            pushfixes.push_settled(config, *thread.pr_of(key), now)
         teamcarry.due(config, now, takes)                 # a teammate's new comment: to your side, Auto-fix on
         handchange.ask_reviews(config, now, map(thread.pr_of, myprs.auto_fixes(config)))   # a change done, read
         fixing, tells, threads = myprs.auto_fixes(config), devtell.read(config), thread.read(config["state_dir"])
@@ -186,7 +187,7 @@ def introduce(config, repo_name, number, review, target, tell):
 
 
 def switches(config, repo_name, number):
-    """(the PR's Auto-fix on, your session pushes the settled fixes itself: its Auto-push on too)."""
+    """(the PR's Auto-fix on, PR Watch pushes the settled fixes: its Auto-push on too)."""
     auto = myprs.auto_fix_on(config, repo_name, number)
     return auto, auto and pushfixes.active(config, repo_name, number)
 
@@ -281,6 +282,8 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     status, notice = deliver(config, repo_name, number, target, text, (mark, what), send, found or None)
     devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings",
                         mark)
+    if ids and status in devtell.TOOK and devcheckouts.fixer(config, repo_name, number, target):
+        branchhold.take(config["state_dir"], repo_name, number, "fixes", now)   # given back by its fixes-staged
     return [], carries and status not in messenger.MISSED
 
 
@@ -372,6 +375,7 @@ def forget(config, repos):
     devcheckouts.drop(config, gone)
     claimwait.drop(config, gone)
     fixpush.drop(config["state_dir"], gone)
+    branchhold.drop(config["state_dir"], gone)
     needsyou.drop(config, gone)
     return cleared + [f"{key}: merged or closed, its threads with your session dropped" for key in gone]
 

@@ -44,15 +44,15 @@ class NetFail(unittest.TestCase):
     def said(self):
         return [one for one in thread.of(self.state, "api", 9).get("log") or [] if one["kind"] == thread.PUSH]
 
-    def test_a_push_that_timed_out_pauses_and_on_green_the_push_word_goes_once(self):
-        code, _ = netfail.report(self.config, "api", 9, "push", TIMEOUT, NOW)
+    def test_a_description_edit_that_timed_out_pauses_and_on_green_the_session_is_told_once(self):
+        code, _ = netfail.report(self.config, "api", 9, "description", TIMEOUT, NOW)
         self.assertEqual(code, 0)
         self.assertTrue(netpause.on(self.state), "the pause began from the report")
         self.assertEqual(self.said(), [], "not told while the network is down")
         cleared = self.green()
         said = self.said()
         self.assertEqual(len(said), 1)
-        self.assertIn("Push the same fixes again", said[0]["text"])
+        self.assertIn("the edit of the PR's description", said[0]["text"])
         self.assertIn("post-replies api 9", said[0]["text"])
         cleared.assert_called_once_with(self.config, "api", 9)
         self.assertNotIn("netFailed", fixpush.of(self.state, "api", 9))
@@ -64,8 +64,14 @@ class NetFail(unittest.TestCase):
         self.green()
         self.assertIn("Post them with", self.said()[0]["text"])
 
-    def test_a_refused_push_is_not_the_network(self):
-        code, said = netfail.report(self.config, "api", 9, "push", REFUSED, NOW)
+    def test_a_push_is_no_step_of_a_session_any_more(self):
+        """PR Watch pushes (bin/apppush/): a session reports only its replies and its description."""
+        code, said = netfail.report(self.config, "api", 9, "push", TIMEOUT, NOW)
+        self.assertEqual((code, said), (1, "push is not a step I know: say replies or description"))
+        self.assertFalse(netpause.on(self.state))
+
+    def test_a_refused_reply_is_not_the_network(self):
+        code, said = netfail.report(self.config, "api", 9, "replies", REFUSED, NOW)
         self.assertEqual(code, 1)
         self.assertIn("not the network", said)
         self.assertFalse(netpause.on(self.state))

@@ -1,7 +1,8 @@
 # handed
 
-A change the ticket's session hands the PR's fix session through PR Watch, so the fix session gets PR Watch's own
-word to push it. A word relayed by another session never moves a fix session: only PR Watch's counts.
+A change the ticket's session hands the PR's fix session through PR Watch. The fix session stages it, says it is done
+and `fixes-staged`, and PR Watch pushes it with the findings' fixes. A word relayed by another session never moves
+anything: only the fix session's own command counts.
 
 - `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>] [--finding <id>]` (`bin/handchange.py`): kept as open, with the
   session that ran it (`TERMINAL` from a terminal), and told to the PR's fix session as a message of its threads

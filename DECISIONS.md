@@ -936,6 +936,13 @@ shipped is in `CHANGELOG.md`.
   round 2 (`-2`). A message for a PR goes to the session the table names for
   it, never to one that only shares a name; a session under an old name keeps it until it ends. The maintainer: "Yes
   to both" (a restarted fix session is round 2; old names stay until their sessions end).
+  Then (2026-10-28), state machine step 5 part 2: a fix session stages and runs `fixes-staged` (`bin/apppush/`);
+  once the review read it and all is settled, PR Watch folds it into the PR's one commit in its own clone, pushes
+  with a lease on the head reviewed and posts the note and the drafted replies. No session gets a push word, and the
+  fixer's list has no `git commit` or `git push`. A lease refused (someone pushed meanwhile) overwrites nothing and
+  sends the PR back to In review. Ids that are not this PR's, sent with a change, are one line on the card, never a
+  wait. One job holds a PR's branch at a time, in the order conflict, rebase, fixes, check, push (`bin/branchhold/`):
+  an earlier job that asked in the last 10 min goes first, and a hold lapses after 60 min.
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
   for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a

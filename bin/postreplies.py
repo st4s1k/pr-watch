@@ -1,9 +1,9 @@
 #!/usr/bin/python3
-"""After the push Auto-push asked for: your session posts the replies it drafted to the teammates' comments that push
-fixed, as pr-watch's message after the push says (bin/pushseen.py):
+"""After PR Watch's push (bin/pushseen.py): the replies your session drafted to the teammates' comments that push fixed
+are posted. PR Watch runs it right after its push; your session runs it again only when a post did not go:
 
     postreplies.py <repo> <pr>
-    pr-watch-ctl.sh post-replies <repo> <pr>     the same, as pr-watch's message to your session says it
+    pr-watch-ctl.sh post-replies <repo> <pr>
 
 Each goes through Post's path (bin/teamcomments/post.py): once, in your user's name, as a reply in the comment's
 thread; one that timed out is not posted again until the next read shows it did not land; the comment counts as

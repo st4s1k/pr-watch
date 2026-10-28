@@ -131,8 +131,8 @@ def auto_fix(config, repos, request):
 
 
 def auto_push(config, repos, request):
-    """A PR's Auto-push, beside its Auto-fix ("on": true or false): (ok, message). On, your session pushes the
-    settled fixes with pr-watch's one command, told now when all is settled already; off, they stay staged for you."""
+    """A PR's Auto-push, beside its Auto-fix ("on": true or false): (ok, message). On, PR Watch pushes the
+    settled fixes once the session said they are staged, now when all is settled already; off, they stay staged for you."""
     try:
         repo, number, _ = yours(config, repos, request)
     except Refused as why:
@@ -146,9 +146,8 @@ def auto_push(config, repos, request):
                 lambda line: prwatch.log_action(config["state_dir"], line, prwatch.SETTINGS_LOG))
     if not on:
         return True, f"{name} #{number}: Auto-push off: the settled fixes stay staged for your push"
-    told = pushfixes.offer(config, name, number, prwatch.clock())
-    return True, f"{name} #{number}: Auto-push on: " + ("all is settled, your session is told to push now" if told
-                                                            else "your session pushes once every finding is settled")
+    return True, f"{name} #{number}: Auto-push on: PR Watch pushes at its next turn once every finding is settled and " \
+        "your session said its fixes are staged"
 
 
 def solve(config, repos, request):

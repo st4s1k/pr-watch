@@ -355,7 +355,7 @@ class Pull(unittest.TestCase):
             self.assertTrue(pushseen.seen(self.config, "api", 199, record, "2" * 40, ["f1"], now=T0))
         self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["own"], "id-own")
         with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
-            self.assertIn("api PR 199: PR Watch's own session pushed 2222222", log.read())
+            self.assertIn("api PR 199: PR Watch pushed 2222222 for PR Watch's own session", log.read())
         kept = json.loads(open(os.path.join(self.config["state_dir"], "rebase", "api.json")).read())["199"]
         self.assertEqual(kept["pushes"], [["1" * 40, "2" * 40, None, "fix"]],
                          "the PRs built on it follow it as after pr-watch's own rebase (bin/rebase/stack.py)")

@@ -88,12 +88,12 @@ class TeamCarry(unittest.TestCase):
                       "the one command that says what it did with each comment, its reply optional")
         self.assertIn("fixed: changed and staged; say where it is with --folder <your worktree> or --diff <file>", text,
                       "a fix names its place, as a finding's reply does")
-        self.assertIn("Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it "
-                      "fixed", text, "Auto-push is on by default")
+        self.assertIn("PR Watch posts the replies you drafted to the comments it fixed once its push is made", text,
+                      "Auto-push is on by default")
         self.assertIn("After the push, reply to each comment that has no reply of yours on GitHub yet", text)
         self.assertIn("resolve the threads that are fixed", text)
         self.assertNotIn("The reply is a draft", text)
-        self.assertIn("do not commit or push yet", text)
+        self.assertIn("do not commit or push: when every fix is staged", text)
         self.assertNotIn("reply api 199", text, "pr-watch's reply command is for its own findings")
         self.assertEqual(thread.threads(thread.of(self.config["state_dir"], "api", 199)), {},
                          "no reply under a finding")

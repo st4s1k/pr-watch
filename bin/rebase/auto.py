@@ -8,7 +8,8 @@ Only a PR of yours whose base is the default branch, from a branch of the same r
 while a private review of it runs; the PRs of yours built on one it pushed follow it (stack.py), and one left on the
 branch of a PR that merged gets the default branch as its base first (basemerged.py). Each one in pr-watch's own clone
 (clone.py), by the steps of steps.py. One try per (main head, PR head) pair: a skip is tried again only when either
-moves (outcome.py). Each push and each skip is one line in actions.log, a skip also one warning in errors.log. The
+moves (outcome.py). While another job holds the PR's branch (bin/branchhold/) it waits and is tried at the next check.
+Each push and each skip is one line in actions.log, a skip also one warning in errors.log. The
 result per PR is in <state_dir>/rebase/<repo>.json (results.py): the My PRs card shows it.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ import sys
 from typing import Any, Callable, Collection, Dict, Iterator, List, Optional, Set, TextIO
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from branchhold import api as branchhold  # noqa: E402
 from core.host import Host  # noqa: E402
 from rebase import basemerged, clone, held, outcome, results, stack, steps  # noqa: E402
 
@@ -88,6 +90,11 @@ def run_turn(host, config, repo, mine, candidates, stranded, base, busy, stop, r
         if held.holds(config, repo, where, number, main, head):
             held.record(host, config, repo, number, main, head)
             continue
-        said.append(outcome.record(host, config, repo, number, head, steps.rebase_one(
-            host, config, repo, where, dict(pr, number=number), base, main, review)))
+        if branchhold.take(config["state_dir"], repo["name"], number, "rebase", host.clock()):
+            continue                                  # another job holds the branch: tried again at the next check
+        try:
+            said.append(outcome.record(host, config, repo, number, head, steps.rebase_one(
+                host, config, repo, where, dict(pr, number=number), base, main, review)))
+        finally:
+            branchhold.give(config["state_dir"], repo["name"], number, "rebase")
     return said + [line for _, _, line in stack.follow(host, config, repo, where, mine, review, busy, stop) if line]

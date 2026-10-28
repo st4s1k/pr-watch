@@ -30,13 +30,13 @@ APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"   # a space: 
 DEV = "/Users/me/state/checkouts/.dev"
 BRANCH, OLD = "feature/ABC-121-retry", "1" * 40
 # the pr-watch-ctl.sh words pr-fix answers with (its "Your commands"), and only these: the maintainer, 2026-10-13
-PR_FIX_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
+PR_FIX_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "fixes-staged", "claim", "unclaim", "post-replies", "net-failed", "unask",
                 "report", "now", "ticket-needed", "wait", "unwait", "question", "decided")
 # each with what pr-fix gives it
 PR_FIX_ANSWERS = ("ack api 199", "open api 199", 'not-mine api 199 "another story"', 'reply api 199 f1 "Fixed." --folder /x',
                   'comment api 199 c4711 fixed "renamed" --reply "Done." --folder /x',
-                  'change-done api 199 h1 "no timer" --folder /x', "claim api 199",
-                  "unclaim api 199", "post-replies api 199", 'unask ABC-7 "answered on the PR"',
+                  'change-done api 199 h1 "no timer" --folder /x', "fixes-staged api 199 --note /x", "claim api 199",
+                  "unclaim api 199", "post-replies api 199", 'net-failed api 199 replies "timeout"', 'unask ABC-7 "answered on the PR"',
                   'report "git stash was refused" --pr api 199', 'ticket-needed ABC-7 --what "a ticket" --why "out of scope"',
                   'wait api 199 "the architect" "the limit"', "unwait api 199",
                   "question ABC-7 --for architect --blocks none --file /tmp/q.json",
@@ -99,14 +99,13 @@ class FixedList(unittest.TestCase):
         ctl, refs = shlex.quote(f"{APP}/pr-watch-ctl.sh"), f'"{APP}/refs.py"'
         for command in ("git status", "git diff --staged", "git log --oneline -3", "git add src/Retry.java",
                         "git rm -q src/RetryTest.java src/RetryHelper.java", "git mv src/Old.java src/New.java",
-                        "git commit --amend", "git commit --amend --no-edit",
-                        f"git push --force-with-lease={BRANCH}:{OLD} origin HEAD:{BRANCH}",
                         "./mvnw -q test", "mvn -pl api verify", "mvn",
                         "gh pr view 199 --json title,body,headRefOid", "gh pr diff 199", "gh pr checks 199",
                         "gh run view 4711 --log-failed", "gh pr edit 199 --body-file /tmp/body.md",
                         'gh pr edit 199 --title "Retry the call twice"',
                         "gh pr comment 199 --body-file /tmp/note.md",
                         f"{ctl} ack api 199", f"{ctl} reply api 199 f1 \"Fixed.\" --diff -", f"{refs} sync",
+                        f"{ctl} fixes-staged api 199 --note /tmp/note.md --folder /x",
                         f"'{APP}/prw' libfile ~/.m2/repository/acme/lib.jar", f"'{APP}/prwatch.py' get reference_repos",
                         f"'{APP}/watch-prs.py' threads api 199", f'"{APP}/watch-prs.py" resolve api PRRT_kwDOA1',
                         "~/.claude/skills/jira-ticket/jira-fetch.sh ABC-121",
@@ -126,6 +125,8 @@ class FixedList(unittest.TestCase):
 
     def test_anything_else_is_refused(self):
         for command in ("git push origin HEAD:main", f"git push --force origin HEAD:{BRANCH}", "git push -f",
+                        "git commit --amend", "git commit --amend --no-edit",
+                        f"git push --force-with-lease={BRANCH}:{OLD} origin HEAD:{BRANCH}",
                         "git commit -m 'a second commit'", "git reset --hard origin/main", "git rebase origin/main",
                         "git merge origin/main", "git checkout main", "git diff --output=/Users/me/.zshrc",
                         "gh pr merge 199", "gh pr close 199", "gh pr create --fill", "gh pr review 199 --approve",
@@ -278,7 +279,7 @@ class Launch(unittest.TestCase):
         allowed = self.listed("--allowedTools")
         self.assertTrue(runs(f"{shlex.quote(ctl)} ack api 199", allowed, self.listed("--disallowedTools")))
         push = f"git push --force-with-lease=main:{OLD} origin HEAD:main"
-        self.assertTrue(runs(push, allowed, []), "the list allows the push's shape")
+        self.assertFalse(runs(push, allowed, []), "the list allows no push: PR Watch pushes")
         self.assertTrue(guard.check({"tool_name": "Bash", "tool_input": {"command": push}, "cwd": self.where},
                                     self.limits), "the guard refuses a branch not its own")
 

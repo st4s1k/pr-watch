@@ -4,16 +4,14 @@
 // and deleted from origin once landed or parked.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startedOf } from './cloud.ts'
 import { settingsAt } from './tools/settings.mjs'
-import { git, gitOk, ownEnv, quietGit, readText } from './world.mjs'
+import { bin, git, gitOk, ownEnv, quietGit, readText } from './world.mjs'
 
 const START_WAIT = 300                              // seconds `claude --cloud` has to say its session
 const TMUX = (name) => ['-L', `pr-watch-cloud-${name}`]    // a tmux server per start: its session gets this env, and no two starts share one
-const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', join(homedir(), '.local', 'bin')]    // fixed folders, never the PATH
-const bin = (name) => BIN_DIRS.map((d) => join(d, name)).find((p) => existsSync(p)) ?? name    // a program's full path
 const EXIT = '__cloud_exit '                        // the line the window prints once claude has ended
 // `claude --cloud <task>` in <cwd>, with <env> exactly: a terminal it needs (it refuses to start without one: "--cloud
 // requires an interactive terminal"), so it runs in a throwaway tmux window, read until it shows its link or ends, then

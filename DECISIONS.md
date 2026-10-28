@@ -4395,6 +4395,18 @@ shipped is in `CHANGELOG.md`.
   let's say powershell on windows?", then "go, replace tmux with prw host and attach". tmux has no Windows build, and
   the maintainer's main machine is Windows; one way on all three systems instead of two.
 
+- **What people see is named PR Watch and PR Watch Session; `prw` stays the command you type (2026-10-29).** The app's
+  process is "PR Watch" (Tauri names it after the product). Each session host runs as "PR Watch Session" (on Linux
+  `pr-watch-session`, by its naming rules), so Task Manager and Activity Monitor show one entry per working session
+  that reads as part of PR Watch, the way browsers show "<name> Helper". On Windows every binary carries the
+  description "PR Watch" or "PR Watch Session", which Task Manager's main list shows instead of the file name. `prw` is
+  the short command (`prw attach`, `prw sessions`), like `gh` for GitHub. The host is the same code under its second
+  name (a copy or a small binary of its own: the Rust spec says which); "one binary `prw`" holds for the commands.
+
+  Why: the maintainer, 2026-10-29: "prw - is that a good name for a polished product, I imagine it would be a process
+  name somewhere in task manager or activity, what would it communicate?", then "go, name them PR Watch and PR Watch
+  Session". Several unexplained `prw` entries, each with Claude under it, would look suspicious rather than polished.
+
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
   would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a

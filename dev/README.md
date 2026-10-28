@@ -85,7 +85,7 @@ Layout:
   valuable ones for later in `queue/later/<lane>/` with a `valuable` line (`queuedir later`, back with `queue-it`); a cut
   one goes to later/ when it has a `valuable` line, else it is deleted, and a merged or replaced one leaves outright. Every
   move is one `queue.log` line: what, from, to, why, by whom; a delete names the commit on `queue` to restore from):
-  the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow.
+  the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow; the Rust lane has its folder `queue/rust/` too (its runner, board card and share of the week come in later parts).
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
   `devboard/hooks/reader/item.ts` (pure; the board imports it too) and `runner/ts/item.mjs` (reads and writes). The queue's
   readers, the runner's and the board's, take an item as `<id>.json` + `items/<id>.md` as well as `.item`; so do the moves
@@ -284,7 +284,7 @@ Layout:
   a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
-- `run-queue.sh queue-add <name> <item file> [--lane app|bugs|tools|tests]` (`runner/ts/tools/queue-add.mjs`): puts a new item in its queue at the place the
+- `run-queue.sh queue-add <name> <item file> [--lane app|bugs|tools|tests|rust]` (`runner/ts/tools/queue-add.mjs`): puts a new item in its queue at the place the
   queue rule gives it (`--dry-run` prints the place only). Every lane (`app`, `bugs`, `tools`, `tests`) writes a pair in `dev/queue/<lane>/` (`<id>.json`, its text in `dev/queue/items/<id>.md`; the text it takes is still "**title** *(S · kind)*"), committed and pushed
   on the `queue` branch at once (the size tag needed, the queued time written, an item with the same title refused as "already
   queued as <id>"); another lane than the four is refused (exit 2). A file left in `inbox/tools/` (sessions still write there) is taken

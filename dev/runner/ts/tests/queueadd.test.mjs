@@ -2,7 +2,7 @@
 // test's item goes to the tests runner's folder alone, said as "tests place N of M" (the maintainer, 2026-10-21: "I
 // basically want to take the tests from the bug runner queue and put them in a separate runner"); a bug with no lane to
 // the bug runner's; an item is a pair in dev/queue/<lane>/ (branch `queue`) with its Queued line, at the place the rule
-// gives it; a lane that is none of the four, a title already there, an item with no tag or a number first is refused;
+// gives it; a lane that is none of the five, a title already there, an item with no tag or a number first is refused;
 // an error item names its record; the strings check's words are put out; a new flaky test is parked while the two items
 // it waits for are queued. Nothing real is read or written: the tool runs in a node of its own on the temp folders
 // (PR_WATCH_TOOLS, PR_WATCH_REPO). Run:
@@ -56,7 +56,7 @@ test('a numbered item, one with no tag, and an unconfirmed visible one are refus
   assert.match(unconfirmed.stderr, /^not queued: a visible or behavioural item needs the maintainer's yes first/)
   const lane = k.add('z', TESTS_ITEM, '--lane', 'nonsense')
   assert.equal(lane.status, 2)
-  assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tools, tests\n")
+  assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tools, tests, rust\n")
   assert.deepEqual([k.folder('app'), k.folder('bugs'), k.folder('tests')], [[], [], []])
   assert.ok(!existsSync(join(k.tools, 'inbox')))
 })
@@ -149,3 +149,14 @@ test('queue-add writes and pushes its pair on `queue` for app, bugs and tests', 
   assert.deepEqual([k.onOrigin('app'), k.onOrigin('bugs'), k.onOrigin('tests')], [['feat.json'], ['bug.json'], ['test-fail.json']])
 })
 
+test('--lane rust writes the pair in dev/queue/rust/, said as rust place', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
+  const got = add('piece', item('Move one piece into prw.'), '--lane', 'rust')
+  assert.equal(got.status, 0, got.stderr)
+  assert.match(got.stdout, /^rust place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/rust\/piece\.json\n$/)
+  assert.equal(JSON.parse(k.read(k.tools, 'queue', 'rust', 'piece.json')).lane, 'rust')
+  assert.deepEqual(k.onOrigin('rust'), ['piece.json'])
+  assert.deepEqual(k.onOrigin('app'), [])
+})

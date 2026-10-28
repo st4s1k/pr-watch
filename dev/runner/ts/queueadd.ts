@@ -4,7 +4,7 @@ import { pyRepr, words } from './pyform.ts'
 import { BOLD } from './queuefile.ts'
 
 export const TESTS = 'testfix'                      // the tests runner's lane (--lane tests): tmux, folders, turn
-export const NOUN: { [lane: string]: string } = { bugs: 'bugs ', [TESTS]: 'tests ', tools: 'tools ' }   // what the place
+export const NOUN: { [lane: string]: string } = { bugs: 'bugs ', [TESTS]: 'tests ', tools: 'tools ', rust: 'rust ' }   // what the place
                                                     // line says before "place", by lane
 
 // An item's bold title, one that runs onto its next lines too; '' when it never closes

@@ -385,3 +385,13 @@ test('convertAll: one bad file (XL size) writes no pair and leaves every .item',
   assert.ok(convertAll(taken).faults[0].includes('a pair has that id'))   // one id in two lanes: nothing written
   assert.equal(readdirSync(taken, { recursive: true }).filter((n) => n.endsWith('.json')).length, 0)
 })
+
+test('Retry alone round-trips through textOf and fromText', () => {
+  const item = { ...simple, pinned: true, retry: 'its batch build made no commit for it', confirmed: [], waits: [], needs: [], steps: [] }
+  const text = textOf(item, 'Body.\n')
+  assert.match(text, /^Retry alone: its batch build made no commit for it$/m)
+  const back = fromText('a-b', 'tools', text, TITLES)
+  assert.ok(!isRefused(back), JSON.stringify(back))
+  assert.equal(back.item.retry, 'its batch build made no commit for it')
+  assert.ok(!back.md.includes('Retry alone'))
+})

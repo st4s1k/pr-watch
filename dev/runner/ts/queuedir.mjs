@@ -22,6 +22,7 @@
 //   queue-it <lane> <name>          a later item back in <lane>/, its queued time new
 //   replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; with its commit)
 //   park <lane> <name> <why>        the item to parked/<lane>/ with its time and why (the board lists it)
+//   retry <lane> <name> <why>       the item stays queued, pinned first and marked "Retry alone" (the tests runner builds it alone)
 //   unpark <lane> <name>            a parked item back into <lane>/ without them, its queued time new
 //
 // A move changes the JSON's folder and field; the .md stays. An old .item file is not moved: it is refused until `sync`
@@ -327,7 +328,12 @@ export function parkInbox(title, why, at = new Date()) {
   return null
 }
 
-const unmarked = ({ parked, cut: gone, ...i }) => i   // the item without its parked and cut fields
+// The item kept queued, pinned to the top and marked "Retry alone: <why>": the tests runner builds it alone next
+export function retry(lane, name, why) {
+  return move(lane, name, 'queued', 'queued', (i) => ({ ...i, pinned: true, retry: why }), `retry alone: ${why}`)
+}
+
+const unmarked = ({ parked, cut: gone, retry: _r, ...i }) => i   // the item without its parked, cut and retry fields
 
 // The parked item back in <lane>/ without its parked and cut fields, its queued time new (the age starts again: the maintainer,
 // 2026-10-27: "yes to both, reset age on return"); its id, or Refused
@@ -441,6 +447,7 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built)
   run-queue.sh queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
   run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
+  run-queue.sh queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
   run-queue.sh queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
   run-queue.sh queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
   run-queue.sh queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
@@ -470,7 +477,7 @@ export function run(args) {
   }
   const wanted = SHORT.includes(args[0]) ? 3 : args[0] === 'replace' && args.length === 5 ? 5 : 4   // replace may name its commit
   if (args.length !== wanted || !LANES.includes(args[1]) ||
-    !['done', 'drop', 'remove', 'replace', 'park', 'later', ...SHORT].includes(args[0])) wrong(USAGE)
+    !['done', 'drop', 'remove', 'replace', 'park', 'retry', 'later', ...SHORT].includes(args[0])) wrong(USAGE)
   const [how, lane, start, last, sha] = args
   const went = locked(() => {
     const states = WHERE[how] ?? ['queued']
@@ -487,6 +494,7 @@ export function run(args) {
     if (how === 'unpark') return saved(unpark(lane, name), `unparked: ${title}`)
     if (how === 'done') return saved(done(lane, name, last), `done: ${title} (${last})`)
     if (how === 'park') return saved(park(lane, name, last), `parked: ${title}`)
+    if (how === 'retry') return saved(retry(lane, name, last), `retry alone: ${title}`)
     if (how === 'later') return saved(later(lane, name, last), `later: ${title}`)
     if (how === 'queue-it') return saved(queueIt(lane, name), `queued again: ${title}`)
     if (how === 'drop') return saved(drop(lane, name, last), `cut: ${title}`)

@@ -14,7 +14,7 @@ import { changedTestsCheck, docsCheck, type DocsWorld } from './docs.ts'
 import { queued, type BugsWorld } from './bugswait.ts'
 import { holdWhile } from './macwait.ts'
 import { short, shown } from './names.ts'
-import { park, type ParkWorld } from './park.ts'
+import { park, retryAlone, type ParkWorld } from './park.ts'
 import { CUT_WAIT } from './toolsland.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
@@ -29,10 +29,10 @@ export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & CoverWo
   dev: string                                       // the build folder: the next item is being built in it
 }
 
-// How a ship ended: on main and released, parked (the queue goes on), held (Bugs are queued: the branch is kept, the
+// How a ship ended: on main and released, parked (the queue goes on), retried (put back at the top, to be built alone), held (Bugs are queued: the branch is kept, the
 // item is neither shipped nor parked, the loop ships it again once they are gone), or the runner stops: unpushed (main
 // moved and the item does not replay over it) or stopping (anything else)
-export type Shipped = 'shipped' | 'parked' | 'held' | 'unpushed' | 'stopping'
+export type Shipped = 'shipped' | 'parked' | 'retried' | 'held' | 'unpushed' | 'stopping'
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
@@ -155,5 +155,6 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
   if (each.sha && !(await pushAndRelease(landing, each.sha))) return 'unpushed'
   if (each.sha) markShipped(w, (each.shipped ?? [title || w.subject(each.sha)]).filter(Boolean), each.sha)
   for (const p of each.parks) if (!park(w, p.sha, p.why, p.title)) return 'stopping'
-  return each.sha ? 'shipped' : 'parked'
+  for (const r of each.retries ?? []) if (!retryAlone(w, r.title, r.why)) return 'stopping'
+  return each.sha ? 'shipped' : each.parks.length ? 'parked' : 'retried'
 }

@@ -5,7 +5,7 @@
 import { blocks, itemOf, NUMBERED, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { section } from '../../devboard/hooks/reader/queue.ts'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
-import { failedOf, fileOf } from './bugitems.ts'
+import { failedOf, fileOf, isPageTest } from './bugitems.ts'
 import { short } from './names.ts'
 import { BOLD } from './queuefile.ts'
 
@@ -25,11 +25,13 @@ export const TESTS_NOTE = '\n\nRUN ONE FILE, overrides steps 3 and 5 on running 
   '(`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone), fix the code or the test so it passes for the ' +
   'right reason, then run that test\'s module once: `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`. Never the whole ' +
   'suite and never a whole other module; the tests job tests the release. ' +
-  'Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.'
+  'Write no page test of your own (a test that draws the dashboard or panel in a browser). A page test that is your item ' +
+  'you fix like any test, alone.'
 
 export const TESTS_PLAN_NOTE = 'You are the TESTS runner: your folder is ../pr-watch-work/testfix wherever the steps say ' +
   '../pr-watch-work/dev, and your item is the first of the tests queue (dev/queue/tests/): a failing test, ' +
-  'to be run alone (`tests/run.sh <module>.<Class>.<test>`), never the full suite. '
+  'to be run alone (`tests/run.sh <module>.<Class>.<test>`), never the full suite. ' +
+  'A page test that is your item is planned and fixed like any test. '
 
 export const MOST_BATCH = 5                         // items in one session, unless they share the first one's test file
 
@@ -48,8 +50,16 @@ export const testsOf = (text: string) =>
 // A flaky item passes in a rerun: a pass proves nothing
 export const flaky = (text: string) => text.includes('Flaky:')
 
+// An item marked "Retry alone: <why>" (its batch build made no commit for it, or its fix could not leave the batch)
+// (an item's text is read as one line, so the mark is found anywhere in it)
+export const retried = (text: string) => /(?:^|\s)Retry alone: \S/.test(text)
+
+// An item built alone, never in a batch: a marked one, or one with a page test (the maintainer, 2026-10-26: "Yes, the
+// tests queue fixes them")
+const alone = (i: BatchItem) => retried(i.text) || i.tests.some((t) => isPageTest(t))
+
 // The items one session takes, from the top of the list: the first always; the S items after it while the first is S,
-// at most 5 unless the next one has the first one's test file; never an M, L or XL one
+// at most 5 unless the next one has the first one's test file; never an M, L or XL one, nor one that goes alone
 export function pickBatch(work: string, list: string): BatchItem[] {
   const all: BatchItem[] = []
   for (const text of blocks(section('\n' + work, `${list} (in order)`), NUMBERED)) {
@@ -60,9 +70,10 @@ export function pickBatch(work: string, list: string): BatchItem[] {
   const [first, ...rest] = all
   if (!first) return []
   const batch = [first]
+  if (alone(first)) return batch
   const file = first.tests[0] ? fileOf(first.tests[0]) : ''
   for (const next of rest) {
-    if (first.size !== 'S' || next.size !== 'S') break
+    if (first.size !== 'S' || next.size !== 'S' || alone(next)) break
     if (batch.length >= MOST_BATCH && !(file && next.tests[0] && fileOf(next.tests[0]) === file)) break
     batch.push(next)
   }

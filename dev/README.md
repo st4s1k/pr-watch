@@ -650,9 +650,11 @@ no test counts as failing. Then one session takes the first item and the S items
 share the first one's test file; an M or bigger item is never batched. A batch is planned as one (the plan names each
 item's cause) and fixed in one commit per item, in queue order, each commit's subject its item's title. Its ship
 (`runner/ts/shipeach.ts`) runs each item's tests at the batch's head: a commit whose tests still fail is dropped from the
-push and its item parks alone; the rest push together, their tests run again once it is gone. An item with no commit parks
-alone too; a commit no item names parks the whole batch. A drop that does not rebase, or a kept commit failing once the
-dropped one is gone, parks only that fix: the others stay in the queue and build again. A batch of one is the old flow. The recheck runs on main's head,
+push and its item goes back to the top of the queue marked "Retry alone"; the rest push together, their tests run again
+once it is gone. An item with no commit goes back the same way; a commit no item names parks the whole batch. A drop that
+does not rebase, or a kept commit failing once the dropped one is gone, sends back only that fix: the others stay in the
+queue and build again. A marked item is built alone next, and a second miss (no commit, tests still failing) parks it. A
+page-test item is always built alone, like any failing test. A batch of one is the old flow. The recheck runs on main's head,
 after the pause check, and a pass that only drops items is no build try.
 
 ## Stop and Start (2026-10-07)

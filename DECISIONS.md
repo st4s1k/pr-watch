@@ -4641,7 +4641,8 @@ shipped is in `CHANGELOG.md`.
   the tests queue fixes them"). It follows his words of 2026-10-26, "old failing tests should be cleaned up by the test
   queue, but my hope is that it will empty with time and all features will be green tested and well covered", and the
   rule "a feature ships fully covered by its own tests". The tests job still queues no new bug for a page test's
-  failure. The queued tools item tests-lane-retries builds it.
+  failure. A batch item with no commit, or whose fix cannot leave the batch, is built again alone first ("Retry alone"); a
+  second miss parks it (2026-10-26).
 - **A My PRs card says "Not ready · N left before merge" and lists only what is not green (2026-10-22).** Closed,
   the card is its title row and that one line; opened: the title, the step bar (Built, Review, Fix, Push, Merge),
   then the fold. Its rows are the points not green, one each, with who acts in one right column (a session's name

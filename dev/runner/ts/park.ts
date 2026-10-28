@@ -17,6 +17,7 @@ export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 
   baseCommits(sha: string): Commit[]                // origin/main..<sha>, oldest first
   markParked(slug: string, sha: string): void       // refs/parked/<slug>
   mainHead?(): string
+  queueRetry(title: string, why: string): boolean   // the queued item <title> names: back at the top, marked Retry alone
   // the first of <names> that a queued item has, moved to parked/<lane>/ with <why> and <build>; null when none has
   queueParked(names: string[], why: string, build: string): { name: string; slug: string } | null
 }
@@ -47,4 +48,22 @@ function parkHeld(w: ParkWorld, sha: string, why: string, title: string): boolea
   w.shipped(w.mainHead?.() ?? w.head(w.park))
   w.say(`  parked "${parked.name}": ${why} (dev/queue/parked; the queue goes on)`)
   return true
+}
+
+// The queued item <title> names goes back to the top marked "Retry alone: <why>" (the next build takes it alone), under
+// the ship lock like a park. False when no queued item matches
+export function retryAlone(w: ParkWorld, title: string, why: string): boolean {
+  w.hold({ what: `retry of ${title.slice(0, 40)}`, then: 'puts the item back at the top' })
+  try {
+    w.fetch()
+    if (!w.queueRetry(title, why)) {
+      w.say(`  retry: no queue item matches "${title.slice(0, 70)}"`)
+      return false
+    }
+    w.shipped(w.mainHead?.() ?? w.head(w.park))
+    w.say(`  retry alone "${title}": ${why} (top of the queue, built alone next)`)
+    return true
+  } finally {
+    w.letGo()
+  }
 }

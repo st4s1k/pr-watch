@@ -197,6 +197,10 @@ export function shipWorld(f, end = '', queueLane = '') {
       if (record) writeFileSync(flightFile, JSON.stringify(record) + '\n')
       else rmSync(flightFile, { force: true })
     },
+    queueRetry: (title, why) => {
+      const name = queuedir.find(fl, title)
+      return !!name && toolLogged(f.log, 'queuedir', 'retry', fl, name, why).ok
+    },
     queueParked: (names, why, build) => {
       const name = names.map((n) => queuedir.find(fl, n)).find(Boolean)
       if (!name) return null

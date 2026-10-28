@@ -5,7 +5,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { park } from '../park.ts'
+import { park, retryAlone } from '../park.ts'
 import { shipKit } from './shipkit.mjs'
 
 const WHY = 'it does not parse'
@@ -69,4 +69,17 @@ test('the lock is taken before main is fetched', () => {
   const w = shipKit()
   assert.equal(park(w, 'abc', WHY, ''), true)
   assert.deepEqual(w.steps.slice(0, 2), ['hold', 'fetch'])   // a wait for the lock cannot leave an old main
+})
+
+test('retryAlone holds the ship lock and says it; false when no item matches', () => {
+  const w = shipKit()
+  assert.equal(retryAlone(w, 'First item.', 'no commit'), true)
+  assert.deepEqual(w.steps, ['hold', 'fetch', 'retry.py First item. · no commit', 'shipped main0', 'let go'])
+  assert.deepEqual(w.said, ['  retry alone "First item.": no commit (top of the queue, built alone next)'])
+  const none = shipKit()
+  none.matches = () => false
+  assert.equal(retryAlone(none, 'Gone item.', 'no commit'), false)
+  assert.deepEqual(none.said, ['  retry: no queue item matches "Gone item."'])
+  assert.ok(!none.steps.some((s) => s.startsWith('shipped')))
+  assert.equal(none.steps.at(-1), 'let go')
 })

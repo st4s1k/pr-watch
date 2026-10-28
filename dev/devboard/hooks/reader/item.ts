@@ -74,6 +74,7 @@ const FIELDS = {
   content: need(isPaths, 'a list of paths items/….md'),
   queued: maybe(isAt, 'a time YYYY-MM-DD HH:MM'),
   pinned: maybe(isTrue, 'only true'),
+  retry: maybe(isLine, 'one non-empty line'),
   confirmed: list(isLine, 'one non-empty line'),
   waits: list(isLine, 'one non-empty line'),
   needs: list(isId, 'an item id'),
@@ -157,6 +158,7 @@ export function textOf(item: Item, md: string, titleOf: (id: string) => string |
   const lines = [`**${item.title}** *(${item.size} · ${item.kind})*`]
   if (item.queued !== undefined) lines.push(`Queued: ${item.queued}`)
   if (item.pinned) lines.push('Pinned: first')
+  if (item.retry !== undefined) lines.push(`Retry alone: ${item.retry}`)
   for (const id of item.needs) {
     const title = titleOf(id)
     lines.push(title === undefined ? `Needs: item ${id} done` : `Pinned: after "${title}"`)
@@ -209,6 +211,7 @@ export function fromText(id: string, lane: Lane, text: string, titles: Map<strin
       return set('queued', m[1])
     }
     if (/^Pinned:\s*first\b/.test(line)) return set('pinned', true)
+    if ((m = /^Retry alone:\s*(\S.*)$/.exec(line))) return set('retry', m[1]!.trim())
     if (/^(?:Pinned|Placed):\s*last\b/.test(line)) return (toLater = true)
     if ((m = /^Pinned:\s*(?:right )?after\s+"(.*)$/.exec(line))) {
       const named = [...m[1]!.matchAll(/"/g)].map((q) => titles.get(noDots(m![1]!.slice(0, q.index)))).find((x) => x !== undefined)
@@ -233,7 +236,7 @@ export function fromText(id: string, lane: Lane, text: string, titles: Map<strin
     return false
   }
   const kept = rest.split('\n').filter((line) => {
-    const name = /^\s*(Queued|Pinned|Placed|Confirmed|Parked|Done|Shipped|Needs|Waits|Valuable):/.exec(line)?.[1]
+    const name = /^\s*(Queued|Pinned|Placed|Confirmed|Parked|Done|Shipped|Needs|Waits|Valuable|Retry alone):/.exec(line)?.[1]
     queuedAgain = false
     if (name === undefined) return true
     if (move(line.trim())) return false

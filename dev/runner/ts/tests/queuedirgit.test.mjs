@@ -105,6 +105,20 @@ test('park moves a tools item to parked/tools with parked {at, why}; unpark puts
   assert.notEqual(gone.status, 0)
 })
 
+test('retry pins the item and marks it Retry alone, it stays queued; unpark drops the mark', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  ok(k.run('queuedir', ['retry', 'tools', 'One thing.', 'no commit']))
+  assert.deepEqual(k.folder(), ['one.json'])
+  assert.equal(json(k, 'tools', 'one.json').pinned, true)
+  assert.equal(json(k, 'tools', 'one.json').retry, 'no commit')
+  assert.equal(last(k), 'retry alone: One thing.')
+  ok(k.run('queuedir', ['park', 'tools', 'One thing.', 'again']))
+  ok(k.run('queuedir', ['unpark', 'tools', 'One thing.']))
+  assert.equal(json(k, 'tools', 'one.json').retry, undefined)
+})
+
 test('a dropped item is deleted (git keeps it), or goes to later/ with a Valuable line; a merged one leaves with one queue.log line', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])

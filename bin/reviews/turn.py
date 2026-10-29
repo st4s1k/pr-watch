@@ -66,7 +66,7 @@ def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name:
     tag, short = f"{record['repo']} PR {record['pr']}", f"{record['repo']} #{record['pr']}"
     what, private = queue.noun(record), bool(record.get("private"))
     server = tmux.server_of(name)
-    how = tmux.dead(name, server) if server else None     # its command ended; its window kept its screen
+    how = (tmux.ended(name, server) or None) if server else None   # its command ended; its window kept its screen
     up = server is not None and how is None
     if record.get("passEndedAt"):
         said: List[Said] = []

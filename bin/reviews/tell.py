@@ -68,8 +68,7 @@ class Hands:
         return health.transcript(session) if session else None
 
     def window_gone(self, window: str) -> str:
-        server = tmux.server_of(window)
-        return (tmux.dead(window, server) or "") if server else "its window is gone"
+        return tmux.ended(window)
 
     def screen(self, window: str) -> str:
         return paneinput.screen(window)

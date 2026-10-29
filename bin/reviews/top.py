@@ -127,7 +127,7 @@ class Top(QueueTop, Protocol):
         ...
 
     def how_ended(self, name: str) -> str:
-        """How the session in window `name` ended ("exited with status 1"), "" while it runs."""
+        """How the session in window `name` ended (tmux.ended()), "" while it runs."""
         ...
 
     def update_wait(self, config: Dict[str, Any]) -> Dict[str, Any]:

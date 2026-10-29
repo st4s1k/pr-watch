@@ -32,13 +32,13 @@ from datetime import datetime
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, files, log  # noqa: E402
+from core import clock, files, log, tmux  # noqa: E402
 from logs import api as logs  # noqa: E402
 
 LOG = "sessions.log"
-GONE = "its window is gone"
+GONE = tmux.GONE
 NO_RECORD = "PR Watch no longer held it"
-SIGNALS = {"exited with status ": "died: exit ", "was stopped by signal ": "died: signal "}   # core/tmux.py dead()'s words
+SIGNALS = {tmux.EXIT: "died: exit ", tmux.SIGNAL: "died: signal "}
 
 
 def path_of(config: Mapping[str, Any]) -> str:

@@ -85,7 +85,7 @@ def launch(config, where, window, name, prompt, host=None):
         said = done.stderr or done.stdout or f"exit {done.returncode}"
         raise devhands.Refused("tmux: " + prwatch.one_line(said, 160))
     time.sleep(STARTUP)
-    how = tmux.dead(window) or ("" if tmux.server_of(window) else "its window is gone")
+    how = tmux.ended(window)
     if how:
         tmux.kill(window)
         raise devhands.Refused(f"it ended at once ({how})")

@@ -342,7 +342,7 @@ class Acts:
     def ended(self, config, record):
         """How its session ended, "" while it runs. Once said, its window closes and sessions.log has its end; its
         worktree stays, for Resume."""
-        how = devhands.how_ended(record["tmux"])
+        how = tmux.ended(record["tmux"])
         if how:
             tmux.kill(record["tmux"])
             reviews.session_ended(config, {"tmux": record["tmux"]}, how)

@@ -7,6 +7,7 @@ import type { Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { RUNNERS, type RunnerState } from './lanetable.ts'
 import { folderFiles } from './queuefolder.ts'
+import { waitLabel } from './parkwait.ts'
 import { plain } from './text.ts'
 
 export type ParkLane = RunnerState
@@ -19,7 +20,8 @@ export function folderRow(file: string, text: string): ParkedRow | null {
   const m = /\nParked: (\d{4}-\d\d-\d\d \d\d:\d\d) · ([^\n]*)\s*$/.exec(text)
   const at = m ? iso(m[1]!) : null
   const title = /^\*\*(.+?)\*\*/.exec(text.trim())?.[1]
-  return m && at && title ? { title: plain(title), day: mdhm(at), why: m[2]!.trim(), file } : null
+  const waits = waitLabel([...text.matchAll(/^Waits: (.+)$/gm)].map((w) => w[1]!.trim()))   // what it waits for, or why it can't be checked
+  return m && at && title ? { title: plain(title), day: mdhm(at), why: waits ? `${m[2]!.trim()} · ${waits}` : m[2]!.trim(), file } : null
 }
 
 // A lane's folder under dev/queue/parked/

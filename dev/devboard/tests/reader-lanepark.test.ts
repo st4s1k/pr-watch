@@ -53,3 +53,11 @@ test('a parked pair is listed like a parked file', async () => {
   expect((await lanePark(io, f, [])).tools).toEqual([
     { title: 'A pair', day: '10-24 09:12', why: 'check failed twice', file: TOOLS + '/queue/parked/tools/x.json' }])
 })
+
+test("a parked row shows what it waits for, or that a wait can't be checked", async () => {
+  const waits = (...w: string[]) => w.map((x) => `Waits: ${x}\n`).join('')
+  const file = (n: string) => TOOLS + `/queue/parked/tools/${n}.item`
+  const { io, f } = world({ [file('a')]: park('A.', '24 09:12', 'x').replace('Parked:', waits('maintenance mode') + 'Parked:'),
+    [file('b')]: park('B.', '23 09:12', 'y').replace('Parked:', waits('when it rains') + 'Parked:') })
+  expect((await lanePark(io, f, [])).tools!.map((r) => r.why)).toEqual(['x · waits: maintenance mode', "y · can't check 'when it rains'"])
+})

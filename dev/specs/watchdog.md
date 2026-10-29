@@ -135,7 +135,14 @@ The first three look back 24 h; a missed one also closes when its key moves on; 
 agree again. The Mac's sleep never counts as time in a
 state (`reader/sleep.ts`, as the stuck rule). A look whose states command failed keeps the last look's late and missed
 signals as they were (not told again); a table field of the wrong kind is left out, never a stop of the watchdog (a look
-that throws is one queue.log line, "watchdog: flow look failed (<why>)").
+that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)"; a parked look that throws: "watchdog: parked look failed (<why>)").
+
+**The parked look** (each look; `runner/ts/parkwaits.ts`, `devboard/hooks/reader/parkwait.ts`): a parked item whose `Waits:`
+lines are all met goes back to its lane, its Waits cleared (`queuedir.mjs` `unparkAll`, by "the watchdog"). Kinds:
+`state machine step N` (met when done/ has `sm-stepN` or `sm-stepN-...` and none is queued or parked), `maintenance mode`
+(the file `state/MAINTENANCE`), `the maintainer's word` (never by itself). One line a condition, "Moved to queue: N items
+(<condition>)", in queue.log and to pr-watch-dev. A wait it cannot read keeps the item parked (its Parked row says "can't
+check '<text>'"); a move that fails is one Errors row, tried again at the next look. An item with no Waits is left alone.
 
 `state/flow.json`: `{at, day, signals: [{id, key, kind, table, state, since, first, said, line}]}`. A signal closes when
 its key moves on, and is dropped. One message to `pr-watch-dev` (by its name, as `devboard/hooks/sessionname.ts` keeps

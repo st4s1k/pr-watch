@@ -21,8 +21,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (clonefiles, family, finish, order, pick, prs, read, repoclues, search, start, starts, storystart,  # noqa: E402
-                     triage, who, work)
+from tickets import (clonefiles, family, finish, order, pick, prs, read, repoclues, search, stalled, start, starts,  # noqa: E402
+                     storystart, triage, who, work)
 
 SAID = {"open": "its PR #{number} is open", "merged": "its PR #{number} merged", "closed": "its PR #{number} closed"}
 OPEN = "open"                                          # prs.newest()'s state of a PR still open
@@ -67,17 +67,19 @@ def after_pr(record: dict, opened: dict | None, row: dict) -> dict:
                         "linked": record["key"] in search.needs(row)}}
 
 
-def refusal(host: Host, config: dict, state_dir: str, found: dict, key: str, rows: list, held: str = "") -> tuple:
+def refusal(host: Host, config: dict, state_dir: str, found: dict, key: str, rows: list, held: str = "",
+            again: bool = False) -> tuple:
     """(row, "") for a waiting ticket that may start now, else (row or None, why not). held: why its story starts
-    nothing (family.held()), "" while it may."""
+    nothing (family.held()), "" while it may. again: it was left at its plan (stalled.py): it is started already, so
+    its own PR and branch do not count."""
     row = next((one for one in rows if one.get("key") == key), None)
     if held:
         return row, held[0].lower() + held[1:]
     if not row:
         return None, "no longer among your open tickets"
-    if row.get("category") != search.TODO:
+    if row.get("category") != search.TODO and not again:
         return row, f"not in To Do: it is {row.get('status') or 'started'}"
-    return row, start.nobody_on(host, config, state_dir, found, key, row)
+    return row, start.nobody_on(host, config, state_dir, found, key, row, skip=start.OWN if again else ())
 
 
 def assigned_since(kept: dict, story: str, record: dict, worked: set, state_dir: str) -> list:
@@ -102,10 +104,10 @@ def waits(kept: dict, story: str, record: dict, worked: set) -> bool:
 
 
 def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict, on: Callable[[dict], dict],
-              acts: start.Acts, why: str, later: list, opened: dict | None = None) -> None:
-    """The first waiting subtask that may start takes the story's session, else the first of `later`
-    (assigned_since()); the waiting ones that may not drop out, the later ones stay as they are. opened: the record's
-    ticket's PR while still open (over())."""
+              acts: start.Acts, why: str, later: list, opened: dict | None = None, again: list = ()) -> None:
+    """The first waiting subtask that may start takes the story's session, else the first of `again` (left at its
+    plan, stalled.ready()), else the first of `later` (assigned_since()); the waiting ones that may not drop out, the
+    others stay as they are. opened: the record's ticket's PR while still open (over())."""
     kept = read.kept(state_dir)
     rows, held = kept.get("rows") or [], family.held(kept).get(story) or ""
     if held == family.NOT_READ:
@@ -113,8 +115,11 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
     found, waiting = who.facts(state_dir, on(config)), order.ordered(record.get("waiting") or [], rows, triage.after(state_dir))
     watched = [repo["name"] for repo in config.get("repos") or []]
     chosen, dropped = None, []
-    for key in [*waiting, *later]:
-        row, said = refusal(host, config, state_dir, found, key, rows, held)
+    for key in [*waiting, *again, *later]:
+        parked = stalled.stalled(state_dir, key, record)
+        row, said = refusal(host, config, state_dir, found, key, rows, held, parked)
+        if parked and not said and stalled.unmet(state_dir, key, row):
+            continue                                      # a waiting one left at its plan, its sibling not done yet
         if said:
             dropped += [(key, said)] if key in waiting else []
             continue
@@ -155,8 +160,8 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.Acts, working: bool = True,
            reads: prs.Reads | None = None) -> None:
     """After each check: the sessions that ended (start.sweep()), then each story done with its ticket (over()) takes
-    its next subtask, one that waits or, inside the working hours (working), one assigned to you since
-    (assigned_since()). on(config): who is on each ticket from the dashboard's side, asked only when one may start;
+    its next subtask, one that waits, one left at its plan with no session (stalled.py) or, inside the working hours
+    (working), one assigned to you since (assigned_since()). on(config): who is on each ticket from the dashboard's side, asked only when one may start;
     reads: this check's looks at GitHub (prs.Reads), shared with the steps after."""
     start.sweep(host, state_dir, acts)
     reads = reads or prs.Reads(host)
@@ -165,9 +170,10 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.A
         if not record.get("key") or record.get("state") == "starting":
             continue
         later = assigned_since(kept, story, record, worked, state_dir) if working else []
-        if record.get("waiting") or later:
+        again = stalled.ready(state_dir, kept, story, record)
+        if record.get("waiting") or again or later:
             why, opened = (record["over"], None) if record.get("over") else over(config, state_dir, record, reads)
             if why and finish.owed(config, state_dir, record["key"]):
                 continue                                  # its PR merged: its session finishes the delivery first
             if why:                                       # kept once over for good (take_next())
-                take_next(host, config, state_dir, story, record, on, acts, why, later, opened)
+                take_next(host, config, state_dir, story, record, on, acts, why, later, opened, again)

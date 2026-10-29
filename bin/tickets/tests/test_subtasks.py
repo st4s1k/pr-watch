@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, claims, finish, order, pick, prs, read, starts, work  # noqa: E402
+from tickets import api, claims, finish, order, pick, prs, read, starts, states, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
 from tickets.tests.startfixtures import REPOS, SITE, FakeActs, refs, row  # noqa: E402
 
@@ -226,6 +226,34 @@ class Next(unittest.TestCase):
         kept = starts.kept(self.state)["ABC-1"]
         self.assertEqual((kept["key"], "waiting" in kept), ("ABC-13", False))
         self.assertEqual(kit.lines[0], "ABC-12: no longer waits for PR Watch's session on ABC-1: Your session is on it")
+
+    def left_at_plan(self, answer, needed=None, claimed=False):
+        """ABC-12 left at its plan with no session (the story's session took ABC-11 first), needing ABC-11."""
+        alone = {name: value for name, value in HELD.items() if name != "waiting"}
+        rows = [needed or sub("ABC-11"), sub("ABC-12", status="In Progress", category="indeterminate", depends=["ABC-11"])]
+        kit = self.kit(answer, rows=rows, held=alone)
+        states.seen(self.state, states.STEP, "ABC-12", "plan", states.BY_SESSION)
+        if claimed:
+            claims.claim(self.state, "ABC-12", "a terminal", kit.clock())
+        return kit
+
+    def test_a_subtask_left_at_plan_starts_once_the_one_it_needs_is_merged(self):
+        kit = self.left_at_plan([pr(201, "MERGED", "abc-11-void")], needed=sub("ABC-11", "Done", "done"))
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["after"]), ("ABC-12", "ABC-11"))
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+
+    def test_a_subtask_left_at_plan_waits_while_the_one_it_needs_is_open(self):
+        kit = self.left_at_plan([pr(201, "OPEN", "abc-11-void")])
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-11")
+        self.assertEqual((self.acts.launched, kit.lines), ([], []))
+
+    def test_a_subtask_left_at_plan_you_claimed_gets_nothing(self):
+        kit = self.left_at_plan([pr(201, "MERGED", "abc-11-void")], needed=sub("ABC-11", "Done", "done"), claimed=True)
+        self.follow(kit)
+        self.assertEqual(self.acts.launched, [])
 
     def test_one_assigned_to_you_since_is_taken_after_yours(self):
         kit = self.kit([], held={name: value for name, value in HELD.items() if name != "waiting"})

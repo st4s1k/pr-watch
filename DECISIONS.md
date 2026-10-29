@@ -2888,7 +2888,8 @@ shipped is in `CHANGELOG.md`.
   while the story's session runs or its PR is open, makes the same checks; then it waits, and its row says
   "Waits for ABC-11's PR". After each check of the watcher, once that PR is open (its step past `pr`; merged or closed
   counts too), or its ticket left you, the next one starts: blockers first (Jira's Blocks or Depends link), then
-  Jira's rank. While that session still builds, before its PR, the others wait. A new session takes it in a worktree
+  Jira's rank. A subtask left at its plan with no session (its session ended when the story's took another) starts the same way
+  once every subtask it needs is merged or closed; until then its row says "it waits for ABC-11" (stalled.py). While that session still builds, before its PR, the others wait. A new session takes it in a worktree
   of its own, `<repo>-<KEY>`, as the guard names one ticket, its folder and its branch; the one before ends first:
   still one session at a time per story in each repo. Its base: the open PR's branch when the subtask needs it, else main. Jira
   linking the two (depends on, or is blocked by) settles it in code: the first prompt says that branch is its base;

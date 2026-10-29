@@ -30,7 +30,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import (automode, branches, clonefiles, door, flow, pick, read, repoclues, search, situation,  # noqa: E402
-                     sprintmove, settle, startlog, starts, states, storywork, view, who, work)
+                     sprintmove, settle, stalled, startlog, starts, states, storywork, view, who, work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -202,13 +202,14 @@ def begin(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     if waits and key in (held.get("waiting") or []):
         return 409, no(f"{key} waits for {held['key']}'s PR already")
     again = held.get("key") == key and (held.get("state") == "ended" or moving(held))   # Resume: its own session ran
-    if not again and row.get("category") != search.TODO:
+    parked = stalled.stalled(state_dir, key, held)         # left at its plan, no session: started already
+    if not (again or parked) and row.get("category") != search.TODO:
         return 409, no(f"{key} is not in To Do: it is {row.get('status') or 'started'}")
     found = who.facts(state_dir, on(config))
-    on_it = nobody_on(host, config, state_dir, found, key, row, skip=OWN if again else ())
+    on_it = nobody_on(host, config, state_dir, found, key, row, skip=OWN if again or parked else ())
     if on_it:
         return 409, no(on_it)
-    if not again:
+    if not (again or parked):
         sprintmove.attempt(host, config, state_dir, row, rows)
     if waits:
         return wait(host, state_dir, story, held, key, auto)

@@ -73,8 +73,8 @@ job per module:
 
 DECISIONS.md: "Reviews run in the background", "The lock shows the review's questions, its broad search and its
 limits", "A reviewing card lists the review's six steps and what it did, live, from the pass's own files", "A review's commands say why, and pr-watch's own
-sessions are held to it", "Each kind of session has its own model and effort", "Every session PR Watch starts is kept
-4 weeks, live or ended", "A pass never starts for a head already reviewed with nothing new since".
+sessions are held to it", "Each kind of session has its own model and effort", "Everything PR Watch writes on the
+user's Mac has one owner and a lifetime", "A pass never starts for a head already reviewed with nothing new since".
 
 ## What it takes
 

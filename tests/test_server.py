@@ -1615,7 +1615,7 @@ class Logs(unittest.TestCase):
             self.assertEqual((errors["file"], errors["path"]),
                              ("errors-history.log", os.path.join(box.state, "errors-history.log")))
             for query in ("name=actions", "name=x", "name=events&after=x", "name=events&after=1&before=2",
-                          "name=events&before=-1"):
+                          "name=events&after=-1"):
                 self.assertEqual(api.call("/api/logs?" + query)[0], 400, query)
             self.assertEqual(api.call("/api/logs?name=events", token=False)[0], 403)
             where = urllib.parse.urlparse(base)           # /logs, the Logs window's address: the sheet's Events tab

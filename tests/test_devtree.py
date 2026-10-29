@@ -11,6 +11,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTSIDE = ("dev", "plugins")
 SHIPPED_PLUGIN = "plugins/ticketboard/ticketboard"   # the Extras install it from the app
+NOTES_ONLY = "^(DECISIONS\\.md|WORK\\.md|dev/)"   # the release's filter: main moved by notes alone, it reads nothing from dev/
 
 
 def read(*parts):
@@ -34,7 +35,7 @@ class DevTree(unittest.TestCase):
 
     def test_install_the_release_and_the_update_name_neither_folder(self):
         for script in (("install.sh",), ("bin", "release.sh"), ("bin", "update.py"), ("bin", "build-app.sh")):
-            text = read(*script).replace(SHIPPED_PLUGIN, "")
+            text = read(*script).replace(SHIPPED_PLUGIN, "").replace(NOTES_ONLY, "")
             for folder in OUTSIDE:
                 named = re.search(rf"(?<![\w.-]){folder}/(?!(null|stderr|stdout|tty|zero|u?random)\b)", text)   # /dev/null: none
                 self.assertIsNone(named, f"{'/'.join(script)} names {folder}/")

@@ -2,6 +2,7 @@
 // `run-queue.sh progress --peek --json` (live.rs keeps it up to date; fixtures/read.json is the read of 2026-10-29 05:58
 // the tests draw), with the chart's numbers the terminal board's model makes (usage.chart). Every button runs a
 // run-queue.sh command (run.rs) and never edits a file.
+mod area;
 mod cards;
 mod cells;
 mod columns;

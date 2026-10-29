@@ -1,15 +1,20 @@
 // state/sessions.json's one writer (the maintainer, 2026-10-27: "yes, queue it"): one setting changed in the newest
 // file, under a lock, written whole (a temp file, then a rename). The board's presses (run-queue.sh set-setting) and the
 // runner's source switch (sources.mjs) both come here, so two changes close together both land.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { idOf, LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
 import { settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
 import { changed } from '../../devboard/hooks/settings.ts'
 import { withLock } from './records.mjs'
 
+// The record with each lane's key (not keepLogsDays) its id
+const byId = (record) => Object.fromEntries(Object.entries(record).map(([k, v]) => [k === 'keepLogsDays' ? k : idOf(k), v]))
+
 // The file in the tools root <t> changed by <change>(json, lanes): json the file as it is ({} when none or no JSON),
-// lanes the lanes read from it; what it returns is written. The days the logs are kept (keepLogsDays) stay
-function edit(t, change) {
+// lanes the lanes read from it; what it returns is written, each lane under its id once the ids are taken (<ids>: or
+// now), read by the id or the old name. The days the logs are kept (keepLogsDays) stay
+function edit(t, change, ids = false) {
   const file = join(t, 'state', 'sessions.json')
   withLock(file + '.lock', () => {
     let json
@@ -18,7 +23,8 @@ function edit(t, change) {
     } catch {
       json = undefined                               // none, or no JSON: the defaults
     }
-    const written = change(json, settingsFrom(json))
+    let written = change(json, settingsFrom(json))
+    if (ids || existsSync(join(t, 'state', LANE_IDS))) written = byId(written)
     if (json?.keepLogsDays !== undefined) written.keepLogsDays ??= json.keepLogsDays
     writeFileSync(file + '.tmp', JSON.stringify(written, null, 1) + '\n')
     renameSync(file + '.tmp', file)
@@ -33,3 +39,6 @@ export const setSetting = (t, lane, part, value) => edit(t, (json, all) => {
 
 // The days the dev logs' archive is kept, <days> (a whole number from 7 to 365: logtable.ts's keepDays)
 export const setKeepDays = (t, days) => edit(t, (json, all) => ({ ...all, keepLogsDays: days }))
+
+// The file with every lane under its id, as the move to the ids does (laneids.mjs)
+export const rekey = (t) => edit(t, (json, all) => all, true)

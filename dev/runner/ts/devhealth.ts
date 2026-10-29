@@ -4,8 +4,8 @@
 import type { BoardData } from '../../devboard/hooks/model.ts'
 import { hm, iso, plusMinutes, stamp } from '../../devboard/hooks/reader/clock.ts'
 import { MAINTAINERS, said, STOP } from '../../devboard/hooks/reader/lanehang.ts'
-import { RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { LANES, laneLines, leftToYou } from '../../devboard/hooks/reader/watchlanes.ts'
+import { LANE_IDS, RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
+import { LANES, laneLines, leftToYou, pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { RUNNERS, WATCHDOG } from './control.ts'
 
 export type Facts = {
@@ -43,7 +43,7 @@ export function lanesRun(f: Facts): Problem[] {
     const last = mine.at(-1)
     const stopAt = mine.findLastIndex((x) => STOP.test(said(x)))   // its newest stop, though other lines came after it
     const yours = f.files.has(`.off-${l.tmux}`) || f.files.has(`.restart-${l.tmux}`) || (stop && f.files.has(stop))
-      || leftToYou(l, f.files.has('PAUSED'), (lane) => f.files.has(`PAUSED-${lane}`))
+      || leftToYou(l, f.files.has('PAUSED'), (lane) => f.files.has(pauseFile(lane, f.files.has(LANE_IDS))))
       || (l.runner && stopAt >= 0 && MAINTAINERS.test(said(mine[stopAt]!))
         && !mine.slice(stopAt).some((x) => said(x).startsWith('start: ')))   // not started again since
     if (f.up.has(l.tmux) || yours) return []

@@ -77,7 +77,7 @@ Layout:
 - `queue.log`'s cost on each session line is that session's own: its transcript and its agents' (`run-queue.sh usage --session`,
   by its session id), the same as `run-queue.sh buildcost` and the dev board show; `usage --since` stays for all use.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's names: `devboard/hooks/reader/lanetable.ts`; its marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`MAINTENANCE` (maintenance mode: a parked item's `Waits: maintenance mode` reads it), `PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `.lane-ids` (the state files carry the lane ids: `start` moved them once, while everything was down, `runner/ts/laneids.mjs`; before it, the old names), `lane-<id>.json` (each lane's names: `devboard/hooks/reader/lanetable.ts`; its marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`MAINTENANCE` (maintenance mode: a parked item's `Waits: maintenance mode` reads it), `PAUSED`, `PAUSED-<id>`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `gate-override`) and the marks and caches (`.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-up`, `.watchdog-stuck`, `.watchdog-cut`, `.watchdog-claude-quiet`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …), `archive/` (the logs' past days, one file per log per day:
   `queue-2026-10-28.log`, `.gz` a day after), `.logs-day` (the day of the last log step) and `.logs.lock.d` (its lock).
@@ -526,7 +526,7 @@ board's "default (Opus 5.5)" and "default (xhigh)".
 Plan and build (2026-10-15, the maintainer: "those lower models can be good with a good plan, and faster and cheaper";
 specs/plan-build-split.md): each lane has a plan line (default Opus) and a build line (default Sonnet), the effort "by
 size" (S medium, else high). For an item of size M or larger a plan session (`runner/prompt-plan.md`, label `plan`, the
-plan line; the doctors, triage and groom use that line too) writes the plan to `state/plans/<lane>-<slug>.md` (removed when its item ships or is parked) and the
+plan line; the doctors, triage and groom use that line too) writes the plan to `state/plans/<id>-<slug>.md` (removed when its item ships or is parked) and the
 build session (the build line, also fixes, rebases, docs sweeps) follows it, test first (`ts/plan.ts`, used by
 `ts/buildloop.ts` and `ts/toolsloop.ts`); an S item has no plan session. A build that finds the plan wrong ends
 "plan wrong: <why>" and gets one more plan and one more build. A build or fix that fails (FAILED, PARKED or no result;
@@ -630,7 +630,7 @@ heading says "waits: N bugs queued" from it. The bug, tests and tools runners ne
 The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 than one this way". It replaces Build now, which held one item per lane. `run-queue.sh vip <queue|bugs|testfix|tools>
 <item name or title start>` marks an item, `unvip` takes the mark off (`runner/ts/vip.ts`). The marks are a list per lane
-in `state/vip-<lane>.json` (the item's file, title, who, when; mark order), with one queue.log line "VIP: <title> (by you)"
+in `state/vip-<id>.json` (the item's file, title, who, when; mark order), with one queue.log line "VIP: <title> (by you)"
 or "un-VIP: <title> (by you)" (the lane's tag first: "[bugs] "). A second mark of one item changes nothing. A mark waits for
 its loop to run. A pending `build-now-<lane>.json` of the old command becomes the first mark.
 
@@ -653,7 +653,7 @@ Bugs: they go to the tests runner's own queue, the folder `dev/queue/tests/` (on
 lanes; `queue-add --lane tests` puts one there, said as "tests place N of M"). The fourth runner
 (tmux `pr-watch-testfix`, `LANE=testfix`, "the tests runner") is the bug runner's loop on that list (`runner/ts/buildloop.ts`,
 the same machinery): its own folders `testfix`, `testfix-fix`, `queue-testfix`, `park-testfix` in `../pr-watch-work/`,
-`STOP-testfix`, `lane-testfix.json`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
+`STOP-testfix`, `lane-tests.json`, `PAUSED-tests`, its lines in queue.log start "[testfix] ", and an
 empty queue waits ("no tests queued: waiting for one"), never stops. It has its own model and effort row, Pause and
 Watch on the board ("Tests in flight" over "Tests"), its own watchdog lane and Stop (`stop-testfix`). It builds in
 parallel with the feature, bug and tools runners: four builds at once, one full suite (DECISIONS.md).

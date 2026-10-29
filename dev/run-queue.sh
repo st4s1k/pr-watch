@@ -51,7 +51,7 @@
 # The tests runner (tmux pr-watch-testfix, LANE=testfix; the maintainer, 2026-10-21: "I basically want to take the tests
 # from the bug runner queue and put them in a separate runner to run in parallel, and not pile up"): the same loop on its
 # own queue, the folder dev/queue/tests/, in its own folders (../pr-watch-work/testfix, testfix-fix, queue-testfix, park-testfix,
-# inbox/tests/, STOP-testfix, lane-testfix.json); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
+# inbox/tests/, STOP-testfix, lane-tests.json); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
 # The tests job's failures go there (queue-add --lane tests), no longer to the Bugs. It runs only the failing test's file, never the full suite, and starts an
 # item only while the load average is under its limit (state/sessions.json's testfix load, default 20; "waiting: load N").
 # The Rust runner (tmux pr-watch-rust, LANE=rust; the maintainer, 2026-10-29: "yes to all four": a migration lane, each

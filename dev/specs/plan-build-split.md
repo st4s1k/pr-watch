@@ -21,7 +21,7 @@ the runner's: two sessions per item.
 
 1. **Plan.** Before each build, the runner starts a plan session (label `plan`, the lane's plan settings): Opus, high
    (medium for an S item, whose queue text already names its files and tests). Its prompt is `runner/prompt-plan.md`.
-   It writes the plan to `state/plans/<lane>-<slug>.md` (tools: `state/plans/tools-<slug>.md`; removed when its item ships or is parked) and ends
+   It writes the plan to `state/plans/<id>-<slug>.md` (tools: `state/plans/tools-<slug>.md`; removed when its item ships or is parked) and ends
    `READY <path>`, `WAITING <title> · <why>` (a decision only the maintainer can make, as the build's step 8), or
    `FAILED <title> · <why>`. It edits nothing in the repo and commits nothing.
 2. **Build.** The build session (label `build`, the lane's build settings): Sonnet, high (medium for an S item). Its

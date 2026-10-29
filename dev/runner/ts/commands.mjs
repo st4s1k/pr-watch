@@ -7,13 +7,15 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { KINDS } from '../../devboard/hooks/reader/lanestate.ts'
+import { LANE_IDS, LANE_ROWS } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
-import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff } from './control.ts'
+import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff, WATCHDOG } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
+import { moveLaneIds } from './laneids.mjs'
 import { setLaneMark } from './lanestate.mjs'
 import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
@@ -74,15 +76,35 @@ function health() {
 
 const by = (run) => ({ args: '', run })             // a command with no arguments
 
+// The state files given the lane ids (laneids.mjs), once, while nothing runs; with something running they keep their old
+// names (the mark state/.lane-ids decides), and it is said so
+function takeLaneIds() {
+  const w = control()
+  if (w.there(LANE_IDS)) return
+  if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) {
+    console.log('the state files keep their old names until everything has stopped')
+    return
+  }
+  const moved = moveLaneIds(f.t)
+  if (moved) {
+    queuedir.dropOldPlans()                          // the plans of no queued item
+    sayer(f)(`state: the lane ids taken, ${moved} files and keys moved`)
+  }
+}
+
 export const COMMANDS = {
   start: { args: '[sha]', run: ([first = '']) => {
     if (control().there('STOPPED')) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
+    takeLaneIds()
     startAll(control(), first)
   } },
   // the LaunchAgent local.pr-watch-runner at login (dev/setup.sh): start, unless you stopped the runners (the board's
   // Stop, or a new Mac's setup: its runner waits for Start)
-  boot: by(() => (control().there('STOPPED') ? console.log('stopped by you: nothing started (Start starts it all)')
-    : startAll(control(), ''))),
+  boot: by(() => {
+    if (control().there('STOPPED')) return console.log('stopped by you: nothing started (Start starts it all)')
+    takeLaneIds()
+    startAll(control(), '')
+  }),
   'start-queue': by(() => startOne(control(), 'start-queue')),   // one runner alone (the board's Start on its row)
   'start-bugs': by(() => startOne(control(), 'start-bugs')),
   'start-testfix': by(() => startOne(control(), 'start-testfix')),

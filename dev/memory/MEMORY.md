@@ -14,3 +14,4 @@
 - [Reviewers](reviewers.md) — the maintainer's PRs get only their team's Java developers, never .NET or DevOps; tell them by their PRs per repo
 - [Dev board instrument look](dev-board-instrument-look.md) — the board window is dense like Blender or IntelliJ: 22 px rows, small flat buttons, radius 3, no big numbers
 - [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs, side-by-side or parity checks
+- [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now

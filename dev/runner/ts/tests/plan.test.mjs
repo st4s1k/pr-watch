@@ -166,3 +166,11 @@ test('a build that cannot check here gets no second session; its end is the answ
   assert.equal(cannotCheck(end.result), 'needs WebKit')
   assert.equal(cannotCheck('FAILED x · red'), '')
 })
+
+test('a Rust item (noPlan) has no plan session whatever its size (the maintainer, 2026-10-30)', async () => {
+  const w = kit({ size: 'L', ends: [ready] })
+  w.run.noPlan = true
+  await planAndBuild(w, w.run)
+  assert.deepEqual(labels(w), ['build'])
+  assert.deepEqual(w.calls[0].opts, { size: 'L', plans: [], before: [] })
+})

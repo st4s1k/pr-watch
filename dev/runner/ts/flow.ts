@@ -121,7 +121,8 @@ function sincePrev(moves: Move[], i: number) {
 // Signal 3: a kept move (its key not moved on since) expects a later move (in another table, or its own) that did not come in its time. The one
 // that came: of the same key, or of a key the first move's why names, or one whose why names the first move's key; in
 // the move's time since its key's last move, and any of the expected state's several. A move whose why says "waits for
-// <key>" expects nothing: the merge of a ticket's last open PR carries the expects.
+// <key>" expects nothing: the merge of a ticket's last open PR carries the expects. A state the ticket is already in
+// (its step finishing or done, its Jira moved) from an earlier PR is not expected again.
 function missed(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
   const keys = new Set(moves.map((m) => m.key))
   return moves.flatMap((m, i): Signal[] => {
@@ -135,7 +136,9 @@ function missed(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
       const states = state.split('|')
       const came = counts.some((n) => n.table === table && states.includes(n.to) &&
         (n.key === m.key || names.includes(n.key) || named(n.why, keys).includes(m.key)))
-      if (came || minutesAway <= minutes) return []
+      const was = moves.slice(0, i).filter((n) => kept(n) && n.table === table && (n.key === m.key || names.includes(n.key))).pop()
+      const already = !!was && (states.includes(was.to) || (table === 'step' && was.to === 'done'))   // an earlier PR of the ticket did it
+      if (came || already || minutesAway <= minutes) return []
       const shown = names.find((k) => moves.some((n) => n.table === table && n.key === k)) ?? m.key
       const since = isoSeconds(m.at)
       return [{ id: `missed ${m.table} ${m.key} ${m.to} ${table}:${state} ${since}`, kind: 'missed', key: m.key,

@@ -76,6 +76,14 @@ export const TWO_PRS = [
   line(30, 'pr shop#158: Waits for GitHub → Merged by check v1 · merged by kim · ABC-106 · waits for shop#118'),
   line(12, 'pr shop#118: Waits for GitHub → Merged by check v2 · merged by kim · ABC-106'),
 ]
+// A ticket's second PR merges after its first moved the step to finishing (then done) and Jira to story
+export const SECOND_PR = [
+  line(120, 'jira ABC-107: pr → story by check v1 · Its PR merged'),
+  line(120, 'step ABC-107: pr → finishing by check v2'),
+  line(60, 'pr shop#130: Waits for GitHub → Merged by check v3 · merged by kim · ABC-107 · waits for shop#131'),
+  line(40, 'step ABC-107: finishing → done by session v3'),
+  line(12, 'pr shop#131: Waits for GitHub → Merged by check v4 · merged by kim · ABC-107'),
+]
 
 // A PR merged, its ticket's step refused a move to done and never at Finishing
 export const MERGED_NO_FINISH = [

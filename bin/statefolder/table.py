@@ -47,6 +47,7 @@ TABLE = [
     ("background/pr-watch-*", "bin/reviews/", "pr"),
     ("background/*.json", "bin/reviews/", "kept"),
     ("background/freed*", "bin/reviews/", "kept"),
+    ("background/start-step", "bin/reviews/", "kept"),
     ("background/*.lock", "bin/core/files.py", "mark"),
     ("jobs/*", "bin/reviews/", "session"),
     ("app-old/*", "bin/reviews/jobfiles.py", "kept"),

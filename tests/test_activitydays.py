@@ -36,6 +36,19 @@ class ActivityDays(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+    def test_check_now_reads_a_log_moved_during_the_check(self):
+        events = os.path.join(self.state, "events.log")
+        with open(events, "w") as out:
+            out.write("2026-10-28T21:00:00Z api PR 1 (2 lines): new PR by ann: a\n"
+                      "2026-10-28T21:01:00Z api PR 2 (2 lines): new PR by bob: b\n")
+        sizes = server.log_sizes()
+        os.makedirs(os.path.join(self.state, "archive"))
+        os.rename(events, os.path.join(self.state, "archive", "events-moved.log"))
+        line = "2026-10-28T22:00:00Z api PR 215 (2 lines): new PR by lena: x"
+        with open(events, "w") as out:
+            out.write(line + "\n")
+        self.assertEqual(server.new_lines(sizes), [(line.partition(" ")[2], "event")])
+
     def test_activity_lists_yesterdays_archived_actions(self):
         yesterday = prwatch.clock().astimezone().date() - timedelta(days=1)
         os.makedirs(os.path.join(self.state, "archive"))

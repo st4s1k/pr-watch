@@ -7,14 +7,14 @@ go. A line written while a log moves lands in the new file, once. Read an old da
 ## What it takes
 
 - From core: `core.files` (`held`, one mover at a time), `core.log` (`append`, which follows a log that was moved).
-- From the host: `check` (the first one of the day starts the move), `clock`.
+- From the host: `check.start` (the first check of the day starts the move, before it writes a line), `clock`.
 - `keep_logs_days` is a key of config.json of its own (`DEFAULTS` and `FIELDS` of bin/settings/), not a block.
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
-| `register` | hooks `check` |
+| `register` | hooks `check.start` |
 | `due(state_dir, today, keep_days)` | the day's move and clean-up, once a day; never raises |
 | `read_past(state_dir, name, days, today)` | a log's archived lines of the last `days` days, oldest first |
 | `read_days(state_dir, name, days, today)` | a log's lines of the last `days` days, then today's, oldest first |

@@ -118,14 +118,18 @@ class Logs(unittest.TestCase):
         log.log_action(self.state, "now")
         self.assertEqual(api.read_past(self.state, "actions.log", 7, TODAY), ["two", "one"])
 
-    def test_the_watcher_s_check_starts_the_day_s_move(self):
+    def test_a_check_s_start_moves_the_day_before_its_lines(self):
         kit = Kit(config={"keep_logs_days": 7})
         self.addCleanup(kit.close)
         api.register(kit)
         log.log_action(kit.state_dir, "a line")
-        kit.fire("check", kit.settings_now, kit.state_dir, kit.clock().strftime("%Y-%m-%dT%H:%M:%SZ"))
+        kit.fire("check.start", kit.settings_now, kit.state_dir, kit.clock().strftime("%Y-%m-%dT%H:%M:%SZ"))
         yesterday = kit.clock().astimezone().date() - timedelta(days=1)
         self.assertIn("a line", self.archived_in(kit.state_dir, gz(yesterday)))
+        log.log_action(kit.state_dir, "today's line")
+        with open(os.path.join(kit.state_dir, "actions.log")) as today:
+            self.assertIn("today's line", today.read())
+        self.assertNotIn("today's line", self.archived_in(kit.state_dir, gz(yesterday)))
 
     @staticmethod
     def archived_in(state, name):

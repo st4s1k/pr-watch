@@ -80,6 +80,7 @@ written contract (`core/host.py`, `POINTS`):
 
 | Point | When | A hook gets | It gives back |
 |---|---|---|---|
+| `check.start` | a check of the watcher starts, before it writes a line | config, state folder, the time (a stamp) | nothing |
 | `check` | after each check of the watcher, its steps done | config, state folder, the time (a stamp) | nothing |
 | `pr.changed` | a PR the watcher read changed since its last check | config, repo, PR, the PR before | nothing |
 | `card.parts` | a PR's card is drawn | config, repo, PR | a list of parts |

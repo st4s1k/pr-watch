@@ -3,7 +3,8 @@
 not answered since, by a reply, `ack` or `not-mine` (bin/thread/answers.py), is owed by your side; your session's
 question the review has not answered is owed by the review's side (thread.waiting(): only on the finding it was about,
 never on a new one a later review gave the same id). Only items open now count: a finding still open (not marked, not
-gone to you: bin/settle/), a check that still fails (bin/checktell.py). Per item and telling:
+gone to you: bin/settle/), a check that still fails and that you moved to this session (bin/checksession/checktell.py;
+a red required check otherwise has its own session: bin/checksession/). Per item and telling:
 
 - after NUDGE: one reminder, a message to that side (thread.NUDGE: carried as any other, bin/threadcarry.py), the
   items due in one message; the review's quotes your session's messages that wait. Your side gets none when PR

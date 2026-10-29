@@ -169,4 +169,6 @@ that turns green leaves it, and it goes when none is left. Your own PRs: under t
 nothing on GitHub. Once per failing check and head, counted toward the daily limit; it waits after the full reviews
 of its queue. A Not reviewed PR gets nothing.
 
-Key `investigate_checks.on`, default `true`; rules may set it per repo or author.
+Key `investigate_checks.on`, default `true`; rules may set it per repo or author. On your own PRs it also decides the
+rerun and the check session: PR Watch runs a red required check again once per head; still red, it starts a session
+with that check as its one job (`pr-check`), and pushes what it stages. Off: the check waits for you.

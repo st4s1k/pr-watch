@@ -33,7 +33,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from failingchecks.api import checkread  # noqa: E402
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 from guard.api import ghbrowser  # noqa: E402
 from guard import api as guard  # noqa: E402
 import passfolder  # noqa: E402
@@ -361,11 +361,7 @@ def end(config, repo, number, own, private, none=False):
                                     for name, one in found.items()})})
     if private:
         prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: failing checks read, kept on its card")
-        said, reran = checktell.found(config, repo, number, reading["head"], found)   # flaky: re-run; else: told
-        for line in said:
-            prwatch.log_action(config["state_dir"], line)
-        return 0, "kept on the My PRs card; PR Watch re-ran the flaky check's failed jobs" if reran \
-            else "kept on the My PRs card; nothing went to GitHub"
+        return 0, "kept on the My PRs card; nothing went to GitHub"
     problem = prwatch.login_problem(repo["host"], repo["me"])
     if problem:
         return 1, problem
@@ -384,7 +380,8 @@ def posted_text(config, repo_name, number):
 def card(config, repo_name, pr):
     """Your PR's card's "ci" (bin/cards/minechecks.py), each failing check with its Actions run ("run": its id, or None), what
     a pass found ("found": {verdict, details, failingTest, at}: failingchecks' parse()) when one read it at this head,
-    and its re-run at this head ("rerun": {at, ok, why, by}: bin/checktell.py's, or by "you": dashboard/checkrerun.py)."""
+    and its re-run at this head ("rerun": {at, ok, why, by}: PR Watch's (bin/checksession/due.py), or by "you":
+    dashboard/checkrerun.py)."""
     kept, ci = failingchecks.of(config["state_dir"], repo_name, pr["number"]), pr.get("ci")
     if not isinstance(ci, dict):
         return ci

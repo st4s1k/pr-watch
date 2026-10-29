@@ -538,9 +538,11 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   and answers are refused. A new finding or comment later starts one again.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
-  once its short pass read it, goes to the session as a message (Auto-fix on); one judged flaky PR Watch runs again
-  once per head instead (`gh run rerun <run> --failed`): *"Judged flaky · PR Watch ran it again at 14:50 ·
-  running"*; one that fails again goes to the session.
+  once its short pass read it, is a red required check: PR Watch runs it again once per head (`gh run rerun <run>
+  --failed`): *"PR Watch ran it again at 14:50 · running"*. Still red after that, it gets its own session, named
+  `check-API-12-api-199` (Check pass on), which fixes it, stages the fix and says so; PR Watch pushes it. The line then
+  reads *"check-API-12-api-199 is on it"*. Nothing is told to a session that is already working. If the session cannot
+  fix it (the runner, a secret, another repo), the card says *"needs your call"* with its reason.
 - A reply on the card names the session that ran the reply command, never the one PR Watch told.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its

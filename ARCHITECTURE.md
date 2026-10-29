@@ -16,7 +16,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · oldstate · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · branchhold · apppush · conflictsession · logs
+             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · branchhold · apppush · conflictsession · checksession · logs
              · (the rest)
                            |
          ----------------- core -------------------
@@ -186,7 +186,7 @@ there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `
 `updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). `chat` (a reusable chat that any use drives by a `Spec` in code: `bin/chat/README.md`) is registered by the watcher with what it
 reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `selfcheck`, `myprs`,
-`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`, `sessions`, `branchhold`, `apppush`, `conflictsession`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
+`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`, `sessions`, `branchhold`, `apppush`, `conflictsession`, `checksession`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
@@ -269,7 +269,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/chatstart.py` | the host | none: it stays (the top of `bin/chat/`: what its session does outside) |
 | `bin/chatuses.py` | the host | none: it stays (the list of the chat's uses and their specs) |
 | `bin/checkpass.py` | `bin/failingchecks/` | failing checks, the rest |
-| `bin/checktell.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/claims.py` | `bin/devsession/` | the dev session |
 | `bin/claudeupdate.py` | `bin/devsession/` | the dev session |
 | `bin/clonetidy.py` | `bin/reviews/` | reviews, the rest |

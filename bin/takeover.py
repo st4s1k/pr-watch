@@ -31,7 +31,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from myprs import api as myprs  # noqa: E402
 import answerclock  # noqa: E402
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 import devtell  # noqa: E402
 from myprs.api import findingwords  # noqa: E402
 import owners  # noqa: E402
@@ -158,8 +158,9 @@ def newer(config, repo_name, number, review, started, since):
 
 
 def checks(config, repo_name, number):
-    """The PR's failing checks your side owes or has still to be given (bin/checktell.py's messages): a PR's own fix
-    session starts for them alone too (bin/fixsession.py), as the ticket's session it replaces was told them."""
+    """The PR's failing checks your side owes or has still to be given (bin/checksession/checktell.py's resend(), your
+    move of a check to a session): a PR's own fix session starts for them alone too (bin/fixsession.py), as the
+    ticket's session it replaces was told them."""
     entry = thread.of(config["state_dir"], repo_name, number)
     waiting = {one for message in thread.due(entry, thread.YOU)[0] if message.get("kind") == thread.CHECK
                for one in message.get("ids") or []}

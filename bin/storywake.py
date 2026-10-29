@@ -66,7 +66,7 @@ def pr_key(repo_name, number):
 
 def stuck(config, repo_name, pr, story_session):
     """(state key, why) of a PR nobody can act on, else None. None while the PR's thread tells the story's session
-    already (bin/rebasetell.py, bin/checktell.py)."""
+    already (bin/rebasetell.py, bin/checksession/checktell.py)."""
     number = pr["number"]
     current = ticketsession.current(config, repo_name, number)
     if (current or {}).get("session") == story_session:

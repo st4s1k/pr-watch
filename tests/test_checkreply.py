@@ -30,7 +30,7 @@ class CheckWord(protocol_tests.Setup):
             {"name": "labeler", "required": False, "at": "2026-10-08T14:40:00Z"}]})
 
     def tell_check(self, at=T0):
-        """The check's message, as checktell.found() keeps it for the session (kind CHECK, id check:labeler)."""
+        """The check's message, as checktell.tell() sends it to the session (kind CHECK, id check:labeler)."""
         reading = {"verdict": "Not the PR: the size label only.", "details": "- What failed: size L"}
         checktell.tell(self.config, "api", 199, "labeler", {"name": "labeler", "required": False}, reading, "abc1234",
                        at)

@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 from devsession.api import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
@@ -185,7 +185,7 @@ def give(config, name, number, request):
     """A session picked in the telling row's name menu, and "Give #N to it", "Send these 2 there" under an item: the
     session picked runs the PR's ticket from now on, for every PR of it in the repo (a claim you made:
     bin/ticketsession.py), and the items named (ids) go to it now: findings by a Send, checks with their reading
-    (bin/checktell.py). Picking one you stopped telling is its Tell again."""
+    (bin/checksession/checktell.py). Picking one you stopped telling is its Tell again."""
     ok, message = ticketsession.switch(config, name, number, request.get("session"), request.get("name"))
     if ok and devtell.stopped_for(devtell.of(config, name, number), request.get("session")):
         tellcard.press(config, name, number, "again", request["session"], request.get("name"))

@@ -12,7 +12,8 @@ check that fails now ("check:<name>"). Its owner, the first of OWNERS that holds
     "waits"         nobody to tell it to: "Waits for a session"
 
 A finding marked or gone to you says where its debate stands instead (bin/settle/); a check judged flaky also says
-PR Watch's re-run (bin/checktell.py, on the check itself). The first item of a kind that asks something carries the
+PR Watch's re-run (bin/checksession/checktell.py, on the check itself); a check with its check session is "on it"
+(bin/checksession/). The first item of a kind that asks something carries the
 card's moves ("acts"): "approval" (Open terminal), "stuck" (Open its window, and where to switch the session: the
 session's name on the card is the one place), "not mine" (Send … there), "waits" (Start a fix session, Give #N to it),
 with the ids they move. A teammate's comment told to the session that waits for its word ("c14701",
@@ -28,7 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 from myprs.api import findingwords  # noqa: E402
 import selfreview  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -136,19 +137,22 @@ def owner(one, at, kinds=OWNERS):
                 None)
 
 
-def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=(), comments=None, prompted=None):
+def of(repo_name, review, entry, clock, line, told_name=None, quiet=(), failing=(), comments=None, prompted=None,
+       checking=None):
     """{item id: owner} of a card's open items, the first of each asking kind with its "acts" and the ids they move,
     then the comments'. entry: the PR's threads; clock: bin/answerclock.py's of(); line: the telling line
     (tellcard.card()), None when there is none; told_name: the session the last message went to (else the line's);
     quiet: the findings marked or gone to you; failing: the names of the checks failing now; comments: {label: when
     told} of the teammates' comments told that wait for the session's word (teamcomments.waiting()); prompted: the
-    session told while it waits on a prompt in its window (promptwait.waiting()), else None."""
+    session told while it waits on a prompt in its window (promptwait.waiting()), else None; checking: the check
+    session on the PR's check (checksession.owner(): {id, who, since}), else None: that check is its "on it"."""
     line, comments = line or {}, comments or {}
     at = {"repo": repo_name, **facts(entry, comments), "clock": clock, "state": line.get("state"), "prompted": prompted,
           "told_name": told_name or (line.get("name") if line.get("session") else None)}
     shown = {}
     for one in open_items(review, quiet, failing):
-        found = owner(one, at)
+        found = {"kind": "on it", "who": checking["who"], "since": checking["since"]} \
+            if checking and checking["id"] == one else owner(one, at)   # the check session's own name, not short()
         if found:
             shown[one] = found
     for kind, acts in ACTS.items():

@@ -1441,8 +1441,8 @@ class ApprovalAfterUpdate(unittest.TestCase):
             "**Triage — head `2150000`.** Rename the flag.\n"))
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         [verdict] = [m for m in self.posted() if m["fields"].get("event") == "COMMENT"]
-        # the open thread and the triage note's ask
-        self.assertEqual(verdict["fields"]["body"], "Reviewed: 2 comments, nothing blocking from me.")
+        # the open thread; the note's ask restates it: not counted twice
+        self.assertEqual(verdict["fields"]["body"], "Reviewed: 1 comment, nothing blocking from me.")
         finished = [m["fields"]["body"] for m in self.posted()
                     if m["method"] == "PUT" and m["fields"].get("body", "").startswith("**Reviewed**")]
         self.assertRegex(finished[0] if finished else "", r"^\*\*Reviewed\*\* 2150000 · 1 comment · (\d steps? "

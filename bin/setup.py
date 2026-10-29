@@ -1245,7 +1245,7 @@ def jira_test(site, email, token):
     if not site.startswith("https://"):
         return False, "the site starts with https://"
     try:
-        body = jira_core.call(site, "/rest/api/3/myself", login=(email, token))
+        body = jira_core.me(site, login=(email, token))
         return True, f"OK: {body.get('displayName') or body.get('emailAddress') or 'token works'}"
     except jira_core.Refused as failure:
         return False, f"HTTP {failure.status}: use your work email. A personal address fails even with a good token."

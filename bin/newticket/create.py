@@ -95,7 +95,7 @@ def _create(host, config, acts, chat_id, anyway, version, after):
         site = jiraplan.site_of(host, config)
         type_id, meta = jiraplan.createmeta(host, site, given["project"], given["type"])
         like = jiraplan.sibling(host, site, given["like"])
-        me = host.jira.call(site, "/rest/api/3/myself")["accountId"] if given["assignee"] == "me" else ""
+        me = jira.me(site, host.jira)["accountId"] if given["assignee"] == "me" else ""
         fields = jiraplan.fields_of(found, type_id, meta, like, me)
         lacks = jiraplan.missing(meta, fields)
         if lacks:

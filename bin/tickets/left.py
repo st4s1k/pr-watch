@@ -14,10 +14,10 @@ from __future__ import annotations
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import jira  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import fields, keys, move, read, search, starts, testing, work  # noqa: E402
 
-ME = "/rest/api/3/myself"
 GONE = "no longer among your open tickets"            # what the kept read says of a ticket it lost
 
 
@@ -113,7 +113,7 @@ def why(host: Host, config: dict, state_dir: str, key: str, record: dict, story:
         ids = fields.ids(host, site, state_dir)
         issue, its_story = asked(host, site, ["assignee", "status", *([ids["sprint"]] if ids.get("sprint") else [])],
                                  key, story)
-        me = host.jira.call(site, ME).get("accountId")
+        me = jira.me(site, host.jira).get("accountId")
     except Exception:                                     # Jira down, the login refused, a full disk: the kept read
         return from_kept(state_dir, key, record, story)
     return said(issue, me, ids.get("sprint"), record, its_story, config)

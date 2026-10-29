@@ -14,7 +14,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import jira  # noqa: E402
+from core import fakes, jira  # noqa: E402
 
 
 class StandIn(http.server.BaseHTTPRequestHandler):
@@ -107,6 +107,34 @@ class Adapter(unittest.TestCase):
                          (False, "HTTP 401: use your work email. A personal address fails even with a good token."))
         StandIn.answers = {"/rest/api/3/myself": 500}
         self.assertEqual(setup.jira_test("https://acme.atlassian.net", "me@acme.com", "tok"), (False, "HTTP 500"))
+
+
+class Me(unittest.TestCase):
+    """jira.me(): who you are, asked once per login."""
+
+    def asks(self, one):
+        return [call for call in one.calls if call[1] == jira.ME]
+
+    def test_two_checks_in_a_row_make_one_call(self):
+        one = fakes.Jira({jira.ME: {"accountId": "acc-1", "displayName": "Mia"}})
+        self.assertEqual(jira.me("https://a.net", one)["accountId"], "acc-1")
+        self.assertEqual(jira.me("https://a.net", one)["displayName"], "Mia")
+        self.assertEqual(len(self.asks(one)), 1)
+
+    def test_another_login_asks_again(self):
+        one = fakes.Jira({jira.ME: {"accountId": "acc-1"}})
+        jira.me("https://a.net", one)
+        one.signed = ("you@example.com", "other")
+        jira.me("https://a.net", one)
+        jira.me("https://a.net", one)
+        self.assertEqual(len(self.asks(one)), 2)
+
+    def test_a_failed_answer_is_not_kept(self):
+        one = fakes.Jira({jira.ME: jira.Failed(500, "HTTP 500")})
+        for _ in range(2):
+            with self.assertRaises(jira.Failed):
+                jira.me("https://a.net", one)
+        self.assertEqual(len(self.asks(one)), 2)
 
 
 if __name__ == "__main__":

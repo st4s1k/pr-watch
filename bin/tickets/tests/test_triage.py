@@ -15,7 +15,7 @@ from core import files, jira  # noqa: E402
 from tickets import read, search, starts, triage  # noqa: E402
 from tickets.tests.startfixtures import SITE, Setup, row  # noqa: E402
 
-ME = {search.ME: {"accountId": "me-1"}}
+ME = {jira.ME: {"accountId": "me-1"}}
 ASSIGN = "/rest/api/3/issue/{}/assignee"
 
 

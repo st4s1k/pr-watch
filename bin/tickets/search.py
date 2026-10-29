@@ -21,7 +21,6 @@ STORIES = "key in ({keys}) OR "                       # FAMILY's stories of your
 CHUNK = 100                                            # tickets per FAMILY search: a JQL of bounded length
 SUBTASKS = "parent = {key} ORDER BY Rank ASC"          # one story's subtasks
 SEARCH = "/rest/api/3/search/jql"
-ME = "/rest/api/3/myself"
 PAGE = 100                                             # issues per page: Jira's most
 DESCRIPTION = 20000                                    # letters of a description kept
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
@@ -37,7 +36,12 @@ PROGRESS = "indeterminate"                             # a status category: star
 def issues(host: Host, site: str, ids: dict, jql: str, more: tuple = ()) -> list:
     """Every issue of `jql` (My tickets': testing.jql()), in rank order, with the fields a row needs and `more`. Raises core/jira.py's
     Failed."""
-    wanted = list(BASE) + list(more) + ([ids["sprint"]] if ids.get("sprint") else []) + list(ids.get("points") or [])
+    return pages(host, site, jql, list(BASE) + list(more) + ([ids["sprint"]] if ids.get("sprint") else []) + list(ids.get("points") or []))
+
+
+def pages(host: Host, site: str, jql: str, wanted: list) -> list:
+    """Every issue of `jql` with the fields `wanted`, page by page, cut at PAGES pages: the one search every reader of
+    Jira's issues goes through (My tickets, the ticket-change check). Raises core/jira.py's Failed."""
     found, token = [], None
     for _ in range(PAGES):
         body = dict({"jql": jql, "fields": wanted, "maxResults": PAGE}, **({"nextPageToken": token} if token else {}))
@@ -52,7 +56,7 @@ def issues(host: Host, site: str, ids: dict, jql: str, more: tuple = ()) -> list
 def myself(host: Host, site: str) -> str:
     """Your Jira display name, "" when Jira does not say."""
     try:
-        return host.jira.call(site, ME).get("displayName") or ""
+        return jira.me(site, host.jira).get("displayName") or ""
     except jira.Failed:
         return ""
 

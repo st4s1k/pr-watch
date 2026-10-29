@@ -17,7 +17,7 @@ import sys
 from datetime import datetime
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, commands, files, tools  # noqa: E402
+from core import clock, commands, files, jira, tools  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import extraprompt, family, fields, instructions, move, read, search, starts, who  # noqa: E402
 
@@ -183,7 +183,7 @@ def assign(host: Host, site: str, state_dir: str, read_: dict, found: dict) -> N
                 and not answers[one["key"]].get("assigned")]
         if not todo or not untouched(read_, found, state_dir, head, [*yours, *theirs]):
             continue
-        me = host.jira.call(site, search.ME).get("accountId")
+        me = jira.me(site, host.jira).get("accountId")
         for key in todo:
             ticket = move.issue(key)
             if not (host.jira.call(site, f"{ticket}?fields=assignee").get("fields") or {}).get("assignee"):

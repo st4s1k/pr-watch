@@ -10,14 +10,21 @@ import { fetchRaw } from './usageworld.mjs'
 const LIMITED = /usage limit|hit your .*limit|limit reached/i
 const EVERY = 300                                    // seconds between two looks
 
-// queue.log from byte `start` on, as text
+// queue.log from byte `start` on, as text, and its size now (a log that is shorter than `start` was moved at midnight:
+// today's file starts over, so it is read from its first byte)
 function readFrom(log, start) {
-  const fd = openSync(log, 'r')
+  let fd
+  try {
+    fd = openSync(log, 'r')
+  } catch {
+    return { added: '', size: start }               // between the midnight move and the new file: look again later
+  }
   try {
     const size = fstatSync(fd).size
-    const buf = Buffer.alloc(Math.max(0, size - start))
-    readSync(fd, buf, 0, buf.length, start)
-    return buf.toString('utf8')
+    const from = start > size ? 0 : start
+    const buf = Buffer.alloc(size - from)
+    readSync(fd, buf, 0, buf.length, from)
+    return { added: buf.toString('utf8'), size }
   } finally {
     closeSync(fd)
   }
@@ -39,8 +46,8 @@ export async function limitAlert(log, { fetchUsage = fetchRaw, sleep = (s) => ne
       const week = ((await fetchUsage()) || {}).seven_day || {}
       if (week.locked_reason) why = `the week's limit is reached (${week.locked_reason}); press Full reset to go on`
     } catch {}
-    const added = readFrom(log, start)
-    start += Buffer.byteLength(added)
+    const { added, size } = readFrom(log, start)
+    start = size
     if (!why && LIMITED.test(added)) why = 'a runner session hit the usage limit; press Full reset to go on'
     if (why) {
       tell(why)

@@ -16,6 +16,7 @@ import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
 import { filesIn, onceTo } from './item.mjs'
+import { pastLines } from './logrotateworld.mjs'
 import { testsJobNext } from './testsjob.ts'
 
 const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', join(homedir(), '.local', 'bin')]    // fixed folders, never the PATH
@@ -298,7 +299,7 @@ export function bugWorld(f) {
     },
     say: sayer(f),
     testsJob: (step, tag, test) => testsState(join(f.s, 'tests-job.json'), step, tag, test),
-    flakyLog: () => readText(flakyLog),
+    flakyLog: () => pastLines(flakyLog).join('\n'),     // the kept days: a test's flaky days are counted across them
     flaky: (line) => appendFileSync(flakyLog, line),
   }
 }

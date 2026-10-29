@@ -78,8 +78,19 @@ Layout:
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's names: `devboard/hooks/reader/lanetable.ts`; its marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`MAINTENANCE` (maintenance mode: a parked item's `Waits: maintenance mode` reads it), `PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `gate-override`) and the marks and caches (`.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-up`, `.watchdog-stuck`, `.watchdog-cut`, `.watchdog-claude-quiet`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
-  `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …).
-- `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
+  `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …), `archive/` (the logs' past days, one file per log per day:
+  `queue-2026-10-28.log`, `.gz` a day after), `.logs-day` (the day of the last log step) and `.logs.lock.d` (its lock).
+- `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git). A file in
+  `sessions/` goes the keep days (see Logs) after its last write.
+- **Logs** (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` hold only today. Once a day the health
+  loop (`runner/ts/logrotate.ts`, under one lock) moves each log into `state/archive/` and gzips it a day later (the logrotate
+  way: the writers append one line at a time, so the next line starts today's file); archives past the keep days go, and so
+  do `sessions/` files that long after their last write and the mockups' `.chrome` profiles. The keep days: 7 by default,
+  `run-queue.sh set-setting keep-logs-days <7 to 365>` (`keepLogsDays` in `state/sessions.json`). The table of every log,
+  who writes it and how long it lives is `devboard/hooks/reader/logtable.ts`; `runner/ts/tests/logtable.test.mjs` fails on
+  a `state/` log a source writes that the table lacks. Readers that need past days (shipped this week, the stuck-lane
+  clocks, the health rules, the flaky days) read the archive and today through `pastLogLines` (`reader/io.ts`) or `pastLines`
+  (`runner/ts/logrotateworld.mjs`); the rest read today only.
 - `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
   parked ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` (back with Unpark, its queued time new) and
   `Waits:` lines (`state machine step N`, `maintenance mode`, `the maintainer's word`; `hooks/reader/parkwait.ts`): the

@@ -86,7 +86,9 @@ export function passWorld(f, idle) {
       return toolLogged(f.log, 'usage', '--gate', ...figures).ok
     }),
     room: () => {                                   // the room time in the note that ask left, as the board reads it
-      const note = readFileSync(f.log).subarray(asked).toString().split('\n').reverse().find((l) => /^Build (paused|waits for room):/.test(l))
+      const log = readFileSync(f.log)
+      const text = log.subarray(asked > log.length ? 0 : asked).toString()     // a log moved at midnight starts over
+      const note = text.split('\n').reverse().find((l) => /^Build (paused|waits for room):/.test(l))
       return roomAt(note ?? '')
     },
     now: () => new Date(),

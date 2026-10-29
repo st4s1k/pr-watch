@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed state files written by two things at once
+
+- **Fixed** Nothing changes for you. Four files had their own `.tmp` name when saved: the watcher's state, the follow
+  offsets, the review steps and `~/.claude.json`. Two writers could break each other's file. They now use
+  `core/files`: a unique temporary name per write and one lock per file.
+- **Changed** The review count in `prwatch.py` uses the same lock and writer instead of its own.
+
 ## v1.265.15 · 2026-10-29
 
 ### A subtask left at its plan starts again once what it needs is done

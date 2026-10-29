@@ -19,6 +19,7 @@ import sys
 import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.files import locked, write_json  # noqa: E402
 
 
 def load(path):
@@ -30,10 +31,8 @@ def load(path):
 
 
 def save(path, offsets):
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w") as out:
-        json.dump(offsets, out)
-    os.replace(tmp, path)
+    with locked(path):
+        write_json(path, offsets)
 
 
 def main():

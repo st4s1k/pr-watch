@@ -77,7 +77,6 @@ holding one) fixes the clock of claims, the watch owner, the working hours, when
 when the next check is (tests; the hours read it in the local time zone, TZ).
 """
 import contextlib
-import fcntl
 import functools
 import json
 import os
@@ -98,7 +97,7 @@ from core import ghreads, github, jira, pagelink, runlocks, tmux  # noqa: E402
 from core.checkstate import STALE_MAIN  # noqa: E402,F401
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.commands import outside  # noqa: E402,F401
-from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
+from core.files import STATE_SOURCE, locked, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.git import session_repo  # noqa: E402,F401
 from core.checkstate import stale_main_of  # noqa: E402,F401
 from core.log import PR_LINE, describe  # noqa: E402,F401
@@ -1329,8 +1328,7 @@ def count_auto(config):
     """Adds one automatic review to today's count (keeps a week)."""
     os.makedirs(config["state_dir"], exist_ok=True)
     path = count_file(config)
-    with open(path + ".lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with locked(path):
         try:
             with open(path) as current:
                 counts = json.load(current)
@@ -1340,9 +1338,7 @@ def count_auto(config):
         counts[today] = int(counts.get(today, 0)) + 1
         week_ago = (date.today() - timedelta(days=7)).isoformat()
         counts = {day: n for day, n in counts.items() if day >= week_ago}
-        with open(path + ".tmp", "w") as out:
-            json.dump(counts, out, indent=1, sort_keys=True)
-        os.replace(path + ".tmp", path)
+        write_json(path, counts)
     return counts[today]
 
 

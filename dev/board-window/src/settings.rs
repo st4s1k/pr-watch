@@ -3,7 +3,7 @@
 // switch); then the API credit and the cloud. Narrow enough for the top's left column (the maintainer, 2026-10-29,
 // quiz "Two columns"): a model over its effort, not beside it, takes 424 pt where side by side took 650. Words as the
 // terminal board's SessionSettings.tsx.
-use crate::controls::{flip, link, pick};
+use crate::controls::{flip, pick, web_link};
 use crate::read::text;
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
@@ -112,12 +112,12 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 .font(regular(SMALL))
                 .color(TEXT3),
         );
-        link(ui, b, "Billing");
+        web_link(ui, "Billing", "https://platform.claude.com/settings/billing");
     });
     ui.horizontal(|ui| {
         ui.label(RichText::new("Cloud").color(TEXT2));
         flip(ui, b, "cloud", r["cloud_on"].as_bool() == Some(true), |on| on_off("cloud", on));
-        link(ui, b, "Usage");
+        web_link(ui, "Usage", "https://claude.ai/settings/usage");
     });
 }
 

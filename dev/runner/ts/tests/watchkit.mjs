@@ -60,6 +60,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     again: () => w.restarts++,
     states: () => null,
     parkFacts: () => null,
+    sortParked: () => null,
     unparkAll: () => [],
     appLog: () => '',
     appState: () => '/app',

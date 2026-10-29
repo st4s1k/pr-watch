@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Answered findings no longer wait as asked
+
+- **Fixed** A finding the review closes leaves "asked" in the state log at once. That covers your mark, the push that
+  carries its fix, and a pass that no longer finds it. The flow watch no longer says "Asked 11 min" about an answered finding.
+- **Fixed** A merged or closed PR now ends its findings still open, one line each, so the flow watch never counts them.
+
 ## v1.265.25 · 2026-10-29
 
 ### A test for a second-repo window whose part ended

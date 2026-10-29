@@ -34,6 +34,7 @@ import selftools  # noqa: E402
 import reviewstop  # noqa: E402
 from reviews import sessionend  # noqa: E402
 import settlefinding  # noqa: E402
+from settle import api as settle  # noqa: E402
 import threadhint  # noqa: E402
 import threadreply  # noqa: E402
 import threadreview  # noqa: E402
@@ -643,6 +644,13 @@ class ThePush(Base):
                           f"review moved from {self.head[:7]}, no new review; f1 done", log.read())
         self.assertIsNone(localreview.news(self.config, self.repo, 199, new), "and nothing at the next look")
 
+    def test_a_push_carrying_the_fix_closes_its_finding_asked_again(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1"])
+        git(self.clone, "commit", "-q", "-m", "the fixes")
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, git(self.clone, "rev-parse", "HEAD")))
+        with open(os.path.join(self.config["state_dir"], "state-machine.log")) as source:
+            self.assertIn("finding api#199/f1: asked → agreed by session", source.read())
+
     def test_the_tickets_criteria_move_with_the_push_as_the_findings_do(self):
         """A criterion's row has no id: its line moves by its place (bin/myprs/criteria.py), as a finding's does."""
         record = self.record()
@@ -749,6 +757,23 @@ class ThePush(Base):
         self.assertEqual(selfreview.end(self.config, self.repo, 199)[0], 0)
         self.assertEqual(self.finding("f1")["mark"], "", "still there at the new head: open again")
         self.assertNotIn("why", self.finding("f1"))
+
+
+class Recheck(Base):
+
+    def test_a_pass_that_no_longer_finds_an_asked_finding_closes_it(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1", "f2"])
+        prwatch.write_json(selfreview.start_path(self.config, "api", 199),
+                           {"head": self.head, "text": selfreview.text_hash(PR), "branch": "feature/retry",
+                            "title": PR["title"]})
+        prwatch.write_json(selfreview.draft_path(self.config, "api", 199),
+                           {"head": self.head, "summary": "one line", "fixed": ["f1"],
+                            "findings": [dict(FINDINGS[1], earlier="f2")]})
+        self.assertEqual(selfreview.end(self.config, self.repo, 199)[0], 0)
+        with open(os.path.join(self.config["state_dir"], "state-machine.log")) as source:
+            lines = [line for line in source.read().splitlines() if " finding " in line]
+        self.assertTrue([line for line in lines if "api#199/f1: asked → agreed by session" in line], lines)
+        self.assertFalse([line for line in lines if "api#199/f2: asked →" in line], lines)
 
 
 class TheCriterionAgain(Base):

@@ -377,7 +377,7 @@ def _forget(config, repos):
     ticketauto.meet(config, well)
     cleared = waitmark.forget(config, well if len(well) == len(repos) else None)
     read = {repo["name"]: {pr["number"] for pr in repo["mine"] or []} for repo in well}
-    kept = set(thread.read(config["state_dir"])) | set(settle.read(config["state_dir"])) \
+    kept = set(thread.read(config["state_dir"])) | settle.known(config["state_dir"]) \
         | set(myprs.known_auto_fixes(config)) | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
     gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])

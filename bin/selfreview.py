@@ -358,6 +358,7 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
             refs.forget_reads(config, session)
         settle.reviewed(config["state_dir"], repo["name"], number, old.get("findings"), record["findings"])
         thread.reviewed(config["state_dir"], repo["name"], number, record["findings"], record["reviewedAt"])
+    settle.closed(config["state_dir"], repo["name"], number, [item.get("id") for item in record["fixed"]], "done")
     drop(draft, started)
     import threadsays                                     # here, not at the top: it imports this module (pushfixes)
     threadsays.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)

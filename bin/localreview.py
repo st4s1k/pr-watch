@@ -293,12 +293,10 @@ def add(config, repo_name, number, path, line, problem, fix=""):
 
 def mark_done(findings):
     """Each finding marked fixed locally is done now (a push carried the work, or it needed none); the ids."""
-    done = []
-    for item in findings or []:
-        if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY:
-            item["mark"] = "done"
-            done.append(str(item.get("id")))
-    return done
+    done = [item for item in findings or [] if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY]
+    for item in done:
+        item["mark"] = "done"
+    return [str(item.get("id")) for item in done]
 
 
 def pushed_in(config, repo, local, head, fetch):
@@ -355,6 +353,7 @@ def landed(config, repo, number, head, fetch=True, where=None):
         prwatch.log_action(config["state_dir"], f"{pushed}: the private review moved from {old[:7]}, no new review"
                            + (f"; {', '.join(done)} done" if done else ""))
         pushseen.seen(config, repo["name"], number, record, head, done, read=True)   # Auto-push's: the card's line, the replies
+        settle.closed(config["state_dir"], repo["name"], number, done, "done")
     elif waiting:
         prwatch.log_action(config["state_dir"], f"{pushed}, but the review never answered {', '.join(waiting)} after "
                            "that read: reviewed again")

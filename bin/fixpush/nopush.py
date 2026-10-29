@@ -15,6 +15,7 @@ import pushready  # noqa: E402
 import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from settle import api as settle_api  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 
@@ -56,6 +57,7 @@ def settle(config, repo_name, number, record, now, tell=True):
         kept.pop("local")
         done = localreview.mark_done(kept.get("findings"))
         prwatch.write_json(path, kept)
+    settle_api.closed(state_dir, repo_name, number, done, "done")
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {', '.join(done)} done with no push: the local work "
                                   f"changes no file of the repo" + ("; your session is told to apply it itself" if tell
                                                                     else ""))

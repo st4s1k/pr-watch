@@ -1,6 +1,7 @@
 /* A ticket's card (ui/ticketcard/ticketcard.js), under its row on My tickets: one rounded surface whose top is the row
-   (the row's .tkrow.open and this card share the well background and the 12 px radius, no inner box, no inset), its
-   parts inside, each a small muted heading over full-width content split by 14 px, no label column, then its buttons.
+   (the row's .tkrow.open and this card share the well background and the opened row's radius, --row-open-corner, no
+   inner box, no inset), its parts inside, each a small muted heading over full-width content split by 14 px, no
+   label column, then its buttons.
    The current step amber when it waits for you, blue while it runs, as the row's dot. Values from
    mockups/ticket-redesign/dirs.css (.one, .acard.a3 .apart); .tkcard here, as the tour's own card is .tcard. Narrow, as
    on a phone, My tickets' band (a container) puts the row's Build it here. Not in the page: the tab fetches it

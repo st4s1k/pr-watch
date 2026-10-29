@@ -16,7 +16,7 @@
   #prs > .band > .card:not(.minecard, .lit, .onround), #prs > .band.quiet > .row:not(.lit) { background: none; box-shadow: none; }
   /* an others' PR: the mark, then two lines; the ⋯ is the only thing at the right */
   .grow { --c: var(--text); display: flex; align-items: flex-start; gap: 9px; }
-  .m-you { --c: var(--amber); } .m-run { --c: var(--blue); } .m-fix { --c: var(--red); }
+  :is(.grow, .pstate).m-you { --c: var(--amber); } :is(.grow, .pstate).m-run { --c: var(--blue); } :is(.grow, .pstate).m-fix { --c: var(--red); }
   .lockbox:is(.slow, .paused) .grow, .onerow:is(.slow, .paused) .grow { --c: var(--amber); }
   .lockbox.stuck .grow, .onerow.stuck .grow { --c: var(--red); }
   .grow > .fcaret { margin: 1px -1px 0 0; color: var(--muted); transition: color .12s; }

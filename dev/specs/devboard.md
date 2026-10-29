@@ -256,8 +256,10 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     "Errors, sorted, and I'm told") is a row too, no longer a red Notification: a stop of the runner or the bug runner,
     an inbox file not applied, a Stuck row (`runner/ts/runnererrors.ts`; source "Runner", "Bug runner", "Tests runner"
     or "Stuck"), with "→ queued: tools bug <title>" (or already, network, known, other) under it; the dev chat gets one
-    line for each: "Error: <source>: <what>. Queued: tools bug <title>.". Notifications keep releases, test results
-    and costly builds.
+    line for each: "Error: <source>: <what>. Queued: tools bug <title>.". Notifications keep releases, test results,
+    costly builds and, amber (2026-10-29; the maintainer: "I wanna see as much progress as possible on mac first"), a
+    system the daily run of the three systems found red on main's head, once per system and sha
+    (`hooks/reader/redsystems.ts`, from the run's line in queue.log).
 
 11. **Dev tools** (2026-10-07; the maintainer: "so it's like a queue, let's add a card for it and an in flight at the
     bottom", then "I want to see the inflight and the queue of the tools features I asked for, also hide all the tool

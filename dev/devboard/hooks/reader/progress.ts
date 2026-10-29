@@ -31,6 +31,7 @@ import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
 import { queue } from './queue.ts'
+import { redSystems } from './redsystems.ts'
 import { releases, subjectsOf } from './releases.ts'
 import { boardReleases } from './boardreleases.ts'
 import { sessions } from './sessions.ts'
@@ -126,7 +127,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     runner: { running: running || restarting, last: last.slice(11), paused: paused(items), holds: holds(items),
       restarting, stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items),
       bugs_wait: Number(await io.read(f.at('.queue-bugs-wait'))) || 0 },
-    failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
+    failing: failing(items), not_applied: notApplied(log, io.now), systems: redSystems(log, io.now),
+    tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     api_credit: await exists(io, f.at('api-key.on')), cloud_on: await exists(io, f.at('cloud.on')), credit: await readCredit(io, f.at('api-credit.json')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
     usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),

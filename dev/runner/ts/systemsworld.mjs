@@ -1,7 +1,8 @@
-// The three systems' check's world for real (systems.ts): the commit goes to the branch ci/<sha7> on the private
-// github.com copy (by its URL, not origin: the company server gets no branch), its run of .github/workflows/rust.yml is
-// waited for with gh, each job's conclusion is read, and the branch is deleted at the end. Everything gh and git print
-// goes into the log. Not tested for real (no test pushes or runs gh); systems.ts and the ship carry the tests.
+// The three systems' check's world for real (systems.ts, the daily run's: systemsdayworld.mjs): the commit goes to the
+// branch ci/<sha7> on the private github.com copy (by its URL, not origin: the company server gets no branch), its run
+// of .github/workflows/rust.yml is waited for with gh, each job's conclusion is read, and the branch is deleted at the
+// end. Everything gh and git print goes into the log. Not tested for real (no test pushes or runs gh); systems.ts and
+// the daily run carry the tests.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -53,15 +54,16 @@ function conclusions(log, id) {
   return answer
 }
 
-// Push <sha> to ci/<sha7> from the fix folder, wait for the run, read the three conclusions, delete the branch
-export function runSystems(fix, sha, log) {
+// Push <sha> to ci/<sha7> from <dir> (a folder of the clone that has the commit), wait for the run, read the three
+// conclusions, delete the branch
+export function runSystems(dir, sha, log) {
   mkdirSync(dirname(log), { recursive: true })
   writeFileSync(log, '')
   const branch = `ci/${sha.slice(0, 7)}`
   const silent = Object.fromEntries(SYSTEMS.map((s) => [s, '']))
   try {
     const old = runsOf(log, sha)
-    const pushed = git(fix, 'push', URL, `${sha}:refs/heads/${branch}`, '--force')
+    const pushed = git(dir, 'push', URL, `${sha}:refs/heads/${branch}`, '--force')
     appendFileSync(log, `$ git push ${URL} ${sha}:refs/heads/${branch}\n${pushed.stdout ?? ''}${pushed.stderr ?? ''}`)
     if (pushed.status !== 0) return silent
     const started = Date.now()
@@ -74,7 +76,7 @@ export function runSystems(fix, sha, log) {
     if (SYSTEMS.some((s) => answer[s] && answer[s] !== 'success')) gh(log, 120, 'run', 'view', id, '--repo', COPY, '--log-failed')
     return answer
   } finally {
-    const gone = git(fix, 'push', URL, '--delete', branch)
+    const gone = git(dir, 'push', URL, '--delete', branch)
     appendFileSync(log, `$ git push ${URL} --delete ${branch}\n${gone.stdout ?? ''}${gone.stderr ?? ''}`)
   }
 }

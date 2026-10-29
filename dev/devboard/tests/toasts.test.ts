@@ -139,3 +139,14 @@ test('notifications: × dismisses that one, Mark all as seen the rest, and the c
 test('stopped by you: no toast for it, the board says it once in amber', () => {
   expect(toasts(STOPPED_BY_YOU).map((n) => n.key).filter((k) => /^(stopped|bugs-stopped|stuck):/.test(k))).toEqual([])
 })
+
+test('a system the daily run found red toasts once, by its system and sha, in amber: the maintainer wants Mac first, so no fix item', () => {
+  const red = [{ system: 'windows', sha: 'a1b2c3d', time: '2026-10-30 04:12' }, { system: 'linux', sha: 'a1b2c3d', time: '2026-10-30 04:12' }]
+  const said = toasts({ ...RUNNING, systems: red }).filter((n) => n.key.startsWith('systems:'))
+  expect(said.map((n) => [n.key, n.text])).toEqual([
+    ['systems:windows:a1b2c3d', 'windows fails on a1b2c3d in the daily run of the three systems'],
+    ['systems:linux:a1b2c3d', 'linux fails on a1b2c3d in the daily run of the three systems']])
+  expect(said.some((n) => n.quiet)).toBe(false)                                   // told on a session's first read too
+  expect(noteTone('systems:windows:a1b2c3d')).toBe('warning')
+  expect(toasts(RUNNING).filter((n) => n.key.startsWith('systems:'))).toEqual([])
+})

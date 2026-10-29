@@ -4538,14 +4538,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   over the board. Why: the maintainer, 2026-10-29, on round 3's live window, where a row opened a floating window over
   the rows around it: "why not expand the row on click?", then quiz "Expand in place".
 
-  The window's top is two columns. On the left Runners, the builds' callout, Stuck, Notifications and Errors, only as
-  wide as Runners needs (about 450 pt); on the right Usage, which takes the rest, so a wider window grows its chart.
-  Below about 1,000 pt it is one column again. Each runner's Pause and Session are icon buttons at the row's start,
+  The window's top is two columns: on the left Runners, the builds' callout and Stuck, only as wide as Runners needs
+  (about 450 pt); on the right Usage, which takes the rest, so both end at about the same height. Notifications,
+  Errors and everything after them run full width under both. The whole board stops growing at about 1,400 pt,
+  centred in a wider window, so the week chart tops out near 850 pt. Below about 1,000 pt it is one column again.
+  Each runner's Pause and Session are icon buttons at the row's start,
   24 × 24 pt, named on hover. Session is always there: greyed while nothing builds, its reason on hover. Why: the
   maintainer, 2026-10-29, on round 3's live window: "this card has a lot of space, if we remove text from
   pause/session buttons, and move those buttons to the start of the row, with some disabled depending on the case ...
   we can fit the usage card in the right side", then quiz "Two columns", then "maybe adaptive?". The cost, said to
-  the maintainer: at 1,100 pt wide the week chart is about half as wide as now (about 500 pt).
+  the maintainer: at 1,100 pt wide the week chart is about half as wide as now (about 500 pt). Then, on the built
+  window about 1,700 pt wide, its chart about 1,135 pt and the space under Usage empty with Notifications and Errors
+  open: "I thought chart would not be that wide also all that empty space", then quiz "Rest below, width cap".
+  Was: the left column also held Notifications and Errors, and Usage took all the width they left.
 
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs

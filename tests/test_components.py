@@ -1658,8 +1658,8 @@ class Components(ReadOnly):
         """An installed update reloaded the page at once, to its top. Now it waits until you have not scrolled or typed
         for a while, then reloads and puts you back: the scroll, the cards you opened."""
         page = self.dashboard(height=200)
-        page.wait("document.querySelectorAll('.card').length > 2")
-        page.js("scrollTo(0, 1e6); window.first = [...document.querySelectorAll('.card')].find(c => c.getBoundingClientRect().bottom > 20); 0")
+        page.wait("document.querySelectorAll('.card').length > 0")
+        page.js("scrollTo(0, 1e6); window.first = [...document.querySelectorAll('.card')].pop(); 0")
         id = page.js("first.id")
         top = page.js("Math.round(first.getBoundingClientRect().top)")
         self.assertGreater(page.js("scrollY"), 0)

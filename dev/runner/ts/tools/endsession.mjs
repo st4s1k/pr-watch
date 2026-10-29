@@ -4,7 +4,12 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { CLAUDE, seconds, statusOf, still, USAGE } from '../endsession.ts'
+import { CLAUDE, seconds, statusOf, still, USAGE as SAYS } from '../endsession.ts'
+
+export const USAGE = {
+  args: '<pid> <session id> [<pid> <session id> ...]',
+  help: "the board's End and Clean up on its Sessions card: each pid ended only while it is still that session.",
+}
 
 const configDir = () => process.env.CLAUDE_CONFIG_DIR || join(process.env.HOME || homedir(), '.claude')
 
@@ -40,7 +45,7 @@ function end(pid, sid) {
 
 export function main(args) {
   if (!args.length || args.length % 2) {
-    console.error(USAGE)
+    console.error(SAYS)
     return 2
   }
   const lines = []

@@ -18,6 +18,12 @@ import { pyJson } from '../pyform.ts'
 import { load, save, withLock } from '../records.mjs'
 import { appStateDir, folders, readText } from '../world.mjs'
 
+export const USAGE = {
+  args: '--take|--outcome|--back|--settle|--lines|--ack|--untake|--list|--clear|--clear-done|--clear-shown ...',
+  help: "the installed PR Watch's error records, for the errors loop and the board's Errors card. One call at a time, under a lock.\n" +
+    'A wrong call says each option.',
+}
+
 const CTL = '/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh'
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
 const PROGRESS = fileURLToPath(new URL('../../../devboard/progress.mjs', import.meta.url))

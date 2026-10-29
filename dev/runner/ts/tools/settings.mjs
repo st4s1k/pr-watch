@@ -6,6 +6,11 @@ import { join } from 'node:path'
 import { settingsLine } from '../settingsline.ts'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: '[lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud | [lane] --source',
+  help: "a runner's session settings from state/sessions.json, as runner/ts/settingsline.ts says them.",
+}
+
 export function settingsAt(t, args) {
   let json
   try {

@@ -46,11 +46,15 @@ test('no node: said in queue.log with the lane\'s tag, nothing runs', { skip: sy
     assert.ok(!existsSync(h.env.CALLS))
   })
 
+test('no arguments prints the help and exits 2', async (it) => {
+  const none = await home(it).runQueue([])
+  assert.equal(none.code, 2)
+  assert.match(none.out, /^run-queue\.sh start /m)
+  assert.match(none.out, /^ {6}\S/m)                 // each command's help, indented under it
+})
+
 test('a command that does not load is said in one line, a loop\'s as its stop; a wrong call says how', async (it) => {
   const h = home(it)
-  const none = await h.runQueue([])
-  assert.equal(none.code, 2)
-  assert.ok(none.out.startsWith('# The pr-watch queue runner: one fresh Claude Code session per queue item'), none.out)
   const wrong = await h.runQueue(['ship'])            // its sha missing
   assert.equal(wrong.code, 2, wrong.out + wrong.err + h.log())
   assert.match(wrong.err, /run-queue\.sh ship <sha> \[answer file\]/)

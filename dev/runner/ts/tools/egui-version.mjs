@@ -9,6 +9,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: '[--accept]',
+  help: "says whether the egui skill's references are for the latest egui crates (crates.io): one line, current or STALE. Always exit 0.\n" +
+    '--accept stamps the references with the latest versions, after they were rewritten for them.',
+}
+
 const CRATES = ['egui', 'eframe', 'egui_extras', 'egui_kittest', 'egui_plot']
 
 const minor = (v) => /^\D*(\d+)\.(\d+)/.exec(v ?? '')?.slice(1, 3).join('.') ?? null

@@ -18,8 +18,8 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
    or machine, so pr-watch-tools has to become part of the repo"), each one in `dev/README.md`: the queue runner
    (`dev/run-queue.sh`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
-   `ship.py` (an item's docs at push time), `shoot.py` (screenshots), `usage.py` (Claude usage in % of the 5-hour
-   window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
+   `run-queue.sh ship-docs` (an item's docs at push time), `pictures/shoot.py` (screenshots), `usage/usage.ts` (Claude
+   usage in % of the 5-hour window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
    On another Mac: clone, `./install.sh`, `dev/setup.sh`. The app never ships `dev/`.
 6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
    (`dev/state/gate.json`, set in the dev board's Gate box). Each shipped build says what it cost. Start a new session

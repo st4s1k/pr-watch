@@ -14,7 +14,7 @@ import { flowLook } from '../flowlook.ts'
 import { watch } from '../watchdog.ts'
 import { watchWorld } from './watchkit.mjs'
 import {
-  at, CONFLICT, flowWorld, line, MERGED_NO_FINISH, NOW, PASS_WAITS, QUIET, RECHECK, RESETTLE, STEP_FIRST, TABLES, TICKET_TABLES, TWO_PRS,
+  at, CONFLICT, flowWorld, line, MERGED_NO_FINISH, NOW, PASS_WAITS, QUIET, RECHECK, RESETTLE, SECOND_PR, STEP_FIRST, TABLES, TICKET_TABLES, TWO_PRS,
 } from './flowkit.mjs'
 
 const lines = (sample, tables = TABLES) =>
@@ -53,6 +53,12 @@ test('a merge that waits for the ticket\'s other PR expects nothing; the last on
     `Flow: shop#118 pr Merged ${hmAgo(12)}, no step Finishing after 10 min`,
     `Flow: shop#118 pr Merged ${hmAgo(12)}, no jira Merge after 10 min`,
   ])
+})
+
+test('a second PR merge expects no step or Jira move the first one already made', () => {
+  assert.deepEqual(missed(SECOND_PR).map((s) => s.line), [])
+  const only = SECOND_PR.filter((l) => l.includes('shop#131'))   // the only PR, no step move: it still alarms
+  assert.equal(missed(only).length, 2)
 })
 
 test('a quiet flow gives none', () => {

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed tests showing real notifications on the Mac
+
+- **Fixed** Nothing changes for you, only the tests. With `PR_WATCH_NO_SYSTEM_NOTIFIER=1` and no
+  `PR_WATCH_NOTIFIER_LOG`, `notify()` still ran `osascript`, so test runs filled Notification Centre. It now shows
+  nothing and returns "off".
+
 ## v1.265.26 · 2026-10-29
 
 ### Answered findings no longer wait as asked

@@ -4499,6 +4499,15 @@ shipped is in `CHANGELOG.md`.
   over the board. Why: the maintainer, 2026-10-29, on round 3's live window, where a row opened a floating window over
   the rows around it: "why not expand the row on click?", then quiz "Expand in place".
 
+  The window's top is two columns. On the left Runners, the builds' callout, Stuck, Notifications and Errors, only as
+  wide as Runners needs (about 450 pt); on the right Usage, which takes the rest, so a wider window grows its chart.
+  Below about 1,000 pt it is one column again. Each runner's Pause and Session are icon buttons at the row's start,
+  24 × 24 pt, named on hover. Session is always there: greyed while nothing builds, its reason on hover. Why: the
+  maintainer, 2026-10-29, on round 3's live window: "this card has a lot of space, if we remove text from
+  pause/session buttons, and move those buttons to the start of the row, with some disabled depending on the case ...
+  we can fit the usage card in the right side", then quiz "Two columns", then "maybe adaptive?". The cost, said to
+  the maintainer: at 1,100 pt wide the week chart is about half as wide as now (about 500 pt).
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

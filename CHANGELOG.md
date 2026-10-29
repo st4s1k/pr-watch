@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a session restart on a new Claude Code breaking
+
+- **Fixed** A fix or ticket session on an older Claude Code is restarted on the installed one again. Each check had
+  written the same warning instead, because the check time was read as text, not a date.
+
 ## v1.265.18 · 2026-10-29
 
 ### The page's refresh list takes each part's own file names

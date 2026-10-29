@@ -23,7 +23,7 @@ import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
 import ticketstart  # noqa: E402
-from core import tools  # noqa: E402
+from core import clock, tools  # noqa: E402
 from health import api as health  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -122,5 +122,6 @@ def after_check(config, now):
 
 
 def register(host):
-    """The turn after each check of the watcher."""
-    host.on("check", lambda config, state_dir, at: after_check(dict(config, state_dir=state_dir), at))
+    """The turn after each check of the watcher (the host gives its time as a text stamp)."""
+    host.on("check", lambda config, state_dir, at: after_check(dict(config, state_dir=state_dir),
+                                                               clock.parse_stamp(at)))

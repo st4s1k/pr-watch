@@ -134,12 +134,12 @@ class ChatPart(ReadOnly):
     def test_an_answer_past_twelve_lines_folds(self):
         page = self.page()
         folded = f"{self.state(page, 'a long answer')}"
-        self.assertEqual(page.js(f"[!!{folded}.querySelector('.cht-text.folded'), {folded}.querySelector('.cht-text + .cht-link').textContent]"),
+        self.assertEqual(page.js(f"[!!{folded}.querySelector('.cht-text.folded'), {folded}.querySelector('.cht-text + .cht-more .cht-link').textContent]"),
                          [True, "Show all ›"])
         self.assertLess(page.js(f"{folded}.querySelector('.cht-text').getBoundingClientRect().height"), 13 * 23)
-        page.js(f"{folded}.querySelector('.cht-text + .cht-link').click(); 0")
+        page.js(f"{folded}.querySelector('.cht-text + .cht-more .cht-link').click(); 0")
         page.wait(f"!{folded}.querySelector('.cht-text.folded')")
-        self.assertEqual(page.js(f"{folded}.querySelector('.cht-text + .cht-link').textContent"), "Show less")
+        self.assertEqual(page.js(f"{folded}.querySelector('.cht-text + .cht-more .cht-link').textContent"), "Show less")
 
     def test_undo_and_a_cards_button_reach_their_handlers(self):
         page = self.page()

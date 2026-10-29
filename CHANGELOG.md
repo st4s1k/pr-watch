@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket whose PRs merged or whose Jira is Closed no longer stays in PR open
+
+- **Fixed** A ticket whose session said `step <KEY> done` while it was in PR open now moves on, through Finishing,
+  to Done. Before, the word was refused and lost, and the ticket stayed in PR open.
+- **Fixed** A ticket in PR open whose Jira status is Done or Closed now moves to Done at the next check, whoever said
+  it. Seen on API-4664, which stayed in PR open for eight days.
+
 ## v1.265.4 · 2026-10-29
 
 ### Logs no longer grow without end

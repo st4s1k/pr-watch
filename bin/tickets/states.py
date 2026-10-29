@@ -58,7 +58,7 @@ STEP = Table(
      Row(("test",), "build", (BY_SESSION,)),
      Row(("test",), "pr", (BY_SESSION,), "push, if still yours (the PR opens)"),
      Row(("pr",), "build", (BY_SESSION,), "the PR needs a change"),
-     Row(("pr",), "finishing", (CHECK,), "its PR merged"),
+     Row(("pr",), "finishing", (CHECK, BY_SESSION), "its PR merged, or the session said done"),
      Row(("finishing",), "done", (BY_SESSION,), "QA note, Jira move"),
      Row(("pr",), "over", (CHECK,), "PR closed"),
      Row(("finishing",), "over", (CHECK,), "not done in 2 h"),
@@ -106,7 +106,7 @@ def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False, wa
     """The STEP state today's files imply for one ticket: `record` is work.record() (its "step", "stopped"), `entry` its
     finish.json entry ({} with none; "delivered" once a story's subtasks are all Done in Jira and merged or over),
     `claimed` whether you claimed it or its story, `done` whether the kept read has it Done in Jira (a working step
-    leaves; at "pr" finish.py decides), `waiting` whether it waits for a subtask (its plan stays "plan"). None before any step or entry."""
+    leaves; at "pr" it is done), `waiting` whether it waits for a subtask (its plan stays "plan"). None before any step or entry."""
     if not record.get("step") and not entry:
         return None
     step = record.get("step")
@@ -120,6 +120,8 @@ def derive_step(record: dict, entry: dict, claimed: bool, done: bool = False, wa
             return "finishing"
     if waiting and step == "plan" and not claimed:
         return "waits"
+    if done and step == "pr":                          # Jira closed it: PR Watch's check moves it on, whoever said it
+        return "done"
     return "left" if (claimed or record.get("stopped") or (done and step != "pr")) and step in WORKING else step
 
 
@@ -142,6 +144,9 @@ def seen(state_dir: str, table: Table, key: str, state: Optional[str], by: str, 
 def decide(state_dir: str, key: str, word: str) -> dict:
     """The session says `word` (a step, or "ask" or "unask") for `key`: asked of STEP, kept when the table has a row,
     else Refused with one line and nothing kept."""
+    if word == "done" and step_entry(state_dir, key).get("state") == "pr":   # no row pr → done: through finishing
+        statemachine.move(state_dir, path(state_dir), STEP, key, "finishing", BY_SESSION, why="the session said done",
+                          enforce=True)
     if word in STEP.flags:
         said = statemachine.flag(state_dir, path(state_dir), STEP, key, word, BY_SESSION)
         state = said["state"]

@@ -216,6 +216,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 vip: false,
                 under: String::new(),
                 more,
+                md: String::new(),
             }
         })
         .collect();

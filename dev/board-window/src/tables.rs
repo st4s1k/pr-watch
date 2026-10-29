@@ -38,13 +38,14 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
 }
 
 /// One row: its cells in the table's columns, the title that names it (in the board's open row and its actions'
-/// presses), a line under its title when it has one (an error's triage), what it shows open under its whole title,
-/// and how it looks
+/// presses), a line under its title when it has one (an error's triage), what it shows open under its whole title
+/// (lines, then the item's Markdown), and how it looks
 pub struct Row {
     pub cells: Vec<String>,
     pub title: String,
     pub under: String,
     pub more: Vec<String>,
+    pub md: String, // the item's own text as Markdown, shown formatted under `more`; empty: the read has none
     pub building: bool,
     pub vip: bool,
 }
@@ -215,7 +216,7 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             c == last && was == Some(i) && !t.actions.is_empty() && !r.building;
                         row.col(|ui| {
                             if open && kind == Cell::Title {
-                                took = Some(open_title(ui, cell, r, faded));
+                                took = Some(open_title(ui, cell, r, faded, &mut b.marks));
                                 return;
                             }
                             let mut draw = |ui: &mut Ui| {

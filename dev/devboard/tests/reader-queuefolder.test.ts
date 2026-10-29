@@ -101,6 +101,14 @@ test('folderItems lists a pair in order: a pinned pair goes before an .item with
   expect(q.next.map((i) => [i.size, i.kind])).toEqual([['S', 'feature'], ['S', 'feature']])
 })
 
+test('each queued item carries its own text as md', async () => {
+  const json = { id: 'p', title: 'Pair one.', size: 'S', kind: 'feature', lane: 'app', content: ['items/p.md'] }
+  const io = fakeIo({ files: Object.fromEntries([file('app', 'a', 'Plain one', 'S · feature'),
+    [TOOLS + '/queue/app/p.json', JSON.stringify(json)], [TOOLS + '/queue/items/p.md', '## Heading\n\n- one\n']]) })
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.next.map((i) => [i.title, i.md])).toEqual([['Plain one', undefined], ['Pair one', '## Heading\n\n- one\n']])
+})
+
 test('a pair with a fault is skipped; folderText finds a pair in done/', async () => {
   const done = { id: 'd', title: 'Done pair.', size: 'M', kind: 'bug', lane: 'app', content: ['items/d.md'], done: { sha: 'abc1234' } }
   const io = fakeIo({ files: { [TOOLS + '/queue/app/bad.json']: '{"id":"bad"}', [TOOLS + '/queue/done/app/d.json']: JSON.stringify(done),

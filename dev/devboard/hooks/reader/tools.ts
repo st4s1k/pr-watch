@@ -35,12 +35,13 @@ async function readFlight(io: Io, f: Files): Promise<Record_ | null> {
 export function toolsQueue(items: Found[], flight: Record_ | null, root = ''): Tools['queue'] {
   let found = items
   const item = str(flight?.item)
-  const own = items.find((x) => plain(x.item.title) === plain(item))?.text ?? ''     // the item in flight's own text, for its spec
+  const ownItem = items.find((x) => plain(x.item.title) === plain(item))
+  const own = ownItem?.text ?? ''     // the item in flight's own text, for its spec
   if (item) found = found.filter((x) => plain(x.item.title) !== plain(item))
   const first: Found[] = item && (flight!.stage === 'build' || flight!.stage === 'check')
-    ? [{ item: { title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }, text: own }] : []
+    ? [{ item: { title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }, text: own, ...(ownItem?.md ? { md: ownItem.md } : {}) }] : []
   const all = [...first, ...found]
-  return { next: all.map((x, n): QueueItem => withSpec(root, x.text, { ...x.item, n: n + 1, building: first.length > 0 && n === 0, ...(x.waits ? { waits: x.waits } : {}) })),
+  return { next: all.map((x, n): QueueItem => withSpec(root, x.text, { ...x.item, n: n + 1, building: first.length > 0 && n === 0, ...(x.md ? { md: x.md } : {}), ...(x.waits ? { waits: x.waits } : {}) })),
     count: all.length }
 }
 

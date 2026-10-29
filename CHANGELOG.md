@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Auto-fix starts a fix session again when work is still waiting
+
+- **Fixed** When a fix session ends while its PR still has work waiting, Auto-fix now starts a new one at the next
+  check, once. Before, the PR sat still with a staged fix and the ticket asked which session is next.
+- **Changed** The new session works in the same worktree, and the PR's card says "started again" with what waits. If it
+  also ends within 30 min, or Auto-fix is off for that PR, the ticket asks which session is next, as before.
+
 ## v1.265.7 · 2026-10-29
 
 ### A waiting state reminds you once after 4 hours

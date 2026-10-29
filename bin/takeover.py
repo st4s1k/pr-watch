@@ -24,6 +24,7 @@ session").
 """
 import os
 import sys
+from datetime import timedelta
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +57,8 @@ TAKEN = ("{repo} #{pr} is taken: PR Watch's own session fixes it now, because {w
 GAVE = ("card", "session")                             # the ticket's record's "claimed": you gave it, or it claimed it
 GIVEN = ("{label} is no longer yours: the person gave it to {name}, a session of theirs, on its My PRs card. Stop "
          "now: change nothing more on its branches and answer nothing for it. PR Watch closes this window.")
+AGAIN = "started again · {waits}"                      # the card's, for a fix session started again with work waiting
+AGAIN_WITHIN = timedelta(minutes=30)                   # started again and ended within this: the ticket asks
 COMMENTS = "Teammates' comments wait for you ({labels}): pr-watch tells you each one next, with what to do."
 
 
@@ -125,11 +128,12 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
         start = {"why": NOBODY, "said": NOBODY, "wait": not chosen.get("fix"), "takes": False}   # a PR's own fix
         # session (bin/fixsession.py): nobody else is to claim it, so it starts at once
     elif mine(own, started):
-        if not (chosen.get("fix") and chosen["ended"] and (started.get("bootEnded") or newer(
-                config, repo_name, number, review, started, chosen["ended"]["at"]))):
-            return None           # its own: never taken from, started again by newer() or after a restart of the Mac
-        gone = GONE.format(name=chosen["ended"]["name"])
-        start = {"why": gone, "said": gone, "wait": False, "takes": False, "again": True}
+        waits = left(config, repo_name, number, review)
+        if not (chosen.get("fix") and chosen["ended"] and (started.get("bootEnded") or waits or newer(
+                config, repo_name, number, review, started, chosen["ended"]["at"]))) or quick_again(started, chosen):
+            return None           # its own: never taken from, started again by waits, newer() or after a restart of the Mac
+        gone = AGAIN.format(waits=", ".join(waits)) if waits else GONE.format(name=chosen["ended"]["name"])
+        start = {"why": gone, "said": gone, "wait": False, "takes": False, "again": True, "waits": waits}
     elif chosen["ended"]:
         gone = GONE.format(name=chosen["ended"]["name"])
         start = {"why": gone, "said": gone, "wait": True, "takes": True}
@@ -138,8 +142,25 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
                  "takes": True}
     else:
         return None
-    return start if work(config, repo_name, number, review) or chosen.get("fix") and checks(config, repo_name, number) \
-        else None
+    return start if work(config, repo_name, number, review) or start.get("waits") \
+        or chosen.get("fix") and checks(config, repo_name, number) else None
+
+
+def left(config, repo_name, number, review):
+    """What waits on the PR when its fix session ended, in the card's words: a staged fix, open
+    items (work()). [] for none. The maintainer, 2026-10-27: "restart if work is waiting"."""
+    staged = any(item.get("mark") == selfreview.LOCALLY for item in (review or {}).get("findings") or [])
+    open_work = work(config, repo_name, number, review)
+    return (["a staged fix"] if staged else []) + ([f"{len(open_work)} open item{'' if len(open_work) == 1 else 's'}"]
+                                                  if open_work else [])
+
+
+def quick_again(started, chosen):
+    """True when the session `started` records is one started again that ended (chosen["ended"]) within AGAIN_WITHIN
+    of its start: it is not started again a second time, the ticket asks which session is next."""
+    began = started.get("began")
+    return bool(started.get("again") and began and not started.get("bootEnded")
+                and prwatch.parse_stamp(chosen["ended"]["at"]) - prwatch.parse_stamp(began) < AGAIN_WITHIN)
 
 
 def newer(config, repo_name, number, review, started, since):

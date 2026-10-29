@@ -1,5 +1,6 @@
 // ---------- the start guard: a page that cannot start says so ----------
-// Its own script, before every other one, so an error there cannot stop it. Until the page has its first data
+// Its own script, before every other one, so an error there cannot stop it. After the start it still
+// reports each error to Errors, with no line. Until the page has its first data
 // (pageStarted(), from render()): an error, or no data 10 s after the page first shows, puts the line over the grey cards
 // ("The page could not start: …", with Reload; in the menu-bar panel its red banner), leaves one record in Errors and
 // tells the app's window, which loads the page once more and then says it itself.
@@ -46,16 +47,20 @@
     if (button) button.hidden = true;
   }
 
-  function fail(message, stack) {                      // said once: the first cause is the one that matters
-    if (started || said) return;
+  function report(message, stack, late) {                    // one record in Errors per distinct message (the server counts repeats)
+    fetch("/api/page-error?t=" + encodeURIComponent(token()), {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message, stack: stack || "", late: !!late, page: PANEL ? "panel" : "dashboard"})}).catch(() => {});
+  }
+  function fail(message, stack) {                      // before the start: said once, the first cause is the one that matters
+    if (started) return report(message || "no message", stack, true);   // after it: reported, no cover, no Reload
+    if (said) return;
     said = message || "no message";
     const line = "The page could not start: " + said;
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => started || show(line));
     else show(line);
     const handler = appWindow();
     if (handler) handler.postMessage({pageFailed: said});
-    fetch("/api/page-error?t=" + encodeURIComponent(token()), {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({message: said, stack: stack || "", page: PANEL ? "panel" : "dashboard"})}).catch(() => {});
+    report(said, stack);
   }
 
   addEventListener("error", e => {

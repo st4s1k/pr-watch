@@ -83,6 +83,7 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 - One commit per item, one feature per commit: an item with several features becomes several commits. Title: the
   item's title, shortened if long. Look at the last runner commit of the same queue (`git log`) and copy its shape,
   with a version bump where the dev board has one.
+- A Then that changes a rule in DECISIONS.md rewrites that rule's heading in the same commit (DECISIONS.md, top).
 - Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `run-queue.sh ship-docs --changelog`;
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
   does; test fix or dev tools (`dev/`, `tests/`): none.

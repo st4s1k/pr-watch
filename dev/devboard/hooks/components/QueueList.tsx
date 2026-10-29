@@ -89,6 +89,9 @@ const titleRoom = (i: QueueItem, iw: number, kindW: number) =>
 const titleLines = (i: QueueItem, iw: number, kindW: number, hover?: string) =>
   i.title === hover ? wrap(i.title, titleRoom(i, iw, Math.max(kindW, textWidth(hotWords(i))))) : [cut(i.title, titleRoom(i, iw, kindW))]
 
+// An item with an unmet need: its dim line "waits for <title>" (reader/needwait.ts); '' for the one being built or none
+const waitsLine = (i: QueueItem) => (i.building ? '' : i.waits ?? '')
+
 function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string) {
   const fade = faint ? FADE[faint] : null
   const kindSegment: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' }
@@ -106,7 +109,9 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
   const band = (el: JSX.Element, key: string) => (hot ? <Box key={'band-' + key} flexDirection="column" backgroundColor="userMessageBackground">{el}</Box> : el)
   const tag: Seg[] = i.vip ? [{ t: VIP_TAG, c: hex(drawing().palette.vip), b: true }] : []   // violet bold, also on the hover band
   const first = band(<Line key={list + k} width={iw} segs={[...lead.map(lit), ...tag, lit(name)]} right={right.map(lit) as TextSeg[]} />, list + k)
-  return more.length ? [first, ...more.map((t, m) => band(<Line key={list + k + '-' + m} width={iw} segs={[{ t: '    ' }, { t, href: fileLink(i.spec), ...fade }].map(lit)} />, list + k + '-' + m))]
+  const waits = waitsLine(i)
+  return more.length || waits ? [first, ...more.map((t, m) => band(<Line key={list + k + '-' + m} width={iw} segs={[{ t: '    ' }, { t, href: fileLink(i.spec), ...fade }].map(lit)} />, list + k + '-' + m)),
+    ...(waits ? [band(<Line key={list + k + '-w'} width={iw} segs={[{ t: '    ' + cut(waits, iw - 4), d: true }].map(lit)} />, list + k + '-w')] : [])]
     : first
 }
 
@@ -161,7 +166,7 @@ function QueueList({ list, title, items, lines = [], paused, preview, hover, ...
       if ('line' in e) return [e.line.pause ? { pause: true } : e.line.preview ? { preview: items[e.line.at]!.title } : {}]
       const item = { n: numbers[e.at] || 0, title: e.item.title }
       return [{ item, ...(e.item.building ? { building: true as const } : {}), ...(e.item.vip ? { vip: true as const } : {}) },
-        ...titleLines(e.item, iw, kindW, hover).slice(1).map((): QueueRow => ({ item, more: true }))]
+        ...titleLines(e.item, iw, kindW, hover).slice(1).concat(waitsLine(e.item) ? [''] : []).map((): QueueRow => ({ item, more: true }))]
     }), paused, preview, hover)} />
 }
 

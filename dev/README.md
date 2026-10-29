@@ -100,7 +100,9 @@ Layout:
   done/ has an item `sm-step<N>` or `sm-step<N>-...` and none is queued or parked; a wait it cannot read keeps the item
   parked and its Parked row says "can't check '<text>'"; a failed move is one Errors row, tried again at the next look;
   valuable ones for later in `queue/later/<lane>/` with a `valuable` line (`queuedir later`, back with `queue-it`); a cut
-  one goes to later/ when it has a `valuable` line, else it is deleted, and a merged or replaced one leaves outright. Every
+  one goes to later/ when it has a `valuable` line, else it is deleted, and a merged or replaced one leaves outright. An item
+  that needs other items stays in its lane with `needs` (ids); every runner skips it until each is in `done/` of any lane
+  (`hooks/reader/needwait.ts`); its queue row adds a dim line "waits for <title>", or "<name>: not in the queue" for one in later/ or nowhere. Every
   move is one `queue.log` line: what, from, to, why, by whom; a delete names the commit on `queue` to restore from):
   the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow; the Rust lane has its folder `queue/rust/` too (its share of the week comes in part 3).
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
@@ -206,7 +208,7 @@ Layout:
   done", 0 too (`hooks/components/Done.tsx`). Every lane's last part is its Parked ("10-24 09:12  <title>  <why>", newest
   first, the same dropdown): the lane's parks, the files of `dev/queue/parked/<lane>/` (`hooks/reader/lanepark.ts`); the row under the pointer ends
   with [ Unpark ] (`run-queue.sh unpark`), a queue row with [ Park ] (`run-queue.sh park - "parked by you" <title> <lane>`;
-  tools: `queuedir park`), each moving the row at once (`hooks/parkio.ts`); the queue row under the pointer sits on a faint band, its text bold and its tag in the text colour; an empty Parked is not drawn; every
+  tools: `queuedir park`), each moving the row at once (`hooks/parkio.ts`); a queue row with an unmet need has one more dim line, "waits for <title>" (`hooks/components/QueueList.tsx`); the queue row under the pointer sits on a faint band, its text bold and its tag in the text colour; an empty Parked is not drawn; every
   heading says "N parked", 0 too. Waiting has no Parked row. The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in

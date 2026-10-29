@@ -33,7 +33,7 @@ async function laneList(io: Io, f: Files, lane: Lane, building: string | null) {
   const list: QueueItem[] = []
   for (const [n, x] of all.entries()) {
     const parts = await queueParts(io, x.text, x.item.title)            // "5 parts · 1 shipped" (the item's own text)
-    list.push(withSpec(io.tools, x.text, { ...x.item, n: n + 1, building: !!building && n === 0, ...(parts ? { parts } : {}) }))
+    list.push(withSpec(io.tools, x.text, { ...x.item, n: n + 1, building: !!building && n === 0, ...(parts ? { parts } : {}), ...(x.waits ? { waits: x.waits } : {}) }))
   }
   return { list: withVips(await specsFound(io, list), await vipTitles(io, f, lane)), titles: all.map((x) => x.item.title) }
 }

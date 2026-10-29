@@ -5,6 +5,7 @@ export type QueueItem = {
   n: number; title: string; size: string; kind: string; building: boolean
   vip?: true                                          // marked VIP: it builds first, past the automatic waits (reader/vip.ts)
   parts?: { total: number; shipped: number }          // an item built in parts: how many, how many shipped (reader/parts.ts)
+  waits?: string                                      // an unmet need: "waits for <title>" (reader/needwait.ts)
   spec?: string                                       // the spec its text names, its full path (reader/spec.ts)
   cost?: number                                       // what it is expected to cost, M units (reader/expected.ts)
   window_pct?: number                                 // the same in ≈ % of the 5-hour window

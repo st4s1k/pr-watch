@@ -42,7 +42,7 @@ import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { fromText, isRefused, isVersion, LANES } from '../../devboard/hooks/reader/item.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { convertAll, deletePair, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
+import { convertAll, deletePair, doneIds, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
@@ -407,7 +407,7 @@ export function parkFacts() {
       .map(({ item: i }) => ({ lane, id: i.id, title: i.title, waits: i.waits }))),
     facts: {
       maintenance: existsSync(join(f.s, 'MAINTENANCE')),
-      done: LANES.flatMap((lane) => ids(join(ROOT, 'done', lane))),
+      done: [...doneIds(ROOT)],
       open: lanes.flatMap(({ lane, parked }) => [...ids(folder(lane)), ...ids(parked)]),
     },
   }

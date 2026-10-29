@@ -37,10 +37,10 @@ export function toolsQueue(items: Found[], flight: Record_ | null, root = ''): T
   const item = str(flight?.item)
   const own = items.find((x) => plain(x.item.title) === plain(item))?.text ?? ''     // the item in flight's own text, for its spec
   if (item) found = found.filter((x) => plain(x.item.title) !== plain(item))
-  const first = item && (flight!.stage === 'build' || flight!.stage === 'check')
+  const first: Found[] = item && (flight!.stage === 'build' || flight!.stage === 'check')
     ? [{ item: { title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }, text: own }] : []
   const all = [...first, ...found]
-  return { next: all.map((x, n): QueueItem => withSpec(root, x.text, { ...x.item, n: n + 1, building: first.length > 0 && n === 0 })),
+  return { next: all.map((x, n): QueueItem => withSpec(root, x.text, { ...x.item, n: n + 1, building: first.length > 0 && n === 0, ...(x.waits ? { waits: x.waits } : {}) })),
     count: all.length }
 }
 

@@ -18,6 +18,7 @@ export type PlanWorld = {
 // The lane's own parts of one item
 export type Run = {
   slug: string                                      // the item's name in a file name
+  noPlan?: boolean                                  // the Rust lane: it builds straight from the spec (2026-10-30)
   size: string                                      // S, M, L or XL; '' when its text has none
   planTask(file: string, wrong: string): string     // the plan session's task; <wrong>: the build's words, '' at first
   buildTask(plan: string): string                   // the build session's task, with the plan ('' for none)
@@ -60,7 +61,7 @@ export async function planAndBuild(w: PlanWorld, run: Run): Promise<SessionEnd |
   for (let round = 0; ; round++) {
     if (!run.fresh(round === 0)) return null
     let plan = ''
-    if (planned(run.size)) {
+    if (planned(run.size) && !run.noPlan) {
       run.stage('planning')
       const file = w.planFile(run.slug)
       const made = await w.session(run.planTask(file, wrong), 'plan', { size: run.size })

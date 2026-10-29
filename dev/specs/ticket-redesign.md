@@ -233,7 +233,7 @@ New entry (part 1, completed by parts 2 and 3):
   (specs/ticket-redesign-accepted.png).
 
 Changed:
-- "A ticket PR Watch's session holds has a card…": its comments line is already changed (the dev session,
+- "A ticket has a card, with or without a PR Watch session…" (was "A ticket PR Watch's session holds has a card"): its comments line is already changed (the dev session,
   2026-10-22: everyone's comments, not only your account's). Add "Then (2026-10-22) a click on any row opens its card; a
   story's subtasks are inside it, never under the row; the card says no state sentence (the row's owner line does),
   has no Jira comments part (a Comments spoiler) and no Open in Jira (the entry above)."

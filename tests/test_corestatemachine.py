@@ -210,7 +210,8 @@ class Seen(unittest.TestCase):
             "owners": {"b": ["you", "you"]},
             "labels": {"a": "A", "b": "Bee", "c": "C"},
             "limits": {"b": 5},
-            "expects": {"b": [["other", "x", 10]]}})
+            "expects": {"b": [["other", "x", 10]]},
+            "truth": {}})
 
     def test_seen_keeps_the_move_in_the_tables_own_file(self):
         statemachine.seen(self.dir, TABLE, "ABC-1", "read", "check", why="because")

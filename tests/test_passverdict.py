@@ -5,7 +5,7 @@ import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-from reviews import passverdict  # noqa: E402
+from reviews import passverdict, reviewthreads  # noqa: E402
 from reviews import triagenote  # noqa: E402
 
 
@@ -91,3 +91,28 @@ class LeftOpen(unittest.TestCase):
     def test_a_reply_in_a_thread_the_author_resolved_is_counted(self):
         thread = {"id": "a", "resolved": True, "by": "author", "own": False, "replied": "2026-10-26T16:05:00Z"}
         self.assertEqual(passverdict.left_open([thread], "2026-10-26T16:00:00Z"), 1)
+
+
+class FixedInCloseOut(unittest.TestCase):
+    """Error 9c863087a23f: a recheck of two fixed threads, resolved by someone else, still made "2 comments"."""
+
+    def threads(self, resolver):
+        reply = {"author": {"login": "me"}, "createdAt": "2026-10-28T07:00:00Z", "body": "Fixed in `abc1234`: x."}
+        node = {"id": "a", "isResolved": True, "resolvedBy": {"login": resolver}, "path": "f.py",
+                "comments": {"totalCount": 2, "nodes": [{"author": {"login": "me"}}]},
+                "latest": {"nodes": [reply]}}
+        page = {"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [node]}}}}}
+        real = reviewthreads.github.gh
+        reviewthreads.github.gh = lambda *args: page
+        self.addCleanup(setattr, reviewthreads.github, "gh", real)
+        return reviewthreads.my_threads({"repo": "o/r", "host": "h", "me": "me"}, 1)
+
+    def test_a_fixed_in_reply_is_not_counted_whoever_resolved_the_thread(self):
+        threads = self.threads("author")
+        self.assertEqual(passverdict.left_open(threads, "2026-10-28T06:00:00Z"), 0)
+
+    def test_a_question_in_a_resolved_thread_is_counted(self):
+        threads = self.threads("author")
+        threads[0]["replied"] = "2026-10-28T07:00:00Z"
+        self.assertEqual(passverdict.left_open(threads, "2026-10-28T06:00:00Z"), 1)

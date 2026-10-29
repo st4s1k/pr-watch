@@ -32,7 +32,8 @@ pub struct Failure {
     pub message: String,
 }
 
-pub const USAGE: &str = "usage: prw libfile <path> [<entry>] | libfile [<cache|folder|jar>] --find <name> | \
+pub const USAGE: &str =
+    "usage: prw libfile <path> [<entry>] | libfile [<cache|folder|jar>] --find <name> | \
 libfile <cache|folder|jar> --grep <text> [--include <glob>]";
 
 pub type Reply = Result<String, Failure>;
@@ -91,9 +92,15 @@ fn read(args: &[String]) -> Reply {
     } else if real.extension().is_some_and(|ext| ext == "jar") {
         archive::read(&real, shown, entry)
     } else if entry.is_empty() {
-        text(fs::read(&real).map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?, shown)
+        text(
+            fs::read(&real).map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?,
+            shown,
+        )
     } else {
-        Err(fail(2, format!("{shown} is not a jar or a folder: it has no entry {entry}")))
+        Err(fail(
+            2,
+            format!("{shown} is not a jar or a folder: it has no entry {entry}"),
+        ))
     }
 }
 

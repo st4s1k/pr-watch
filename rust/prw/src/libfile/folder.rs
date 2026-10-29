@@ -19,20 +19,31 @@ pub fn read(caches: &Caches, real: &Path, shown: &str, entry: &str) -> Reply {
         }
         listed(&inner, entry, shown)
     } else if inner.is_file() {
-        text(fs::read(&inner).map_err(|why| fail(2, format!("{shown}/{entry} could not be read: {why}")))?, entry)
+        text(
+            fs::read(&inner)
+                .map_err(|why| fail(2, format!("{shown}/{entry} could not be read: {why}")))?,
+            entry,
+        )
     } else {
-        Err(fail(1, format!("{entry} is a folder in {shown}: end it with / for its files")))
+        Err(fail(
+            1,
+            format!("{entry} is a folder in {shown}: end it with / for its files"),
+        ))
     }
 }
 
 fn missing(entry: &str, shown: &str) -> Failure {
-    fail(1, format!("no {entry} in {shown}; its list: prw libfile {shown}"))
+    fail(
+        1,
+        format!("no {entry} in {shown}; its list: prw libfile {shown}"),
+    )
 }
 
 /// The files under `dir`, each as `prefix` and its path from `dir`, sorted.
 fn listed(dir: &Path, prefix: &str, shown: &str) -> Reply {
     let mut names = Vec::new();
-    collect(dir, prefix, &mut names).map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?;
+    collect(dir, prefix, &mut names)
+        .map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?;
     names.sort();
     if names.is_empty() {
         Err(fail(1, format!("no files under {prefix} in {shown}")))
@@ -49,7 +60,9 @@ fn collect(dir: &Path, prefix: &str, names: &mut Vec<String>) -> std::io::Result
         let kind = item.file_type()?;
         if kind.is_dir() {
             collect(&item.path(), &format!("{name}/"), names)?;
-        } else if kind.is_file() || (kind.is_symlink() && fs::metadata(item.path()).is_ok_and(|meta| meta.is_file())) {
+        } else if kind.is_file()
+            || (kind.is_symlink() && fs::metadata(item.path()).is_ok_and(|meta| meta.is_file()))
+        {
             names.push(name);
         }
     }

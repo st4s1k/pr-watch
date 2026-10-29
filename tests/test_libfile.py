@@ -135,6 +135,11 @@ class Reads(Base):
         done = self.run_it(self.jar, IMPORTS)
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, REGISTERED, ""))
 
+    def test_an_entry_read_by_name_and_the_one_a_search_finds_by_position_are_the_same_text(self):
+        by_name = self.run_it(self.jar, IMPORTS).stdout
+        found = self.run_it(self.jar, "--grep", by_name.splitlines()[0]).stdout.splitlines()
+        self.assertEqual((by_name, found), (REGISTERED, [IMPORTS]))
+
     def test_with_no_entry_it_lists_the_jar_and_with_a_folder_what_is_under_it(self):
         done = self.run_it(self.jar)
         self.assertEqual((done.returncode, done.stdout.splitlines()), (0, ["META-INF/MANIFEST.MF", IMPORTS, CLASS]))

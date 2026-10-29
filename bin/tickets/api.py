@@ -30,9 +30,8 @@ from core.host import Host  # noqa: E402
 from tickets import (answer as answers, architectask, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
                      decisions, dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow,
                      flowtables, groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move,
-                     mysession, own, parts, pick, plan, prkeep, prs, prstates, questions, read, repomove, reviewers,
-                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, testing, triage, view,
-                     who, work as ticketwork)
+                     mysession, own, parts, pick, plan, prkeep, prs, prstates, questions, read, reminders, repomove, reviewers,
+                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, testing, triage, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 TABLES = (states.SESSION, states.STEP, prstates.PR, flowtables.QUESTION, flowtables.JIRA)   # its state tables
@@ -442,6 +441,7 @@ def register(host: Host) -> None:
     host.on("check", lambda config, state_dir, at: read.at_check(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: prkeep.merged(state_dir))
+    host.on("check", lambda config, state_dir, at: reminders.due(host, config, state_dir))
 
 # ---------- the modules moved in whole (core/moved.py): `from tickets.api import ticketauto` ----------
 from core import moved  # noqa: E402

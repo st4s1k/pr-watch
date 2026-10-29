@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A waiting state reminds you once after 4 hours
+- **Added** A state that waits for you now reminds you once after 4 hours. These are Plan ready, Stopped, Asks you,
+  Not yours, Waits for GitHub, Your call, Held and Merge refused. You get one notification, and the state map says
+  "reminded 17:05" beside the state.
+- **Added** Settings › Tickets has Remind after (`tickets.remind_hours`, 1 to 168 hours, default 4). A state you leave
+  sooner never reminds. A notice held back by your working hours or Notifications switch comes at the next check.
+- **Changed** The first check after this update reminds every state already waiting longer than the setting, up to 7
+  days past it.
+
 ## v1.265.6 · 2026-10-29
 
 ### A required check that stays red gets its own session

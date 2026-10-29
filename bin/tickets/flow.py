@@ -25,13 +25,18 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 BLOCK = "tickets"                                      # its block of config.json
 ASK = "ask_reviewers"                                  # Settings › Automation's Ask for reviewers
 FINISH = "finish_in_jira"                              # Settings › Automation's Finish in Jira
-DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_full": False, "at_once": 1, "testing_statuses": "", ASK: True, FINISH: True}
+REMIND = "remind_hours"                                # Settings › Tickets' hours a state waits before it reminds
+DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_full": False, "at_once": 1, "testing_statuses": "", ASK: True, FINISH: True,
+            REMIND: 4}
 PLAN, BUILD, FULL = "auto_plan", "auto_build", "auto_full"   # its switches
+REMIND_HOURS = (1, 168)                                # the fewest and the most
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
 NAMES = {"plan": PLAN, "build": BUILD, "full": FULL}   # the page's names of the switches, in the flow's order
 # Settings › Tickets' number, checked as you type and by Save (bin/settings/ fields.py's rules)
 RULES = {f"{BLOCK}.at_once": {"least": AT_ONCE[0], "most": AT_ONCE[1],
-                              "rule": f"a whole number from {AT_ONCE[0]} to {AT_ONCE[1]}"}}
+                              "rule": f"a whole number from {AT_ONCE[0]} to {AT_ONCE[1]}"},
+         f"{BLOCK}.{REMIND}": {"least": REMIND_HOURS[0], "most": REMIND_HOURS[1],
+                               "rule": f"a whole number from {REMIND_HOURS[0]} to {REMIND_HOURS[1]}"}}
 
 
 class Facts(Protocol):

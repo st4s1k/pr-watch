@@ -53,11 +53,12 @@ const tourSettingsChapter = (() => {
       ["#sec_usage .ulimits", "Limit PR Watch.", "Caps PR Watch's share; stops near your plan's end."]]),
     ...section("mine", "My PRs.", "How Merge merges your own PRs.", [
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
-    ...section("tickets", "Tickets.", "Your instructions, Jira moves, testing statuses and sessions at once.", [
+    ...section("tickets", "Tickets.", "Your instructions, Jira moves, testing statuses, sessions at once and reminders.", [
       ["#instrField", "Your instructions.", "Your own files, skills and text, on top of PR Watch's own skill."],
       ["#jiraMovesField", "Jira moves.", "Each point of the work moves the ticket in Jira, by itself or asked."],
       [field("tickets.testing_statuses"), "Testing statuses.", "A ticket of yours in these stays yours, whoever tests it."],
       [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."],
+      [field("tickets.remind_hours"), "Remind after.", "Hours a waiting state waits before it reminds you once."],
       ["#mySessionField", "Start in my session.", "Pick a skill: a ticket's ⋯ menu then opens your own session with it."]]),
     ...section("repos", "Repos & rules.", "The repos you watch, the ones reviews read, and the rules for each PR.", [
       ["#repoField", "Repos.", "The repos whose PRs you review. Each has its own Auto review switch."],

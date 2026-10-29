@@ -4489,6 +4489,12 @@ shipped is in `CHANGELOG.md`.
   places and deletes itself (the leftover chart lines), CPU and memory inside the Claude session's own process (17 to
   90 % and about 1 GB with the board open), and an 80-column layout.
 
+  The plugin keeps only `/devboard`: it names this session `pr-watch-dev` and opens the window, with no Claude turn.
+  Its pane, the line under the prompt, its toasts and its read loop go (the window's header and Notifications say the
+  same), so nothing of the board runs in Claude Code's process.
+  Why: the maintainer, 2026-10-29: "can't wait to get rid of this laggy devboard plugin/mod, btw /devboard command
+  could stay, just cut out the sidebar UI from it, what else remains?", then quiz "Only /devboard".
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

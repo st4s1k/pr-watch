@@ -159,8 +159,8 @@ def dev_records(config):
 
 
 def how_ended(name):
-    import devhands
-    return devhands.how_ended(name)
+    from core import tmux
+    return tmux.ended(name)
 
 
 def update_wait(config):

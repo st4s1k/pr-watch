@@ -131,9 +131,9 @@ class Acts:
         threading.Thread(target=run, daemon=True).start()
 
     def ended(self, config, record):
-        """How its session ended ("its window is gone", "exited with status 1"), "" while it runs; the chat then closes
+        """How its session ended (tmux.ended()), "" while it runs; the chat then closes
         it (close())."""
-        return devhands.how_ended(record["tmux"])
+        return tmux.ended(record["tmux"])
 
     def close(self, config, record, why):
         """Its window closes and its grants go, `why` its end in sessions.log; the chat's folder stays."""

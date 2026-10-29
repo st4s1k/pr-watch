@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A building ticket's row says Building
+
+- **Fixed** A ticket's grey line under its row said "Planning · working" while the session was building. It now names the step, "Building" or "Planning", the same as the line above it.
+
 ## v1.265.27 · 2026-10-29
 
 ### Fixed tests showing real notifications on the Mac

@@ -139,10 +139,14 @@ ROLES = {"plan": "Planning", "build": "Implementing", "fix": "Fixing", "review":
 TAIL_PR = re.compile(r"-(\d+)(?:-\d+)?$")                  # "...-107" or "...-107-2": the PR, then a round
 
 
-def role(name: Optional[str]) -> str:
+def role(name: Optional[str], stage: Optional[str] = None) -> str:
     """"Fixing #107" for "fix-ABC-1-api-107" or "ABC-1 · Fixing #107", "Reviewing #12" for "review-api-12-2": the job
-    and PR (a fix or a review) of a name of the table, else the part after the ticket; the name when it has no ticket."""
+    and PR (a fix or a review) of a name of the table, else the part after the ticket; the name when it has no ticket.
+    stage: the step a story's session is at now ("Planning", "Building"), said for its plan and build jobs, as the
+    name is kept from its start."""
     job = (names.read(name) or {}).get("job")
+    if stage and job in ("plan", "build"):
+        return stage
     if job in ROLES:
         pr = TAIL_PR.search(name) if job in ("fix", "review") else None
         return ROLES[job] + (f" #{pr.group(1)}" if pr else "")
@@ -166,13 +170,13 @@ def state_of(row: Dict[str, Any]) -> str:
 
 
 def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any]], going: List[Dict[str, Any]],
-          now: datetime, call: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+          now: datetime, call: Optional[Dict[str, Any]] = None, stage: Optional[str] = None) -> Dict[str, Any]:
     """{text, title, name, doing, waits, on, busy, now, nowSince} of one session: its role, working or idle (or a
     prompt waiting in its window), what its line says it waits for or does and since when, and its runs; busy: working
     or a run going; now, nowSince: what its open call or newest run does (bin/devsession/sessiondoing.py) and since when, only
-    while busy. row: health.newest(); kept: kept_line(); going: runs(); call: call()."""
+    while busy. row: health.newest(); kept: kept_line(); going: runs(); call: call(); stage: role()'s."""
     stamp = (kept or {}).get("at")
-    parts = [role(name), state_of(row)]
+    parts = [role(name, stage), state_of(row)]
     if kept:
         parts.append(f"waits for {kept['waits']}" if kept.get("waits") else str(kept.get("doing") or ""))
     if stamp:
@@ -188,20 +192,20 @@ def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any
     said, since = (sessiondoing.newest(call, going) if busy else None) or ("", "")
     if busy and not said and not going and not call:
         said, since = sessiondoing.THINKING, str(row.get("since") or "")
-    return {"text": SEP.join(part for part in parts if part), "title": "\n".join(title), "name": role(name),
+    return {"text": SEP.join(part for part in parts if part), "title": "\n".join(title), "name": role(name, stage),
             "doing": str((kept or {}).get("doing") or ""), "waits": str((kept or {}).get("waits") or ""),
             "on": str((kept or {}).get("on") or ""), "busy": busy, "now": said, "nowSince": since}
 
 
 def of(state_dir: str, session: Optional[str], name: Optional[str], found: Any,
-       now: datetime) -> Optional[Dict[str, Any]]:
-    """{text, title} of the PR Watch session with this id, None for one of your own or one not running."""
+       now: datetime, stage: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """{text, title} of the PR Watch session with this id, None for one of your own or one not running. stage: role()'s."""
     row = health.newest(session, found)
     if not row or not row.get("by_pr_watch"):
         return None
     log = health.transcript(str(session))
     return words(row, name, kept_line(state_dir, session, read(log)[1]), runs(log, row["started"]), now,
-                 call(log, row["started"]))
+                 call(log, row["started"]), stage)
 
 
 def card(config: Dict[str, Any], repo: str, number: int, running: Optional[Dict[str, Any]],

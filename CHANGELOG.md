@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Raw spacing px in the page's CSS can only go down
+
+- **Added** Nothing changes for you, only a test. `tests/test_architecture.py` now counts the raw `px` in `padding`,
+  `margin` and `gap` per style sheet against `raw_spacing` in `tests/architecture.json`.
+- **Changed** A new raw value fails the test and names the lines. A value turned into a `var(--space-*)` token lowers
+  the kept number with `python3 tests/test_architecture.py --lower`.
+
 ## v1.265.16 · 2026-10-29
 
 ### Fixed state files written by two things at once

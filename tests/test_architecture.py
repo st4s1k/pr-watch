@@ -106,6 +106,7 @@ def measure():
         "raw_corners": counted(rawlooks.corners),
         "raw_tints": counted(rawlooks.tints),
         "raw_buttons": button_looks(),
+        "raw_spacing": spacing(),
     }
 
 
@@ -119,6 +120,12 @@ def counted(count):
 def button_looks():
     """{path: count} of the style sheets but ui/button/ (every button's look) that set a button's look."""
     found = {path: len(rawlooks.buttons(css)) for path, css in styles().items() if "/ui/button/" not in "/" + path}
+    return {path: number for path, number in found.items() if number}
+
+
+def spacing():
+    """{path: count} of the style sheets (but the tokens) that write padding, margin or gap in raw px."""
+    found = {path: len(rawlooks.spaces(css)) for path, css in styles().items()}
     return {path: number for path, number in found.items() if number}
 
 
@@ -216,6 +223,13 @@ class Ratchet(unittest.TestCase):
                     self.assertIn(path, self.kept[key], f"{path} writes its own {key[4:]}: {hint}")
                     self.assertLessEqual(count, self.kept[key][path], f"{path} writes more {key[4:]} than before: {hint}")
 
+
+    def test_spacing_comes_from_the_tokens(self):
+        for path, count in self.now["raw_spacing"].items():
+            with self.subTest(path=path):
+                self.assertLessEqual(count, self.kept["raw_spacing"].get(path, 0),
+                                     f"{path} writes more raw spacing px than before ({'; '.join(rawlooks.spaces(styles()[path]))}): "
+                                     "use var(--space-…) from ui/tokens.css")
 
     def test_buttons_are_styled_only_in_ui_button(self):
         for path, count in self.now["raw_buttons"].items():
@@ -383,6 +397,11 @@ class Looks(unittest.TestCase):
         self.assertEqual(rawlooks.corners(".a { border-radius: 6px } .b { border-radius: var(--row-corner) } "
                                        ".c { border-radius: 50% } .d { border-radius: 0 0 var(--x) var(--x) }"), 1)
         self.assertEqual(rawlooks.tints(".a { background: color-mix(in srgb, var(--blue) 8%, var(--panel)) }"), 1)
+
+    def test_a_planted_raw_spacing_is_named(self):
+        planted = ".a { margin: 7px } .b { padding: 0 var(--space-m) } .c { gap: 0; margin-top: 0px } " \
+                  ".d { padding-inline: 2px 4px; row-gap: 1px } .e { max-width: 9px; margin: auto } /* margin: 5px */"
+        self.assertEqual(rawlooks.spaces(planted), ["margin: 7px", "padding-inline: 2px 4px", "row-gap: 1px"])
 
     def test_a_planted_row_hover_is_named(self):
         planted = ".tkrow:hover { background: var(--tint-hover) } .tkey:hover { color: var(--text) } " \

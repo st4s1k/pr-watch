@@ -186,11 +186,15 @@ function pauseTests(w: ControlWorld) {
 }
 
 // Resume, of that runner or of the header's Pause; a runner paused on its own stays so until its own Resume. The tests
-// job's: it looks again within its nap of 2 min
+// job's: it looks again within its nap of 2 min. A runner's Resume under the top Pause (the maintainer, 2026-10-27: "it's
+// not a global pause anymore"): the top Pause ends and every other runner is paused on its own
 export function resume(w: ControlWorld, lane = '') {
   if (!known(w, lane)) return 2
   const held = heldStart(w)                         // the tools build's clock stops at a pause: its time is kept
+  const underTop = !!lane && lane !== 'tests' && w.there('PAUSED')
+  if (underTop) pauseOthers(w, lane)
   w.remove(lane ? pauseFile(lane) : 'PAUSED')
+  if (underTop) w.remove('PAUSED')
   if (!lane || lane === 'tools') addHeld(w, held)
   if (lane === 'tests') {
     w.say('tests: resume pressed')
@@ -198,11 +202,16 @@ export function resume(w: ControlWorld, lane = '') {
     return 0
   }
   w.say(lane ? `${tagOf(lane)}resume pressed for ${runnerOf(lane)}` : 'resume pressed')
-  const still = PAUSE_LANES.filter((l) => l !== lane && w.there(pauseFile(l))).map(runnerOf)
-  const top = lane && w.there('PAUSED') ? "; the top line's Pause still holds every runner" : ''
+  const still = underTop ? [] : PAUSE_LANES.filter((l) => l !== lane && w.there(pauseFile(l))).map(runnerOf)
+  const top = underTop ? "; the top line's Pause is over, the other runners are paused on their own" : ''
   w.print(`${lane ? `${runnerOf(lane)} resumed (it goes` : 'resumed (each runner goes'} on once the health check is ` +
     `green${top}${still.length ? `; still paused on its own: ${still.join(', ')}` : ''})`)
   return 0
+}
+
+// Every runner but <lane> paused on its own; the ones already so keep their time
+function pauseOthers(w: ControlWorld, lane: string) {
+  for (const l of RUNNER_PAUSES) if (l !== lane && !w.there(pauseFile(l))) w.write(pauseFile(l), isoSeconds(w.now()) + '\n')
 }
 
 // The dev board's ‖ "pause here" on a queue's row (pauseat.ts): <lane>'s runner pauses before the item <title>; no

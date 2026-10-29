@@ -83,15 +83,25 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
     'the bug runner resumed (it goes on once the health check is green; still paused on its own: the tools runner)'])
   pause(w)                                          // the header's Pause: every session; its Resume leaves tools paused
   assert.deepEqual(w.ended, ['702', '701', '702', '703'])
-  pause(w, 'bugs')
-  resume(w, 'bugs')                                 // the top line's Pause still there: said
-  assert.equal(w.printed.at(-1), "the bug runner resumed (it goes on once the health check is green; the top line's Pause " +
-    'still holds every runner; still paused on its own: the tools runner)')
   resume(w)
   assert.deepEqual(marks(w), ['PAUSED-tools'])
   assert.equal(w.said.at(-1), 'resume pressed')
   assert.equal(pause(w, 'errors'), 2)               // nothing pauses so: said, nothing paused
   assert.deepEqual([w.printed.at(-1), marks(w)], ['nothing called errors pauses: queue, bugs, testfix, tools, rust or tests', ['PAUSED-tools']])
+})
+
+test('under the top Pause a runner\'s Resume ends it and pauses the others on their own; the top Pause again keeps them', () => {
+  const w = controlWorld({ files: { PAUSED: '2026-10-07T17:00:00\n', 'PAUSED-rust': '2026-10-07T17:10:00\n' } })
+  assert.equal(resume(w, 'bugs'), 0)
+  assert.deepEqual(marks(w), ['PAUSED-queue', 'PAUSED-rust', 'PAUSED-testfix', 'PAUSED-tools'])   // no PAUSED, no PAUSED-bugs
+  assert.equal(w.read('PAUSED-rust'), '2026-10-07T17:10:00\n')   // paused before: its time kept
+  assert.equal(w.read('PAUSED-queue'), '2026-10-07T18:02:00\n')
+  assert.equal(w.printed.at(-1), "the bug runner resumed (it goes on once the health check is green; the top line's Pause is over, " +
+    'the other runners are paused on their own)')
+  const before = [...w.files]
+  pause(w)                                          // the top Pause again: the others' files unchanged
+  assert.deepEqual([...w.files].filter(([n]) => n !== 'PAUSED'), before)
+  assert.ok(w.there('PAUSED'))
 })
 
 test('pause tests: the suite running now ends, the job started again to wait for Resume; resume tests takes it away', () => {
@@ -297,10 +307,11 @@ test('resume adds the time the tools build was held to its record; none while an
   resume(w, 'tools')
   assert.deepEqual(JSON.parse(w.files.get('tools-flight.json')).held, { build: 60 + 1800 })
   const both = controlWorld({ files: { PAUSED: '2026-10-07T17:32:00\n', 'PAUSED-tools': '2026-10-07T17:40:00\n', 'tools-flight.json': flight } })
-  resume(both, 'tools')                              // the top line's Pause still holds it
-  assert.deepEqual(JSON.parse(both.files.get('tools-flight.json')).held, { build: 60 })
-  resume(both)
-  assert.deepEqual(JSON.parse(both.files.get('tools-flight.json')).held, { build: 60 + 1800 })   // from the earlier one
+  resume(both, 'tools')                              // the top line's Pause ends with it: the time from the earlier one
+  assert.deepEqual(JSON.parse(both.files.get('tools-flight.json')).held, { build: 60 + 1800 })
+  const other = controlWorld({ files: { PAUSED: '2026-10-07T17:32:00\n', 'tools-flight.json': flight } })
+  resume(other, 'bugs')                              // tools is paused on its own now: its clock goes on stopped
+  assert.deepEqual(JSON.parse(other.files.get('tools-flight.json')).held, { build: 60 })
 })
 
 test('five builds at once: the runners are the feature, bug, tests, tools and Rust runners, start starts those five, no sixth', () => {

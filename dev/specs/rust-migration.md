@@ -1,49 +1,50 @@
-# PR Watch in Rust, one piece at a time
+# PR Watch in Rust: built beside the old app, switched in one go
 
-The plan of the `rust` lane: how the Python backend moves into `prw` piece by piece, and how PR Watch then runs on
-Windows, Linux and macOS. It follows DECISIONS "PR Watch moves to Rust one piece at a time", "Reuse what time has
-tested", "PR Watch runs on Windows, Linux and macOS", "The page moves to htmx, card by card", "Sessions run in
-`prw host` and open in your own terminal with `prw attach`", "What people see is named PR Watch and PR Watch
-Session", "PR Watch is free and open source; its installers are not signed with paid certificates" (all
-2026-10-29), "A PR's state is kept and owned" (2026-10-28, with its four "all yes" answers), "PR Watch's commands in
-Rust are subcommands of one binary, `prw`", "PR Watch has a plugin architecture" and "Everything PR Watch writes on
-the user's Mac has one owner and a lifetime". The questions for the maintainer are at the end, each with my pick
-first.
+The plan of the `rust` lane: `prw` is built beside the old Python app until it does all the old app does, runs
+read-only beside it for a few days, and then replaces it in one install. It follows DECISIONS "PR Watch's backend is
+rebuilt in Rust beside the old app and switched in one go" (2026-10-29, its evening Then), "PR Watch runs on Windows,
+Linux and macOS", "The page moves to htmx, card by card", "Sessions run in `prw host` and open in your own terminal
+with `prw attach`", "What people see is named PR Watch and PR Watch Session", "PR Watch's public interface is `prw
+<word> --json`", "The Rust plan's choices", "A PR's state is kept and owned" (2026-10-28, with its Thens and the
+priority of 2026-10-29), "Reuse what time has tested", "PR Watch has a plugin architecture", "Every chat can read
+everything the app knows" and "Everything PR Watch writes on the user's Mac has one owner and a lifetime".
 
-Where we start (measured 2026-10-29): 68,000 lines of Python in `bin/` (662 files) and about 100,000 lines of tests;
-364 of the 374 test files import the Python code, only 10 drive a command or an address. The app's Python uses only
-the standard library, on Apple's Python 3.9.6. `prw` has one subcommand (`libfile`, 589 lines, crate `zip`). The Swift
-app is 1,513 lines; the page is 158 components, about 12,400 lines of JS.
+The maintainer, 2026-10-29: "historical consistency is not important, what is the fastest way to migrate to the new
+devboard and the new rust backend", then "yes to all five and the split". The questions are at the end, each with my
+pick first.
 
-## The rules of the move
+Where we start (measured 2026-10-29): 68,000 lines of Python in `bin/` (662 files) and 5,000 in `dashboard/`; about
+100,000 lines of tests, and 364 of the 374 test files import the Python, so none of them can check `prw`. `prw` has one
+word (`libfile`, 589 lines). The Swift app is 1,513 lines; the page is 158 components, about 12,400 lines of JS. The
+Rust lane had shipped nothing: its one item parked on "no answer from windows, linux, macos".
 
-1. One piece per item: one `pr-watch-ctl.sh` word (or the words that share one script), one dashboard address with
-   its card, one step of the check, one part of the state machine. It becomes a `prw` subcommand or a `prw serve`
-   route.
-2. The outside test comes first. It drives the piece as you or a session do (the command, the address, the card as
-   shown) and imports no PR Watch code. It passes on the Python first, then on the Rust. A route that becomes an htmx
-   card is tested on the card as shown (its words and controls in headless Chrome, on the gallery's states), so it
-   passes on the Preact part first and on the htmx card after.
-3. In the same item the Python caller switches to prw, and the piece's Python goes (for a card, its Preact part too).
-   The app works after every item.
-4. Every Rust piece builds and passes its tests on Windows, Linux and macOS. No new macOS-only code: what differs per
-   system sits behind one core adapter ("What differs per system").
-5. A piece's spec is its DECISIONS entries and docs; the Python is the reference where they say nothing. Same words,
-   same log lines, same exit codes, same JSON for programs.
-6. Fixes users need now stay in Python while their piece is Python. An item of another lane that changes a piece
-   already in Rust moves to this lane.
-7. Rust never runs a Python script, with two exceptions that shrink to nothing: `prw serve` passes an address it does
-   not have to the Python server, and `prw ctl` passes a word it does not have to its Python script.
-8. Cargo by its path (`$HOME/.cargo/bin/cargo`), never through PATH. Before an item ships: `cargo fmt --check`,
-   `cargo clippy --all-targets -- -D warnings`, `cargo test` on all three systems, and the Python tests of the callers
-   it switched (`tests/run.sh --changed`). The Rust runner holds the ship on fmt, clippy and test of the commit
-   (`runner/ts/cargo.ts`: one fix session, then parked); the three systems:
-   `runner/ts/systems.ts`, `.github/workflows/rust.yml`.
-9. prw is required from the first piece. Today it is not: install.sh:130-131 "Never fails the install" without it,
-   and an update of a checkout never refreshes it (bin/reapply.py:21). From piece 1, install fails without prw and an
-   update rebuilds or downloads it with the code.
+## The rules
 
-## The Rust layout
+1. **Beside, not inside.** prw is a program of its own. No Python caller switches to it, no Python fallback, no
+   passthrough: no `prw serve` handing an address to Python, no `prw ctl` handing a word to a script. The old app runs
+   as today until the switch.
+2. **Its own state.** prw keeps its state in its own `pr-watch.db`, empty at its first start. Nothing is imported: the
+   old JSON state, logs and records stay behind. It reads `config.json` as it is, the settings you keep: the same file,
+   the same keys the page saves.
+3. **Its spec is DECISIONS and the docs.** The Python is only a reference for what a rule means. No matching of the old
+   words, log lines, exit codes or JSON, except the JSON the page reads: the page is unchanged until after the switch,
+   so each address keeps the fields the page's code reads ("Tests").
+4. **Outside tests first.** Each item writes its tests from its spec before its code and sees them fail. They run prw's
+   words and addresses as a process and import no PR Watch code. A test that cannot fail first says why in the commit.
+5. **It ships on this Mac.** An item ships when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+   `cargo test` pass on this Mac. Windows and Linux run once a day on main's head; a red system becomes a fix item, a
+   silent one nothing (the runner's `runner/ts/cargo.ts` and `runner/ts/systems.ts`).
+6. **No new macOS-only code.** What differs per system sits behind one core adapter, with a stand-in for tests ("What
+   differs per system"). The one exception is the trial's starter, which goes with the trial.
+7. **Cargo by its path**, `$HOME/.cargo/bin/cargo`, never through PATH.
+8. **Python only gets fixes.** Until the switch the old app gets only the fixes you need now. A feature waits for its
+   part in Rust: the queued features are folded into these items or wait for the switch.
+9. **The page and the Swift app stay.** `prw serve` serves the page's files as they are and the JSON their addresses
+   read. htmx cards and the Tauri window come after the switch.
+10. **Every outside write goes through an adapter's write side:** a GitHub write, a git push, a Jira write, a session's
+    start, a notification, a file outside prw's state folder. The trial runs read-only by swapping that side.
+
+## The layout
 
 The plugin architecture's three layers, held by Cargo itself: a crate uses only what its Cargo.toml names, and a
 circle does not build.
@@ -52,141 +53,120 @@ circle does not build.
 rust/
   Cargo.toml          the workspace; each crate's version pinned once ([workspace.dependencies])
   core/               prw-core: the only crate that touches the outside world
-    src/clock.rs      now and stamps; PR_WATCH_NOW and PR_WATCH_AWAKE as bin/core/clock.py reads them
-    src/home.rs       the state folder: given by the caller during the move
-    src/log.rs        tracing, writing the line log_action writes
-    src/store.rs      pr-watch.db: open, migrate, one transaction per write
-    src/files.rs      a JSON state file read and written whole under <path>.lock, the lock bin/core/files.py takes
-    src/wire.rs       JSON in on stdin, JSON out on stdout, exit 0, 1 or 2
+    src/clock.rs      now and stamps; PRW_NOW fixes the time for tests
+    src/home.rs       the state folder per system; --state-dir
+    src/wire.rs       one parser for words and flags; JSON out; exit 0, 1 or 2
+    src/log.rs        tracing: one line per event, today's file, the daily archive step
+    src/store.rs      pr-watch.db: open, migrate (PRAGMA user_version), one transaction per write
     src/door.rs       the state machine's door, for any table
-    src/fakes.rs      the stand-ins (feature "fakes"), for every crate's tests
-    later             session (prw host and attach), github, git, jira, programs, processes, watch, secrets
-  features/
-    tickets/          prw-tickets: the pr, step, session, question and jira tables; the picture rules
-    settle/ rebase/ reviews/      their tables; one crate per plugin as its pieces move
-  prw/                the top: main.rs wires the subcommands; serve.rs wires tokio, axum and the owners
-  window/             the Tauri app (piece 29): the window, the tray, prw as its sidecar
+    src/paths.rs      every path prw writes, with its owner and lifetime
+    later             session, github, git, jira, notify, programs, processes, secrets, open
+  features/           one crate per plugin, prw-<name>: its tables, words, routes and check steps
+  host/               "PR Watch Session": the session host, from prw-core's session module only
+  prw/                the top, bin only: main.rs wires the words; serve.rs wires tokio, axum and the owners
+  testkit/            the outside tests' kit: the sandbox and the fakes; it depends on no prw crate
 ```
 
 | Layer | Python today | Rust |
 |---|---|---|
-| core | `bin/core/`: one module per outside thing, each with a stand-in | `prw-core`: one module per adapter; a trait (the port), the real one, its stand-in in `fakes` |
+| core | `bin/core/`: one module per outside thing, each with a stand-in | `prw-core`: one module per adapter; a trait (the port), the real one, its stand-in |
 | features | `bin/<name>/` and its `api.py` | `prw-<name>` and its `api.rs`; the rest is `pub(crate)`, so no one reaches its insides |
-| top | the watcher, the server, the app shell | `prw` (one binary) and `window` (Tauri): they only wire |
+| top | the watcher, the server, the app shell | `prw`, one binary: it only wires |
 
 - The crate is `prw-core`, never `core`: that name is Rust's own library.
 - The host: `prw_core::host::Host` holds the services (clock, log, store, the adapters). A feature's
-  `register(&mut Registry)` adds its subcommands, its routes (an axum Router), its check steps and its settings'
-  defaults. The top lists the features, as prwatch.py's `FEATURES` does.
-- One test reads `cargo metadata` and fails a dependency that goes up, an add-on deeper than two levels or a circle
-  (tests/test_layers.py's rules, for Rust).
+  `register(&mut Registry)` adds its words, its routes (an axum Router), its check steps and its settings' defaults.
+  The top lists the features.
+- One test reads `cargo metadata` and fails a dependency that goes up a layer, an add-on deeper than two levels, a
+  circle, or a prw crate among the outside tests' dependencies.
 - The types are the typed contracts: the compiler checks every api, so pyright has no Rust twin.
-- Tests: unit tests in each crate run on core's stand-ins, in seconds; each crate's `tests/*.rs` run the built prw as
-  a process in a temporary state folder (`std::process::Command`, no crate). Coverage by `cargo llvm-cov` on this Mac
-  (dev only, never shipped), no cap, aiming at 100 %.
+- `libfile` moves into a feature crate of its own, unchanged.
 
-## How Python calls prw during the move
+## Tests
 
-One adapter, `bin/core/prw.py`, is the only Python that runs prw:
-
-```
-bin/prw <words> --state-dir <dir>       JSON on stdin, or nothing
-exit 0   the answer, JSON on stdout
-exit 1   refused: {"line": "<one line for the card or the session>", ...}
-exit 2   usage or broken: one line on stderr
-```
-
-`prw.call(words, payload, state_dir)` gives the answer, raises `prw.Refused(line)` on 1 and `prw.Broken(why)` on 2, a
-timeout or a missing binary (one record in Errors: "bin/prw is missing or broken: <why>"). Its stand-in `fakes.Prw`
-keeps the calls and gives set answers, for the callers' own tests. Python passes the state folder and every config
-value the piece needs: prw reads no config.json until the settings piece (67).
-
-What a call costs (measured 2026-10-29, the Mac at load 11 to 33):
-
-| Start | Time |
-|---|---|
-| `prw libfile --help` | 5.7 ms (`/bin/echo`: 4.3 ms) |
-| `python3 -c pass` | 33 ms |
-| Python that imports prwatch | 650 ms |
-| `prwatch.py get label` (pr-watch-ctl.sh runs it twice before every word) | 920 ms |
-| the session guard's Python, before every tool call of a session | 250 ms |
-| one SQLite move (BEGIN IMMEDIATE, read, compare, write, COMMIT) | 0.02 ms |
-
-A prw call costs what any small program's start costs. The rule: one call per batch (every PR's picture in one call
-per check), never one per log line, card field or loop step.
-
-What must not move before its callers:
-
-| Piece | Why it waits | Until |
-|---|---|---|
-| `log_action` (bin/core/log.py: 69 files, many processes) | a process per line is too slow | its last Python caller, the watcher; meanwhile each side writes its own lines in the same format |
-| gh, git, Jira, tmux, the clock, file locks, the state folder | a process per call buys nothing | each gets its Rust twin with the first piece that needs it; the Python one goes with its last caller |
-| the config's loading (bin/settings/loading.py) | every feature adds its defaults | piece 67; until then Python passes the values |
-| `prwatch.report` (Errors) | it is called from everywhere | both sides write the records file under its lock |
-| a step inside a Python loop (per PR, per card) | a process per item | it moves with its loop, or the loop sends one batch |
-| a script an older install runs by its path (bin/jobwait.py, review-plan.py, nowhook.py) | an older version calls that path | a one-line script stays there and runs prw |
-| a word sessions and skills run (`pr-watch-ctl.sh <word>`) | the skills and the guard's lists name it | the word stays and the ctl sends it to prw; at piece 43 the skills say `prw <word>` on all three |
-| the watcher (pr-watchd.py, watch-prs.py) | it calls everything | last |
+- **Outside tests** live in `rust/prw/tests/`. prw is a bin-only package, so they can only run the built binary
+  (`CARGO_BIN_EXE_prw`); their one dev-dependency is `testkit`.
+- **The testkit:** a sandbox (a temp state folder, a config.json, a temp HOME) and the fakes, small Rust programs so
+  they run on all three systems: a fake gh that answers from a world file and logs each call, a fake claude that plays
+  a script (it runs prw's words and fires the hooks), a fake Jira (an HTTP server inside the test), and git remotes as
+  temp bare repos. Nothing reaches GitHub, Jira, Claude, the old app or your own settings.
+- **Unit tests** in each crate run on core's stand-ins, in seconds.
+- **The page's reads:** each address the page reads has a shape file, `rust/prw/tests/shapes/<address>.json`: the
+  fields the page's code reads, written from `dashboard/index.html` and `dashboard/ui/*`. A test fails a missing field
+  or a wrong type. Each tab also gets one run in headless Chrome on `prw serve` (Chrome for Testing's headless shell,
+  `$CHROME`, with its own profile): the page starts with no script error and draws the sandbox's cards.
+- Time-based rules use the clock (`PRW_NOW`), never long sleeps. Coverage by `cargo llvm-cov` on this Mac (dev only),
+  no cap, aiming at 100 %.
 
 ## PR Watch's public interface
 
-DECISIONS "PR Watch's public interface is `prw <word> --json`" (2026-10-29): tools outside PR Watch, the dev tools
-included, use only `prw` commands with `--json`, never its files; PR Watch never names a tool. Each command's JSON
-carries a version, pinned by a test. The commands and the pieces that add them: `prw tables` (1), `prw state moves
---since` (2), `prw sessions` (17), `prw errors` (57), `prw health` (58), `prw cards` (37), `prw events --follow` (61).
-Each of those pieces also moves the dev tool that reads the matching file today (the flow watch: state-machine.log
-and dashboard-cards.json; the errors loop: the error records; the away watch: health.json and session-now.json) onto
-its command.
+DECISIONS "PR Watch's public interface is `prw <word> --json`": tools outside PR Watch, the dev tools included, use only
+`prw` words with `--json`, never its files. Each answer carries a version, pinned by a test. The words and the items
+that add them: `prw tables` and `prw state moves --since` (rust-door), `prw sessions` (rust-host), `prw cards`
+(rust-cards), `prw errors`, `prw health` and `prw events --follow` (rust-errors-health).
+
+The old app keeps running until the switch, so the dev tools (the flow watch, the errors loop, the away watch) keep
+reading it until then and move onto these words in one tools item at the switch.
 
 ## Crates
 
-prw uses today: `zip` 2 (deflate only), with flate2, miniz_oxide, crc32fast and zopfli under it. Each new crate needs
-the maintainer's yes (Q6) and comes with the piece that needs it.
+prw uses today: `zip` 2 (deflate only), with flate2, miniz_oxide, crc32fast and zopfli under it. Each crate comes with
+the item that needs it.
 
-| Crate | Version | Why | Piece |
+| Crate | Version | Why | Item |
 |---|---|---|---|
-| serde, serde_json | 1.0.229, 1.0.154 | the JSON in and out; the JSON state files | 1 |
-| tracing, tracing-subscriber | 0.1.44, 0.3.23 | spans carry the PR, ticket and session; our formatter writes today's line | 1 |
-| winresource (at build time) | 0.1.34 | on Windows each binary carries its description, "PR Watch" or "PR Watch Session", which Task Manager shows | 1 |
-| rusqlite, bundled | 0.41.1 | SQLite in prw; bundled is one SQLite on all three systems; WAL, busy timeout, BEGIN IMMEDIATE | 2 |
-| tokio, tokio-util | 1.54.1, 0.7.20 | `prw serve` and `prw host`: tasks, channels, Semaphore, JoinSet, CancellationToken; its Unix sockets and Windows named pipes | 16 |
-| axum, hyper-util | 0.8.9, 0.1.21 | the routes; hyper-util is the client that passes the rest to the Python server, streams too | 16 |
-| portable-pty, vt100, crossterm | 0.9.0, 0.18.1, 0.29.0 | `prw host` and `prw attach`: a session's terminal (ConPTY on Windows), its screen copy, raw mode and the window's size | 17 |
-| askama | 0.16.1 | each card's HTML, its template checked when the code compiles | 20 (a session's screen) |
-| htmx (a vendored JS file, not a crate) | 2.0.11 | the page swaps each card's HTML in; 16.9 KB gzip (Q11) | 20 |
-| dirs, which, sysinfo, notify, keyring | 7.0.0, 8.0.6, 0.39.6, 8.2.1, 4.2.0 | per system: the home folder, finding gh, git and claude, the process list, watching files, saved secrets | with their pieces |
-| tauri, with its autostart, notification, updater, single-instance, opener and positioner plugins | 2.12.5 | the window on all three | 29 |
+| serde, serde_json | 1.0.229, 1.0.154 | JSON in and out | rust-ground |
+| tracing, tracing-subscriber | 0.1.44, 0.3.23 | spans carry the PR, ticket and session; our formatter writes the line | rust-ground |
+| rusqlite, bundled | 0.41.1 | pr-watch.db; one SQLite on all three systems; WAL, busy timeout, BEGIN IMMEDIATE | rust-ground |
+| dirs | 7.0.0 | the home folder per system | rust-ground |
+| flate2 | the one under zip | the log archive's gzip | rust-ground |
+| winresource (at build time) | 0.1.34 | each Windows binary's description, "PR Watch" or "PR Watch Session", which Task Manager shows | rust-ground |
+| tokio, tokio-util | 1.54.1, 0.7.20 | prw serve and prw host: tasks, channels, Semaphore, JoinSet, CancellationToken; Unix sockets and Windows named pipes | rust-host |
+| portable-pty, vt100, crossterm | 0.9.0, 0.18.1, 0.29.0 | a session's terminal (ConPTY on Windows), its screen copy, raw mode and the window's size | rust-host |
+| axum | 0.8.9 | the routes | rust-serve |
+| which | 8.0.6 | finding gh, git and claude | rust-github-read |
+| sysinfo | 0.39.6 | is a process alive | rust-sessions |
+| keyring | 4.2.0 | the usage read's saved login | rust-usage |
+| reqwest, with rustls (new, Q1) | pinned at its item | Jira's REST API and the usage read over HTTPS | rust-jira |
+| jiff (new, Q1) | pinned at its item | local time: the working hours, a reminder's day | rust-check-loop |
+| qrcode (new, Q1) | pinned at its item | the phone's QR code (else bin/phone/qr.py ported, 259 lines) | rust-serve |
+| sha2 (new, Q1) | pinned at its item | an update's SHA-256 | rust-updates |
 
-Not taken: tracing-appender (see "Logs"); clap (the subcommands take few flags, the hand-written parser stays);
-interprocess (tokio has the sockets and pipes; windows-sys, already under tokio, gives the pipe its owner); reqwest
-until a piece needs HTTPS from Rust (Jira, the usage read: asked then); chrono or jiff until a piece writes local
-times; Vite and TSX (the page moves to htmx); xterm.js goes (the page only watches).
+After the switch: askama 0.16.1 and htmx 2.0.11 (a vendored file, 16.9 KB gzip) for the htmx cards; tauri 2.12.5 with
+its autostart, notification, updater, single-instance, opener and positioner plugins for the window. Not taken:
+hyper-util (no passthrough any more), tracing-appender ("Logs"), clap (the words take few flags; one hand-written
+parser), interprocess (tokio has the sockets and pipes), notify (the stream reads SQLite's data_version, no file is
+watched), Vite and TSX (the page moves to htmx).
 
 ## The state machine in Rust
 
-Where Rust's tools pay off for this app, honestly:
+Where Rust's tools pay off for this app:
 
 | Tool | For PR Watch | Where |
 |---|---|---|
 | enums with an exhaustive match | yes, the most value | states, events, outcomes, owners: a new state does not build until every match says what it does (no `_` arm: clippy's `wildcard_enum_match_arm` denied in the tables) |
 | a type for what a check may move | yes | `CheckMove::{Merged, Closed}` is all a check can send; every other fact is a field of its picture |
 | channels: watch, mpsc, broadcast | yes, inside `prw serve` and `prw host` only | watch: the latest picture of a PR, exactly "no list of past facts"; mpsc: the hooks' events to a PR's task; broadcast: a host's output to its attached terminals, the page's stream |
-| one task per PR | yes, in `prw serve` | piece 22; a worker, never the truth |
+| one task per PR | yes, in `prw serve` | a worker, never the truth |
 | `Arc<Mutex<T>>` | avoid for state | a lock shared by tasks is a second truth beside the db; only for a small cache with no `.await` inside (clippy's `await_holding_lock`) |
 | SQLite transactions | required | many processes write: sessions' words, your clicks, the check, hooks, the owners. A channel cannot cross processes; a transaction can |
 
 **The tables.** Each table is a module of its feature: an enum of its states, its rows as data (for the door, the
-diagram and `prw tables --json`), and its per-state answers as matches the compiler checks:
+diagram and `prw tables --json`), and its per-state answers as matches the compiler checks. The tables: a PR, a
+ticket's step, a session, a question, a PR's item (finding, comment, handed change, failing check), a review pass. The
+states are dev/specs/state-machine.md's; the old tables (bin/tickets/prstates.py, states.py, flowtables.py,
+bin/settle/findstates.py, bin/rebase/stackstates.py, bin/reviews/passstates.py, reviewstates.py) are the reference for
+the rows.
 
 ```rust
 pub enum Pr { Draft, InReview, Fixing, WaitsForGitHub, Pushing, Staged, YourCall, Held, BehindMain,
-              ConflictsWithMain, CheckFailing, Reworking, Chat, Merging, MergeRefused, Merged, Closed }
+              ConflictsWithMain, CheckFailing, Reworking, Merging, MergeRefused, Merged, Closed }
 
 impl Pr {
-    pub fn word(self) -> &'static str { ... }     // "In review": stored, logged and shown as today
+    pub fn word(self) -> &'static str { ... }     // "In review": as the page shows it
     pub fn owner(self) -> Owner {                 // no `_` arm
         match self {
-            Pr::Draft | Pr::Held | Pr::YourCall => Owner::You,        // DECISIONS 2026-10-28: yours
+            Pr::Draft | Pr::Held | Pr::YourCall => Owner::You,
             Pr::InReview => Owner::Session(Kind::Review),
             Pr::Pushing | Pr::Staged | Pr::BehindMain | Pr::Merging => Owner::App,
             ...
@@ -197,94 +177,93 @@ impl Pr {
 }
 
 pub enum Outcome { Review(ReviewEnd), Fix(FixEnd), Push(PushEnd), Rebase(RebaseEnd), Conflict(ConflictEnd),
-                   Check(CheckEnd) }
-pub enum FixEnd { FixesStaged, NothingToFix, YourCall }
-pub fn next(state: Pr, done: &Outcome, picture: &Picture) -> Next {   // done picks the next
-    match (state, done) { ... }
-}
-pub const ROWS: &[Row<Pr>] = &[row(&[Pr::Draft], Pr::InReview, &[By::You]), ...];
+                   Check(CheckEnd), Merge(MergeEnd) }
+pub fn next(state: Pr, done: &Outcome, picture: &Picture) -> Next { match (state, done) { ... } }
 ```
 
 A word in the db that no enum knows parks its key with one line, never a panic. One unit test walks every state and
 every outcome: each `next()` has its row, each state is reached, each state but an end has a way out.
 
-**The store**, `pr-watch.db` in the state folder. Only prw opens it (Q2). WAL, busy timeout 5 s; the schema's version
-is SQLite's own `PRAGMA user_version`, one numbered step per item that changes it.
+**The store**, `pr-watch.db` in the state folder. Only prw opens it. WAL, busy timeout 5 s; the schema's version is
+SQLite's own `PRAGMA user_version`, one numbered step per item that changes it.
 
 ```
-states    (tbl, key, state, version, since, by, why, owner_job, parked, extra)   one row per key
-moves     (id, tbl, key, frm, to, by, at, why, version, refused)                 each key's last moves
-pictures  (tbl, key, at, facts)                                                   the latest picture, replaced
-sessions  (id, job, ticket, pr, host, since, last_event, ...)                    from piece 14
-items     (pr, item, kind, state, version, ...)                                   from piece 15
+states    (tbl, key, state, version, since, by, why, owner_job, parked)   one row per key
+moves     (id, tbl, key, frm, to, by, at, why, version, refused)          each key's moves
+pictures  (tbl, key, at, facts)                                            the latest picture, replaced
+items     (pr, item, kind, state, version, since)                         rust-pr-items
+sessions  (id, kind, key, pr, job, host, claude_id, since, last_event)    rust-sessions
+would     (at, key, act, detail)                                          rust-trial
 ```
 
-A key's rows go N days after its end state ("Keep logs for N days"), in the daily step: a delete.
+Each feature adds its own tables (errors, holds, chats, the settings' undo). A key's rows go N days after its end
+state ("Keep logs for N days"), in the daily step: a delete.
 
-**The door**: `prw state move | flag | forget | job | done | pictures`, each one `BEGIN IMMEDIATE` transaction:
+**The door**: `prw state move | list | moves | forget | pictures | done | job | item`, each one `BEGIN IMMEDIATE`
+transaction:
 
 1. read the key's row;
 2. the sender read another version: refused as stale, one line;
 3. ask the table: the state, the event and the sender give a row or none;
-4. no row: until step 4 part 7, logged "would refuse" and kept; after it, the key parks with one line and nothing moves;
+4. no row: the key parks with one line on its row and in state-machine.log; nothing moves, nothing skips ahead;
 5. write the state, the version plus one, since, by, why and the owning job; add the move; commit;
-6. one line in state-machine.log, today's words.
+6. one line in state-machine.log.
 
 The same event twice changes nothing (a move to the state it is in; a done whose job was taken). Measured: four
 processes moving one key 100 times each made 400 moves, none lost, in 0.25 s.
 
+prw refuses every move with no row from its first item: it has no log-only phase. What the old door learned from its
+"would refuse" lines, the trial learns instead: every move prw refuses during the trial is a line in its report, and
+the switch waits for none.
+
 **The whole picture per check.** One call per check sends every PR's and ticket's picture (merged, closed, comments,
 findings, behind main, checks, Jira's status, its subtasks). prw keeps the latest one per key; the state acts now on
 what its `takes()` says; when its owner's job ends, `next()` reads the picture as it is then. No list of past facts.
-Found tonight: the PR states are kept by the page's poll, not by the check (dashboard/server.py:827 `status()` calls
-mine.cards(), which moves them at dashboard/mine.py:184), so with no page open no PR state moves. Step 4 part 3
-moves the sending to the check.
+The check sends it, never the page.
 
-**Owners.** Each state's owner is a match. The row keeps the job that owns it (a session's id, or the app's job).
-Only that job's done moves the state; another's done is kept as a fact of the picture (step 4 part 1). A check sends
-only Merged and Closed as moves. Draft, Held and Your call stay yours.
+**Owners and the priority.** Each state's owner is a match. The row keeps the job that owns it (a session's id, or the
+app's job). Only that job's done moves the state; another's done is kept as a fact of the picture. A check sends only
+Merged and Closed as moves. Draft, Held and Your call stay yours. When an owner is done and the picture holds several
+things to do, the highest wins: (1) merged or closed; (2) a conflict with main; (3) staged fixes, pushed; (4) behind
+main, rebased; (5) a failing check, run again, then fixed; (6) findings and teammates' comments, fixed; (7) a head not
+reviewed, reviewed; (8) approved and green, merged. A step that runs is never interrupted.
+
+**First sight.** A PR prw sees for the first time gets its first state from its facts, once. A head you reviewed on
+GitHub counts as reviewed, and so does your own PR's head at prw's first check: an empty db starts no burst of reviews.
 
 ## The long-running prw: tokio where it fits
 
-The one-shot subcommands stay synchronous: `prw state move` starts no runtime. tokio runs in the two long-running
-kinds of prw: `prw serve` (the dashboard's front from piece 16, the owners from 22, the check loop at 73) and
-`prw host`, one per session (from 17).
+The one-shot words stay synchronous: `prw state move` starts no runtime, and a prw start costs about 6 ms (measured
+2026-10-29), so the guard and the session words are one-shot processes. tokio runs in the two long-running kinds of
+prw: `prw serve` (the page, the check loop, the owners) and `prw host`, one per session.
 
-- **The front**, the strangler fig at the HTTP level. `prw serve` takes every request on the dashboard's address and
-  the phone's listener. An address it has goes to its axum route; any other passes to the Python server, which it
-  runs on an inner port, streams too. Each route piece moves one address and its card into it; at piece 71 the Python
-  server goes. On Windows and Linux there is no Python server: an address not moved yet answers "not on this system
-  yet".
-- **One task per open PR** (piece 22), rebuilt from pr-watch.db when prw serve starts:
+- **One task per open PR**, rebuilt from pr-watch.db when prw serve starts:
 
 ```rust
 loop {
     select! {
-        _ = stop.cancelled() => break,                                   // Stop, Quit, an update
+        _ = stop.cancelled() => break,                                       // Stop, Quit, an update
         Ok(()) = picture.changed() => door.picture(&key, &picture.borrow()), // the latest picture only
-        Some(event) = session.recv() => door.session(&key, event),          // its hooks: step ended, waits, closed
+        Some(event) = session.recv() => door.session(&key, event),           // its hooks: step ended, waits, closed
         _ = sleep_until(limit) => door.time_limit(&key),
     }
     // the door names the owner now; the task starts it once
 }
 ```
 
-- A tokio `Semaphore` caps the live sessions: one permit each, given back when its host ends (N a setting, 4 by default). The
-  tasks live in a `JoinSet` under a `CancellationToken`: Stop and Quit end them cleanly.
+- A tokio `Semaphore` caps the live sessions: one permit each, given back when its host ends (a setting, 4 by
+  default). The tasks live in a `JoinSet` under a `CancellationToken`: Stop and Quit end them cleanly.
 - The db stays the truth: a one-shot prw still moves keys (a session's word, a click); the task reads the row again
-  before it acts. A crash or a restart of prw serve loses nothing, and ends no session: the hosts are their own
-  processes.
+  before it acts. prw serve sees another process's write by SQLite's `PRAGMA data_version`, read twice a second. A
+  crash or a restart of prw serve loses nothing and ends no session: the hosts are their own processes.
 - In prw serve one thread owns the writing connection and takes its requests over a channel; readers use their own
   connections (WAL lets them read while it writes).
-- One failing request or task must not stop the rest: from piece 16 the release profile unwinds on a panic (it aborts
-  today, rust/Cargo.toml), and a task's panic is one record in Errors.
+- One failing request or task must not stop the rest: the release profile unwinds on a panic (it aborts today,
+  rust/Cargo.toml), and a task's panic is one record in Errors.
 
 ## Sessions
 
-Decided (DECISIONS "Sessions run in `prw host` ...", 2026-10-29). Today sessions run in tmux, started in five places
-(bin/reviews/launch.py:125, bin/devhands.py:268, bin/ticketmine.py:77, bin/background.py:422,
-bin/threadreview.py:201), and PR Watch reads their screens to guess what they do (bin/core/paneinput.py:46-48,
-bin/reviews/turn.py, frozen.py, tell.py:176). From piece 17:
+DECISIONS "Sessions run in `prw host` ...". prw never uses tmux; tmux goes with the old app at the switch.
 
 1. `prw host <id>` starts one small process per session, "PR Watch Session" in Task Manager and Activity Monitor
    (`pr-watch-session` on Linux). It holds the session's hidden terminal (portable-pty: ConPTY on Windows, a
@@ -293,47 +272,27 @@ bin/reviews/turn.py, frozen.py, tell.py:176). From piece 17:
    abduco model: attach and detach only).
 2. One local socket per session in the state folder: a Unix socket on macOS and Linux, in a folder only you can open;
    a named pipe on Windows, with a security descriptor for your user only. Over it go attach, detach, keys, the
-   window's size, a message (`prw send`) and the screen. Each side says its protocol version first; a host from an
-   older version can still be watched.
+   window's size, a message (`prw send`) and the screen (`prw screen`). Each side says its protocol version first; a
+   host from an older version can still be watched.
 3. `prw attach <id>` puts your terminal in raw mode (crossterm) and relays keys, output and the window's size. On
-   attach the host sends its screen copy, then the live output, and your window's size goes to the session's
-   terminal, so Claude redraws its own part. Why the copy and not only a resize nudge: the copy shows the screen as it
-   is at once, also mid-output, and the page renders the same copy; a resize alone makes Claude redraw only its live
-   area, not its finished lines, and only a program that redraws on a resize. Closing the window detaches; the
-   session goes on. `prw sessions` lists them: id, job, ticket, PR, since, attached or not.
-4. Open terminal (on the computer, never the phone) runs Settings › Terminal's command with `prw attach <id>`:
-   Windows Terminal on Windows, Terminal on macOS, the system's default on Linux, or any terminal by its command
-   (PowerShell, Ghostty, WezTerm, kitty ...).
-5. The page only watches: Rust renders a session's screen as HTML with its colors, and htmx refreshes it every 2 s,
-   on the computer and the phone. xterm.js, bin/terminal/, POST /api/terminal/open and keys sent through the page go,
-   with their token and Origin rules for typing (piece 28, with tmux).
-6. Claude Code's hooks report to prw: Stop (the step ended), Notification (it waits for an approval or for input),
-   SessionEnd (it closed), and the PreToolUse guard (bin/guard/api.py:115-123 gives PreToolUse and Stop today). Each
-   runs `prw event <session> <kind>`, which tells prw serve, or keeps the event in pr-watch.db while prw serve is
-   down. A state's time limit catches a session that stalls; known dialogs are turned off at the launch.
-7. A session ends when its job is done (its memory freed) and comes back with its memory (`claude --resume <id>`)
+   attach the host sends its screen copy, then the live output, so the screen shows at once, also mid-output.
+   Closing the window detaches; the session goes on. `prw sessions` lists them: id, job, ticket, PR, since, attached
+   or not.
+4. Until the page moves to htmx, its own terminal stays: prw serve relays the host to it (POST /api/terminal/open,
+   input, resize, close), keys included, as the page asks today. After the switch: Open terminal runs Settings ›
+   Terminal's command with `prw attach <id>`, and the page only watches (its screen as HTML every 2 s, look A of
+   dev/mockups/session-view/).
+5. Claude Code's hooks report to prw: Stop (the step ended), Notification (it waits for an approval or for input),
+   SessionEnd (it closed), and the PreToolUse guard. Each runs `prw event <session> <kind>` or `prw guard`. A state's
+   time limit catches a session that stalls; known dialogs are turned off at the launch.
+6. A session ends when its job is done (its memory freed) and comes back with its memory (`claude --resume <id>`)
    when you open it or a new event needs it. One Claude process per session, always.
 
-The host is a small binary of its own, not a copy of prw under a second name:
-
-- Windows shows each file's own description, so the host must be its own file with its own version resource anyway
-  (a link to prw.exe would read "PR Watch"); a copy would be all of prw built twice.
-- It stays small (a terminal, a socket, vt100): much smaller than prw, which carries axum, SQLite and the rest, so a
-  session starts fast and costs little memory.
-- On Windows a running .exe cannot be overwritten: each version's host runs from its own copy in the state folder
-  (`hosts/<version>/`), cheap for a small file, so an update never waits for a session and an old host ends with it.
-- Signing is the same work either way: every executable of the Mac app is signed, ad hoc ("Releases"), and both ride
-  beside the window as sidecars.
-- Its protocol version lives in prw-core, so `prw attach` and the host stay in step; an older host can still be
-  watched.
-
-Linux keeps 15 characters of a process's short name, so `top` shows `pr-watch-sessio`; `ps -f` shows it whole.
-
-The session adapter in prw-core is the one place this lives (start, attach, send, screen, events, close, resume), with
-a stand-in that plays a script for tests. Headless `claude -p` stays an option for kinds nobody opens (reviews),
-later. Each kind leaves tmux in its own piece; at piece 28 tmux goes, and three DECISIONS entries change with it:
-"Reviews run in the background ... inside tmux", "pr-watch's tmux sessions run on its own tmux server", and tmux in
-"PR Watch knows only the tools it runs on". The dev tools' runners (tmux too) are decided apart (Q9).
+The host is a small binary of its own: Windows shows each file's own description, so it needs its own file anyway; it
+stays small (a terminal, a socket, vt100), so a session starts fast; on Windows a running .exe cannot be overwritten,
+so each version's host runs from its own copy in the state folder (`hosts/<version>/`) and an update never waits for a
+session. Its protocol version lives in prw-core, so `prw attach` and the host stay in step. Linux keeps 15 characters
+of a process's short name, so `top` shows `pr-watch-sessio`; `ps -f` shows it whole.
 
 ## What differs per system
 
@@ -342,216 +301,182 @@ later. Each kind leaves tmux in its own piece; at piece 28 tmux goes, and three 
 | a session's terminal | session | pseudo-terminal | ConPTY | pseudo-terminal | portable-pty; vt100 keeps the screen |
 | a session's socket | session | Unix socket | named pipe, your user only | Unix socket | tokio's own; windows-sys for the pipe's owner |
 | your terminal in raw mode, its size | attach | | | | crossterm |
-| Open terminal's command | Settings › Terminal | Terminal | Windows Terminal | the system's default | a table per system, or any command |
-| start at login | the window | login item | Run key | ~/.config/autostart | tauri-plugin-autostart |
-| notifications | the window | Notification Center | toast | D-Bus | tauri-plugin-notification |
 | the state folder | home | ~/.pr-watch | %USERPROFILE%\.pr-watch | ~/.pr-watch | dirs |
-| the updater | updates | the app swapped | its installer | AppImage | tauri-plugin-updater |
-| watching files | watch | FSEvents | ReadDirectoryChanges | inotify | notify |
 | finding gh, git, claude | programs | PATH, Homebrew's places | PATH, .exe and .cmd | PATH | which |
 | is a process alive | processes | the process list | the process list | the process list | sysinfo |
-| saved secrets (Claude's login for the usage read) | secrets | Keychain | Credential Manager | Secret Service | keyring |
-| a file's lock | files | flock | LockFileEx | flock | Rust's own `File::lock` (tested tonight: it and Python's flock keep each other out) |
-| opening a link or a folder | the window | open | start | xdg-open | tauri-plugin-opener |
+| saved secrets (the usage read) | secrets | Keychain | Credential Manager | Secret Service | keyring |
+| local time | clock | the system's zone | the system's zone | the system's zone | jiff |
+| notifications | notify | the Swift app's `--notify` until Tauri | a stand-in until Tauri | a stand-in until Tauri | tauri-plugin-notification after the switch |
+| opening a link or a folder | open | open | start | xdg-open | tauri-plugin-opener after the switch |
+| the updater | updates | the app swapped from the release | after the switch (Tauri) | after the switch (Tauri) | tauri-plugin-updater after the switch |
+| start at login | the window | the Swift app's login item | after the switch | after the switch | tauri-plugin-autostart after the switch |
 
-Each adapter has its stand-in, and every piece's tests run on all three systems (Q7: where).
+Each adapter has its stand-in, and every item's tests run on all three systems once a day.
 
 ## Logs
 
-- Both sides write the same line to the same files: `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`,
-  as log_action does. One test writes a line from each side and reads both back.
-- The Rust side writes through tracing. Spans carry the PR, ticket, session and job; the line names them in today's
-  words ("pr orders#167: Pushing → In review by app v8").
+- One line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. Spans carry the
+  PR, ticket, session and job; the words are prw's own ("pr orders#167: Pushing → In review by app v8"), matched to no
+  old line.
 - The writer opens the file for each line, in append mode: it follows the daily step's rename on all three systems,
-  and one line is one write, so lines of many processes never mix. At a few dozen lines a minute it costs nothing.
-- Machines read rows, not lines: the moves are rows (`prw state moves --since <day> --json`), which the flow watch
-  and the self-check (bin/selfcheck/flow.py) read from step 4 part 7 on. A log stays text for people.
-- tracing-appender is not taken (Q3): its daily file has the date in the live file's name (`actions.log.2026-10-29`),
-  rolls at UTC midnight inside each process, keeps old files by count and never compresses; its background writer
-  loses the lines still queued when a release build aborts on a panic. The decision's one daily step stays: each log
-  renamed into `archive/<name>-YYYY-MM-DD.log.gz`, the days past N deleted (bugs/app-lifetimes in Python now,
-  `prw logs rotate` at piece 72).
+  and one line is one write, so the lines of many processes never mix.
+- Logs hold only today: once a day each moves to `archive/<name>-YYYY-MM-DD.log.gz`, and the days past "Keep logs for
+  N days" (7 by default) go. A session's own logs go with its folder N days after it ended.
+- Machines read rows, not lines: the moves are rows (`prw state moves --since <day> --json`). A log stays text for
+  people.
+- tracing-appender is not taken: its daily file has the date in the live file's name, rolls at UTC midnight inside
+  each process, keeps old files by count, never compresses, and its background writer loses the lines still queued
+  when a build aborts on a panic.
 
-## The window and the page
+## The read-only trial
 
-- Tauri replaces the Swift app (pieces 29, 30): the menu-bar icon fed by the stream (the tray on Windows and Linux),
-  the panel under it, the dashboard window, the first paint, the page's start guard, Quit and Reopen, the updater. It
-  starts `prw serve` as its sidecar.
-- The page moves to htmx card by card: each route piece returns its card's HTML (askama, from the same enums and
-  state), the page swaps it in, and its Preact part goes in the same item. JS islands stay: the charts, drag and drop.
-  The page stays a web page, so Tauri shows it on all three and the phone keeps working.
+The parallel run of GitHub's Scientist: the old app is the control, prw the candidate. Only the old app acts.
 
-## Releases
+- `prw serve --read-only --state-dir ~/.pr-watch-trial` runs beside the old app on this Mac, the only place the old
+  app runs. It reads `~/.pr-watch/config.json` and never writes it; it has its own empty pr-watch.db and its own port.
+- At each check it reads GitHub and Jira and decides. It writes nothing outside its folder: each adapter's write side
+  becomes "would", one row and one line in `would.log` (when, key, act, detail). No session starts, no notification
+  goes out.
+- A job it would start stays running until the next pictures show its effect (a review at its head, a new head, a
+  rebase, a merge, a Jira status), then is done with the outcome the facts give; not seen within its state's limit, it
+  is done "not seen". So prw's states follow what the old app really did.
+- Its page runs on its own port, every POST refused with "read-only trial: nothing done", so you can look at prw's
+  cards beside the old ones.
+- `prw trial start | stop | status` keeps it running on this Mac with a LaunchAgent, `local.pr-watch-trial`. That
+  code goes with the trial after the switch (Q3).
+- The report, `prw trial report [--since <day>] [--json]` and its page (GET /trial): the old app's acts read from its
+  logs (state-machine.log, actions.log, sessions.log, events.log, and their kept days in archive/) through one table
+  of line patterns, beside prw's would rows. They are matched by PR and act within two check intervals and listed per
+  act kind: both, old only, prw only. Each mismatch shows prw's picture at that time; prw's refused moves are listed;
+  old lines no pattern knows are counted.
+- They agree when all three lists are empty over three working days in a row (Q2). Then the maintainer reads the
+  report and says go.
+- Not compared: what happens only inside a session's folder (staged fixes, a session's own words). No prw session
+  runs in the trial; the effects on GitHub and Jira are compared.
 
-Today one workflow, .github/workflows/release-dmg.yml, runs on a Mac (`vars.MACOS_RUNNER || 'macos-latest'`, line
-23) at each pushed tag: the tests, then bin/build-app.sh (the Swift app and the DMG; Developer ID and notarization only
-when the secrets exist, else ad hoc), and it attaches the DMG, `prw-<tag>` and their `.sha256` to the release.
-bin/updates swaps the app from the release (bin/updates/appinstall.py). Actions is off on the company GitHub, which has
-no hosted Windows or Linux runners; a private copy on github.com is kept in step by origin's second push address
-(dev/queue/items/public-copy-on-the-maintainer-s-public-github.md).
+## The switch
 
-From pieces 29 and 30:
+One release, cut on the maintainer's word after the report agrees, at a quiet time: no ticket session working (the old Update
+dialog waits for the running jobs).
 
-- Three installers per release, each built on its own system by Tauri's bundler: `.dmg` on macOS, `.msi` and `.exe`
-  (NSIS) on Windows, `.AppImage` and `.deb` on Linux. Each holds three executables: the window ("PR Watch"), `prw`
-  and "PR Watch Session", the last two as the window's sidecars.
-- One release workflow, a matrix of the three systems (tauri-action), on the runners Q7 gives. Every file has its
-  SHA-256 beside it.
-- No paid certificates (DECISIONS 2026-10-29): the Windows installer is unsigned, the Mac app is signed ad hoc. The
-  README and each release's notes say how to open it the first time: on Windows "More info", then "Run anyway"; on
-  the Mac, System Settings › Privacy & Security › "Open Anyway"; on Linux nothing.
-- Tauri's updater plugin replaces bin/updates' app swap. Each system has one update file on a fixed release, replaced
-  whenever that system builds, signed with PR Watch's own free updater key (its public half in the app, its private
-  half a secret of the workflow); the app checks the signature before it installs. The releases are private for now,
-  so the app reads them with gh's login. PR Watch's own rules stay: the swap only between two checks, What's new, the
-  Update dialog; a running session goes on in its host.
-- A cost of ad hoc signing on the Mac: a keychain item allowed to one build asks again after an update, since each
-  build's signature differs. Only the usage read touches the keychain, and it is off until you turn it on.
-- It deletes bin/build-app.sh's Swift and DMG parts (app/ goes with the Swift app), release-dmg.yml (the matrix
-  replaces it) and bin/updates' app download and swap (appinstall.py, swap.py's app path). `prw-<tag>` stays, one per
-  system, for a checkout with no cargo.
-- How often the three build: Q8.
+1. **The Swift app** (app/PRWatch.swift) starts prw instead of Python:
+   - `startServer` (:236) runs `<home>/bin/prw serve`, not `/usr/bin/python3 <home>/dashboard/server.py` (:239-241).
+     It reads the same first line, `http://127.0.0.1:<port>/?t=<token>` (:262).
+   - `stopEverything` (:466) runs `prw quit` and `reopenWatcher` (:503) `prw reopen`, not `bin/pr-watch-ctl.sh
+     quit|reopen` (:474, :506).
+   - `report` (:947) runs `prw report`, not `/usr/bin/python3 bin/prwatch.py report` (:953).
+   - `toolsInstalled` (:196) no longer asks for /usr/bin/python3 and the Command Line Tools.
+   - The rest stays: /api/summary and /api/stream for the menu bar, `--notify`, the relaunch after a swap.
+   - bin/build-app.sh puts prw and the host in the app (both CPUs, signed ad hoc) and no Python.
+2. **The install**, `prw install --switch`, run once by prw serve's first start and by `./install.sh`:
+   - the LaunchAgent `local.pr-watch` is booted out and its plist removed from ~/Library/LaunchAgents/. It ran
+     `/usr/bin/python3 <repo>/bin/pr-watchd.py` every check interval (launchd/pr-watch.plist.template); prw serve,
+     started by the app, runs the checks itself;
+   - the old app's tmux server and its sessions end, once none of them works;
+   - the skills: skills-prw/ (rust-skills) becomes the installed skills, merged with your edits as an update does;
+   - Claude Code's settings: the SessionStart hook (session_list) and the permission rules name prw's words;
+   - a fresh pr-watch.db in ~/.pr-watch; the old JSON state, logs and records stay where they are (an item after the
+     switch deletes them);
+   - the trial's LaunchAgent and folder are removed.
+3. **First sight** (above): no burst of reviews. A ticket with no PR whose session ran in the old app starts again from
+   Start.
+4. **The dev tools** move onto prw's public words in one tools item, queued at the switch.
+5. **Back out:** the previous release; its Install writes its LaunchAgent again, and its old state is where prw left
+   it.
 
-## When Windows and Linux work end to end
+## The order of the items
 
-When the last Python piece is gone (73, the watcher) and the window is Tauri (29, 30). Until then they build and pass
-their tests on every item, and the window opens there for development. A preview sooner is Q10.
+Riskiest and most valuable first. Each item is sized for one runner session (S, M or L; an M or L gets a plan session
+first). Each ships on this Mac's cargo checks. Once queued, an item's text is dev/queue/items/<id>.md; its "Folds:" line
+names the queued items it replaces (the parked state machine and rust-* items among them).
 
-## The order of the pieces
-
-Riskiest and most valuable first; step 4 first. Sizes S, M, L; an XL is split.
-
-**A. The state machine**
-
-| # | Piece | Size | Needs | Why here |
+| # | Item | Size | Needs | Why here |
 |---|---|---|---|---|
-| 1 | sm-step4-0a: the ten state tables into prw (the nine the door keeps, and the review map's), `prw tables`; the lane's ground | L | rust-lane; Q5's four items | the door needs the rows where it lives; the ground (layout, adapter, prw required, three systems) proven on a piece with no change in behaviour |
-| 2 | sm-step4-0b: the store and the door in prw | L | 1 | every later part writes here: the riskiest change first |
-| 3 | sm-step4-1: refused moves park; done never dropped | M | 2 | API-4664, the first failure of 2026-10-28 |
-| 4 | sm-step4-2: Pushing owns the branch | M | 3 | orders#167, the second |
-| 5 | sm-step4-3: the whole picture each check, log-only | M | 4 | proves the rule before it decides; the check sends it, not the page |
-| 6 | sm-step4-4: the kept state decides | L | 5, quiet days | the working-out goes |
-| 7 | sm-step4-5: done picks the next | M | 6 | the owners' outcomes as one checked match |
-| 8-11 | sm-step4-6a, 6b, 6c, 6d: the ticket's step on events | M each | 7 | mergedend, finish, subtasks, sweep go |
-| 12 | sm-step4-7: the door refuses every move with no row | S | 11, 3 clean days, a yes | switched on by a release, never by itself |
-| 13 | sm-step5-6: "change asked" is an event; Reworking holds the merge | M | 12 | unparks chat-sessions-tell |
-| 14 | session-owner-one-record, into this lane | L | 13 (Q5) | one record per session; the session pieces build on it |
-| 15 | sm-step6-3: a PR's items as rows | L | 14 | the push and the cards read one state |
+| 1 | rust-ground: the layered workspace, prw-core, the testkit | L | | everything builds on it; the testkit makes outside tests possible |
+| 2 | rust-door: the tables and the door in pr-watch.db; refused parks | L | 1 | every later part writes here: the riskiest change first |
+| 3 | rust-pr-flow: a PR's state kept and owned; done picks the next by the priority | L | 2 | why we move: orders#167, orders#170, API-4664 |
+| 4 | rust-github-read: one check's read in GraphQL batches; a stuck repo fails alone | L | 3 | real pictures; gh on three systems |
+| 5 | rust-host: prw host, prw attach, prw sessions | L | 1 | the one way to run a session on all three systems: its risk shows early |
+| 6 | rust-serve: the unchanged page, its token, stream and phone listener | L | 1 | every route lives behind it; you can look at prw from here on |
+| 7 | rust-cards: My PRs, the review bands, the summary, the Stages map | L | 4, 6 | the page's main read, from kept states |
+| 8 | rust-guard: one word table per session kind; the PreToolUse guard | L | 1 | the boundary every session runs inside |
+| 9 | rust-sessions: sessions by job; one record per session | L | 3, 5, 8 | the state machine starts its owners |
+| 10 | rust-session-events: hooks, done ends, resume, the page's terminal, the Sessions sheet | L | 6, 9 | no more guessing from screens |
+| 11 | rust-check-loop: the loop in prw serve, its events and notifications | M | 7 | the LaunchAgent can go |
+| 12 | rust-pr-items: findings, comments, handed changes, failing checks as rows | M | 3 | the push and the cards read one state |
+| 13 | rust-push: the git adapter and Pushing's job | L | 4, 12 | GitHub writes; the job orders#167 lost |
+| 14 | rust-fix: Auto-fix and the fix session's words | L | 9, 13 | the most used session |
+| 15 | rust-rebase: Behind main, Rebase now, stacks, conflicts | L | 9, 13 | |
+| 16 | rust-merge: reviewers, checks, waits, Auto-merge | L | 9, 13 | |
+| 17 | rust-review-queue: when passes start; the queue; one held record | L | 7, 9, 11 | the most sessions at once |
+| 18 | rust-review-pass: the review session's words, the lock, the verdict, the AI note | L | 17 | |
+| 19 | rust-private-review: findings with marks, the read of staged work | M | 12, 18 | |
+| 20 | rust-jira: the adapter, My tickets' reads, Jira moves | L | 11 | |
+| 21 | rust-ticket-flow: a ticket's step kept; subtasks; reminders | L | 3, 20 | API-4664 |
+| 22 | rust-ticket-work: Start, plan and build sessions, their words | L | 9, 21 | |
+| 23 | rust-chat: the chat part, the read list, sessions told, the Ticket chat | L | 22 | |
+| 24 | rust-new-ticket: the New ticket chat, ticket-needed asks | M | 20, 23 | |
+| 25 | rust-errors-health: Errors, Health, Activity, Logs, events | L | 9, 11 | |
+| 26 | rust-settings: config.json, Undo, presets, rules, switches, refs | L | 6, 13 | |
+| 27 | rust-usage: the plan read, the limits that hold passes | M | 17, 26 | |
+| 28 | rust-setup: the first-run setup, `prw install`, Uninstall | L | 26 | the switch's install |
+| 29 | rust-updates: the release check, the app swap, What's new | L | 9, 28 | after the switch prw brings its own next release |
+| 30 | rust-skills: the shipped skills in prw's words | M | 14, 15, 16, 19, 22, 24 | the switch installs them |
+| 31 | rust-trial: prw read-only beside the old app | M | 10, 14, 15, 16, 19, 24, 25, 27, 29 | the parallel run |
+| 32 | rust-trial-report: the old app's acts beside prw's | M | 31 | the switch waits for it |
+| 33 | rust-switch: one install makes prw the app | L | 30, 32 | |
 
-**B. The long-running prw and the sessions** (tokio arrives at 16)
+## After the switch
 
-| # | Piece | Size | Needs | Why here |
-|---|---|---|---|---|
-| 16 | rust-serve: `prw serve`, the front; every address passes to Python | L | 1 | every route and the owners live behind it |
-| 17 | rust-session-host: `prw host`, `prw attach`, `prw sessions`, `prw send`; no kind uses them yet | L | 1 | the one way to run a session on all three systems |
-| 18 | rust-session-kinds: the fix, conflict and check sessions run in hosts; Open terminal runs `prw attach` | M | 17, 14 | the state machine's own sessions first |
-| 19 | rust-session-events: hooks report; ended when done; back with its memory | M | 18 | no more guessing from screens; memory freed |
-| 20 | rust-session-screen: the page watches a session (HTML every 2 s, phone too) | M | 19, 16 | the first htmx card: askama and htmx arrive |
-| 21 | rust-session-terminal: Settings › Terminal, its command per system | S | 18 | any terminal by command |
-| 22 | rust-owners: one task per PR; the cap | L | 19, 7 | the state machine drives the process, as the maintainer asked |
-| 23 | rust-guard: the PreToolUse guard in prw, every tool but Bash | L | 1 | 250 ms per tool call today; no Python on Windows |
-| 24 | rust-guard-bash: the guard's Bash rules | M | 23 | its shell parsing |
-| 25 | rust-session-reviews: review sessions in hosts; the review timer's loop into prw serve | L | 22 | the most sessions at once |
-| 26 | rust-session-tickets: plan and build sessions in hosts | L | 22 | they sat 12 h idle on 2026-10-29 |
-| 27 | rust-session-chats: chat sessions in hosts | M | 22 | the last kind |
-| 28 | rust-tmux-goes: tmux, core/tmux.py, the page's terminal (xterm.js, bin/terminal/, POST /api/terminal/open, the page's keys) | M | 25, 26, 27 | nothing runs in tmux any more |
-
-**C. The window**
-
-| # | Piece | Size | Needs | Why here |
-|---|---|---|---|---|
-| 29 | rust-window: Tauri replaces the Swift app; prw serve its sidecar; tray, panel, autostart, notifications | L | 16 | its packaging risks on three systems show early |
-| 30 | rust-releases: three installers by Tauri's bundler in one matrix workflow; Tauri's updater replaces the app swap; build-app.sh's DMG part, release-dmg.yml and the app swap go | L | 29 | an update must never split the window from prw |
-
-**D. The app's own jobs** (the git and gh twins arrive)
-
-| # | Piece | Size | Needs | Why here |
-|---|---|---|---|---|
-| 31 | rust-push: Pushing's job (one commit, a lease, the replies) | L | 22 | GitHub writes; the job orders#167 lost |
-| 32 | rust-merge: Merging's job | M | 31 | |
-| 33 | rust-rebase: Behind main's job, Rebase now | L | 31 | |
-| 34 | rust-conflict-check: the trial merge that reads "conflicts" | M | 33 | |
-| 35 | rust-check-rerun: Check failing's one rerun | M | 31 | |
-
-**E. The check's steps** (each `prw check <step>`, called by the Python watcher on macOS until 73)
-
-| # | Piece | Size | Needs | Why here |
-|---|---|---|---|---|
-| 36 | rust-check-read: the GitHub read, four repos at once, every call timed | L | 31 | the check's core |
-| 37 | rust-check-cards: the cards' read and the pictures from the same facts | L | 36 | |
-| 38 | rust-check-events: events.log, notifications, the automatic review's decision | M | 36 | |
-| 39 | rust-check-jira: the Jira read | M | 37 | |
-| 40 | rust-check-after: the after-check hooks, one item each (merged, team comments, main red, old state, errors recovered, chat sweep, plan usage, tickets) | S or M each | 37 | |
-| 41 | rust-check-health: the network pause and the health step | M | 36 | |
-| 42 | rust-check-update-look: the look for a release | M | 30 | |
-
-**F. The session words** (behind `prw ctl`)
-
-| # | Piece | Size | Needs |
-|---|---|---|---|
-| 43 | rust-ctl-front: pr-watch-ctl.sh runs `prw ctl`; a word not moved goes to its script; the skills say `prw` | S | 16 |
-| 44 | `open`, `ack`, `not-mine` | M | 15 |
-| 45 | `fixes-staged`, `post-replies`, `net-failed` | M | 31 |
-| 46 | `conflicts-solved`, `conflicts-call` | S | 33 |
-| 47 | `reply` | M | 15 |
-| 48 | `comment` | M | 15 |
-| 49 | `change`, `change-done` | M | 15 |
-| 50 | `claim`, `unclaim` | M | 14 |
-| 51 | `wait`, `unwait` | M | 32 |
-| 52 | `step`, `ask`, `unask`, `question`, `decided`, `repo` (split past L) | L | 26 |
-| 53 | `claim-ticket`, `unclaim-ticket`, `ticket-needed` | S | 52 |
-| 54 | `now` and the Stop hook's line | S | 19 |
-| 55 | `chat`, `ticket-draft` | M | 27 |
-| 56 | `code`, `board`, `prs`, `pr-checks`, `refs` | M | 36 |
-| 57 | `errors`, `errors-ack`, `report` | M | 16 |
-| 58 | `health`, `mac-waits`, `switches`, `paths` | S | 22 |
-| 59 | `review-stop`, `review-now`, `review-mine`, `queue-order` | M | 25 |
-
-**G. The routes, each with its card** (each item deletes the Preact part it replaces)
-
-| # | Piece | Size | Needs |
-|---|---|---|---|
-| 60 | the state map: /api/map, /api/map/diagram, /api/map/review, /api/map/review/diagram; ui/statemap goes | M | 20, 15 |
-| 61 | the stream: /api/stream in prw serve (a broadcast channel; files watched by notify); the cards refresh on it | M | 16 |
-| 62 | My tickets: its clicks (start, stop, build), its reads, its answers; three items | M each | 52 |
-| 63 | Jira's routes: jiramove(s), instructions, newticket | M | 62 |
-| 64 | Errors: /api/errors, acknowledge, page-error | M | 57 |
-| 65 | Sessions, runs, activity, logs (the archive's .gz) | M | 25 |
-| 66 | the small ones: waits, merged, teamcomments, refs, approve, whatsnew, phone, usage; one item each | S or M | 16 |
-| 67 | Settings: config, undo, rollback, rules, presets, ui; the config's loading moves, so prw reads config.json itself | L | 16 |
-| 68 | the switch words (`auto-*`, `mine-review-*`, `ticket-*`, `notify-*`, `auto-review-hours`) | M | 67 |
-| 69 | My PRs and the reviews' cards: /api/status, summary, health, /api/action by its groups | L, split | 37 |
-| 70 | the setup wizard, per system (gh, git, Claude Code found or installed) | L | 30 |
-| 71 | the pages, vendor files and fonts; the Python server goes | M | 70 |
-
-**H. The watcher last**
-
-| # | Piece | Size | Needs | Why here |
-|---|---|---|---|---|
-| 72 | rust-log-rotate: the daily step into archive/ | S | bugs/app-lifetimes | one caller, the watcher's day |
-| 73 | rust-watcher: the check loop in prw serve (the tick, Check now, Manual, working hours, the swap between checks) and its words (`status`, `run`, `shutdown`, `power-on`, `quit`, `reopen`, `events`, `log`, `notify-test`); the LaunchAgent goes, the window starts prw; pr-watchd.py, watch-prs.py, prwatch.py and core/log.py go | L | all | it calls everything. Then Windows and Linux work end to end |
+- The page moves to htmx card by card: each route returns its card's HTML (askama, from the same enums and state),
+  the page swaps it in, and its Preact part goes in the same item. The session's screen in the page (look A) is the
+  first card. xterm.js and the page's terminal go; Open terminal runs Settings › Terminal's command with `prw attach`.
+- The Tauri window replaces the Swift app; three installers per release from one matrix workflow; Tauri's updater
+  replaces the app swap. Then Windows and Linux work end to end.
+- The Python goes: bin/, dashboard/*.py, the Python tests, the old app's state files in ~/.pr-watch.
+- The dev tools read only prw's public words.
+- The features that waited for the switch (the sort of 2026-10-29), each built on prw.
 
 ## Decided
 
-The maintainer, 2026-10-29: "all your picks". Each answer below is the pick it was asked with.
+The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS a935071cc):
 
-1. Step 4 part 0 is two items: 0a the tables and the lane's ground, 0b the store and the door.
-2. Only prw opens pr-watch.db; Python reads and writes it through prw, one call per request. This replaces "Python's
-   own sqlite3" in "Reuse what time has tested".
-3. Logs go through tracing and tracing-subscriber, not tracing-appender; the decision's daily step stays.
-4. prw is required: install fails without it, and an update of a checkout rebuilds or downloads it.
-5. The bugs lane builds flow-truth-step-API-4664, subtask-waits-for-sibling, sm-step5-4 and sm-step5-5 before piece 1;
-   session-owner-one-record moves into this lane as piece 14.
-6. The crates above, each with its piece.
-7. Windows and Linux build and test on the private copy on github.com: the maintainer's Windows PC as its self-hosted
-   runner, Linux in Docker on this Mac, macOS on this Mac; GitHub's hosted runners once the public copy is out. This is
-   the maintainer's ask that "no workflows unless the maintainer asks" needs.
-8. macOS builds its installer at every release; Windows and Linux once a day and on the maintainer's word; all three at
-   every release once hosted runners build them.
-9. The dev tools stay on this Mac; WSL2 runs them when the maintainer builds from Windows.
-10. A Windows and Linux preview comes early: after the app's jobs (35), the check's steps, its loop and My PRs' cards
-    come next; on Windows and Linux a feature not moved yet is off.
-11. The weight budget is raised for htmx (16.9 KB gzip); Preact goes with its last component and xterm.js with tmux.
-12. The cap on live sessions is a setting, 4 by default. The Mac's memory ran out on 2026-10-28 because of fseventsd
-    (70 GB), not sessions (150 to 310 MB each).
-13. The state folder is `%USERPROFILE%\.pr-watch` on Windows, `~/.pr-watch` on macOS and Linux.
+1. A Rust item ships when cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run once a day on main's
+   head, a red system becomes a fix item.
+2. Python gets only the fixes you need now; a feature waits for its part in Rust.
+3. prw is built beside the old app: no Python caller switches to it, no fallback, no matching of the old words, log
+   lines, exit codes or JSON beyond what the page reads; its own empty pr-watch.db, nothing imported.
+4. The switch is one step, after a read-only parallel run that agrees with the old app.
+5. The page and the Swift app stay; prw serve serves them; htmx and Tauri come after the switch.
+
+Still true from "The Rust plan's choices" (2026-10-29, "all your picks"): only prw opens pr-watch.db; logs through
+tracing, not tracing-appender; Windows and Linux on the private github.com copy (the Windows PC as its self-hosted
+runner, Linux in Docker on this Mac); macOS installers at every release, Windows and Linux once a day and on the maintainer's word;
+the dev tools stay on this Mac (WSL2 when the maintainer builds from Windows); the weight budget raised for htmx (after the
+switch); live sessions capped by a setting, 4 by default; the state folder `%USERPROFILE%\.pr-watch` on Windows,
+`~/.pr-watch` on macOS and Linux.
+
+Changed by the evening's choice:
+- Step 4 part 0 as two items (0a, 0b): now rust-ground and rust-door.
+- prw required from the first piece: now prw is the app from the switch on; before it, nothing needs it.
+- The bugs lane's four table items before the first piece: no longer; their rules are in these items, and
+  session-owner-one-record is in rust-sessions.
+- A Windows and Linux preview after piece 35: now `prw serve --read-only` runs on any system in a browser from
+  rust-trial on; a live run there comes after the switch.
+- The door's log-only phase and its 3 clean days: prw refuses from its first item; the trial's report lists what it
+  refuses.
+
+## Questions
+
+Q1. Four new crates: reqwest with rustls (Jira and the usage read over HTTPS), jiff (local time for the working hours),
+qrcode (the phone's code) and sha2 (an update's SHA-256). My pick: yes to all four, time-tested and small. Else: port
+bin/phone/qr.py, and hand-written SHA-256 and time zones (more code, less tested).
+
+Q2. The trial's bar: three working days in a row with nothing old only, prw only or refused. My pick: three days.
+Else: a week.
+
+Q3. `prw trial start` writes a LaunchAgent on this Mac: macOS-only code that goes with the trial. My pick: yes. Else:
+you start `prw serve --read-only` by hand each day.
+
+Q4. First sight: your own PRs' heads at prw's first check count as reviewed. My pick: yes, no burst of private reviews
+at the switch. Else: each open PR of yours gets one private review then.

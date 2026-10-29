@@ -30,6 +30,7 @@ It hooks one point, `routes`: `GET /api/refs` (the repos as the last fetch left 
 | `sync(host, config)`, `status(config)` | the fetch of every repo, and what the last one recorded (no network) | `bin/selfrefs.py` |
 | `changed(config, name, since, paths)` | of `paths`, those the commit read changed since the commit `since`; all of them when the folder lacks `since` (a force-push) | `bin/selfrefs.py` |
 | `reads_of(config, session)`, `forget_reads(config, session)` | the files a review's session read (`{repo: {path: commit}}`), and dropping them | `bin/selfreview.py`, `bin/selfstart.py` |
+| `fetch_one(host, path, name, before)` | one folder fetched, its new record; moves only origin's main | `bin/chatreads/code.py` (a repo that is not a reference repo) |
 
 `bin/refs.py` stays the command's path: review sessions, the skills (`check-reference`'s `refs.sh`, pr-review,
 pr-fix, pr-implement) and their permission rules name it.

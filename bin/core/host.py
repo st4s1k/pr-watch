@@ -7,6 +7,8 @@ feature's insides; turning a feature off is not registering it. A feature's test
 from typing import Any
 
 POINTS = {                                             # each hook point: when it runs, what a hook gets and gives back
+    "check.start": "a check of the watcher about to start, before it writes a line: hook(config, state_dir, at); "
+                   "gives nothing",
     "check": "after each check of the watcher, its steps done: hook(config, state_dir, at); gives nothing",
     "pr.changed": "a PR the watcher read changed since its last check: hook(config, repo, pr, before); gives nothing",
     "card.parts": "what a PR's card shows: hook(config, repo, pr) -> a list of parts, [] for none",

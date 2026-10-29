@@ -986,9 +986,10 @@ def log_sizes():
     sizes = {}
     for name in ("events.log", "actions.log"):
         try:
-            sizes[name] = os.path.getsize(os.path.join(WATCH_DIR, name))
+            found = os.stat(os.path.join(WATCH_DIR, name))
+            sizes[name] = (found.st_ino, found.st_size)
         except OSError:
-            sizes[name] = 0
+            sizes[name] = (None, 0)
     return sizes
 
 
@@ -997,7 +998,8 @@ def new_lines(sizes):
     for name, source in (("events.log", "event"), ("actions.log", "action")):
         try:
             with open(os.path.join(WATCH_DIR, name)) as log:
-                log.seek(sizes.get(name, 0))
+                inode, size = sizes.get(name, (None, 0))
+                log.seek(size if os.fstat(log.fileno()).st_ino == inode else 0)   # another file: the day's move (bin/logs/)
                 for line in log.read().splitlines():
                     if LOG_LINE.match(line):
                         lines.append((line.partition(" ")[2], source))

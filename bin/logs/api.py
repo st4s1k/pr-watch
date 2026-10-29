@@ -13,6 +13,7 @@ read_days = rotate.read_days                           # (state_dir, name, days,
 
 
 def register(host):
-    """The day's move at the first check of the day (check). keep_logs_days is one of config.json's own keys."""
-    host.on("check", lambda config, state_dir, at: due(state_dir, host.clock().astimezone().date(),
+    """The day's move at the start of the first check of the day (check.start). keep_logs_days is one of
+    config.json's own keys."""
+    host.on("check.start", lambda config, state_dir, at: due(state_dir, host.clock().astimezone().date(),
                                                        config.get("keep_logs_days", KEEP_DAYS)))

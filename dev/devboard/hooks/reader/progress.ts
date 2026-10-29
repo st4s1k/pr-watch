@@ -20,7 +20,7 @@ import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { originLock } from './originlock.ts'
 import { ownCosts } from './owncost.ts'
-import { asRecord, exists, logLines, out, readJson, type Io } from './io.ts'
+import { asRecord, exists, out, pastLogLines, readJson, type Io } from './io.ts'
 import { modeOf } from './gatemode.ts'
 import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { laneDone } from './lanedone.ts'
@@ -89,7 +89,7 @@ async function watchdog(io: Io, f: Files, log: string[], running: boolean, start
 export async function read(io: Io, opts: Options): Promise<{ data: BoardData; from: string }> {
   const f = filesOf(io, opts.given)
   const start = await since(io, f, opts)
-  const log = await logLines(io, f.log)
+  const log = await pastLogLines(io, f.log)
   const { job } = parse(log)
   const { items, bugs: bugLines } = lanes(log, job)       // the feature runner's lines and the bug runner's, apart
   const testLines = tagged(log, TESTFIX)                  // the tests runner's, its tag off

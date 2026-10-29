@@ -7,13 +7,13 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { PS, psLines } from '../../devboard/hooks/reader/procs.ts'
 import { codeStamp, mtime } from './codestamp.mjs'
 import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { flowWorld } from './flowworld.mjs'
 import { laneMark, setLaneMark } from './lanestate.mjs'
+import { pastLines } from './logrotateworld.mjs'
 import { parkFacts, unparkAll } from './queuedir.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { sessionIn } from './sessionworld.mjs'
@@ -62,7 +62,7 @@ export function watchWorld(given) {
     laneMark: (key, kind) => laneMark(f.s, key, kind),
     setLaneMark: (key, kind, text) => setLaneMark(f.s, key, kind, text),
     stopped: loop.stopped,
-    lines: () => splitLines(readText(f.log)),
+    lines: () => pastLines(f.log),
     nap: loop.nap,
     // the doctor's lines are the watchdog's, no lane's; a lock its push holds says "a doctor"
     session: sessionIn({ ...f, tag: 'watchdog: ', who: 'a doctor' }, f.repo),

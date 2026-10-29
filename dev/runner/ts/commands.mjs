@@ -35,6 +35,8 @@ import { testsWorld } from './testsworld.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { toolsLoop } from './toolsloop.ts'
 import { toolsWorld } from './toolsworld.mjs'
+import { rotate } from './logrotate.ts'
+import { logRotateWorld } from './logrotateworld.mjs'
 import { loopExit, untilStop } from './untilstop.ts'
 import { unvip, vip } from './vip.ts'
 import { sleep } from './waitsworld.mjs'
@@ -53,13 +55,19 @@ const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(tool
 
 // The health loop (run-queue.sh health-loop): the health check every 30 s (the tool health-check writes
 // state/health.json): the runners and the dev board read it; and the lock on origin renewed while a runner runs, let
-// go once none does (originlock.ts's keepLock). The check runs as a node of its own, "cli.mjs health-check", which
-// the board's Watch finds (devboard/hooks/reader/lanehang.ts)
+// go once none does (originlock.ts's keepLock), and the logs' daily step (logrotate.ts; a failure is one queue.log
+// line, never the loop's end). The check runs as a node of its own, "cli.mjs health-check", which the board's Watch
+// finds (devboard/hooks/reader/lanehang.ts)
 function health() {
   for (;;) {
     spawnSync(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'health-check'],
       { stdio: ['ignore', 'ignore', 'inherit'] })
     keepLock(originLockWorld(f), RUNNERS.some((r) => tmuxWorld.has(r.name)))
+    try {
+      rotate(logRotateWorld(f))
+    } catch (error) {
+      sayer(f)(`logs: the daily step failed: ${error.message}`)
+    }
     sleep(30)
   }
 }

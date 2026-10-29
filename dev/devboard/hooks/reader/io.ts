@@ -2,6 +2,9 @@
 // (register.tsx ioOf), /progress's node entry from node itself (devboard/progress.mjs), the tests a fake. A read asks each
 // command once: the same command a second time in one read gets the first answer (memo).
 
+import { ymd } from './clock.ts'
+import { KEEP_DAYS, pastNames } from './logtable.ts'
+
 export type Ran = { code: number; out: string; cut: boolean }        // out: stdout as written; cut: past its first 4 MiB
 export type Entry = { name: string; kind: 'file' | 'dir' | 'other'; size: number; mtimeMs: number }
 export type Stat = { kind: 'file' | 'dir' | 'other'; size: number; mtimeMs: number }
@@ -75,6 +78,34 @@ export async function logLines(io: Io, path: string) {
   const lines = splitLines((await io.run(['/usr/bin/tail', '-c', '4000000', path])).out).slice(1)   // its first line cut short
   bigLog.set(path, { size: at.size, mtimeMs: at.mtimeMs, lines })
   return [...lines]
+}
+
+// A log's gzipped past days kept by path while the file stays as it is (an archive day does not change)
+const pastDays = new Map<string, { size: number; mtimeMs: number; lines: string[] }>()
+
+// A log's lines of the past days in its archive folder (state/archive/<name>-<day>.log, .gz after a day: runner/ts/
+// logrotate.ts), oldest first, then the file's own, which holds today. The last 7 days (the archive may keep more)
+export async function pastLogLines(io: Io, path: string) {
+  const dir = path.slice(0, path.lastIndexOf('/')) + '/archive'
+  const base = path.slice(path.lastIndexOf('/') + 1).replace(/\.log$/, '') + '-'
+  const listed = await io.list(dir)
+  const mine = listed.filter((e) => e.kind === 'file' && e.name.startsWith(base) && /^\d{4}-\d{2}-\d{2}\.log(\.gz)?$/.test(e.name.slice(base.length)))
+  const names = pastNames(mine.map((e) => e.name), ymd(io.now), KEEP_DAYS)
+  for (const key of pastDays.keys()) if (key.startsWith(dir + '/') && !names.includes(key.slice(dir.length + 1))) pastDays.delete(key)
+  const past = await Promise.all(names.map(async (name) => {
+    const file = dir + '/' + name
+    if (!name.endsWith('.gz')) return logLines(io, file)
+    const at = mine.find((e) => e.name === name)!
+    const kept = pastDays.get(file)
+    if (kept && kept.size === at.size && kept.mtimeMs === at.mtimeMs) return kept.lines
+    const whole = await io.run(['/usr/bin/gzip', '-dc', file])
+    const lines = whole.cut                                  // past 4 MiB: its last 4 MB, as logLines does for a big file
+      ? splitLines((await io.run(['/bin/sh', '-c', '/usr/bin/gzip -dc "$0" | /usr/bin/tail -c 4000000', file])).out).slice(1)
+      : splitLines(whole.out)
+    pastDays.set(file, { size: at.size, mtimeMs: at.mtimeMs, lines })
+    return lines
+  }))
+  return [...past.flat(), ...(await logLines(io, path))]
 }
 
 // Python's splitlines: no last empty line for a closing newline

@@ -6,10 +6,10 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { iso } from '../../devboard/hooks/reader/clock.ts'
-import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES } from '../../devboard/hooks/reader/watchlanes.ts'
 import { WATCHDOG } from './control.ts'
+import { pastLines } from './logrotateworld.mjs'
 import { folder } from './queuedir.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { readJson, readText } from './world.mjs'
@@ -58,6 +58,6 @@ export function facts(f) {
     }
   })()
   return { now: new Date(), watchdogLook: mtime(join(f.s, '.watchdog-up')), up, files: new Set(names.filter((n) => SWITCH.test(n))),
-    lines: splitLines(readText(f.log)), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {},
+    lines: pastLines(f.log), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {},
     folders, board }
 }

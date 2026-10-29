@@ -12,8 +12,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { entriesOf, kept } from '../errorstore.ts'
 import { errorwatch } from '../errorwatch.ts'
+import { pastLines } from '../logrotateworld.mjs'
 import { runnerErrors } from '../runnererrors.ts'
-import { pyJson, splitlines } from '../pyform.ts'
+import { pyJson } from '../pyform.ts'
 import { load, save, withLock } from '../records.mjs'
 import { appStateDir, folders, readText } from '../world.mjs'
 
@@ -81,7 +82,7 @@ export function errorWatchWorld({ state, log, home }, more = {}) {
     read: (path) => readFileSync(path, 'utf8'),
     write: (path, text) => writeFileSync(path, text),
     queueAdd,
-    log: () => splitlines(readText(log)),
+    log: () => pastLines(log),
     print: (line) => console.log(line),
     fail: (line) => console.error(line),
     ...more,

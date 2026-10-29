@@ -16,7 +16,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import files, tmux  # noqa: E402
+from core import tmux  # noqa: E402
 import background  # noqa: E402
 import limitsaid  # noqa: E402
 import netpasses  # noqa: E402
@@ -24,13 +24,18 @@ import passstop  # noqa: E402
 import planlimit  # noqa: E402
 import prwatch  # noqa: E402
 import queueplace  # noqa: E402
-from reviews import jobfiles, queue, ready, startsoon, startstep  # noqa: E402
+from reviews import held, jobfiles, queue, ready, startsoon, startstep, usagehold  # noqa: E402
 import stoppedlock  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"                            # 13:00 in Chisinau (UTC+3 in October)
 NINE_PM = "2026-10-06T18:00:00Z"                       # "resets 9pm (Europe/Chisinau)"
 SAID = "You've hit your session limit · resets 9pm (Europe/Chisinau)"
 FIRST = "2026-10-06T09:40:00Z"                         # the pass's first time in line, before its last event (AT)
+
+
+def until(config, now):
+    """When Claude's plan limit holds every start until, as the held record has it; None when it holds none."""
+    return (held.in_force(config, "any#1", now) or {}).get("until")
 
 
 def at(minutes=0):
@@ -102,10 +107,8 @@ class Turn(unittest.TestCase):
         self.assertNotIn("retried", waiting, "no try counted")
         self.assertEqual((waiting["at"], waiting["since"], waiting["placed"]), (AT, FIRST, 0),
                          "at its place: its last event, its first time in line, your order")
-        self.assertEqual(planlimit.until(self.config, at(4)), NINE_PM)
-        with mock.patch.object(prwatch, "clock", return_value=at(5)):
-            self.assertEqual(planlimit.until(self.config), NINE_PM)
-        self.assertIsNone(planlimit.until(self.config, prwatch.parse_stamp(NINE_PM)), "over at the reset")
+        self.assertEqual(until(self.config, at(4)), NINE_PM)
+        self.assertIsNone(until(self.config, prwatch.parse_stamp(NINE_PM)), "over at the reset")
 
     def test_a_one_more_try_and_a_review_now_stay_so(self):
         record = self.record(retried=True, asked=True)
@@ -134,7 +137,7 @@ class Turn(unittest.TestCase):
         late = prwatch.parse_stamp("2026-10-06T18:00:30Z")
         said = background.settle_one(self.config, sessions, record["name"], late)
         self.assertEqual(sessions, {}, "it ended: Claude Code does not go on by itself")
-        self.assertIsNone(planlimit.until(self.config, late), "no hold: the reset came")
+        self.assertIsNone(until(self.config, late), "no hold: the reset came")
         self.assertFalse(planlimit.holds(self.config, late))
         self.assertEqual([found for found in prwatch.read_errors(self.state) if found["message"] == planlimit.MESSAGE],
                          [], "nothing to say in Errors")
@@ -157,15 +160,38 @@ class Turn(unittest.TestCase):
         self.log(record, entry("assistant", SAID, "rate_limit"))
         background.settle_one(self.config, {record["name"]: record}, record["name"], at(4))
         self.assertEqual(self.queued()[0]["why"], "auto")
-        held = {"limit": "week budget", "until": "2026-10-06T20:00:00Z"}
-        files.write_json(background.home(self.config, "usageheld.json"), {"api#215": held})
+        usage = {"limit": "week budget", "until": "2026-10-06T20:00:00Z"}
+        held.end(self.config, held.EVERY, "limit")
+        usagehold.keep(self.config, "api#215", usage, at(4))
         with mock.patch.object(background, "active", return_value=(True, None)), \
-                mock.patch.object(planlimit, "until", return_value=None), \
                 mock.patch.object(prwatch, "live_claims", return_value={}), \
                 mock.patch.object(prwatch, "clock", return_value=at(5)):
             card = background.listing(self.config)["queue"]["api#215"]
-        self.assertEqual(card["usageWait"], dict(held, prompt="Use the pr-review skill on api PR 215"))
+        self.assertEqual(card["usageWait"], dict(usage, prompt="Use the pr-review skill on api PR 215"))
         self.assertNotIn("place", card, "none starts while a limit of the Usage tab holds it")
+
+    def test_with_two_holds_the_card_names_the_one_that_ends_last_and_none_starts_before_it(self):
+        record = self.record()
+        self.log(record, entry("assistant", SAID, "rate_limit"))
+        background.settle_one(self.config, {record["name"]: record}, record["name"], at(4))
+        usage = {"limit": "5 h window", "until": "2026-10-06T20:00:00Z"}   # the plan's limit resets at 18:00
+        usagehold.keep(self.config, "api#215", usage, at(4))
+
+        def card(minutes):
+            with mock.patch.object(background, "active", return_value=(True, None)), \
+                    mock.patch.object(prwatch, "live_claims", return_value={}), \
+                    mock.patch.object(prwatch, "clock", return_value=at(minutes)):
+                return background.listing(self.config)["queue"]["api#215"]
+        self.assertEqual(card(5)["usageWait"]["limit"], "5 h window", "the usage limit ends later: it is named")
+        self.assertNotIn("planUntil", card(5))
+        after_reset = 8 * 60                              # 18:00 UTC, the plan limit's reset: the usage hold goes on
+        self.assertIn("usageWait", card(after_reset))
+        self.assertNotIn("place", card(after_reset), "the pass waits until the later")
+        self.assertNotIn("usageWait", card(11 * 60), "both are over")
+        self.assertIn("place", card(11 * 60), "a hold that ends starts the pass at the next turn")
+        held.hold(self.config, held.EVERY, "limit", "2026-10-06T22:00:00Z", at(4), longest=True)
+        self.assertIn("planUntil", card(5), "the plan's limit now ends last: it is named")
+        self.assertNotIn("usageWait", card(5))
 
     def test_two_passes_that_meet_it_give_one_errors_line(self):
         first, second = self.record(), self.record("web", 77)
@@ -179,7 +205,7 @@ class Turn(unittest.TestCase):
         self.assertEqual(len(records), 1, prwatch.read_errors(self.state))
         self.assertEqual((records[0]["count"], records[0]["severity"]), (1, "warning"))
         self.assertIn(SAID, records[0]["detail"])
-        self.assertEqual(planlimit.until(self.config, at(5)), "2026-10-06T18:10:00Z", "the later reset holds")
+        self.assertEqual(until(self.config, at(5)), "2026-10-06T18:10:00Z", "the later reset holds")
         self.assertEqual(sorted((waiting["repo"], waiting["pr"]) for waiting in self.queued()),
                          [("api", 215), ("web", 77)], "each back in line")
 
@@ -197,7 +223,7 @@ class Turn(unittest.TestCase):
             reset = prwatch.parse_stamp(NINE_PM)
             self.assertEqual(background.tick(self.config, {}, now=reset + timedelta(minutes=1)),
                              [("api PR 215: started", None)])
-        self.assertFalse(os.path.exists(planlimit.path_of(self.config)), "the hold ended")
+        self.assertIsNone(held.get(self.config, held.EVERY, "limit"), "the hold ended")
         [found] = [found for found in prwatch.read_errors(self.state) if found["message"] == planlimit.MESSAGE]
         self.assertTrue(found.get("recoveredAt"), found)
         with open(os.path.join(self.state, "actions.log")) as log:

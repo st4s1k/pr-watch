@@ -166,7 +166,6 @@ import newerreview  # noqa: E402
 import passfolder  # noqa: E402
 from passnotes import tell  # noqa: E402  (what a turn said, told; other modules call it as background.tell)
 import pausepass  # noqa: E402
-import planlimit  # noqa: E402
 import preparing  # noqa: E402
 import prwatch  # noqa: E402
 import queueplace  # noqa: E402
@@ -732,12 +731,12 @@ def progress(config, name):
     return reviews.pass_progress(home(config, name, "status"))
 
 
-def may_start(config, entry, repo, key, *, hours, quiet, plan, folder, usage, in_pass, failed, claims):
+def may_start(config, entry, repo, key, *, hours, quiet, held, folder, in_pass, failed, claims):
     """True when the queued `entry` may start at the next free turn: asked for, or automatic inside the working hours
-    (hours); not waiting for its author (quiet), Claude's plan limit (plan) or a Usage tab limit (usage); its repo
-    watched with Auto review on; its own folder free (folder), its PR not running (in_pass) or failing to start
-    (failed), nor claimed by hand (claims)."""
-    return bool((entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and not plan and not usage
+    (hours); not waiting for its author (quiet), nor held by Claude's plan limit or a Usage tab limit (held, its card's
+    part: heldcard.of()); its repo watched with Auto review on; its own folder free (folder), its PR not running
+    (in_pass) or failing to start (failed), nor claimed by hand (claims)."""
+    return bool((entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and not held
                 and repo and not autotakes.off(config, repo, entry) and not folder and key not in in_pass
                 and entry["repo"] not in failed and key not in failed
                 and (entry["repo"], entry.get("pr")) not in claims)
@@ -758,8 +757,9 @@ def listing(config):
     it closes at the next turn; "open": someone has it open; "owes": it owes your session an answer; "asked": your
     session wrote to it; the pass starts after it closes), folderBusy ("web#77": the pass that works in its repo's
     own folder, repos[].folder, which takes one at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then),
-    planUntil (Claude's plan limit holds every start until its reset, bin/planlimit.py: only then), usageWait ({limit,
-    until}: a limit of Settings' Usage tab holds it, bin/reviews/usagehold.py: only then)}},
+    the hold in force, the one that ends last (bin/reviews/heldcard.py): planUntil (Claude's plan limit holds every start
+    until its reset, bin/planlimit.py) or usageWait ({limit, until, prompt}: a limit of Settings' Usage tab holds it,
+    bin/reviews/usagehold.py), only then}},
     "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
     same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by side)}: the files as the last
     turn (a cycle, the time keeper) left them; never an entry for the head a running pass reads, or one reviewed
@@ -783,7 +783,6 @@ def listing(config):
             continue
     waiting, apart, places = {}, {kind: {} for kind in shortpass.kinds()}, dict.fromkeys(prwatch.AT_ONCE_QUEUES, 0)
     hours = prwatch.working_hours(config, prwatch.clock().astimezone())["active"]   # outside them only asks start
-    plan = planlimit.until(config)                        # Claude's plan limit: nothing starts before its reset
     by_name, claims = {repo["name"]: repo for repo in config["repos"]}, prwatch.live_claims(config)
     records, failed = load(home(config, "sessions.json"), {}), load(home(config, "failing.json"), {})   # its start fails
     folders, in_pass = slots(config, records)[1:]        # a folder of yours: one pass at a time; in_pass: a PR whose
@@ -804,8 +803,8 @@ def listing(config):
                                                  **({"retried": True} if entry.get("retried") else {})}
             continue
         folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
-        usage = reviews.usage_wait(config, key, prwatch.clock())   # a limit of the Usage tab holds it: usageWait
-        ready = may_start(config, entry, repo, key, hours=hours, quiet=quiet, plan=plan, folder=folder, usage=usage,
+        card = reviews.held_card(config, key, prwatch.clock())   # the hold in force: planUntil or usageWait
+        ready = may_start(config, entry, repo, key, hours=hours, quiet=quiet, held=card, folder=folder,
                           in_pass=in_pass, failed=failed, claims=claims)
         if ready:
             places[queue_of(entry)] += 1
@@ -818,8 +817,8 @@ def listing(config):
             **({"private": True} if entry.get("private") else {}), **({"waitingSince": stamp(late)} if late else {}),
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}),
-            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}), **({"planUntil": plan} if plan else {}),
-            **usage, **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
+            **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}),
+            **card, **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
     on, why = active(config)
     failing = startfail.none_starts(failed) if on else None
     holds = {key: found for key, found in failed.items() if startfail.one_pr(key)} if on else {}   # its own start

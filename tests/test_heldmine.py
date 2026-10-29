@@ -14,11 +14,10 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
-from core import files  # noqa: E402
 import devhands  # noqa: E402
 import heldmine  # noqa: E402
 import ticketmine  # noqa: E402
-from reviews import records  # noqa: E402
+from reviews import usagehold  # noqa: E402
 
 NOW = datetime(2026, 10, 21, 9, 0, tzinfo=timezone.utc)
 HELD = {"limit": "week budget", "until": "2026-10-21T20:00:00Z"}
@@ -40,7 +39,7 @@ class Open(unittest.TestCase):
         self.addCleanup(patched.stop)
 
     def hold(self, key="api#7"):
-        files.write_json(records.home(self.config, "usageheld.json"), {key: HELD})
+        usagehold.keep(self.config, key, HELD, NOW)
 
     def test_a_held_review_opens_in_your_folder_named_after_the_pr_with_its_skill_line(self):
         self.hold()

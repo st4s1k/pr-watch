@@ -4188,10 +4188,17 @@ shipped is in `CHANGELOG.md`.
   budget ("resume 18 % · gap [switch] 1 %", `usage.resume`, `usage.gap`; the default gap is what the line climbs in about 8
   hours) picks the mode: on, passes stop at the line and go on once PR Watch's use is under the line less the gap, no pass
   cost counted (`usage/held.json`); off, the room check alone. Before the units a % costs are learned, or with the read
-  failed, nothing is held. A held PR stays in line (`background/usageheld.json`), its card says "Waits: week budget ·
+  failed, nothing is held. A held PR stays in line (its `usage` hold in `background/held.json`), its card says "Waits: week budget ·
   Tue 23:30"; Build it and a ticket's start say the same and wait; Auto-fix retries at the next check. One notification a
   day says PR Watch waits (`usage/told.json`); `usage/waits.json` keeps what holds each kind for the tab's head, and
   `usage/series.json` PR Watch's week use every 15 minutes for its chart.
+- **A review pass has one held record: why it waits and until when (2026-10-29).** `background/held.json` keeps, per
+  PR (or for every pass), each reason (`limit`, `usage`; `network`, `hours`, `pause` follow) with its since and until,
+  written only by `bin/reviews/held.py`'s `hold()` and `end()`. Every reader asks `in_force()`: the hold that ends last
+  wins, so a pass waits for the last one and its card names that one. `usageheld.json` and `planlimit.json` are folded
+  in once and gone. Why: five files each kept a reason and an end; two holds that ended at different times started a
+  pass early or named the wrong reason (the maintainer, 2026-10-27, "Park until the state machine's pause rule"). Built
+  in parts: the plan limit and the Usage tab's limits first.
 - **The check's interval is the only timer for remote state.** Every check reads GitHub and Jira fresh from its own
   round's data; a read or a retry that failed goes again at the next check (`bin/core/checkround.py`: something kept
   before the last check started is due), never on a timer of its own. Reads are batched into GraphQL: your PRs'

@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
-from reviews import api, ready, startstep, usagehold  # noqa: E402
+from reviews import api, held, heldcard, ready, startstep, usagehold  # noqa: E402
 from core import statemachine  # noqa: E402
 from kit import Kit  # noqa: E402
 from reviews.tests.test_sessionfiles import Top  # noqa: E402
@@ -159,17 +159,29 @@ class QueueAndStarts(unittest.TestCase):
         checkout.assert_not_called()
         self.assertEqual(top.called("usage_held"), [(self.config, "full", NOW)])
         self.assertEqual(take.call_args_list[1].kwargs["skip"], {"api#7"}, "the next pick leaves it out")
-        self.assertEqual(usagehold.of(self.config, "api#7", NOW),
+        self.assertEqual(heldcard.of(self.config, "api#7", NOW),
                          {"usageWait": dict(held, prompt="Use the pr-review skill on api PR 7")})
-        self.assertEqual(usagehold.of(self.config, "api#7", NOW.replace(day=16)), {}, "its time is over")
-        usagehold.keep(self.config, "api#9", dict(held, private=True))
-        self.assertEqual(usagehold.of(self.config, "api#9", NOW)["usageWait"]["prompt"],
+        self.assertEqual(heldcard.of(self.config, "api#7", NOW.replace(day=16)), {}, "its time is over")
+        usagehold.keep(self.config, "api#9", dict(held, private=True), NOW)
+        self.assertEqual(heldcard.of(self.config, "api#9", NOW)["usageWait"]["prompt"],
                          "Use the pr-review skill in private mode on my own PR api PR 9", "your own PR: a private review")
         top.answers["usage_held"] = lambda config, kind, now: None
         with mock.patch.object(startstep.startpick, "take_next", side_effect=[(API, first), None]), \
                 mock.patch.object(startstep.folders, "checkout", side_effect=RuntimeError("it started")):
             startstep.start_next(top, self.config, {}, NOW)
-        self.assertEqual(usagehold.of(self.config, "api#7", NOW), {}, "no limit holds it now: the note goes")
+        self.assertEqual(heldcard.of(self.config, "api#7", NOW), {}, "no limit holds it now: the note goes")
+
+    def test_a_pass_another_hold_keeps_stays_in_line_when_the_usage_tab_says_nothing(self):
+        first = {"repo": "api", "pr": 7, "why": "auto"}
+        held.hold(self.config, held.EVERY, "limit", "2026-10-15T20:00:00Z", NOW)
+        top = self.top(pass_kind="full", usage_held=lambda config, kind, now: None, private_kind=None,
+                       private_review=None, pr_key=lambda name, number: f"{name}#{number}", queue_of="prs", at_once=2,
+                       not_started=[], start_round=lambda *given: mock.Mock(end=lambda: []))
+        with mock.patch.object(startstep.startpick, "take_next", side_effect=[(API, first), None]) as take, \
+                mock.patch.object(startstep.folders, "checkout") as checkout:
+            startstep.start_next(top, self.config, {}, NOW)
+        checkout.assert_not_called()
+        self.assertEqual(take.call_args_list[1].kwargs["skip"], {"api#7"}, "the next pick leaves it out")
 
     def test_a_stopped_pass_takes_its_lock_off_through_the_top(self):
         record = {"repo": "api", "pr": 7, "name": "review-api-7", "session": "s-7"}

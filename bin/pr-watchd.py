@@ -109,6 +109,7 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 import autoagain, background, cardread, codeswap, eventnews, mineevent, pausedstart, reporead  # noqa: E402,E401
 from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
+from logs import api as logs  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 from stuckwatch.guard import Guard  # noqa: E402
 import chatstart, claudeupdate, neededtell, ownerclash, selfrefs, startsoon, stepsrun, ticketstart, updatestep  # noqa: E402,E401
@@ -139,8 +140,7 @@ def now():
 
 def append(name, line):
     """One line per entry: the dashboard reads each line as one timestamped entry."""
-    with open(os.path.join(STATE, name), "a") as out:
-        out.write(f"{now()} {' '.join(str(line).split())}\n")
+    prwatch.log_action(STATE, line, name)
 
 
 def notify(text, url=None, group=None, subtitle=None, card=None):
@@ -643,7 +643,7 @@ def check_for_update():
 if __name__ == "__main__":
     # each hooks its turn after a check: My tickets' next subtask, the chats' idle sweep, an old Claude Code's restart,
     # your PRs' reference-repo reads compared with main, an error when two parts disagree on who owns a PR's step, the key of
-    # a ticket made for a ticket's session's ask, told to it
-    for plugin in (ticketstart, chatstart, claudeupdate, selfrefs, ownerclash, neededtell):
+    # a ticket made for a ticket's session's ask, told to it, the day's move of the logs into archive/
+    for plugin in (ticketstart, chatstart, claudeupdate, selfrefs, ownerclash, neededtell, logs):
         plugin.register(prwatch.HOST)
     codeswap.run(main, lambda line: print(line) if dry_run else prwatch.log_action(STATE, line))

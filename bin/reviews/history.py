@@ -1,5 +1,6 @@
 """Every Claude session PR Watch starts, live or ended: <state_dir>/sessions.log, one JSON line per start and per end
-(the records in background/sessions.json and reopened.json are dropped when a window closes), kept KEPT_DAYS.
+(the records in background/sessions.json and reopened.json are dropped when a window closes), kept as long as the
+logs: keep_logs_days (bin/logs/).
 
     {"at", "event": "start", "tmux", "session", "repo", "pr", "job", "head", "limit", "stay", "kind", "model",
      "effort", "ender"}                                       kind, model, effort: models.py (none before); job: what
@@ -17,7 +18,7 @@
 
 book() reads it back: each start is one session, known by its window's name while it lives; an end in that name ends it,
 and so does a newer start in the same name ("replaced by a newer review": start() closes a PR's older window). Each
-check (bin/rogue.py check()) drops what is older than KEPT_DAYS and ends a session no record holds any more (tidy()),
+check (bin/rogue.py check()) ends a session no record holds any more (tidy()),
 unless its ender writes its end, so no row says "running" for a window long gone. Never raises: a log that cannot be
 written must not stop a start or an end. A "found" line belongs to the pass of its session: its first start (a
 reopened one has its id).
@@ -27,14 +28,14 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, files  # noqa: E402
+from core import clock, files, log  # noqa: E402
+from logs import api as logs  # noqa: E402
 
 LOG = "sessions.log"
-KEPT_DAYS = 28
 GONE = "its window is gone"
 NO_RECORD = "PR Watch no longer held it"
 SIGNALS = {"exited with status ": "died: exit ", "was stopped by signal ": "died: signal "}   # core/tmux.py dead()'s words
@@ -51,13 +52,8 @@ def tmux_of(record: Mapping[str, Any]) -> Optional[str]:
 
 
 def write(config: Mapping[str, Any], line: Mapping[str, Any], now: Optional[datetime] = None) -> None:
-    line, path = dict(line, at=(now or clock.clock()).strftime(clock.STAMP)), path_of(config)
-    try:
-        with files.locked(path):                       # never between tidy()'s read and its write
-            with open(path, "a") as log:
-                log.write(json.dumps(line, sort_keys=True) + "\n")
-    except OSError:
-        pass
+    line = dict(line, at=(now or clock.clock()).strftime(clock.STAMP))
+    log.append(config["state_dir"], json.dumps(line, sort_keys=True), LOG)
 
 
 def started(config: Mapping[str, Any], record: Mapping[str, Any], now: Optional[datetime], job: str,
@@ -96,20 +92,17 @@ def died(how: Optional[str], server: Optional[str]) -> str:
 
 
 def lines(config: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    """The log's lines, oldest first; one that does not parse is left out."""
+    """The log's lines of the last keep_logs_days days and today, oldest first; one that does not parse is left out."""
     found = []
-    try:
-        with open(path_of(config), errors="replace") as log:
-            for text in log:
-                try:
-                    line = json.loads(text)
-                except ValueError:
-                    continue
-                if isinstance(line, dict) and (line.get("event") in ("start", "end", "move") and line.get("tmux")
-                                               or line.get("event") == "found" and line.get("session")):
-                    found.append(line)
-    except OSError:
-        pass
+    today = clock.clock().astimezone().date()
+    for text in logs.read_days(config["state_dir"], LOG, config.get("keep_logs_days", logs.KEEP_DAYS), today):
+        try:
+            line = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(line, dict) and (line.get("event") in ("start", "end", "move") and line.get("tmux")
+                                       or line.get("event") == "found" and line.get("session")):
+            found.append(line)
     return found
 
 
@@ -177,22 +170,11 @@ def held_in(books: Iterable[str]) -> Set[str]:
 
 def tidy(config: Mapping[str, Any], now: datetime, books: Sequence[str],
          how: Optional[Callable[[str], str]] = None) -> int:
-    """Each check: the lines older than KEPT_DAYS go, and a session with no end that no record holds any more gets
-    one, NO_RECORD; one whose ender writes its end gets one only once its window no longer runs (how(its window): how
-    it ended, "" while it runs), in case its ender does not look for a while. books: the paths of sessions.json and
-    reopened.json, read and held locked (in that order, as a start, an end or a move takes them) while it decides, so
-    no record is seen halfway. Returns how many it ended."""
-    path, since = path_of(config), (now - timedelta(days=KEPT_DAYS)).strftime(clock.STAMP)
-    if not os.path.exists(path):
-        return 0
-    try:
-        with files.locked(path):
-            every = lines(config)
-            kept = [line for line in every if line["at"] >= since]
-            if len(kept) != len(every):
-                files.write_text(path, "".join(json.dumps(line, sort_keys=True) + "\n" for line in kept))
-    except OSError:
-        return 0
+    """Each check: a session with no end that no record holds any more gets one, NO_RECORD; one whose ender writes its
+    end gets one only once its window no longer runs (how(its window): how it ended, "" while it runs), in case its
+    ender does not look for a while. books: the paths of sessions.json and reopened.json, read and held locked (in
+    that order, as a start, an end or a move takes them) while it decides, so no record is seen halfway. Returns how
+    many it ended."""
     with files.locked(books[0]), files.locked(books[1]):
         held = held_in(books)
         loose = [row for row in book(config) if not row["endedAt"] and row["tmux"] not in held and not row["ender"]]

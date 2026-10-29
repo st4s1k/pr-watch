@@ -31,7 +31,7 @@ page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings**
 
 ## Sessions
 
-**Sessions**, next to **Activity**: every Claude session PR Watch started, live or ended, kept 4 weeks, live first.
+**Sessions**, next to **Activity**: every Claude session PR Watch started, live or ended, kept as long as the logs (7 days), live first.
 Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
 More than a page: ‹ 1 2 › under the rows, at the right.
 
@@ -55,6 +55,6 @@ Each check looks for them; one found again at the next check is one warning in [
 recovered once none is left. PR Watch's own tmux server and the review timer show as such, never as rogue: `ps` shows
 the server as `tmux new-session -s review-billing-72`, the name of the first window it ever made, not a session.
 
-It is read from `sessions.log` in the state folder (one line per start and per end, and one per private pass with
+It is read from `sessions.log` in the state folder, with its past days in `archive/` (one line per start and per end, and one per private pass with
 what it found), the records of the sessions that
 run, `tmux` and `ps`.

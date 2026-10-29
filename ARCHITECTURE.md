@@ -16,7 +16,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · oldstate · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · branchhold · apppush · conflictsession
+             · sessions · checksteps · chat · cards · devsession · skills · activity · terminal · branchhold · apppush · conflictsession · logs
              · (the rest)
                            |
          ----------------- core -------------------

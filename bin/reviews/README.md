@@ -34,7 +34,7 @@ job per module:
   Code's own by default.
 - `claudedefaults.py`: Claude Code's own model and effort, which a session runs with when PR Watch passes none, for
   Settings' "Default (…)" choices. Read from Claude Code's settings and a session's transcript, never written.
-- `history.py`: `sessions.log`, every session PR Watch starts, live or ended.
+- `history.py`: `sessions.log`, every session PR Watch starts, live or ended, kept as long as the logs (`keep_logs_days`).
 - `memory.py`: the memory each running pass takes, and a queue's average.
 - `switchoff.py`: a switch turned off takes the PRs it stops off the queue, told by Save's save.done point; since
   when it is off.
@@ -180,7 +180,7 @@ happening>", line 2 what it waits for), `status.skipped.json` (the steps it skip
 loop's step starts, what the lock shows, the finished steps), `status.pass.json` (what its start kept: marker, head,
 the loop's pid, the session's folder, when it began; and its end's open comments), `status.log` (the loop's output),
 and the session's `status.workflows`, `status.agents.json`, `status.interval`. `<state_dir>/sessions.log`: one JSON
-line per start, end, move and "found". Also in `background/`: `ended.json` (a window that closed with nothing to
+line per start, end, move and "found", today's; past days in `archive/` (`bin/logs/`), read back for `keep_logs_days`. Also in `background/`: `ended.json` (a window that closed with nothing to
 answer, for its card), `rogue.json` (the last check's rogue sessions), and the marks `freed`, `freed.<queue>` and
 `start-step`. `<state_dir>/jobs/<session>/`: a session's link to the scripts and its first prompt;
 `<state_dir>/app-old/<version>/`: a version kept for the jobs that run on it.

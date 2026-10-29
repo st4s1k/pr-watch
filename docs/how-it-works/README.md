@@ -42,7 +42,8 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 
 **In the state folder:**
 
-- `events.log` and `actions.log`: what the watcher saw and what it did.
+- `events.log` and `actions.log`: what the watcher saw and what it did. A log holds today; each past day is
+  `archive/<name>-<day>.log.gz` (read with `zless`), kept 7 days (`bin/logs/`). `errors.log`, the open errors, stays.
 - `main-ci.json`: each repo's main as last settled, red or green, and since when it is red: the notifications when
   main goes red or green again (`bin/mainred/`).
 - `health.json`: what the last check found. `errors.log`: one record per distinct error.

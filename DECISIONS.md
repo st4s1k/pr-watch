@@ -4475,6 +4475,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the old app for a few days, compared with what the old app did (GitHub's Scientist), and the switch waited for them
   to agree.
 
+- **The Rust plan's last calls (2026-10-30).** (1) Four new crates: reqwest with rustls (Jira and the usage read over
+  HTTPS), chrono (local time: the working hours and the reminders), qrcode (the phone's code) and sha2 (an update's
+  SHA-256). On crates.io that day: reqwest 853 M downloads, rustls 1.06 B, chrono 928 M, sha2 1.14 B, qrcode 24 M with
+  no release since July 2024 (a finished crate: QR codes do not change). jiff was set aside: younger, still 0.2. (2) At
+  the switch, the open PRs' heads count as reviewed: prw starts with its empty db and does not review them again; the
+  maintainer reviews one by hand if needed. Why: the maintainer, 2026-10-30: "looks good on crates", and on the heads:
+  "ok, I can manually review if needed".
+
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new
   macOS-only code is written. What differs per system (a session's terminal, starting at login, notifications, the

@@ -54,6 +54,7 @@ export function controlWorld(f) {
     say: sayer(f),
     print: (line) => console.log(line),
     now: () => new Date(),
+    board: process.env.PRW_BY === 'board',
     sleep,
   }
 }

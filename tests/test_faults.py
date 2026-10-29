@@ -79,7 +79,20 @@ class Notifications(unittest.TestCase):
             out.write("#!/bin/sh\n" + script + "\n")
         os.chmod(path, 0o755)
 
+    def test_with_the_system_notifier_off_and_no_log_nothing_is_shown(self):
+        calls = os.path.join(self.state, "osascript.calls")
+        self.tool("osascript", f"echo called >> '{calls}'")
+        self.assertEqual(prwatch.notify({"state_dir": self.state}, "api #199 needs your call"), "off")
+        self.assertFalse(os.path.exists(calls), "osascript was not run")
+        self.assertEqual(records(self.state), [], "off is no failure")
+
     def test_a_notification_no_sender_shows_is_one_warning_and_never_a_notification(self):
+        # the real senders are off here by patch, not by PR_WATCH_NO_SYSTEM_NOTIFIER, which now turns osascript off too
+        for sender in ("notifier", "app_notifier"):
+            patched = mock.patch.object(prwatch, sender, lambda: None)
+            patched.start()
+            self.addCleanup(patched.stop)
+        os.environ["PR_WATCH_NO_SYSTEM_NOTIFIER"] = ""
         config = {"state_dir": self.state}
         announced = []
         patched = mock.patch.object(model, "announce", lambda host, record, *a: announced.append(record))

@@ -72,7 +72,7 @@ repos[].folder is the local clone it runs in (optional).
 
 Environment: PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one); PR_WATCH_NOTIFIER_LOG writes
 notifications to that file instead of showing them; PR_WATCH_NO_SYSTEM_NOTIFIER=1 ignores a
-terminal-notifier outside PATH, and the desktop app's own notifications; PR_WATCH_NOW (a stamp, or a file
+terminal-notifier outside PATH, the desktop app's own notifications and osascript (with no log nothing is shown); PR_WATCH_NOW (a stamp, or a file
 holding one) fixes the clock of claims, the watch owner, the working hours, when an update look or retry is due and
 when the next check is (tests; the hours read it in the local time zone, TZ).
 """
@@ -1264,7 +1264,7 @@ def notify(config, text, url=None, group=None, subtitle=None, card=None):
     terminal-notifier. A click opens `card`, a PR's card in the dashboard (core/pagelink.py: the app's window there,
     else the running page), else `url`; a newer one with the same `group` replaces the older; otherwise osascript (a
     click opens Script Editor). Returns the sender used, or "off": the person turned the app's notifications off, so
-    no other sender shows it either."""
+    no other sender shows it either; PR_WATCH_NO_SYSTEM_NOTIFIER=1 with no log shows nothing and returns "off" too."""
     title = config.get("title") or DEFAULTS["title"]
     log = os.environ.get("PR_WATCH_NOTIFIER_LOG")
     if log:
@@ -1272,6 +1272,8 @@ def notify(config, text, url=None, group=None, subtitle=None, card=None):
             out.write(json.dumps({"title": title, "text": text, "url": url, "card": card, "group": group,
                                   "subtitle": subtitle}) + "\n")
         return "log"
+    if os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":   # a test or a leftover sandbox process: never the screen
+        return "off"
     senders = []
     app = app_notifier()
     if app:

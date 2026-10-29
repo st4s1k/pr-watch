@@ -21,7 +21,8 @@ what is left for you.
 | Name | What it does |
 |---|---|
 | `FINDING_STATES`, `asked(state_dir, repo, number, ids)` | a finding's state table, and your session asking the review about findings (one line of state-machine.log each) | `bin/statesctl.py`, `bin/threadreview.py` |
-| `settle`, `pick`, `of`, `reviewed`, `drop` | the review's verdict on a round; your pick on the card for a finding gone to you (final); one PR's debates; a new review keeps only those of the findings it still has; a merged PR's gone |
+| `closed(state_dir, repo, number, ids, mark, by_hand)` | findings the review closed (a mark, the push with their fix, a pass that no longer finds them) leave asked or debating in the state log at once; a mark taken off, or a finding never asked, logs nothing |
+| `settle`, `pick`, `of`, `reviewed`, `known`, `drop` | the review's verdict on a round; your pick on the card for a finding gone to you (final); one PR's debates; a new review keeps only those of the findings it still has; the PRs with a debate or an open finding; a merged PR's debates gone and its open findings ended |
 | `card`, `quiet`, `calls` | the card's line per finding and its top line; the findings nobody waits on; the ones gone to you |
 | `rules`, `FIX_RULE`, `fix_problem`, `fix_fields` | the review's words for a debate; the best fix rule, its check and the fallback it keeps |
 | `VERDICTS`, `PICKS` | agreed, not a problem, left as is, round, repeated; the card's two picks |

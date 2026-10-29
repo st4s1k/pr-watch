@@ -17,6 +17,7 @@ import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
+import { keepWork } from './keepwork.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
 import { partFile, slugOf } from './names.ts'
@@ -95,7 +96,9 @@ export function shipWorld(f, end = '', queueLane = '') {
     head: (dir) => out(dir, 'rev-parse', 'HEAD'),
     checkout: (dir, sha) => ok(dir, 'checkout', '-q', '--detach', sha),
     fixTree: (sha) => {
-      if (isDir(f.fix)) git(f.fix, 'rebase', '--abort')
+      // a doctor may be working here (2026-10-29): what is uncommitted goes on a stopped/ branch, not wiped
+      const kept = keepWork(f.fix, 'fix', 'Left in the fix folder')
+      if (kept) say(`kept what the fix folder had uncommitted: branch ${kept.branch}`)
       return at(f.fix, sha) && ok(f.fix, 'clean', '-fdq')   // no file a session left: test_docs reads the folder
     },
     rebase: (dir, sha, onto, from) => (ok(dir, 'checkout', '-q', '--detach', sha)

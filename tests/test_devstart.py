@@ -476,6 +476,16 @@ class DevStart(Setup):
         self.ended_start(datetime(2026, 10, 7, 9, 30, tzinfo=timezone.utc))
         self.assertTrue(devstart.read(self.config)[TIE]["bootEnded"])
 
+    def test_one_that_ended_keeps_when_it_began(self):
+        self.ended_start()
+        self.assertEqual(devstart.read(self.config)[TIE]["began"], "2026-10-07T09:00:00Z")
+
+    def test_a_start_again_marks_its_record_so_a_quick_second_end_asks(self):
+        need = {"why": "started again · a staged fix", "said": "x", "takes": False, "again": True}
+        self.ended_start()
+        self.assertEqual(devstart.claim(self.config, TIE, "api#199", "ABC-120", T0, need), "claimed")
+        self.assertTrue(devstart.read(self.config)[TIE]["again"])
+
     def test_one_that_ended_with_no_restart_between_does_not(self):
         self.ended_start(datetime(2026, 10, 7, 8, 0, tzinfo=timezone.utc))
         self.assertFalse(devstart.read(self.config)[TIE]["bootEnded"])

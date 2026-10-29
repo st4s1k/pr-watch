@@ -89,7 +89,7 @@ def ended(config, now):
             devstart.failed(config, ticket, kept["pr"], kept["ticket"], f"its session ended at once ({how})", now,
                             *thread.pr_of(kept["pr"]))
         else:
-            devstart.change(config, ticket, dict(kept, state="ended", at=devstart.stamp(now), why=how,
+            devstart.change(config, ticket, dict(kept, state="ended", at=devstart.stamp(now), began=kept["at"], why=how,
                                                       bootEnded=boot.between(prwatch.parse_stamp(kept["at"]))))
         said.append(f"{kept['pr']}: the session Auto-fix started for {kept['ticket']} ended ({how})")
     return said

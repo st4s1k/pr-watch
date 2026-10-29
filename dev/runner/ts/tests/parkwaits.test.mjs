@@ -41,7 +41,7 @@ test('a Waits it cannot read stays parked and is shown', () => {
 
 // A made-up ParkWorld: <unparkAll> answers with the ones it moves (all by default)
 function world(items, f, pick = (b) => b) {
-  const w = { calls: [], said: [], told: [], parkFacts: () => ({ parked: items, facts: f }) }
+  const w = { calls: [], said: [], told: [], sortParked: () => null, parkFacts: () => ({ parked: items, facts: f }) }
   w.unparkAll = (back) => {
     w.calls.push(back.map((b) => b.id))
     return pick(back)
@@ -66,6 +66,18 @@ test('parkLook moves the met items with one line per condition', () => {
   gone.parkFacts = () => null
   parkLook(gone)
   assert.deepEqual(gone.calls, [])
+})
+
+test('parkLook says and tells the parked sort\'s line once, and nothing for none', () => {
+  const w = world([], facts())
+  w.sortParked = () => 'Parked items sorted once: 2 to later'
+  parkLook(w)
+  assert.deepEqual(w.said, ['watchdog: Parked items sorted once: 2 to later'])
+  assert.deepEqual(w.told, [['pr-watch-dev', 'Parked items sorted once: 2 to later']])
+  const none = world([], facts())
+  parkLook(none)
+  assert.deepEqual(none.said, [])
+  assert.deepEqual(none.told, [])
 })
 
 test('a refused move is not counted and is tried next look', () => {

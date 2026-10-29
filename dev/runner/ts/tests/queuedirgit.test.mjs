@@ -617,3 +617,50 @@ test("a shipped or parked item's plan file goes; dropOldPlans removes the plans 
   assert.equal(k.node('console.log(q.dropOldPlans())'), '1')
   assert.deepEqual(readdirSync(plans), ['tools-three-things.md'])
 })
+
+// A pair written straight into parked/<lane>/ (committed by a sync), with its Waits
+function parkedPair(k, lane, id, waits) {
+  const root = join(k.tools, 'queue')
+  writePair(root, 'parked', { id, title: `Title of ${id}.`, size: 'S', kind: 'bug', lane, content: [`items/${id}.md`],
+    confirmed: [], waits, needs: [], steps: [], parked: { at: '2026-10-23 08:00', why: 'a wait' } }, `Words of ${id}\n`)
+  ok(k.run('queuedir', ['sync']))
+}
+
+test('unparkAll moves parked pairs back, one queue.log line each, one commit; a failed one stays with one Errors row', (t) => {
+  const k = pairClone(t)
+  parkedPair(k, 'tools', 'one', ['maintenance mode'])
+  parkedPair(k, 'app', 'two', ['maintenance mode'])
+  const lockedDir = join(k.tools, 'queue', 'parked', 'app')
+  chmodSync(lockedDir, 0o555)                       // the app one cannot leave parked/app
+  try {
+    const went = JSON.parse(k.node(`process.env.QUEUE_BY = 'the watchdog'
+      console.log(JSON.stringify(q.unparkAll([{ lane: 'tools', id: 'one', why: 'maintenance mode' },
+        { lane: 'app', id: 'two', why: 'maintenance mode' }])))`))
+    assert.deepEqual(went.map((b) => b.id), ['one'])
+  } finally {
+    chmodSync(lockedDir, 0o755)
+  }
+  assert.deepEqual(k.folder('tools'), ['one.json'])
+  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'tools', 'one.json')))
+  assert.equal(json(k, 'tools', 'one.json').parked, undefined)
+  assert.deepEqual(json(k, 'tools', 'one.json').waits ?? [], [])   // met: a later park is not undone
+  assert.ok(existsSync(join(k.tools, 'queue', 'parked', 'app', 'two.json')))
+  assert.deepEqual(k.folder('app'), [])
+  assert.match(k.log(), /tools: Title of one\.: parked → queued \(maintenance mode\) by the watchdog/)
+  assert.equal(k.log().split('\n').filter((l) => l.includes('not queued: queue move:')).length, 1, k.log())
+  assert.equal(last(k), 'unparked: 1 item (maintenance mode)')
+})
+
+test('parkFacts lists parked items with their waits, done and open ids, and maintenance from state/MAINTENANCE', (t) => {
+  const k = pairClone(t)
+  parkedPair(k, 'tools', 'one', ['state machine step 6', 'maintenance mode'])
+  pair(k, 'sm-step6-2', 'Queued step.')
+  pair(k, 'sm-step6-1', 'Done step.')
+  ok(k.run('queuedir', ['done', 'tools', 'Done step.', 'abc1234']))
+  const read = () => JSON.parse(k.node('console.log(JSON.stringify(q.parkFacts()))'))
+  const got = read()
+  assert.deepEqual(got.parked, [{ lane: 'tools', id: 'one', title: 'Title of one.', waits: ['state machine step 6', 'maintenance mode'] }])
+  assert.deepEqual(got.facts, { maintenance: false, done: ['sm-step6-1'], open: ['sm-step6-2', 'one'] })
+  writeFileSync(join(k.tools, 'state', 'MAINTENANCE'), '')
+  assert.equal(read().facts.maintenance, true)
+})

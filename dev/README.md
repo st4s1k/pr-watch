@@ -76,12 +76,17 @@ Layout:
 - `queue.log`'s cost on each session line is that session's own: its transcript and its agents' (`run-queue.sh usage --session`,
   by its session id), the same as `run-queue.sh buildcost` and the dev board show; `usage --since` stays for all use.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's names: `devboard/hooks/reader/lanetable.ts`; its marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's names: `devboard/hooks/reader/lanetable.ts`; its marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`MAINTENANCE` (maintenance mode: a parked item's `Waits: maintenance mode` reads it), `PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `gate-override`) and the marks and caches (`.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-up`, `.watchdog-stuck`, `.watchdog-cut`, `.watchdog-claude-quiet`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `queue/`: the queue's items, a pair per item, `queue/<lane>/<id>.json` and `queue/items/<id>.md`, written only by code (finished ones in `queue/done/<lane>/`;
-  parked ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` (back with Unpark, its queued time new);
+  parked ones, every lane's, in `queue/parked/<lane>/` with `parked {at, why}` (back with Unpark, its queued time new) and
+  `Waits:` lines (`state machine step N`, `maintenance mode`, `the maintainer's word`; `hooks/reader/parkwait.ts`): the
+  watchdog checks them each look (`runner/ts/parkwaits.ts`), and when all are met the item goes back in its lane
+  (`unparkAll`), with one line "Moved to queue: N items (<condition>)" in queue.log and to pr-watch-dev; a step is met when
+  done/ has an item `sm-step<N>` or `sm-step<N>-...` and none is queued or parked; a wait it cannot read keeps the item
+  parked and its Parked row says "can't check '<text>'"; a failed move is one Errors row, tried again at the next look;
   valuable ones for later in `queue/later/<lane>/` with a `valuable` line (`queuedir later`, back with `queue-it`); a cut
   one goes to later/ when it has a `valuable` line, else it is deleted, and a merged or replaced one leaves outright. Every
   move is one `queue.log` line: what, from, to, why, by whom; a delete names the commit on `queue` to restore from):

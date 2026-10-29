@@ -7,6 +7,7 @@
 // pointer shows that hour's values; on a day the chart offers (the week's first to today's) it lights that day and
 // shows its use by who (the maintainer, 2026-10-29: "there's no hover on day to view usage split by who used what"),
 // and a click opens that day in the Day view.
+use crate::area;
 use crate::parts::record;
 use crate::read::{list, num, point, points, text};
 use crate::theme::{semibold, BUILDS, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
@@ -154,13 +155,8 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
             }
             p.line(line(series(u, "prwatch")).color(PRWATCH).width(1.5));
             p.line(line(series(u, "builds")).color(BUILDS).width(1.5));
-            p.line(
-                line(used.clone())
-                    .color(week)
-                    .width(2.0)
-                    .fill(0.0)
-                    .fill_alpha(0.14),
-            );
+            area::under(p, &used, week, 0.14);
+            p.line(line(used.clone()).color(week).width(2.0));
             // the week from now, to the reset or to where it runs out
             let ahead = match points(&plan["path"]) {
                 path if path.len() > 1 => path,

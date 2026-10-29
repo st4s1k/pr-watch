@@ -4,6 +4,7 @@
 // builds' line (blue, dashed) and their own use; on the day that holds now the week from now, dotted, and the gate's
 // room for the next build as a bar on the dot. Every line is cut to the day's height. Under the bands, in the same plot
 // so the hours line up, each hour by who; the pointer shows its hour's use by who.
+use crate::area;
 use crate::dayscale::{runs, step, steps};
 use crate::dayview::WHO;
 use crate::read::{list, num, point, points};
@@ -82,13 +83,7 @@ pub fn chart(ui: &mut Ui, u: &Value, d: &Value) {
             // the bands, all use first: PR Watch's and the builds' over it, a thin line of the card's colour on each
             for (key, colour) in [("all", SESSIONS), ("prwatch", PRWATCH), ("builds", BUILDS)] {
                 let band = points(&d["who"]["bands"][key]);
-                p.line(
-                    line(band.clone())
-                        .color(colour)
-                        .width(0.0)
-                        .fill(0.0)
-                        .fill_alpha(0.85),
-                );
+                area::under(p, &band, colour, 0.85);
                 p.line(line(band).color(SURFACE).width(1.0));
             }
             hours(p, d, from, hour_x, foot, strip);

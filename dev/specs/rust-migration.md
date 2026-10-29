@@ -44,11 +44,14 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 8. **Python only gets fixes.** Until the switch the old app gets only the fixes you need now. A feature waits for its
    part in Rust: the queued features are folded into these items or wait for the switch.
 9. **The page and the Swift app stay.** `prw serve` serves the page's files as they are and the JSON their addresses
-   read. htmx cards and the Tauri window come after the switch.
+   read. One exception: the setup screens and Settings are built in rust-install as HTML and CSS with htmx, at /setup
+   and /settings (DECISIONS "The first run is one screen, two when something blocks"); the page itself is not edited
+   until the switch points it at them. The other htmx cards and the Tauri window come after the switch.
 10. **Every outside write goes through an adapter's write side:** a GitHub write, a git push, a Jira write, a session's
     start, a notification, a file outside prw's state folder.
-11. **No script ships.** Shell scripts are not cross-platform. What a script did is a `prw` command, and a skill that
-    called a script calls the command ("The shell scripts"). The dev tools' scripts are the next plan's.
+11. **No script ships.** Shell scripts are not cross-platform, and Windows has no Python by default. What a script did
+    is a `prw` command, and a skill that called a script calls the command ("The shell scripts"), the skills' Python
+    helpers included. The dev tools' scripts are the next plan's.
 12. **prw serve takes its saved port again** after a restart, a Quit or an update. The page keeps its own small state in
     the browser's localStorage (the open tab, folded bands, unsent chat text, the theme's copy, the tour's place), and
     the browser files that per address, port included; today's app does it for this reason (`dashboard/server.py`,
@@ -141,9 +144,11 @@ the item that needs it.
 | chrono (new) | pinned at its item | local time: the working hours, a reminder's day | rust-check-loop |
 | qrcode (new) | pinned at its item | the phone's QR code | rust-serve |
 | sha2 (new) | pinned at its item | an update's SHA-256 | rust-install |
+| askama | 0.16.1 | the HTML of the setup screens and Settings, templates checked when the code compiles | rust-install |
+| htmx (a vendored file) | 2.0.11, 16.9 KB gzip | those pages swap their parts in; no build step | rust-install |
 
-After the switch: askama 0.16.1 and htmx 2.0.11 (a vendored file, 16.9 KB gzip) for the htmx cards; tauri 2.12.5 with
-its autostart, notification, updater, single-instance, opener and positioner plugins for the window. Not taken:
+After the switch: tauri 2.12.5 with its autostart, notification, updater, single-instance, opener and positioner
+plugins for the window, and the page's cards on askama and htmx, which rust-install brought in. Not taken:
 hyper-util (no passthrough any more), tracing-appender ("Logs"), clap (the words take few flags; one hand-written
 parser), interprocess (tokio has the sockets and pipes), notify (the stream reads SQLite's data_version, no file is
 watched), Vite and TSX (the page moves to htmx).
@@ -310,6 +315,7 @@ of a process's short name, so `top` shows `pr-watch-sessio`; `ps -f` shows it wh
 | your terminal in raw mode, its size | attach | | | | crossterm |
 | the state folder | home | ~/.pr-watch | %USERPROFILE%\.pr-watch | ~/.pr-watch | dirs |
 | finding gh, git, claude | programs | PATH, Homebrew's places | PATH, .exe and .cmd | PATH | which |
+| installing a missing tool (the first run's fix button) | programs | brew | winget | the distro's package manager | none: the system's own tool runs; a fake brew in tests |
 | is a process alive | processes | the process list | the process list | the process list | sysinfo |
 | saved secrets (the usage read) | secrets | Keychain | Credential Manager | Secret Service | keyring |
 | local time | clock | the system's zone | the system's zone | the system's zone | chrono |
@@ -361,11 +367,15 @@ old Update dialog waits for the running jobs).
    - Claude Code's settings: the SessionStart hook (session_list) and the permission rules name prw's words;
    - a fresh pr-watch.db in ~/.pr-watch; the old JSON state, logs and records stay where they are (an item after the
      switch deletes them).
-3. **First sight** (above): no burst of reviews. Your open PRs' heads count as reviewed: prw starts with its empty db and
+3. **The page** opens the new screens. Its ⚙ Settings button, its links to #settings, Re-run setup, My tickets' Connect
+   Jira and the tour's Settings chapter open /settings and /setup (rust-install) at the same section; the old Settings
+   dialog's parts and dashboard/setup.html go (the parts other tabs share stay), and the tour's Settings stops follow
+   the new Settings' parts. Until now dashboard/ was not edited: the old app read it.
+4. **First sight** (above): no burst of reviews. Your open PRs' heads count as reviewed: prw starts with its empty db and
    does not review them again, and you review one by hand if you want it. A ticket with no PR whose session ran in the
    old app starts again from Start.
-4. **The dev tools** move onto prw's public words in one tools item, queued at the switch.
-5. **Back out:** the previous release; its Install writes its LaunchAgent again, and its old state is where prw left
+5. **The dev tools** move onto prw's public words in one tools item, queued at the switch.
+6. **Back out:** the previous release; its Install writes its LaunchAgent again, and its old state is where prw left
    it.
 
 ## The shell scripts
@@ -387,6 +397,26 @@ in a plan of their own, right after the switch.
 | skills/*/config.sh (three copies) | rust-settings | `prw config <key>` and `prw config services` |
 | skills/check-reference/refs.sh | rust-settings | `prw read refs <word>` |
 | skills/jira-ticket/jira-fetch.sh, jira-root.sh, jira-sync.sh, jira-desc-rest.sh | rust-tickets | `prw jira fetch`, `prw jira root`, `prw jira sync`, `prw jira text` |
+
+The skills' Python helpers go the same way (the maintainer's "no python", and Windows has no Python by default). None
+takes a site any more: it is config.json's jira_site.
+
+| Python helper | Item | Replaced by |
+|---|---|---|
+| skills/jira-ticket/jira-comment.py | rust-tickets | `prw jira comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run]` |
+| skills/jira-ticket/jira-create.py | rust-tickets | `prw jira create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--dry-run]` |
+| skills/jira-ticket/jira-description.py | rust-tickets | `prw jira description <KEY> get <file>` and `prw jira description <KEY> put <file> [--dry-run]` |
+| skills/jira-ticket/jira-transition.py | rust-tickets | `prw jira transition <KEY> [<id>]` |
+| skills/jira-ticket/jira-changes.py | rust-tickets | `prw jira changes [--mark] <KEY>...` |
+| skills/jira-ticket/jira-attachments.py | rust-tickets | `prw jira attachments <KEY> <dir>` |
+| skills/jira-ticket/jira-render.py | rust-tickets | `prw jira render <file.xml> [--comments] [--no-desc]` |
+| skills/writing-std/check.py | rust-install | `prw writing check <file>...` |
+| skills/writing-std/references/fetch.py, html2md.py, readers.py, sources.py, web.py | rust-install | `prw writing fetch [<source>...]`, a build-time command that refuses in an installed copy, as the script does |
+
+The guard keeps the old rule (bin/guard/jira.py): a session writes to Jira only with `prw jira comment` and `prw jira
+transition <KEY> <id>`, a plan or build session, on its ticket's family; `create`, `description put`, `sync` and
+`changes --mark` are refused to every session. docs/development/draw-ticket-states.py is a doc script of the dev side:
+the next plan's.
 
 `pr-watch-ctl.sh`'s words, by item. Each keeps its name as a `prw` word unless said.
 
@@ -418,17 +448,18 @@ state machine and rust-* items among them).
 | 5 | rust-check-loop: the loop in prw serve, its events and notifications; Errors, Health, Activity, Logs | L | 3, 4 | the LaunchAgent can go |
 | 6 | rust-pr-actions: the git adapter and Pushing; Auto-fix; Behind main, Rebase now, conflicts; reviewers, checks, Auto-merge | L | 2, 4 | GitHub writes; the job orders#167 lost; the most used session |
 | 7 | rust-reviews: when passes start and the queue; the review session's words; the private review | L | 2, 3, 4, 5 | the most sessions at once |
-| 8 | rust-tickets: Jira's adapter, My tickets' reads and moves; a ticket's step kept; Start, plan and build sessions; `prw jira` | L | 2, 4, 5 | API-4664 |
+| 8 | rust-tickets: Jira's adapter, My tickets' reads and moves; a ticket's step kept; Start, plan and build sessions; `prw jira`, the skill's scripts included | L | 2, 4, 5 | API-4664 |
 | 9 | rust-chat: the chat part and its read list; the Ticket chat; the New ticket chat | L | 8 | |
 | 10 | rust-settings: config.json, Undo, presets, rules, switches, refs, `prw config`; Usage | L | 3, 6, 7 | |
-| 11 | rust-install: the first-run setup, `prw install`, Uninstall; updates; the shipped skills in prw's words | L | 4, 6, 7, 8, 9, 10 | the switch's install; after the switch prw brings its own next release |
+| 11 | rust-install: the lighter first run; Settings' folds; `prw install`, Uninstall; updates; the shipped skills in prw's words, `prw writing` | L | 4, 6, 7, 8, 9, 10 | the switch's install; after the switch prw brings its own next release |
 | 12 | rust-switch: one install makes prw the app | L | 4, 5, 6, 7, 9, 10, 11 | the only release of the lane |
 
 ## After the switch
 
-- The page moves to htmx card by card: each route returns its card's HTML (askama, from the same enums and state),
-  the page swaps it in, and its Preact part goes in the same item. The session's screen in the page (look A) is the
-  first card. xterm.js and the page's terminal go; Open terminal runs Settings › Terminal's command with `prw attach`.
+- The page moves to htmx card by card (the setup screens and Settings came first, in rust-install): each route returns
+  its card's HTML (askama, from the same enums and state), the page swaps it in, and its Preact part goes in the same
+  item. The session's screen in the page (look A) is the first of these cards. xterm.js and the page's terminal go;
+  Open terminal runs Settings › Terminal's command with `prw attach`.
 - The Tauri window replaces the Swift app; three installers per release from one matrix workflow; Tauri's updater
   replaces the app swap. Then Windows and Linux work end to end.
 - The Python goes: bin/, dashboard/*.py, the Python tests, the old app's state files in ~/.pr-watch. The shell scripts
@@ -453,8 +484,8 @@ The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS a
 Still true from "The Rust plan's choices" (2026-10-29, "all your picks"): only prw opens pr-watch.db; logs through
 tracing, not tracing-appender; Windows and Linux on the private github.com copy (the Windows PC as its self-hosted
 runner, Linux in Docker on this Mac); macOS installers at every release, Windows and Linux once a day and on the maintainer's word;
-the dev tools stay on this Mac (WSL2 when the maintainer builds from Windows); the weight budget raised for htmx (after the
-switch); live sessions capped by a setting, 4 by default; the state folder `%USERPROFILE%\.pr-watch` on Windows,
+the dev tools stay on this Mac (WSL2 when the maintainer builds from Windows); the weight budget raised for htmx (from
+rust-install, the first htmx pages); live sessions capped by a setting, 4 by default; the state folder `%USERPROFILE%\.pr-watch` on Windows,
 `~/.pr-watch` on macOS and Linux.
 
 Changed by the evening's choice:
@@ -478,9 +509,19 @@ The maintainer, 2026-10-30:
 - **No shell script, no Python, no JavaScript or TypeScript but the UI:** "no JS/typescript except UI, no python, just
   rust for backend, btw shell scripts are not cross-platform, gotta use rust there I think as well", then, to the quiz,
   "App first, then dev tools". Every shell script that ships with the app is a `prw` command in the item that owns its
-  work ("The shell scripts"); the dev tools' scripts move in a plan of their own, right after the switch.
+  work ("The shell scripts"), the skills' Python helpers too; the dev tools' scripts move in a plan of their own, right
+  after the switch.
 - **Twelve items, quick and painless:** "No plan or review sessions", "One end-to-end test each", "No releases, bigger
   items", and "make it quick and painless like ripping off a bandaid". The first plan's 31 items are merged into twelve
   along their order and Needs; each names the spec sections it builds; its test is one end-to-end test of `prw` with the
   fake gh (and the fake Jira where it applies), plus unit tests only for the state machine tables and the time math; only
   the switch cuts a release (the runner: tools/rust-lane-lean).
+- **The first run and Settings:** "Rust setup item". Today's 5-step setup is never ported. The first run is one screen,
+  two when something blocks (what is missing, with its fix; GitHub's sign-in by a device code), then your repos ticked
+  from your PRs and reviews of the last 90 days, the Automatic review switch, Start watching, and an end that links to
+  Settings for Jira, Usage, Claude Code and Updates. Settings keeps its 14 sections with 38 settings shown first and the
+  rest under each section's Advanced; the Jira token and work email move into Settings › Jira, and the skills, the
+  waiting-PRs hook and the ticket board into Settings › Claude Code. Built in rust-install as HTML and CSS with htmx,
+  from the pictures in dev/mockups/setup-lighter (branch mockup/setup-lighter, ce87e96c4); no new mockups. Its two old
+  bugs (the setup's Extras saying "change later in Settings" about things that are not there, and My tickets' Connect
+  Jira landing where there is no token field) wait for it, with no fix in Python.

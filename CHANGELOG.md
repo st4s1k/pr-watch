@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.265.33 · 2026-10-30
 
 ### Fixed a review's end saying "final status pushed" when GitHub refused it
 - **Fixed** The lock on a PR could keep "Reviewing · step 2 of 6" after a pass ended, while the log said the final status

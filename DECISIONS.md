@@ -3443,6 +3443,10 @@ shipped is in `CHANGELOG.md`.
   wanna half-ass the plugin/move-out work"; a groom had re-added them at 16:49 the same day for their imports.
   Then (2026-10-27): the parked texts now live in dev/queue/parked/app/, not
   dev/parked/move-outs/after-state-machine/.
+  Then (2026-10-29): dropped. The Rust plan rewrites that code, and the plugin layout lives in the Rust workspace
+  (one crate per part, the layers checked by Cargo): the five move-out waves, session-launcher and session-view are
+  deleted from the queue; session-launcher's setup checklist and session-view's look A are folded into the Rust
+  session pieces (the maintainer: "go, delete and fold").
 - **Move-outs come last in the queue, and their builders run the tests of the code they move.** A move-out changes
   no visible thing, so its builder runs every test module that covers the moved code after the move, big ones too,
   and runs each test that fails alone on its base commit: one that fails there too was broken before (runner/prompt.md

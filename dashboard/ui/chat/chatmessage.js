@@ -57,7 +57,7 @@ const chatMessage = (() => {
   };
   const Working = ({words, since, onStop}) => {          // words: "" for the dots alone; since: when it began, ticking
     const [, tick] = useState(0);
-    useEffect(() => { if (!since) return; const timer = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(timer); }, [since]);
+    useEffect(() => since ? whileShown(() => tick(n => n + 1), 1000) : undefined, [since]);
     const began = Date.parse(since), time = words && began ? sinceWords((Date.now() - began) / 1000) : "";
     return html`<div class="cht-work">
       <div class="cht-typing" aria-hidden="true"><span></span><span></span><span></span></div>

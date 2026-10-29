@@ -189,8 +189,8 @@ def load(path):
 
 
 def save(path, state):
-    with locked(path):
-        write_json(path, state)
+    """The write of a read, change, write: the caller holds locked(path) (a second lock here would wait for itself)."""
+    write_json(path, state)
 
 
 def still_open(repo, number):

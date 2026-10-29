@@ -14,7 +14,6 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import devtell  # noqa: E402
 import selfreview  # noqa: E402
@@ -49,9 +48,6 @@ class TeamCarry(unittest.TestCase):
                        "tmux": "", "pr_watch": False, "headless": False, "messaging": True,
                        "since": "2026-10-07T08:00:00Z"}]
         self.sent = []
-        sending = mock.patch.object(reviews, "send", self.send)   # the turn's own runs too: no claude ever starts
-        sending.start()
-        self.addCleanup(sending.stop)
         self.read([comment(1, "lena", "Wrap it in a transaction.")])
 
     def read(self, comments, answered=False, **more):

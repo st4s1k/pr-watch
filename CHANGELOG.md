@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a recheck's verdict counting fixed threads as comments
+
+- **Fixed** A recheck with nothing outstanding now ends with "Reviewed: nothing to add". It said "Reviewed: 2 comments, nothing blocking from me" when two fixed threads were resolved by someone else.
+- **Fixed** The count now skips the reviewer's last reply when it starts with `Fixed in`, whoever resolved the thread. Before, it skipped only threads the reviewer resolved itself.
+
 ## v1.265.23 · 2026-10-29
 
 ### Fixed what several screens forgot after midnight

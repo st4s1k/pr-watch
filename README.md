@@ -5,7 +5,7 @@ them.**
 
 ![PR Watch's main page in the Spring Night theme: your turn first, then a review running, then the author's turn](docs/using/dashboard-all.png)
 
-PR Watch checks your GitHub repos, a minute between checks, in the background, even with no window open. It puts your turn first.
+PR Watch checks your GitHub repos, every minute in the background, even with no window open. It puts your turn first.
 With Claude Code, it also reviews PRs, fixes yours and works on your Jira tickets.
 
 ## What it does
@@ -30,7 +30,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
   **Build it** it writes the code and opens the PR.
 
 **Optional extras**
-- A ticket-workflow skill and a ticket board for Claude Code; **How it works ›** shows each skill's steps.
+- A ticket-workflow skill and a ticket board for Claude Code.
 
 **Everywhere**
 - The menu bar shows your turn, and its panel acts without the dashboard.
@@ -45,7 +45,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
 3. Open it from Applications. macOS blocks it once because it is not signed: click **Done**, then **Open Anyway** in
    System Settings → Privacy & Security. [Step by step](docs/install/README.md#the-app-is-not-signed).
 
-The first run checks what your Mac needs, such as `gh` logged in, then asks for your repos.
+The first run checks what your Mac needs, then asks for your repos.
 Claude Code is optional. [More](docs/install/README.md).
 
 ## For developers

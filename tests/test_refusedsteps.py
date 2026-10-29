@@ -246,6 +246,7 @@ class ToolResultsFolder(unittest.TestCase):
 
     def test_a_pass_gets_its_own_project_folder_to_read_and_no_write_rule_for_it(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
             where = os.path.join(os.path.realpath(home), "tickets", ".pr-watch", "checkouts", ".passes", "api-109")
             os.makedirs(where)
             slug = "".join(c if c.isalnum() else "-" for c in where)   # Claude Code's own spelling of a path
@@ -256,6 +257,17 @@ class ToolResultsFolder(unittest.TestCase):
             config = {"state_dir": home}
             self.assertFalse([rule for rule in selftools.allowed_tools(config, "api", background.spelled, APP, 199)
                               if rule.startswith("Edit(") and ".claude/projects" in rule])
+
+    def test_the_project_folder_is_under_claude_config_dir_when_set(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(
+                os.environ, {"HOME": home, "CLAUDE_CONFIG_DIR": os.path.join(home, "claude")}):
+            where = os.path.join(os.path.realpath(home), "passes", "api-109")
+            os.makedirs(where)
+            slug = "".join(c if c.isalnum() else "-" for c in where)
+            folder = os.path.join(home, "claude", "projects", slug)
+            self.assertEqual(projectfolder.flags(where), ["--add-dir", folder])
+            self.assertTrue(os.path.isdir(folder))
+            self.assertFalse(os.path.exists(os.path.join(home, ".claude")))
 
 
 class FullReview(unittest.TestCase):

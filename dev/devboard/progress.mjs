@@ -80,7 +80,7 @@ if (arg('--suite')) {                                // the tests job's log of o
   process.exit(0)
 }
 const given = { log: arg('--log'), testsJob: arg('--tests-job'), gate: arg('--gate') }
-const { data, from } = await read(io, { json: args.includes('--json'), peek: args.includes('--peek'), since: arg('--since'),
+const { data, from } = await read(io, { json: args.includes('--json'), series: args.includes('--json'), peek: args.includes('--peek'), since: arg('--since'),
   all: args.includes('--all'), given })
 if (args.includes('--json')) {
   if (data.usage?.series) data.usage.chart = chartOf(data)   // none without the week's hours

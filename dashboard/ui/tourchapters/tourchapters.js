@@ -54,7 +54,7 @@ const TOUR = (() => {
   const reviewStep = ([name, what], i) => ({name, what, state: ["done", "done", "working"][i] || "waiting", actions: [2, 3, 4][i] ?? null});
   // a lock read from GitHub comes with liveLock (bin/cardread.py): without it the card draws no stages' bar (ui/stageline/)
   const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing · step 3 of 6 · Code", liveLock: true,
-    lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map(reviewStep)}}));
+    lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map((step, i) => reviewStep(step, i))}}));
 
   // My PRs: one of yours, opened, as a private review left it: its sentence, a required check that runs, two findings
   // with who is on each and one settled, its steps (a private review skips three: bin/reviews/steps.py PRIVATE), its Auto-fix and
@@ -81,7 +81,7 @@ const TOUR = (() => {
     wait: {ticket: "PAY-12", mark: null},              // its ⋯ menu's Waits for someone… (ui/waitmark/)
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
-    past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map(privateStep), did: [],
+    past: {session: "s-1", at: ago(3600), reviewed: {title: "3 steps done, 3 skipped", steps: STEPS.map((step, i) => privateStep(step, i)), did: [],
       startedAt: ago(3960), endedAt: ago(3600), head: "abc1234"}}});
   function mineSample(story) {                          // its Auto-fix and its sentence drawn here: the page draws only a PR of the status; story: its ticket's chat
     const pr = minePr(), card = fromHtml(mineCard.html(pr, undefined, undefined, story)), fix = card.querySelector(".fixslot");
@@ -214,11 +214,8 @@ const TOUR = (() => {
       band("author", ".author", "Author's turn.", "PRs waiting for their author. Each PR is one line; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
       // an opened card of others' PRs: Stages in its action row, then ends with its review's one line (ui/reviewline/): the result, its head, when, how long
-      {at: "#prs .smrev", title: "Review stages.", text: "Stages shows where this review stands, who moves it, and what comes next.",
+      {at: "#prs .band.author .smrev", title: "Review stages.", text: "Stages shows where this review stands, who moves it, and what comes next.",
         example: {say: "no teammate's PR has a review map.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
-          draw: () => openedIn("author", {reason: "Author must update the branch"})}},
-      {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
-        example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => openedIn("author", {reason: "Author must update the branch"})}},
       // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
       {at: ["#prs .card .bgline.gone", "#prs .card .cardbar .approve.again"], title: "Approve again.",
@@ -226,6 +223,9 @@ const TOUR = (() => {
         example: {say: "no review dropped your approval.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => bandFold.sample("author", cardOf(Object.assign(tourPr(), {turn: "author", ci: {state: "green"},
             reason: "your comment is open", approvalDropped: "abc1234"})))}},
+      {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
+        example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
+          draw: () => openedIn("author", {reason: "Author must update the branch"})}},
       band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs, drafts, and comments-only reviews with nothing open.",
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
       band("skipped", ".skipped", "Not reviewed.", "A rule leaves these out. Review now still runs Comments only.",

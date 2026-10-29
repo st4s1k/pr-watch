@@ -324,7 +324,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 out of scope"*, or
   *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
   on the right (amber when partly or missed), and under it the file's name and line in blue (the full path on hover)
-  and the test's name, cut at the line's end. The ticket's numbers show only when it has
+  and the test's name, cut where its line ends. The ticket's numbers show only when it has
   them, else a bullet. Criteria out of scope are rows of their own at the end of the list, in full, with
   *"out of scope"* at the right in the muted tone; then where the criteria came from: *"From ABC-12 · Acceptance criteria"*.
 - A ticket with no criteria, nor its parent: *"ABC-12 has no acceptance criteria · checked against the
@@ -540,7 +540,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"Waits for a session"*. A failing check of your PR,
   once its short pass read it, is a red required check: PR Watch runs it again once per head (`gh run rerun <run>
   --failed`): *"PR Watch ran it again at 14:50 · running"*. Still red after that, it gets its own session, named
-  `check-API-12-api-199` (Check pass on), which fixes it, stages the fix and says so; PR Watch pushes it. The line then
+  `check-API-12-api-199` (Check pass on), which fixes it, stages the fix and says so; PR Watch pushes it. That line then
   reads *"check-API-12-api-199 is on it"*. Nothing is told to a session that is already working. If the session cannot
   fix it (the runner, a secret, another repo), the card says *"needs your call"* with its reason.
 - A reply on the card names the session that ran the reply command, never the one PR Watch told.

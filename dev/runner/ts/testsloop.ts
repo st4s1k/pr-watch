@@ -13,9 +13,10 @@ import { holds, POLL, whoWaits, type Hold, type MacWait } from './macwait.ts'
 import { suite, type SuiteWorld } from './suite.ts'
 import { sonarLook, type SonarWorld } from './sonar.ts'
 import { nightDue, planRun, type PickWorld } from './testpick.ts'
+import { vendorLook, type VendorWorld } from './vendored.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 
-export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld & SonarWorld & {
+export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld & SonarWorld & VendorWorld & {
   macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
   newestTag(): string                               // the newest release tag, vX.Y.Z, fetched first; '' when none
   commitOf(tag: string): string
@@ -93,8 +94,9 @@ export async function testsLook(w: TestsJobWorld, told = new Set<string>(), hold
 }
 
 // The SonarQube look after a run (sonar.ts), after the release is counted, so it never holds one; a ticket session
-// that waits for the Mac skips it: the next release scans
+// that waits for the Mac skips it: the next release scans. The bundled files' look (vendored.ts) is quick and needs no Mac
 function scan(w: TestsJobWorld, tag: string) {
+  vendorLook(w, tag)
   if (!w.macWaits()?.length) sonarLook(w, tag)
 }
 

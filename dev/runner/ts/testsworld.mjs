@@ -17,6 +17,7 @@ import { waiting } from './macwait.ts'
 import { pickWorld } from './pickworld.mjs'
 import { loopWorld } from './waitsworld.mjs'
 import { sonarWorld } from './sonarworld.mjs'
+import { vendorWorld } from './vendorworld.mjs'
 import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText } from './world.mjs'
 
 // The TestsJobWorld of runner/ts/testsloop.ts
@@ -29,6 +30,7 @@ export function testsWorld(given) {
     ...bugWorld(f),
     ...pickWorld(f.test),
     ...sonarWorld(f),                               // the SonarQube look after a run
+    ...vendorWorld(f),                              // the bundled files' look after a run (OSV-Scanner)
     ...loopWorld({ ...f, pauses: 'tests' }),        // Stop, Pause (the top line's or its own), the nap Stop ends early
     newestTag: () => {
       quietGit(f.repo, 'fetch', '-q', '--tags', 'origin')

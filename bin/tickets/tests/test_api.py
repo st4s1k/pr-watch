@@ -17,7 +17,7 @@ import typecheck  # noqa: E402
 
 GIVES = ["answer", "ask", "before_push", "builds_by_itself", "checked", "claim", "extra", "folder", "follow",
          "move_repo", "not_yours", "open_dialog", "opened", "read_claimed", "register", "routes", "rules_lines",
-         "session_of", "skills", "start_record", "started", "step", "subtasks_kept", "subtasks_of",
+         "session_of", "skills", "start_record", "started", "started_windows", "step", "subtasks_kept", "subtasks_of",
          "taken", "unask", "unclaim", "work", "working_in"]
 
 
@@ -70,7 +70,8 @@ class Routes(unittest.TestCase):
         kit = self.kit()
         state = kit.state_dir
         self.table["POST", api.READ]({}, state)
-        files.write_json(starts.path(state), {"API-1": {"key": "API-1", "repo": "api", "state": "started"}})
+        files.write_json(starts.path(state), {"API-1": {"key": "API-1", "repo": "api", "state": "started",
+                                                         "at": "2026-10-06T10:00:00Z"}})
         status, got = self.table["GET", api.GROUPS]({"keys": ["API-7,API-8"]}, state)
         self.assertEqual((status, got["ok"], got["login"]), (200, True, True))
         self.assertEqual(sorted(got["tickets"]), ["API-1", "API-7", "API-8"])
@@ -81,7 +82,7 @@ class Routes(unittest.TestCase):
         kit = self.kit()
         state = kit.state_dir
         files.write_json(starts.path(state), {"API-1": {"key": "API-1", "repo": "api", "state": "started",
-                                                         "session": "s", "full": False, "prs": ["api#5", "api#6"]}})
+                                                         "at": "2026-10-06T10:00:00Z", "session": "s", "full": False, "prs": ["api#5", "api#6"]}})
         self.assertEqual(self.table["POST", api.AUTO]({"key": "API-1", "on": True}, state)[0], 200)
         self.assertTrue(starts.kept(state)["API-1"]["full"])
         self.assertEqual(self.acts.automatic_calls, [(["api#5", "api#6"], True)], "its open PRs, switched on")

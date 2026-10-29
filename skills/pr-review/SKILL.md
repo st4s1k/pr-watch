@@ -450,6 +450,9 @@ end-pass refuses `--no-mark` (exit 4, nothing done) with a verdict, a note, or t
 closed by then needs none: end-pass sees it. Why: a pass at a head already reviewed took the record for a duplicate
 and ended with `--no-mark`; its mark stayed before the reply it read, and the card sat in Your turn with Review now,
 waiting on nothing. It prints each step; exit 1 names what failed.
+Give the `end-pass` Bash call a timeout of 600000 ms: on a big PR it runs past the 120 s default, goes to the
+background and the session reports an error. Why: error records f417547e9bc9 and 0ddef955149a, both "end-pass took
+over 120 s", finished fine in the background.
 
 **What a pass may post: its review level.** `start-pass` prints `review level:` and `verdict:` for this PR (rules
 in pr-watch's Settings, per repo and author, most specific wins). Keep to them:

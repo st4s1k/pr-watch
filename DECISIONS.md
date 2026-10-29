@@ -4495,6 +4495,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-29: "can't wait to get rid of this laggy devboard plugin/mod, btw /devboard command
   could stay, just cut out the sidebar UI from it, what else remains?", then quiz "Only /devboard".
 
+  A click on a list's row expands it in place, its whole text under its title, one row open at a time; no window opens
+  over the board. Why: the maintainer, 2026-10-29, on round 3's live window, where a row opened a floating window over
+  the rows around it: "why not expand the row on click?", then quiz "Expand in place".
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

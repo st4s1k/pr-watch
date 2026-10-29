@@ -74,6 +74,7 @@ export const awake = (since: Date, now: Date, asleep: Note[] = []) =>
 export const stuck = (now: Date, since: Date, last: Date | null, usual: number, asleep: Note[] = []) =>
   awake(last && last > since ? last : since, now, asleep) >= stuckAfter(usual)
 
+const SYSTEMS_MINUTES = 70                          // the run on the three systems: 60 min at most, and its reading (runner/ts/systems.ts)
 const middle = (xs: number[], none: number) => (xs.length ? round(median(xs.slice(-10)), 1) : none)
 
 // The usual minutes of one kind of session (build, fix, triage) in a lane's lines: its start ("since …Z" in its
@@ -143,13 +144,14 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
   for (const l of lines) {
     const at = stamp(l)
     if (!at || at.getTime() < from) continue
-    if (/  \w{7} (?:does not parse|fails test_docs|fails cargo|fails its changed files' tests)/.test(l)) {
+    if (/  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)/.test(l)) {
       r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
     }
     else if (/  fix session: /.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} runs its changed files' tests/.test(l)) r = { stage: 'Tests', since: at, usual: u.Tests }
-    else if (/  \w{7} parses|  \w{7} passes cargo|  \w{7} passes its changed files' tests|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
+    else if (/  \w{7} runs on the three systems/.test(l)) r = { stage: 'Check', since: at, usual: SYSTEMS_MINUTES }
+    else if (/  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
     else if (PUSHED.test(l)) r = { stage: 'Release', since: at, usual: u.Release }
     else if (/  push failed \(GitHub|the usage limit stopped the fix session/.test(l)) r = null
   }

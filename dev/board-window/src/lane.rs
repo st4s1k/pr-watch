@@ -164,7 +164,7 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             md: text(x, "md").into(),
         })
         .collect();
-    let rule = (!on.is_empty()).then(|| (building, format!("Builds pause here, go on about {on}")));
+    let rule = (!on.is_empty()).then(|| (building, "Builds pause here".to_string()));
     part(
         ui,
         b,

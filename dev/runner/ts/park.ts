@@ -26,7 +26,7 @@ export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 
 // the "start:" line said it), else the one <sha>'s subject names (a build may rename its item). False when no queued
 // item has either name (said in queue.log; 2026-10-07: the bug runner stopped for 12 h on an item its build had renamed)
 export function park(w: ParkWorld, sha: string, why: string, title: string): boolean {
-  w.hold({ what: `park of ${short(sha)}`, then: `pushes the park of ${short(sha)}` })   // first: the wait for it can be long
+  w.hold({ what: `park of ${short(sha)}`, next: `pushes the park of ${short(sha)}` })   // first: the wait for it can be long
   try {
     return parkHeld(w, sha, why, title)
   } finally {
@@ -53,7 +53,7 @@ function parkHeld(w: ParkWorld, sha: string, why: string, title: string): boolea
 // The queued item <title> names goes back to the top marked "Retry alone: <why>" (the next build takes it alone), under
 // the ship lock like a park. False when no queued item matches
 export function retryAlone(w: ParkWorld, title: string, why: string): boolean {
-  w.hold({ what: `retry of ${title.slice(0, 40)}`, then: 'puts the item back at the top' })
+  w.hold({ what: `retry of ${title.slice(0, 40)}`, next: 'puts the item back at the top' })
   try {
     w.fetch()
     if (!w.queueRetry(title, why)) {

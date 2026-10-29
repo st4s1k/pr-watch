@@ -36,6 +36,8 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 - The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
   300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+- A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens and
+  lowers `tests/architecture.json`'s `raw_spacing` with `python3 tests/test_architecture.py --lower`.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
 - A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
   the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),

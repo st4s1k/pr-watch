@@ -437,6 +437,10 @@ leaves out too), and their keys are kept for good, so a reopened issue is not qu
 tried at the next scan. A false positive a build names in its commit message ("Sonar false positive: <rule> <file>:<line>,
 <why>") is marked false positive on the server, with the reason as a comment, and never queued. Maintainability is only counted. The Tests heading says it: "SonarQube: 3 new queued, 412
 maintainability", or "SonarQube: skipped, Docker down" (amber; so is "scan failed").
+Also after each run, the tests job checks the bundled third-party files (the maintainer, 2026-10-27: "Queue it";
+`runner/ts/vendored.ts`, `vendorworld.mjs`): `dashboard/vendor/VENDORED.json` lists each file's library and version
+(a test fails for a file not listed), OSV-Scanner reads that list, and a known hole becomes one S · bug item with the
+library, version, fixed version and advisory. No OSV-Scanner: one line in queue.log, never a failure.
 The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
 run-queue.sh and runner/tools-runner.sh are a few lines that hand their arguments to `runner/ts/cli.mjs`
 (`runner/ts.sh`'s `run_node`: the first node that runs `.ts` files, 22.18 or newer, on PATH, else Homebrew's, else

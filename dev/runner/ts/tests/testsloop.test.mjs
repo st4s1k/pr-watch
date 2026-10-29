@@ -92,6 +92,8 @@ function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false
     messages: () => [],
     markFalse: () => {},
     sonarLine: () => {},
+    vendorFiles: () => ({ listed: [], files: [] }),   // the bundled files' look (vendored.ts): nothing there
+    osv: () => ({ missing: true }),
   }
   return w
 }

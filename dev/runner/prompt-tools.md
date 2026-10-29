@@ -13,7 +13,8 @@ from there. Change only files under it: the rest is pr-watch itself, which the o
 the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
 never start, stop, signal or restart a runner or a tmux session; never run a run-queue.sh command (start, stop,
 ship, push, park, ...) but sonar-check; its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
---peek; never push, never add a remote, never merge into main.
+--peek; never push, never add a remote, never merge into main. Never a bare `git stash` or `git stash pop` (the stash
+list is shared by every worktree): set work aside with a WIP commit.
 
 1. Read README.md and specs/ for your item, if it has one. Your item is the first item of the tools'
    queue folder (dev/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under

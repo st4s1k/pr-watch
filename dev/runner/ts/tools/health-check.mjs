@@ -6,6 +6,11 @@ import { join } from 'node:path'
 import { fresh, healthLine, hostOf, nextHealth } from '../healthcheck.ts'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: '[--cached N]',
+  help: "GitHub, Claude's servers and Claude's login asked at once, state/health.json written, one line printed. Exit 0 green, 1 red.",
+}
+
 // <argv> within <seconds>: its exit status and what it printed; null when it did not start or ran out of time
 const run = (argv, seconds) => new Promise((done) => {
   execFile(argv[0], argv.slice(1), { encoding: 'utf8', timeout: seconds * 1000, killSignal: 'SIGKILL' }, (error, stdout) => {

@@ -1,7 +1,7 @@
 // run-queue.sh's commands, by node (run-queue.sh and runner/tools-runner.sh hand their arguments to cli.mjs): the
 // switches (control.ts), Stop and Start (stop.ts), the restart (restart.ts), the watchdog (watchdog.ts), the loops, and
 // the shipping by hand. Each: its arguments as its usage says them (<needed>, [not needed]); run gives its exit
-// status (none: 0). What each does: run-queue.sh's first lines.
+// status (none: 0). What each does: its help.
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -74,7 +74,7 @@ function health() {
   }
 }
 
-const by = (run) => ({ args: '', run })             // a command with no arguments
+const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
 // The state files given the lane ids (laneids.mjs), once, while nothing runs; with something running they keep their old
 // names (the mark state/.lane-ids decides), and it is said so
@@ -93,81 +93,130 @@ function takeLaneIds() {
 }
 
 export const COMMANDS = {
-  start: { args: '[sha]', run: ([first = '']) => {
-    if (control().there('STOPPED')) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
-    takeLaneIds()
-    startAll(control(), first)
-  } },
-  // the LaunchAgent local.pr-watch-runner at login (dev/setup.sh): start, unless you stopped the runners (the board's
-  // Stop, or a new Mac's setup: its runner waits for Start)
-  boot: by(() => {
-    if (control().there('STOPPED')) return console.log('stopped by you: nothing started (Start starts it all)')
-    takeLaneIds()
-    startAll(control(), '')
-  }),
-  'start-queue': by(() => startOne(control(), 'start-queue')),   // one runner alone (the board's Start on its row)
-  'start-bugs': by(() => startOne(control(), 'start-bugs')),
-  'start-testfix': by(() => startOne(control(), 'start-testfix')),
-  'start-tools': by(() => startOne(control(), 'start-tools')),
-  'start-rust': by(() => startOne(control(), 'start-rust')),
-  'start-tests': by(() => startTests(control())),   // the board's Start on the Tests job card
-  stop: by(() => stopAfter(control(), 'stop')),
-  'stop-bugs': by(() => stopAfter(control(), 'stop-bugs')),
-  'stop-testfix': by(() => stopAfter(control(), 'stop-testfix')),
-  'stop-tools': by(() => stopAfter(control(), 'stop-tools')),
-  'stop-rust': by(() => stopAfter(control(), 'stop-rust')),
-  'stop-all': { args: '<now|after>', run: ([how]) => stopAll(stopWorld(f), how) },
-  'stop-wait': by(() => stopWait(stopWorld(f))),
-  restart: by(() => restart(control())),
-  'restart-wait': by(() => restartWait(control())),
-  pause: { args: '[queue|bugs|testfix|tools|rust|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
-  resume: { args: '[queue|bugs|testfix|tools|rust|tests]', run: ([lane = '']) => resume(control(), lane) },
-  'pause-at': { args: '<queue|bugs|testfix|tools|rust> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
-  // the board's Mark all seen: that lane's mark kept in state/lane-<lane>.json (one writer, under its lock)
-  'lane-mark': { args: '<lane> <kind> <text>', run: ([lane = '', kind = '', text = '']) => {
-    if (!KINDS.includes(kind)) return 2
-    setLaneMark(f.s, lane, kind, text + '\n')
-  } },
-  // the board's [ VIP ]: the item builds first in its lane, in the order marked, past the gate and the Bugs wait only (vip.ts)
-  vip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>', run: ([lane = '', ...start]) =>
-    vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  unvip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>', run: ([lane = '', ...start]) =>
-    unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  'health-loop': by(health),
-  status: by(() => status(control())),
+  start: { args: '[sha]',
+    help: 'every loop that does not run starts: the watchdog, the health, errors and tests loops, the five runners.\n' +
+      'With a sha, the feature runner tests and ships that built commit first.',
+    run: ([first = '']) => {
+      if (control().there('STOPPED')) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
+      takeLaneIds()
+      startAll(control(), first)
+    } },
+  boot: by("at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped them (the board's Stop).",
+    () => {
+      if (control().there('STOPPED')) return console.log('stopped by you: nothing started (Start starts it all)')
+      takeLaneIds()
+      startAll(control(), '')
+    }),
+  'start-queue': by("the feature runner alone runs (the board's Start on its row); the others stay as they are.",
+    () => startOne(control(), 'start-queue')),
+  'start-bugs': by("the bug runner alone runs (the board's Start on its row); the others stay as they are.",
+    () => startOne(control(), 'start-bugs')),
+  'start-testfix': by("the tests runner alone runs (the board's Start on its row); the others stay as they are.",
+    () => startOne(control(), 'start-testfix')),
+  'start-tools': by("the tools runner alone runs (the board's Start on its row); the others stay as they are.",
+    () => startOne(control(), 'start-tools')),
+  'start-rust': by("the Rust runner alone runs (the board's Start on its row); the others stay as they are.",
+    () => startOne(control(), 'start-rust')),
+  'start-tests': by("the tests job runs, whatever turned it off (the board's Start on its card).",
+    () => startTests(control())),
+  stop: by('the five runners stop after the item each runs now.',
+    () => stopAfter(control(), 'stop')),
+  'stop-bugs': by('the bug runner stops after the item it runs now.',
+    () => stopAfter(control(), 'stop-bugs')),
+  'stop-testfix': by('the tests runner stops after the item it runs now.',
+    () => stopAfter(control(), 'stop-testfix')),
+  'stop-tools': by('the tools runner stops after the item it runs now.',
+    () => stopAfter(control(), 'stop-tools')),
+  'stop-rust': by('the Rust runner stops after the item it runs now.',
+    () => stopAfter(control(), 'stop-rust')),
+  'stop-all': { args: '<now|after>',
+    help: "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again.",
+    run: ([how]) => stopAll(stopWorld(f), how) },
+  'stop-wait': by('the end of stop-all, run in tmux pr-watch-stop: waits as Stop asked, then every loop ends.',
+    () => stopWait(stopWorld(f))),
+  restart: by('each runner that runs stops after its item and starts again (new runner files); one you stopped stays stopped.',
+    () => restart(control())),
+  'restart-wait': by('the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again.',
+    () => restartWait(control())),
+  pause: { args: '[queue|bugs|testfix|tools|rust|tests]',
+    help: 'the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.',
+    run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
+  resume: { args: '[queue|bugs|testfix|tools|rust|tests]',
+    help: 'pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume.',
+    run: ([lane = '']) => resume(control(), lane) },
+  'pause-at': { args: '<queue|bugs|testfix|tools|rust> [<title>]',
+    help: "that runner pauses before the item <title>; no title takes the mark away (the board's ‖).",
+    run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },
+  'lane-mark': { args: '<lane> <kind> <text>',
+    help: "the board's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json.",
+    run: ([lane = '', kind = '', text = '']) => {
+      if (!KINDS.includes(kind)) return 2
+      setLaneMark(f.s, lane, kind, text + '\n')
+    } },
+  vip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>',
+    help: 'mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it (runner/ts/vip.ts).',
+    run: ([lane = '', ...start]) =>
+      vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
+  unvip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>',
+    help: 'take the VIP mark off an item (runner/ts/vip.ts).',
+    run: ([lane = '', ...start]) =>
+      unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
+  'health-loop': by("the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it.",
+    health),
+  status: by("what runs, the tests job's state, who holds the lock on origin, and the log's last lines.",
+    () => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the
   // title: its item's as its build started, so a park finds the item
-  ship: { args: '<sha> [answer file] [title]', run: async ([sha, end = '', title = '']) => {
-    const how = await ship(shipWorld(f, end), sha, title)
-    if (end) writeFileSync(end, how + '\n')
-    return EXIT[how]
-  } },
-  park: { args: '<sha|-> <why> [title] [app|bugs|tests|tools]',   // the lane: the queue folder of the board's row
+  ship: { args: '<sha> [answer file] [title]',
+    help: "the runner's second half by hand: the checks, the push and the release of a built commit.\nExit 0 shipped, 2 parked or tried again, 1 held back or not pushed. The answer file gets the word.",
+    run: async ([sha, end = '', title = '']) => {
+      const how = await ship(shipWorld(f, end), sha, title)
+      if (end) writeFileSync(end, how + '\n')
+      return EXIT[how]
+    } },
+  park: { args: '<sha|-> <why> [title] [app|bugs|tests|tools]',
+    help: "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row.",
     run: ([sha, why, title = '', lane = '']) => (park(shipWorld(f, '', lane), sha, why, title) ? 0 : 1) },
-  push: { args: '<sha>', run: async ([sha]) => {   // the doctor's push: the item in flight leaves the queue too
-    const w = shipWorld(f)
-    if (!(await pushAndRelease(w, sha))) return 1
-    markPushedIn([w, ...queuedir.LANES.map((folder) => shipWorld(f, '', folder))], sha)   // any lane's queue
-    return 0
-  } },
-  release: by(() => releaseAgain(shipWorld(f))),   // main's head cut as the next release (the watchdog, after a doctor)
-  fix: { args: '<sha> <failing log>', run: ([sha, log]) => fixByHand({ fix: f.fix, fixTree: (s) => shipWorld(f).fixTree(s),
-    session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },
-  watch: by(() => watch(watchWorld(f))),
-  tests: by(() => {
-    const w = testsWorld(f)
-    return untilStop(w, 'the tests job', 'tests: stopped by you', () => testsJob(w))
-  }),
-  'stop-tests': by(() => turnOff(control(), 'stop-tests')),
-  errors: by(() => {
-    const w = errorsWorld({ ...f, tag: 'errors: ' })
-    return untilStop(w, 'the errors loop', 'stopped by you', () => errorsLoop(w))
-  }),
-  'stop-errors': by(() => turnOff(control(), 'stop-errors')),
-  unwatch: by(() => turnOff(control(), 'unwatch')),
-  'queue-bugs': { args: '<tag> <suite log>', run: ([tag, log]) => {
-    queueBugs(bugWorld(f), tag, log, failedLines(logLines(log)))
-  } },
-  'sonar-check': { args: '<worktree>', run: ([dir]) => { sonarCheck(sonarCheckWorld(f, dir)) } },   // a build's own SonarQube look, always exit 0
-  loop: by(loop),
+  push: { args: '<sha>',
+    help: "the doctor's push: that commit pushed to main and released; the item in flight leaves its queue too.",
+    run: async ([sha]) => {
+      const w = shipWorld(f)
+      if (!(await pushAndRelease(w, sha))) return 1
+      markPushedIn([w, ...queuedir.LANES.map((folder) => shipWorld(f, '', folder))], sha)   // any lane's queue
+      return 0
+    } },
+  release: by("main's head cut as the next release (the watchdog, once a doctor fixed a failed one).",
+    () => releaseAgain(shipWorld(f))),
+  fix: { args: '<sha> <failing log>',
+    help: 'one fix session on a commit whose full suite failed, in the fix folder; READY ships the fixed commit, then the loop goes on.',
+    run: ([sha, log]) => fixByHand({ fix: f.fix, fixTree: (s) => shipWorld(f).fixTree(s),
+      session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },
+  watch: by("the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it.",
+    () => watch(watchWorld(f))),
+  tests: by('the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it.',
+    () => {
+      const w = testsWorld(f)
+      return untilStop(w, 'the tests job', 'tests: stopped by you', () => testsJob(w))
+    }),
+  'stop-tests': by('end the tests job (start starts it); the watchdog leaves it off.',
+    () => turnOff(control(), 'stop-tests')),
+  errors: by("the errors loop: PR Watch's new error records triaged by one short session per batch (state/errors.json). start starts it.",
+    () => {
+      const w = errorsWorld({ ...f, tag: 'errors: ' })
+      return untilStop(w, 'the errors loop', 'stopped by you', () => errorsLoop(w))
+    }),
+  'stop-errors': by('end the errors loop (start starts it).',
+    () => turnOff(control(), 'stop-errors')),
+  unwatch: by('end the watchdog (start starts it), e.g. before working on a stopped runner by hand.',
+    () => turnOff(control(), 'unwatch')),
+  'queue-bugs': { args: '<tag> <suite log>',
+    help: 'each failed test in the suite log is queued for the tests runner (an S · bug item), unless one is queued already.',
+    run: ([tag, log]) => {
+      queueBugs(bugWorld(f), tag, log, failedLines(logLines(log)))
+    } },
+  'sonar-check': { args: '<worktree>',
+    help: 'the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0.',
+    run: ([dir]) => { sonarCheck(sonarCheckWorld(f, dir)) } },
+  loop: by('the runner loop for LANE (feature, bug, tests, Rust or tools), one queue item at a time; start runs it in tmux.',
+    loop),
 }

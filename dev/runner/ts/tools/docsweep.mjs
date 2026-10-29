@@ -35,6 +35,13 @@ import { titleOf } from '../queuedir.ts'
 import { append, load as loadRecord, save } from '../records.mjs'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: 'begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished]',
+  help: `the daily docs sweep's record (state/docsweep.json) and its queue item (the maintainer, 2026-10-13: "dont forget a docs sweep periodically\n` +
+    `to keep everything up to date, images docs etc"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page\n` +
+    'or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY.',
+}
+
 const f = folders()
 const RECORD = join(f.s, 'docsweep.json')
 const EMPTY = { drifts: [], pictures: [] }
@@ -184,10 +191,7 @@ function queue(finished) {
   console.log(summary(record))
 }
 
-const USAGE = `usage: run-queue.sh docsweep begin
-       run-queue.sh docsweep drift <page> <old> <new> <vX.Y.Z>
-       run-queue.sh docsweep picture <page> <picture> <vX.Y.Z>
-       run-queue.sh docsweep queue [--unfinished]`
+const WRONG = `usage: run-queue.sh docsweep ${USAGE.args}`
 
 export function main(args) {
   const [how = ''] = args
@@ -205,7 +209,7 @@ export function main(args) {
   } else if (how === 'queue' && (args.length === 1 || (args.length === 2 && args[1] === '--unfinished'))) {
     queue(args.length === 1)
   } else {
-    console.error(USAGE)
+    console.error(WRONG)
     return 1
   }
   return 0

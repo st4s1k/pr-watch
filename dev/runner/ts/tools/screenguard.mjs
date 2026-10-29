@@ -3,6 +3,12 @@
 import { readFileSync } from 'node:fs'
 import { guard } from '../screenguard.ts'
 
+export const USAGE = {
+  args: '',
+  help: "the runner sessions' PreToolUse hook on Bash and Monitor (runner/ts/screenguard.ts says what it refuses). Its JSON on stdin;\n" +
+    'refused: the reason on stderr, exit 2.',
+}
+
 export function main() {
   let hook
   try {

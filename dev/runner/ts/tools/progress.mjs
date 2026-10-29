@@ -6,6 +6,12 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: '[--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]',
+  help: '/progress outside the dev board, for the progress skill: the same read as the board (devboard/progress.mjs) in plain lines;\n' +
+    '--json: what the board draws.',
+}
+
 export function main(args) {
   const ran = spawnSync(process.execPath, ['--no-warnings', join(folders().t, 'devboard', 'progress.mjs'), ...args],
     { stdio: 'inherit' })

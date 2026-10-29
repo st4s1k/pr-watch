@@ -125,7 +125,7 @@ state with the board.
    `restart`, `status`; run-queue.sh and tools-runner.sh become a few lines that hand their arguments to node.
    Done 2026-10-07: run-queue.sh and runner/tools-runner.sh hand their arguments to `runner/ts/cli.mjs`
    (`runner/ts.sh`'s `run_node`; bash stays node's parent, so the board still finds `run-queue.sh <command>` and
-   `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its first lines, as before. run-queue.sh's
+   `tools-runner.sh loop` in ps); with no arguments run-queue.sh prints its help (exit 2). run-queue.sh's
    commands are `runner/ts/commands.mjs`: the switches (start, start-tools, stop, stop-bugs, stop-tools, pause and
    resume [queue|bugs|tools], status, stop-tests, stop-errors, unwatch: `runner/ts/control.ts`, `controlworld.mjs`; tmux in `tmux.mjs`),
    the restart (`restart.ts`), Stop and Start (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,

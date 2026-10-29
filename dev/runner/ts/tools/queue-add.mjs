@@ -28,9 +28,15 @@ import { said, scrub, stringsPattern } from '../stringscrub.ts'
 import { folders } from '../world.mjs'
 import { turns } from './groom.mjs'
 
+export const USAGE = {
+  args: '<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]',
+  help: 'a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs\n' +
+    'the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app.',
+}
+
 const f = folders()
 
-const USAGE = 'usage: run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]'
+const WRONG = `usage: run-queue.sh queue-add ${USAGE.args}`
 
 const readText = (path) => {
   try {
@@ -103,7 +109,7 @@ export function queueAdd(argv) {
   const [rest, lane] = flagged
   const dry = argv.includes('--dry-run')
   const args = rest.filter((a) => a !== '--dry-run' && a !== '--force')
-  if (args.length !== 2) return fail(USAGE)
+  if (args.length !== 2) return fail(WRONG)
   const name = args[0]
   let text = unbulleted(readFileSync(args[1], 'utf8').trim())   // a "- " before the bold title is dropped
   const why = unreadable(text)                      // read as the runner's apply will read it (2026-10-07)

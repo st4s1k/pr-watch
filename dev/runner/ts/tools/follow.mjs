@@ -7,6 +7,12 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { BOLD, DIM, END, IDLE, linesOf, title } from '../follow.ts'
 
+export const USAGE = {
+  args: '<pid> [<label>]',
+  help: "a runner's Claude session followed live in a window of its own (the board's Session): what is there shown, then each step as it\n" +
+    "comes, until the session's process is gone; Enter closes the window.",
+}
+
 const sleep = (s) => new Promise((done) => setTimeout(done, s * 1000))
 
 // The session's transcript (~/.claude/projects/<folder>/<session id>.jsonl), null while it has none

@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
 
-test('a typo or --help goes to progress.mjs, which says how and reads nothing; its exit status is the tool\'s', () => {
-  for (const args of [['--help'], ['--peak'], ['stray']]) {
+test('a typo goes to progress.mjs, which says how and reads nothing; its exit status is the tool\'s', () => {
+  for (const args of [['--peak'], ['stray']]) {
     const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'progress', ...args], { encoding: 'utf8' })
     assert.deepEqual([r.status, r.stdout], [2, ''], args.join(' '))
     assert.match(r.stderr, /^usage: node progress\.mjs \[--since ISO\|--all\] \[--peek\] \[--json\]/)

@@ -11,6 +11,12 @@ import * as queuedir from '../queuedir.mjs'
 import { QUEUED, unbulleted, unreadable } from '../queuefile.ts'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: '<app|bugs|tests>',
+  help: `the lane's inbox into dev/queue/<lane>/ (the maintainer, 2026-10-21: "queue as a folder, ok"). Each .item file becomes one pair,\n` +
+    `its words unchanged; used files go to <inbox>/done/. Prints "took <N>", or "nothing to take".`,
+}
+
 const f = folders()
 function stripEnd(s, ch) { // s without the ch characters at its end
   let n = s.length
@@ -100,7 +106,7 @@ function moveInbox(lane) {
 export function main(args) {
   const lane = args[0]
   if (args.length !== 1 || !Object.hasOwn(LANES, lane)) {
-    console.error('usage: run-queue.sh inbox-take <app|bugs|tests>   the lane\'s inbox into dev/queue/<lane>/')
+    console.error(`usage: run-queue.sh inbox-take ${USAGE.args}`)
     return 1
   }
   if (!queuedir.ensure()) {

@@ -10,6 +10,12 @@ import { join } from 'node:path'
 import * as queuedir from '../queuedir.mjs'
 import { cutWhy, isReplaced, titleOf } from '../queuedir.ts'
 
+export const USAGE = {
+  args: '',
+  help: `the old dev/queue/archive/<lane>/ sorted once, then gone (the maintainer, 2026-10-24: "Parked for cut, git for rest"): cut items parked, replaced ones deleted.\n` +
+    'One-off: the tools runner runs it at its start until the folder is gone.',
+}
+
 const DROPPED = /\n*Dropped: (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) · ([^\n]*)\s*$/   // the line the archive added
 
 // [{ name, text, at, why }] of the lane's archived files: the text without its Dropped line

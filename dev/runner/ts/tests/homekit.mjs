@@ -31,6 +31,7 @@ const PGREP = `#!/bin/bash
 `
 // the usage gate: open unless $GATE_RC, $GATE_STOP pressed at each gate (a loop's nap ends at once); a cost when asked
 const USAGE = `import { appendFileSync } from 'node:fs'
+export const USAGE = { args: '', help: 'the fake gate' }
 export function main(args) {
   if (args[0] === '--gate') {
     if (process.env.GATE_STOP) appendFileSync(process.env.GATE_STOP, '')
@@ -119,8 +120,8 @@ export function home(it) {
   }
   const skip = (src) => basename(src) !== '__pycache__' && src !== join(TOOLS, 'runner', 'ts', 'tests') &&
     !(src.startsWith(join(TOOLS, 'usage') + '/') && src.endsWith('.json'))
-  for (const part of ['runner', 'usage', 'hooks', join('devboard', 'hooks')]) {   // the state files' description and
-    cpSync(join(TOOLS, part), join(t, part), { recursive: true, filter: skip })    // the reader, shared with the board
+  for (const part of ['runner', 'usage', 'hooks', 'pictures', join('devboard', 'hooks')]) {   // the state files' description and
+    cpSync(join(TOOLS, part), join(t, part), { recursive: true, filter: skip })    // the reader, shared with the board; what `help` loads
   }
   cpSync(join(TOOLS, 'run-queue.sh'), join(t, 'run-queue.sh'))
   write(join(t, 'runner', 'ts', 'tools', 'usage.mjs'), USAGE)

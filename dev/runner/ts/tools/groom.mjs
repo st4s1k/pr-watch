@@ -32,6 +32,14 @@ import * as queuedir from '../queuedir.mjs'
 import { append, load, save, update } from '../records.mjs'
 import { chop, folders } from '../world.mjs'
 
+export const USAGE = {
+  args: `turn <folder> <queue|bugs> <title> | begin <queues|tools> | drop <${LISTS.join('|')}> <title start> <why> | ` +
+    `ask <${LISTS.join('|')}> <title start> <why> | summary <queues|tools> | <queues|tools>`,
+  help: 'the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). turn: a runner started that item, its\n' +
+    "list's turn moves on. begin, <queues|tools>: a groom session starts, or runs. drop: it drops an item it proved shipped or there twice. ask: a question\n" +
+    'for the maintainer on the board. summary: what the session did, in one line for state/queue.log.',
+}
+
 const f = folders()
 
 // Where it reads and writes: the tests point these at their temp folders
@@ -111,12 +119,7 @@ export function begin(scope) {
 
 export const summaryOf = (scope) => summary(load(at.record, EMPTY), scope)
 
-const USAGE = `usage: run-queue.sh groom turn <folder> <queue|bugs> <title>
-       run-queue.sh groom begin <queues|tools>
-       run-queue.sh groom drop <${LISTS.join('|')}> <title start> <why>
-       run-queue.sh groom ask <${LISTS.join('|')}> <title start> <why>
-       run-queue.sh groom summary <queues|tools>
-       run-queue.sh groom <queues|tools>`
+const WRONG = `usage: run-queue.sh groom ${USAGE.args}`
 
 export async function main(args) {
   const [how, ...rest] = args
@@ -136,7 +139,7 @@ export async function main(args) {
     const { groomWorld } = await import('../groomworld.mjs')
     await groomOn(groomWorld(f, how), '', [])
   } else {
-    console.error(USAGE)
+    console.error(WRONG)
     return 2
   }
   return 0

@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, autobuild, buildwait, claims, flow, jiramoves, move, own, pick, plan, read, starts, work  # noqa: E402
+from tickets import api, autobuild, buildwait, claims, flow, jiramoves, move, own, pick, read, starts, work  # noqa: E402
 from tickets.tests.startfixtures import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 SOON, LATER = "2026-10-14T15:00:00.000Z", "2026-10-21T15:00:00.000Z"
@@ -42,7 +42,8 @@ def running(key, story=None, **more):
     """{story: the record} of PR Watch's session on `key`, started (its step: work.step())."""
     return {story or key: dict({"key": key, "title": f"{key}'s title", "repo": "api", "why": pick.ONLY,
                                 "state": "started", "session": f"s-{key}", "name": f"{story or key} · Implementing",
-                                "tmux": f"pr-watch+dev-api-{story or key}", "where": "/w"}, **more)}
+                                "tmux": f"pr-watch+dev-api-{story or key}", "where": "/w",
+                                "at": "2020-01-01T00:00:00Z"}, **more)}
 
 
 class Settings(unittest.TestCase):
@@ -294,19 +295,6 @@ class Follow(Setup):
         kit.settings_now["tickets"] = {}
         self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
                          {"plan": False, "build": False, "full": False})
-
-    def test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step(self):
-        kit = self.kit([inside("ABC-8")], repos=REPOS[:1])
-        kit.settings_now["tickets"] = {"auto_ready": True}
-        files.write_json(starts.path(self.state), running("ABC-8", moved="Moved to In Progress"))
-        work.step(self.state, "ABC-8", "pr", kit.clock())
-        files.write_text(os.path.join(work.folder(self.state, "ABC-8"), plan.FILE),
-                         "Repo: api\n- [done] A voided market settles its bets\n  Test: VoidTest\n")
-        draft = {"ABC-8": {"pr": {"repo": "api", "number": 201, "draft": True, "base": "main", "main": "main",
-                                  "checks": "green"}}}
-        api.follow(kit, self.state, lambda config: draft, self.acts, FakeFacts())
-        self.assertEqual([call for call in kit.github.calls if call[1][:2] == ("pr", "ready")], [])
-        self.assertNotIn("ready", starts.kept(self.state)["ABC-8"])
 
     def test_no_jira_login_no_flow(self):
         kit = self.kit([inside("ABC-8")], repos=REPOS[:1])

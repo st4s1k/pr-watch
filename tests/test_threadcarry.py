@@ -32,6 +32,7 @@ from health import api as health, sessionlist  # noqa: E402
 import selfreview  # noqa: E402
 import tellcard  # noqa: E402
 import fixmove  # noqa: E402
+import oneturn  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
 import threadcard  # noqa: E402
@@ -889,6 +890,22 @@ class Carry(unittest.TestCase):
         self.assertEqual((thread.read(self.config["state_dir"]), myprs.auto_fixes(self.config), devtell.read(self.config)),
                          ({}, {}, {}))
         self.assertEqual(threadcarry.forget(self.config, repos), [], "once")
+
+    def test_a_clean_up_while_another_is_under_way_leaves_the_lines_to_that_one(self):
+        self.run_once()
+        repos = [{"name": "api", "mine": [{"number": 200}]}]
+        with oneturn.alone(self.config, "forget") as first:
+            self.assertTrue(first)
+            self.assertEqual(threadcarry.forget(self.config, repos), [], "the other one logs it")
+            self.assertTrue(thread.read(self.config["state_dir"]), "and nothing is dropped twice")
+        self.assertEqual(threadcarry.forget(self.config, repos),
+                         ["api#199: merged or closed, its threads with your session dropped"])
+
+    def test_a_turn_while_another_is_under_way_does_nothing(self):
+        with oneturn.alone(self.config, "due") as first:
+            self.assertTrue(first)
+            self.assertEqual(self.due(T0), [], "something is owed, and the other turn has it")
+        self.assertEqual(self.due(T0), [("api", 199)])
 
     # ---------- the hook ----------
 

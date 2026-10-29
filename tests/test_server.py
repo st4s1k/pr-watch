@@ -1066,6 +1066,13 @@ class Changes(unittest.TestCase):
         self.assertIn("Reload", record["fixHint"])
         self.assertIn("The menu-bar panel could not start: no data 10 s after opening", found)
 
+    def test_a_page_error_after_the_start_leaves_one_record_that_counts_up(self):
+        """The same guard reports an error after the first data ("late"): one record per message, not "could not start"."""
+        for _ in range(2):
+            self.api.call("/api/page-error", {"message": "card broke", "late": True, "page": "dashboard"})
+        record = errors(self.box)["The page hit an error: card broke"]
+        self.assertEqual((record["count"], record["severity"]), (2, "error"))
+
     def test_a_settings_save_that_breaks_is_an_error(self):
         _, saved = self.api.call("/api/config")
         os.makedirs(self.box.config + ".bak.tmp")          # the backup cannot be written

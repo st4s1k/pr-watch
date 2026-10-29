@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The PR Watch page reports every error, not only one while it starts
+
+- **Fixed** Nothing changes on screen. An error on the page after it started now lands in Errors, once per message with a count.
+  Before, only an error during the start was sent, so a card that broke on a later refresh was told to nobody.
+- **Changed** A late error reads "The page hit an error: …" in Errors. The line and Reload stay for a page that cannot start.
+
 ## v1.265.8 · 2026-10-29
 
 ### Auto-fix starts a fix session again when work is still waiting

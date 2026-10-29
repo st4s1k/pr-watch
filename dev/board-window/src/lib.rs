@@ -4,6 +4,7 @@
 // run-queue.sh command (run.rs) and never edits a file.
 mod cards;
 mod cells;
+mod columns;
 mod controls;
 mod daychart;
 mod dayscale;
@@ -61,6 +62,8 @@ pub struct Board {
     pub suite: Option<Vec<String>>, // the tests job's log, opened under its card
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
     pub read_failed: bool,           // the last read failed: the board shows the one before
+    pub left: f32,                   // the top's left column, as wide as dragged and kept
+    pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>,               // the commands wait here for the one thread that runs them, in order
     answers: Receiver<Done>,
     live: Option<live::Live>,
@@ -83,14 +86,8 @@ pub fn saved() -> Value {
     read
 }
 
-/// From this window width the top is two columns; under it, one again
-const TWO_COLUMNS: f32 = 1000.0;
 /// The board stops growing at this width: a wider window keeps it in the middle, the rest equal margins on both sides
 const WIDEST: f32 = 1400.0;
-/// The top's left column: as wide as Runners needs (a runner's icons, its name, its state, its share of the week)
-const LEFT: f32 = 456.0;
-/// Between the two columns, as between the cards
-const GAP: f32 = 16.0;
 
 /// Folded at first, as the terminal board's (devboard/hooks/folds.ts), and Settings (the item, 2026-10-29)
 const FOLDED: [&str; 5] = ["SETTINGS", "NOTIFICATIONS", "ERRORS", "SESSIONS", "TOOLS"];
@@ -134,6 +131,8 @@ impl Board {
             suite: None,
             later_seen: HashSet::new(),
             read_failed: false,
+            left: columns::LEFT,
+            marks: Default::default(),
             jobs,
             answers,
             live: None,
@@ -195,33 +194,6 @@ impl Board {
         }
     }
 
-    /// The board's top: Runners, the builds' callout and Stuck, then Usage; on a window from TWO_COLUMNS wide, Usage
-    /// beside them, taking all the width they leave, so a wider window grows its chart (the maintainer, 2026-10-29,
-    /// quiz "Two columns", then "maybe adaptive?"; Notifications and Errors leave it: quiz "Rest below, width cap")
-    fn top(&mut self, ui: &mut Ui) {
-        let left = |ui: &mut Ui, b: &mut Board| {
-            runners::runners(ui, b);
-            runners::band(ui, b);
-            runners::stuck(ui, b);
-        };
-        if ui.ctx().content_rect().width() < TWO_COLUMNS {
-            left(ui, self);
-            usage::usage(ui, self);
-            return;
-        }
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = GAP;
-            ui.vertical(|ui| {
-                ui.set_width(LEFT);
-                left(ui, self);
-            });
-            ui.vertical(|ui| {
-                ui.set_width(ui.available_width());
-                usage::usage(ui, self);
-            });
-        });
-    }
-
     /// The cards, top to bottom, in their margin: the top, then Notifications and Errors full width under both its
     /// columns, then the rest
     fn cards(&mut self, ui: &mut Ui) {
@@ -229,7 +201,7 @@ impl Board {
             .inner_margin(egui::Margin::symmetric(20, 16))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 10.0;
-                self.top(ui);
+                columns::top(ui, self);
                 notes::notifications(ui, self);
                 notes::errors(ui, self);
                 side::waiting(ui, self);
@@ -270,8 +242,29 @@ impl Board {
     }
 }
 
+/// The key the left column's width is kept under
+const LEFT_KEY: &str = "left column";
+
+impl Board {
+    /// What the last run kept: the left column's width
+    pub fn restore(&mut self, s: &dyn eframe::Storage) {
+        self.left = s
+            .get_string(LEFT_KEY)
+            .and_then(|w| w.parse().ok())
+            .unwrap_or(columns::LEFT);
+    }
+}
+
 impl eframe::App for Board {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.ui(ui);
+    }
+
+    fn save(&mut self, s: &mut dyn eframe::Storage) {
+        s.set_string(LEFT_KEY, self.left.to_string());
+    }
+
+    fn persist_egui_memory(&self) -> bool {
+        false // only the width is kept, nothing else changes
     }
 }

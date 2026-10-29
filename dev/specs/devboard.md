@@ -59,7 +59,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   within 2 s, and every 30 s for the clock. A read that fails keeps the last board; the header says "Read failed".
   Folds, sorts, the open row and the picks stay across reads.
 - **It acts** by `run-queue.sh` commands (`run.rs`; `PRW_BY=board`, so queue.log says a press from the board), one
-  after the other on one thread, and never writes a file. A command that fails is a line in Notifications. A switch or
+  after the other on one thread, and never writes a file but its own settings (eframe's: the left column's width). A command that fails is a line in Notifications. A switch or
   a pick shows what the files say again at the next read. The press and its command: Pause and Resume
   `pause|resume [runner|tests]`; Stop `stop-all now|after` (a menu); Start `start`, `start-<runner>`, `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
@@ -70,6 +70,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `gate-set '{"mode":"…"}'` (`runner/ts/tools/gate-set.mjs`: the gate's file written whole); the tests job's Log
   `progress --suite <tag>`, its lines opened under the card. Notifications' Dismiss and Mark all seen are the window's
   memory only. Retry is not in the window: `queuedir retry` takes a queued item, not a parked one.
+- **Its panels and texts:** the border between the top's two columns drags wider or narrower (Runners 400 pt at least,
+  Usage 420 pt at least) and the width is kept for the next start (eframe's storage, key `left column`; nothing else
+  of egui's memory). An open Queue, Parked or Later row shows its item's text as Markdown (`egui_commonmark`; the read
+  carries it as `md`); an open Done row still says where its text is.
 - **Its tests:** `tests/run.rs` presses each card's controls into a recorder, `tests/live.rs` reads with a stand-in
   `run-queue.sh`, `tests/board.rs`, `top.rs`, `usage.rs` and `look.rs` draw the board and press hover, fold, sort and
   resize with egui_kittest. With `BOARD_PICTURES=$PWD/../mockups/board-window` they also save the pictures, at 144

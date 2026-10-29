@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use eframe::egui::accesskit::Role;
-use egui_kittest::Harness;
+use egui_kittest::{Harness, HarnessBuilder};
 
 type H = Harness<'static, Board>;
 
@@ -30,8 +30,17 @@ pub fn running(read: Value, rec: &Recorder, width: f32) -> Harness<'static, Boar
     drawn_from(Board::running(read, Arc::new(rec.clone())), width)
 }
 
-fn drawn_from(board: Board, width: f32) -> Harness<'static, Board> {
-    let mut h = Harness::builder()
+pub fn drawn_from(board: Board, width: f32) -> Harness<'static, Board> {
+    drawn_in(Harness::builder(), board, width)
+}
+
+/// The same, with a box for a mark no font has (a Markdown code block's copy button is drawn with one) instead of a panic
+pub fn drawn_with_boxes(board: Board, width: f32) -> Harness<'static, Board> {
+    drawn_in(Harness::builder().allow_missing_glyphs(), board, width)
+}
+
+fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness<'static, Board> {
+    let mut h = builder
         .with_size(egui::vec2(width, 900.0))
         .with_pixels_per_point(2.0) // 144 dpi
         .build_ui_state(|ui, b: &mut Board| b.ui(ui), board);

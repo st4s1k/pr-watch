@@ -152,6 +152,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                     title: text(x, "id").into(),
                     under: decided(x),
                     more: reported(x),
+                    md: String::new(),
                     building: false,
                     vip: false,
                 })

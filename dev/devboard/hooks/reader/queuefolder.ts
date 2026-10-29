@@ -13,24 +13,24 @@ export const LANES: readonly Lane[] = RUNNERS.map((r) => r.folder)       // the 
 export type Lane = RunnerFolder
 const turnKey = (lane: Lane) => laneBy('folder', lane)?.state ?? lane     // state/queue-turns.json's keys
 
-export type Found = { item: Item; text: string; waits?: string }   // <waits>: "waits for …", an unmet need (needwait.ts)
+export type Found = { item: Item; text: string; md?: string; waits?: string }   // <waits>: "waits for …", an unmet need (needwait.ts)
 
 // The items in dev/queue/<sub> (<sub>: tools, parked/bugs, done/tools ...) by name: an .item file as its text, a pair
 // (<id>.json and the .md it names) as the old text (textOf); a faulty pair is skipped (the runner says it in queue.log).
-// <file> is the real name.
-export async function folderFiles(io: Io, f: Files, sub: string): Promise<{ name: string; file: string; text: string }[]> {
-  const out: { name: string; file: string; text: string }[] = []
+// <file> is the real name; <md> is a pair's .md as read (an .item file has none: its text is the old one).
+export async function folderFiles(io: Io, f: Files, sub: string): Promise<{ name: string; file: string; text: string; md: string }[]> {
+  const out: { name: string; file: string; text: string; md: string }[] = []
   const dir = f.queue + '/' + sub
   const pairs: { item: ItemFile; file: string; md: string }[] = []
   for (const { name: file } of await io.list(dir)) {
     if (file.startsWith('.')) continue
-    if (file.endsWith('.item')) out.push({ name: file.slice(0, -5), file, text: (await io.read(dir + '/' + file)) ?? '' })
+    if (file.endsWith('.item')) out.push({ name: file.slice(0, -5), file, text: (await io.read(dir + '/' + file)) ?? '', md: '' })
     else if (file.endsWith('.json')) {
       const item = checkItem(await readJson(io, dir + '/' + file), sub + '/' + file)
       if (!isRefused(item)) pairs.push({ item, file, md: (await io.read(f.queue + '/' + item.content[0]!)) ?? '' })
     }
   }
-  for (const { item, file, md } of pairs) out.push({ name: item.id, file, text: textOf(item, md) })
+  for (const { item, file, md } of pairs) out.push({ name: item.id, file, text: textOf(item, md), md })
   return out.sort((a, b) => (a.file < b.file ? -1 : 1))     // by the real name, as before
 }
 
@@ -65,7 +65,7 @@ export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]
     const item = inboxItem(texts[i]!)
     if (!item) continue
     const ids = all ? unmet(texts[i]!, done) : []
-    found.push({ item, text: texts[i]!, ...(ids.length > 0 ? { waits: waitWords(ids, all!) } : {}) })
+    found.push({ item, text: texts[i]!, ...(files[i]!.md ? { md: files[i]!.md } : {}), ...(ids.length > 0 ? { waits: waitWords(ids, all!) } : {}) })
   }
   return found
 }

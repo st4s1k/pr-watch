@@ -99,8 +99,8 @@ const QUEUE: [Col; 4] = [
     col("Kind", Cell::Quiet),
 ];
 
-/// What an open item's row says last: the read has no item's text (the real window reads dev/queue/items/<id>.md)
-pub const ITEM_TEXT: &str = "Its text is in the item's file in dev/queue.";
+/// What an open item's row says last when the read has no text for it (`md`); a Done item's text is not read
+const ITEM_TEXT: &str = "Its text is in the item's file in dev/queue.";
 
 /// What an open queue row says under its whole title: what its build is expected to take, how long it has built
 fn queued(x: &Value) -> Vec<String> {
@@ -117,8 +117,17 @@ fn queued(x: &Value) -> Vec<String> {
     if x["building"].as_bool() == Some(true) {
         more.push(format!("Building for {}\u{a0}min so far.", count(x, "ran")));
     }
-    more.push(ITEM_TEXT.into());
+    more.extend(text_line(x));
     more
+}
+
+/// A row's last line: where the item's text is, unless the read brings it as Markdown (`md`)
+pub fn text_line(x: &Value) -> Vec<String> {
+    if text(x, "md").is_empty() {
+        vec![ITEM_TEXT.into()]
+    } else {
+        vec![]
+    }
 }
 
 fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
@@ -152,6 +161,7 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             vip: x["vip"].as_bool() == Some(true),
             under: String::new(),
             more: queued(x),
+            md: text(x, "md").into(),
         })
         .collect();
     let rule = (!on.is_empty()).then(|| (building, format!("Builds pause here, go on about {on}")));
@@ -202,6 +212,7 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
             vip: false,
             under: String::new(),
             more: vec![ITEM_TEXT.into()],
+            md: String::new(),
         })
         .collect();
     let head = Head::new(&key, "Done").facts(vec![fact(
@@ -260,7 +271,8 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
             building: false,
             vip: false,
             under: String::new(),
-            more: vec![text(x, "why").into(), ITEM_TEXT.into()],
+            more: [vec![text(x, "why").into()], text_line(x)].concat(),
+            md: text(x, "md").into(),
         })
         .collect();
     let head = Head::new(&key, "Parked").facts(vec![fact(l.parked.len(), "", Tone::Warn)]);

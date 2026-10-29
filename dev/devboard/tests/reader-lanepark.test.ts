@@ -4,7 +4,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
-import { lanePark } from '../hooks/reader/lanepark.ts'
+import { lanePark, laneLater } from '../hooks/reader/lanepark.ts'
 import { fakeIo, TOOLS } from './world.ts'
 
 const park = (title: string, at: string, why: string) => `**${title}** *(S · bug)* Words.\nParked: 2026-10-${at} · ${why}\n`
@@ -51,7 +51,16 @@ test('a parked pair is listed like a parked file', async () => {
     parked: { at: '2026-10-24 09:12', why: 'check failed twice' } }
   const { io, f } = world({ [TOOLS + '/queue/parked/tools/x.json']: JSON.stringify(json), [TOOLS + '/queue/items/x.md']: 'Words.\n' })
   expect((await lanePark(io, f, [])).tools).toEqual([
-    { title: 'A pair', day: '10-24 09:12', why: 'check failed twice', file: TOOLS + '/queue/parked/tools/x.json' }])
+    { title: 'A pair', day: '10-24 09:12', why: 'check failed twice', file: TOOLS + '/queue/parked/tools/x.json', md: 'Words.\n' }])
+})
+
+test('a parked and a later row carry their md', async () => {
+  const pair = (id: string, more: object) => JSON.stringify({ id, title: id + ' pair.', size: 'S', kind: 'bug', lane: 'tools', content: [`items/${id}.md`], ...more })
+  const { io, f } = world({ [TOOLS + '/queue/parked/tools/p.json']: pair('p', { parked: { at: '2026-10-24 09:12', why: 'x' } }),
+    [TOOLS + '/queue/items/p.md']: 'Parked words.\n', [TOOLS + '/queue/later/tools/l.json']: pair('l', { queued: '2026-10-20 08:00' }),
+    [TOOLS + '/queue/items/l.md']: 'Later words.\n' })
+  expect((await lanePark(io, f, [])).tools![0]!.md).toBe('Parked words.\n')
+  expect((await laneLater(io, f)).tools![0]!.md).toBe('Later words.\n')
 })
 
 test("a parked row shows what it waits for, or that a wait can't be checked", async () => {

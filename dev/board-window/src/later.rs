@@ -2,7 +2,7 @@
 // Queue it on a hovered row.
 use crate::cards::{part, Head};
 use crate::icons::Icon;
-use crate::lane::ITEM_TEXT;
+use crate::lane::text_line;
 use crate::parts::fact;
 use crate::read::{folder, list, text, Lane};
 use crate::run::cmd;
@@ -41,7 +41,8 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
             building: false,
             vip: false,
             under: String::new(),
-            more: vec![text(x, "valuable").into(), ITEM_TEXT.into()],
+            more: [vec![text(x, "valuable").into()], text_line(x)].concat(),
+            md: text(x, "md").into(),
         })
         .collect();
     let head = Head::new(&key, "Later").facts(vec![fact(items.len(), "", Tone::Plain)]);

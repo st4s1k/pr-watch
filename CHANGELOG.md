@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed what several screens forgot after midnight
+
+- **Fixed** After midnight, Auto review, the review map, the timeline, Undo last save, What's new and a switch's "off
+  since" still see yesterday's lines. Since the daily move, a log holds only today, so each of them lost what the move
+  put in `archive/`. A PR held yesterday by the daily limit is now taken again when its switch goes on. Each reader
+  now reads the kept days through `logs.read_days`.
+- **Changed** Nothing changes for you here. `bin/autoagain.py` moved to `bin/reviews/autoagain.py`, and the dev flow
+  watch reads `state-machine.log` with its kept days.
+
 ## v1.265.22 · 2026-10-29
 
 ### The state folder's paths each have an owner and a lifetime

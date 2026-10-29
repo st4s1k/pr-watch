@@ -8,12 +8,12 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import datetime, timezone
 from typing import Any, Callable, Collection, Iterable, List, Mapping, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files  # noqa: E402
 from core.log import SETTINGS_LOG, log_action  # noqa: E402
+from logs import api as logs  # noqa: E402
 
 Stops = Callable[[Mapping[str, Any]], bool]            # which queue entries a switch stops
 Row = Tuple[str, Stops, str]                           # (the config key that went off, which entries, why they leave)
@@ -61,16 +61,13 @@ RENAMED = {"auto_review.on": "auto_review.enabled"}   # a key's name in the line
 def since(config: Mapping[str, Any], key: str) -> str:
     """" since 17:43": when settings.log last says `key` (or its name before RENAMED) went off; "" when it does not
     say. The update's own "config moved" line says nothing about a switch going off."""
-    try:
-        with open(os.path.join(config["state_dir"], SETTINGS_LOG)) as log:
-            lines = log.read().splitlines()
-    except OSError:
-        return ""
+    lines = logs.read_days(config["state_dir"], SETTINGS_LOG, config.get("keep_logs_days", logs.KEEP_DAYS),
+                           clock.clock().astimezone().date())
     keys = [key] + ([RENAMED[key]] if key in RENAMED else [])
     line = next((line for line in reversed(lines) if "config moved:" not in line and any(name in line for name in keys)), "")
     if not any(f"{name}: true → false" in line for name in keys):
         return ""
     try:
-        return f" since {clock.when(line.split(' ', 1)[0], datetime.now(timezone.utc))}"   # the log's own clock
+        return f" since {clock.when(line.split(' ', 1)[0])}"
     except ValueError:
         return ""

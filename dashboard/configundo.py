@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import prwatch  # noqa: E402
 import setup  # noqa: E402
 from core import clock  # noqa: E402
+from logs import api as logs  # noqa: E402
 
 BY = "dashboard: Undo last save"                       # who an undo's save is, in settings.log
 SAID = re.compile(r"^(\S+) config changed: .* \(([^()]*)\)$")   # settings.log: "<stamp> config changed: … (<by>)"
@@ -50,12 +51,9 @@ def mark(now, backup):
 def saved_by(state_dir, at):
     """Who made the save at `at` (the backup's time) in Settings' words ("Settings", "Settings on the phone", "Undo
     last save", a script's name), from settings.log's line of that save; None when it does not say."""
-    try:
-        with open(os.path.join(state_dir, prwatch.SETTINGS_LOG)) as log:
-            lines = log.read().splitlines()[-500:]
-    except OSError:
-        return None
-    for line in reversed(lines):
+    today = clock.clock().astimezone().date()
+    days = max(0, (today - at.astimezone().date()).days) + 1   # back to the save's day, which a line before that day's first check ends in
+    for line in reversed(logs.read_days(state_dir, prwatch.SETTINGS_LOG, days, today)):
         said = SAID.match(line)
         try:
             near = said and abs((clock.parse_stamp(said.group(1)) - at).total_seconds()) <= SAME_SAVE

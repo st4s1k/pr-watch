@@ -12,15 +12,15 @@ from reviews import api  # noqa: E402
 import layers  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_ahead", "background_running", "begin_pass",
-         "begin_status", "by_author", "call_changes", "carried_findings", "checkout", "claims_of", "claude_defaults",
+GIVES = ["SessionLog", "actions_per_step", "after_look", "again_candidates", "again_line", "again_number", "already_read", "asked_ahead", "background_running", "begin_pass",
+         "begin_status", "busy_prs", "by_author", "call_changes", "carried_findings", "checkout", "claims_of", "claude_defaults",
          "clean_models", "close_why", "closing", "ctl_script", "ctl_tools", "died_words", "drop_copy",
          "drop_first_prompt", "drop_hidden", "drop_status", "each_pass_once", "end_pass", "end_private", "end_rogue",
          "end_when_clean", "entry_reads", "event_lines", "exclude_claude", "final_body", "final_steps", "finish_pass",
          "finished_line", "finished_steps", "first_prompt_command", "folder_of", "forget_ended", "forget_runs",
-         "found_marks", "held_card", "held_copies", "held_sessions", "history_lines", "history_path", "home", "hook_settings",
+         "found_marks", "held_by", "held_card", "held_copies", "held_sessions", "history_lines", "history_path", "home", "hook_settings",
          "hurry", "in_line", "in_order", "job_ended", "job_scripts", "keep_for_jobs", "keep_going", "keep_silent",
-         "keep_steps", "kind_of", "latest", "libfile_path", "link_scripts", "load", "load_plan", "load_starts",
+         "keep_steps", "kind_of", "last_decisions", "latest", "libfile_path", "link_scripts", "load", "load_plan", "load_starts",
          "lock_shows", "map_routes", "memory_per_review", "minutes_of", "model_chosen", "model_defaults", "model_flags", "model_of",
          "model_rules", "model_word", "models_as_read", "name_in", "needs_of", "no_mark_refused", "nothing_new", "off_since",
          "others_since", "own_copy", "own_parts", "pane_path", "pass_begun", "pass_closing", "pass_ended",

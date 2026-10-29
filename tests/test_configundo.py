@@ -3,6 +3,7 @@ each with its value now and the one it goes back to, the repos that come or go a
 save it undoes and who made it (settings.log); nothing to undo says why; the rollback applies only while both files
 are as the preview showed them. No sandbox: a temporary config.json (PR_WATCH_CONFIG) and state folder, GitHub not
 asked (the preview checks the shape only; the rollback's apply is a stand-in here)."""
+import gzip
 import json
 import os
 import shutil
@@ -91,6 +92,14 @@ class Preview(Case):
         self.assertEqual(configundo.preview(self.state)["by"], "Settings on the phone")
         self.logged("2026-10-07T11:02:02Z config changed: check_interval: 300 → 60 (dashboard: Settings)")
         self.assertEqual(configundo.preview(self.state)["by"], "Settings", "the last line of that save")
+
+    def test_by_from_yesterdays_settings_log(self):
+        self.write(self.config(), self.config(check_interval=300))
+        os.makedirs(os.path.join(self.state, "archive"))
+        with gzip.open(os.path.join(self.state, "archive", "settings-2026-10-07.log.gz"), "wt") as out:
+            out.write("2026-10-07T11:02:01Z config changed: check_interval: 300 → 60 (phone: Settings)\n")
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-08T10:00:00Z"}):
+            self.assertEqual(configundo.preview(self.state)["by"], "Settings on the phone")
 
     def test_nothing_to_undo_says_why(self):
         self.write(self.config())

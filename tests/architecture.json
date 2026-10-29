@@ -1,5 +1,5 @@
 {
-  "clock_reads": 41,
+  "clock_reads": 40,
   "css_colours": 3,
   "dashboard_bytes": 1103865,
   "gh_runs": 6,
@@ -17,7 +17,7 @@
     "bin/ticketstart.py": 413,
     "bin/watch-prs.py": 1126,
     "dashboard/index.html": 3737,
-    "dashboard/server.py": 2924,
+    "dashboard/server.py": 2916,
     "dashboard/setup.html": 778
   },
   "raw_buttons": {

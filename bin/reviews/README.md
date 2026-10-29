@@ -36,6 +36,7 @@ job per module:
   Settings' "Default (…)" choices. Read from Claude Code's settings and a session's transcript, never written.
 - `history.py`: `sessions.log`, every session PR Watch starts, live or ended, kept as long as the logs (`keep_logs_days`).
 - `memory.py`: the memory each running pass takes, and a queue's average.
+- `autoagain.py`: a waiting PR Auto review takes again once what held it has gone (the pure part; the watcher decides and queues).
 - `switchoff.py`: a switch turned off takes the PRs it stops off the queue, told by Save's save.done point; since
   when it is off.
 - `records.py`: the state folder (`<state_dir>/background/`) and what its records say of a session.
@@ -148,6 +149,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `session_book`, `each_pass_once`, `history_lines`, `history_path`, `WINDOW_GONE`, `NO_LONGER_HELD` | every session the log knows; each pass once; the log's lines and path; the words of a gone window and of one no record holds | `dashboard/sessionsheet.py`, `bin/activity/modelweek.py`, `claudedefaults.py`, `bin/devhands.py`, … |
 | `story_footer` | the heading and lines of a story's PRs a session sees under every message | `bin/storyfooter.py` |
 | `sample_memory`, `memory_per_review`, `MEMORY_LEAST` | each running pass's peak memory; a queue's average; how many it needs | `bin/background.py`, `dashboard/workerask.py` |
+| `last_decisions`, `held_by`, `busy_prs`, `again_candidates`, `again_line`, `again_number` | a waiting PR Auto review takes again once what held it has gone: the last decisions in `events.log` (its kept days and today's), what held a PR, who is queued or running, the PRs to decide again, their event line, a line's PR number | `bin/pr-watchd.py` |
 | `off_since` | since when a switch is off (what it stops leaves the queue at a save: `register`) | `bin/background.py`, `bin/autotakes.py` |
 | `send` | a message to one of your Claude sessions, at the answering model: (status, notice) | `bin/reviews/tell.py` (the one door), the tests |
 | `claude_defaults` | Claude Code's own model in words, each model's version and line, and the effort each runs at, for Settings' model lists and "Default (…)" efforts | `dashboard/settingsread.py` |

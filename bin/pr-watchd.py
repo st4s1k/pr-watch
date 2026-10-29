@@ -23,8 +23,8 @@ Each cycle, for each repo, each open PR into the default branch that is not the 
    review pass only for "review: auto" lines (config "auto_review": on/off, working hours, max_lines,
    max_per_day; per repo "auto_review": false; the switches read again from config.json when a repo's lines
    are written, so one turned off during the check says so; a PR held by a switch, a rule, the size or the daily
-   limit is decided again at each check and queued once nothing holds it, bin/autoagain.py). Outside the hours a
-   line says "review: notify only (outside 08:00–19:00)". Then the cards' read (bin/cardread.py): what every PR card shows, read once and
+   limit is decided again at each check and queued once nothing holds it, bin/reviews/autoagain.py). Outside the hours a line says
+   "review: notify only (outside 08:00–19:00)". Then the cards' read (bin/cardread.py): what every PR card shows, read once and
    written whole to dashboard-cards.json; the dashboard draws that file and never reads GitHub for the cards.
 2. The sweep after an update (.pr-watchd.tidied, once per round: prwatch.TIDY_ROUND): prwatch.tidy goes over every
    open PR of the watched repos, releases a hold the old Stale-main guard left standing (it left pr-watch: each repo
@@ -106,19 +106,19 @@ import prwatch  # noqa: E402
 if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prwatch.tick_due():
     sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
 
-import autoagain, background, cardread, codeswap, eventnews, mineevent, pausedstart, reporead  # noqa: E402,E401
+import background, cardread, codeswap, eventnews, mineevent, pausedstart, reporead  # noqa: E402,E401
 from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
 from logs import api as logs  # noqa: E402
 from netpause import api as netpause  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from stuckwatch.guard import Guard  # noqa: E402
 import chatstart, claudeupdate, neededtell, ownerclash, selfrefs, startsoon, stepsrun, ticketstart, updatestep  # noqa: E402,E401
 
 dry_run = os.environ.get("DRY_RUN") == "1"
 CONFIG = {}
 STATE = "."
-AUTO = {"today": 0, "background": False}               # automatic reviews today, counted as this cycle decides;
-                                                       # background: the watcher starts the sessions (tmux)
+AUTO = {"today": 0, "background": False}               # reviews today, as this cycle decides; background: the watcher starts the sessions
 AGAIN = {"last": {}, "busy": set()}                    # last decisions in events.log, PRs queued or running
 WAITS = []                                             # (repo, pr, lines, "auto"|"hours"|None, line) for step 4
 QUEUED = []                                            # the ones queued right after their repo's look (startsoon)
@@ -181,7 +181,7 @@ def watch(repo, reported, found):
                 {"number": int(number), "head": head, "lines": int(size), "base": base, "author": author,
                  "draft": draft == ["draft"]})
     # the desktop app's "your turn" count: these, less the ones a review pass claimed (/api/summary)
-    HEALTH["repos"][repo["name"]]["waiting"] = [autoagain.number_of(line) for line in current if line.startswith("PR ")]
+    HEALTH["repos"][repo["name"]]["waiting"] = [reviews.again_number(line) for line in current if line.startswith("PR ")]
     first_time = repo["name"] not in reported
     seen = {eventnews.news(line) for line in reported.get(repo["name"], [])}
     fresh = [line for line in current if eventnews.news(line) not in seen]
@@ -193,7 +193,7 @@ def watch(repo, reported, found):
             auto, decision = False, prwatch.FIRST_LOOK     # automatically and none counts toward max_per_day
         else:
             auto, decision = prwatch.review_decision(settings, now_repo, prwatch.lines_in(line), AUTO["today"], author=by.get(
-                autoagain.number_of(line))) if now_repo else (False, "notify only (repo off)")
+                reviews.again_number(line))) if now_repo else (False, "notify only (repo off)")
         log_decision(repo, line, auto, decision)
         if not first_time:
             text, number = prwatch.short_event(repo["name"], line)
@@ -234,8 +234,8 @@ def wait_kind(auto, decision):
 def again(repo, current, fresh, by):
     """A PR that waits in Your turn because Auto review said "notify only" then and does not now (a switch back on,
     a rule gone, the day changed) is decided again and queued like a fresh one: smallest first, each counted toward
-    max_per_day. Reads the config only, no call to GitHub; a PR still held logs nothing (bin/autoagain.py)."""
-    found = autoagain.candidates(repo["name"], current, fresh, AGAIN["last"], AGAIN["busy"])
+    max_per_day. Reads the config only, no call to GitHub; a PR still held logs nothing (bin/reviews/autoagain.py)."""
+    found = reviews.again_candidates(repo["name"], current, fresh, AGAIN["last"], AGAIN["busy"], prwatch.lines_in)
     settings, now_repo = prwatch.reread(CONFIG, repo) if found else (CONFIG, None)
     for line, number, lines, what in found if now_repo else ():
         auto, decision = prwatch.review_decision(settings, now_repo, lines, AUTO["today"], author=by.get(number))
@@ -243,7 +243,7 @@ def again(repo, current, fresh, by):
         if not why:
             continue
         WAITS.append((repo, number, lines, why, line))
-        log_decision(repo, autoagain.line_of(number, lines), auto, decision)
+        log_decision(repo, reviews.again_line(number, lines), auto, decision)
         if not dry_run:
             append("actions.log", f"{repo['name']} PR {number}: queued: Auto review is on again ({what})")
 
@@ -519,7 +519,7 @@ def check_prs():
     reported = prwatch.read_state(reported_file, state_dir=STATE)
     AUTO["today"] = prwatch.auto_today(CONFIG)
     AUTO["background"] = background.active(CONFIG)[0]
-    AGAIN.update(last=autoagain.last_decisions(STATE), busy=autoagain.busy(STATE))
+    AGAIN.update(last=reviews.last_decisions(CONFIG), busy=reviews.busy_prs(STATE))
     prwatch.github.OUT_OF_REACH = {}                   # this check gives up on a host at its first network failure;
                                                        # the update step after it too (its failure joins the host's record)
     probe_hosts()

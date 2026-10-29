@@ -767,3 +767,35 @@ fn an_open_rows_markdown_draws_formatted() {
         "the row says where its text is, though it shows it"
     );
 }
+
+/// The width a text takes on one line, in the time column's font
+fn whole_width(h: &Harness<'static, Board>, words: &str) -> f32 {
+    h.ctx.fonts_mut(|f| {
+        f.layout_no_wrap(words.into(), egui::FontId::proportional(13.0), egui::Color32::WHITE)
+            .size()
+            .x
+    })
+}
+
+#[test]
+fn a_column_is_as_wide_as_its_widest_cell() {
+    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    read["releases"][0]["when"] = "00:14".into();
+    let mut h = common::running(read.clone(), &board_window::Recorder::new(), WIDE);
+    read["releases"][0]["when"] = "yesterday 23:52".into(); // a later read, with a wider cell
+    h.state_mut().read = read;
+    settle(&mut h);
+    let when = h.get_by_label("yesterday 23:52").rect().min.x;
+    let row = h.get_by_label("yesterday 23:52").rect().center().y;
+    let what = h // the nearest words to its right on the same row: the title
+        .query_all(By::new().label_contains(""))
+        .map(|n| n.rect())
+        .filter(|r| (r.center().y - row).abs() < 4.0 && r.min.x > when + 5.0)
+        .map(|r| r.min.x)
+        .fold(f32::MAX, f32::min);
+    assert!(
+        what - when >= whole_width(&h, "yesterday 23:52"),
+        "the When column is cut at {}",
+        what - when
+    );
+}

@@ -7,7 +7,7 @@ import sys
 from typing import Any
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, files, runlocks  # noqa: E402
+from core import clock, files, log, runlocks  # noqa: E402
 from core.host import Host  # noqa: E402
 
 RETRY = 1800                                           # a look that failed is tried again after this long at most
@@ -75,6 +75,4 @@ def installing_now(config: dict) -> bool:
 
 def log_action(config: dict, line: str) -> None:
     """One line in actions.log, "<time> pr-watch <line>" (What's new finds the release an update came from in it)."""
-    os.makedirs(config["state_dir"], exist_ok=True)
-    with open(os.path.join(config["state_dir"], "actions.log"), "a") as out:
-        out.write(f"{clock.now()} pr-watch {' '.join(str(line).split())}\n")
+    log.log_action(config["state_dir"], f"pr-watch {line}")

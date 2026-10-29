@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Logs no longer grow without end
+
+- **Fixed** Each log in the settings folder now holds only today. Past days move to `archive/`, one compressed
+  `<name>-<day>.log.gz` per log, and go after 7 days. Read an old day with `zless`.
+- **Changed** `errors.log` stays as it is, because it holds the open errors, not a log of days. The Sessions list
+  now reads the archive too, so it still shows the last 7 days.
+
 ## v1.265.3 · 2026-10-29
 
 ### A finished ticket's checkout is removed

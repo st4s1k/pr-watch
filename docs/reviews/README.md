@@ -250,7 +250,7 @@ that PR, with the claim and release steps and the session's id.
   window closes after its time open for questions.
 - `pr-watch-ctl.sh review-stop <repo> <pr>` does the same.
 - Each start, finish, stop and failure is a line in **Recent** and the actions log.
-- Each session's start and end, with why it ended, is a line in `<state_dir>/sessions.log` (kept 4 weeks): the
+- Each session's start and end, with why it ended, is a line in `<state_dir>/sessions.log` (kept as long as the logs: `keep_logs_days`, 7): the
   dashboard's [Sessions](../using/activity/README.md#sessions), with any rogue session each check finds.
 
 **Review now is a full review** (`bin/reviews/fullreview.py`), on every card no review runs on or waits for, others' PRs and

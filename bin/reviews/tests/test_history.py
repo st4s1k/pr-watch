@@ -1,5 +1,5 @@
 """Every Claude session PR Watch starts, live or ended (bin/reviews/history.py): sessions.log, a line per start and end,
-read back as one session each, kept 4 weeks, and a session no record holds any more ended at each check. Plain
+read back as one session each, across the archive of the logs' days, and a session no record holds any more ended at each check. Plain
 functions, a temporary state folder, the clock given. Seconds. The rogue sessions and the Sessions sheet:
 tests/test_sessionhistory.py."""
 import json
@@ -8,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -15,6 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402
 from core.clock import STAMP  # noqa: E402
+from logs import api as logs  # noqa: E402
 from reviews import api, history  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
@@ -128,9 +130,7 @@ class Book(Case):
         self.assertEqual(api.died_words(None, None), "its window is gone")
         self.assertEqual(api.WINDOW_GONE, "its window is gone")
 
-    def test_each_check_drops_what_is_older_than_4_weeks_and_ends_what_no_record_holds(self):
-        api.session_started(self.config, record(name="review-web-7"), T0 - timedelta(days=29), job="review")
-        api.session_ended(self.config, record(name="review-web-7"), "time limit", T0 - timedelta(days=29))
+    def test_each_check_ends_what_no_record_holds(self):
         api.session_started(self.config, record(), T0, job="review")
         api.session_started(self.config, record(name="review-api-220", session="s-2"), T0, job="review")
         api.session_started(self.config, record(tmux=NAME + "-2"), T0, job="reopened session")
@@ -142,6 +142,15 @@ class Book(Case):
                           (NAME + "-2", None, "")])
         self.assertEqual(api.tidy_history(self.config, T0 + timedelta(minutes=6), self.books()), 0, "ended once")
         self.assertEqual(api.NO_LONGER_HELD, "PR Watch no longer held it", "the sheet says \"ended\" before it")
+
+    def test_the_book_spans_the_archive(self):
+        day = T0.date()
+        api.session_started(self.config, record(), T0 - timedelta(days=1), job="review")
+        logs.due(self.state, day, 7)                   # yesterday's lines move to archive/
+        api.session_ended(self.config, record(), "time limit", T0)
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": at()}):
+            [row] = api.session_book(self.config)
+        self.assertEqual((row["startedAt"], row["endedAt"], row["why"]), (at(-24 * 60), at(), "time limit"))
 
     def test_a_session_its_ender_writes_the_end_of_is_ended_only_once_its_window_is_gone(self):
         api.session_started(self.config, {"tmux": "review-ticket-7", "session": "s-7"}, T0, job="implementing ABC-7",

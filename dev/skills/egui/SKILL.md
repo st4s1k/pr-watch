@@ -94,3 +94,6 @@ skill with your change. A stale reference is worse than none.
 - `ui.horizontal` never wraps its labels: a long sentence there runs past its card, and the parent's rect grows, so
   every card drawn after it is wider. Use `horizontal_wrapped`, and a no-break space (`\u{a0}`) between a number and
   its unit ("19\u{a0}%").
+- A column capped and centred (a board that stops at a width): `ui.vertical_centered(|ui| { ui.set_max_width(w);
+  ui.vertical(|ui| ..) })`. Without the inner `vertical`, every Frame and label inside inherits the centred layout
+  and is centred too.

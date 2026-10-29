@@ -2,7 +2,7 @@
 name: egui
 description: Write or change Rust UI code with egui and eframe, pinned to the versions PR Watch uses (egui, eframe, egui_extras and egui_kittest 0.37, egui_plot 0.38), with headless tests and pictures by egui_kittest. Use when writing or reviewing any egui or eframe code, the dev board window (dev/board-window), an egui mockup or its pictures, an egui test, or when an egui call does not compile, even if nobody says "egui".
 when_to_use: 'egui, eframe, egui_plot, egui_extras, egui_kittest, the board window, dev/board-window, an egui mockup, "draw it in egui", "the window", a Rust GUI, "does not compile" in a UI crate, TableBuilder, Plot, Harness, snapshot pictures.'
-allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check-version.py *) Bash(${CLAUDE_SKILL_DIR}/scripts/check-version.py)
+allowed-tools: Bash(dev/run-queue.sh egui-version *) Bash(dev/run-queue.sh egui-version)
 metadata:
   skill-docs-version: "11"
 ---
@@ -19,11 +19,11 @@ egui, eframe, egui_extras, egui_kittest 0.37 · egui_plot 0.38 (dev/board-window
 
 The check, against every Cargo file in the repo:
 
-!`${CLAUDE_SKILL_DIR}/scripts/check-version.py`
+!`dev/run-queue.sh egui-version`
 
 On STALE you refresh it yourself, then go on with your task; it never waits for the maintainer (the maintainer,
 2026-10-29, asking that the skill update itself: "maybe not with that gate, cause you can't run it autonomously"). Read each changed
-crate's source and CHANGELOG, fix `references/` and the line above, run `check-version.py --accept`, and commit the
+crate's source and CHANGELOG, fix `references/` and the line above, run `dev/run-queue.sh egui-version --accept`, and commit the
 skill with your change. A stale reference is worse than none.
 
 ## Rules (the maintainer's, with why)

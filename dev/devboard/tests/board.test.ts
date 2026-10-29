@@ -10,12 +10,12 @@ import { BUGS_BUILDING, BUGS_STOPPED, BY_YOU, EVERY, FAILING, GATED, JOB, JOB_OF
   STOPPING_NOW, STUCK, TOOLS_PAUSED_IDLE, TOOLS_RUNNER, WATCHED } from './fixtures.ts'
 import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labels, must, nowSaid, opened, runs, said, stubs, texts } from './kit.tsx'
 
-test('one column at 95 and 140 columns: the top group first with no heading, then four lane headings, each its card over its queue', () => {
+test('one column at 95 and 140 columns: the top group first with no heading, then five lane headings, each its card over its queue', () => {
   for (const cols of [95, 140]) {
     const b = board(SHIPPING, cols, { tools: true })
     const keys = blocks(b).map(keyOf)
     const top = keys.filter((k) => ['runners', 'usage-calm', 'waiting', 'sessions', 'released', ...GROUPS.map((g) => g.key)].includes(k))
-    expect(top).toEqual(['runners', 'usage-calm', 'waiting', 'sessions', 'released', 'group-features', 'group-bugs', 'group-tests', 'group-tools'])
+    expect(top).toEqual(['runners', 'usage-calm', 'waiting', 'sessions', 'released', 'group-features', 'group-bugs', 'group-tests', 'group-tools', 'group-rust'])
     expect(keys.indexOf('released')).toBeLessThan(keys.indexOf('group-features'))
     const inside = (g: string) => blocks(must(b, g + '-in')).map(keyOf)                                          // the cards in the lane's box
     expect(inside('group-features')).toEqual(['flight', 'queue'])

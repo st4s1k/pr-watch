@@ -1,6 +1,6 @@
 // /progress's "Running now" (specs/progress-format.txt): a row for each runner, its label in a fixed column and what it
 // does in one line, a second line only for what more there is. A stop or a pause first, then Build (the feature
-// runner), Tests (the tests job), Tools (the tools runner), Bugs (the bug runner), and Errors when an error came back
+// runner), Tests (the tests job), Tools (the tools runner), Bugs (the bug runner), Fixes (the tests runner), Rust (the Rust runner), and Errors when an error came back
 // after its fix shipped.
 import { roomWait } from '../gate.ts'
 import type { BoardData, Bugs, Building, Flight, GatePause, Pause, Stage, Stopped, Tools } from '../model.ts'
@@ -102,11 +102,11 @@ function tools(t: Tools, byYou: boolean): string[] {
   return lane({ state: r?.state ?? '', stopped: r?.stopped, doing: now, count: t.queue.count, inbox: 0 }, byYou)
 }
 
-// Bugs: the bug runner; Test fixes: the tests runner, the same with its own words
-function bugs(b: Bugs, d: BoardData, noun = 'bug'): string[] {
+// Bugs: the bug runner; Test fixes: the tests runner; Rust: the Rust runner, the same with their own words (`inbox`: the lane its inbox files name)
+function bugs(b: Bugs, d: BoardData, noun: string, inbox: string): string[] {
   return lane({ state: b.runner.state, stopped: b.runner.stopped, paused: b.runner.paused, doing: doing(b.building, b.flight, b.waiting),
     count: b.queue?.count ?? 0, inbox: (b.inbox || []).length, idle: `waiting for a ${noun} (it looks at main every 5 min)`,
-    more: notApplied(d, noun === 'bug' ? 'bugs' : 'testfix') }, !!d.stop)
+    more: notApplied(d, inbox) }, !!d.stop)
 }
 
 // A pause: by you until Resume, or by the health check until the network answers
@@ -140,8 +140,9 @@ export function running(d: BoardData): string[] {
     { label: 'Build', lines: build(d) },
     { label: 'Tests', lines: jobWords(d.tests_job) },
     { label: 'Tools', lines: d.tools ? tools(d.tools, !!d.stop) : [] },
-    { label: 'Bugs', lines: d.bugs ? bugs(d.bugs, d) : [] },
-    { label: 'Fixes', lines: d.testfix ? bugs(d.testfix, d, 'test') : [] },   // the tests runner's
+    { label: 'Bugs', lines: d.bugs ? bugs(d.bugs, d, 'bug', 'bugs') : [] },
+    { label: 'Fixes', lines: d.testfix ? bugs(d.testfix, d, 'test', 'testfix') : [] },   // the tests runner's
+    { label: 'Rust', lines: d.rust ? bugs(d.rust, d, 'Rust item', 'rust') : [] },
     { label: 'Errors', lines: cameBack(d) },
   ]
   return rows.flatMap(row)

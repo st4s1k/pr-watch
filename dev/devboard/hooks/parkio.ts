@@ -29,9 +29,7 @@ export function afterPark(d: BoardData, list: QueueKey, title: string, now: Date
   const out = left(title)
   const row: ParkedRow = { title: plain(title), day: mdhm(now), why: BY_YOU }
   const queues: Partial<BoardData> = list === 'queue' ? (d.queue ? { queue: out(d.queue) } : {})
-    : list === 'bugs' ? (d.bugs?.queue ? { bugs: { ...d.bugs, queue: out(d.bugs.queue) } } : {})
-    : list === 'testfix' ? (d.testfix?.queue ? { testfix: { ...d.testfix, queue: out(d.testfix.queue) } } : {})
-    : (d.tools ? { tools: { ...d.tools, queue: out(d.tools.queue) } } : {})
+    : d[list]?.queue ? { [list]: { ...d[list], queue: out(d[list]!.queue!) } } : {}
   return { ...d, ...queues, parked: { ...d.parked, [list]: [row, ...(d.parked?.[list] ?? [])] } }
 }
 

@@ -18,7 +18,7 @@ const item = (title: string, cost: number, more: Partial<QueueItem> = {}): Queue
 // at the pause line's own times)
 const usage = (window: number, week: number, more: Partial<Usage> = {}): Usage => ({ window, window_resets: '03:50', week,
   week_resets: 'Mon 12 08:00', calendar: 50, pace: '', gate_points: 0, gate_on: false, gate_gap: 0, window_unit: 1, week_unit: 10, ...FLAT, ...more })
-const none = { queue: [], bugs: [], testfix: [], tools: [] }
+const none = { queue: [], bugs: [], testfix: [], tools: [], rust: [] }
 
 test("an item's need: its cost; the one being built its cost less what it spent, at least a quarter of it", () => {
   expect(need(item('a', 4))).toBe(4)

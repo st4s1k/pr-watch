@@ -291,7 +291,7 @@ steps; under its In flight card (2026-10-24; before, wide, across the full width
 
 Every card folds (2026-10-09; the maintainer: "I don't want show/hide I want to be able to click the header of any
 card and collapse it"): a click on a card's title line, or the border over it, folds the card to that line; another
-opens it. The four lane headings, each lane's In flight, Queue and Done, the three Watch cards, Usage, Released,
+opens it. The five lane headings, each lane's In flight, Queue and Done, the three Watch cards, Usage, Released,
 Waiting, Stuck, Errors, Notifications, Sessions and the log: every card with
 a title line (the banners have none). A dim ▾ (open) or ▸ (folded) before the title says it folds (the maintainer,
 2026-10-13: "add an arrow before the cards title indicating that it's hidable"); the title line keeps its words, "▸

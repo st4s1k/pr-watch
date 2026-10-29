@@ -1,5 +1,5 @@
-// The board's lanes: the runner's (build), the bug runner's (bugs), the tests runner's (lanes-tests.ts) and the tools
-// runner's (tools), each its In flight card over its queue, its Done and its Parked (the maintainer, 2026-10-09: "reuse the views for the inflight and queue for build, bugs and
+// The board's lanes: the runner's (build), the bug runner's (bugs), the tests runner's (lanes-tests.ts), the tools
+// runner's (tools) and the Rust runner's (rust), each its In flight card over its queue, its Done and its Parked (the maintainer, 2026-10-09: "reuse the views for the inflight and queue for build, bugs and
 // tools"). A lane is one definition: its title, its stages (stages.ts), its reader of what its card says now, its edge,
 // its Pause, its Watch, its queue, its Done and its Parked. components/Lane.tsx draws any definition the same way ("the stages can be
 // configurable for that common in flight component, template design pattern or something like that"): a new lane is a
@@ -16,7 +16,7 @@ import type { Seg, TextSeg } from './text.ts'
 import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
 import { readWaiter } from './lanes-waiter.ts'
 import { TESTS_LANE } from './lanes-tests.ts'
-import { bugEdge, runnerEdge, toolsEdge, type FlightEdge } from './working.ts'
+import { bugEdge, runnerEdge, rustEdge, toolsEdge, type FlightEdge } from './working.ts'
 
 // A line a card says, keyed under the card's own short key ("why": "bf-why"); `end` said after it whole, the segs cut
 // first
@@ -67,6 +67,14 @@ export const BUGS_LANE: LaneDef = {
   parked: { list: 'bugsParked', lane: 'bugs' },
 }
 
+// The Rust runner's lane (DECISIONS "PR Watch moves to Rust one piece at a time"): the bug runner's card, its queue dev/queue/rust/
+export const RUST_LANE: LaneDef = {
+  title: 'In flight', keys: { card: 'rust-flight', short: 'rf', stage: 'rust-', journey: 'journey-rust' }, stages: BUILD_STAGES,
+  noun: 'Rust item', read: (d) => readWaiter(d, d.rust, 'rust', 'Rust item'), edge: rustEdge, pause: 'rust',
+  queue: { list: 'rust', title: 'Queue', empty: 'dev/queue/rust/ is empty.' }, done: { list: 'rustDone', lane: 'rust' },
+  parked: { list: 'rustParked', lane: 'rust' },
+}
+
 // What the tools item in flight is doing, in a word
 export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live' }
 
@@ -114,4 +122,4 @@ export const TOOLS_LANE: LaneDef = {
 export { bugState } from './lanes-waiter.ts'
 
 // The board's lanes, top to bottom, each under its heading (lanegroups.ts)
-export const LANES = [BUILD_LANE, BUGS_LANE, TESTS_LANE, TOOLS_LANE]
+export const LANES = [BUILD_LANE, BUGS_LANE, TESTS_LANE, TOOLS_LANE, RUST_LANE]

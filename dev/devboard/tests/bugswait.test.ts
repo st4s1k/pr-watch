@@ -16,7 +16,7 @@ test('the four places say the same words while the Bugs-first rule holds the run
   expect(runnerRows(held)[0]!.word).toBe('waits for Bugs (28)')
   expect(text(held)[0]).toBe('Waits for Bugs (28)')
   expect(headWords(GROUPS[0]!, held).map((s) => ('t' in s ? s.t : '')).join('')).toContain('waits for Bugs (28)')
-  expect(withHeld({ queue: [], bugs: [], testfix: [], tools: [] }, held).queue[0]?.words).toBe('waits for Bugs (28)')
+  expect(withHeld({ queue: [], bugs: [], testfix: [], tools: [], rust: [] }, held).queue[0]?.words).toBe('waits for Bugs (28)')
 })
 
 test('a gate pause still in force shows the pause, not the Bugs wait', () => {

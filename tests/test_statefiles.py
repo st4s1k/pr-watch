@@ -69,16 +69,34 @@ class NoOwnWrite(unittest.TestCase):
 
 class TwoWritersAtOnce(Folder):
 
-    def test_the_watchers_state_file_takes_both(self):
+    @staticmethod
+    def watcher():
         spec = importlib.util.spec_from_file_location("watch_prs", os.path.join(REPO, "bin", "watch-prs.py"))
         watch = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(watch)
+        return watch
+
+    @staticmethod
+    def locked_save(watch, path, state):
+        with watch.locked(path):                       # the watcher's callers hold the lock for read, change, write
+            watch.save(path, state)
+
+    def test_the_watchers_state_file_takes_both(self):
+        watch = self.watcher()
         state = self.path("state.json")
-        errors = at_once(lambda n: watch.save(state, {"a": n, "pad": "x" * 5000}),
-                         lambda n: watch.save(state, {"b": n, "pad": "y" * 5000}))
+        errors = at_once(lambda n: self.locked_save(watch, state, {"a": n, "pad": "x" * 5000}),
+                         lambda n: self.locked_save(watch, state, {"b": n, "pad": "y" * 5000}))
         self.assertEqual(errors, [])
         self.assertIn(watch.load(state)["pad"][0], "xy")
         self.assertEqual(os.listdir(self.tmp), ["state.json", "state.json.lock"])
+
+    def test_a_save_under_its_callers_lock_returns(self):
+        watch, state = self.watcher(), self.path("state.json")
+        job = threading.Thread(target=self.locked_save, args=(watch, state, {"a": 1}), daemon=True)
+        job.start()
+        job.join(10)
+        self.assertFalse(job.is_alive(), "save waits for the lock its caller holds")
+        self.assertEqual(watch.load(state), {"a": 1})
 
     def test_the_followed_offsets_take_both(self):
         offsets = self.path("offsets.json")

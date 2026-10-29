@@ -797,7 +797,7 @@ class Components(ReadOnly):
         """Item: "A PR card's controls in one bar on top; each finding's two on one row under it". The maintainer:
         "buttons are all over the place"; then, on the card-structure mockup (2026-10-08), the buttons on the opened
         row's last line. A My PRs card's buttons are in one bar under its findings and status lines: none on its
-        title line, in a status line or at its foot. ⋯ holds the rare ones (Reopen terminal, Export); its menu floats
+        title line, in a status line or at its foot. ⋯ holds the rare ones (Copy all, Send all, Reopen terminal, Export); its menu floats
         over the card (its height stays), opens upward near the window's bottom, stays open across a redraw, closes on
         Escape and on a click outside, and the arrows move in it. Each finding opened: its text first, then one row:
         where and Send to my session on the left, its mark and Copy as prompt on the right; its fix last, in its fold
@@ -809,38 +809,41 @@ class Components(ReadOnly):
             state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
               startsByItself: false, conflict: null, rebase: null, follows: null, autoFix: {on: false},
               wait: {ticket: 'api#' + one.number, mark: null},   // its story known: Waits for someone… in ⋯
+              ready: {ready: false, approval: false, headsUp: [], missing: [{point: 1, kind: 'findings', say: '1 finding · the review', owner: 'the review'}],
+                line: {state: 'not', left: 1, checks: false, items: [{point: 1, kind: 'findings', say: '1 finding · the review', owner: 'the review'}]}},   // the Not ready fold lists f1
               past: {session: 's-1', head: 'abc1234', at: '2026-10-07T10:00:00Z', ended: 'session ended: nothing to answer'},
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
                 line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}]}})];
             tab = MINE_TAB; renderPrs(); return 0; }; setMine()""")
         card = "document.querySelector('.minecard')"
         self.assertEqual(page.js(f"(c => [c.classList.contains('open'), [...c.children].map(e => e.className.split(' ')[0])"
-                                 f".filter(n => ['mparts', 'cardbar'].includes(n)), [...c.querySelectorAll('.mpart')].map(p => p.dataset.part)])({card})"),
-                         [True, ["mparts", "cardbar"], ["open", "review"]],
-                         "the bar last, under the parts: the findings, then the review (mockups/cardparts)")
-        self.assertEqual(page.js(f"[...{card}.querySelector('.mpart[data-part=review] .rvline').children].map(e => e.className.split(' ')[0])"),
+                                 f".filter(n => ['rfold', 'mreview', 'cardbar'].includes(n))])({card})"),
+                         [True, ["rfold", "mreview", "cardbar"]],
+                         "the bar last, under the Not ready fold and the review (mockups/cardparts)")
+        self.assertEqual(page.js(f"[...{card}.querySelector('.mreview .rvline').children].map(e => e.className.split(' ')[0])"),
                          ["mfacts", "meta", "meta", "pushhint"],
                          "no steps here: the review's facts, its session, what starts the next review, one line last in Review")
-        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.rvline button', '.mpname button']"
+        self.assertEqual(page.js(f"(c => ['.top button:not(.caret)', '.rvline button', '.mrrow button:not(.mrtoggle)']"
                                  f".map(sel => c.querySelectorAll(sel).length))({card})"), [0, 0, 0],
                          "no button on the title line, in the review's line or by a part's name")
         bar = f"{card}.querySelector('.cardbar')"
         self.assertEqual(page.js(f"(b => [!!b.querySelector('.cbleft [data-autofix-pr]'),"
-                                 f" [...b.querySelectorAll('.acts > .linkbtn')].map(e => e.textContent).slice(0, 2),"
-                                 f" b.querySelector('.acts').lastElementChild.className,"
+                                 f" [...b.querySelectorAll('.acts > .linkbtn')].map(e => e.textContent),"
+                                 f" b.querySelector('.acts').lastElementChild.className.split(' ')[0],"
                                  f" [...b.querySelectorAll('.cbmenu button')].map(e => [e.textContent, e.getAttribute('role')]),"
                                  f" b.querySelector('.cbmenu').hidden, b.querySelector('[data-cardmenu]').title])({bar})"),
-                         [True, ["Review now", "Copy all as prompt"], "cbmore",
-                          [["Reopen terminal", "menuitem"], ["Export", "menuitem"], ["Waits for someone…", "menuitem"]], True,
-                          "More: Reopen terminal, Export, Waits for someone…"],
-                         "Auto-fix left; Review now, Copy all as prompt, then ⋯ right, its menu folded")
+                         [True, ["Review now"], "cbmore",
+                          [["Copy all as prompt", "menuitem"], ["Send all to my session", "menuitem"], ["Reopen terminal", "menuitem"],
+                           ["Export", "menuitem"], ["Waits for someone…", "menuitem"]], True,
+                          "More: Copy all as prompt, Send all to my session, Reopen terminal, Export, Waits for someone…"],
+                         "Auto-fix left; Review now, then ⋯ right, its menu folded; Copy all and Send all are in it")
         more, menu = f"{bar}.querySelector('[data-cardmenu]')", f"{bar}.querySelector('.cbmenu')"
         tall = page.js(f"{card}.getBoundingClientRect().height")
         page.click(".minecard [data-cardmenu]")
         self.assertEqual(page.js(f"[{menu}.hidden, {more}.getAttribute('aria-expanded'), {card}.getBoundingClientRect().height,"
                                  f" {menu}.getBoundingClientRect().top >= {more}.getBoundingClientRect().bottom,"
                                  f" {card}.classList.contains('cbopen'), document.activeElement.textContent]"),
-                         [False, "true", tall, True, True, "Reopen terminal"],
+                         [False, "true", tall, True, True, "Copy all as prompt"],
                          "open under ⋯, over the card and the next ones: the card keeps its height; the focus on its "
                          "first item (the Mac app's view does not focus a clicked button)")
         page.js("renderPrs(); 0")
@@ -856,13 +859,11 @@ class Components(ReadOnly):
         focused = "document.activeElement.textContent"
         page.js(f"{more}.focus(); 0")
         key(more, "ArrowDown")
-        self.assertEqual(page.js(f"[{menu}.hidden, {focused}]"), [False, "Reopen terminal"], "↓ on ⋯ opens it on its first item")
-        key("document.activeElement", "ArrowDown")
-        self.assertEqual(page.js(focused), "Export", "the arrows move in it")
-        key("document.activeElement", "ArrowDown")
-        self.assertEqual(page.js(focused), "Waits for someone…")
-        key("document.activeElement", "ArrowDown")
-        self.assertEqual(page.js(focused), "Reopen terminal", "and go round")
+        self.assertEqual(page.js(f"[{menu}.hidden, {focused}]"), [False, "Copy all as prompt"], "↓ on ⋯ opens it on its first item")
+        for name, why in (("Send all to my session", "the arrows move in it"), ("Reopen terminal", ""), ("Export", ""), ("Waits for someone…", ""),
+                          ("Copy all as prompt", "and go round")):
+            key("document.activeElement", "ArrowDown")
+            self.assertEqual(page.js(focused), name, why)
         key("document.activeElement", "Escape")
         self.assertEqual(page.js(f"[{menu}.hidden, document.activeElement === {more}, document.getElementById('dialog').classList.contains('open')]"),
                          [True, True, False], "Escape closes it and gives the focus back to ⋯; nothing else closes or opens")
@@ -888,7 +889,7 @@ class Components(ReadOnly):
                   " {session: 's-2', head: 'abc1234', at: '2026-10-07T10:00:00Z'}})); const c = d.firstElementChild;"
                   " return [c.querySelectorAll('.top button').length, c.querySelectorAll('.bgline button').length,"
                   " [...c.querySelectorAll('.cardbar .acts > .linkbtn')].map(e => e.textContent)[0],"
-                  " [...c.querySelectorAll('.cardbar .cbmenu button')].map(e => e.textContent)]; })()")
+                  " [...c.querySelectorAll('.cbmenu button')].map(e => e.textContent)]; })()")
         self.assertEqual(page.js(theirs), [0, 0, "Approve", ["Reopen terminal", "Export"]],
                          "others' PRs' cards follow the same rule with their own actions")
         # a review whose findings stand dropped your approval at its head: the line says so, Approve again in the bar
@@ -1068,9 +1069,10 @@ class Components(ReadOnly):
 
     def test_a_long_band_shows_one_line_per_pr_and_your_turn_never_does(self):
         """Item: "Long bands fold to one-line rows by themselves" (mockups/layouts-picked, panel 3). Reviewing now,
-        Author's turn and Quiet show one line per PR (title, repo #, state, time) past 4 PRs or in a narrow column;
-        Your turn and Ready keep their two-line rows, however many. The line says the card's own words with its mark;
-        its button lies behind its words, its caret first, its one link the PR's "#200 ↗". A click (or Enter on its
+        Author's turn and Quiet show one line per PR (title, repo #, state, time) at any length (the 10-25 rule: the
+        bands where you wait show a line per PR); Your turn and Ready keep their two-line rows, however many. The line
+        says the card's own words with its mark; its button lies behind its words, its caret first, its one link the
+        PR's "#200". A click (or Enter on its
         button) on a line opens its card in place, the keyboard on that row's button, and it stays open through a
         redraw; a click anywhere on that card's row, its title too, off its links, makes it a line again
         (mockups/carets, column A)."""
@@ -1078,30 +1080,29 @@ class Components(ReadOnly):
         page.js(self.LONG)
         self.assertEqual(page.js(f"setLong(), {self.KINDS}"), [["card"] * 6, ["line"] * 6],
                          "six in Author's turn: one line each; six in Your turn: two lines each")
-        self.assertEqual(page.js(f"setLong(4, 4), {self.KINDS}"), [["card"] * 4, ["card"] * 4], "four: two lines each")
-        line = page.js("setLong(), (r => [r.querySelector('.otitle').textContent, r.querySelector('.onum').textContent,"
-                       " r.querySelector('.why').textContent, [...r.querySelector('.pstate').classList].find(c => c.startsWith('m-')),"
-                       " !!r.querySelector('.ptime .age[data-age]'), r.getAttribute('role'),"
+        self.assertEqual(page.js(f"setLong(4, 4), {self.KINDS}"), [["card"] * 4, ["line"] * 4], "four: one line each too")
+        line = page.js("setLong(), (r => [r.querySelector('.title').textContent, r.querySelector('a.pnum').textContent,"
+                       " r.querySelector('.gst').textContent, [...r.querySelector('.grow').classList].find(c => c.startsWith('m-')),"
+                       " !!r.querySelector('.byline .age[data-age]'), r.getAttribute('role'),"
                        " (b => [b.tagName, b.getAttribute('aria-expanded'), b.getAttribute('aria-label')])(r.querySelector(':scope > .caret')),"
-                       " [...r.querySelectorAll('a')].map(a => a.className + ' ' + a.getAttribute('href')), [...r.children].slice(0, 3).map(c => c.className),"
-                       " getComputedStyle(r).gridTemplateColumns.split(' ').length, r.getBoundingClientRect().height < 40])"
+                       " [...r.querySelectorAll('a')].map(a => a.className + ' ' + a.getAttribute('href')), [...r.children].map(c => c.className)])"
                        "(document.getElementById('pr-web-200'))")
         url = page.js("state.repos.find(r => r.name === 'web').prs.find(p => p.number === 200).url")
-        self.assertEqual(line, ["PR 200", "#200 ↗", "Waiting on the author", "m-idle", True, None, ["BUTTON", "false", "Open web #200"],
-                                [f"pnum {url}"], ["caret", "fcaret", "otitle"], 6, True])
+        self.assertEqual(line, ["PR 200", "#200", "Waiting on the author", "m-idle", True, None, ["BUTTON", "false", "Open web #200"],
+                                [f"pnum {url}"], ["caret", "grow m-idle"]])
         opened = page.js("setLong(), document.getElementById('pr-web-202').click(), (c => [c.classList.contains('card'),"
-                         " !!c.querySelector('.prow .byline'), document.activeElement === c.querySelector('.prow > .caret'),"
-                         " c.querySelector('.prow > .caret').getAttribute('aria-expanded'), c.querySelector('.pwhat > .fcaret.on') !== null,"
+                         " !!c.querySelector('.grow .byline'), document.activeElement === c.querySelector('.grow > .caret'),"
+                         " c.querySelector('.grow > .caret').getAttribute('aria-expanded'), c.querySelector('.grow > .fcaret.on') !== null,"
                          " c.querySelector('.title').tagName, document.querySelectorAll('#prs > .band.author > .onerow').length])"
                          "(document.getElementById('pr-web-202'))")
         self.assertEqual(opened, [True, True, True, "true", True, "SPAN", 5],
                          "a click opens its card in place, the keyboard on its row's button; its caret turned down, its title plain words")
         self.assertTrue(page.js("setLong(), document.getElementById('pr-web-202').classList.contains('card')"), "open through a redraw")
-        self.assertEqual(page.js("setLong(), document.querySelector('#pr-web-202 .ptime').click(),"
+        self.assertEqual(page.js("setLong(), document.querySelector('#pr-web-202 .byline').click(),"
                                  " (r => [r.classList.contains('onerow'), document.activeElement === r.querySelector(':scope > .caret')])"
                                  "(document.getElementById('pr-web-202'))"),
                          [True, True], "a click on its row: a line again, the keyboard on its button")
-        self.assertTrue(page.js("setLong(), document.querySelector('#pr-web-202 .otitle').click(),"
+        self.assertTrue(page.js("setLong(), document.querySelector('#pr-web-202 .title').click(),"
                                 " (a => (a.addEventListener('click', e => e.preventDefault()), a.click()))(document.querySelector('#pr-web-202 a.pnum')),"
                                 " document.getElementById('pr-web-202').classList.contains('card')"),
                         "a click on the open card's \"#202 ↗\" (its link to GitHub) keeps it open")
@@ -1117,9 +1118,7 @@ class Components(ReadOnly):
         page.wait("innerWidth === 390 && document.querySelectorAll('#prs > .band.author > .onerow').length > 0")   # drawn again at the change
         self.assertEqual(page.js(f"setLong(2, 2), {self.KINDS}"), [["card"] * 2, ["line"] * 2],
                          "a phone's width: one line each, also two; Your turn keeps two lines")
-        self.assertEqual(page.js("[document.documentElement.scrollWidth <= document.documentElement.clientWidth,"
-                                 " getComputedStyle(document.querySelector('#pr-web-200 .orepo')).display]"), [True, "none"],
-                         "nothing runs off; the repo is the card's")
+        self.assertTrue(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "nothing runs off")
         self.assertEqual(page.errors(), [])
 
     def test_an_opened_row_in_a_narrow_card_puts_its_state_under_the_title(self):

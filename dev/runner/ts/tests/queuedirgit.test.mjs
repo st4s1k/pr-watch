@@ -664,3 +664,51 @@ test('parkFacts lists parked items with their waits, done and open ids, and main
   writeFileSync(join(k.tools, 'state', 'MAINTENANCE'), '')
   assert.equal(read().facts.maintenance, true)
 })
+
+const SORT_STEPS = `[{ lane: 'tools', id: 'w', do: 'waits', why: "the maintainer's word" },
+  { lane: 'tools', id: 'l', do: 'later', why: 'worth it' },
+  { lane: 'tools', id: 'r', do: 'remove', why: 'cut for a reason' },
+  { lane: 'tools', id: 'u', do: 'unpark', why: 'back with its needs' },
+  { lane: 'tools', id: 'absent', do: 'remove', why: 'not parked' }]`
+
+test('sortParked moves each step once, one log line each, one commit, then the marker', (t) => {
+  const k = pairClone(t)
+  for (const id of ['w', 'l', 'r', 'u']) parkedPair(k, 'tools', id, [])
+  const sort = () => k.node(`process.env.QUEUE_BY = 'the watchdog'
+    console.log(JSON.stringify(q.sortParked(${SORT_STEPS.replace(/\n\s*/g, ' ')})))`)
+  assert.equal(JSON.parse(sort()), 'Parked items sorted once: 1 got a Waits line, 1 to later, 1 deleted, 1 back in its queue')
+  assert.deepEqual(json(k, 'parked', 'tools', 'w.json').waits, ["the maintainer's word"])
+  assert.equal(json(k, 'later', 'tools', 'l.json').valuable, 'worth it')
+  assert.ok(!existsSync(join(k.tools, 'queue', 'parked', 'tools', 'r.json')))
+  assert.deepEqual(k.folder('tools'), ['u.json'])
+  assert.equal(json(k, 'tools', 'u.json').parked, undefined)
+  assert.match(k.log(), /Title of l\.: parked → later \(worth it\) by the watchdog/)
+  assert.match(k.log(), /Title of r\.: parked → gone \(cut for a reason; restore from [0-9a-f]+\)/)
+  assert.match(k.log(), /Title of u\.: parked → queued \(back with its needs\) by the watchdog/)
+  assert.match(k.log(), /Title of w\.: parked → parked \(waits: the maintainer's word\)/)
+  assert.equal(last(k), 'queue: parked items sorted once (4)')
+  assert.ok(existsSync(join(k.tools, 'state', '.parked-sorted')))
+  assert.equal(JSON.parse(sort()), null)            // the marker: never again
+  assert.equal(last(k), 'queue: parked items sorted once (4)')
+})
+
+test('a refused sort step is one Errors row, no marker, tried at the next call', (t) => {
+  const k = pairClone(t)
+  parkedPair(k, 'app', 'two', [])
+  parkedPair(k, 'tools', 'one', [])
+  const lockedDir = join(k.tools, 'queue', 'parked', 'app')
+  chmodSync(lockedDir, 0o555)
+  const steps = `[{ lane: 'app', id: 'two', do: 'later', why: 'worth it' }, { lane: 'tools', id: 'one', do: 'waits', why: 'maintenance mode' }]`
+  try {
+    const line = JSON.parse(k.node(`console.log(JSON.stringify(q.sortParked(${steps})))`))
+    assert.equal(line, 'Parked items sorted once: 1 got a Waits line')
+  } finally {
+    chmodSync(lockedDir, 0o755)
+  }
+  assert.deepEqual(json(k, 'parked', 'tools', 'one.json').waits, ['maintenance mode'])
+  assert.ok(existsSync(join(k.tools, 'queue', 'parked', 'app', 'two.json')))
+  assert.equal(k.log().split('\n').filter((l) => l.includes('not queued: queue move:')).length, 1, k.log())
+  assert.ok(!existsSync(join(k.tools, 'state', '.parked-sorted')))
+  assert.equal(JSON.parse(k.node(`console.log(JSON.stringify(q.sortParked(${steps})))`)), 'Parked items sorted once: 1 to later')   // the one that is left
+  assert.ok(existsSync(join(k.tools, 'state', '.parked-sorted')))
+})

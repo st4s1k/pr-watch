@@ -82,6 +82,24 @@ class Restart(Base):
         self.assertEqual(self.turn(installed=None), [])
 
 
+class CheckPoint(Base):
+
+    def test_the_check_point_gives_its_time_as_text(self):
+        hooks = {}
+        claudeupdate.register(mock.Mock(on=lambda point, hook: hooks.update({point: hook})))
+        row = {"session": "s1", "pid": 1, "busy": False, "waiting": "", "version": "2.1.301", "tmux": FIX["tmux"]}
+        claudeupdate.ticketsession.change(self.config, "API-1", {"session": "s1", "pid": 1})
+        with mock.patch.object(claudeupdate.health, "sessions", return_value=[row]), \
+                mock.patch.object(claudeupdate, "installed", return_value="2.1.303"), \
+                mock.patch.object(claudeupdate.ticketstart, "Hands", return_value=self.hands), \
+                mock.patch.object(claudeupdate.prwatch, "report") as report:
+            hooks["check"](self.config, self.config["state_dir"], NOW.strftime(claudeupdate.prwatch.STAMP))
+        self.assertEqual(len(self.hands.launched), 1)
+        report.assert_not_called()
+        self.assertEqual(devstart.read(self.config)["API-1 in api"]["restarted"], "2.1.303")
+        self.assertIn("restarting", claudeupdate.ticketsession.read(self.config)["API-1"])
+
+
 class RestartTicket(Base):
     """The session on a ticket (My tickets' start) is restarted the same way."""
 

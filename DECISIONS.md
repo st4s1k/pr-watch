@@ -50,6 +50,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   one reader (`switches.on`); an update moves an older config once (a boolean becomes `{"on": …}`, auto_review's
   `enabled` becomes `on`), with a settings.log line. A rule's or a repo's own `auto_approve`, `suggest_conflicts` and
   `investigate_checks` stay booleans: they are rule values, not switches.
+  Then (2026-10-29) the grey explaining lines of Settings (every section) and of the first-run setup page go behind a
+  "?" after their name, the same "?" as a switch's (`ui/switchhelp/`, placed by `ui/tipplace/`): the words unchanged,
+  a "More" link at the tooltip's end, the tooltip kept open while the pointer is on it. What a setup step cannot be
+  done without (where to find a token) stays on the page. Why: the maintainer, 2026-10-29: "in setup gray explaining
+  text can be hidden behind a questionmark tooltip, to make it less noisy", then "both" (Settings and the setup page).
+  Was: the Settings fields of Notifications and Working hours keep their own help line, and the setup page its own
+  first-run texts, shown under each field.
   Why: the maintainer (2026-10-27), "Queue in bugs", after the order audit: `auto_fix.on` was "Enable Auto-fix" and
   "Fix", and `investigate_checks` had four names. You turned on "Fix"; the card and the log said "Auto-fix".
   The maintainer (2026-10-27), "Fold into the switch table item": the stored shape of a switch is one too.

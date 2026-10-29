@@ -4280,9 +4280,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   - `bin/answerclock.py` NUDGE, STUCK: a session's unanswered question, a reminder and a red mark.
   - `bin/cards/authors.py` NAME_RETRY, NAME_DAYS: a display name: a failed read waits an hour, a good one a week. A
     candidate for the next check: it is only a name on a card, and the plan kept it.
-  - `bin/chat/session.py` IDLE, NO_ANSWER: a chat's session ends after 30 idle minutes; "no answer" shows after 10.
+  - `bin/chat/session.py` IDLE, NO_ANSWER, AGAIN: a chat's session ends after 30 idle minutes; "no answer" shows after 10;
+    a send that may have arrived waits 10 min before it goes again.
   - `bin/devsession/claimwait.py` WAIT, GAP: the wait for a session of yours before PR Watch's own starts.
   - `bin/devsession/stale.py` IDLE: a session no record knows ends only after an hour idle (Claude Code's list).
+  - `bin/health/running.py` COMING_UP and `bin/tickets/settle.py` COMING_UP: a record or start under 2 min old may have no
+    session yet, so it is not ended.
+  - `bin/takeover.py` AGAIN_WITHIN: a fix session started again and ended within 30 min: the ticket asks.
+  - `bin/ticketsession.py` RESTART_WAIT: a restarted session is listed again within 5 min, else it ended.
   - `bin/devend.py` QUICK, WAIT: how a session PR Watch started ends.
   - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
   - `bin/conflictsession/api.py` STARTING, LEAVES: a conflict session's start whose process died is over; a session that

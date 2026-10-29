@@ -11,6 +11,7 @@ from core.host import Host  # noqa: E402
 WHERE = {"dashboard": "The page", "panel": "The menu-bar panel"}   # which page said it
 FIX_HINT = ("Press Reload on its line. If it stays, quit PR Watch and open it again: the dashboard then starts on the "
             "code installed now.")
+LATE_HINT = "Reload the page. If it comes back, the card that broke needs a fix."
 
 
 def failed(host: Host, request: Dict[str, Any], state_dir: str) -> Dict[str, Any]:
@@ -18,5 +19,7 @@ def failed(host: Host, request: Dict[str, Any], state_dir: str) -> Dict[str, Any
     message = " ".join(str(request.get("message") or "no message").split())[:300]
     page = WHERE.get(str(request.get("page")), WHERE["dashboard"])
     stack = str(request.get("stack") or "")[:4000] or None
-    host.report("dashboard", "error", f"{page} could not start: {message}", stack, FIX_HINT, state_dir=state_dir)
+    what = "hit an error" if request.get("late") else "could not start"   # late: after the first data
+    host.report("dashboard", "error", f"{page} {what}: {message}", stack, LATE_HINT if request.get("late") else FIX_HINT,
+                state_dir=state_dir)
     return {"ok": True}

@@ -4624,6 +4624,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   asking session in one line. The maintainer, 2026-10-17: "the session should never handle ticket opening, ticket
   opening is for the ticket opening functionality in a separate session"; 2026-10-21: "all we need to do is to create
   a ticket and assign it to me, from there in my tickets we can start its implementation".
+- **A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR
+  on the same ticket or a new ticket (2026-10-29).** The session that gets it (the PR's fix session, or the story's
+  once that one ended) changes nothing, asks for no ticket and replies in no thread before your answer: it runs
+  `pr-watch-ctl.sh question <KEY>` on the ticket's card, naming the comments, with two choices. "New PR on <KEY>": a
+  branch of its own (`<the merged branch>-review`), one reply in each thread linking the new PR, and `step done`
+  waits for that PR's merge. "New ticket": `ticket-needed`, as above. A comment outside the ticket keeps the rule
+  above, `ticket-needed` with no question. Why: the maintainer, 2026-10-29, on API-5121: orders #169 merged at
+  12:45Z before 8 comments of two teammates; its fix session asked for a ticket and replied "goes into a follow-up
+  ticket" on GitHub, while the maintainer asked the story's session "why not open just another PR same subtask?",
+  which opened #172; the ask stayed on My tickets ("I don't understand what's happening", "is that a bug?"). Quiz:
+  "Ask you first".
 - **A ticket that needs a second watched repo gets PR Watch's own session there; its PRs keep their order by
   themselves (2026-10-22).** The plan names each other watched repo the criteria need, `Also in: <repo>: <change>`,
   and `Merges first: <repo>` when the order matters. At its step planned PR Watch starts a session there, same ticket:

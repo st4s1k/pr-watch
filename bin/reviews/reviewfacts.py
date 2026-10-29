@@ -6,16 +6,15 @@ that have no run (a round before runs were kept, "outcome not kept"), and the ap
 ({"kind", "outcome", "findings", "stopped"})."""
 from __future__ import annotations
 
-import os
 import re
 import sys
-from collections import deque
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from cards.api import recency  # noqa: E402
 from core import clock, files, log, statemachine  # noqa: E402
+from logs import api as logs  # noqa: E402
 from reviews import passstates, runs  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
 
@@ -27,21 +26,17 @@ RANK = {"end": 0, "opened": 1, "news": 2, "approved": 3, "start": 4}   # two fac
 Fact = Dict[str, Any]
 
 
-def event_lines(state_dir: str, count: int = 4000) -> Dict[Tuple[str, int], List[Tuple[str, str, str]]]:
-    """{(repo name, PR number): [(time, reason, decision)]} from events.log, oldest first. The reason is what
+def event_lines(state_dir: str, days: int = logs.KEEP_DAYS) -> Dict[Tuple[str, int], List[Tuple[str, str, str]]]:
+    """{(repo name, PR number): [(time, reason, decision)]} from events.log (its last `days` days and today's), oldest first. The reason is what
     watch-prs.py said ("new replies or reviews from james"), without the size; the decision is the watcher's review
     decision ("auto", "notify only (first look)"; "" when none). actions.log is left out on purpose: a hold or a
     failure of pr-watch's is not the PR's activity."""
     found_lines: Dict[Tuple[str, int], List[Tuple[str, str, str]]] = {}
-    try:
-        with open(os.path.join(state_dir, "events.log")) as log:
-            for line in deque(log, maxlen=count):
-                found = LOG_PR.match(line)
-                if found:
-                    reason, _, decision = (line.rstrip("\n").split("): ", 1)[1] if "): " in line else "").partition(" · review: ")
-                    found_lines.setdefault((found.group(2), int(found.group(3))), []).append((found.group(1), reason, decision))
-    except OSError:
-        pass
+    for line in logs.read_days(state_dir, "events.log", days, clock.clock().astimezone().date()):
+        found = LOG_PR.match(line)
+        if found:
+            reason, _, decision = (line.split("): ", 1)[1] if "): " in line else "").partition(" · review: ")
+            found_lines.setdefault((found.group(2), int(found.group(3))), []).append((found.group(1), reason, decision))
     return found_lines
 
 

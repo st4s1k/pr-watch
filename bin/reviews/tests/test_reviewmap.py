@@ -2,17 +2,19 @@
 its drawing are clean, every move of dev/specs/review-states.md has a row, and the PR's history, turned from what the
 logs keep (events.log, runs, the passes' moves, GitHub's approvals), gives the rows the map draws. Plain functions, a
 temporary folder. Seconds."""
+import gzip
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import statecheck, statemachine  # noqa: E402
-from reviews import passstates, reviewmap, reviewstates, runs  # noqa: E402
+from reviews import passstates, reviewfacts, reviewmap, reviewstates, runs  # noqa: E402
 
 DAY, NEXT = "2026-10-21", "2026-10-22"
 SPEC = [(None, "Queued"), (None, "Your turn"), (None, "Draft"), (None, "Not reviewed"),
@@ -164,6 +166,21 @@ class ReviewMap(unittest.TestCase):
         self.assertEqual((code, got["ok"]), (404, False))
         code, got = self.answer(None, merged=[{"repo": "api", "number": 127, "author": "sam", "mergedAt": stamp(0, 12)}])
         self.assertEqual((code, got["now"]["state"], got["toGo"]), (200, "Merged", []))
+
+
+class EventLines(unittest.TestCase):
+    def test_yesterdays_events_are_read(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        os.makedirs(os.path.join(folder, "archive"))
+        with gzip.open(os.path.join(folder, "archive", "events-2026-10-28.log.gz"), "wt") as out:
+            out.write("2026-10-28T20:00:00Z api PR 7 (9 lines): pushed abc · review: auto\n")
+        with open(os.path.join(folder, "events.log"), "w") as out:
+            out.write("2026-10-29T08:00:00Z api PR 7 (9 lines): new replies from jo\n")
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-29T10:00:00Z"}):
+            lines = reviewfacts.event_lines(folder)
+        self.assertEqual(lines[("api", 7)], [("2026-10-28T20:00:00Z", "pushed abc", "auto"),
+                                             ("2026-10-29T08:00:00Z", "new replies from jo", "")])
 
 
 if __name__ == "__main__":

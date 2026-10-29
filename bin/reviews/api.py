@@ -14,7 +14,7 @@ import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import messenger  # noqa: E402
-from reviews import (actions, calls, claudedefaults, firstprompt, folders, heldcard, history,  # noqa: E402
+from reviews import (actions, autoagain, calls, claudedefaults, firstprompt, folders, heldcard, history,  # noqa: E402
                      hookrewrites, jobfiles, jobwait, keepgoing, launch, lockbody, lockqa, memory, models, passcard, passend, passloop,
                      passmark, passstates, privaterecord, projectfolder, queue, queueorder, readsnow, ready, records, reviewfacts, reviewmap, rogue, runs, sessionend, startpick, startsoon,
                      startstep, steps, stepsfile, storyfooter, switchoff, tell, turn, workflows)
@@ -92,6 +92,9 @@ history_lines, history_path, WINDOW_GONE, NO_LONGER_HELD = (history.lines, histo
                                                             history.NO_RECORD)
 # the memory each running pass takes; a queue's average, for the question before a worker past 4
 sample_memory, memory_per_review, MEMORY_LEAST = memory.sample, memory.per_review, memory.LEAST
+# a waiting PR taken again once what held it has gone (autoagain.py): the last decisions, what held it, who is busy
+last_decisions, held_by, busy_prs = autoagain.last_decisions, autoagain.held, autoagain.busy
+again_candidates, again_line, again_number = autoagain.candidates, autoagain.line_of, autoagain.number_of
 # since when settings.log says a switch is off (what it stops leaves the queue at Save: register())
 off_since = switchoff.since
 # a message to one of your Claude sessions: the one door (tell.py) picks messenger, typing into the window or "not

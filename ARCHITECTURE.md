@@ -257,7 +257,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 |---|---|---|
 | `bin/answerclock.py` | `bin/devsession/` | the dev session |
 | `bin/answers.py` | `bin/devsession/` | the dev session |
-| `bin/autoagain.py` | `bin/reviews/` | reviews, the rest |
 | `bin/autohandled.py` | `bin/reviews/` | reviews, the rest |
 | `bin/autotakes.py` | `bin/reviews/` | reviews, the rest |
 | `bin/background.py` | `bin/reviews/` | reviews into a plugin, part 2 |

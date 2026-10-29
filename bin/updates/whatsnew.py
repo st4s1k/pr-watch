@@ -10,10 +10,12 @@ from __future__ import annotations
 import os
 import re
 import sys
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock  # noqa: E402
 from core.installed import APP  # noqa: E402
+from logs import api as logs  # noqa: E402
 from updates import appreleases, checkout  # noqa: E402
 from updates.top import Top  # noqa: E402
 
@@ -86,9 +88,16 @@ def route(query: Dict[str, List[str]], state_dir: str) -> Tuple[int, Dict[str, A
     return 200, answer({key: values[0] for key, values in query.items()})
 
 
+def updated_in(lines: Iterable[str]) -> Optional[str]:
+    """The release the last update line of `lines` (oldest first) came from, or None."""
+    found = next((UPDATED.match(line) for line in reversed(list(lines)) if UPDATED.match(line)), None)
+    return found.group(1) if found else None
+
+
 def last_seen(top: Top, state_dir: str) -> Optional[str]:
     """The release What's new last showed: the page's (the top's whats_new_seen); none kept, the release the last
-    update in actions.log came from (an install from before it was kept); else None: nothing to show."""
+    update in actions.log came from (an install from before it was kept): today's end, else its kept days; else
+    None: nothing to show."""
     kept = top.whats_new_seen(state_dir)
     if kept:
         return kept
@@ -97,6 +106,5 @@ def last_seen(top: Top, state_dir: str) -> Optional[str]:
             log.seek(max(0, os.fstat(log.fileno()).st_size - TAIL))   # its end only: read on every status
             lines = log.read().decode("utf-8", "replace").splitlines()
     except OSError:
-        return None
-    found = next((UPDATED.match(line) for line in reversed(lines) if UPDATED.match(line)), None)
-    return found.group(1) if found else None
+        lines = []
+    return updated_in(lines) or updated_in(logs.read_past(state_dir, "actions.log", logs.KEEP_DAYS, clock.clock().astimezone().date()))

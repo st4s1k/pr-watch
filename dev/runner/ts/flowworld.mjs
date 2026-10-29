@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pastLines } from './logrotateworld.mjs'
 import { CTL } from './macworld.mjs'
 import { scrub, stringsPattern } from './stringscrub.ts'
 import { alive, appStateDir, bugWorld, firstLine, readText } from './world.mjs'
@@ -64,7 +65,7 @@ export function flowWorld(f, ctl = CTL) {
         stdio: ['ignore', 'pipe', 'ignore'] })
       return ran.error ? null : ran.stdout
     },
-    appLog: readText,
+    appLog: (path) => pastLines(path).join('\n'),
     appState: appStateDir,
     appFile: (name) => readText(join(appStateDir(), name)),
     queued: bugs.queue,

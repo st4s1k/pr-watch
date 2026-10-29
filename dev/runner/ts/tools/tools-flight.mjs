@@ -3,9 +3,15 @@
 // each stage). Writes state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { arg, findItem, flightLine, moved, STAGES, USAGE } from '../toolsflight.ts'
+import { arg, findItem, flightLine, moved, STAGES, USAGE as SAYS } from '../toolsflight.ts'
 import { items } from '../queuedir.mjs'
 import { folders } from '../world.mjs'
+
+export const USAGE = {
+  args: '<stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE] [--failed WHAT] [--to FILE]',
+  help: 'the tools item in flight, for the board: state/tools-flight.json written whole (a temp file, then a rename). Stage: build, check, merge,\n' +
+    'live, done or clear.',
+}
 
 function readOld(path) {
   try {
@@ -27,7 +33,7 @@ function write(path, record) {
 export function main(args) {
   const stage = args[0] ?? ''
   if (![...STAGES, 'clear'].includes(stage)) {
-    console.error(USAGE)
+    console.error(SAYS)
     return 1
   }
   const f = folders()

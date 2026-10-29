@@ -1,4 +1,4 @@
-// run-queue.sh set-setting <runner|bugs|testfix|tools> <part> [value]: one runner setting changed in state/sessions.json
+// run-queue.sh set-setting: one runner setting changed in state/sessions.json
 // (runner/ts/settingwrite.mjs, the file's one writer); the dev board's presses run it. Part: plan.model, plan.effort,
 // build.model, build.effort, workflows (true or false) or source. Also `set-setting keep-logs-days <N>`: the days the
 // dev logs' archive is kept (a whole number from 7 to 365).
@@ -12,6 +12,12 @@ import { folders, readJson, sayer } from '../world.mjs'
 
 const LANES = Object.fromEntries(RUNNERS.map((r) => [r.session, r.env]))   // a runner's name here, its key in sessions.json
 const PARTS = ['plan.model', 'plan.effort', 'build.model', 'build.effort', 'workflows', 'source']
+
+export const USAGE = {
+  args: `<${Object.keys(LANES).join('|')}> <${PARTS.join('|')}> [value] | keep-logs-days <${KEEP_DAYS} to ${MAX_DAYS}>`,
+  help: "one runner setting changed in state/sessions.json (the board's presses run it); workflows takes true or false.\n" +
+    "keep-logs-days: the days the logs' archive is kept.",
+}
 
 // A lane's part as the file holds it now: 'plan.model' is the plan stage's model, 'workflows' on or off
 const valueOf = (t, lane, part) => {
@@ -30,14 +36,14 @@ export const main = (args) => {
   if (runner === 'keep-logs-days') {
     const days = Number(part)
     if (!Number.isInteger(days) || days < KEEP_DAYS || days > MAX_DAYS) {
-      throw new Error(`usage: run-queue.sh set-setting keep-logs-days <${KEEP_DAYS} to ${MAX_DAYS}>`)
+      throw new Error(`usage: run-queue.sh set-setting ${USAGE.args}`)
     }
     const was = readJson(join(folders().t, 'state', 'sessions.json'))?.keepLogsDays ?? KEEP_DAYS
     setKeepDays(folders().t, days)
     return said('days the logs are kept', was, days)
   }
   if (!Object.hasOwn(LANES, runner) || !PARTS.includes(part) || (part !== 'workflows' && !value)) {
-    throw new Error('usage: run-queue.sh set-setting <' + Object.keys(LANES).join('|') + '> <' + PARTS.join('|') + '> [value]')
+    throw new Error(`usage: run-queue.sh set-setting ${USAGE.args}`)
   }
   const t = folders().t
   const was = valueOf(t, LANES[runner], part)

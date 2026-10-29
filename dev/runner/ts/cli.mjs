@@ -1,4 +1,5 @@
 // The runner, by node: run-queue.sh and runner/tools-runner.sh hand their arguments here (runner/ts.sh's run_node).
+//   node cli.mjs help               every command, part and tool with what it does (their `help`); <name> --help: one alone
 //   node cli.mjs <command> <args>   one of run-queue.sh's commands (commands.mjs): start, stop, the loops, the shipping
 //   node cli.mjs <part> <args>      one of the runner's parts alone (parts.mjs), by hand
 //   node cli.mjs <tool> <args>      one of the dev side's tools (tools/<tool>.mjs: groom, queue-add, usage, ...), its
@@ -56,27 +57,61 @@ async function failed(error) {
 process.on('uncaughtException', failed)             // a promise nobody waited for, failing: the same
 process.on('unhandledRejection', failed)
 
-const usage = (commands, parts) => [
+// A tool's usage text ({ args, help }): its own file, loaded for it alone
+// (one that does not load is said, so one broken tool never hides the others' help)
+const usageOf = async (n) => {
+  try {
+    return (await import(new URL(`${n}.mjs`, TOOLS).href)).USAGE
+  } catch (error) {
+    return { args: '...', help: `does not load: ${errorLine(error)}` }
+  }
+}
+
+// One block of the help: the call, then what it does, indented
+const helpBlock = (prefix, name, { args, help }) =>
+  [`${prefix} ${name} ${args}`.trimEnd(), ...help.split('\n').map((l) => `      ${l}`)].join('\n')
+const HELP = { args: '', help: 'every command, part and tool and what it does; <name> --help: that one alone.' }
+
+// Every block: the commands, the parts, the tools
+async function helpBlocks(commands, parts) {
+  const tool = async (n) => helpBlock('run-queue.sh', n, await usageOf(n))
+  return [
+    helpBlock('run-queue.sh', 'help', HELP),
+    ...Object.entries(commands).map(([n, c]) => helpBlock('run-queue.sh', n, c)),
+    ...Object.entries(parts).map(([n, c]) => helpBlock('node runner/ts/cli.mjs', n, c)),
+    ...(await Promise.all(tools().map(tool))),
+  ]
+}
+
+// The wrong-call text: one line each, and where to read what each does
+const usage = async (commands, parts) => [
   ...Object.entries(commands).map(([n, c]) => `run-queue.sh ${n} ${c.args}`),
   ...Object.entries(parts).map(([n, c]) => `node runner/ts/cli.mjs ${n} ${c.args}`),
-  ...tools().map((n) => `run-queue.sh ${n} ...   (runner/ts/tools/${n}.mjs)`),
-].map((l, i) => `${i ? '       ' : 'usage: '}${l.trim()}`).join('\n')
+  ...(await Promise.all(tools().map(async (n) => `run-queue.sh ${n} ${(await usageOf(n)).args}`))),
+].map((l, i) => `${i ? '       ' : 'usage: '}${l.trim()}`).join('\n') + '\n       run-queue.sh help: what each does'
 
 try {
+  const asked = args.length === 1 && args[0] === '--help'   // <name> --help: that one's block alone
   if (isTool) {
-    const { main } = await import(toolFile.href)
-    const code = await main(args)
-    process.exitCode = typeof code === 'number' ? code : 0
+    if (asked) console.log(helpBlock('run-queue.sh', name, await usageOf(name)))
+    else {
+      const { main } = await import(toolFile.href)
+      const code = await main(args)
+      process.exitCode = typeof code === 'number' ? code : 0
+    }
   } else {
     const { COMMANDS } = await import('./commands.mjs')   // imported here: a part that does not load is said too
     const { PARTS } = await import('./parts.mjs')
     const known = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : Object.hasOwn(PARTS, name) ? PARTS[name] : null
-    if (!known || !fits(known.args, args)) {
-      console.error(usage(COMMANDS, PARTS))
-      process.exit(2)
+    if (name === 'help' && !args.length) console.log((await helpBlocks(COMMANDS, PARTS)).join('\n'))
+    else if (known && asked) console.log(helpBlock(Object.hasOwn(COMMANDS, name) ? 'run-queue.sh' : 'node runner/ts/cli.mjs', name, known))
+    else if (!known || !fits(known.args, args)) {
+      console.error(await usage(COMMANDS, PARTS))
+      process.exitCode = 2
+    } else {
+      const code = await known.run(args)
+      process.exitCode = typeof code === 'number' ? code : 0
     }
-    const code = await known.run(args)
-    process.exitCode = typeof code === 'number' ? code : 0
   }
 } catch (error) {
   await failed(error)

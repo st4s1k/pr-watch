@@ -7,8 +7,13 @@ import { basename, sep } from 'node:path'
 import * as queuedir from '../queuedir.mjs'
 import { queueAdd } from './queue-add.mjs'
 
+export const USAGE = {
+  args: `<${queuedir.LANES.join('|')}> <title> [item file]`,
+  help: "a parked item back in its queue, as the board's Unpark does it. With an item file: its text goes back through queue-add. Exit 1 with why when it cannot.",
+}
+
 const LANES = queuedir.LANES
-const USAGE = `usage: run-queue.sh unpark <${LANES.join('|')}> <title> [item file]`
+const WRONG = `usage: run-queue.sh unpark ${USAGE.args}`
 
 const fail = (line) => {
   console.error(line)
@@ -17,7 +22,7 @@ const fail = (line) => {
 
 export function main(args) {
   const [lane, title, file] = args
-  if (args.length < 2 || args.length > 3 || !LANES.includes(lane)) return fail(USAGE)
+  if (args.length < 2 || args.length > 3 || !LANES.includes(lane)) return fail(WRONG)
   if (lane === 'tools') return queuedir.run(['unpark', 'tools', title]) ? 0 : 1
   if (file?.endsWith('.json') && file.startsWith(queuedir.ROOT + sep)) {   // a pair in the queue folder: it moves, any lane
     return queuedir.run(['unpark', lane, basename(file, '.json')]) ? 0 : 1

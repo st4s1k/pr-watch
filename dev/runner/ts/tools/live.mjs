@@ -12,6 +12,12 @@ import { lastLine, stepLine, stepsOf } from '../live.ts'
 import { pyStr } from '../pyform.ts'
 import { folders } from '../world.mjs'
 
+export const USAGE = {
+  args: '<answer file> [<label>]',
+  help: "a headless Claude session's stream, read from stdin, as one line per step on the screen, in state/live.log and in <answer file>.live;\n" +
+    'its final answer goes in <answer file>.',
+}
+
 // The stream's <lines> (any iterable of them) read to their end; <live>: live.log, <parent>: the folder that holds the
 // clone, <print>: the screen
 export async function follow(lines, answerFile, label, { live, parent, print = console.log, clock = () => new Date(), spend = () => {} }) {
@@ -56,7 +62,7 @@ export async function follow(lines, answerFile, label, { live, parent, print = c
 
 export async function main(args) {
   const [answerFile, label = 'session'] = args
-  if (!answerFile) throw new Error('usage: run-queue.sh live <answer file> [<label>]')
+  if (!answerFile) throw new Error(`usage: run-queue.sh live ${USAGE.args}`)
   const f = folders()
   await follow(createInterface({ input: process.stdin, crlfDelay: Infinity }), answerFile, label,
     { live: join(f.s, 'live.log'), parent: dirname(f.repo), spend: (usd) => spend(f.s, usd) })

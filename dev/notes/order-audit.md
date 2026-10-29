@@ -91,6 +91,7 @@ Sharpest first. Each: what is tangled · example · owner · size · risk.
   README:1 still titled "pr-watch-tools"; README:857 "Waiting for the maintainer"; WORK.md:21 ship.py, usage.py (ported).
 - Owner: commands.mjs usage text for commands; README keeps the why, not the how.
 - Size: M. Risk: hand use follows text the code no longer does.
+- Done 2026-10-29: help from the code (`run-queue.sh help`); the header and README keep only the why.
 
 ## 12. Memory notes that are stale or repeat DECISIONS
 - Tangled: notes kept after the work ended, or copies of rules that moved.

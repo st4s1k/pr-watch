@@ -28,7 +28,8 @@ test('a wrong name says the usage, the tools in it, and exits 2', () => {
   const ran = spawnSync(process.execPath, ['--no-warnings', join(TS, 'cli.mjs'), 'no-such-thing'], { encoding: 'utf8' })
   assert.equal(ran.status, 2)
   assert.match(ran.stderr, /^usage: run-queue\.sh start/)
-  assert.match(ran.stderr, /run-queue\.sh queuedir \.\.\. {3}\(runner\/ts\/tools\/queuedir\.mjs\)/)
+  assert.match(ran.stderr, /run-queue\.sh queuedir <ensure\|sync\|/)
+  assert.match(ran.stderr, /run-queue\.sh help: what each does\n$/)
 })
 
 test('the kept Python of specs/ts-kept.txt is all there', () => {

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a review's end saying "final status pushed" when GitHub refused it
+- **Fixed** The lock on a PR could keep "Reviewing · step 2 of 6" after a pass ended, while the log said the final status
+  was pushed. `review-status.py --final` ignored a failed `gh api PUT`. It now prints "final status not pushed: <why>" and
+  exits with an error, so end-pass reports the failed status step.
+
 ## v1.265.32 · 2026-10-29
 
 ### end-pass no longer marks a PR it could not post to

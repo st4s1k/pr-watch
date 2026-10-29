@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -16,6 +17,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import follow  # noqa: E402
+from core import files  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import folders, stepsfile  # noqa: E402
 
@@ -53,6 +55,50 @@ class Folder(unittest.TestCase):
 
     def path(self, name):
         return os.path.join(self.tmp, name)
+
+
+class Locks(Folder):
+
+    def in_thread(self, job):
+        """Runs job on a thread of its own (a lock that waits for itself would hang the test): True when it ended."""
+        thread = threading.Thread(target=job, daemon=True)
+        thread.start()
+        thread.join(5)
+        return not thread.is_alive()
+
+    def test_a_nested_lock_in_one_thread_returns(self):
+        path, seen = self.path("state.json"), []
+
+        def job():
+            with files.locked(path):
+                with files.locked(path):
+                    pass
+                seen.append(files.taken(path + ".lock"))   # the outer lock still holds after the inner ends
+        self.assertTrue(self.in_thread(job))
+        self.assertEqual(seen, [True])
+        self.assertFalse(files.taken(path + ".lock"))
+
+    def test_another_process_holding_the_lock_makes_it_give_up_naming_it(self):
+        path, caught = self.path("state.json"), []
+        code = ("import sys, time\nsys.path.insert(0, sys.argv[1])\nfrom core import files\n"
+                "with files.locked(sys.argv[2]):\n    print('held', flush=True)\n    time.sleep(30)\n")
+        proc = subprocess.Popen([sys.executable, "-c", code, os.path.join(REPO, "bin"), path],
+                                stdout=subprocess.PIPE, text=True)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.assertEqual(proc.stdout.readline().strip(), "held")
+
+        def job():
+            try:
+                with files.locked(path):
+                    pass
+            except files.LockWait as failure:
+                caught.append(str(failure))
+        with mock.patch.object(files, "LOCK_SECONDS", 0.5):
+            self.assertTrue(self.in_thread(job))
+        self.assertEqual(len(caught), 1)
+        self.assertIn(f"pid {proc.pid}", caught[0])
+        self.assertIn("sleep", caught[0])
 
 
 class NoOwnWrite(unittest.TestCase):

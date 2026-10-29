@@ -25,7 +25,8 @@ BASE = {"question": "Which branch should the PR target?", "header": "Base", "mul
 RETRY = {"question": "Does the retry count the first try?", "header": "Retry", "multiSelect": False,
          "options": [{"label": "Yes"}, {"label": "No"}]}
 STARTED = {"key": "ABC-8", "repo": "api", "state": "started", "session": "s1", "name": "ABC-8 · Implementing",
-           "tmux": "pr-watch+dev-api-ABC-8", "where": "/w"}
+           "tmux": "pr-watch+dev-api-ABC-8", "where": "/w",
+           "at": "2020-01-01T00:00:00Z"}
 
 
 def asked(tool_id, *questions):

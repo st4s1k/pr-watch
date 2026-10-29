@@ -87,6 +87,17 @@ test("a ship 15 min into its changed files' tests, usually 20, is not stuck; its
   expect(shipStage(failed, new Date(2026, 9, 7, 11, 40), u)).toMatchObject({ stage: 'Check', session: 'fix' })
 })
 
+test('the wait for the three systems is a Check of its own length; a failure there is a fix session', () => {
+  const u = usuals([])
+  const start = new Date(2026, 9, 7, 11, 0)
+  const lines = [at('11:10', '  3cf1224 passes cargo'), at('11:11', '  3cf1224 runs on the three systems')]
+  expect(shipStage(lines, start, u)).toMatchObject({ stage: 'Check', usual: 70 })
+  const red = [...lines, at('11:40', '  3cf1224 fails on windows')]
+  expect(shipStage(red, start, u)).toMatchObject({ stage: 'Check', session: 'fix' })
+  const green = [...lines, at('11:40', '  3cf1224 on windows, linux, macos: green')]
+  expect(shipStage(green, start, u)).toMatchObject({ stage: 'Push' })
+})
+
 test('once the watchdog gave up on it, the stuck stage says so', async () => {
   const s = await shipping(io(), LOG, '', null, { sha: '3cf1224abc', secs: 4 * 3600 })
   expect((await flight(io(), LOG, input({ ship: s, gaveUp: true })))?.stages[1]?.detail)

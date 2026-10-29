@@ -37,7 +37,8 @@ app is 1,513 lines; the page is 158 components, about 12,400 lines of JS.
 8. Cargo by its path (`$HOME/.cargo/bin/cargo`), never through PATH. Before an item ships: `cargo fmt --check`,
    `cargo clippy --all-targets -- -D warnings`, `cargo test` on all three systems, and the Python tests of the callers
    it switched (`tests/run.sh --changed`). The Rust runner holds the ship on fmt, clippy and test of the commit
-   (`runner/ts/cargo.ts`: one fix session, then parked); the three systems wait for tools/ci-three-systems.
+   (`runner/ts/cargo.ts`: one fix session, then parked); the three systems:
+   `runner/ts/systems.ts`, `.github/workflows/rust.yml`.
 9. prw is required from the first piece. Today it is not: install.sh:130-131 "Never fails the install" without it,
    and an update of a checkout never refreshes it (bin/reapply.py:21). From piece 1, install fails without prw and an
    update rebuilds or downloads it with the code.

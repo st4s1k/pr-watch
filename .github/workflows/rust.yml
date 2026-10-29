@@ -1,0 +1,46 @@
+# Every Rust item builds and runs its tests on Windows, Linux and macOS, on the private github.com copy: the dev runner
+# pushes a commit that changes rust/ to the branch ci/<sha7> there and waits for this run (dev/runner/ts/systems.ts);
+# a run per system, each job named by its system. The machines are self-hosted: the maintainer's Windows PC, Linux in
+# Docker and macOS on the maintainer's Mac (dev/setup.sh ci, dev/README.md). Decided 7 of dev/specs/rust-migration.md is
+# the maintainer's ask for a workflow.
+name: rust
+
+on:
+  push:
+    branches: ["ci/**"]
+  workflow_dispatch:
+
+jobs:
+  cargo:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: [self-hosted, Windows] }
+          - { name: linux, os: [self-hosted, Linux] }
+          - { name: macos, os: [self-hosted, macOS] }
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        if: runner.os != 'Windows'                  # the Windows PC has rustup already (dev/README.md)
+        run: |
+          [ -x "$HOME/.cargo/bin/cargo" ] \
+            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+          "$HOME/.cargo/bin/rustup" component add rustfmt clippy
+
+      - name: Format
+        run: '"$HOME/.cargo/bin/cargo" fmt --check'
+
+      - name: Clippy
+        run: '"$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings'
+
+      - name: Test
+        run: '"$HOME/.cargo/bin/cargo" test'

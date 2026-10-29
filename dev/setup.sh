@@ -25,6 +25,9 @@
 #         dev/release-mirror.sh, so bin/release.sh copies each release there; run once when set, to catch up
 # sonar   SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts,
 #         Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login
+# ci      the three systems' runners for the github.com copy (.github/workflows/rust.yml): Actions on there, a macOS runner
+#         in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet; the
+#         Windows PC's runner is set up by hand (README.md)
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
@@ -33,14 +36,14 @@ WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}   # the link; the folder
 FOLDERS="dev bugs testfix rust fix bugfix testfix-fix rust-fix park park-bugs park-testfix queue queue-bugs queue-testfix release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
-PARTS="work state agent board hooks memory githooks rust mirror sonar check"
+PARTS="work state agent board hooks memory githooks rust mirror sonar ci check"
 missing=""                               # what this Mac still needs: one command a line
 
 say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,27p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,31p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 [ -e "$T/state/queue.log" ] && ran_before=1 || ran_before=""     # before the work folders: ensuring dev/queue may write to it
 
@@ -263,6 +266,33 @@ sonar() {
     need "docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community"; return; fi
   if "$cli" auth status >/dev/null 2>&1; then say "login: ok"
   else say "login: not logged in"; need "sonar auth login --server http://host.docker.internal:9000 && sonar integrate claude --non-interactive"; fi
+}
+
+ci() {
+  echo "Runners for the three systems"
+  local copy=st4s1k/pr-watch dir="$HOME/actions-runner-prw" token host
+  export GH_HOST=github.com
+  command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { say "gh: not logged in to github.com"; need "gh auth login --hostname github.com"; return; }
+  gh api -X PUT "repos/$copy/actions/permissions" -F enabled=true -f allowed_actions=all >/dev/null 2>&1 \
+    && say "Actions: on for $copy" || { say "Actions: could not be turned on for $copy"; need "turn Actions on in $copy's settings"; return; }
+  host=$(hostname -s)
+  if [ -x "$dir/svc.sh" ]; then say "macOS runner: there ($dir)"
+  elif token=$(gh api -X POST "repos/$copy/actions/runners/registration-token" --jq .token 2>/dev/null) && [ -n "$token" ]; then
+    mkdir -p "$dir" && (cd "$dir" \
+      && url=$(gh api repos/actions/runner/releases/latest --jq '.assets[].browser_download_url | select(test("osx-arm64-[0-9.]+tar[.]gz$"))' | head -1) \
+      && curl -sSfL "$url" | tar xz \
+      && ./config.sh --unattended --url "https://github.com/$copy" --token "$token" --labels macOS --name "$host-macos" >/dev/null \
+      && ./svc.sh install >/dev/null && ./svc.sh start >/dev/null) \
+      && say "macOS runner: installed as a service in $dir" || { say "macOS runner: failed"; need "dev/setup.sh ci"; }
+  else say "macOS runner: no registration token"; need "gh auth refresh -h github.com -s repo"; fi
+  if ! command -v docker >/dev/null; then say "Linux runner: Docker not installed"; need "install Docker Desktop, then dev/setup.sh ci"
+  elif docker container inspect prw-linux-runner >/dev/null 2>&1; then say "Linux runner: there (prw-linux-runner)"
+  elif token=$(gh api -X POST "repos/$copy/actions/runners/registration-token" --jq .token 2>/dev/null) && [ -n "$token" ]; then
+    docker run -d --restart unless-stopped --name prw-linux-runner -e REPO_URL="https://github.com/$copy" -e RUNNER_TOKEN="$token" \
+      -e RUNNER_SCOPE=repo -e LABELS=linux -e DISABLE_AUTOMATIC_DEREGISTRATION=true -e CONFIGURED_ACTIONS_RUNNER_FILES_DIR=/runner/data -v prw-linux-runner:/runner/data \
+      myoung34/github-runner:latest >/dev/null && say "Linux runner: started in Docker (prw-linux-runner)" \
+      || { say "Linux runner: failed"; need "dev/setup.sh ci"; }
+  else say "Linux runner: no registration token"; need "gh auth refresh -h github.com -s repo"; fi
 }
 
 check() {

@@ -4458,19 +4458,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   built beside the old app, not inside it: no Python caller switches to it, no Python fallback (`prw serve` passing an
   address to Python, `prw ctl` passing a word to a script), no matching of the old words, log lines, exit codes or
   JSON beyond what the page reads; its own empty `pr-watch.db`, nothing imported (the old JSON state, logs and records
-  stay behind). The plan shrinks from 73 items to about 30 (dev/specs/rust-migration.md). (4) The switch is one step:
-  first `prw` runs read-only beside the old app for a few days (it reads GitHub and Jira, decides, writes nothing, and
-  logs what it would do), compared with what the old app did, the parallel run of GitHub's Scientist; when they agree,
-  one install switches and the old app's LaunchAgent goes. (5) The page and the Swift app stay for now: `prw serve`
+  stay behind). The plan shrinks from 73 items to about 30 (dev/specs/rust-migration.md). (4) The switch is one step,
+  with no run beside the old app first: when the Rust items are done and their tests pass on this Mac, one install
+  switches and the old app's LaunchAgent goes; what breaks after it is fixed forward (the maintainer, 2026-10-30: "no 3
+  day side by side run, this is not production code, we are taking risks and moving fast and forward as cheap as
+  possible"). (5) The page and the Swift app stay for now: `prw serve`
   serves the page and the JSON its addresses give; htmx cards and the Tauri window come after the switch, for Windows
   and Linux. The dev board ships first as round 3's mockup on the live read and its buttons; its Rust chart math,
   dragged panels and formatted Markdown are a second item (tools/board-window-2). The plain rewrite's cost named
   above stays true: the Python tests cannot check `prw`, so each Rust item writes its own outside tests from the
-  spec, and the parallel run checks the whole. Why: the Rust lane had shipped nothing; its one item parked on "no
+  spec, and nothing checks the whole before the switch. Why: the Rust lane had shipped nothing; its one item parked on "no
   answer from windows, linux, macos". The maintainer: "historical consistency is not important, what is the fastest
   way to migrate to the new devboard and the new rust backend", then "yes to all five and the split".
   Was: one piece per item, its Python caller switched to `prw` in the same item so the app works after every item,
-  the Python as reference with the same words and log lines, and every item green on three systems before it ships.
+  the Python as reference with the same words and log lines, and every item green on three systems before it ships. And until 2026-10-30: first `prw` ran read-only beside
+  the old app for a few days, compared with what the old app did (GitHub's Scientist), and the switch waited for them
+  to agree.
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

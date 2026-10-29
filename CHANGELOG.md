@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A frozen repo fails alone, and a lock never waits for itself
+
+- **Fixed** One repo whose read hangs is now stopped after 4 min and fails alone. The other repos are still
+  checked and merged. Before, the stop came after 15 min, but the stuck watch restarted the watcher after 10 min,
+  so no repo was checked.
+- **Fixed** A state file's lock taken again by its own holder no longer waits for itself. A wait for another
+  program's lock stops after 2 min with an error that names its pid and command.
+
 ## v1.265.30 · 2026-10-29
 
 ### Fixed a "ticket is needed" ask that stayed on My tickets

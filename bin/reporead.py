@@ -15,7 +15,8 @@ import prwatch  # noqa: E402
 from core import github  # noqa: E402
 
 REPOS_AT_ONCE = 4
-REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one fails
+REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 4 * 60)   # one repo's read at most, well under the stuck
+#                                                      watch's 10 min (stuckwatch/guard.py LIMIT): a stuck one fails alone
 CALL_LINE = "# call "                                  # a look's line with one gh call (core/github.py)
 
 

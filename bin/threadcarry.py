@@ -20,7 +20,8 @@ for all its PRs in the repo (bin/ticketsession.py); the review's answer to a rep
   (bin/rebasetell.py).
 - plan(): what goes to your side, as a plain function; run(): the run; spawn() starts it in a process of its own,
   pressed() at once after a press on the card.
-- forget(): the threads, debates, Auto-fix, telling, Auto-push, calls and worktrees of PRs merged or closed go.
+- forget(): the threads, debates, Auto-fix, telling, Auto-push, calls and worktrees of PRs merged or closed go, and a
+  ticket's checkout once all its PRs are (bin/ticketcheckouts.py).
 
     threadcarry.py run <repo> <pr>
 """
@@ -40,6 +41,7 @@ import checktell  # noqa: E402
 from tickets.api import ticketauto  # noqa: E402
 from devsession.api import claimwait  # noqa: E402
 import devcheckouts  # noqa: E402
+import ticketcheckouts  # noqa: E402
 import devintro  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
@@ -364,6 +366,7 @@ def forget(config, repos):
         | set(myprs.known_auto_fixes(config)) | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
     gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])
+    cleared += ticketcheckouts.drop_done(config, repos)
     if not gone:
         return cleared
     thread.drop(config["state_dir"], gone)

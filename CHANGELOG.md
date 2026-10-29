@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Checks no longer hang on a repo's review file
+
+- **Fixed** Since v1.265.20, the checks of some repos stopped and never finished, and a background review hung while posting its result. Saving a repo's review file waited for a lock its own step already held. Checks and reviews run again.
+
 ## v1.265.20 · 2026-10-29
 
 ### A merged PR's lines show once in Recent, not twice

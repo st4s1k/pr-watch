@@ -18,8 +18,8 @@ class BuildIt(Setup):
 
     def started(self, kit, step="planned", **more):
         files.write_json(starts.path(self.state), {"ABC-8": dict({
-            "key": "ABC-8", "repo": "api", "why": pick.ONLY, "state": "started", "session": "s1", "name": "ABC-8 · "
-            "Implementing", "tmux": "pr-watch+dev-api-ABC-8", "where": "/w"}, **more)})
+            "key": "ABC-8", "repo": "api", "why": pick.ONLY, "state": "started", "at": "2026-10-06T10:00:00Z",
+            "session": "s1", "name": "ABC-8 · Implementing", "tmux": "pr-watch+dev-api-ABC-8", "where": "/w"}, **more)})
         work.step(self.state, "ABC-8", step, kit.clock())
 
     def test_build_it_tells_the_session_and_moves_nothing(self):

@@ -4,7 +4,7 @@
 // kind of session (passes, model, share) and the way to the model per review. With the read off it shows only what
 // PR Watch used this week on this Mac, in two lines. limits(): the grid "PR Watch may use" / "Stop PR Watch when I'm
 // at" and the resume row, drawn with the form from the config and greyed while the read is off. esc: common.js,
-// dropdown: ui/dropdown/; the chart under the head is ui/usagechart/.
+// dropdown: ui/dropdown/; the chart under the head is ui/usagechart/ (it loads the first time it shows: pages.py LATER).
 const usageTab = (() => {
   const FIELDS = [
     ["usage.read", "Read my plan's usage from Anthropic", "checkbox", "With your Claude Code login on this Mac, the numbers /usage shows; read only, nothing sent anywhere else, only the numbers kept here.", "usage"],
@@ -97,7 +97,7 @@ const usageTab = (() => {
     const answer = await api.get("/api/usage");
     if (box.isConnected && answer.ok) {
       spec.draw(box, answer); fill(section, answer);
-      if (answer.chart) usageChart.wire(box.querySelector(".uchartwrap"), answer.chart);   // ui/usagechart/
+      if (answer.chart) { await later("usagechart"); usageChart.wire(box.querySelector(".uchartwrap"), answer.chart); }   // ui/usagechart/
     }
   }
   return {FIELDS, limits, mount};

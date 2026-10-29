@@ -36,7 +36,7 @@ themselves, so the numbers are for their own budgeting.
 ## API credit for the runners
 
 A $200 Console API credit (granted 2026-10-22, expires 2026-11-25 UTC) pays the runners while each runner's API
-credit switch is on (dev board; DECISIONS "Each runner has its own API credit switch"). When it really runs out, the
+credit switch is on (dev board; DECISIONS "Each runner picks one source"). When it really runs out, the
 runners fall back to the subscription by themselves (dev/README.md, "The API credit"). The spend is counted by this Mac
 in dev/state/api-credit.json; never state a balance that was not read this turn (see the talking note). Credit builds
 do not count against the weekly usage numbers; the subscription stays for the maintainer's own sessions.

@@ -3,6 +3,9 @@
 Settled choices and why. Do not reopen one without the maintainer. What is being built is in `WORK.md`; what
 shipped is in `CHANGELOG.md`.
 
+When a Then changes a rule, its heading is rewritten to the rule in force in the same commit; the old wording stays in
+the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <date>) …** and says what replaced it.
+
 ## Product
 
 - **PR Watch is one developer's tool.** It helps a developer review many PRs, their own included, and shows the
@@ -467,9 +470,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off: the
   check had read the settings before); the repo switch is for the passes that start by themselves, a Review now is
   asked for.
-- **A review session's terminal opens only in the page on the Mac itself.** Never through the phone's address;
-  every terminal request needs the token and the page's own Origin; the page names the PR, never the session.
-  Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
+- **A session's terminal is your own (`prw attach`); the page only watches it, as HTML, also from the phone.** Never
+  through the phone's address; every terminal request needs the token and the page's own Origin; the page names the PR,
+  never the session. Esc and Tab in the terminal are the session's. Closing it detaches: the session goes on.
+  Was: A review session's terminal opens only in the page on the Mac itself.
   Why: typing into the session can run anything its allowed list lets it run; the queue item asked for "localhost
   only, token required, Origin checked on every terminal request". Claude Code uses Esc to interrupt.
   Then (2026-10-27) viewing is not typing: any session PR Watch runs in its tmux can be watched view-only, also
@@ -1061,8 +1065,8 @@ shipped is in `CHANGELOG.md`.
   ("all agreed · ready to push") and your session is not told to push. On again, each PR's Auto-push is as you left it (its switch in `fixpush.json` untouched). It shows
   where Auto-fix does.
   Why: the maintainer (2026-10-07): "Push by itself should be Auto-push with a global toggle as well", "in my PRs".
-- **Auto-push needs no dev session: the switch is your yes, and PR Watch's own session pushes when yours is not
-  there.** With a PR's Auto-fix and Auto-push on. Your dev session open and on the PR: it fixes and pushes, as before.
+- **Auto-push needs no dev session: the switch is your yes, and PR Watch folds the staged fixes in and pushes.** With a
+  PR's Auto-fix and Auto-push on. Your dev session open and on the PR: it fixes and pushes, as before.
   The Auto-push switch is your yes to that push: the word to push says so, and the session does not ask you again. It
   asks only when its staged work is not what the review read, or the tests fail. No dev session for the PR, or no
   answer from it in 10 minutes: PR Watch starts its own Claude session in its own checkout of the PR's branch. It
@@ -1073,6 +1077,8 @@ shipped is in `CHANGELOG.md`.
   check, how to push, from the config and the repo itself; never your own ticket-workflow or local skills, which
   are tied to your folders. Merge stays PR Watch's (Auto-merge). This replaces "pr-watch never commits or pushes" ("Auto-fix pushes once
   everything is settled", above) for that case only.
+  Was: Auto-push needs no dev session: the switch is your yes, and PR Watch's own session pushes when yours is not
+  there.
   Why: the maintainer (2026-10-09), on a PR of theirs where a comment came in with Auto-fix, Auto-push and
   Auto-merge on: "I expect it to be resolved by itself and yet something is stuck". The dev session had the fix
   staged and waited for a "yes": a word from PR Watch is not the user's. The day before, that PR's dev session had
@@ -1084,13 +1090,15 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-27), state machine step 5: no session pushes on Auto-push's word. A session stages and reports "fixes
   staged"; PR Watch folds the fixes into the one commit, pushes with a lease and posts the replies the session wrote.
   The maintainer: "Yes, PR Watch pushes".
-- **A change the ticket's session hands a fix session goes through PR Watch and gets its push word.** `pr-watch-ctl.sh
-  change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as h1, h2, … and tells the
-  PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that session (Nobody yet
-  with none). The fix session stages it and runs `change-done <repo> <pr> <h-id> "<what it did>" [--folder <path>]`:
-  the review reads that local work, as a teammate's comment fixed. Auto-push holds while one is not done, waits for
-  the review's read, then gives the same word to push, also with no finding fixed. A word relayed by another session
-  still never moves a fix session. The dashboard grows 1.9 KB for the card's item and its gallery state: `dashboard_bytes` raised.
+- **A change the ticket's session hands a fix session goes through PR Watch; the fix session stages it and PR Watch
+  pushes.** `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as
+  h1, h2, … and tells the PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that
+  session (Nobody yet with none). The fix session stages it and runs `change-done <repo> <pr> <h-id> "<what it did>"
+  [--folder <path>]`: the review reads that local work, as a teammate's comment fixed. Auto-push holds while one is not
+  done, waits for the review's read, then gives the same word to push, also with no finding fixed. A word relayed by
+  another session still never moves a fix session. The dashboard grows 1.9 KB for the card's item and its gallery state:
+  `dashboard_bytes` raised.
+  Was: A change the ticket's session hands a fix session goes through PR Watch and gets its push word.
   Why: the maintainer, 2026-10-16, on a fix session that staged the architect's answer the story's session sent it,
   tests green, and waited: PR Watch's word came only after a finding or a teammate's comment settled, and the only
   way round was to mark a teammate's comment fixed.
@@ -1530,15 +1538,16 @@ shipped is in `CHANGELOG.md`.
   and every move of main would do it again: the token cost the maintainer keeps asking to cut. 2026-10-03, a
   session's rebase of a PR onto its base PR's new head did the same; the maintainer: "I wish to automate what can
   be automated".
-- **A conflict with main gets a short pass that suggests the resolution; finding it is code.** When main moves, the
-  check trial-merges each open PR on main in pr-watch's own clone (`git merge-tree`, no Claude, never your folder);
-  only a conflict queues a short session, after the full reviews in its queue, once per (PR head, set of conflicting
-  files). It posts ONE comment (per file what each side changed and a suggested resolution; the author decides),
-  replaced when the files change and deleted when the conflict is gone; your own PRs: on the card, nothing on GitHub.
-  No lock, approval, change request or triage note. Counted toward the daily limit; the size limit reads only the
-  conflicting files' diff. `suggest_conflicts`, on by default, global and per repo or author; Not reviewed: nothing.
-  The first look at a repo only notes what conflicts. It starts when the review's pass ends: an idle question window
-  of its PR is closed for it.
+- **A conflict with main gets a short pass that suggests the resolution, on others' PRs; on yours a conflict session
+  solves it; finding it is code.** When main moves, the check trial-merges each open PR on main in pr-watch's own clone
+  (`git merge-tree`, no Claude, never your folder); only a conflict queues a short session, after the full reviews in
+  its queue, once per (PR head, set of conflicting files). It posts ONE comment (per file what each side changed and a
+  suggested resolution; the author decides), replaced when the files change and deleted when the conflict is gone; your
+  own PRs: on the card, nothing on GitHub. No lock, approval, change request or triage note. Counted toward the daily
+  limit; the size limit reads only the conflicting files' diff. `suggest_conflicts`, on by default, global and per repo
+  or author; Not reviewed: nothing. The first look at a repo only notes what conflicts. It starts when the review's pass
+  ends: an idle question window of its PR is closed for it.
+  Was: A conflict with main gets a short pass that suggests the resolution; finding it is code.
   Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
   "how about running it but only if there are conflicts, it may comment suggestions and solutions"; and (2026-10-21,
   auth #262): "yes, queue 1".
@@ -1834,7 +1843,8 @@ shipped is in `CHANGELOG.md`.
   gone.
   Then (2026-10-26) a My PRs card's title gets its own line, two at most, then "…"; the state sentence sits on the
   next line at the same left edge on every card (see "A PR's number sits in a column", Then 2026-10-26).
-- **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
+- **A My PRs card opens with "Ready" or "Not ready · N left"; its fold lists only the points not green, each with its
+  owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it
   builds on merged; (5) no question open to anyone (no source yet: the wait mark is point 4; "Questions for others"
@@ -1856,6 +1866,7 @@ shipped is in `CHANGELOG.md`.
   (`mockups/ready-lines`, S3). The checklist's code and styles grew the page: `dashboard_bytes` raised to 1124218.
   The page's always-loaded code grew by the part (`ui/mineready/`) and the tour's example: `dashboard_bytes` raised
   to 1095065.
+  Was: A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.
   Then (2026-10-22) the checklist is gone: the card's fold lists only the points not green (the entry "A My PRs card
   says Not ready · N left before merge"). ready.py still decides.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
@@ -2063,9 +2074,10 @@ shipped is in `CHANGELOG.md`.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.
   Why: a local platform library checkout was found 3 days behind GitHub; the user may have their own work in those folders.
-- **The desktop app is a small native Swift app, shipped as a DMG built by GitHub Actions on each release.** First
+- **The desktop app is a Swift app today and moves to a Tauri window on Windows, Linux and macOS.** First
   launch opens the setup. App installs update by swapping the app from the release, git checkouts by fast-forward;
   both follow tags.
+  Was: The desktop app is a small native Swift app, shipped as a DMG built by GitHub Actions on each release.
   Why: pr-watch is macOS-only; Electron would bundle Chrome and Node (about 150 MB), Tauri needs Rust; a DMG is how
   Mac apps install, so a developer only downloads it.
   Then (2026-10-29): no longer macOS-only: the window moves to Tauri ("PR Watch runs on Windows, Linux and macOS").
@@ -2789,13 +2801,14 @@ shipped is in `CHANGELOG.md`.
   groups up to Settings › Tickets "Open groups up to" (Pending) open, the rest folded; no heading greyed; an empty
   group or section is not drawn. The maintainer: "group items in sprint by ticket state, done is Closed", "only up to
   pending should be expanded", "also hide empty sections"; picked one picker over a switch per status.
-- **My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.**
-  The status category, not the name, so any team's names work: new grey, started blue (a name with "review" purple,
-  one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the text's
-  colour, "↓ Low" and "⇊ Lowest" grey, another name as it is, grey. Only theme tokens; a row of someone else's stays
-  grey; the phone shows what it did. The status column grew to 110 px and the priority's to 62 px, so "● In
+- **My tickets colours a status by Jira's kind of status on a subtask line, with a dot, and a priority by Jira's
+  arrow.** The status category, not the name, so any team's names work: new grey, started blue (a name with "review"
+  purple, one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the
+  text's colour, "↓ Low" and "⇊ Lowest" grey, another name as it is, grey. Only theme tokens; a row of someone else's
+  stays grey; the phone shows what it did. The status column grew to 110 px and the priority's to 62 px, so "● In
   Progress" and "● Verified on Dev" fit. Why: the maintainer, 2026-10-13: "add some colors here, some ideas: closed -
   green like in jira, also priority colors maybe", then "ok" to mockup C (mockups/ticket-colors).
+  Was: My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.
   Then (2026-10-22) a row's status is muted in its second line, "<status> in Jira"; the dot and the kind's colour stay
   on the subtask lines of an opened card; the priority keeps its arrow and colour.
 - **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
@@ -2999,8 +3012,8 @@ shipped is in `CHANGELOG.md`.
   again; on a move the chat says "Moved to <repo>", not "No session runs".
   Why: the maintainer, 2026-10-29, quiz "Answer, ask again", after a session took "why would you start it in ops
   then?" as a yes and moved, the question unanswered.
-- **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
-  click on the row opens the card under it; the key, "API-7 ↗", is every row's one link to Jira, and a click elsewhere
+- **A ticket has a card, with or without a PR Watch session; you answer its question there, from the Mac or the phone.**
+  A click on the row opens the card under it; the key, "API-7 ↗", is every row's one link to Jira, and a click elsewhere
   on a story's row shows or folds its subtasks (Enter or Space too); a subtask's title is no link (the maintainer,
   2026-10-13: "yes", after "you have to be a sniper to hit that arrow icon"). The card says first what happens and whose
   move it is. Then come Question, Steps, Repo and Acceptance, read from the session's folder and its `plan.md`
@@ -3009,6 +3022,7 @@ shipped is in `CHANGELOG.md`.
   worktree and plan; the row says "You stopped it", with Resume. Open terminal opens its window on the Mac only. A
   phone's card holds the row's Build it, which the phone's row has no room for. The page grows by 153 bytes:
   `dashboard_bytes` raised by that.
+  Was: A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.
   Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your
   answer to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
   Then (2026-10-16) a story built as itself, whose session works its subtasks one after another and reports under
@@ -3388,10 +3402,12 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-05): "are the flaky tests actually fixed or do they always spawn new bugs that starve
   the queue? ... if it is a perpetual loop of spawning bugs, what's the point", then "yes do all three"; three of that
   day's fixes had one cause, a file rewritten in place while the app's loop read it.
-- **Shipping never waits for tests: each item is released once its scripts parse; a tests job runs the full suite
-  on each release beside the builds, and what fails comes back as a bug item.** Builders write the tests and run none
-  (until the suite is fast). The tests job takes the newest release tag, one run at a time, reruns failed tests alone,
-  names flakes in flaky.log and queues each real failure as an S · bug item ("<test> fails on vX.Y.Z").
+- **Shipping never waits for the full suite: builds run their changed files' tests; a tests job runs the rest after each
+  release; failures come back as bug items.** Builders write the tests and run those of their changed files (see
+  Tests). The tests job takes the newest release tag, one run at a time, reruns failed tests alone, names flakes in
+  flaky.log and queues each real failure as an S · bug item ("<test> fails on vX.Y.Z").
+  Was: Shipping never waits for tests: each item is released once its scripts parse; a tests job runs the full suite on
+  each release beside the builds, and what fails comes back as a bug item.
   Why: the maintainer (2026-10-05/06): "how come we were developing the app so fast at the beginning, 80% done, and
   now it's so fricking slow, do we overtest?", "can we build first and test later? I wanna see progress", "can you
   write the tests for the features, don't run them, deliver the features, improve the test performance to be much
@@ -3420,10 +3436,11 @@ shipped is in `CHANGELOG.md`.
   criterion. And (2026-10-08), asked whether builders should test again now that the suite takes 13 min (it took 44):
   "keep testing later".
   Then (2026-10-27): see Tests.
-- **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the
-  maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they have their own queue,
-  below); a second runner works it beside the feature runner, in its own folders, and the two take turns to push and
-  release. An empty Bugs list waits for the next bug.
+- **Bugs have their own queue and their own runner, and run before features.** WORK.md's "Bugs (in order)" holds every
+  item tagged bug (the maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they
+  have their own queue, below); a second runner works it beside the feature runner, in its own folders, and the two take
+  turns to push and release. An empty Bugs list waits for the next bug.
+  Was: Bugs have their own list and their own runner.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
@@ -3443,7 +3460,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-21): "I basically want to take the tests from the bug runner queue and put them in a
   separate runner to run in parallel, and not pile up" (47 failing-test items sat among the bugs), yes to the mockup of
   the Tests lane (dev/mockups/tests-lane/).
-- **The move-outs of the code the ticket state machine rewrites wait until its step 6, then are planned again whole.**
+- **(Retired 2026-10-29) The move-outs of the code the ticket state machine rewrites wait until its step 6, then are
+  planned again whole.** Replaced by "PR Watch moves to Rust one piece at a time, in a lane of its own".
   The dev session, tickets' rest, and Auto-push, waits and the terminal (which import the dev session's code) are not
   in the queue: steps 4 to 6 of the ticket state machine (dev/specs/state-machine.md) rewrite that code, so moving it
   first is work thrown away. After step 6 ships they are planned again from the new code, as one complete pass with
@@ -3476,7 +3494,8 @@ shipped is in `CHANGELOG.md`.
   "pr-watch" or "PR Watch" line, no footer (the conflict comment's "_pr-watch, for head … on main …._" went). Hidden
   markers (`<!-- pr-watch:… -->`) stay: they find the app's own comments again and never show.
   Why: the maintainer (2026-10-09), on that footer: "don't mention pr-watch", "get rid of this line".
-- **The tests job's bugs come after every other bug.** An item "<test> fails on vX.Y.Z." sorts after the bugs people
+- **(Retired 2026-10-29) The tests job's bugs come after every other bug.** Replaced by "Bugs have their own queue and
+  their own runner, and run before features". An item "<test> fails on vX.Y.Z." sorts after the bugs people
   see, whatever its size (runner/groom.py rank()), so a bug report never waits behind a batch of failed tests.
   Why: the maintainer (2026-10-09), with 18 bugs ahead of a fresh report: "move test bugs to the bottom plz".
 - **Full test runs happen in a frozen copy (`../pr-watch-work/test`); building goes on in `../pr-watch-work/dev`.**
@@ -3604,11 +3623,12 @@ shipped is in `CHANGELOG.md`.
   moved again.
   Why: the components foundation (2026-10-03), an L ahead of S and M items: "just do your best to keep a neat
   codebase".
-- **A queue item is never deleted, only archived with its date and why.** A dropped or merged-away item of any lane
-  (WORK.md's lists, the tools', the tests') moves with its full text to `dev/queue/archive/<lane>/` on the `queue`
-  branch, its last line "Dropped: <time> · <why>". Every drop path archives first: the inbox's remove-*.txt (its
-  second line "Why: <why>"), the groom's drop, `queuedir drop` and `queue-remove`. It comes back as a re-add of that
-  file without its last line. A parked item stays under Waiting.
+- **A cut queue item goes to later if valuable, else it is deleted (git keeps it); nothing is archived.** A dropped or
+  merged-away item of any lane (WORK.md's lists, the tools', the tests') moves with its full text to
+  `dev/queue/archive/<lane>/` on the `queue` branch, its last line "Dropped: <time> · <why>". Every drop path archives
+  first: the inbox's remove-*.txt (its second line "Why: <why>"), the groom's drop, `queuedir drop` and `queue-remove`.
+  It comes back as a re-add of that file without its last line. A parked item stays under Waiting.
+  Was: A queue item is never deleted, only archived with its date and why.
   Why: the maintainer, 2026-10-23: "never fully drop items, make sure they're archived or something", after that
   morning's tools groom dropped "A day on the week chart lights up on hover" and its text was in no queue.
   Then (2026-10-24), once every lane has its Parked part on the dev board: a cut item is parked, never archived. It
@@ -4031,11 +4051,12 @@ shipped is in `CHANGELOG.md`.
   draft PR's step. Sonnet and the short passes are unchanged.
   Why: the maintainer, 2026-10-15, "queue the rest", after Anthropic's Opus 5.5 page: Opus 5.5 may end a turn with a
   report while work is owed, and with nobody there the session sits idle.
-- **Solve on a conflict hands it to the PR's session as a change, or to PR Watch's own**: "PR <n> conflicts with
-  main after <what merged>: rebase on main, fix the conflicts, run the tests, push with a lease", the files and the
+- **Solve on a conflict starts a conflict session that rebases, solves and stages; PR Watch pushes**: "PR <n> conflicts
+  with main after <what merged>: rebase on main, fix the conflicts, run the tests, push with a lease", the files and the
   conflict pass's notes, once per (main, PR head) (bin/solveconflict.py). With no session of yours on the ticket,
   the PR's Auto-fix goes on and PR Watch's own session starts at once; a handed change not done counts as work that
   starts it. The row then says who is on it.
+  Was: Solve on a conflict hands it to the PR's session as a change, or to PR Watch's own.
   Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
   fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
   Then (2026-10-17) Solve conflicts by itself (`solve_conflicts.on`, Settings › Automation, on by default): at each check,
@@ -4058,12 +4079,13 @@ shipped is in `CHANGELOG.md`.
   `tickets.remind_hours` (4, Settings › Tickets): one notification by the app's rule, the stay (its last move's time)
   kept as `reminded` in its entry; a notice the rule held back comes at the next check; a stay left sooner never
   reminds. No timer: the stamps are the clock. Part 2 is open: Stopped and Asks you show no "reminded" on a card yet.
-- **A PR's number sits in a column of its own right after the title, on every PR row and card**: a one-line row is
-  the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers line up), the repo's
-  name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97 ↗" on the title's
-  line, in the same 62 px; the line under the title has no number ("ledger · 332 lines"). A narrow band keeps
-  the title, then the number, and leaves the repo out. A ticket's key link takes the PR link's look: the key muted,
-  the ↗ 11 px in blue.
+- **A PR's number sits at the right end of a My PRs card's title line, and in the grey line under the title on others'
+  PRs**: a one-line row is the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers
+  line up), the repo's name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97
+  ↗" on the title's line, in the same 62 px; the line under the title has no number ("ledger · 332 lines"). A narrow
+  band keeps the title, then the number, and leaves the repo out. A ticket's key link takes the PR link's look: the key
+  muted, the ↗ 11 px in blue.
+  Was: A PR's number sits in a column of its own right after the title, on every PR row and card.
   Why: the maintainer, 2026-10-13: "would be nice PR links to be in a column" (mockups/pr-number-column, panel C,
   the number first), then 2026-10-17: "the column should be after the title", "I want a separate column after the
   title here too", "and in this view", "the same style for arrow links as for github, blue, in tickets". The page
@@ -4090,9 +4112,9 @@ shipped is in `CHANGELOG.md`.
   Desktop, opened from a session, kept the old folder as its Docker config); the Errors panel names an old folder
   still in use, then the line that removes it (`bin/oldstate/`).
 
-- **After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true, the QA
-  note in the story's one status comment, and the ticket moved in Jira.** PR Watch tells the session "merged" as it
-  tells a finding (`bin/tickets/finish.py`); a session that ended is started again once for it. The pr-implement
+- **After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true and the
+  QA note in the story's one status comment; PR Watch moves the ticket in Jira.** PR Watch tells the session "merged" as
+  it tells a finding (`bin/tickets/finish.py`); a session that ended is started again once for it. The pr-implement
   skill's "After the merge" does the rest, then `step <KEY> done`; the row says "Closed in Jira · nothing for QA" or
   "Ready to Test in Jira". The session keeps one status comment per story (Summary, Pull requests, Differs from the
   ticket, Not changed, Waiting on, For QA), posted at the first PR and edited in place, never a second; each session
@@ -4104,18 +4126,20 @@ shipped is in `CHANGELOG.md`.
   Jira after the merge and no status comment. Then (2026-10-19): the session moves nothing; the moves are PR Watch's,
   by Settings › Tickets › Jira moves (see "Jira moves map each point of a ticket's work to a status"), and the
   merge is looked for whatever the switch says.
+  Was: After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true, the
+  QA note in the story's one status comment, and the ticket moved in Jira.
   Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
   for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
   sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
   key, take from ticket workflow the inspiration and make it automated".
-- **The architecture counts follow what shipped (2026-10-19).** Features built since the last baseline grew `bin/watch-prs.py`
-  (1143), `dashboard/server.py` (2925) and the page (`dashboard_bytes` 1090451). Three new files, `bin/cardread.py` (409),
-  `bin/checkpass.py` (402) and `bin/threadcarry.py` (412), were over 400 lines. All are in tests/architecture.json at
-  their size, so they can only shrink. Three story files got rows in ARCHITECTURE.md.
-  Again on 2026-10-22: `bin/prwatch.py` (1836), `bin/background.py` (921), `bin/setup.py` (1391),
-  `bin/threadcarry.py` (425) and `dashboard/index.html` (3750) had grown. Five new files were over 400 lines:
-  `bin/devstart.py` (419), `bin/localreview.py` (413), `bin/selfreview.py` (406), `bin/tickets/api.py` (445) and
-  `bin/ticketstart.py` (425). Thirteen loose files got rows in ARCHITECTURE.md.
+- **(Retired 2026-10-29) The architecture counts follow what shipped (2026-10-19).** Replaced by "The architecture check
+  is never raised". Features built since the last baseline grew `bin/watch-prs.py` (1143), `dashboard/server.py` (2925)
+  and the page (`dashboard_bytes` 1090451). Three new files, `bin/cardread.py` (409), `bin/checkpass.py` (402) and
+  `bin/threadcarry.py` (412), were over 400 lines. All are in tests/architecture.json at their size, so they can only
+  shrink. Three story files got rows in ARCHITECTURE.md. Again on 2026-10-22: `bin/prwatch.py` (1836),
+  `bin/background.py` (921), `bin/setup.py` (1391), `bin/threadcarry.py` (425) and `dashboard/index.html` (3750) had
+  grown. Five new files were over 400 lines: `bin/devstart.py` (419), `bin/localreview.py` (413), `bin/selfreview.py`
+  (406), `bin/tickets/api.py` (445) and `bin/ticketstart.py` (425). Thirteen loose files got rows in ARCHITECTURE.md.
   Why: the tests job found `test_architecture` failing on v1.180.0; the growth had shipped without a raise. It
   found the same on v1.203.2.
   Then (2026-10-22) reversed: the counts are never raised to what shipped; see "The architecture check is never raised".
@@ -4126,13 +4150,15 @@ shipped is in `CHANGELOG.md`.
   permission list never grows.
   Why: Fixing #108 was refused a handed rebase and sat idle an hour; Fixing #108 and #109 were refused
   `pr-watch-ctl.sh now`.
-- **PR Watch's commands in Rust are subcommands of one binary, `prw` (trial, 2026-10-19).** The source is `rust/` (one
-  cargo workspace, crate `prw`); `prw libfile <path> [<entry>]` is the first and replaced `bin/jarentry.py`. The
-  binary is `bin/prw` (built, never tracked): the app's build puts one signed file for both CPUs in it, a checkout
-  builds it with cargo or downloads the release's `prw-<tag>` (SHA-256 checked) in `./install.sh`. `libfile` reads a
-  file only inside six caches (Maven's and Gradle's jars, this checkout's `node_modules` and `.venv/lib`, Go's and
-  Cargo's), by real path, so no link or `..` leaves them. "This checkout" is the nearest folder up from the working
-  directory that holds `.git`. This does not reopen "PR Watch stays Python": the trial measures, the maintainer decides.
+- **PR Watch's commands in Rust are subcommands of one binary, `prw` (2026-10-19; the trial ended in Rust's favour,
+  2026-10-29).** The source is `rust/` (one cargo workspace, crate `prw`); `prw libfile <path> [<entry>]` is the first
+  and replaced `bin/jarentry.py`. The binary is `bin/prw` (built, never tracked): the app's build puts one signed file
+  for both CPUs in it, a checkout builds it with cargo or downloads the release's `prw-<tag>` (SHA-256 checked) in
+  `./install.sh`. `libfile` reads a file only inside six caches (Maven's and Gradle's jars, this checkout's
+  `node_modules` and `.venv/lib`, Go's and Cargo's), by real path, so no link or `..` leaves them. "This checkout" is
+  the nearest folder up from the working directory that holds `.git`. This does not reopen "PR Watch stays Python": the
+  trial measures, the maintainer decides.
+  Was: PR Watch's commands in Rust are subcommands of one binary, `prw` (trial, 2026-10-19).
   Why: the maintainer, 2026-10-19, "trial", after asking for PR Watch to assume only Git, GitHub, Jira and the tools it
   runs on; a Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.
   Then (2026-10-29): the trial ends in Rust's favour: every piece PR Watch moves out of Python becomes a `prw`
@@ -4597,25 +4623,26 @@ shipped is in `CHANGELOG.md`.
   waits for web #45 to merge"; it goes at the check that sees #45 merged; #45 closed unmerged is yours, with Clear. pr-implement never hands work to your own sessions nor sets a wait mark on
   a PR Watch session's work. Why: the maintainer, 2026-10-22, on a ticket whose second repo's change went to their own
   session and waited for a go relayed by hand: "it should've been a ticket subtask or something auto flow".
-- **My PRs groups PRs by ticket; a ticket in progress is a card there; My tickets keeps the switches (2026-10-16).** My PRs
-  shows one group per ticket, in the cards' order (what needs you first): a title line, "[ABC-12] Void a market", the Jira
-  link "ABC-12 ↗", the count of its PRs at the right, then its state sentence and whose move it is. A story groups its
-  subtasks' PRs, each subtask a muted line; PRs that name no ticket are the last group, "No ticket". A ticket whose PR
-  Watch session runs has its group from Start on, before any PR ("No PR yet"). The server gives the groups
-  (`GET /api/tickets/groups?keys=…`, `bin/tickets/groups.py`): the tab's kept read, never a Jira call of its own; a
-  PR's ticket is the first key of its branch, else its title (`ticket` on the card, `dashboard/mine.py`). The part
-  (`ui/ticketgroups/`) sits in My tickets' lazy bundle and is fetched when there is a group to show, so the page's
-  always-loaded code grew only by the loader (`dashboard_bytes` raised). The maintainer, 2026-10-16: "My PRs should be
-  grouped by ticket, and if a ticket is in progress, the controls that we have now in My Tickets should be in My PRs
-  page, at the ticket level, leave the toggles in my tickets, but all the stuff that comes after automatic flow is
-  enabled should be done in one page, instead of jumping around from my PRs (to enable auto fix) and my tickets"; "don't
-  ask me, just queue it, make it good and user friendly UX/UI-wise"; 2026-10-20: "picking from two choices is risky, I
-  want to be able to chat with the ticket card". Built in four parts: the groups, the ticket's chat, the card, My
-  tickets' switches. Then part 2 (2026-10-21): the ticket's chat borrows its PR
-  Watch session (`Spec.borrow`), never starts or closes it; an answer typed there goes as the card's answer. `dashboard_bytes` rose by the tour's
+- **My PRs groups PRs by ticket; a started ticket with no PR yet lives on My tickets, which keeps the switches
+  (2026-10-16).** My PRs shows one group per ticket, in the cards' order (what needs you first): a title line, "[ABC-12]
+  Void a market", the Jira link "ABC-12 ↗", the count of its PRs at the right, then its state sentence and whose move it
+  is. A story groups its subtasks' PRs, each subtask a muted line; PRs that name no ticket are the last group, "No
+  ticket". A ticket whose PR Watch session runs has its group from Start on, before any PR ("No PR yet"). The server
+  gives the groups (`GET /api/tickets/groups?keys=…`, `bin/tickets/groups.py`): the tab's kept read, never a Jira call
+  of its own; a PR's ticket is the first key of its branch, else its title (`ticket` on the card, `dashboard/mine.py`).
+  The part (`ui/ticketgroups/`) sits in My tickets' lazy bundle and is fetched when there is a group to show, so the
+  page's always-loaded code grew only by the loader (`dashboard_bytes` raised). The maintainer, 2026-10-16: "My PRs
+  should be grouped by ticket, and if a ticket is in progress, the controls that we have now in My Tickets should be in
+  My PRs page, at the ticket level, leave the toggles in my tickets, but all the stuff that comes after automatic flow
+  is enabled should be done in one page, instead of jumping around from my PRs (to enable auto fix) and my tickets";
+  "don't ask me, just queue it, make it good and user friendly UX/UI-wise"; 2026-10-20: "picking from two choices is
+  risky, I want to be able to chat with the ticket card". Built in four parts: the groups, the ticket's chat, the card,
+  My tickets' switches. Then part 2 (2026-10-21): the ticket's chat borrows its PR Watch session (`Spec.borrow`), never
+  starts or closes it; an answer typed there goes as the card's answer. `dashboard_bytes` rose by the tour's
   new stop and one line in My tickets' tab code; the chat's own code loads with My tickets. Part 4 (2026-10-21): a running ticket's My tickets row keeps its words, has no button and says
   **On My PRs ›** (`#my-prs/ticket/<KEY>`, which lights its group); its short card keeps Fully automatic, the Jira
   comments and Open in Jira. Resume and Start stay on My tickets.
+  Was: My PRs groups PRs by ticket; a ticket in progress is a card there; My tickets keeps the switches (2026-10-16).
   Then (2026-10-22) My tickets' short card: Subtasks (a story), Flow, Jira comments; "On My PRs ›" heads it (a ticket
   without subtasks) or sits in the Subtasks head line; My PRs' group says the same owner line, "You: …" or "Nothing for
   you now: …" (My tickets: one click opens one card). Then (2026-10-23) no Open in Jira on My tickets' card.
@@ -4777,15 +4804,17 @@ shipped is in `CHANGELOG.md`.
   at point 5, and a question for the architect on My tickets, settled by its answer. `dashboard_bytes` raised by
   the heads-up line. Why: the maintainer, 2026-10-19: "merge Decisions into item 10", then "yes, queue it with that
   rule".
-- **The dev side is TypeScript; PR Watch stays Python. New dev work is TypeScript from the start.** Everything under
-  `dev/` (the runner, the dev board, its readers and tools) is TypeScript; PR Watch itself (`bin/`, `dashboard/`,
-  `skills/`) stays Python and plain JS (ships with nothing to install). A queued tools item names TypeScript modules,
-  never a Python file to extend; a build that changes a Python file under `dev/` ports it in the same build when it is
-  small, else queues its port next; the Python copies of a job that has a TypeScript twin go. Why: the long-run plan
-  ("yes to all", 2026-10-06; the runner's port began 2026-10-07, d873d18a8) lived only in a memory note, so no groom
-  checked items against it, and new Python kept landing beside its TypeScript twins (groom, queuedir): the queue as a
-  folder, part 2, took 138 min and 35 files for one lane. The maintainer, 2026-10-22: "let's finish the migrations
-  it's giving me a headache", "when I added new items to queues I expected them to follow the latest decision".
+- **The dev side is TypeScript, except the dev board's window (Rust, egui); PR Watch moves to Rust. New dev work is
+  TypeScript from the start.** Everything under `dev/` (the runner, the dev board, its readers and tools) is TypeScript;
+  PR Watch itself (`bin/`, `dashboard/`, `skills/`) stays Python and plain JS (ships with nothing to install). A queued
+  tools item names TypeScript modules, never a Python file to extend; a build that changes a Python file under `dev/`
+  ports it in the same build when it is small, else queues its port next; the Python copies of a job that has a
+  TypeScript twin go. Why: the long-run plan ("yes to all", 2026-10-06; the runner's port began 2026-10-07, d873d18a8)
+  lived only in a memory note, so no groom checked items against it, and new Python kept landing beside its TypeScript
+  twins (groom, queuedir): the queue as a folder, part 2, took 138 min and 35 files for one lane. The maintainer,
+  2026-10-22: "let's finish the migrations it's giving me a headache", "when I added new items to queues I expected them
+  to follow the latest decision".
+  Was: The dev side is TypeScript; PR Watch stays Python. New dev work is TypeScript from the start.
   Then (2026-10-23): ported in one go, not file by file (overrides rule 3 of "PR Watch is a pet project"): every .py
   under `dev/` is TypeScript but the 9 of `dev/specs/ts-kept.txt` (the pictures that drive PR Watch's own Python, and
   their tests); `devboard/check.sh readers` fails on any other. A tool is `runner/ts/tools/<name>.mjs`, run as
@@ -4927,18 +4956,20 @@ shipped is in `CHANGELOG.md`.
   The maintainer: "a week after? how long do you think I'm planning into the future? please don't make such big
   plans". Before proposing a process, a check or a guard, ask whether a pet project needs it.
   Then (2026-10-27): see Tests.
-- **Page tests are parked as a whole until the app is in maintenance; until then the maintainer checks the page by
-  looking at it.** They come back when the maintainer is mostly satisfied with the app, the queues are small and the
-  changes small. Tests never draw the dashboard or the panel in a
-  browser to check its elements, words or looks (test_pages, test_components, test_carets and their kind). The
-  maintainer looks at the running app and sends screenshots; that is the page's test. The existing page tests stay
-  where they are, untouched; their queued test bugs are parked (out of the tests queue, kept for later), the tests
-  job queues no new bug for a page test's failure, and no build, test fix or prompt writes a new page test. Tests stay for what a
-  break would hurt (pushes, merges, replies, state) and the size limits ("The architecture check is never raised").
-  The README pictures stay as docs, not tests. Why: the maintainer, 2026-10-23: "I don't want page tests, I am looking
-  at the app and giving you feedback no? screenshots and stuff", then "park page tests", "leave those that exists", "park page tests as a hole, only after i'm satisfied mostly with the
-  app, and queues are small, changes are small, development becomes maintenance, then we can add them"; 30+ of the 53 queued test bugs were page tests broken
-  by planned layout changes.
+- **Page tests are parked until the app is in maintenance, but a feature's own tests and the tests queue's fixes of old
+  ones go on (see Tests).** They come back when the maintainer is mostly satisfied with the app, the queues are small
+  and the changes small. Tests never draw the dashboard or the panel in a browser to check its elements, words or looks
+  (test_pages, test_components, test_carets and their kind). The maintainer looks at the running app and sends
+  screenshots; that is the page's test. The existing page tests stay where they are, untouched; their queued test bugs
+  are parked (out of the tests queue, kept for later), the tests job queues no new bug for a page test's failure, and no
+  build, test fix or prompt writes a new page test. Tests stay for what a break would hurt (pushes, merges, replies,
+  state) and the size limits ("The architecture check is never raised"). The README pictures stay as docs, not tests.
+  Why: the maintainer, 2026-10-23: "I don't want page tests, I am looking at the app and giving you feedback no?
+  screenshots and stuff", then "park page tests", "leave those that exists", "park page tests as a hole, only after i'm
+  satisfied mostly with the app, and queues are small, changes are small, development becomes maintenance, then we can
+  add them"; 30+ of the 53 queued test bugs were page tests broken by planned layout changes.
+  Was: Page tests are parked as a whole until the app is in maintenance; until then the maintainer checks the page by
+  looking at it.
   Then (2026-10-26): the tests queue now fixes the old parked page tests like any failing test (the maintainer: "Yes,
   the tests queue fixes them"). It follows his words of 2026-10-26, "old failing tests should be cleaned up by the test
   queue, but my hope is that it will empty with time and all features will be green tested and well covered", and the
@@ -5142,8 +5173,9 @@ shipped is in `CHANGELOG.md`.
   it. Why: the maintainer, "I want X to hide the chat, when I press chat button again I want to continue, end chat
   should say End chat session to be more precise, and should be more than just a hyperlink I think", "Queue both"
   (dev/mockups/chat-session-end/chat-session-end.png).
-- **My tickets: an opened subtask stands 8 px apart from the next row (2026-10-24).** Each opened subtask's surface
+- **My tickets: every subtask row stands 8 px apart from the next (2026-10-24).** Each opened subtask's surface
   has --space-s under it, so two opened subtasks never touch; closed rows keep their spacing.
+  Was: My tickets: an opened subtask stands 8 px apart from the next row (2026-10-24).
   Then (2026-10-25) subtasks never open (My tickets: one click opens one card…, Then 2026-10-25): every subtask row
   has the 8 px under it. Why: the maintainer,
   "there's no spacing between expanded tickets", "Queue it" (dev/mockups/mytickets-subtask-gap/mytickets-subtask-gap.png).
@@ -5178,13 +5210,14 @@ shipped is in `CHANGELOG.md`.
   file:line, message); the first scan is the baseline and old issues are never queued. Maintainability is only a number
   on the Tests job card. Docker or the server down: skipped, one log line, shown on the card, never a failure. Why: the
   maintainer, "run sonar before every release"; "Scan each release, queue findings".
-- **Each runner has its own API credit switch; the credit's spend is one line for all (2026-10-25).** On the dev board's
-  SETTINGS card the switch is the first line in each runner's box, above plan and build, since it covers all that
-  runner's sessions; a runner uses the API key only while its own switch is on. The credit is one pool: the card's
-  foot says only "$X spent · Billing ↗", and when it is used up every runner's switch goes off. Cloud stays a switch
-  per runner, off. Why: the maintainer, "should we move api credit into each runner, or move cloud out of each runner
-  to common settings?", picked "API credit into each runner", then "Queue as drawn" on
+- **Each runner picks one source: subscription, API credit or cloud; a master switch each for API credit and cloud
+  (2026-10-25).** On the dev board's SETTINGS card the switch is the first line in each runner's box, above plan and
+  build, since it covers all that runner's sessions; a runner uses the API key only while its own switch is on. The
+  credit is one pool: the card's foot says only "$X spent · Billing ↗", and when it is used up every runner's switch
+  goes off. Cloud stays a switch per runner, off. Why: the maintainer, "should we move api credit into each runner, or
+  move cloud out of each runner to common settings?", picked "API credit into each runner", then "Queue as drawn" on
   dev/mockups/settings-api-credit/after-80.txt.
+  Was: Each runner has its own API credit switch; the credit's spend is one line for all (2026-10-25).
   Then (2026-10-25) each runner picks one source, subscription, API credit or cloud, as a radio group (the cloud
   switch per runner goes into it), and the foot holds a master switch for API credit and one for cloud: off means no
   runner uses that source, each keeps its pick (shown dim) and runs on the subscription meanwhile. Why: the maintainer,

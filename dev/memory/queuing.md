@@ -81,7 +81,7 @@ on"), check that DECISIONS.md has it too.
 When the maintainer says to implement or work through the queue, keep going item after item without stopping to ask:
 build, review, push, next item, and report the sensible choices afterwards. The runners now do this by themselves, each
 lane one fresh session per item; the rules for a build are in WORK.md "Rules for building" (features ship fully covered
-by their own tests, bug and tools builds after a parse check; DECISIONS "Shipping never waits for tests").
+by their own tests, bug and tools builds after a parse check; DECISIONS "Shipping never waits for the full suite").
 
 **Why:** the maintainer said "automatically, don't stop for me" (2026-09-26) after being asked several questions in a row.
 

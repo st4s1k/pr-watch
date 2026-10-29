@@ -1,5 +1,5 @@
-// The lane headings (the maintainer, 2026-10-21: "group sections in cards by build, bug, test"): Features, Bugs, Tests
-// and Tools, each over its In flight, its Queue, its Done and its Parked. What a heading says: its runner's state, what
+// The lane headings (the maintainer, 2026-10-21: "group sections in cards by build, bug, test"): Features, Bugs, Tests,
+// Tools and Rust, each over its In flight, its Queue, its Done and its Parked. What a heading says: its runner's state, what
 // waits, what went live since its Mark all seen and what is parked ("● building · 3 waiting · 4 done · 3 parked", the
 // last two 0 too); the Tests one also the last run of the tests job, where the Tests job card was ("last run v1.72.3 ·
 // 2 failing · 1 queued"), then the SonarQube scan ("SonarQube: 3 new queued, 412 maintainability"), before its done; the
@@ -7,9 +7,9 @@
 import { bugsWait } from './bugswait.ts'
 import { byYou, finished } from './finished.ts'
 import type { BoardData, Tone } from './model.ts'
-import { BUILD_LANE, BUGS_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
+import { BUILD_LANE, BUGS_LANE, RUST_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
 import { TESTS_LANE } from './lanes-tests.ts'
-import { LISTS } from './lists.ts'
+import { LISTS, runnerOf } from './lists.ts'
 import { laneBy, type LaneId } from './reader/lanetable.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 import type { TextSeg } from './text.ts'
@@ -23,6 +23,7 @@ export const GROUPS: Group[] = [
   { key: 'group-bugs', title: board('bugs'), lane: BUGS_LANE },
   { key: 'group-tests', title: board('tests'), lane: TESTS_LANE },
   { key: 'group-tools', title: board('tools'), lane: TOOLS_LANE },
+  { key: 'group-rust', title: board('rust'), lane: RUST_LANE },
 ]
 
 const word = (t: string, c: Tone): TextSeg[] => [{ t, c }]
@@ -31,7 +32,7 @@ const joined = (parts: TextSeg[][]) => parts.filter((p) => p.length).flatMap((p,
 
 // A runner that does not work, by its words: stopped (red), not running (amber), paused by you (amber); none while it runs
 function halted(d: BoardData, g: Group): TextSeg[] {
-  const r = g.lane === BUILD_LANE ? d.runner : g.lane === BUGS_LANE ? d.bugs?.runner : g.lane === TESTS_LANE ? d.testfix?.runner : d.tools?.runner
+  const r = runnerOf(d, g.lane.queue.list)
   if (byYou(r?.stopped)) return word('stopped by you', 'warning')
   if (r?.stopped) return finished(r.stopped) ? word('done', 'inactive') : word('stopped', 'error')
   if (r && !r.running) return word('not running', 'warning')

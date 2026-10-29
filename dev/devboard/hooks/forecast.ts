@@ -155,7 +155,7 @@ export function cuts(lists: Partial<Record<QueueKey, QueueItem[]>>, u: Usage | n
   const turns: Turn[] = []
   const builds: Spend[] = []
   const most = Math.max(...lanes.map((l) => lists[l]!.length))
-  const clock: Record<QueueKey, number> = { queue: 0, bugs: 0, testfix: 0, tools: 0 }   // when each runner's next item starts
+  const clock = Object.fromEntries(TURNS.map((l) => [l, 0])) as Record<QueueKey, number>   // when each runner's next item starts
   let sum = 0
   for (let at = 0; at < most; at++) {
     for (const lane of lanes) {

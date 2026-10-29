@@ -46,7 +46,7 @@ const ORDER: Record<string, number> = { busy: 0, blocked: 1, idle: 2 }
 const SHOWN = 8
 
 function runnerRows(s: RunnerSession, w: number, onEnd: SessionsProps['onEnd'], onOpen: SessionsProps['onOpen']) {
-  return session('s-' + s.pid, w, { name: ({ bugs: 'bug ', testfix: 'tests ', tools: 'tools ' }[s.lane ?? ''] ?? '') + s.label + ' · pid ' + s.pid, state: 'busy', minutes: s.minutes,
+  return session('s-' + s.pid, w, { name: ({ bugs: 'bug ', testfix: 'tests ', tools: 'tools ', rust: 'rust ' }[s.lane ?? ''] ?? '') + s.label + ' · pid ' + s.pid, state: 'busy', minutes: s.minutes,
     folder: s.cost != null ? s.cost.toFixed(2) + ' M units so far' : '' }, true, [{ key: 'end-' + s.pid, label: 'End', onPress: () => onEnd(s) }],
   { key: 'open-' + s.pid, label: '', onPress: () => onOpen(s) })
 }

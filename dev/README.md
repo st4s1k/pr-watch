@@ -102,7 +102,7 @@ Layout:
   valuable ones for later in `queue/later/<lane>/` with a `valuable` line (`queuedir later`, back with `queue-it`); a cut
   one goes to later/ when it has a `valuable` line, else it is deleted, and a merged or replaced one leaves outright. Every
   move is one `queue.log` line: what, from, to, why, by whom; a delete names the commit on `queue` to restore from):
-  the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow; the Rust lane has its folder `queue/rust/` too (its runner, board card and share of the week come in later parts).
+  the worktree of the branch `queue`, ignored by main (`runner/ts/queuedir.mjs`, `run-queue.sh queuedir`); the tools lane has its folder, the others follow; the Rust lane has its folder `queue/rust/` too (its share of the week comes in part 3).
   The coming layout (an item's JSON in its state's folder, its content in `queue/items/<id>.md`) is held by
   `devboard/hooks/reader/item.ts` (pure; the board imports it too) and `runner/ts/item.mjs` (reads and writes). The queue's
   readers, the runner's and the board's, take an item as `<id>.json` + `items/<id>.md` as well as `.item`; so do the moves
@@ -133,7 +133,7 @@ Layout:
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort default, by size (S medium, else high) to
   max; workflows on and off; each runner's source, a radio: subscription, API credit or cloud (`specs/cloud-builds.md`, "The API credit"); written to
   `state/sessions.json`); then the runner's
-  banner (the board is one column, every line fitting its width: the top group first, with no heading, then four lane
+  banner (the board is one column, every line fitting its width: the top group first, with no heading, then five lane
   headings, Features, Bugs, Tests and Tools, each over its In flight card and its Queue, the Tools one folded at first:
   `hooks/lanegroups.ts`, `hooks/components/LaneGroup.tsx`; a heading says its runner's state and count, "▾ FEATURES  ● building
   · 3 waiting", and folds its lane when clicked; the top group is Usage, Waiting, Sessions, the log when opened and Released), Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
@@ -702,7 +702,7 @@ and an empty queue waits, never stops. Each item moves one piece of PR Watch int
 A commit that touches `rust/` ships only when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
 `cargo test` pass on it in the fix folder (`runner/ts/cargo.ts`, cargo by `$HOME/.cargo/bin/cargo`, the log in
 `sessions/cargo-<sha>.log`): one fix session, then the item is parked. `run-queue.sh start-rust` and `stop-rust` start
-and stop it; `start` starts it with the others. The board's Rust card and the quarter-of-the-week gate come in later parts.
+and stop it; `start` starts it with the others. The board shows it under its RUST heading like Tests (In flight, Queue, Done, Parked, its Pause), its NOW row and its stuck rows; the quarter-of-the-week gate comes in part 3.
 
 The three systems (the maintainer, 2026-10-29: "all your picks"): after those checks pass, the runner pushes the commit to
 the branch `ci/<sha7>` on the private github.com copy (by its URL, not origin) and waits up to 60 minutes for its run of

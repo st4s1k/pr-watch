@@ -63,21 +63,17 @@ export function stuck(d: BoardData): StuckRow[] {
   for (const f of [...(d.failing || []), ...(d.testing?.failed || [])]) {
     rows.push(row('failed:' + f.test, 'error', f.test.split('.').pop() + ' failed: ' + f.error))
   }
-  const b = d.bugs?.runner
-  if (b?.stopped && !calm(b.stopped)) {                                  // red: a runner that stopped (the watchdog's doctor looks at it)
-    const s = b.stopped
-    rows.push(row(`bugs-stopped:${s.time}:${s.item}`, 'error', 'bug runner stopped: ' + (s.why || 'see the log'), s.time || ''))
-  } else if (b?.state === 'off' && !d.stop && d.bugs?.queue?.count) {
-    const n = d.bugs.queue.count
-    rows.push(row('bugs-off', 'warning', n + ' bug' + (n !== 1 ? 's' : '') + ' wait: the bug runner is not running'))
-  }
-  const t = d.testfix?.runner
-  if (t?.stopped && !calm(t.stopped)) {                                  // the tests runner: the same
-    const s = t.stopped
-    rows.push(row(`testfix-stopped:${s.time}:${s.item}`, 'error', 'tests runner stopped: ' + (s.why || 'see the log'), s.time || ''))
-  } else if (t?.state === 'off' && !d.stop && d.testfix?.queue?.count) {
-    const n = d.testfix.queue.count
-    rows.push(row('testfix-off', 'warning', n + ' failing test' + (n !== 1 ? 's' : '') + ' wait: the tests runner is not running'))
+  // The runners that wait for an item: red when one stopped (the watchdog's doctor looks at it), amber when one is off with items waiting
+  for (const [lane, key, name, noun] of [[d.bugs, 'bugs', 'bug runner', 'bug'], [d.testfix, 'testfix', 'tests runner', 'failing test'],
+    [d.rust, 'rust', 'Rust runner', 'Rust item']] as const) {
+    const x = lane?.runner
+    if (x?.stopped && !calm(x.stopped)) {
+      const s = x.stopped
+      rows.push(row(`${key}-stopped:${s.time}:${s.item}`, 'error', name + ' stopped: ' + (s.why || 'see the log'), s.time || ''))
+    } else if (x?.state === 'off' && !d.stop && lane?.queue?.count) {
+      const n = lane.queue.count
+      rows.push(row(`${key}-off`, 'warning', n + ' ' + noun + (n !== 1 ? 's' : '') + ' wait: the ' + name + ' is not running'))
+    }
   }
   const w = d.watchdog
   for (const l of w.full ?? []) {                    // a lane out of doctors: red only while it is stopped or stuck

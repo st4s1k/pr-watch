@@ -19,9 +19,7 @@ const marked = (next: QueueItem[], title: string, on: boolean): QueueItem[] => {
 export function afterVip(d: BoardData, list: QueueKey, title: string, on: boolean): BoardData {
   const q = <Q extends { next: QueueItem[] }>(x: Q): Q => ({ ...x, next: marked(x.next, title, on) })
   if (list === 'queue' && d.queue) return { ...d, queue: q(d.queue) }
-  if (list === 'bugs' && d.bugs?.queue) return { ...d, bugs: { ...d.bugs, queue: q(d.bugs.queue) } }
-  if (list === 'testfix' && d.testfix?.queue) return { ...d, testfix: { ...d.testfix, queue: q(d.testfix.queue) } }
-  if (list === 'tools' && d.tools?.queue) return { ...d, tools: { ...d.tools, queue: q(d.tools.queue) } }
+  if (list !== 'queue' && d[list]?.queue) return { ...d, [list]: { ...d[list], queue: q(d[list]!.queue!) } }
   return d
 }
 

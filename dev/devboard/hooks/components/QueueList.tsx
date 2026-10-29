@@ -26,6 +26,7 @@ import type { LaneDef } from '../lanes.ts'
 import { fileLink } from '../links.ts'
 import { LISTS, queueCuts, type QueueKey } from '../lists.ts'
 import { hex } from '../palette.ts'
+import { laneBy } from '../reader/lanetable.ts'
 import { cut, pad, padStart, width as textWidth, wrap, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
@@ -40,8 +41,7 @@ type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; i
   paused?: string; preview?: string; hover?: string }
 
 // Whose list: what its pause line says stops
-const RUNNER: Record<QueueKey, string> = { queue: 'the runner', bugs: 'the bug runner', testfix: 'the tests runner',
-  tools: 'the tools runner' }
+const RUNNER = (list: QueueKey) => laneBy('state', list)!.label!
 
 
 // A row of the list: an item (its place in the queue) or a line
@@ -117,11 +117,11 @@ function cutLine(list: QueueKey, line: Cut, k: number, iw: number, n: number) {
   if (line.pause && line.undo) return <Line key={list + k} width={iw} segs={[chip('✕', 'warning'), { t: ' Remove pause', c: 'warning', b: true }]} />
   if (line.pause) {                                                  // as an In flight card's own Pause (Flight.tsx OwnPause)
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Paused here by you', c: 'warning', b: true },
-      { t: ' · ' + RUNNER[list] + ' stops before ' + n, c: fadedAmber() }]} />   // its number ("this item" said not which)
+      { t: ' · ' + RUNNER(list) + ' stops before ' + n, c: fadedAmber() }]} />   // its number ("this item" said not which)
   }
   if (line.preview) {                                                // the one under the pointer: a click places it
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Pause here', c: 'warning' },
-      { t: ' · ' + RUNNER[list] + ' stops before ' + n, c: fadedAmber() }]} />
+      { t: ' · ' + RUNNER(list) + ' stops before ' + n, c: fadedAmber() }]} />
   }
   const wide = (words: string) => textWidth('── ' + words + ' ─') > iw
   const parts = (line.short && wide(line.words) ? line.short : line.words).split(' · ')   // the go-on time kept first

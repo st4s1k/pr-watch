@@ -80,6 +80,12 @@ export const TESTS_BUILDING: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.run
 export const TESTS_STOPPED: Bugs = { ...TESTS_QUEUED, runner: { ...TESTS_QUEUED.runner, running: false, state: 'stopped', last: '01:40 stopping: x',
   stopped: { item: 'test_x.A.test_a fails on v1.72.3.', why: 'the build session did not finish', said: '', time: '01:40' } } }
 
+// The Rust runner (reader/building.ts's laneRunner on dev/queue/rust/): waiting for a Rust item; one in its queue
+export const RUST_IDLE: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, last: '01:00 no Rust items queued: waiting for one' } }
+export const RUST_ITEMS = Array.from({ length: 3 }, (_, i) => ({ n: i + 1, title: 'Rust piece ' + (i + 1), size: 'S', kind: 'behaviour', building: false }))
+export const RUST_QUEUED: Bugs = { ...RUST_IDLE, runner: { ...RUST_IDLE.runner, state: 'running', last: '11:00 start: x' },
+  queue: { next: RUST_ITEMS, count: 3 } }
+
 export const RUNNING: BoardData = {
   now: '10:41',
   released: [{ tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'] }],
@@ -207,7 +213,7 @@ export const PARKED_ROWS: ParkedRow[] = [
   { title: 'Older one', day: '10-21 08:00', why: 'a clash with main', file: '/t/parked/older-one.item' },
   { title: 'Oldest one', day: '10-20 08:00', why: 'the check failed', file: '/t/parked/oldest-one.item' },
 ]
-export const PARKED = { queue: PARKED_ROWS, bugs: PARKED_ROWS, testfix: PARKED_ROWS, tools: PARKED_ROWS }
+export const PARKED = { queue: PARKED_ROWS, bugs: PARKED_ROWS, testfix: PARKED_ROWS, tools: PARKED_ROWS, rust: PARKED_ROWS }
 
 // What the tools runner delivered today (reader/toolsdone.ts), newest first: one title long enough to be cut
 export const TOOLS_DONE: ToolsDone[] = [

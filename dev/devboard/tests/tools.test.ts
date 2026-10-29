@@ -11,7 +11,7 @@ import { blocks, board, clickTitle, drawBoard, find, findAll, fits, has, isCard,
 const WITH = { ...SHIPPING, tools: TOOLS_BUILDING }
 
 test('folded at first: the heading at the very bottom, below Sessions and the log, what is built and how many wait', () => {
-  for (const ui of [{}, { sessions: true, log: true }]) expect(blocks(board(WITH, 140, ui)).map(keyOf).at(-1)).toBe('group-tools')
+  for (const ui of [{}, { sessions: true, log: true }]) expect(blocks(board(WITH, 140, ui)).map(keyOf).at(-2)).toBe('group-tools')   // the Rust heading is last
   const b = board(WITH, 140)
   expect(said(must(b, 'group-tools-h'))).toMatch(/^▸ TOOLS  building since 00:14 · 12 min · 6 waiting · 0 done · 0 parked$/)
   expect(labels(b, 'group-tools-h')).toEqual([])

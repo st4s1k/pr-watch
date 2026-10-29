@@ -4475,6 +4475,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the old app for a few days, compared with what the old app did (GitHub's Scientist), and the switch waited for them
   to agree.
 
+- **Rust for everything but UI (2026-10-30).** PR Watch's backend and its dev tools are Rust. JavaScript or
+  TypeScript stays only for UI: the page, and the Claude Code plugin behind /devboard (Claude Code loads only
+  JavaScript plugins). No Python after the switch. No shell scripts: they do not run on Windows; each becomes a `prw`
+  command, or a command of the dev tools. Order: the app first, its Rust items taking the shell scripts that ship with
+  it (install, uninstall, bin/, the skills' scripts) as `prw` commands; the dev tools (the runner, run-queue.sh,
+  setup, the git hooks) move right after the switch, in a plan of their own. The board's reader goes to Rust now, as
+  decided the day before (tools/board-reader-rust). Sizes that day: Python 77,000 lines and 107,000 lines of tests;
+  the dev tools' TypeScript about 73,000 lines with its tests; 30 shell scripts, 3,300 lines. Why: the maintainer,
+  2026-10-30: "no JS/typescript except UI, no python, just rust for backend, btw shell scripts are not cross-platform,
+  gotta use rust there I think as well", then quiz "App first, then dev tools".
+
 - **The Rust plan's last calls (2026-10-30).** (1) Four new crates: reqwest with rustls (Jira and the usage read over
   HTTPS), chrono (local time: the working hours and the reminders), qrcode (the phone's code) and sha2 (an update's
   SHA-256). On crates.io that day: reqwest 853 M downloads, rustls 1.06 B, chrono 928 M, sha2 1.14 B, qrcode 24 M with

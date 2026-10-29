@@ -81,7 +81,8 @@ PR = Layout(
             ("Behind main", "Held"): [(300, 1068), (300, 1076), (245, 1076), (245, 896), (200, 896)],
             ("Conflicts with main", "Held"): [(600, 1068), (600, 1092), (251, 1092), (251, 862), (200, 862)],
             ("Check failing", "Held"): [(900, 1068), (900, 1104), (257, 1104), (257, 852), (200, 852)],
-            ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)]},
+            ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)],
+            ("Staged", "Pushing"): [(540, 904), (540, 960), (300, 960), (300, 904)]},
     sides={("Reworking", "Pushing"): -1, ("Pushing", "In review"): 1, ("In review", "Pushing"): 1})
 
 VIEWS = {"pr": (10, 612, 1064, 692), "step": (0, 0, 1290, 430)}   # a part's own top and size, for its picture alone

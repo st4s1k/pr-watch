@@ -86,3 +86,14 @@ test('Clean up ends each pair on its own line; no pair or half a pair says how t
 test("ps's elapsed times in seconds", () => {
   assert.deepEqual(['00:05', '01:02:03', '2-00:00:10', 'x', '5'].map(seconds), [5, 3723, 172810, null, null])
 })
+
+test('"runner" in place of the session id ends a runner\'s session, which keeps no record, while a claude runs by the pid', async (it) => {
+  const k = kit(it)
+  const p = k.session('s1')
+  rmSync(k.recordOf(p))
+  assert.equal(k.run(String(p.pid), 'runner').stdout, `ended ${p.pid}\n`)
+  assert.equal(await ends(p), true)
+  const v = k.session('s1', 0, 'vim')
+  assert.equal(k.run(String(v.pid), 'runner').stdout, `gone ${v.pid}\n`)
+  assert.ok(runs(v))
+})

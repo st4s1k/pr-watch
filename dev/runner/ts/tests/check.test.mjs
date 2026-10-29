@@ -1,6 +1,6 @@
 // devboard/check.sh's verdict, which the tools runner lands an item on: every part runs unless some are named; a
 // failed type check names the TypeScript version and fails the run, a failed runner test too; tsc is updated once a
-// day when online, before the checks and never during one; a test part that leaves a process or a folder in its temp
+// day when online, before the checks and never during one; the window's tests run by cargo; a test part that leaves a process or a folder in its temp
 // folder fails the run, the process stopped, the folder deleted (node's compile cache aside); a clone with no
 // .claude-plugin/types gets the repo's copy. Runs a copy of check.sh in a temp folder with made-up npm, tsc, claude
 // and node first on PATH, which log each call: nothing real is installed or run. It was devboard/tests/test_check.py.
@@ -32,6 +32,7 @@ echo "tsc $*" >> "$CALLS"
 exit 0
 `,
   claude: '#!/bin/bash\necho "claude $*" >> "$CALLS"\n',
+  cargo: '#!/bin/bash\necho "cargo $*" >> "$CALLS"\n',
   node: `#!/bin/bash
 [ "$1" = -p ] && { echo strip; exit 0; }
 echo "node $*" >> "$CALLS"
@@ -83,7 +84,7 @@ function made(it) {
     rmSync(c.calls, { force: true })
     const r = spawnSync('/bin/bash', [join(c.board, 'check.sh'), ...args], { encoding: 'utf8', env: { ...cleanEnv(),
       PATH: `${c.bin}:${process.env.PATH}`, BIN: c.bin, CALLS: c.calls, LATEST: '7.0.2', TMPDIR: c.tmp,
-      REAL_NODE: process.execPath, ...env } })
+      REAL_NODE: process.execPath, CARGO: join(c.bin, 'cargo'), ...env } })
     return { code: r.status, out: r.stdout + r.stderr, calls: read(c.calls).split('\n').filter(Boolean) }
   }
   return c
@@ -95,7 +96,8 @@ test('every part runs unless some are named, --no-update never looks; a failed t
     let r = c.run(['--no-update'])
     assert.equal(r.code, 0, r.out)
     assert.deepEqual(r.calls.filter((l) => !l.startsWith('tsc --version')), [`claude plugin test ${c.board}`,
-      `tsc -p ${c.board} --noEmit`, `claude plugin validate ${c.board}`, `node --no-warnings --test ${c.runnerTest}`])
+      `tsc -p ${c.board} --noEmit`, `claude plugin validate ${c.board}`, `node --no-warnings --test ${c.runnerTest}`,
+      `cargo test --manifest-path ${c.root}/board-window/Cargo.toml`])
     assert.ok(r.out.includes('ok    readers') && r.out.includes('ALL BOARD CHECKS PASSED (TypeScript 7.0.2)'), r.out)
     r = c.run(['--no-update', 'runner'])
     assert.deepEqual(r.calls, [`node --no-warnings --test ${c.runnerTest}`, 'tsc --version'])

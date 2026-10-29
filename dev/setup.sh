@@ -14,7 +14,7 @@
 #         may run the queue now and the two take no turns yet.
 # agent   the LaunchAgent local.pr-watch-runner: at login `run-queue.sh boot`, which starts the runners unless you
 #         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
-# board   the dev board: node 22.18 or newer, TypeScript's tsc, and the links .claude/skills/devboard to dev/devboard and one for each skill folder of dev/skills/
+# board   the dev board: node 22.18 or newer, TypeScript's tsc, the links .claude/skills/devboard to dev/devboard and one for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
 #         session size reminder, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
@@ -159,6 +159,11 @@ board() {
   for d in $names; do { [ -d "$T/skills/$d" ] || [ -d "$REPO/.claude/skills/$d" ]; } && link_skill "$d" "$T/skills/$d" skill; done
   mkdir -p "$REPO/.git/info"
   grep -qxF '/.claude/skills/' "$REPO/.git/info/exclude" 2>/dev/null || echo '/.claude/skills/' >> "$REPO/.git/info/exclude"   # not for git
+  # the board's window, the Rust program /devboard opens (board-window/, never shipped): built here, so /devboard starts at once
+  local cargo="$HOME/.cargo/bin/cargo"
+  if [ ! -x "$cargo" ]; then say "window: no cargo yet"; need "dev/setup.sh rust, then dev/setup.sh board"
+  elif "$cargo" build --release --manifest-path "$T/board-window/Cargo.toml" >/dev/null 2>&1; then say "window: board-window built"
+  else say "window: the build failed"; need "$cargo build --release --manifest-path $T/board-window/Cargo.toml"; fi
 }
 
 hooks() {

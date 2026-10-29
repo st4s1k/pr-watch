@@ -5,43 +5,10 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Flight } from '../hooks/model.ts'
 import { ownCosts } from '../hooks/reader/owncost.ts'
-import { weekShare } from '../hooks/weekshare.ts'
 import { BUGS_BUILDING, RUNNING, SHIPPING, TOOLS_HELD, TOOLS_RUNNER, WITH_SHARES } from './fixtures.ts'
-import { board, fits, must, nowSaid, runs } from './kit.tsx'
-
 const LIVE: BoardData = { ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, estimated: false } }
 const WATCHDOG = '● watchdog on · doctors 1 of 3 in 12 h'
 const RUNNERS = ['● runner running ≈ 31 %', '● bug runner building ≈ 9 %', '● tools runner building ≈ 4 %', 'others ≈ 6 %', WATCHDOG]
-const costOf = (d: BoardData, key: string) => runs(must(board(d, 140, { tools: true }), key)).find(([t]) => /this build/.test(String(t)))
-
-test('a share in % of the week: whole on the states line, a decimal for a build, ≈ only for an estimate', () => {
-  const u = WITH_SHARES.usage!
-  expect(weekShare(62, u)).toBe('≈ 31 %')
-  expect(weekShare(62, LIVE.usage)).toBe('31 %')
-  expect(weekShare(4.2, u, 1)).toBe('≈ 2.1 %')
-  expect([weekShare(0.5, u), weekShare(0.05, u, 1), weekShare(0, u)]).toEqual(['< 1 %', '< 0.1 %', '≈ 0 %'])
-  expect(weekShare(62, { ...u, week_unit: undefined })).toBeNull()                // not calibrated
-  expect(weekShare(62, null)).toBeNull()
-})
-
-test('NOW: each runner its share after its state, then the others; the watchdog last; none while not calibrated', () => {
-  const now = (d: BoardData, cols = 140) => ['now-runner', 'now-bugs', 'now-tools', 'now-others', 'now-watchdog'].map((k) => nowSaid(board(d, cols), k))
-  expect(now(WITH_SHARES)).toEqual(RUNNERS)
-  expect(now(WITH_SHARES, 80)).toEqual(RUNNERS)                                 // a line each, in the sidebar too
-  expect(now(LIVE)[0]).toBe('● runner running 31 %')
-  expect(now({ ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, week_unit: undefined } }))   // no %
-    .toEqual(['● runner running', '● bug runner building', '● tools runner building', '', WATCHDOG])
-  for (const cols of [60, 80, 95, 110, 140]) fits(board(WITH_SHARES, cols, { tools: true }), cols)
-})
-
-test('each In flight card: its build alone in % of the week, its usual after it, amber at twice it or more', () => {
-  expect(costOf(WITH_SHARES, 'f-meta')).toEqual(['this build ≈ 4.3 %, usual ≈ 1.6 %', 'warning'])
-  expect(costOf(LIVE, 'f-meta')).toEqual(['this build 4.3 %, usual 1.6 %', 'warning'])
-  expect(costOf(WITH_SHARES, 'bf-meta')).toEqual(['this build ≈ 0.6 %', 'inactive'])      // no build like it yet
-  expect(costOf(WITH_SHARES, 'tf-meta')).toEqual(['this build ≈ 0.4 %, usual ≈ 0.3 %', 'inactive'])
-  expect(costOf({ ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, week_unit: undefined } }, 'f-meta')).toBeUndefined()   // M units then
-})
-
 test('each card finds its own build: the running one by its session, a built one by its commit, else its title', () => {
   const answered = [{ lane: 'runner' as const, result: 'READY 83201e2aaaa Another title', units: 4 },
     { lane: 'bugs' as const, result: 'READY 9999999 Bug number 1.', units: 0.9 },

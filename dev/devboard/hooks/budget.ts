@@ -9,7 +9,7 @@
 // usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. They go
 // on where the next build's room comes (dayroom.ts nextOn: one time in every view), else where their line reaches them. The
 // queue's pause lines (forecast.ts) and the Day view's room (dayroom.ts) go by the builds' line too. x in % of the
-// week's time, y in % of the week used, as weekchart.ts. Pure, no $.
+// week's time, y in % of the week used, as the window's week chart (board-window/src/weekchart.rs). Pure, no $.
 import type { At } from './chart.ts'
 import { firstX } from './curve.ts'
 import { allowedOf, buildsOf, FREE_MS, gateOf, lineAt, modeNow, type OwnLine, ownLine, ownMode, paceMs, pieceX, STEP_MS, WEEK_MS } from './gate.ts'

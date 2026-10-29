@@ -2,7 +2,7 @@
 // auto (daily) the share kept for you drops by one work day each time a work day ends (your usual end of day, workday.ts),
 // so the line steps up there: the week's start, then each Mon-Fri's end hour. One rule for every height: 100 less the
 // day's share times the work days left then (reader/gatemode.ts workdaysLeft). Share mode is one flat step. x in % of the
-// week's time, y in % of the week used, as weekchart.ts. Pure, no $.
+// week's time, y in % of the week used, as the window's week chart (board-window/src/weekchart.rs). Pure, no $.
 import { dayEndOf, keepLine, modeNow } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { DEFAULTS, workdaysLeft } from './reader/gatemode.ts'
@@ -36,6 +36,6 @@ export function keepSteps(s: WeekSeries, u: Usage): Step[] | null {
   return steps
 }
 
-// The steps within `from` to `to` (x, as weekchart.ts), cut to it: the Day view's
+// The steps within `from` to `to` (x, as the week chart), cut to it: the Day view's
 export const stepsIn = (steps: Step[] | null, from: number, to: number): Step[] | null =>
   steps && steps.filter((st) => st.to > from && st.from < to).map((st) => ({ from: Math.max(st.from, from), to: Math.min(st.to, to), y: st.y }))

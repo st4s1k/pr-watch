@@ -7,8 +7,6 @@ import { dayOf, HOUR, waitOf } from '../hooks/dayview.ts'
 import { cuts } from '../hooks/forecast.ts'
 import type { BoardData, QueueItem, Usage, WeekSeries } from '../hooks/model.ts'
 import { FLAT, LONG } from './fixtures.ts'
-import { board, must, said } from './kit.tsx'
-
 const item = (title: string, cost: number): QueueItem => ({ n: 1, title, size: 'S', kind: 'bug', building: false, cost })
 const none = { queue: [], bugs: [], tools: [] }
 // 1 M unit = 0.1 % of the week: a and x start, b's top 3.5 % over now (13.5 % less 2: Tue 03:20)
@@ -41,18 +39,4 @@ test('past the line now, builds wait now; with no meeting point before they go o
   expect(words(usage(undefined))).toEqual(['builds pause here · go on ≈ Tue 03:20'])          // no series read
   expect(words(usage({ ...series(10), start: undefined }))).toEqual(['builds pause here · go on ≈ Tue 03:20'])
   expect(cuts(lists, usage(series(13), 13)).queue[0]!.short).toBeUndefined()
-})
-
-test('the from time says its day when it is not today; a narrow card drops it before the go-on time', () => {
-  const late = { ...LINE, now: '2026-10-05T23:00:00' }                    // Mon 23:00: 15 h in, the line at 10.9 %
-  const u = { ...usage(series(9, 2, 15), 9), calendar: 9, pace_line: late }
-  const big = { ...none, queue: [item('a', 10), item('b', 40)] }          // b's top at 14 %: goes on Tue 04:10
-  const cut = cuts(big, u).queue[0]!
-  expect([cut.words, cut.short]).toEqual(['builds pause here from ≈ Tue 00:20 · go on ≈ Tue 04:10',   // 1 h 22 min on
-    'builds pause here · go on ≈ Tue 04:10'])
-  const next = LONG.queue!.next.slice(0, 2).map((i, n) => ({ ...i, cost: [10, 40][n]! }))
-  const data: BoardData = { ...LONG, usage: u, queue: { ...LONG.queue!, next } }
-  const line = (cols: number) => said(must(board(data, cols, { tops: { queue: 0 } }), 'queue1')).replace(/ ─+$/, '')
-  expect([line(60), line(140)]).toEqual(['── builds pause here · go on ≈ Tue 04:10',
-    '── builds pause here from ≈ Tue 00:20 · go on ≈ Tue 04:10'])
 })

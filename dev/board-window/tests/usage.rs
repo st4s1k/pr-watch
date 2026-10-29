@@ -1,0 +1,160 @@
+// The Usage card from the saved read and the chart's numbers the terminal board's model made from it: the gate in auto
+// (daily), named so on its dropdown; "Day" over the chart opens the Day view on the day that holds now, which steps to
+// the day before and back to the week; a day on the week chart shows who used how much of it, and a click opens it.
+// With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
+mod common;
+use common::{board, card, picture, settle, WIDE};
+
+use board_window::{saved, Board};
+use eframe::egui::{self, accesskit::Role, PointerButton};
+use egui_kittest::kittest::{By, NodeT, Queryable};
+use egui_kittest::Harness;
+
+/// The days the chart offers, from the saved chart: (its first hour in ms, where it starts and ends in % of the week)
+fn days() -> Vec<(i64, f64, f64)> {
+    saved()["usage"]["chart"]["days"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            (
+                d["start"].as_f64().unwrap() as i64,
+                d["from"].as_f64().unwrap(),
+                d["to"].as_f64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn pick(h: &mut Harness<'static, Board>, dropdown: &str, option: &str) {
+    h.get_by_label(dropdown).click();
+    settle(h);
+    h.get_all(By::new().label(option))
+        .find(|n| n.accesskit_node().role() != Role::ComboBox)
+        .expect("the option")
+        .click();
+    settle(h);
+}
+
+fn shows(h: &Harness<'static, Board>, words: &str) -> bool {
+    h.query_all_by_label_contains(words).count() > 0
+}
+
+#[test]
+fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
+    // the maintainer, 2026-10-29, of auto (daily): "auto daily works great"; the read's mode is auto-daily
+    let h = board(WIDE);
+    let face = h
+        .get_by_label("builds may use")
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+        .to_string();
+    assert_eq!(
+        face, "auto (daily)",
+        "the gate's dropdown does not name the read's mode"
+    );
+    for line in ["Builds' line", "Builds stop"] {
+        assert!(shows(&h, line), "the week chart's legend has no {line}");
+    }
+    let usage = card(&h, "USAGE").frame;
+    let mut h = h;
+    picture(&mut h, "usage-week", Some(usage));
+}
+
+#[test]
+fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
+    let mut h = board(WIDE);
+    pick(&mut h, "chart", "Day");
+    assert!(
+        shows(&h, "Wed 28 Oct, 07:00 to 07:00"),
+        "the Day view does not open on the day that holds now (Thu 05:58 is in Wednesday's day)"
+    );
+    assert!(
+        shows(&h, "An hour at most"),
+        "no table of that day's use by who"
+    );
+    assert!(
+        shows(&h, "The next build waits"),
+        "no room for the next build on today"
+    );
+    assert!(
+        h.query_by_label("Thu").is_none(),
+        "a step to a day after the one that holds now"
+    );
+    h.remove_cursor();
+    settle(&mut h);
+    let usage = card(&h, "USAGE").frame;
+    picture(&mut h, "day-today", Some(usage));
+
+    h.get_by_label("Tue").click();
+    settle(&mut h);
+    assert!(
+        shows(&h, "Tue 27 Oct, 07:00 to 07:00"),
+        "Tue does not step to Tuesday"
+    );
+    assert_eq!(h.state().day, Some(days()[1].0));
+    assert!(h.query_by_label("Mon").is_some() && h.query_by_label("Wed").is_some());
+    assert!(
+        !shows(&h, "The next build waits"),
+        "a past day shows the room for the next build"
+    );
+    h.remove_cursor();
+    settle(&mut h);
+    let usage = card(&h, "USAGE").frame;
+    picture(&mut h, "day-tue", Some(usage));
+
+    h.get_by_label("Back to the week").click();
+    settle(&mut h);
+    assert!(
+        board_window::drawn(&h.ctx)
+            .iter()
+            .any(|d| d.key == "WEEK CHART"),
+        "Back to the week does not show the week"
+    );
+    assert_eq!(h.state().day, None);
+}
+
+#[test]
+fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
+    // the maintainer, 2026-10-29: "there's no hover on day to view usage split by who used what and stuff"
+    let mut h = board(WIDE);
+    let chart = card(&h, "WEEK CHART").frame;
+    let (start, from, to) = days()[1];
+    let at = chart.lerp_inside(egui::vec2(((from + to) / 2.0 / 100.0) as f32, 0.5));
+    h.hover_at(at);
+    settle(&mut h);
+    for words in [
+        "Tue 27 Oct",
+        "Your sessions",
+        "allowed",
+        "Click to open this day",
+    ] {
+        assert!(
+            shows(&h, words),
+            "the pointer on Tuesday does not show {words:?}"
+        );
+    }
+    let tip = h.get_by_label("Click to open this day").rect();
+    picture(&mut h, "week-day-hover", Some(chart.union(tip)));
+
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        });
+        h.step();
+    }
+    settle(&mut h);
+    assert_eq!(
+        h.state().day,
+        Some(start),
+        "the click does not open Tuesday"
+    );
+    assert!(
+        shows(&h, "Tue 27 Oct, 07:00 to 07:00"),
+        "no Day view of Tuesday after the click"
+    );
+}

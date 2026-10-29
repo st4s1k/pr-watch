@@ -109,7 +109,7 @@ once. **Chat about it** opens the same chat, which talks first and drafts when y
 subtask of the story, assigned to you; change any of it in the chat. A second press reaches the chat that is open
 already, and a session that asks twice shows *asked again* on one card. **Not needed** drops it. Once **Create it** makes
 the ticket, the asking session hears its key in one line and puts it in the story's status comment. The card's last
-line stays until you press **hide**.
+line stays until you press **hide**. A session that puts the work in a PR of its own ticket takes the ask back; it leaves the card.
 
 ![A ticket is needed: its three buttons](ticket-needed.png)
 

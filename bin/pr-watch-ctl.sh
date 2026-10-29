@@ -122,8 +122,11 @@
 #                                        the New ticket chat's session builds its draft (bin/newticket/ctl.py); only
 #                                        that chat's session runs it, and it never writes to Jira
 #                   ticket-needed <KEY> --what "<one line>" --why "<one line>"
-#                                        a ticket's session says a ticket is needed (bin/ticketneededctl.py): it shows
+#                                        a ticket's session says a ticket is needed (bin/newticket/neededctl.py): it shows
 #                                        on My tickets and the session goes on; it never drafts or writes a ticket
+#                   ticket-needed-done <KEY> <id> --why "<one line>"
+#                                        the story's session takes an ask back: the work went into a PR of its own
+#                                        ticket; the ask leaves My tickets
 #                   code <repo> <pattern> [-- <path>...] | code <repo> show <path>
 #                                        git grep, or one file, at origin's main of a watched repo, fetched first,
 #                                        never the work tree (bin/chatreads/); a chat's session reads with it
@@ -331,7 +334,8 @@ case "$1" in
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/tickets/ticketclaim.py" "$@" ;;
   chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   ticket-draft) shift; "$PY" -B "$HERE/ticketdraftctl.py" "$@" ;;
-  ticket-needed) shift; "$PY" -B "$HERE/ticketneededctl.py" "$@" ;;
+  ticket-needed) shift; "$PY" -B "$HERE/newticket/neededctl.py" "$@" ;;
+  ticket-needed-done) shift; "$PY" -B "$HERE/newticket/neededctl.py" done "$@" ;;
   code|board|prs|pr-checks) "$PY" -B "$HERE/chatreadsctl.py" "$@" ;;
   refs)        shift; "$PY" -B "$HERE/refs.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
@@ -375,5 +379,6 @@ case "$1" in
                echo "       $me code <repo> <pattern> [-- <path>...] | code <repo> show <path> | board [open] | board <words>   reads for a chat's session"
                echo "       $me prs [all|<repo>] | pr-checks <repo> <number> | refs <word> ...   open PRs, a PR's failing checks, the reference repos"
                echo "       $me ticket-needed <KEY> --what \"<line>\" --why \"<line>\"   a ticket's session says a ticket is needed"
+               echo "       $me ticket-needed-done <KEY> <id> --why \"<line>\"   the story's session takes an ask back: the work went into a PR of its own ticket"
                exit 2 ;;
 esac

@@ -14,6 +14,6 @@ SPEC = spec.SPEC
 created = draft.created
 run_ctl = ctl.main                                     # pr-watch-ctl.sh ticket-draft, on the host (bin/ticketdraftctl.py)
 routes = addresses.table                               # routes(host, acts, after=None)
-# a ticket's session says a ticket is needed (bin/ticketneededctl.py) and the top tells that session it was made
-ask, take_tell, told, untold = needed.ask, needed.take_tell, needed.told, needed.untold
+# a ticket's session says a ticket is needed or takes it back (bin/newticket/neededctl.py); the top tells it the key once made
+ask, take_tell, told, untold, withdraw = needed.ask, needed.take_tell, needed.told, needed.untold, needed.withdraw
 KEY, clean_notes = draft.KEY, clean.clean              # a ticket key's pattern; notes with a pasted secret cut: (text, what was cut)

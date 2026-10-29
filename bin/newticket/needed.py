@@ -1,9 +1,10 @@
 """The asks of a ticket's session for a ticket: kept in <state_dir>/newticket/needed.json as {id: {id, key, story, what,
-why, session, notes, at, count, state, chat, how, created, told, hidden}}. The session only says one is needed
+why, session, notes, at, count, state, chat, how, created, told, hidden, withdrawn}}. The session only says one is needed
 (`pr-watch-ctl.sh ticket-needed`); My tickets shows the ask, and Open a ticket… or Chat about it opens the New ticket
 chat with the ask as its context (spec.py), seeded as a subtask of the story assigned to you (seed()).
 state: open, chat (a chat drafts it), created (the key in `created`; `told` once the asking session heard it; `hidden`
-once you closed its line), not needed. An ask in "chat" whose chat ended with nothing created reads as open again."""
+once you closed its line), not needed, withdrawn (its session took the work in a PR of its own ticket; `withdrawn` holds why,
+by, at). An ask in "chat" whose chat ended with nothing created reads as open again."""
 import os
 import sys
 import uuid
@@ -116,6 +117,22 @@ def chatting(state_dir: str, ask_id: str, chat_id: str, how: str) -> Optional[Di
 def dismiss(state_dir: str, ask_id: str) -> Optional[Dict[str, Any]]:
     """Not needed, for an ask that waits; the line of a created one is hidden (its key is still told)."""
     return _set(state_dir, ask_id, ("created",), hidden=True) or _set(state_dir, ask_id, LIVE, state="not needed")
+
+
+def withdraw(state_dir: str, ask_id: str, story: str, why: str, by: str, at: str) -> Dict[str, Any]:
+    """The ask of `story` taken back by its own story's session, kept as "withdrawn" with why, by and at. Raises
+    ValueError for no waiting ask of that id and for an ask of another story, which stays."""
+    why = _line("--why", why)
+
+    def change(asks):
+        found = asks.get(ask_id)
+        if not found or _reads(state_dir, found)["state"] not in LIVE:
+            raise ValueError(f"no ask {ask_id} waits")
+        if found["story"] != story:
+            raise ValueError(f"ask {ask_id} is of {found['story']}, not of {story}: only its own story's sessions close it; it stays")
+        found.update(state="withdrawn", withdrawn={"why": why, "by": by, "at": at})
+        return dict(found)
+    return _edit(state_dir, change)
 
 
 def take_tell(state_dir: str, ask_id: str) -> bool:

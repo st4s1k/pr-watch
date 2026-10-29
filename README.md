@@ -19,7 +19,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
 - Holds the merge while it reviews, then leaves plain comments; a verdict only where a rule says full.
 
 **My PRs**
-- Reviews your PRs in private first. That review never reaches GitHub.
+- Reviews your PRs in private first. GitHub never sees it.
 - Review, Fix, Push and Merge are switches. A session fixes the findings, and PR Watch merges once approved and
   green.
 - Rebases on main, re-runs failed checks, and hands conflicts to a session.
@@ -65,4 +65,4 @@ Like PR Watch? **Buy me a coffee** with the button in the dashboard header ([how
 
 ## License
 
-Free and open source, under your choice of the [MIT license](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE).
+Free and open source: [MIT license](LICENSE-MIT) or [Apache License 2.0](LICENSE-APACHE).

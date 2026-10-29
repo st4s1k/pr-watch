@@ -1,6 +1,8 @@
 """The log: one line per entry in a log of the state folder (actions.log by default)."""
 from __future__ import annotations
 
+import logging
+import logging.handlers
 import os
 import re
 import sys
@@ -30,13 +32,35 @@ def short_line(text: Any, limit: int) -> str:
     return (cut.rsplit(" ", 1)[0] if " " in cut else cut) + "…"
 
 
-def log_action(state_dir, line, name="actions.log"):
-    """One line in <state_dir>/actions.log (or `name`). Never raises: the folder may be gone (uninstall --purge)."""
-    try:
-        with open(os.path.join(state_dir, name), "a") as log:
-            log.write(f"{clock.now()} {one_line(line, 1000)}\n")
-    except OSError:
+LOGGERS: Dict[str, logging.Logger] = {}                # one per log file, made at its first line
+
+
+class QuietHandler(logging.handlers.WatchedFileHandler):
+    """A file that follows its path: a log moved to archive/ starts anew at the next line. A line that cannot be
+    written is dropped: the folder may be gone (uninstall --purge)."""
+
+    def handleError(self, record):
         pass
+
+
+def append(state_dir, text, name="actions.log"):
+    """`text` as one line in <state_dir>/<name>. Never raises."""
+    path = os.path.join(state_dir, name)
+    if path not in LOGGERS:
+        logger = logging.getLogger("prwatch.log:" + path)
+        logger.propagate, logger.level = False, logging.INFO
+        handler = QuietHandler(path, delay=True, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+        LOGGERS[path] = logger
+    LOGGERS[path].info(text)
+
+
+def log_action(state_dir, line, name="actions.log"):
+    """One line in <state_dir>/actions.log (or `name`): "<time> <line>" on one line."""
+    append(state_dir, f"{clock.now()} {one_line(line, 1000)}", name)
+
+
 PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 
 

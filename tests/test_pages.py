@@ -1218,7 +1218,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('.tgroup').dataset.ticket"), "API-5")
         self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-5 > *')].map(e => e.classList.contains('tgsub') ? "
                                  "e.textContent.trim() : e.classList.contains('minecard') ? 'card' + e.dataset.key.split('#')[1] : e.className)"),
-                         ["tghead", "tgchat", "API-8 ↗ · Settle its bets", "card21", "API-9 ↗ · Tell its users", "card22"])
+                         ["tghead", "API-8 ↗ · Settle its bets", "card21", "API-9 ↗ · Tell its users", "card22"])
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_pr_without_ticket_under_no_ticket(self):
@@ -1409,7 +1409,7 @@ class Pages(unittest.TestCase):
               ({id: 'f' + i, file: 'src/a.py', line: 3, problem: p, fix: '', mark: '', since: 'earlier', link: one.url}))});
             const pr = (number, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null, behindMain: null,
               review: review([])}, extra, more[number] || {});
-            state.myPrs = [pr(6, {}), pr(5, {review: null, current: false}), pr(4, {queued: {why: 'auto', place: 2}}),
+            state.myPrs = [pr(6, {ready: Object.assign({}, one.ready, {ready: true, missing: [], line: {state: "ready", left: 0, items: []}})}), pr(5, {review: null, current: false}), pr(4, {queued: {why: 'auto', place: 2}}),
               pr(3, {background: {phase: 'reviewing', startedAt: at, name: 'pr-watch-api-3', attach: 'tmux attach'}}),
               pr(2, {behindMain: {branch: 'main', main: 'a0a0a0a'}}), pr(1, {review: review(['The retry never stops.'])})];
             renderPrs(); return 0; }; setMine()""")
@@ -1433,7 +1433,7 @@ class Pages(unittest.TestCase):
                          "no button on a card's title line")
         self.assertEqual(page.js("setMine(), ['mine-api-1', 'mine-api-6'].map(id => (s => [s.marginLeft, s.marginBottom, s.paddingBottom,"
                                  " s.borderLeftWidth, s.borderTopLeftRadius, s.boxShadow === 'none'])(getComputedStyle(document.getElementById(id))))"),
-                         [["10px", "10px", "14px", "0px", "10px", False], ["0px", "5px", "0px", "0px", "0px", True]],
+                         [["10px", "10px", "14px", "0px", "8px", False], ["0px", "5px", "0px", "0px", "0px", True]],
                          "an opened card on its own surface, 10 px in from the band, round, a faint edge (mockups/cardparts:"
                          " .k-well), its buttons 14 px over its edge as at its sides; closed rows on the band's surface: no"
                          " box, no coloured edge")
@@ -1442,19 +1442,22 @@ class Pages(unittest.TestCase):
                                  f" !== {fill}(document.querySelector('.band.mine')), {fill}(document.getElementById('mine-api-1')) !== 'rgba(0, 0, 0, 0)']"),
                          ["rgba(0, 0, 0, 0)", True, True], "the opened card's fill differs from the band's; a closed row has none")
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
-                         ["top", "mready", "mmove", "mstrip", "mparts", "cardbar"],
-                         "open: Ready, whose move, where it stands, its parts, the buttons last (mockups/mycard-rival)")
-        self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .mpart')].map(p => p.dataset.part)"), ["open", "review"])
+                         ["top", "mstrip built", "rfold ok", "mreview", "cardbar"],
+                         "open: where it stands, the Not ready fold, the review, the buttons last (1cafdf7a0)")
+        self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .mrhead')].map(p => p.textContent)"), ["Review"],
+                         "one Review row, its body folded under the criteria's count (6fbbbfb18)")
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .rvline .pushhint').textContent"),
                          page.js("pushNext(state.myPrs[5], 'a push')"), "the review's line says what starts the next review, no button")
         self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .cardbar .acts > .linkbtn')].map(b => b.textContent)"),
-                         ["Review now", "Copy all as prompt", "Send all to my session"])
+                         ["Review now"], "Copy all as prompt and Send all are in the ⋯ menu (the rare buttons)")
+        self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .cbmenu button')].map(b => b.textContent.trim())"),
+                         ["Copy all as prompt", "Send all to my session", "Waits for someone…"])
         # the first line folds and opens, its title too; its "#N ↗" link and the buttons do not
         click = "(sel => { setMine(); document.querySelector(sel).click(); return document.querySelector(sel).closest('.card').classList.contains('open'); })"
         self.assertTrue(page.js(f"{click}('#mine-api-6 .pwhat .byline')"), "a click on the row opens a folded card")
         self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"),
-                         ["top", "mready", "mmove", "mstrip", "mparts", "cardbar"])
+                         ["top", "mstrip built", "rfold ok", "mreview", "cardbar"])
         self.assertEqual(page.js("document.querySelector('#mine-api-6 .mfacts').textContent"), "reviewed at "
                          + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
         under = ("(fold => { state.merged = Object.assign({}, state.merged, {mine: []}); if (fold) mineFold['api#6'].open = false;"
@@ -1490,7 +1493,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"{said}()"), [True, "Over the size limit"], "a refused Review now opens its card and says why")
         self.assertEqual(page.js(f"{said}('#mine-api-5 .caret')"), [False, None], "and it folds again")
         page.js("delete reviewMineSaid['api#5']; delete mineFold['api#5']; 0")
-        self.assertEqual(page.js("setMine({4: {behindMain: {branch: 'main', conflicts: true}}}), (c => [c.querySelector('.state').textContent,"
+        self.assertEqual(page.js("setMine({4: {behindMain: {branch: 'main', conflicts: true}, ready: (m => ({ready: false, approval: false, missing: [m],"
+                                 " line: {state: 'not', left: 1, items: [m]}, headsUp: []}))({point: 6, kind: 'conflict', say: 'Conflicts with main · you', owner: 'you'})}}), (c => [c.querySelector('.state').textContent,"
                                  " c.classList.contains('open'), c.querySelector('.behind span').textContent])(document.getElementById('mine-api-4'))"),
                          ["Queued", True, "Conflicts with main."], "queued, still behind: open, the red line in view")
         page.js("setMine(); 0")
@@ -5660,7 +5664,7 @@ class Pages(unittest.TestCase):
         for title, there in steps[0] + mine:              # My PRs' on its own tab, as the tour opens it
             found[title] = max(found.get(title, 0), there or 0)
         for title, there in found.items():
-            if title not in ("Update.", "Support."):    # shown only with a new release, a support link
+            if title not in ("Update.", "Support.", "The ticket."):    # a new release, a support link; the side column, only on My tickets (e050027cd)
                 with self.subTest(step=title):
                     self.assertGreater(there, 0, "no element on the page, nor its example")
         # every part of the page has its stop (the tour follows the page); none speaks of the old guard or its holds
@@ -5860,13 +5864,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     EVERY_BAND = ("load = async () => {}; { const p = allPrs()[0], r = state.repos.find(x => x.name === p.repo);"
-                  " ['me', 'ready', 'reviewing', 'author', 'done', 'skipped'].forEach((turn, i) => r.prs.push(Object.assign({}, p, {number: 9000 + i, turn}))); }"
+                  " ['me', 'ready', 'reviewing', 'queued', 'author', 'done', 'skipped'].forEach((turn, i) => r.prs.push(Object.assign({}, p, {number: 9000 + i, turn}))); }"
                   " state.background = Object.assign({}, state.background, {running: ['api#214']});")   # and a review in line
 
     MAIN_STOPS = ["The title.", "The status.", "Check steps.", "Check now.", "Time between checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
-                  "My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
-                  "Queued.", "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
+                  "My tickets' flow.", "New ticket.", "A ticket is needed.", "Questions for others.", "A ticket.", "The ticket.", "Who acts.", "Ticket stages.",
+                  "Subtasks.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
+                  "Queued.", "Author's turn.", "Review stages.", "Approve again.", "A review's result.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
                   "Main's CI.", "Recent."]
     BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Queued", "Author's turn", "Quiet", "Not reviewed"]
 
@@ -5898,8 +5903,10 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["band"] for s in stops if s["band"]], self.BANDS, "a stop per band, in the bands' order")
         self.assertEqual([s["title"] for s in stops if s["band"]], ["Your turn.", "Ready for your approval.", "Reviewing now.",
                                                                     "Queued.", "Author's turn.", "Quiet.", "Not reviewed."])
-        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Approve again.", "Merged today."],
-                         "real bands: no example but those of My tickets, above them, Approve again's (no card has it) and the merged list's")
+        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Questions for others.", "A ticket.", "Who acts.",
+                                                                  "Ticket stages.", "Subtasks.", "Approve again.", "A review's result.", "Merged today."],
+                         "real bands: no example but those of My tickets, above them, Approve again's and the review result's (no card "
+                         "of others' PRs is opened or has it) and the merged list's")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
@@ -5913,7 +5920,7 @@ class Pages(unittest.TestCase):
                 page.js(f"startTour('main'); tourAt = tourSteps.findIndex(s => s.title === {stop['title']!r}); showTourStep(); 0")
                 self.assertEqual(page.js("[...$('prs').children].map(e => e.classList.contains('tourex') ? 'example' : e.dataset.band || e.className)"
                                          ".slice(0, 2)"), ["me", "example"], "right under Your turn, the only band drawn")
-                self.assertEqual(page.js("(b => [b.querySelector('.btitle').textContent, b.querySelectorAll('.card, .row').length,"
+                self.assertEqual(page.js("(b => [b.querySelector('.btitle').textContent, b.querySelectorAll('.card, .row, .onerow').length,"
                                          " b.querySelector('.extag').textContent, b.inert])(document.querySelector('#prs > .band.tourex'))"),
                                  [stop["band"], 1, "Example", True])
                 page.js("endTour(); 0")
@@ -5948,10 +5955,9 @@ class Pages(unittest.TestCase):
     OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Stages.", "Open.",
-                  "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Stages.", "Open.", "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.",
-                  "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "Grouped by ticket.", "A PR of yours.", "Where it stands.", "Not ready.", "All clear.",
+                  "Optional checks.", "Review.", "Ask about it.", "Auto-fix.", "A ticket's chat.", "Review now.", "Stages.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = MINE_STOPS[MINE_STOPS.index("A PR of yours."):MINE_STOPS.index("More actions.") + 1]   # What it did is in the Review part's fold
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
           required: true, url: '#', since: '2026-10-07T10:00:00Z'}]}, behindMain: null, current: true, queued: null, background: null,
@@ -5991,9 +5997,8 @@ class Pages(unittest.TestCase):
     def test_the_my_prs_chapter_walks_a_pr_of_yours_from_top_to_bottom(self):
         """Item: "The tour's My PRs chapter walks a PR of yours from top to bottom." The maintainer: "doesn't cover the
         whole app". Chapter 2 opens the My PRs tab and walks it in reading order: the tab and its count, Auto-rebase,
-        the flow, one row (its state sentence and its ›), the names of its parts, then Open (who has each item, the settled
-        line: part 5 of "My PRs' opened card says whose move it is"), Checks and Review (mockups/cardparts),
-        its Auto-fix, Review now, then your merged PRs. With no PR of yours an Example row with findings stands in. The tab you were on comes
+        the flow, one row (its state sentence and its ›), where it stands, the Not ready fold with what is clear and the
+        optional checks, the Review, its Auto-fix, Review now, Stages, then your merged PRs. With no PR of yours an Example row with findings stands in. The tab you were on comes
         back after Done, Skip or Escape, and while another chapter shows."""
         page = self.page()
         page.wait("state.myPrs && state.myPrs.length > 0")
@@ -6027,21 +6032,19 @@ class Pages(unittest.TestCase):
         page.js(self.MINE_PR)                             # a PR of yours with an open finding: every stop on it, no example
         stops = self.walk_mine(page)
         page.js("endTour(); 0")
-        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t != "Sessions."], "MINE_PR has no session line: no Sessions part")
-        self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "real data wins")
+        NOPE = ("Optional checks.", "Ask about it.")   # MINE_PR: no failing check that nothing requires, no criterion row to ask about
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in NOPE])
         parts = {s["title"]: s["parts"] for s in stops}
-        self.assertEqual([parts[t] for t in ("A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.")],
-                         [["top"], ["mready"], ["mmove"], ["mstrip"]],
-                         "its row, then ready or not, then whose move it is, then where it stands (ui/mineready/, ui/minemove/, ui/minestrip/)")
-        self.assertEqual(parts["Its parts."], ["mpname"], "the names of the parts it has: only Review here (Open and Settled have none)")
-        self.assertEqual([parts[t] for t in ("Open.", "Review.")], [["mohead"], ["mpart review"]],
-                         "Open by its heading, Review by its name (ui/mineparts/)")
-        self.assertEqual([parts[t] for t in ("Who has it.", "Settled.")], [["mogh"], [""]],
-                         "inside Open: its first owner's head, then the Settled fold (a summary, no class; ui/mineopen/)")
+        self.assertEqual([parts[t] for t in ("A PR of yours.", "Where it stands.", "Not ready.", "All clear.", "Review.")],
+                         [["top"], ["mstrip built"], [""], ["rfgreen"], ["mrtoggle"]],
+                         "its row, where it stands, the Not ready fold (a summary, no class), what is clear, the Review count"
+                         " (ui/minestrip/, ui/readyfold/, ui/mineparts/)")
+        self.assertEqual(parts["A ticket's chat."], ["cardbar"], "the ticket has no chat button here: the bar it would be in")
         self.assertEqual(page.js("TOUR.find(c => c.id === 'mine').stops.find(s => s.title === 'A PR of yours.').text"),
-                         "Ready, or the first thing missing and who acts. Click to open.", "the stop says the row opens")
+                         "Ready to merge, or how much is left. Click to open.", "the stop says the row opens")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])
         self.assertIn("revnow", parts["Review now."][0])
+        self.assertEqual(parts["Stages."], ["stages small mmap"])
         self.assertEqual(parts["More actions."], ["cbmorebtn"], "the card's ⋯: Waits for someone… is in it")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
@@ -6050,17 +6053,11 @@ class Pages(unittest.TestCase):
         page.js("state.myPrs[0].autoFix = null; render(); 0")   # Fix off: no Auto-fix on the card, so no stop, no example
         stops = self.walk_mine(page)
         page.js("endTour(); 0")
-        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in ("Auto-fix.", "Sessions.")])
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in NOPE + ("Auto-fix.",)])
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "one card, never the example beside it")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"], fix=False):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
-        page.js("state.myPrs[0].review.findings = state.myPrs[0].review.findings.filter(f => !f.mark); render(); 0")
-        stops = self.walk_mine(page)                      # nothing settled: no Settled. stop, never the example beside it
-        page.js("endTour(); 0")
-        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in ("Auto-fix.", "Settled.", "Sessions.")])
-        self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "one card, never the example beside it")
-
         page.js("state.myPrs = []; render(); 0")          # none of yours: an Example row with findings in its place
         stops = self.walk_mine(page)
         self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
@@ -6070,13 +6067,12 @@ class Pages(unittest.TestCase):
             with self.subTest(stop=now["title"], none=True):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
         page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR of yours.'); showTourStep(); 0")
-        self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, c.querySelectorAll('.mogroup .finding').length,"
-                                 " c.querySelectorAll('.mogroup .ownerline').length, !!c.querySelector('.mmove .mmsay'), !!c.querySelector('.csdone'),"
+        self.assertEqual(page.js("(c => [c.inert, c.querySelector('.extag').textContent, !!c.querySelector('.mstrip'), !!c.querySelector('.rfold'),"
                                  " !!c.querySelector('.fixslot .switch'), !!c.querySelector('.revnow'),"
                                  " getComputedStyle(document.querySelector('#prs .band.mine > .clear')).display])"
                                  "(document.querySelector('#prs .band.mine > .minecard.open.tourex'))"),
-                         [True, "Example", 2, 2, True, True, True, True, "none"],
-                         "one row with findings, each with its owner, its steps, Auto-fix and Review now, in place of the empty line")
+                         [True, "Example", True, True, True, True, "none"],
+                         "one row with its steps, the Not ready fold, Auto-fix and Review now, in place of the empty line")
         page.key("Escape", 27)
         self.assertEqual(page.js(back + ".concat(document.querySelectorAll('.tourex').length)"), ["api", "#api", "api", False, 0])
         self.assertEqual(page.errors(), [])
@@ -6294,9 +6290,12 @@ class Pages(unittest.TestCase):
         examples = {"My tickets' flow.": "An example: the flow at the top of My tickets.",
                     "New ticket.": "An example: the New ticket button on My tickets.",
                     "A ticket is needed.": "An example: a session's ask for a ticket.",
-                    "Jira comments.": "An example: the Jira comments part of a story's card.",
+                    "Questions for others.": "An example: a session's question for someone else.",
+                    "A ticket.": "An example: a ticket on My tickets.",
+                    "Who acts.": "An example: a ticket's owner line.",
+                    "Ticket stages.": "An example: a ticket row's Stages button.",
+                    "Subtasks.": "An example: a story's subtasks, in its card.",
                     "Grouped by ticket.": "An example: no PR of yours names a ticket right now.",
-                    "A ticket's chat.": "An example: no PR of yours names a ticket right now.",
                     "Your turn.": "An example: your turn is empty right now.",
                     "A PR.": "An example: a PR waiting for you.",
                     "The card's buttons.": "An example: nothing waits for you right now.",
@@ -6304,7 +6303,9 @@ class Pages(unittest.TestCase):
                     "Reviewing now.": "An example: no review runs right now.",
                     "Queued.": "An example: nothing is queued for review.",
                     "Author's turn.": "An example: no PR waits for its author.",
+                    "Review stages.": "An example: no teammate's PR has a review map.",
                     "Approve again.": "An example: no review dropped your approval.",
+                    "A review's result.": "An example: no opened card shows a review.",
                     "Quiet.": "An example: no PR is quiet right now.",
                     "Not reviewed.": "An example: no rule leaves a PR out.",
                     "The review queue.": "An example: nothing is queued right now.",
@@ -6321,7 +6322,8 @@ class Pages(unittest.TestCase):
         seen = []
         for part in range(page.js("TOUR.length")):
             page.js(f"tourBegin({part})")
-            shows = {title: said for title, said in examples.items() if page.js(f"TOUR[{part}].id") == "mine" or title != "Sessions."}   # Main page's Sessions. is the header's link, no card part
+            card_part = page.js(f"TOUR[{part}].id") == "mine"   # a title of a card part is its stop in My PRs only: Main page's Sessions. is the header's link, the settings have an Auto-fix.
+            shows = {title: said for title, said in examples.items() if card_part or title not in self.CARD_STOPS and title != "Sessions."}
             for at in range(page.js("tourShown() ? tourSteps.length : 0")):
                 page.js(f"tourAt = {at}; showTourStep()")
                 page.wait(self.TOUR_READY)
@@ -6334,12 +6336,6 @@ class Pages(unittest.TestCase):
                                          [shows[now["title"]], 1, ["Example"], True, 0])
                     else:
                         self.assertEqual([now["said"], now["n"]], [None, 0], "no example where the page has its own")
-                if now["title"] == "Reviewing now.":      # its card draws the review's stages, its Review part in steps
-                    rail = page.js("(box => [[...box.querySelectorAll('.rail > .stg')].map(s => [s.querySelector('b').textContent, s.className]),"
-                                   " [...box.querySelectorAll('.stg.now .bar > i')].map(i => i.className)])"
-                                   "(document.querySelector('#prs > .band.tourex .lockbox'))")
-                    self.assertEqual(rail, [[["Next check", "stg done"], ["Queue", "stg done"], ["Get code", "stg done"],
-                                             ["Review", "stg now split"], ["Result", "stg wait"]], ["done", "done", "now", "", "", ""]])
                 if now["title"] == "A PR.":
                     card = page.js("(c => [c.closest('.band.me') !== null, c.querySelector('.title').textContent,"
                                    " [...c.querySelectorAll('.pill')].map(p => p.textContent), [...c.querySelectorAll('button')].map(b => b.textContent),"
@@ -6354,9 +6350,10 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Queued.", "Author's turn.",
-                                "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
-                                "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", *self.CARD_STOPS[1:], "Your merged PRs.", "One event.", "One action.", "Live sessions.", "One session.", "One error."])
+        self.assertEqual(seen, ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Questions for others.", "A ticket.", "Who acts.", "Ticket stages.", "Subtasks.",
+                                "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Queued.", "Author's turn.",
+                                "Review stages.", "Approve again.", "A review's result.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
+                                "Grouped by ticket.", "A PR of yours.", *self.CARD_STOPS[1:], "Your merged PRs.", "One event.", "One action.", "Live sessions.", "One session.", "One error."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"
                                  " getComputedStyle(document.querySelector('.band.me .clear')).display,"
@@ -6377,8 +6374,9 @@ class Pages(unittest.TestCase):
                 real.wait(self.TOUR_READY)
                 title = real.js("$('tourTitle').textContent")   # My tickets' parts are on My tickets only, no PR of yours names a ticket, and no card here
                 self.assertEqual(real.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"),   # lost its approval
-                                 [1, False] if title in ("My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Grouped by ticket.",
-                                                                                  "A ticket's chat.", "Approve again.") else [0, True], title)
+                                 [1, False] if title in ("My tickets' flow.", "New ticket.", "A ticket is needed.", "Questions for others.", "A ticket.",
+                                                         "Who acts.", "Ticket stages.", "Subtasks.", "Grouped by ticket.", "Approve again.",
+                                                         "A review's result.") else [0, True], title)
         self.assertEqual(real.errors(), [])
 
         other = self.page()                               # Your turn empty, PRs in the other bands: its heading is never bare

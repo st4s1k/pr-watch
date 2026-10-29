@@ -35,7 +35,7 @@ row makes it a row again. There is no switch for this.
   and its action count (*"done · 3 actions"*). **What it did** under them opens the same panel as a finished
   review's, titled **What the review is doing**: the running step lit blue, the steps to come grey, and the rows
   so far, which grow while it is open. In the bar a skipped step is grey. When the review ends the card keeps one
-  review line (see below) until the PR's next pass. **What it did ›**, in the card's row of links, opens the panel
+  result line (see below) until the PR's next pass. **What it did ›**, in the card's row of links, opens the panel
   (**What the review did**) over the page: every step on the left, the picked step's
   every action on the right, in the order they ran, with why under each. PR Watch's own bookkeeping is faint, never
   hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel. The header's dropdown
@@ -59,9 +59,9 @@ one blue; the Review part is cut in the review's six steps.
 
 An opened card in **Reviewing now**, **Queued**, **Author's turn** and **Not reviewed** is calm: one rounded
 surface, the title in full, then one faint line and the body under the title text. It opens
-on the same spot, its chevron and title where the row's were. The body has one review line and one row of links:
+on the same spot, its chevron and title where the row's were. The body has one result line and one row of links:
 
-- The review line says how the last review ended, in its tone: *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4
+- The result line says how the last review ended, in its tone: *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4
   steps, 26 actions"*. Findings are amber (*"2 findings"*), *"Nothing found"* and *"Approved"* green, and a review
   that stopped before its end is red, *"Stopped early"*. A Comments only PR says *"comments only"* here, once; its
   why is on hover. With no review yet it reads *"Not reviewed yet · comments only"*, or there is no line.
@@ -173,7 +173,7 @@ under the switches.
   before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes
   ahead of the PRs that only came in (several: in the order you press them), starts at once when no other review
   runs, and runs at any hour. The daily limit counts it; over the size or the daily limit it does not start, and the
-  card says why at once. On a Comments only PR the card's review line says *"comments only"*; the button stays **Review now**. The passes that start by
+  card says why at once. On a Comments only PR the card's result line says *"comments only"*; the button stays **Review now**. The passes that start by
   themselves stay rechecks of what came since.
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
   2nd · starts after api #209", or "Review starting…").

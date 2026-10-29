@@ -25,6 +25,7 @@ test('--json carries what the board window draws: the sessions Clean up ends and
   assert.equal(r.status, 0, r.stderr)
   const read = JSON.parse(r.stdout)
   assert.ok(Array.isArray(read.sessions.cleanup))
+  if (read.usage) assert.ok(read.usage.series.points.length > 0, 'the week hour by hour, for the window\'s chart')
   assert.deepEqual(Object.keys(read.later), ['queue', 'bugs', 'testfix', 'tools', 'rust'])
 })
 

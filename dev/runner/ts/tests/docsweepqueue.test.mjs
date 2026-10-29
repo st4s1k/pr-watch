@@ -1,7 +1,7 @@
 // The daily docs sweep's item (run-queue.sh docsweep: tools/docsweep.mjs, docsitem.ts): a release that renamed a button
 // queues one S · docs item for the page that still names it, through the real queue-add; the pictures of that page
-// listed for re-shooting at their size; one item, a bullet per page, its drifts bundled; a page under dev/ never
-// queued; a page whose sweep item still waits is left, a sweep item that waits folds into the new one; nothing queued
+// listed for re-shooting at their size; one item, a bullet per page, its drifts bundled; only a dev page on the named list is
+// queued, in the tools lane; a page whose sweep item still waits is left, a sweep item that waits folds into the new one; nothing queued
 // when nothing drifted; begin starts from the release the last sweep saw. The session around it: docsweep.test.mjs.
 // Everything in temp folders (a tools root, a made-up clone), never the live inbox, state/ or queue folder.
 // Run: node --test runner/ts/tests/docsweepqueue.test.mjs
@@ -155,7 +155,7 @@ test('a picture alone queues its page with the release its look changed in', (t)
   assert.ok(text.includes('  - Re-shoot docs/using/dashboard.png, its look changed in v1.3.1: with'))
 })
 
-test('a page under dev/ is never queued: neither its drift nor its pictures (the maintainer, 2026-10-23)', (t) => {
+test('a dev page off the named list is never queued: neither its drift nor its pictures', (t) => {
   const s = sweeping(t)
   s.sweep('begin')
   s.sweep('drift', 'dev/devboard/README.md', 'the Gate box', 'the Gate room', 'v1.3.1')
@@ -170,6 +170,20 @@ test('a page under dev/ is never queued: neither its drift nor its pictures (the
   const text = only(s)
   assert.ok(text.startsWith('**Docs sweep: README.md.** *(S · docs)*\n'), text)
   assert.ok(!text.includes('dev/'), text)
+})
+
+test('a drifted dev page on the named list queues a tools item; an app page keeps its own item (the maintainer, 2026-10-27)', (t) => {
+  const s = sweeping(t)
+  s.sweep('begin')
+  s.sweep('drift', 'dev/specs/devboard.md', 'per-runner dropdowns', 'one SETTINGS table', 'v1.3.1')
+  s.sweep('drift', 'dev/specs/cardtop-proposal.html', 'a', 'b', 'v1.3.1')
+  s.sweep('drift', 'README.md', 'Check', 'Check now', 'v1.3.1')
+  assert.equal(s.sweep('queue'), '2 queued: dev/specs/devboard.md, README.md')
+  assert.ok(only(s).startsWith('**Docs sweep: README.md.** *(S · docs)*\n'))
+  const tools = Object.values(s.items('tools'))
+  assert.equal(tools.length, 1, JSON.stringify(tools))
+  assert.ok(tools[0].startsWith('**Docs sweep: dev/specs/devboard.md.** *(S · docs)*\n'), tools[0])
+  assert.ok(!tools[0].includes('cardtop') && !tools[0].includes('README.md\n'), tools[0])
 })
 
 test('new pages fold into the sweep item that waits in the Queue, a maintainer line kept', (t) => {

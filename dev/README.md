@@ -831,8 +831,9 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   images docs etc"): once a day by itself (24 h after the last, `state/.docswept`), the feature runner starts
   one short `docsweep` session. It reads what shipped since the last sweep (the releases after the one the last sweep
   saw: CHANGELOG.md, git log) and checks the pages those touch against the code on main: README, docs/, the tour's
-  stops, the skills' step gists and How it works, the ticket board's README; never a page under `dev/` (the
-  maintainer, 2026-10-23). Once
+  stops, the skills' step gists and How it works, the ticket board's README, and four dev pages (`DEV_PAGES` in
+  `docsitem.ts`: `dev/README.md`, `specs/devboard.md`, `specs/model-effort-tree.md`, `runner/charter.md`; the
+  maintainer, 2026-10-27: "A named list"); every other page under `dev/` stays out. Once
   a week (`state/.docswept-all`) it reads every page. No release since the last sweep: no session; a session that
   did not end READY: the next one starts from the same release. The session
   changes nothing: it notes each drift (`run-queue.sh docsweep drift <page> <old> <new> <vX.Y.Z>`) and each picture
@@ -841,7 +842,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   every picture of that page listed for re-shooting at its size with the README-pictures tooling, never by hand.
   When a sweep item still waits (the Queue or the inbox), the new pages fold into it: the
   waiting one dropped (its inbox file deleted when not applied yet) and one new item holding both, through `queue-add`; a
-  page under `dev/` is never queued; a page a waiting sweep item names (the Queue, the inbox, Waiting for the
+  dev page's item goes to the tools lane, its own ("Docs sweep: <pages>."); a page a waiting sweep item names (the Queue, the inbox, Waiting for the
   maintainer) is left. One queue.log line ("docs sweep: 2
   queued: README.md, …", "nothing drifted"), `state/docsweep.json`, and the dev board's Waiting on the side ("Docs
   2 queued · last 07:10").

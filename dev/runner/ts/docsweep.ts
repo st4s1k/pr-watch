@@ -2,11 +2,12 @@
 // date, images docs etc"): once a day the feature runner starts one short session that reads what shipped since the
 // last sweep (CHANGELOG.md, the releases' items) and checks the pages those touch; once a week every page. Each page
 // that no longer matches the app becomes one S · docs item, its pictures listed for re-shooting (run-queue.sh docsweep
-// queue, after the session, through queue-add: runner/ts/tools/docsweep.mjs); a page under dev/ is never swept (the
-// maintainer, 2026-10-23); the session changes nothing itself. No release since the last sweep: no session. A session that did not end READY: the next
+// queue, after the session, through queue-add: runner/ts/tools/docsweep.mjs); only the dev pages of DEV_PAGES are swept (the
+// maintainer, 2026-10-27), their item in the tools lane; the session changes nothing itself. No release since the last sweep: no session. A session that did not end READY: the next
 // sweep starts from the same release again. state/.docswept (when the last one began),
 // state/.docswept-all (the last that read every page), state/docsweep.json (the dev board's Waiting on the side).
 // Pure: the runner's world comes in as a SweepWorld, the real one in docsweepworld.mjs.
+import { DEV_PAGES } from './docsitem.ts'
 import type { SessionEnd } from './session.ts'
 
 export const DAY = 24 * 3600                        // seconds between two sweeps
@@ -27,8 +28,8 @@ export type SweepWorld = {
   say(line: string): void                           // a queue.log line
 }
 
-// The pages the sweep reads, from the repo root; never one under dev/ (the maintainer, 2026-10-23)
-const PAGES = 'README.md; docs/ (each README.md); the tour\'s stops (dashboard/ui/tourchapters/tourchapters.js, its ' +
+// The pages the sweep reads, from the repo root; under dev/ only the named ones (the maintainer, 2026-10-27)
+const PAGES = 'README.md; docs/ (each README.md); ' + DEV_PAGES.join(', ') + '; the tour\'s stops (dashboard/ui/tourchapters/tourchapters.js, its ' +
   'TOUR); each skill\'s step gists and its "How it works" text, where a skill has them (skills/*/); the ticket ' +
   'board\'s README (plugins/ticketboard/README.md, once it is there)'
 

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A required check that stays red gets its own session
+
+- **Changed** A required check of your PR that fails is now run again once by PR Watch. If it is still red, it gets
+  its own session, `check-<ticket>-<repo>-<pr>`, with that check as its one job. It stages the fix and PR Watch
+  pushes it. Before, the check was told to the PR's fix session in the middle of its work.
+- **Changed** The card no longer says "Judged flaky". It says "PR Watch ran it again at 14:50", then which session
+  is on the check. Check pass (`investigate_checks`) switches the rerun and the session. Off, the check waits for you.
+- **Added** If the session cannot fix the check, for example a secret or the runner, the card says "needs your call"
+  with its reason. The new skill `pr-check` and the words `check-staged` and `check-call` serve this session.
+
 ## v1.265.5 · 2026-10-29
 
 ### A ticket whose PRs merged or whose Jira is Closed no longer stays in PR open

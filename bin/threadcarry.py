@@ -37,7 +37,7 @@ sys.path.insert(0, HERE)
 from core import messenger  # noqa: E402
 import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
-import checktell  # noqa: E402
+from checksession import api as checksession  # noqa: E402
 from tickets.api import ticketauto  # noqa: E402
 from devsession.api import claimwait  # noqa: E402
 import devcheckouts  # noqa: E402
@@ -100,7 +100,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         return bool(tellable(devtell.of(config, repo_name, number), there))
     try:
         devtell.settle(config, now)
-        said += checktell.again(config, now)              # a flaky check re-run that failed again: to your side
+        said += checksession.due(config, now)             # a red required check: run again once, then its check session
         said += answerclock.due(config, now, sessions)    # no answer in 10 min: a nudge; in 20: red, a notification
         said += devstart.due(config, now, sessions, look, start_dev)   # nobody on the ticket: Auto-fix starts one
         for key in myprs.auto_fixes(config):              # all settled and staged: PR Watch pushes them

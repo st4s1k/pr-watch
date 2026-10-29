@@ -4,8 +4,8 @@ session did not agree, bin/settle/), a teammate's comment your session left to y
 bin/teamcomments/), a push of the settled fixes held by something only you can clear (bin/pushfixes.py: your checkout
 off the PR's branch, or changes in it that are not the fixes), a dev session Auto-fix could not start
 (bin/devstart.py: no clone, the branch gone, too many running), a conflict session that gave the conflict back or
-could not push it (bin/conflictsession/), or the session told about the PR held by a prompt in
-its window (bin/promptwait.py: it waits for your approval). Each shows on its card (an amber
+could not push it (bin/conflictsession/), a check session that could not fix its check (bin/checksession/), or the
+session told about the PR held by a prompt in its window (bin/promptwait.py: it waits for your approval). Each shows on its card (an amber
 "needs your call" at the end of the first line, the card first in My PRs: dashboard/ui/needsyou/), in the page's
 header ("Needs you · 2"), in the menu-bar icon's count and its panel (/api/summary: count()), and as one
 notification when it is new (announce(), never again for the same one; a shared call, one session's prompt
@@ -25,6 +25,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import cardread  # noqa: E402
 import devstart  # noqa: E402
+from checksession import api as checksession  # noqa: E402
 from conflictsession import api as conflictsession  # noqa: E402
 import promptwait  # noqa: E402
 import prwatch  # noqa: E402
@@ -63,7 +64,7 @@ def of(config, repo_name, number, record=None, head=None, current=True, listed=N
     if held and held["needs"]:
         found.append({"key": f"push:{record['local']['patch']}", "id": "", "text": held["text"]})
     return found + devstart.call(config, repo_name, number) + conflictsession.call(config, repo_name, number) \
-        + prompted + comments
+        + checksession.call(config, repo_name, number) + prompted + comments
 
 
 def count(config):

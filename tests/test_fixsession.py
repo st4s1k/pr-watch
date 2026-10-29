@@ -14,7 +14,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 import test_devstart as devstart_tests  # noqa: E402  (the module, not its classes: their tests run there only)
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 from devsession import claimwait  # noqa: E402
 import devend  # noqa: E402
 import devstart  # noqa: E402

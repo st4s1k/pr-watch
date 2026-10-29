@@ -8,3 +8,10 @@ from apppush import push, rebased  # noqa: E402
 
 run = push.run                                         # (host, config, repo, number, record, now) -> True when pushed
 after_rebase = rebased.after_rebase                  # (config, repo name, PR, a rebase's result, now): its staged fixes follow it
+
+
+def stage(*args, **swapped):
+    """The fixes kept as staged and told to the review (staged.py's stage(), which fixes-staged and the check session's
+    check-staged run). Loaded here, never when the api is: it reaches the top of bin/."""
+    from apppush import staged
+    return staged.stage(*args, **swapped)

@@ -44,7 +44,7 @@ from handed import api as handed  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 import takeover  # noqa: E402
 import threadcarry  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402

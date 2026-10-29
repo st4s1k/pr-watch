@@ -157,7 +157,9 @@ SWITCHES = (
            "decides. Others' PRs: a Failing checks section in the triage note, or one comment while there is none, "
            "gone when the checks turn green. Your own PRs: under the check on their My PRs card, nothing on GitHub; a "
            "required one is yours to fix, so its verdict names the fix. Once per failing check and head (your PRs: "
-           "once per failure), counted toward the daily limit. Rules (in Repos & rules) can set it per repo or author.",
+           "once per failure), counted toward the daily limit. On your PRs a required check is also run again once, "
+           "and a check still red then gets its own session, whose fix PR Watch pushes. Rules (in Repos & rules) can "
+           "set it per repo or author.",
            "A failing check gets no pass."),
 )
 BY_ID: Dict[str, Switch] = {row.id: row for row in SWITCHES}

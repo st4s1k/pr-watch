@@ -8,8 +8,8 @@
 // (ui/minemove/'s row()). The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
 // yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
-// GitHub. Under its line its owner (ui/owner/): PR Watch's re-run when judged flaky,
-// else the session it went to; then your session's word on it (`reply … check:<name>`), as a finding's thread
+// GitHub. Under its line its owner (ui/owner/): PR Watch's re-run of a red required check,
+// then its check session; then your session's word on it (`reply … check:<name>`), as a finding's thread
 // (ui/thread/). The page's esc, state and copyText; when and the prompt's icon are props.
 const ciUi = (() => {
   const failing = pr => (pr.ci || {}).failing || [];

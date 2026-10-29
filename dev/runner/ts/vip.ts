@@ -7,18 +7,15 @@
 // ships, parks or leaves the queue drops off the list; a build cut off (usage limit, network) keeps its mark.
 // Pure: the world comes in.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
+import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { noDots, titleOf } from './queuedir.ts'
 
 export type VipMark = { item: string; title: string; who: string; at: string }
 
 // The lanes that have a build loop (queue, bugs, testfix and tools): the queue folder, the queue.log tag, who runs it
-export const VIP_LANES: Record<string, { folder: string; tag: string; runner: string }> = {
-  queue: { folder: 'app', tag: '', runner: 'the runner' },
-  bugs: { folder: 'bugs', tag: '[bugs] ', runner: 'the bug runner' },
-  testfix: { folder: 'tests', tag: '[testfix] ', runner: 'the tests runner' },
-  tools: { folder: 'tools', tag: '[tools] ', runner: 'the tools runner' },
-}
-const ALIAS: Record<string, string> = { app: 'queue', features: 'queue', tests: 'testfix' }
+export const VIP_LANES: Record<string, { folder: string; tag: string; runner: string }> = Object.fromEntries(
+  RUNNERS.map((r) => [r.state, { folder: r.folder, tag: r.tag, runner: r.label }]))
+const ALIAS: Record<string, string> = { ...Object.fromEntries(RUNNERS.map((r) => [r.folder, r.state])), features: 'queue' }   // a folder's name works too
 
 export const vipFile = (lane: string) => `vip-${lane}.json`
 const oldFile = (lane: string) => `build-now-${lane}.json`   // the "Build now" request this replaces

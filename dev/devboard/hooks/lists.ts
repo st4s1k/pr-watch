@@ -4,6 +4,7 @@ import { bugsWait } from './bugswait.ts'
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import type { ParkedRow } from './reader/lanepark.ts'
+import { laneBy, RUNNERS } from './reader/lanetable.ts'
 import { inEffect, shown, type Lane } from './settings.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
@@ -67,7 +68,7 @@ export const ALL = 'all'
 export const FILL = ''
 export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4', queueDone: '4',
   bugsDone: '4', testfixDone: '4', queueParked: '4', bugsParked: '4', testfixParked: '4', toolsParked: '4' }
-export const QUEUES: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']
+export const QUEUES = RUNNERS.map((r) => r.state) as QueueKey[]   // the runners (lanetable.ts)
 const DONES: DoneKey[] = ['queueDone', 'bugsDone', 'testfixDone', 'done']
 const PARKS: ParkKey[] = ['queueParked', 'bugsParked', 'testfixParked', 'toolsParked']
 export const CHOICES = ['4', '6', '8', '10', ALL]
@@ -126,10 +127,10 @@ function underVips(all: Cuts, d: BoardData | null): Cuts {
 // The week's and the window's lines belong to the subscription: a runner on the API credit or the cloud is not held by
 // them (the maintainer, 2026-10-25: "don't show these on non subscription modes"); its pause lines stay
 function onSubscription(all: Cuts, d: BoardData | null): Cuts {
-  const lane: Record<QueueKey, Lane> = { queue: '', bugs: 'bugs', testfix: 'testfix', tools: 'tools' }
+  const lane = (key: QueueKey) => laneBy('state', key)!.env as Lane
   const s = shown(d)
   for (const key of QUEUES) {
-    if (inEffect(s[lane[key]].source, !!d?.api_credit, !!d?.cloud_on) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
+    if (inEffect(s[lane(key)].source, !!d?.api_credit, !!d?.cloud_on) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
   }
   return all
 }

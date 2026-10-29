@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
@@ -210,15 +211,16 @@ const items = (folder) => {                          // the inbox's item files, 
   }
 }
 
-// What each lane (LANE: '' the feature runner, bugs, testfix the tests runner, tools) has of its own: its build and fix
-// folders, its Pause's name (state/PAUSED-<pauses>), the lane whose file keeps the last sha it shipped (marks: lanestate.mjs;
-// the tools runner shares the feature runner's), its STOP file (a loop ends after its item) and the start of its queue.log lines
-const LANES = {
-  '': { dev: 'dev', fix: 'fix', pauses: 'queue', marks: '', stop: 'STOP', tag: '' },
-  bugs: { dev: 'bugs', fix: 'bugfix', pauses: 'bugs', marks: 'bugs', stop: 'STOP-bugs', tag: '[bugs] ' },
-  testfix: { dev: 'testfix', fix: 'testfix-fix', pauses: 'testfix', marks: 'testfix', stop: 'STOP-testfix', tag: '[testfix] ' },
-  tools: { dev: 'dev', fix: 'fix', pauses: 'tools', marks: '', stop: 'STOP-tools', tag: '[tools] ' },
+// What each lane (LANE=, its env name in lanetable.ts, which holds the rest of its names) has of its own: its build and fix
+// folders, the lane whose file keeps the last sha it shipped (marks: lanestate.mjs; the tools runner shares the feature
+// runner's), and its STOP file (a loop ends after its item). Its Pause's name and its queue.log tag come from the table.
+const OWN = {
+  '': { dev: 'dev', fix: 'fix', marks: '', stop: 'STOP' },
+  bugs: { dev: 'bugs', fix: 'bugfix', marks: 'bugs', stop: 'STOP-bugs' },
+  testfix: { dev: 'testfix', fix: 'testfix-fix', marks: 'testfix', stop: 'STOP-testfix' },
+  tools: { dev: 'dev', fix: 'fix', marks: '', stop: 'STOP-tools' },
 }
+const LANES = Object.fromEntries(LANE_RUNNERS.map((r) => [r.env, { ...OWN[r.env], pauses: r.state, tag: r.tag }]))
 
 // The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..: the clone's dev/),
 // its state/ and queue.log, the clone (T's parent, or PR_WATCH_REPO), its work folders (work(name): <w>/<name>, w the

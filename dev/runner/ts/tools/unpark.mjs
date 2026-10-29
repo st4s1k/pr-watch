@@ -7,7 +7,7 @@ import { basename, sep } from 'node:path'
 import * as queuedir from '../queuedir.mjs'
 import { queueAdd } from './queue-add.mjs'
 
-const LANES = ['app', 'bugs', 'tests', 'tools', 'rust']
+const LANES = queuedir.LANES
 const USAGE = `usage: run-queue.sh unpark <${LANES.join('|')}> <title> [item file]`
 
 const fail = (line) => {

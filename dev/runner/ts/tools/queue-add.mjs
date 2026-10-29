@@ -16,10 +16,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { isRefused } from '../../../devboard/hooks/reader/item.ts'
+import { laneBy } from '../../../devboard/hooks/reader/lanetable.ts'
 import { order, queued, rank } from '../../../devboard/hooks/reader/order.ts'
 import { place } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
-import { NOUN, placeLine, TESTS, title, withRecord } from '../queueadd.ts'
+import { NOUN, placeLine, title, withRecord } from '../queueadd.ts'
 import * as queuedir from '../queuedir.mjs'
 import { noDots, titleOf } from '../queuedir.ts'
 import { cut, laneOf, unbulleted, unconfirmed, unreadable } from '../queuefile.ts'
@@ -67,8 +68,7 @@ function laneFlag(args) {
 
 // An item as a file in dev/queue/<lane>/: its Queued: line written, its place counted on the files as the runner will
 // read them (the saved turn), committed and pushed on the `queue` branch; the place printed. Exit status
-const TURN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: 'testfix', rust: 'rust' }
-const NOUN_KEY = { app: 'queue', bugs: 'bugs', tools: 'tools', tests: TESTS, rust: 'rust' }
+const stateOf = (lane) => laneBy('folder', lane)?.state ?? lane      // the lane's name in queue-turns.json and NOUN (lanetable.ts)
 function addFolder(lane, name, text, dry) {
   if (queued(text) === null) text += `\nQueued: ${ymdhm(new Date())}`
   if (!queuedir.ensure()) return fail('not queued: the queue folder dev/queue is not there (see queue.log)')
@@ -76,10 +76,10 @@ function addFolder(lane, name, text, dry) {
   const want = noDots(title(text))
   const same = found.find((i) => noDots(titleOf(i.text)) === want)
   if (same) return fail(`not queued: already queued as ${same.name}`)
-  const turn = Number(turns()[TURN_KEY[lane] ?? 'queue'] ?? 0) || 0
+  const turn = Number(turns()[stateOf(lane)] ?? 0) || 0
   const sorted = order(found.map((i) => i.text.split('\n')), turn)
   const [spot, items] = place(sorted.map((i) => found[i].text.trim()), text, turn)
-  console.log(placeLine(NOUN[NOUN_KEY[lane] ?? 'queue'] ?? '', spot, items))
+  console.log(placeLine(NOUN[stateOf(lane)] ?? '', spot, items))
   if (dry) return 0
   const got = queuedir.locked(() => {
     const id = queuedir.add(lane, name, text)

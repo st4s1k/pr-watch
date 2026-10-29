@@ -1490,6 +1490,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   nobody asked: "only guys working in java repos", "there should be a configurable list of usernames, maybe per
   repo as well, and with ability to create groups of users, and indicate the group instead of a list each time,
   some users may have different needs", then quiz: "The whole group", "A default group", "Yes, a Reviewers row".
+  Then, on the mockup (dev/mockups/reviewer-groups/sheet.png): the groups are the Groups list Settings › Repos &
+  rules already has for the review rules, one list for both; each group's line says which repos it is asked for, one
+  marked Default. The Reviewers row is a row of its own under the card's fold, beside Review, always there, an
+  approval kept in it (Roman ✓). Only a PR PR Watch sees for the first time asks its group; PRs already open keep
+  who they have. Ask for reviewers' switch moves from Your tickets to Your PRs in Settings › Automation, with a
+  Groups › button to the list. Quiz: "A: its own row", "Same list", "Only new PRs", "Move to Your PRs".
 - **A story can wait for someone outside GitHub: one mark per story, amber on the PRs it holds, and Merge holds
   them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
   ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own

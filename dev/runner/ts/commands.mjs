@@ -24,7 +24,7 @@ import { pushAndRelease, releaseAgain } from './push.ts'
 import { restart, restartWait } from './restart.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { ship } from './ship.ts'
-import { markPushed } from './shipmark.ts'
+import { markPushedIn } from './shipmark.ts'
 import { shipWorld } from './shipworld.mjs'
 import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
@@ -115,7 +115,7 @@ export const COMMANDS = {
   push: { args: '<sha>', run: async ([sha]) => {   // the doctor's push: the item in flight leaves the queue too
     const w = shipWorld(f)
     if (!(await pushAndRelease(w, sha))) return 1
-    markPushed(w, sha)
+    markPushedIn([w, ...queuedir.LANES.map((folder) => shipWorld(f, '', folder))], sha)   // any lane's queue
     return 0
   } },
   release: by(() => releaseAgain(shipWorld(f))),   // main's head cut as the next release (the watchdog, after a doctor)

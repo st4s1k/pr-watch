@@ -126,6 +126,16 @@ What must not move before its callers:
 | a word sessions and skills run (`pr-watch-ctl.sh <word>`) | the skills and the guard's lists name it | the word stays and the ctl sends it to prw; at piece 43 the skills say `prw <word>` on all three |
 | the watcher (pr-watchd.py, watch-prs.py) | it calls everything | last |
 
+## PR Watch's public interface
+
+DECISIONS "PR Watch's public interface is `prw <word> --json`" (2026-10-29): tools outside PR Watch, the dev tools
+included, use only `prw` commands with `--json`, never its files; PR Watch never names a tool. Each command's JSON
+carries a version, pinned by a test. The commands and the pieces that add them: `prw tables` (1), `prw state moves
+--since` (2), `prw sessions` (17), `prw errors` (57), `prw health` (58), `prw cards` (37), `prw events --follow` (61).
+Each of those pieces also moves the dev tool that reads the matching file today (the flow watch: state-machine.log
+and dashboard-cards.json; the errors loop: the error records; the away watch: health.json and session-now.json) onto
+its command.
+
 ## Crates
 
 prw uses today: `zip` 2 (deflate only), with flate2, miniz_oxide, crc32fast and zopfli under it. Each new crate needs
@@ -257,7 +267,7 @@ loop {
 }
 ```
 
-- A tokio `Semaphore` caps the live sessions: one permit each, given back when its host ends (N a setting, Q12). The
+- A tokio `Semaphore` caps the live sessions: one permit each, given back when its host ends (N a setting, 4 by default). The
   tasks live in a `JoinSet` under a `CancellationToken`: Stop and Quit end them cleanly.
 - The db stays the truth: a one-shot prw still moves keys (a session's word, a click); the task reads the row again
   before it acts. A crash or a restart of prw serve loses nothing, and ends no session: the hosts are their own
@@ -519,32 +529,27 @@ Riskiest and most valuable first; step 4 first. Sizes S, M, L; an XL is split.
 | 72 | rust-log-rotate: the daily step into archive/ | S | bugs/app-lifetimes | one caller, the watcher's day |
 | 73 | rust-watcher: the check loop in prw serve (the tick, Check now, Manual, working hours, the swap between checks) and its words (`status`, `run`, `shutdown`, `power-on`, `quit`, `reopen`, `events`, `log`, `notify-test`); the LaunchAgent goes, the window starts prw; pr-watchd.py, watch-prs.py, prwatch.py and core/log.py go | L | all | it calls everything. Then Windows and Linux work end to end |
 
-## Questions for the maintainer
+## Decided
 
-1. Step 4 part 0 in two items: 0a the tables and the lane's ground, 0b the store and the door? Pick: yes; together
-   they are bigger than L, as part 6 was split into 6a to 6d.
-2. Only prw opens pr-watch.db; Python reads and writes it through prw? Pick: yes: one schema, one door.
-   "Reuse what time has tested" said Python's own sqlite3.
-3. Logs through tracing and tracing-subscriber, not tracing-appender; the decision's daily step stays? Pick: yes.
-4. prw required: install fails without it, an update of a checkout rebuilds or downloads it? Pick: yes.
-5. Other lanes: the bugs lane builds flow-truth-step-API-4664, subtask-waits-for-sibling, sm-step5-4 and sm-step5-5
-   before piece 1 (they change the tables in Python); session-owner-one-record moves into this lane as piece 14?
-   Pick: yes to both.
-6. The crates above, each with its piece? Pick: yes. hyper-util is the one not named before: the front needs a client.
-7. Where Windows and Linux build and test? Pick: on the private copy on github.com (Actions is off on the company
-   GitHub, which has no Windows or Linux runners): your Windows PC as its self-hosted runner, Linux in Docker on this
-   Mac, macOS on this Mac as today; once the parked public copy is out, GitHub's free hosted runners do all three.
-   DECISIONS "no workflows unless the maintainer asks": this is the ask.
-8. How often the three installers build, with releases cut many times a day? Pick: macOS at every release, as today;
-   Windows and Linux once a day (the night's last release) and on your word, while they build on your PC and this
-   Mac; all three at every release once hosted runners build them. Each system's update file names its newest build.
-9. The dev tools (runners, dev board, queue: bash and tmux) on Windows too? Pick: they stay on this Mac; when you
-   want to build from Windows, WSL2 runs them nearly as they are.
-10. A Windows and Linux preview before the end? Pick: yes. After the app's jobs (35), the check's steps (36-42), its
-    loop and My PRs' cards come next; on Windows and Linux a feature not moved yet is off (not registered). You use
-    PR Watch on your main machine months sooner. It moves the loop before the words and routes, against "the
-    watcher last".
-11. htmx is 16.9 KB gzip, over "each library ≤ 10 KB gzip and ≤ 15 KB together" (DECISIONS "Speed and weight are
-    budgets")? Pick: raise it for htmx; Preact's 5.4 KB goes with its last component, and xterm.js with tmux.
-12. The cap on live sessions? Pick: 3, a setting; the Mac ran out of memory with more on 2026-10-28.
-13. The state folder on Windows: `%USERPROFILE%\.pr-watch`, one rule on all three? Pick: yes.
+The maintainer, 2026-10-29: "all your picks". Each answer below is the pick it was asked with.
+
+1. Step 4 part 0 is two items: 0a the tables and the lane's ground, 0b the store and the door.
+2. Only prw opens pr-watch.db; Python reads and writes it through prw, one call per request. This replaces "Python's
+   own sqlite3" in "Reuse what time has tested".
+3. Logs go through tracing and tracing-subscriber, not tracing-appender; the decision's daily step stays.
+4. prw is required: install fails without it, and an update of a checkout rebuilds or downloads it.
+5. The bugs lane builds flow-truth-step-API-4664, subtask-waits-for-sibling, sm-step5-4 and sm-step5-5 before piece 1;
+   session-owner-one-record moves into this lane as piece 14.
+6. The crates above, each with its piece.
+7. Windows and Linux build and test on the private copy on github.com: the maintainer's Windows PC as its self-hosted
+   runner, Linux in Docker on this Mac, macOS on this Mac; GitHub's hosted runners once the public copy is out. This is
+   the maintainer's ask that "no workflows unless the maintainer asks" needs.
+8. macOS builds its installer at every release; Windows and Linux once a day and on the maintainer's word; all three at
+   every release once hosted runners build them.
+9. The dev tools stay on this Mac; WSL2 runs them when the maintainer builds from Windows.
+10. A Windows and Linux preview comes early: after the app's jobs (35), the check's steps, its loop and My PRs' cards
+    come next; on Windows and Linux a feature not moved yet is off.
+11. The weight budget is raised for htmx (16.9 KB gzip); Preact goes with its last component and xterm.js with tmux.
+12. The cap on live sessions is a setting, 4 by default. The Mac's memory ran out on 2026-10-28 because of fseventsd
+    (70 GB), not sessions (150 to 310 MB each).
+13. The state folder is `%USERPROFILE%\.pr-watch` on Windows, `~/.pr-watch` on macOS and Linux.

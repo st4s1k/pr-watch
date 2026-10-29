@@ -70,7 +70,7 @@ def kind_key(kind):
 def open_passes(config):
     """[(record, log path)] of the passes that run now (sessions.json, no end yet) that have a log here."""
     found = []
-    for record in files.read_json(os.path.join(config["state_dir"], "background", "sessions.json")).values():
+    for record in files.read_json(reviews.home(config, reviews.SESSIONS)).values():
         path = health.transcript(record["session"]) if isinstance(record, dict) and record.get("session") \
             and not record.get("passEndedAt") and record.get("startedAt") else None
         if path:

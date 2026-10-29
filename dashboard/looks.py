@@ -20,8 +20,11 @@ KEYS = {"theme": re.compile(r"[a-z]{1,24}"),            # the page knows the the
         "whatsNewSeen": re.compile(r"[\w.+-]{1,40}")}    # a version: v1.2.0, a checkout's v1.2.0+3 or a commit
 
 
+FILE = "ui.json"
+
+
 def path(state_dir):
-    return os.path.join(state_dir, "ui.json")
+    return os.path.join(state_dir, FILE)
 
 
 def read(state_dir):

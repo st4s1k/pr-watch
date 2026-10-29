@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The page's refresh list takes each part's own file names
+
+- **Changed** Nothing changes for you. The page's list of files to refresh for (`dashboard/watched.py`) types no
+  names. Each part names its own files, and the list collects them.
+- **Fixed** Renaming a part's file could stop the page from refreshing for it, with no error. It now follows the
+  rename. `bin/reporttell.py` and `bin/planusage/share.py` use the same names.
+
+### The page's refresh list takes each part's own file names
+
+- **Changed** Nothing changes for you. The page's list of files to refresh for (`dashboard/watched.py`) types no
+  names. Each part names its own files, and the list collects them.
+- **Fixed** Renaming a part's file could stop the page from refreshing for it, with no error. It now follows the
+  rename. `bin/reporttell.py` and `bin/planusage/share.py` use the same names.
+
 ## v1.265.17 · 2026-10-29
 
 ### Raw spacing px in the page's CSS can only go down

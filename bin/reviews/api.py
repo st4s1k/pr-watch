@@ -35,6 +35,8 @@ def register(host: "Host", stops: switchoff.RowsOf) -> None:
 home, load, session_name, reopened_name = records.home, records.load, records.session_name, records.reopened_name
 name_in = records.name_in
 latest, session_at, held_copies = records.latest, records.session_at, records.held_copies
+SESSIONS, QUEUE, FAILING = records.SESSIONS, records.QUEUE, records.FAILING   # the files in home()
+STEPS_SUFFIX = stepsfile.SUFFIX                        # a pass's status file + this: its steps
 TIMER = records.TIMER                                  # the review timer's window
 # the review passes as state tables (passstates.py), and a move of one review in its table: one line of state-machine.log
 REVIEW_STATES, PASS_STATES, review_moved = passstates.REVIEW, passstates.PASS, passstates.review

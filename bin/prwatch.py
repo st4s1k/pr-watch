@@ -131,6 +131,7 @@ GUARD = "Stale-main guard"                             # the source of the old g
 LAUNCHCTL = os.environ.get("PR_WATCH_LAUNCHCTL") or "launchctl"
 PAUSE_FILE = ".pr-watchd.paused"                      # Pause of an older version: moved to Manual (pause_to_manual)
 PAUSE_NOTE = ".pr-watchd.pause-note"                   # the page's one note that it did so
+NO_NOTIFY_FILE = ".pr-watchd.no-notify"                # Notifications off: no note, events are still logged
 OFF_FILE = ".pr-watchd.off"                            # Shut down: the watcher is out of launchd until Power on
 CHECK_NOW_FILE = ".pr-watchd.check-now"                # Check now asked for a check: the start that checks takes it
                                                        # (in Manual only such a start checks)
@@ -1251,7 +1252,7 @@ def applescript_text(text):
 def notifications_on(config, state_dir=None):
     """The Notifications switch: config "notifications.on", and no .pr-watchd.no-notify in the state folder."""
     return settings_api.switch_on(config, "notifications") and not os.path.exists(
-        os.path.join(state_dir or config["state_dir"], ".pr-watchd.no-notify"))
+        os.path.join(state_dir or config["state_dir"], NO_NOTIFY_FILE))
 
 
 NOTIFY_SOURCE = "notifications"                        # the Errors panel's source of a notification that failed
@@ -1311,8 +1312,11 @@ def lines_in(text):
     return int(found.group(1)) if found else None
 
 
+COUNT_FILE = "review-count.json"                       # in the state folder
+
+
 def count_file(config):
-    return os.path.join(config["state_dir"], "review-count.json")
+    return os.path.join(config["state_dir"], COUNT_FILE)
 
 
 def auto_today(config):
@@ -1404,8 +1408,11 @@ def set_auto_review_hours(start, end, by=None, on=None):
     return True, f"Working hours: {hours['window']} ({hours['text']})"
 
 
+REVIEW_FOLDER, CLAIMS_FOLDER = "review", "claims"           # in the state folder: the marks of the passes, the claims
+
+
 def review_state_file(config, repo):
-    return os.path.join(config["state_dir"], "review", f"{repo['name']}.json")
+    return os.path.join(config["state_dir"], REVIEW_FOLDER, f"{repo['name']}.json")
 
 
 # ---------- one session per review pass (watch-prs.py claim|release|heartbeat writes these) ----------
@@ -1414,7 +1421,7 @@ OWNER_SILENCE = timedelta(minutes=3)                   # a watch owner silent th
 
 
 def claims_dir(config):
-    return os.path.join(config["state_dir"], "claims")
+    return os.path.join(config["state_dir"], CLAIMS_FOLDER)
 
 
 def claim_file(name, number, head):

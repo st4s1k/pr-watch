@@ -42,7 +42,7 @@ class Setup(unittest.TestCase):
         self.addCleanup(lambda: (zone.stop(), time.tzset()))
 
     def kit(self, answers):
-        self.jira = fakes.Jira(dict({left.ME: ME}, **answers))
+        self.jira = fakes.Jira(dict({jira.ME: ME}, **answers))
         kit = Kit(config={"jira_site": SITE}, jira=self.jira)
         self.addCleanup(kit.close)
         files.write_json(read.path(kit.state_dir), {
@@ -101,7 +101,7 @@ class Listed(Setup):
         kit = self.kit({move.issue("ABC-2") + "/comment": page(), move.issue("ABC-3") + "/comment": page()})
 
         def call(site, path, body=None, login=None, timeout=0):
-            if path == left.ME:
+            if path == jira.ME:
                 return ME
             if path.split("?")[0] != move.issue("ABC-1") + "/comment":
                 return page()

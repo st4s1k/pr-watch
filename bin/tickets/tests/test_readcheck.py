@@ -13,11 +13,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import files  # noqa: E402
+from core import files, jira  # noqa: E402
 from tickets import fields, read, search  # noqa: E402
 from tickets.tests.test_read import Reading, issue, mine, pages  # noqa: E402
 
-READ = (search.ME, search.SEARCH)                      # a read asks who you are, then your tickets
+READ = (jira.ME, search.SEARCH)                      # a read asks who you are, then your tickets
 LAUNCH = read.launch                                   # the real one: each test's kit swaps it
 
 

@@ -32,7 +32,7 @@ class Setup(unittest.TestCase):
 
     def kit(self, answer, record=None):
         answers = {fields.FIELDS: [{"id": SPRINT, "schema": {"custom": fields.SPRINT}}], move.issue("ABC-8"): answer,
-                   left.ME: ME}
+                   jira.ME: ME}
         self.jira = fakes.Jira(answers)
         kit = Kit(config={"jira_site": SITE}, jira=self.jira)
         self.addCleanup(kit.close)
@@ -78,7 +78,7 @@ class Jira(Setup):
         self.why(kit)
         asked = [path for _, path, _ in self.jira.calls]
         self.assertIn(f"{move.issue('ABC-8')}?fields=assignee,status,{SPRINT}", asked)
-        self.assertIn(left.ME, asked)
+        self.assertIn(jira.ME, asked)
 
 
 class KeptRead(Setup):
@@ -138,7 +138,7 @@ class Theirs(unittest.TestCase):
     """A subtask an infra owner keeps (the start's "theirs"), pushed by its story's session built as itself."""
 
     def kit(self, subtask, story, theirs=("ABC-8",)):
-        answers = {fields.FIELDS: [{"id": SPRINT, "schema": {"custom": fields.SPRINT}}], left.ME: ME,
+        answers = {fields.FIELDS: [{"id": SPRINT, "schema": {"custom": fields.SPRINT}}], jira.ME: ME,
                    search.SEARCH: {"issues": [dict(subtask, key="ABC-8"), dict(story, key="ABC-1")]},
                    move.issue("ABC-8"): subtask}
         self.jira = fakes.Jira(answers)
@@ -155,7 +155,7 @@ class Theirs(unittest.TestCase):
         kit = self.kit(issue({"accountId": "ops-3", "displayName": "Ops Owner"}), issue())
         api.before_push(kit, self.state, "ABC-8")
         self.assertEqual(kit.lines, [])
-        self.assertEqual([path for _, path, _ in self.jira.calls if path != fields.FIELDS], [search.SEARCH, left.ME])
+        self.assertEqual([path for _, path, _ in self.jira.calls if path != fields.FIELDS], [search.SEARCH, jira.ME])
         self.assertEqual(self.jira.calls[-2][2]["jql"], "key in (ABC-8, ABC-1)")
 
     def test_done_or_its_story_reassigned_still_stops_it(self):

@@ -43,7 +43,10 @@ class QuietHandler(logging.handlers.WatchedFileHandler):
         pass
 
 
-def append(state_dir, text, name="actions.log"):
+EVENTS, ACTIONS = "events.log", "actions.log"          # the watcher's decisions; each change it made
+
+
+def append(state_dir, text, name=ACTIONS):
     """`text` as one line in <state_dir>/<name>. Never raises."""
     path = os.path.join(state_dir, name)
     if path not in LOGGERS:
@@ -56,7 +59,7 @@ def append(state_dir, text, name="actions.log"):
     LOGGERS[path].info(text)
 
 
-def log_action(state_dir, line, name="actions.log"):
+def log_action(state_dir, line, name=ACTIONS):
     """One line in <state_dir>/actions.log (or `name`): "<time> <line>" on one line."""
     append(state_dir, f"{clock.now()} {one_line(line, 1000)}", name)
 

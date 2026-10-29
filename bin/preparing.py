@@ -22,7 +22,10 @@ CLONE, FETCH, START = "clone", "fetch", "start"
 STALE = 15 * 60                                        # a first clone may take 10 min (background.checkout())
 
 
-def path(config, name="preparing.json"):
+FILE = "preparing.json"                                 # in the background folder
+
+
+def path(config, name=FILE):
     return os.path.join(config["state_dir"], "background", name)
 
 

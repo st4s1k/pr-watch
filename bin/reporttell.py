@@ -30,7 +30,7 @@ import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
 
 POINT = "report.filed"                                 # the host's point (bin/errors/ctl.py fires it)
-KEPT = ("sessions.json", "reopened.json")              # where a review window's record is (bin/reviews/records.py)
+KEPT = (reviews.SESSIONS, "reopened.json")              # where a review window's record is (bin/reviews/records.py)
 WHAT = "the review's report"                           # what it was told, in actions.log
 FAILED = "The report stays in Errors; Copy it to the session by hand."
 

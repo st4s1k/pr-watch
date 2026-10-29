@@ -74,4 +74,13 @@ skill with your change. A stale reference is worse than none.
 - egui is immediate mode: no widget objects to keep. Keep state (folds, sort column, picked layout) in your app
   struct or in `ctx.data_mut`, keyed by a stable `Id`; an `Id` made from changing text loses its state.
 - egui_kittest pictures need its `wgpu` and `snapshot` features (dev-dependencies) and a GPU; they still open no
-  window.
+  window. One picture is one texture, at most 8192 px a side: cut the window to what the picture needs before
+  `render()` (a tall board at 2 px a point is past it).
+- Labels can be selected by default (`style.interaction.selectable_labels`). Such a label takes the pointer and the
+  clicks from a table row under it: the text cursor shows, the row is not lit, a click on its words does not open it
+  (the maintainer, 2026-10-29, on the first live board). Set it false once in the style unless words must be copied.
+- egui_extras lights a row only while the row itself is hovered, so a button on it takes the light away. Set
+  `row.set_hovered(..)` from the pointer being anywhere in the row's rect, kept from the last frame.
+- `ui.horizontal` never wraps its labels: a long sentence there runs past its card, and the parent's rect grows, so
+  every card drawn after it is wider. Use `horizontal_wrapped`, and a no-break space (`\u{a0}`) between a number and
+  its unit ("19\u{a0}%").

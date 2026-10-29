@@ -4446,7 +4446,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   lines; the move is roughly 1 to 2 weeks of a whole week's usage, 4 to 8 weeks at a quarter.
   Then (2026-10-29, evening): the fastest way, with the history of the old app not kept. (1) A Rust item ships when
   cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run once a day on main's head, a red system
-  becomes a fix item and a silent one nothing (this replaces "The Rust plan's choices" 7 and 8 for each item). (2)
+  is a log line and a dev board notification, a fix item only once `QUEUE_FIX_ITEMS` is on (the maintainer: "mac
+  first"), and a silent one a line (this replaces "The Rust plan's choices" 7 and 8 for each item). (2)
   Python gets only the fixes you need now; a feature waits for its part in Rust, and the queued features are folded
   into Rust items or wait for the switch; the builds' share Python no longer uses goes to the Rust lane. (3) `prw` is
   built beside the old app, not inside it: no Python caller switches to it, no Python fallback (`prw serve` passing an

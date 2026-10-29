@@ -105,7 +105,7 @@ class ChatPart(ReadOnly):
         page.wait("!!document.querySelector('#t .cht-row')")
         self.assertEqual(self.text(page, "#t .cht-row .cht-fn, #t .cht-row .cht-fm"), ["Text: pasted text", "600 characters"])
         self.assertEqual(page.js("document.querySelector('#t textarea').value"), "", "it stays out of the message")
-        page.js("document.querySelector('#t .cht-send, #t .cht-bar .primary').click(); 0")
+        page.js("document.querySelector('#t .cht-send').click(); 0")
         page.wait("sent.length === 1")
         self.assertEqual(page.js("[sent[0].text, sent[0].texts.length, sent[0].texts[0].text.length]"), ["", 1, 600])
         page.js("""show([]); { const box = document.querySelector('#t textarea'); const data = new DataTransfer(); data.setData('text', 'y'.repeat(600));
@@ -127,7 +127,7 @@ class ChatPart(ReadOnly):
         page.js("[...document.querySelectorAll('#t .cht-add button')].find(b => b.textContent === 'Attach').click(); 0")
         page.wait("document.querySelectorAll('#t .cht-row').length === 1 && !document.querySelector('#t .cht-add')")
         self.assertEqual(self.text(page, "#t .cht-row .cht-fn"), ["Text: the team's thread"])
-        page.js("document.querySelector('#t .cht-bar .primary').click(); 0")
+        page.js("document.querySelector('#t .cht-send').click(); 0")
         page.wait("sent.length === 1")
         self.assertEqual(page.js("sent[0]"), {"text": "", "texts": [{"name": "the team's thread", "text": "Ana 10:42\nok"}], "files": []})
 

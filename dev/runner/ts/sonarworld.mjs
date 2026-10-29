@@ -13,6 +13,7 @@ import { firstLine, git, gitOut, readJson, sonarState } from './world.mjs'
 export const SONAR = join(homedir(), '.local/share/sonarqube-cli/bin/sonar')
 export const PAGE = 500                              // the issues API's largest page
 export const MOST_PAGES = 20                         // 10 000 issues: the API's limit
+const STARTED = 'sonar: started its stopped container'   // what sonar-up.sh says on stderr
 const SCAN_MINUTES = 30                              // a scan that takes longer is stuck (Docker hung): scan failed
 
 export const totalOf = (text) => {                   // the "total" of a page of the API
@@ -54,8 +55,9 @@ export function sonarWorld(f) {
     scan: () => {
       const ran = spawnSync(join(f.t, 'sonar-rescan.sh'), ['--quiet'], { encoding: 'utf8', timeout: SCAN_MINUTES * 60000 })
       const said = scanError(ran.stdout ?? '') || scanError(ran.stderr ?? '') || String(ran.error ?? '') || 'no word'
-      if (ran.status === 0) return {}
-      return ran.status === 3 ? { skipped: said } : { failed: said }
+      const note = (ran.stderr ?? '').includes(STARTED) ? { note: STARTED } : {}   // sonar-up.sh started the stopped container
+      if (ran.status === 0) return note
+      return ran.status === 3 ? { ...note, skipped: said } : { ...note, failed: said }
     },
     issues: () => {
       const pages = []

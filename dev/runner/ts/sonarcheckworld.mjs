@@ -11,6 +11,7 @@ const SCAN_MINUTES = 3                               // a scan that takes longer
 const OPEN = `issueStatuses=OPEN,CONFIRMED&ps=${PAGE}`
 
 const ASK_SECONDS = 30                               // a hung Docker or server is "skipped", never a wait without end
+const UP_SECONDS = 200                               // sonar-up.sh waits 3 min for a started container
 const lines = (text) => (text ?? '').split('\n').filter(Boolean)
 
 const git = (dir, ...args) => {                      // a folder that is no repo throws: "skipped", not a false "clean"
@@ -41,7 +42,7 @@ export function sonarCheckWorld(f, folder) {
     changed: () => [...git(dir, 'diff', '--name-only', '--diff-filter=d', 'HEAD'), ...git(dir, 'ls-files', '--others', '--exclude-standard')],
     branch: () => git(dir, 'branch', '--show-current')[0] ?? 'detached',
     dockerUp: () => spawnSync('docker', ['info'], { stdio: 'ignore', timeout: ASK_SECONDS * 1000 }).status === 0,
-    serverUp: () => (spawnSync('curl', ['-sf', 'http://localhost:9000/api/system/status'], { encoding: 'utf8', timeout: ASK_SECONDS * 1000 }).stdout ?? '').includes('"UP"'),
+    serverUp: () => spawnSync(join(f.t, 'sonar-up.sh'), { stdio: 'ignore', timeout: UP_SECONDS * 1000 }).status === 0,   // starts a stopped container
     create: (key) => project('/api/projects/create', key),
     drop: (key) => project('/api/projects/delete', key),
     scan: (key, files) => {

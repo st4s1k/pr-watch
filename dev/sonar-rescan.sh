@@ -6,7 +6,7 @@
 # on exit. Needs Docker running (the server is in it), node 22.18+ and the sonar CLI logged in (~/.local/share/sonarqube-cli/bin/sonar).
 # The JavaScript/TypeScript part gets 4 GB; a failed scan prints its first ERROR line, then the last 5 (20 with no ERROR line).
 # --quiet: the scan only, nothing printed but an error (the tests job's, runner/ts/sonar.ts reads the issues itself);
-# exit 3: Docker or the server is down (skipped), 1: the scan failed.
+# exit 3: Docker or the server is down and sonar-up.sh could not start it (skipped), 1: the scan failed.
 # A build's own check (runner/ts/sonarcheck.ts) adds: --project <key> (default pr-watch: the throwaway project),
 # --dir <path> (scan that folder, not origin/main: no fetch) and --only <a,b> (just those files of it, plus the
 # properties file). A killed scan stops at once and revokes its token at once (the trap).
@@ -23,8 +23,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-docker info >/dev/null 2>&1 || { echo "Docker not running"; exit 3; }    # first: the server runs in it
-curl -sf http://localhost:9000/api/system/status | grep -q '"UP"' || { echo "SonarQube not running"; exit 3; }
+"$(dirname "$0")/sonar-up.sh" || exit 3                  # Docker down, the server down and not startable: skipped
 json() { python3 -I -c "import json,sys; t=sys.stdin.read(); print(json.loads(t[t.index('{'):])$1)"; }
 
 . dev/runner/ts.sh

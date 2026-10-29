@@ -190,3 +190,10 @@ test('a scan with no ERROR line reports its first plain line, a clean scan none'
   assert.equal(scanError('\tat org.sonar.X(X.java:1)\nboom\n'), 'boom')
   assert.equal(scanError(''), '')
 })
+
+test('a scan that started the stopped container says one line and goes on', () => {
+  const w = world({ seen: { keys: [], commit: 'c0', at: '' }, scanned: { note: 'sonar: started its stopped container' } })
+  sonarLook(w, 'v1')
+  assert.ok(w.said.includes('sonar: started its stopped container'))
+  assert.deepEqual(w.lines.filter((l) => /down|failed/.test(l)), [])
+})

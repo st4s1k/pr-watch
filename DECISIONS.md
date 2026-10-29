@@ -3451,6 +3451,9 @@ shipped is in `CHANGELOG.md`.
   (one crate per part, the layers checked by Cargo): the five move-out waves, session-launcher and session-view are
   deleted from the queue; session-launcher's setup checklist and session-view's look A are folded into the Rust
   session pieces (the maintainer: "go, delete and fold").
+  Then (2026-10-29, later): the last two went too, Move-out bin/sessionlive.py (its live line comes back in the Rust
+  session pieces 17 to 27) and reporttell, threadsender and skilltalk into their plugins (they become `prw send` and the
+  reply pieces 45 to 47); the maintainer: "yes, all three".
 - **Move-outs come last in the queue, and their builders run the tests of the code they move.** A move-out changes
   no visible thing, so its builder runs every test module that covers the moved code after the move, big ones too,
   and runs each test that fails alone on its base commit: one that fails there too was broken before (runner/prompt.md

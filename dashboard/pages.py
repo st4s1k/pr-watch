@@ -4,7 +4,7 @@ guard (startguard.js, its own script before every other: a page that cannot star
 components: the third-party code (vendor/), then every file of dashboard/ui/ in the order below, inlined (the page's
 policy runs inline code only); the setup page only the few it uses (SETUP_UI). A plugin's own parts (LATER) are not in the page: the page asks for them the first
 time they show (GET /api/later?name=…, later()); the gallery has them all. Then the saved theme, so the page paints in it, the words of each switch's "?"
-and a rule's switch words (bin/settings/), and the title."""
+and a rule's switch words (bin/settings/), and the title. A page's own style and script follow the same rules as the files (served())."""
 import json
 import os
 import re
@@ -40,7 +40,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/settingsgithub/settingsgithub.js",
-         "ui/instructions/instructions.js", "ui/jiramoves/jiramoves.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js", "ui/usagechart/usagechart.js", "ui/usagetab/usagetab.js", "ui/heldpass/heldpass.js", "ui/settingssections/settingssections.js",
+         "ui/instructions/instructions.js", "ui/jiramoves/jiramoves.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js", "ui/usagetab/usagetab.js", "ui/heldpass/heldpass.js", "ui/settingssections/settingssections.js",
          "ui/minesettings/minesettings.js")
 UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/chat/chattext.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
@@ -54,7 +54,7 @@ UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/chat/chattex
           "ui/prrow/prrow.css", "ui/reviewline/reviewline.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
           "ui/recent/recent.css", "ui/hairline/hairline.css", "ui/sidegrip/sidegrip.css",
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
-          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/usagechart/usagechart.css", "ui/usagetab/usagetab.css", "ui/heldpass/heldpass.css", "ui/instructions/instructions.css", "ui/jiramoves/jiramoves.css", "ui/automation/automation.css", "ui/switchhelp/switchhelp.css",
+          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/usagetab/usagetab.css", "ui/heldpass/heldpass.css", "ui/instructions/instructions.css", "ui/jiramoves/jiramoves.css", "ui/automation/automation.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowstate/rowstate.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/itemwords/itemwords.css", "ui/minestrip/minestrip.css", "ui/statemap/statemap.css", "ui/statemap/mapdiagram.css", "ui/mineopen/mineopen.css", "ui/readyfold/readyfold.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
@@ -80,6 +80,7 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
          "mapzoom": ("ui/statemap/mapzoom.css", "ui/statemap/mapzoom.js"),   # the diagram's zoom, loaded when Stages opens (ui/statemap/)
          "mapstates": ("ui/statemap/mapstates.js",),   # the gallery states of the map and of the row looks: only the gallery loads them
          "rowstates": ("ui/rowstate/rowstates.js",),
+         "usagechart": ("ui/usagechart/usagechart.css", "ui/usagechart/usagechart.js"),   # Settings › Usage's chart, loaded when it first shows (ui/usagetab/)
          "buttonstates": ("ui/button/buttonstates.js",)}   # every button variant and size: only the gallery loads it
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",   # components: its lists and time field
@@ -96,14 +97,30 @@ def read(name):
         return source.read()
 
 
+def css_served(text):
+    """CSS without its comments (but a {{SLOT}} mark) and its line indents."""
+    return re.sub(r"^[ \t]+", "", re.sub(r"/\*(?!\{\{).*?\*/", "", text, flags=re.S), flags=re.M)
+
+
+def js_served(text):
+    """JS without its comment lines."""
+    return re.sub(r"^[ \t]*//.*\n", "", text, flags=re.M)
+
+
 def served(name):
-    """A file as the page gets it: a CSS file without its comments and line indents, a JS file without its comment lines (the page's weight)."""
+    """A file as the page gets it: a CSS file by css_served, a JS file by js_served (the page's weight); vendor/ as it is."""
     text = read(name)
     if name.endswith(".css"):
-        return re.sub(r"^[ \t]+", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S), flags=re.M)
+        return css_served(text)
     if name.endswith(".js") and not name.startswith("vendor/"):
-        return re.sub(r"^[ \t]*//.*\n", "", text, flags=re.M)
+        return js_served(text)
     return text
+
+
+def own(html):
+    """A page's own style and script follow the same rules: each bare <style> and <script> body, as served() does."""
+    html = re.sub(r"(<style>)(.*?)(</style>)", lambda m: m[1] + css_served(m[2]) + m[3], html, flags=re.S)
+    return re.sub(r"(<script>)(.*?)(</script>)", lambda m: m[1] + js_served(m[2]) + m[3], html, flags=re.S)
 
 
 def joined(names):
@@ -132,7 +149,7 @@ ROUTES = {("GET", "/api/later"): later_route}
 def page(name, ui, title):
     """The page `name` (index.html, setup.html, gallery.html) as served. ui: ui.json's keys ({"theme": …});
     title: the dashboard's title."""
-    html = read(name)
+    html = own(read(name))
     for mark, text in (("/*{{TOKENS_CSS}}*/", lambda: read("ui/tokens.css") + "\n" + read(BUTTON_CSS)),
                        ("/*{{START_GUARD}}*/", lambda: read("startguard.js")),
                        ("/*{{COMMON_CSS}}*/", lambda: joined(COMMON_CSS)),

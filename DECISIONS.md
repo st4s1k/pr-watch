@@ -3925,6 +3925,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the new count (1107396). Why: the page grew 25 KB over about 70 items, each below notice.
   Then the page serves CSS without its line indents too; the baseline went down to 1103448.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
+  Then (2026-10-29) a page's own style and script follow the same rules, and Settings › Usage's chart loads the first
+  time it shows; the baseline went down to 1100822.
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files
   the pages show every 0.25 s while someone listens (`dashboard/watched.py` names them; nothing while nobody does)

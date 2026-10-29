@@ -3,8 +3,8 @@
 style(dash) is index.html's <style> with its marks filled: ui/tokens.css and the shared buttons (pages.py BUTTON_CSS)
 at /*{{TOKENS_CSS}}*/, the shared look (pages.py COMMON_CSS: common.css, native.css) at /*{{COMMON_CSS}}*/,
 inside the page's @layer base, and the parts' styles (pages.py UI_CSS) at /*{{UI_CSS}}*/. So a part's rules beat
-common.css's `a` and `button` rules, as on the page. Each joined file comes without its comments and line indents, as pages.py serves it (served()). The file lists are read from
-pages.py: a file added there comes here by itself."""
+common.css's `a` and `button` rules, as on the page. Each joined file, and the page's own style, comes without its comments and line indents, as
+pages.py serves it (served()). The file lists are read from pages.py: a file added there comes here by itself."""
 import ast
 import os
 import re
@@ -27,12 +27,15 @@ def lists(dash):
     return found
 
 
+def bare(text):
+    """CSS without its comments (but a {{SLOT}} mark) and its line indents (pages.py css_served())."""
+    return re.sub(r"^[ \t]+", "", re.sub(r"/\*(?!\{\{).*?\*/", "", text, flags=re.S), flags=re.M)
+
+
 def served(dash, name):
     """A file as the page gets it: a CSS file without its comments and line indents (pages.py served())."""
     text = read(dash, name)
-    if name.endswith(".css"):
-        return re.sub(r"^[ \t]+", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S), flags=re.M)
-    return text
+    return bare(text) if name.endswith(".css") else text
 
 
 def joined(dash, names):
@@ -49,7 +52,7 @@ def tokens(dash, found):
 def style(dash, page="index.html"):
     """The page's <style> as served. Stops with why when pages.py has no list for a mark the page has."""
     html = read(dash, page)
-    css = html[html.index("<style>") + 7:html.index("</style>")]
+    css = bare(html[html.index("<style>") + 7:html.index("</style>")])    # the page's own style, as pages.py own() serves it
     found = lists(dash)
     for mark, fill in (("TOKENS_CSS", lambda: tokens(dash, found)),
                        ("COMMON_CSS", lambda: joined(dash, found["COMMON_CSS"])),

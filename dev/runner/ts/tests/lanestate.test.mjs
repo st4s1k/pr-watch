@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { LANE_IDS } from '../../../devboard/hooks/reader/lanetable.ts'
 import { laneMark, migrateLanes, setLaneMark } from '../lanestate.mjs'
 import { tempDir } from './tempdir.mjs'
 
@@ -38,4 +39,14 @@ test('two writers keep both: a seen mark and the tries of one lane', (t) => {
   assert.equal(laneMark(s, 'runner', 'seen'), 'line\n')
   assert.equal(laneMark(s, 'queue', 'tries'), '5\n')
   assert.equal(laneMark(s, 'bugs', 'seen'), '')
+})
+
+test('with the mark, marks go to lane-<id>.json', (t) => {
+  const s = tempDir(t, 'lanestate')
+  writeFileSync(join(s, LANE_IDS), '2026-10-29T10:00:00\n')
+  setLaneMark(s, 'runner', 'seen', 'a\n')
+  setLaneMark(s, 'tests', 'tries', 'b\n')            // the watchdog's key for the tests job
+  setLaneMark(s, 'testfix', 'seen', 'c\n')
+  assert.deepEqual([marks(s, 'app').seen, marks(s, 'suite').tries, marks(s, 'tests').seen], ['a\n', 'b\n', 'c\n'])
+  assert.equal(laneMark(s, 'testfix', 'seen'), 'c\n')
 })

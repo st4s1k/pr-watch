@@ -2,7 +2,7 @@
 // ones, in the order marked, after the one being built, each tagged VIP. Pure but the read.
 import type { QueueItem } from '../queuemodel.ts'
 import { readJson, str, type Io } from './io.ts'
-import { RUNNERS } from './lanetable.ts'
+import { idOf, LANE_IDS, RUNNERS } from './lanetable.ts'
 import type { Files } from './paths.ts'
 import { plain } from './text.ts'
 
@@ -11,7 +11,9 @@ export const VIP_LANE: Record<string, string> = Object.fromEntries(RUNNERS.map((
 
 // The titles the lane's marks hold, in mark order ([] none)
 export async function vipTitles(io: Io, f: Files, folder: string): Promise<string[]> {
-  const list = await readJson(io, f.at('vip-' + VIP_LANE[folder] + '.json'))
+  const moved = (await io.read(f.at(LANE_IDS))) !== null   // the lane files are named by the ids
+  const lane = VIP_LANE[folder]!
+  const list = await readJson(io, f.at(`vip-${moved ? idOf(lane) : lane}.json`))
   return Array.isArray(list) ? list.map((m) => str((m as { title?: unknown } | null)?.title)).filter(Boolean) : []
 }
 

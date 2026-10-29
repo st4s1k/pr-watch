@@ -5,8 +5,13 @@
 // (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { resolved, settingsLine } from '../settingsline.ts'
+import { settingsFrom } from '../../../devboard/hooks/reader/sessionsettings.ts'
+import { setSetting } from '../settingwrite.mjs'
+import { tempDir } from './tempdir.mjs'
 
 test('the stage and the size pick the line; "default" effort is said only to a caller that passes none', () => {
   const none = undefined                                            // nothing written: build, size unknown
@@ -55,4 +60,20 @@ test('a lane from before the sources: cloud true reads as cloud, anything else a
   const old = { tools: { cloud: true }, bugs: { cloud: 'yes' }, testfix: { cloud: false } }
   const on = { api: true, cloud: true }
   assert.deepEqual(['tools', 'bugs', 'testfix', ''].map((l) => settingsLine([l, '--source'], old, on)), ['cloud', 'api', 'api', 'api'])
+})
+
+test('sessions.json is read by the id or the old key; written by the old key until the ids are taken, then by the id', (t) => {
+  const old = { testfix: { build: { model: 'x', effort: 'low' } } }
+  assert.equal(settingsFrom(old).testfix.build.model, 'x')
+  assert.equal(settingsFrom({ tests: old.testfix }).testfix.build.model, 'x')
+  const dir = tempDir(t, 'settings')
+  mkdirSync(join(dir, 'state'))
+  const file = join(dir, 'state', 'sessions.json')
+  const keys = () => Object.keys(JSON.parse(readFileSync(file, 'utf8')))
+  writeFileSync(file, JSON.stringify(old))
+  setSetting(dir, 'testfix', 'workflows', 'true')
+  assert.deepEqual(keys(), ['', 'bugs', 'testfix', 'tools', 'rust'])   // no state/.lane-ids: the runners on old code read these
+  writeFileSync(join(dir, 'state', '.lane-ids'), 'x\n')
+  setSetting(dir, 'testfix', 'workflows', 'false')
+  assert.deepEqual(keys(), ['app', 'bugs', 'tests', 'tools', 'rust'])
 })

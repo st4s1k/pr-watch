@@ -9,7 +9,7 @@ import { laneFile } from '../hooks/reader/lanestate.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { fakeIo, REPO, STATE } from './world.ts'
 
-const seen = (lane: string, press: string) => ({ [STATE + '/' + laneFile(lane)]: JSON.stringify({ doneSeen: press + '\n' }) })   // the lane's file
+const seen = (lane: string, press: string) => ({ [STATE + '/' + laneFile(lane, false)]: JSON.stringify({ doneSeen: press + '\n' }) })   // the lane's file, by its old name: no state/.lane-ids
 
 const NOW = new Date(2026, 9, 24, 16, 0)
 const at = (day: number, h: number, m: number) => isoSeconds(new Date(2026, 9, day, h, m, 10))

@@ -7,7 +7,7 @@
 // ships, parks or leaves the queue drops off the list; a build cut off (usage limit, network) keeps its mark.
 // Pure: the world comes in.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
+import { idOf, LANE_IDS, RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { noDots, titleOf } from './queuedir.ts'
 
 export type VipMark = { item: string; title: string; who: string; at: string }
@@ -17,7 +17,7 @@ export const VIP_LANES: Record<string, { folder: string; tag: string; runner: st
   RUNNERS.map((r) => [r.state, { folder: r.folder, tag: r.tag, runner: r.label }]))
 const ALIAS: Record<string, string> = { ...Object.fromEntries(RUNNERS.map((r) => [r.folder, r.state])), features: 'queue' }   // a folder's name works too
 
-export const vipFile = (lane: string) => `vip-${lane}.json`
+export const vipFile = (lane: string, moved = true) => `vip-${moved ? idOf(lane) : lane}.json`   // moved: the ids are taken (LANE_IDS)
 const oldFile = (lane: string) => `build-now-${lane}.json`   // the "Build now" request this replaces
 
 export type VipWorld = {
@@ -33,15 +33,17 @@ type Files = Pick<VipWorld, 'read' | 'write' | 'remove'>
 
 const isMark = (m: unknown): m is VipMark => !!m && typeof (m as VipMark).item === 'string' && typeof (m as VipMark).title === 'string'
 
+const moved = (w: Pick<Files, 'read'>) => w.read(LANE_IDS) !== ''   // the lane files are named by the ids
+
 const save = (w: Files, lane: string, list: VipMark[]) =>
-  list.length ? w.write(vipFile(lane), JSON.stringify(list) + '\n') : w.remove(vipFile(lane))
+  list.length ? w.write(vipFile(lane, moved(w)), JSON.stringify(list) + '\n') : w.remove(vipFile(lane, moved(w)))
 
 // The lane's marks in mark order ([] when none or unreadable). A pending old build-now request goes first, once (this
 // can go when no build-now file is left anywhere)
 export function marks(w: Files, lane: string): VipMark[] {
   let list: VipMark[] = []
   try {
-    const parsed = JSON.parse(w.read(vipFile(lane)) || '[]')
+    const parsed = JSON.parse(w.read(vipFile(lane, moved(w))) || '[]')
     list = Array.isArray(parsed) ? parsed.filter(isMark) : []
   } catch { /* an unreadable list is no list */ }
   const text = w.read(oldFile(lane))

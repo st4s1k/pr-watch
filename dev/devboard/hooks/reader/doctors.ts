@@ -7,6 +7,7 @@ import { planned } from './building.ts'
 import { hm } from './clock.ts'
 import { exists, type Io } from './io.ts'
 import { laneName, markIn } from './lanestate.ts'
+import { LANE_IDS } from './lanetable.ts'
 import { ended, lookOf, lifeFiles, stopIn, stuckIn, type Seen } from './lanehang.ts'
 import type { Files } from './paths.ts'
 import { procs, sessionsIn, treeOf, type Proc } from './procs.ts'
@@ -21,10 +22,12 @@ export async function doctors(io: Io, f: Files): Promise<{ most: number; full: D
   const now = io.now.getTime() / 1000
   let most = 0
   const full: DoctorLane[] = []
-  for (const e of await io.list(f.state)) {
+  const entries = await io.list(f.state)
+  const moved = entries.some((e) => e.name === LANE_IDS)   // the files are named by the ids
+  for (const e of entries) {
     const named = LANE_FILE.exec(e.name)?.[1]
     if (!named) continue
-    const lane = LANES.find((l) => laneName(l.key) === named)
+    const lane = LANES.find((l) => laneName(l.key, moved) === named)
     const key = lane?.key ?? named
     const times = recent(markIn(await io.read(f.at(e.name)), 'tries'), now)
     most = Math.max(most, times.length)

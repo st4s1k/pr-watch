@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { isRefused } from '../../../devboard/hooks/reader/item.ts'
-import { laneBy } from '../../../devboard/hooks/reader/lanetable.ts'
+import { keyed, laneBy } from '../../../devboard/hooks/reader/lanetable.ts'
 import { order, queued, rank } from '../../../devboard/hooks/reader/order.ts'
 import { place } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
@@ -76,7 +76,7 @@ function addFolder(lane, name, text, dry) {
   const want = noDots(title(text))
   const same = found.find((i) => noDots(titleOf(i.text)) === want)
   if (same) return fail(`not queued: already queued as ${same.name}`)
-  const turn = Number(turns()[stateOf(lane)] ?? 0) || 0
+  const turn = Number(keyed(turns(), stateOf(lane)) ?? 0) || 0
   const sorted = order(found.map((i) => i.text.split('\n')), turn)
   const [spot, items] = place(sorted.map((i) => found[i].text.trim()), text, turn)
   console.log(placeLine(NOUN[stateOf(lane)] ?? '', spot, items))

@@ -107,7 +107,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    states: "building", "waiting for an
    item", "stops after this item", "restarts after this item", red "stopped", amber "not running"; specs/tools-runner.md).
    Each runner says "paused by you" with an amber dot while you paused it: the RUNNERS card's Pause (state/PAUSED) or its
-   own In flight card's (state/PAUSED-<lane>); one stopped or not running says that instead (the maintainer,
+   own In flight card's (state/PAUSED-<id>); one stopped or not running says that instead (the maintainer,
    2026-10-10: "maybe here should be displayed as paused"). The health check's pause leaves the words as they are.
    After each runner's state, what it used of the week so far by its own sessions, then the others' (the maintainer,
    2026-10-10: "I want token consumption percentages on all 3 runners"): "● runner        running   ≈ 31 %",
@@ -177,7 +177,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    else of all (each build session and its agents, usage/buildcost.py's way; its size and kind from its item file in
    dev/queue/<lane>/ or done/<lane>/), once for each part left of an item built in parts; the item being built what it still
    needs (its cost less what it spent, at least a quarter of it). The runners take their items in turn, the costs
-   added up in that order; a runner stopped, off or paused by you (state/PAUSED, state/PAUSED-<lane>) takes none, and
+   added up in that order; a runner stopped, off or paused by you (state/PAUSED, state/PAUSED-<id>) takes none, and
    its list gets no line; Resume gives it its turns again (the maintainer, 2026-10-12: "if I turn on two runners,
    there should be more faded in one runner"). A pause here takes its item and the ones after it out of their
    runner's turns, the other queues getting the room (2026-10-14: "manual pauses should affect that estimate"). Where

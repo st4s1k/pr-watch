@@ -12,6 +12,7 @@ import type { GatePiece, LanePauses, Pause, PauseAts, Usage, WeekSeries } from '
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
+import { LANE_IDS } from './lanetable.ts'
 import { PAUSE_LANES, pauseFile, RUNNER_PAUSES } from './watchlanes.ts'
 import { DEFAULTS, dayLine, fieldsOf, keptOf, modeOf, numberOf } from './gatemode.ts'
 import { calibrationOf, paceLine, workdayOf } from './weekstart.ts'
@@ -36,8 +37,9 @@ export async function held(io: Io, f: Files): Promise<Pause | null> {
 // Each runner paused by you on its own (state/PAUSED-<lane>, its In flight card's Pause): since when
 export async function lanePauses(io: Io, f: Files): Promise<LanePauses> {
   const paused: LanePauses = {}
+  const moved = (await io.read(f.at(LANE_IDS))) !== null   // the files are named by the ids
   for (const lane of PAUSE_LANES) {
-    const since = await io.read(f.at(pauseFile(lane)))
+    const since = await io.read(f.at(pauseFile(lane, moved)))
     if (since !== null) paused[lane] = since.trim().slice(11, 16) || hm(io.now)
   }
   return paused

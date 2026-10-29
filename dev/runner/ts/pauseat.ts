@@ -5,6 +5,7 @@
 // (state/PAUSED-<lane>), so its session starts at Resume, and the mark goes. The mark follows the item, not its place:
 // a groom that moves it moves the pause too. Pure: the runner's world comes in.
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
+import { LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
 import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 
 export const pauseAtFile = (lane: string) => `PAUSE-AT-${lane}`   // in state/: the title that runner pauses before
@@ -24,7 +25,7 @@ const plain = (title: string) => title.replace(/\s+/g, ' ').trim().replace(/\.$/
 export function pauseHere(w: PauseAtWorld, lane: string, item: string): boolean {
   const at = plain(w.read(pauseAtFile(lane)))
   if (!at || at !== plain(item)) return false
-  w.write(pauseFile(lane), isoSeconds(w.now()) + '\n')
+  w.write(pauseFile(lane, w.read(LANE_IDS) !== ''), isoSeconds(w.now()) + '\n')
   w.remove(pauseAtFile(lane))
   w.say(`paused before "${item}": your pause here; Resume goes on with it`)
   return true

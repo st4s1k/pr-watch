@@ -12,7 +12,7 @@
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
-import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
+import { LANE_IDS, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
 import { RUNNERS, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
@@ -226,7 +226,7 @@ function seeNow(w: WatchWorld) {
 }
 
 // A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>); the tests job by its own
-const pausedByYou = (w: WatchWorld, l: Lane) => leftToYou(l, w.there('PAUSED'), (lane) => w.there(pauseFile(lane)))
+const pausedByYou = (w: WatchWorld, l: Lane) => leftToYou(l, w.there('PAUSED'), (lane) => w.there(pauseFile(lane, w.there(LANE_IDS))))
 
 // What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
 const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>

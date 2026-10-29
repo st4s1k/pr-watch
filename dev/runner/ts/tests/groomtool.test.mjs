@@ -180,3 +180,13 @@ test('a wrong call says how and exits 2', async () => {
   assert.equal(await wrong.value, 2)
   assert.match(wrong.err[0], /^usage: run-queue\.sh groom turn /)
 })
+
+test('the turn is written under the lane id once state/.lane-ids is there, the old name gone; read by either', (it) => {
+  const h = home(it, { queue: 3 })
+  const folder = listed(h, ago(73, NOW))
+  G.turn(folder, 'queue', 'M one.')
+  assert.equal(h.turns().queue, 4)                  // no mark: the old name
+  writeFileSync(join(h.d, 'state', '.lane-ids'), 'x\n')
+  G.turn(folder, 'queue', 'S one')
+  assert.deepEqual([h.turns().app, h.turns().queue], [0, undefined])
+})

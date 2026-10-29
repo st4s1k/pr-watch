@@ -4,9 +4,10 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { laneFile, markIn, oldMark } from '../../devboard/hooks/reader/lanestate.ts'
+import { LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
 import { load, update } from './records.mjs'
 
-const fileOf = (s, key) => join(s, laneFile(key))
+const fileOf = (s, key) => join(s, laneFile(key, existsSync(join(s, LANE_IDS))))   // the ids once moved
 
 // The lane's mark of that kind ('' when none)
 export function laneMark(s, key, kind) {

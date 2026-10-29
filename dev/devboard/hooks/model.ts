@@ -2,7 +2,7 @@
 // an older board may lack is optional here.
 import type { Versions } from './models.ts'
 import type { AppLane } from './reader/lanedone.ts'
-import type { ParkRows } from './reader/lanepark.ts'
+import type { LaterRows, ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
 import type { DocsSweep, Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
@@ -302,6 +302,7 @@ export type BoardData = {
   done_seen?: Partial<Record<AppLane, string>>   // when each was pressed ("11:42"), '' never
   done_release?: string                          // the newest release read: a press keeps it
   parked?: ParkRows                              // each lane's Parked part (reader/lanepark.ts)
+  later?: LaterRows                              // and its later items (the board window's Later table)
   settings?: Partial<Settings> | null
   default_model?: Defaults | null    // which model "default" is, in words ("Opus 5.5"); "" not known yet
   default_effort?: Defaults | null   // which effort "default" is ("xhigh"), for the lane's model; "" not known yet

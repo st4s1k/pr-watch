@@ -116,7 +116,7 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   return zig
 }
 
-// Whether its part from `a` to `b` rides `line` (the pause line: weekchart.ts's pauseLine, the Day view's line), both
+// Whether its part from `a` to `b` rides `line` (the pause line: dayview.ts's pauseLine, the Day view's line), both
 // ends on it. Neither chart draws that part: it only repeats the amber line, in the week's tone over it (the
 // maintainer, 2026-10-14, the resume line off: "I don't understand why are we still rendering the zig-zag with resume
 // off, it looks like a red line over the pause")

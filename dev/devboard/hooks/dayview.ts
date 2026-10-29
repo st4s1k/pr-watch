@@ -7,7 +7,7 @@
 // pace, waiting at each pause; the maintainer, 2026-10-14, "B": one estimate in both views) and where it first meets
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
-// week's time, y in % of the week used, as the week's chart (weekchart.ts); where builds stop for the share you keep
+// week's time, y in % of the week used, as the week's chart (board-window/src/weekchart.rs); where builds stop for the share you keep
 // (keepsteps.ts: a step up at each work day's end), drawn where it is within the day's height. Where the zig-zag first meets the pause line is also the
 // queues' pause line's "from" time (forecast.ts). In budget mode (budget.ts) the builds' line and their own use within
 // the day, the height down to them too, as the week's chart draws them. Pure, no $.
@@ -16,18 +16,31 @@ import { cutAt, heightAt, type At } from './chart.ts'
 import { allowedDay, dayWho } from './daybands.ts'
 import { dayScaled } from './dayscale.ts'
 import type { Room } from './dayroom.ts'
-import { STEP_MS } from './gate.ts'
+import { firstX, pauseY, shapeOf } from './curve.ts'
+import { gateOf, ownMode, resumeOf, STEP_MS } from './gate.ts'
 import { keepSteps, type Step, stepsIn } from './keepsteps.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
-import { pauseLine, resumeLine } from './weekchart.ts'
 import { turnOf, type Zig } from './zigzag.ts'
 
-// The chart the card draws, its dropdown's pick: the week or the day; kept across reloads (listsio.ts)
-// (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view": Bar, the one-row bar)
-export type Chart = 'week' | 'day' | 'bar'
-export const CHARTS: { value: Chart; label: string }[] = [{ value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }, { value: 'bar', label: 'Bar' }]
-export const chartOf = (kept: unknown): Chart => (kept === 'day' || kept === 'bar' ? kept : 'week')
+const STEP = 0.5                                       // x, in % of the week's time, between a curve's points
+
+function gateLine(s: WeekSeries, u: Usage, drop: number): At[] | null {
+  if (!gateOf(u).on || ownMode(u) || u.gate_points >= 100) return null
+  const sh = shapeOf(u)
+  const y = (x: number) => pauseY(sh, s.from, x, drop)
+  const end = Math.min(s.opens, firstX((x) => y(x) >= 100, s.from, 100) ?? 100)
+  if (end <= s.from) return null
+  const path: At[] = []
+  for (let x = s.from; x < end; x += STEP) path.push([x, y(x)])
+  return [...path, [end, y(end)]]
+}
+
+// Where builds pause, from where the pace line starts up to the week's last 12 h (nothing pauses there) or to 100 %: the
+// pause curve (curve.ts) as a path of points STEP apart; null with the gate off, or in budget mode
+export const pauseLine = (s: WeekSeries, u: Usage) => gateLine(s, u, 0)
+// Where builds go on after a wait (the resume line, `gap` under it), the same way; none without a gap or switched off
+export const resumeLine = (s: WeekSeries, u: Usage) => (resumeOf(u) < u.gate_points ? gateLine(s, u, u.gate_points - resumeOf(u)) : null)
 
 export const HOUR_MS = 3600 * 1000
 const WEEK_MS = 168 * HOUR_MS

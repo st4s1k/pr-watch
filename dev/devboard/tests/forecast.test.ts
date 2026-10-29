@@ -8,10 +8,7 @@ import { goOn, pauseAt } from '../hooks/gate.ts'
 import { dayHm } from '../hooks/reader/clock.ts'
 import { lengths, queueCuts } from '../hooks/lists.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
-import { PALETTES } from '../hooks/palette.ts'
 import { FLAT, LONG, RUNNING } from './fixtures.ts'
-import { board, drawBoard, findAll, must, said, shownAll } from './kit.tsx'
-
 const item = (title: string, cost: number, more: Partial<QueueItem> = {}): QueueItem =>
   ({ n: 1, title, size: 'S', kind: 'bug', building: false, cost, ...more })
 // 1 M units = 1 % of the window and 0.1 % of the week; the gate off unless asked, no resume line (gate.ts: builds go on
@@ -234,52 +231,10 @@ test("with the gate on, the week's line only over the first item 100 % of the we
 const FADED: BoardData = { ...LONG, usage: usage(95, 99),
   queue: { ...LONG.queue!, next: LONG.queue!.next.map((i) => ({ ...i, cost: 2 })) } }
 
-// Each Text of a row that says <words>: whether it is dim, and its colour (what is drawn hidden, a row's pause line
-// shown under the pointer, left out)
-const look = (row: ReturnType<typeof must>, words: RegExp) =>
-  shownAll(row, 'Text').filter((t) => words.test(said(t))).map((t) => [t.props?.dimColor, t.props?.color])
-
-test("the Queue card draws both lines as rows, the items under the window dim, under the week dim grey; the window's and the week's lines never amber", () => {
-  for (const cols of [60, 140]) {
-    const tree = board(FADED, cols, { tops: { queue: 0 } })
-    expect(said(must(tree, 'queue2'))).toMatch(/^── window resets 03:50 · ≈ 5 % left ─+$/)
-    expect(said(must(tree, 'queue3'))).toMatch(/^ 3  Item 3 +S · bug *$/)
-    expect(look(must(tree, 'queue0'), /Item 1/)).toEqual([[undefined, undefined]])
-    expect(look(must(tree, 'queue3'), /Item 3|S · bug/)).toEqual([[true, undefined], [true, undefined]])
-    const week = board(FADED, cols, { tops: { queue: 6 } })
-    expect(said(must(week, 'queue0'))).toMatch(/^── the week runs out here · resets Mon 08:00 ─+$/)
-    expect(look(must(week, 'queue1'), /Item 6|S · bug/)).toEqual([[true, 'inactive'], [true, 'inactive']])
-  }
-  const paced = { ...FADED, usage: usage(0, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' }),
-    queue: { ...FADED.queue!, next: FADED.queue!.next.map((i) => ({ ...i, cost: 10 })) } }   // 20 M units to the pause
-  expect(said(must(board(paced, 140, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here · no pause from Sun 20:00 ─+$/)
-  const timed = { ...paced, usage: { ...paced.usage!, pace_line: { ...LINE, now: '2026-10-08T04:53:00' } } }   // the calendar at 41 %
-  for (const cols of [60, 140]) expect(said(must(board(timed, cols, { tops: { queue: 0 } }), 'queue2'))).toMatch(/^── builds pause here · go on ≈ Thu 06:30 ─+$/)   // 42 %: Thu 06:34
-  expect(lengths(FADED).queue.n).toBe(12)                                    // the two lines scroll with the items
-  expect(lengths(RUNNING).queue.n).toBe(RUNNING.queue!.next.length)
-  expect(lengths({ ...FADED, runner: { ...FADED.runner, running: false } }).queue.n).toBe(10)   // stopped: no line
-})
-
 // The build Queue of LONG with the window, the pause and the week's end in turn: 15 M units left in the window, 20 to the
 // pause, 600 to the week's end
 const THREE: BoardData = { ...LONG, usage: usage(85, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' }),
   queue: { ...LONG.queue!, next: LONG.queue!.next.map((i, n) => ({ ...i, cost: [10, 10, 300, 300][n] ?? 10 })) } }
-
-test('the pause line is yellow, the window\'s and the week\'s dim, in each theme; the items under the pause keep their fade', () => {
-  expect(queueCuts(THREE).queue.map((c) => [c.at, c.faint, c.gate])).toEqual([[1, 'window', undefined], [2, 'week', true],
-    [3, 'week', undefined]])
-  for (const palette of [PALETTES.dark, PALETTES.light]) {
-    for (const cols of [60, 140]) {
-      const tree = drawBoard(THREE, cols, { picks: { queue: '8' } }, '', palette).tree
-      expect([1, 3, 5].map((n) => said(must(tree, 'queue' + n)).replace(/ ─+$/, ''))).toEqual(['── window resets 03:50 · ≈ 15 % left',
-        '── builds pause here · no pause from Sun 20:00', '── the week runs out here · resets Mon 08:00'])
-      expect(look(must(tree, 'queue3'), /builds pause here/)).toEqual([[undefined, 'warning']])
-      expect(look(must(tree, 'queue1'), /window resets/)).toEqual([[true, undefined]])
-      expect(look(must(tree, 'queue5'), /the week runs out/)).toEqual([[true, undefined]])
-      expect(look(must(tree, 'queue4'), /Item 3|S · bug/)).toEqual([[true, 'inactive'], [true, 'inactive']])   // under the pause: faded
-    }
-  }
-})
 
 test('a queue whose runner is on the API credit or the cloud draws no week or window line; on the subscription it does', () => {
   const d = (source: string, more: object = {}) => ({ runner: { running: true }, usage: usage(96, 0), api_credit: true, cloud_on: true,

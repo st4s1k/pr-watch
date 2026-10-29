@@ -10,7 +10,6 @@ import { allowedOf, gateOf, ownLine, roomAt, goOn, pauseAt } from '../hooks/gate
 import type { Usage, WeekSeries } from '../hooks/model.ts'
 import { dayHm } from '../hooks/reader/clock.ts'
 import { rides, zigzag } from '../hooks/zigzag.ts'
-import { pauseLine } from '../hooks/weekchart.ts'
 import { FLAT, SHIPPING } from './fixtures.ts'
 
 const LINE = { from: '2026-10-05T08:00:00', to: '2026-10-12T08:00:00', now: '2026-10-06T12:00:00' }   // Tue 12:00, 28 h in
@@ -117,14 +116,4 @@ test('auto (daily) holds to the reset like usage.py: in the last 12 h over its p
   const u = auto(40, { gate_mode: 'auto-daily', pace_line: late, series: s, gate_auto_rate: 0.5, gate_rate_from: 30,
     gate_pieces: [{ at: '2026-10-11T08:00:00', y0: 30, per_day: 0.5 }] })
   expect(budgetPlan(s, u)!.waits).toBe(true)
-})
-
-test('on the curve the zig-zag rides it with points along it, each on the drawn pause line', () => {
-  const s: WeekSeries = { points: [[0, 0], [x(3), 8], [x(6), 16]], from: 0, opens: 92.86, days: [], start: '2026-10-05T08:00:00' }
-  const u: Usage = { ...SHIPPING.usage!, week: 16, calendar: 3.6, pace: '12.4 % ahead', gate_points: 21, gate_gap: 0, gate_resume: false, gate_on: true, gate_mode: 'calendar' }
-  const z = zigzag(s, u)!
-  const line = pauseLine(s, u)!
-  const ride = z.path.filter((p, i) => i > 0 && rides(line, z.path[i - 1]!, p))
-  expect(ride.length).toBeGreaterThan(20)                                           // along the curve, not one chord across it
-  expect(z.out != null && round(z.out, 1)).toBe(79)                                 // where calendar + 21 reaches 100 %
 })

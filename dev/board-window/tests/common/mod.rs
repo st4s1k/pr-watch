@@ -1,0 +1,153 @@
+// What every board test needs: the board drawn from the saved read at 144 dpi in a window as tall as its cards, a fold
+// by its chevron, a card's place, and its picture when BOARD_PICTURES names a folder.
+#![allow(dead_code)] // each test file uses some of these
+
+use board_window::{drawn, saved, Board, Drawn, Recorder};
+use serde_json::Value;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use eframe::egui::{self, Rect};
+use egui_kittest::kittest::{By, NodeT, Queryable};
+use eframe::egui::accesskit::Role;
+use egui_kittest::Harness;
+
+type H = Harness<'static, Board>;
+
+pub const READ: &str = include_str!("../../fixtures/read.json");
+pub const WIDE: f32 = 1100.0;
+
+/// Spinners ask for frames forever, so the harness runs a few steps instead of until it settles
+pub fn settle(h: &mut Harness<'static, Board>) {
+    h.run_steps(4);
+}
+
+pub fn board(width: f32) -> Harness<'static, Board> {
+    drawn_from(Board::new(saved()), width)
+}
+
+/// The board whose buttons run their commands with the recorder, drawn from `read`
+pub fn running(read: Value, rec: &Recorder, width: f32) -> Harness<'static, Board> {
+    drawn_from(Board::running(read, Arc::new(rec.clone())), width)
+}
+
+fn drawn_from(board: Board, width: f32) -> Harness<'static, Board> {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(width, 900.0))
+        .with_pixels_per_point(2.0) // 144 dpi
+        .build_ui_state(|ui, b: &mut Board| b.ui(ui), board);
+    settle(&mut h);
+    tall(&mut h);
+    h
+}
+
+/// A command runs on a thread of its own: waits (3 s at most) until the recorder has `n` calls, then draws what came back
+pub fn wait_for(h: &mut Harness<'static, Board>, rec: &Recorder, n: usize) {
+    let end = Instant::now() + Duration::from_secs(3);
+    while rec.calls().len() < n && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::thread::sleep(Duration::from_millis(50)); // its answer reaches the board's channel
+    settle(h);
+}
+
+/// Folds an open card or opens a folded one by its chevron: a title's words may show elsewhere (a "Tools" release),
+/// its chevron's name only once
+pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
+    h.get_by_label(&format!("fold {title}")).click();
+    settle(h);
+}
+
+/// The window as tall as its cards, so a picture holds the whole board
+pub fn tall(h: &mut Harness<'static, Board>) {
+    let foot = drawn(&h.ctx)
+        .iter()
+        .map(|d| d.frame.max.y)
+        .fold(0.0, f32::max);
+    let width = h.ctx.content_rect().width();
+    h.set_size(egui::vec2(width, foot + 16.0));
+    settle(h);
+}
+
+pub fn card(h: &Harness<'static, Board>, key: &str) -> Drawn {
+    drawn(&h.ctx)
+        .into_iter()
+        .find(|d| d.key == key)
+        .unwrap_or_else(|| panic!("no {key} card"))
+}
+
+/// Saves the picture, cut to `around` (the whole window when none), when BOARD_PICTURES names a folder. The window is
+/// first cut to what the picture needs, as a texture holds 8192 pixels a side at most (the whole board open is
+/// taller), then set back
+pub fn picture(h: &mut Harness<'static, Board>, name: &str, around: Option<Rect>) {
+    let Ok(folder) = std::env::var("BOARD_PICTURES") else {
+        return;
+    };
+    let ppp = 2.0;
+    let was = h.ctx.content_rect().size();
+    let high = around
+        .map_or(was.y, |r| r.max.y + 24.0)
+        .min(8192.0 / ppp - 8.0);
+    h.set_size(egui::vec2(was.x, high));
+    settle(h);
+    let img = h.render().expect("render");
+    h.set_size(was);
+    settle(h);
+    let r = around
+        .map(|r| r.expand(24.0))
+        .unwrap_or(h.ctx.content_rect());
+    let (x, y) = (
+        (r.min.x.max(0.0) * ppp) as u32,
+        (r.min.y.max(0.0) * ppp) as u32,
+    );
+    let w = ((r.width() * ppp) as u32).min(img.width() - x);
+    let high = ((r.height() * ppp) as u32).min(img.height() - y);
+    let cut = image::imageops::crop_imm(&img, x, y, w, high).to_image();
+    cut.save(format!("{folder}/{name}.png")).expect("save");
+}
+
+/// The `nth` button called `name` (the board's order, top to bottom); a card's own
+pub fn click(h: &mut H, name: &str, nth: usize) {
+    h.query_all(By::new().label(name).role(Role::Button))
+        .nth(nth)
+        .unwrap_or_else(|| panic!("no {nth}th {name} button"))
+        .click();
+    settle(h);
+}
+
+/// The button called `name` inside the card `key`
+pub fn click_in(h: &mut H, key: &str, name: &str) {
+    let frame = card(h, key).frame;
+    h.query_all(By::new().label(name).role(Role::Button))
+        .find(|n| frame.contains(n.rect().center()))
+        .unwrap_or_else(|| panic!("no {name} button in {key}"))
+        .click();
+    settle(h);
+}
+
+/// A dropdown's option: its words, not the face's label or the switch's
+pub fn choose(h: &mut H, dropdown: &str, option: &str) {
+    h.get_by_label(dropdown).click();
+    settle(h);
+    h.query_all(By::new().label(option))
+        .find(|n| n.accesskit_node().role() != Role::Label)
+        .unwrap_or_else(|| panic!("no {option} in {dropdown}"))
+        .click();
+    settle(h);
+}
+
+/// Hovers the row with `words` in it, so its actions show
+pub fn hover(h: &mut H, words: &str) {
+    let at = h.get_by_label_contains(words).rect();
+    h.hover_at(at.center());
+    settle(h);
+    settle(h);
+}
+
+pub fn title(list: &Value) -> String {
+    list.as_str().unwrap().to_string()
+}
+
+pub fn first(h: &Value) -> String {
+    title(&h["title"]).chars().take(30).collect()
+}
+

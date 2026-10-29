@@ -1,15 +1,16 @@
 #!/bin/bash
-# check.sh [--no-update] [tests] [types] [plugin] [readers] [runner] [strings]: the dev board's checks in one, all six unless
+# check.sh [--no-update] [tests] [types] [plugin] [readers] [runner] [window] [strings]: the dev board's checks in one, all seven unless
 # some are named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
 # compiler; the .ts parts in runner/ts/, usage/, hooks/ and pictures/ too), the plugin check (claude plugin validate),
 # the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, DECISIONS "The dev side is
 # TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
-# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/) and the personal and company
+# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo test
+# in board-window/, the Rust program /devboard opens) and the personal and company
 # strings check PR Watch's tests run (strings: tests/strings.sh, also run by the commit hook).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
 # next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that
-# raised it. Each test part (tests, readers, runner) runs with a temp folder of its own (TMPDIR): a process or a folder
+# raised it. Each test part (tests, readers, runner, window) runs with a temp folder of its own (TMPDIR): a process or a folder
 # it left behind fails the run, is named and is stopped or deleted (devboard/leftovers.sh). Exits 0 when every check
 # passed. --no-update: no look at npm. A clone has no .claude-plugin/types (Claude Code writes them when it loads the
 # plugin): the type check then uses the repo's copy, devboard/plugin-types/.
@@ -68,11 +69,11 @@ update=1; picked=()
 for a in "$@"; do
   case "$a" in
     --no-update) update="" ;;
-    tests|types|plugin|readers|runner|strings) picked+=("$a") ;;
-    *) sed -n '2,15p' "$0"; exit 2 ;;
+    tests|types|plugin|readers|runner|window|strings) picked+=("$a") ;;
+    *) sed -n '2,17p' "$0"; exit 2 ;;
   esac
 done
-[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner strings)
+[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner window strings)
 [ -n "$update" ] && update_tsc
 
 # the test parts' temp folders, one each; pwd -P: the folder as their processes see it (/private/var)
@@ -89,6 +90,7 @@ for c in "${picked[@]}"; do
     plugin) run_check plugin claude plugin validate "$D" ;;
     readers) TMPDIR=$(tmp_for readers) run_check readers python_left ;;
     strings) run_check strings "$T/../tests/strings.sh" ;;
+    window) TMPDIR=$(tmp_for window) run_check window "${CARGO:-$HOME/.cargo/bin/cargo}" test --manifest-path "$T/board-window/Cargo.toml" ;;
     runner) TMPDIR=$(tmp_for runner) run_check runner \
       "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;
   esac || failed="$failed $c"

@@ -18,8 +18,8 @@ name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both
 3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing.
-4. Open Claude Code in the clone (`claude`): the dev board loads there. A new Mac's runner waits, stopped, until you
-   press Start on the dev board (`run-queue.sh start`).
+4. Open Claude Code in the clone (`claude`) and type `/devboard`: it opens the dev board's window (below). A new Mac's
+   runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
 each build a runner takes `refs/runner/lock` on origin, a commit pushed with a lease on the value it read, so of two
@@ -66,9 +66,11 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
   help), `tools/` (one file per tool, `run-queue.sh <tool>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
-- `devboard/`: a Claude Code mod, `/devboard`, the dev board (`specs/devboard.md`); `hooks/reader/` is the read, shared
-  with the runner's state files (`hooks/statefiles.ts`); `devboard/check.sh` is the one check: the board's tests, the
-  type check, the plugin check, the Python left and its tests, the runner's tests, the strings.
+- `devboard/`: the Claude Code plugin that holds only `/devboard` (it names the session and opens the window), and
+  the board's read (`specs/devboard.md`); `hooks/reader/` is the read, shared with the runner's state files
+  (`hooks/statefiles.ts`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check,
+  the Python left and its tests, the runner's tests, the window's tests, the strings.
+- `board-window/`: the dev board's window, a Rust crate (egui), never shipped; `mockups/board-window/` has its pictures.
 - `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use.
 - `hooks/`: the dev session's hooks (`session-size-reminder` on each prompt, `resume-after-clear` after /clear).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
@@ -270,3 +272,10 @@ branch `cloud/<slug>`, and the runner goes on as for a local READY. The usage ga
 - `run-queue.sh side-by-side` (the maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern"): the
   built part next to its accepted mockup in one picture. A look build no longer makes one (2026-10-23: the maintainer
   checks the look in the app).
+
+## The board window (2026-10-29)
+
+The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
+window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
+this laggy devboard plugin/mod"). Open it: `/devboard` in a session in the clone. Its layout and looks:
+`mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

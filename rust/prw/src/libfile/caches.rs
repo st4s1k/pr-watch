@@ -20,13 +20,48 @@ struct Row {
 }
 
 const ROWS: [Row; 7] = [
-    Row { name: "Maven", base: Base::Home, root: ".m2/repository", jars_only: true },
-    Row { name: "Gradle", base: Base::Home, root: ".gradle/caches/modules-2", jars_only: true },
-    Row { name: "npm, yarn and pnpm", base: Base::Checkout, root: "node_modules", jars_only: false },
-    Row { name: "Python", base: Base::Checkout, root: ".venv/lib", jars_only: false },
-    Row { name: "Go", base: Base::Home, root: "go/pkg/mod", jars_only: false },
-    Row { name: "Cargo", base: Base::Home, root: ".cargo/registry/src", jars_only: false },
-    Row { name: "NuGet", base: Base::Home, root: ".nuget/packages", jars_only: false },
+    Row {
+        name: "Maven",
+        base: Base::Home,
+        root: ".m2/repository",
+        jars_only: true,
+    },
+    Row {
+        name: "Gradle",
+        base: Base::Home,
+        root: ".gradle/caches/modules-2",
+        jars_only: true,
+    },
+    Row {
+        name: "npm, yarn and pnpm",
+        base: Base::Checkout,
+        root: "node_modules",
+        jars_only: false,
+    },
+    Row {
+        name: "Python",
+        base: Base::Checkout,
+        root: ".venv/lib",
+        jars_only: false,
+    },
+    Row {
+        name: "Go",
+        base: Base::Home,
+        root: "go/pkg/mod",
+        jars_only: false,
+    },
+    Row {
+        name: "Cargo",
+        base: Base::Home,
+        root: ".cargo/registry/src",
+        jars_only: false,
+    },
+    Row {
+        name: "NuGet",
+        base: Base::Home,
+        root: ".nuget/packages",
+        jars_only: false,
+    },
 ];
 
 pub struct Caches {
@@ -37,20 +72,29 @@ pub struct Caches {
 impl Caches {
     /// The caches for the home folder and the checkout the command runs in.
     pub fn here(home: &str) -> Caches {
-        Caches { home: PathBuf::from(home), checkout: env::current_dir().ok().and_then(|dir| checkout_of(&dir)) }
+        Caches {
+            home: PathBuf::from(home),
+            checkout: env::current_dir().ok().and_then(|dir| checkout_of(&dir)),
+        }
     }
 
     /// Ok when the real path `real` is a file inside a cache (a jar, in a jar cache) or a folder inside one (below the root);
     /// else exit 2 naming the caches. `shown` is the path as it was written.
     pub fn check(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
-            self.root(row).is_some_and(|root| real != root && real.starts_with(&root))
-                && (!row.jars_only || real.is_dir() || (real.is_file() && real.extension().is_some_and(|ext| ext == "jar")))
+            self.root(row)
+                .is_some_and(|root| real != root && real.starts_with(&root))
+                && (!row.jars_only
+                    || real.is_dir()
+                    || (real.is_file() && real.extension().is_some_and(|ext| ext == "jar")))
         });
         if inside {
             Ok(())
         } else {
-            Err(fail(2, format!("{shown} is not in a package cache: only {}", self.said())))
+            Err(fail(
+                2,
+                format!("{shown} is not in a package cache: only {}", self.said()),
+            ))
         }
     }
 
@@ -64,18 +108,24 @@ impl Caches {
     pub fn check_search(&self, real: &Path, shown: &str) -> Result<(), Failure> {
         let inside = ROWS.iter().any(|row| {
             self.root(row).is_some_and(|root| real.starts_with(&root))
-                && (real.is_dir() || !row.jars_only || real.extension().is_some_and(|ext| ext == "jar"))
+                && (real.is_dir()
+                    || !row.jars_only
+                    || real.extension().is_some_and(|ext| ext == "jar"))
         });
         if inside {
             Ok(())
         } else {
-            Err(fail(2, format!("{shown} is not in a package cache: only {}", self.said())))
+            Err(fail(
+                2,
+                format!("{shown} is not in a package cache: only {}", self.said()),
+            ))
         }
     }
 
     /// True when the real path `real` is in a cache whose plain files may be read (not a jars-only one).
     pub fn reads_plain(&self, real: &Path) -> bool {
-        ROWS.iter().any(|row| !row.jars_only && self.root(row).is_some_and(|root| real.starts_with(&root)))
+        ROWS.iter()
+            .any(|row| !row.jars_only && self.root(row).is_some_and(|root| real.starts_with(&root)))
     }
 
     /// A row's root, as a real path (None: the folder is not there, there is no checkout, or the checkout's root is
@@ -94,7 +144,12 @@ impl Caches {
         let rows: Vec<String> = ROWS
             .iter()
             .map(|row| match row.base {
-                Base::Home => format!("{} (~/{}{})", row.name, row.root, if row.jars_only { ", jars" } else { "" }),
+                Base::Home => format!(
+                    "{} (~/{}{})",
+                    row.name,
+                    row.root,
+                    if row.jars_only { ", jars" } else { "" }
+                ),
                 Base::Checkout => format!("{} (this checkout's {})", row.name, row.root),
             })
             .collect();
@@ -105,5 +160,7 @@ impl Caches {
 /// The nearest folder up from `dir` that holds `.git` (a folder, or a file in a worktree).
 fn checkout_of(dir: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(dir).ok()?;
-    real.ancestors().find(|folder| folder.join(".git").exists()).map(Path::to_path_buf)
+    real.ancestors()
+        .find(|folder| folder.join(".git").exists())
+        .map(Path::to_path_buf)
 }

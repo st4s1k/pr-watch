@@ -13,7 +13,7 @@ export type SonarWorld = Pick<World, 'now' | 'say'> & {
   mainCommit(): string                              // origin/main now
   seen(): Seen | null                               // none: no scan yet
   saveSeen(s: Seen): void
-  scan(): { skipped?: string; failed?: string }     // sonar-rescan.sh --quiet; skipped: Docker or the server is down
+  scan(): { skipped?: string; failed?: string; note?: string }   // sonar-rescan.sh --quiet; skipped: Docker or the server is down; note: a stopped container was started
   issues(): Issue[]                                 // the open reliability and security issues
   maintainability(): number                         // the open maintainability count
   add(item: Item, lane: 'bugs' | 'tools'): { ok: boolean; said: string }
@@ -84,6 +84,7 @@ export function sonarLook(w: SonarWorld, tag: string): void {
   const seen = w.seen()
   if (head === seen?.commit) return                 // the same main: a nightly run is not scanned again
   const ran = w.scan()
+  if (ran.note) w.say(ran.note)
   if (ran.skipped || ran.failed) {
     const why = ran.skipped ?? ran.failed ?? ''
     w.say(ran.skipped ? `sonar: skipped, ${why}` : `sonar: failed, ${why.split('\n')[0]}`)

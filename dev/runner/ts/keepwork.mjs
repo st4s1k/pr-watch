@@ -9,7 +9,8 @@ export function keepWork(dir, name, why) {
   git(dir, 'rebase', '--abort')                     // a rebase settled halfway: its commit stays as it was
   if (!gitOut(dir, 'status', '--porcelain')) return null
   const branch = `stopped/${name}-${fileStamp(new Date())}`
-  const ok = gitOk(dir, 'checkout', '-q', '-b', branch) && gitOk(dir, 'add', '-A')
+  const ok = gitOk(dir, 'add', '-A')                // first: it settles an unmerged path as it is, markers included
+    && gitOk(dir, 'checkout', '-q', '-b', branch)
     && gitOk(dir, 'commit', '-q', '--no-verify', '-m', `${why}: what the session left uncommitted`)
   git(dir, 'checkout', '-q', '--detach')
   return { branch, ok }

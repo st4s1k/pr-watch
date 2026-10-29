@@ -73,6 +73,14 @@ class Moves(unittest.TestCase):
     def refused(self):
         return [line for line in self.log() if "would refuse" in line]
 
+    def test_a_sessions_done_from_pr_goes_through_finishing_and_is_not_refused(self):
+        """Seen on API-4664: `step done` at pr was refused (no row), nothing kept, the ticket stayed in PR open."""
+        self.steps("read", "plan", "planned", "build", "test", "pr", "done")
+        kept = files.read_json(states.path(self.state))["step"]["ABC-11"]
+        self.assertEqual(kept["state"], "done")
+        self.assertEqual([(one["from"], one["to"]) for one in kept["moves"][-2:]], [("pr", "finishing"), ("finishing", "done")])
+        self.assertEqual([line for line in self.log() if "refused" in line], [])
+
     def test_a_claim_of_the_story_leaves_a_done_subtask_done(self):
         self.steps("read", "plan", "planned", "build", "test", "pr")
         files.write_json(finish.path(self.state), {"ABC-11": {"story": "ABC-11", "merged": {"number": 1}}})
@@ -216,7 +224,8 @@ class Derived(unittest.TestCase):
         derive = states.derive_step
         self.assertEqual(derive({"step": "build"}, {}, False, done=True), "left")
         self.assertEqual(derive({"step": "build"}, {}, False, done=False), "build")
-        self.assertEqual(derive({"step": "pr"}, {}, False, done=True), "pr", "at pr, finish.py decides")
+        self.assertEqual(derive({"step": "pr"}, {}, False, done=True), "done", "Jira closed it: the check moves it on")
+        self.assertEqual(derive({"step": "pr"}, {}, False, done=False), "pr")
         self.assertEqual(derive({"step": "pr"}, {"delivered": {"merged": [5]}}, False), "done")
         owed = {"merged": {"number": 5}, "delivered": {"merged": [5]}}
         self.assertEqual(derive({"step": "pr"}, owed, False), "finishing", "its session still finishes the delivery")

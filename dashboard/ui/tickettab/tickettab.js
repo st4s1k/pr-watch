@@ -96,10 +96,11 @@ const ticketTab = (() => {
   async function stopGroup(key) {                       // Stop on a ticket's card on My PRs: its version from the groups' read
     if (stopping.has(key)) return;                      // a second press while the first is on its way
     stopping.add(key);
-    let refused = true;                                 // a Stop that worked leaves the button as it is: the card goes with the next read
+    let refused = true;                                 // a Stop that worked leaves the button as it is: its card goes at once
     try {
       const got = await send(key, "stop", {}, (tickets[key] || {}).version || "0.0");
-      if (got && got.ok === false) toast(got.message || "Stop failed", true); else refused = false;
+      if (got && got.ok === false) toast(got.message || "Stop failed", true);
+      else { refused = false; delete tickets[key]; delete missed[key]; }   // not kept for a second read (ui/groupskeep/)
     } catch (e) { toast("Stop failed", true); }
     stopping.delete(key); groupsAt = 0; renderPrs();
     if (refused) for (const button of document.querySelectorAll("[data-tgstop]")) if (button.dataset.tgstop === key) button.disabled = false;   // the markup is the same, so the page keeps bind()'s disabled

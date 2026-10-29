@@ -119,13 +119,13 @@ class MyTickets(unittest.TestCase):
                          "your PR first, then Jira's rank; In Review in no active sprint: Started; the others folded")
         first = "document.querySelector('.tkrow[data-key=\"API-7\"]')"
         self.assertEqual(page.js(f"(r => [r.querySelector('.tkey').textContent, r.querySelector('.otitle').textContent,"
-                                 f" r.querySelector('.tkown').textContent.trim(), r.querySelector('.tkstat').textContent])({first})"),
-                         ["API-7 ↗", "Retry the payment call", "PR #199 · on My PRs",
-                          "In Progress in Jira \u00b7 3 pts \u00b7 ↑ High"], "key, title, owner line, the row's own status")
+                                 f" r.querySelector('.tkown').textContent.trim()])({first})"),
+                         ["API-7 ↗", "Retry the payment call", "PR #199 · on My PRs"],
+                         "key, title, owner line (status and priority moved to the side column)")
         self.assertEqual(page.js(f"(r => [r.querySelector('.otitle').title, r.querySelector('a.tkey').href,"
-                                 f" r.querySelector('.tkprio.high').textContent, r.querySelector('.why a').getAttribute('href')])({first})"),
+                                 f" r.querySelector('.why a').getAttribute('href')])({first})"),
                          ["API-1: Payouts · Story", f"http://127.0.0.1:{self.jira.server_address[1]}/browse/API-7",
-                          "↑ High", "#my-prs/api/199"])
+                          "#my-prs/api/199"])
         for at in range(2):
             page.js(f"document.querySelectorAll('.tgroup.fold')[{at}].click()")
         self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10", "API-9", "API-6"],
@@ -143,13 +143,14 @@ class MyTickets(unittest.TestCase):
         page.wait("tab === ':mine'")
         self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the PR's card on My PRs")
         self.assertEqual([path for _, path, _, _ in StandIn.heard], ["/rest/api/3/field", "/rest/api/3/status",
-                                                                     "/rest/api/3/search/jql", "/rest/api/3/search/jql"],
-                         "the fields, the statuses, your tickets, their subtasks")
+                                                                     "/rest/api/3/myself", "/rest/api/3/search/jql",
+                                                                     "/rest/api/3/search/jql"],
+                         "the fields, the statuses, who you are, your tickets, their subtasks")
         self.assertEqual(page.errors(), [])
 
     def test_the_flow_at_the_top_turns_its_switches_into_config_json_and_settings_log(self):
         """Item "Plan, Build and Ready: My tickets' flow runs by itself", part 2: under the line, ui/mineflow/'s
-        stepper, Plan and Build (Ready went 2026-10-17), all off, then "then My PRs: Review, Fix, Push, Merge"; each name shows its "?"
+        stepper, Plan, Build and Fully automatic, all off, then "then My PRs: Review, Fix, Push, Merge"; each name shows its "?"
         words; a switch turns at once, through the page's act, into config.json's block "tickets" and settings.log."""
         self.addCleanup(self.box.edit_config, lambda config: config.pop("tickets", None))
         page = self.page(self.url + "#my-tickets")
@@ -158,7 +159,8 @@ class MyTickets(unittest.TestCase):
                                  f" s.querySelector('b').dataset.help, s.querySelector('input').checked,"
                                  f" s.querySelector('input').hasAttribute('data-switch')]), f.querySelector('.flowtail').textContent,"
                                  f" f.previousElementSibling === null && f.parentElement.previousElementSibling.className])({flow})"),
-                         [[["Plan", "ticket_plan", False, False], ["Build", "ticket_build", False, False]], "then My PRs: Review, Fix, Push, Merge · stops at Plan: off", "bandnote"])
+                         [[["Plan", "ticket_plan", False, False], ["Build", "ticket_build", False, False],
+                          ["Fully automatic", "ticket_full", False, False]], "then My PRs: Review, Fix, Push, Merge · stops at Plan: off", ""])
         self.assertIn("Only Start plans a ticket.", page.js("switchHelp.text('ticket_plan')"))
         page.click(".tkflow .flowstep:first-child input")
         page.wait("document.querySelector('.tkflow .flowstep').classList.contains('on')")
@@ -170,11 +172,11 @@ class MyTickets(unittest.TestCase):
         page.wait("!document.querySelector('.tkflow .switch.busy') && document.querySelectorAll('.tkflow .flowstep.on').length === 2")
         self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": True, "auto_build": True})
         self.assertEqual(page.js("[...document.querySelectorAll('.tkflow .flowlink')].map(l => l.classList.contains('on'))"),
-                         [True], "lit between two that are on")
+                         [True, False], "lit between two that are on; Fully automatic is off")
         page.click(".tkflow .flowstep:first-child input")
         page.wait("!document.querySelector('.tkflow .switch.busy') && document.querySelectorAll('.tkflow .flowstep.on').length === 1")
         self.assertEqual(page.js("[...document.querySelectorAll('.tkflow .flowlink')].map(l => l.classList.contains('on'))"),
-                         [False], "lit only between two that are on: Plan is off")
+                         [False, False], "lit only between two that are on: Plan is off")
         self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": False, "auto_build": True})
         self.assertEqual(page.errors(), [])
 
@@ -285,6 +287,7 @@ class MyTickets(unittest.TestCase):
                          {"step": {"API-8": {"state": "plan", "version": 7, "at": "2026-10-20T10:00:00Z"}}})
         self.addCleanup(os.remove, os.path.join(self.box.state, "tickets", "states.json"))
         page.click(g + " [data-tgstop]")
+        page.click("#dlgB1")                              # Stop asks first
         page.wait("document.querySelector('#toast').className.includes('bad')")
         self.assertEqual(page.js("document.querySelector('#toastText').textContent"), "This ticket changed: reload")
         page.wait("!!document.querySelector('" + g + " [data-tgstop]') && !document.querySelector('" + g + " [data-tgstop]').disabled")
@@ -293,22 +296,18 @@ class MyTickets(unittest.TestCase):
 
     def test_a_click_on_a_row_pr_watchs_session_holds_opens_its_card_and_stop_ends_its_session(self):
         """Item: "Start on a ticket", part 6, and "My PRs groups PRs by ticket", part 4. A running ticket's card here
-        is short: a link to My PRs, the flow, Open in Jira. Its question, steps, repo, criteria, Open terminal and
+        has none: the row's My PRs button jumps to it. Its question, steps, repo, criteria, Open terminal and
         Stop are on its My PRs card; Stop ends the session and the row has Resume back on My tickets."""
         window = self.held("plan", "Voided only, or Cancelled too?")
         page = self.page(self.url + "#my-tickets")
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "closed at first")
         page.click('.tkrow[data-key="API-8"] .otitle')
-        page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
-        card = "document.querySelector('.tkcard')"
-        self.assertEqual(page.js(f"[{card}.previousElementSibling.dataset.key, {card}.previousElementSibling.className,"
+        self.assertEqual(page.js(f"[document.querySelectorAll('.tkcard').length,"
                                  f" document.querySelector('.tkrow[data-key=\"API-8\"] .tkown').textContent.trim(),"
-                                 f" {card}.querySelector('.tkonprs').getAttribute('href'), {card}.querySelector('.tkonprs').textContent,"
-                                 f" {card}.querySelectorAll('.tq, .abox, .danger, .tsteps').length,"
-                                 f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
-                                 ".map(b => b.textContent)]"),
-                         ["API-8", "tkrow open", "You: answer its question before it plans the build.",
-                          "#my-prs/ticket/API-8", "On My PRs ›", 0, ["Open in Jira"]])
+                                 f" document.querySelector('.tkrow[data-key=\"API-8\"] .tabjump').getAttribute('href'),"
+                                 f" document.querySelector('.tkrow[data-key=\"API-8\"] .tabjump').textContent]"),
+                         [0, "You: answer its question before it plans the build.", "#my-prs/ticket/API-8", "My PRs"],
+                         "nothing to open while its session runs: the row's My PRs button jumps to its card there")
         g = self.on_my_prs(page)
         self.assertEqual(page.js(f"[[...document.querySelectorAll('{g} .pstate > *')].map(e => e.textContent.trim()), document.querySelector('{g} .byline .repo').textContent,"
                                  f" [...document.querySelectorAll('{g} .mrbody > div')].map(d => d.textContent),"
@@ -319,18 +318,20 @@ class MyTickets(unittest.TestCase):
                           [["Read", "done"], ["Plan", "you"], ["Build", "wait"], ["Test", "wait"], ["PR", "wait"]],
                           ["Open terminal", "Stop"]])
         page.click(g + " [data-tgstop]")
+        page.click("#dlgB1")                              # Stop asks first
         page.wait(f"!document.querySelector('{g}.tgcard')")
         self.assertNotEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
                             "its window closed")
         page.js("location.hash = '#my-tickets'; 0")
         state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .tkown') || {}).textContent"
         page.wait(f"({state} || '').trim() === 'You: you stopped it. Resume goes on from its plan.'")
-        page.click('.tkrow[data-key="API-8"] .otitle')    # the tab drew anew: closed
+        page.click('.tkrow[data-key="API-8"] .otitle')    # the tab drew anew: closed; the ended session's card holds Resume
         page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
+        card = "document.querySelector('.tkcard')"
         self.assertEqual(page.js(f"[document.querySelector('.tkrow[data-key=\"API-8\"] .tkact button').textContent,"
                                  f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
                                  f".map(b => b.textContent), {card}.querySelectorAll('.tsay').length]"),
-                         ["Resume", ["Resume", "Open in Jira"], 0], "the card says no sentence: the row's owner line does")
+                         ["Resume", ["Resume"], 0], "the card says no sentence: the row's owner line does")
         enter = "(r => { r.focus(); r.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })" \
                 "(document.querySelector('.tkrow[data-key=\"API-8\"]'))"
         page.js(enter)

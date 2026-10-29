@@ -1,9 +1,9 @@
-"""A subtask left at its plan with no session, started again once what it needs is done. API-5158 (the integration
-tests) was started before API-5159 (the code they test); its session saw the order could not work and ended, and the
-story's session took API-5159. API-5159 merged, yet nothing started API-5158: it was neither among the story's
-"waiting" nor a To Do ticket, so its row said "No session on it." with no button. Such a subtask (stalled()) goes after
-the waiting ones once every subtask it needs is merged or closed (ready()); until then its row says what it waits for
-(lines()). A subtask that was stopped, or that you claimed, is never one of them."""
+"""A subtask left at its plan with no session, started again once what it needs is done. A story's integration-test
+subtask was started before the subtask with the code they test; its session saw the order could not work and ended,
+and the story's session took the code subtask. That one merged, yet nothing started the tests: it was neither among
+the story's "waiting" nor a To Do ticket, so its row said "No session on it." with no button. Such a subtask
+(stalled()) goes after the waiting ones once every subtask it needs is merged or closed (ready()); until then its row
+says what it waits for (lines()). A subtask that was stopped, or that you claimed, is never one of them."""
 from __future__ import annotations
 
 import sys

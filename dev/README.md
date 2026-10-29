@@ -73,6 +73,7 @@ Layout:
 - `usage/`: `usage.ts` (`run-queue.sh usage`: the usage hook, the get-usage skill, the dev board; its parts `logs.ts`, `reading.ts`, `watch.ts` and `words.ts`, its reads and writes in `usageworld.mjs`, Python's rounding and times in `py.ts`), `builds.ts` and `budget.ts` (the builds' own use and budget; `--series` gives the week, the builds' and PR Watch's use as courses, your sessions are the rest), `curve.ts` (the builds' and the pause curves), `pieces.ts` (auto (daily)'s line in pieces), `workday.ts`, `tenths.ts`, `buildcost.mjs` (`run-queue.sh buildcost`), `limit-alert.mjs` (`run-queue.sh limit-alert`) and its data, `usage-*.json` (not in git).
 - `hooks/`: the dev session's hooks: `sessionsize.ts` (`run-queue.sh session-size-reminder`, on each prompt) and
   `resumeclear.ts` (`run-queue.sh resume-after-clear`, after /clear), each with its `.mjs`.
+- `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change ends "by you, on the board" (the board's calls set `PRW_BY=board`) or "by Claude, from the command line"; a setting line gives its old and new value. The Gate box's mode is not logged yet.
 - `queue.log`'s cost on each session line is that session's own: its transcript and its agents' (`run-queue.sh usage --session`,
   by its session id), the same as `run-queue.sh buildcost` and the dev board show; `usage --since` stays for all use.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,

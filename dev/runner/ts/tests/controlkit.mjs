@@ -4,7 +4,7 @@ import { laneName } from '../../../devboard/hooks/reader/lanestate.ts'
 
 // <alive>: the tmux sessions that run; <files>: state/'s files and their text; pidsOf: the runners' sessions' pids,
 // laneOf: the runner each one's own Pause holds; <marks>: the lanes' marks, { runner: { seen: '…' } } (lanestate.ts).
-export function controlWorld({ alive = [], files = {}, marks = {}, now = new Date(2026, 9, 7, 18, 2, 0) } = {}) {
+export function controlWorld({ alive = [], files = {}, marks = {}, board = false, now = new Date(2026, 9, 7, 18, 2, 0) } = {}) {
   const w = {
     t: '/t',
     log: '/t/state/queue.log',
@@ -38,6 +38,7 @@ export function controlWorld({ alive = [], files = {}, marks = {}, now = new Dat
     say: (line) => w.said.push(line),
     print: (line) => w.printed.push(line),
     now: () => now,
+    board,
     sleep: (s) => w.slept.push(s),
   }
   return w

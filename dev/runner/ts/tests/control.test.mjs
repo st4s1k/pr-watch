@@ -63,7 +63,7 @@ test('Pause writes when, ends each runner session by its pid and says so; Resume
   pause(w)
   assert.equal(w.read('PAUSED'), '2026-10-07T18:02:00\n')
   assert.deepEqual(w.ended, ['701', '702'])
-  assert.deepEqual(w.said, ['paused by you: the Claude sessions stop now and go on at Resume'])
+  assert.deepEqual(w.said, ['paused by Claude, from the command line: the Claude sessions stop now and go on at Resume'])
   resume(w)
   assert.equal(w.there('PAUSED'), false)
   assert.deepEqual(w.printed, ['paused', 'resumed (each runner goes on once the health check is green)'])
@@ -76,7 +76,7 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   assert.equal(pause(w, 'bugs'), 0)
   assert.deepEqual([w.ended, marks(w)], [['702'], ['PAUSED-bugs', 'PAUSED-tools']])
   assert.equal(w.read('PAUSED-bugs'), '2026-10-07T18:02:00\n')
-  assert.deepEqual(w.said, ["[bugs] paused by you: the bug runner's Claude session stops now and goes on at Resume"])
+  assert.deepEqual(w.said, ["[bugs] paused by Claude, from the command line: the bug runner's Claude session stops now and goes on at Resume"])
   assert.equal(resume(w, 'bugs'), 0)
   assert.deepEqual(marks(w), ['PAUSED-tools'])
   assert.deepEqual(w.printed, ['the bug runner paused',
@@ -85,7 +85,7 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   assert.deepEqual(w.ended, ['702', '701', '702', '703'])
   resume(w)
   assert.deepEqual(marks(w), ['PAUSED-tools'])
-  assert.equal(w.said.at(-1), 'resume pressed')
+  assert.equal(w.said.at(-1), 'resumed every runner, by Claude, from the command line')
   assert.equal(pause(w, 'errors'), 2)               // nothing pauses so: said, nothing paused
   assert.deepEqual([w.printed.at(-1), marks(w)], ['nothing called errors pauses: queue, bugs, testfix, tools, rust or tests', ['PAUSED-tools']])
 })
@@ -113,11 +113,11 @@ test('pause tests: the suite running now ends, the job started again to wait for
   assert.equal(w.read('PAUSED-tests'), '2026-10-07T18:02:00\n')
   assert.deepEqual([w.ended, w.killed], [[], ['pr-watch-tests']])   // no runner's session; the suite ends
   assert.deepEqual(w.started, [`pr-watch-tests ${NICE} /t/run-queue.sh tests`])
-  assert.deepEqual(w.said, ['tests: paused by you: the suite running now ends; at Resume the newest release is tested'])
+  assert.deepEqual(w.said, ['tests: paused by Claude, from the command line: the suite running now ends; at Resume the newest release is tested'])
   assert.deepEqual(w.printed, ['the tests job paused'])
   assert.equal(resume(w, 'tests'), 0)
   assert.deepEqual(marks(w), [])
-  assert.equal(w.said.at(-1), 'tests: resume pressed')
+  assert.equal(w.said.at(-1), 'tests: resumed by Claude, from the command line')
   assert.equal(w.printed.at(-1), 'the tests job resumed: it tests the newest release within 2 min')
   const idle = controlWorld({ alive: ['pr-watch-tests'], files: { 'tests-job.json': '{"state": "idle"}\n' } })
   pause(idle, 'tests')                              // no suite runs: the job naps on, held at its next look

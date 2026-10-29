@@ -37,7 +37,12 @@ export type ControlWorld = TmuxWorld & {
   print(line: string): void                         // to the caller
   now(): Date
   sleep(seconds: number): void
+  board: boolean                                    // the dev board ran the command (its calls set PRW_BY=board)
 }
+
+// Who did it, for queue.log (the maintainer, 2026-10-27: "isn't there a log on devboard actions? marked by you or by
+// me"): a board press is the maintainer's, a command from a shell is Claude's
+export const whoIs = (w: Pick<ControlWorld, 'board'>) => (w.board ? 'by you, on the board' : 'by Claude, from the command line')
 
 export const WATCHDOG = 'pr-watch-watchdog'
 export { BUGS, ERRORS, HEALTH, QUEUE, RUST, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
@@ -116,12 +121,14 @@ export const STARTS: Record<string, { name: string; said: string }> = {
 export function startOne(w: ControlWorld, command: string) {
   const how = STARTS[command]!
   startRunner(w, how.name)
+  w.say(`${laneBy('tmux', how.name)?.tag ?? ''}start: ${how.said}, ${whoIs(w)}`)
   w.print(`${how.said}: tmux attach -t ${how.name}`)
 }
 
 // run-queue.sh start-tests (the board's Start on the Tests job card): the tests job runs, whatever turned it off
 export function startTests(w: ControlWorld) {
   startLoop(w, TESTS)
+  w.say(`tests: start: the tests job runs, ${whoIs(w)}`)
   w.print(`the tests job runs: tmux attach -t ${TESTS}`)
 }
 
@@ -138,6 +145,7 @@ export function stopAfter(w: ControlWorld, command: string) {
   const how = STOPS[command]!
   for (const f of how.files) w.touch(f)
   for (const r of RUNNERS) if (how.files.includes(r.stop)) w.remove(MARK + r.name)
+  w.say(`stop: ${how.said}, ${whoIs(w)}`)
   w.print(how.said)
 }
 
@@ -154,6 +162,7 @@ export function turnOff(w: ControlWorld, command: string) {
   w.kill(off.name)
   if (off.name === WATCHDOG) w.forgetSeen()         // what goes wrong while
   // it is off is yours: started again, it looks only at what comes after
+  w.say(`stop: ${off.what} is off, ${whoIs(w)}`)
   w.print(`${off.what} is off (start turns it on)`)
 }
 
@@ -166,8 +175,8 @@ export function pause(w: ControlWorld, lane = '') {
   w.write(lane ? pauseFile(lane) : 'PAUSED', isoSeconds(w.now()) + '\n')
   if (lane === 'tests') return pauseTests(w)
   for (const pid of w.pids(lane)) w.end(pid)
-  w.say(lane ? `${tagOf(lane)}paused by you: ${runnerOf(lane)}'s Claude session stops now and goes on at Resume`
-    : 'paused by you: the Claude sessions stop now and go on at Resume')
+  w.say(lane ? `${tagOf(lane)}paused ${whoIs(w)}: ${runnerOf(lane)}'s Claude session stops now and goes on at Resume`
+    : `paused ${whoIs(w)}: the Claude sessions stop now and go on at Resume`)
   w.print(lane ? `${runnerOf(lane)} paused` : 'paused')
   return 0
 }
@@ -176,7 +185,7 @@ export function pause(w: ControlWorld, lane = '') {
 // starts none until Resume, testsworld.mjs); a job that runs no suite naps on, held at its next look; one that does not
 // run stays so
 function pauseTests(w: ControlWorld) {
-  w.say('tests: paused by you: the suite running now ends; at Resume the newest release is tested')
+  w.say(`tests: paused ${whoIs(w)}: the suite running now ends; at Resume the newest release is tested`)
   if (/"state":\s*"running"/.test(w.read('tests-job.json')) && w.has(TESTS)) {
     w.kill(TESTS)
     startLoop(w, TESTS)
@@ -197,11 +206,11 @@ export function resume(w: ControlWorld, lane = '') {
   if (underTop) w.remove('PAUSED')
   if (!lane || lane === 'tools') addHeld(w, held)
   if (lane === 'tests') {
-    w.say('tests: resume pressed')
+    w.say(`tests: resumed ${whoIs(w)}`)
     w.print('the tests job resumed: it tests the newest release within 2 min')
     return 0
   }
-  w.say(lane ? `${tagOf(lane)}resume pressed for ${runnerOf(lane)}` : 'resume pressed')
+  w.say(`${tagOf(lane)}resumed ${lane ? runnerOf(lane) : 'every runner'}, ${whoIs(w)}`)
   const still = underTop ? [] : PAUSE_LANES.filter((l) => l !== lane && w.there(pauseFile(l))).map(runnerOf)
   const top = underTop ? "; the top line's Pause is over, the other runners are paused on their own" : ''
   w.print(`${lane ? `${runnerOf(lane)} resumed (it goes` : 'resumed (each runner goes'} on once the health check is ` +
@@ -216,7 +225,7 @@ function pauseOthers(w: ControlWorld, lane: string) {
 
 // The dev board's ‖ "pause here" on a queue's row (pauseat.ts): <lane>'s runner pauses before the item <title>; no
 // title takes the mark away (its line's ×). 2 for a lane that is none
-export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'print'>, lane: string, title: string) {
+export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'print' | 'board'>, lane: string, title: string) {
   if (!(RUNNER_PAUSES as readonly string[]).includes(lane)) {
     w.print(`no runner ${lane}: queue, bugs, testfix, tools or rust`)
     return 2
@@ -224,7 +233,7 @@ export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'prin
   if (title.trim()) w.write(pauseAtFile(lane), title.trim() + '\n')
   else w.remove(pauseAtFile(lane))
   const who = runnerOf(lane)
-  w.say(`${tagOf(lane)}${title.trim() ? `pause here set: ${who} pauses before "${title.trim()}"` : `pause here taken away for ${who}`}`)
+  w.say(`${tagOf(lane)}${title.trim() ? `pause here set: ${who} pauses before "${title.trim()}"` : `pause here taken away for ${who}`}, ${whoIs(w)}`)
   w.print(title.trim() ? `${who} pauses before "${title.trim()}"` : `${who}: no pause here`)
   return 0
 }

@@ -20,6 +20,7 @@ import { keepPicks } from './listsio.ts'
 import { isDone, isParked, isQueue, listOf, type ListKey, type QueueKey } from './lists.ts'
 import { markHere } from './vipio.ts'
 import { parkHere, unparkHere } from './parkio.ts'
+import { BY_BOARD } from './switches.ts'
 import { board, changedByPress, clicked, closes, fold, letGo, moveList, PANE, paths, pickDay, shown, statusText, view, wheelTo } from './state.ts'
 
 const ROW: Record<string, number> = { up: -1, down: 1 }
@@ -110,7 +111,7 @@ async function pauseHere($: EngineInterface, list: QueueKey, title: string) {
   $.ui.invalidate('ui.render')
   try {
     const r = await $.process.run(['/bin/bash', board.tools + paths.queue, 'pause-at', list, ...(title ? [title] : [])],
-      { cwd: board.tools, timeoutMs: 20000 })
+      { cwd: board.tools, timeoutMs: 20000, env: BY_BOARD })
     if (r.exitCode !== 0) throw new Error(r.stderr.trim() || r.stdout.trim() || 'exit ' + r.exitCode)
   } catch (err) {
     $.ui.toast('Could not set the pause here: ' + (err instanceof Error ? err.message : String(err)))

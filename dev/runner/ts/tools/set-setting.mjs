@@ -2,13 +2,28 @@
 // (runner/ts/settingwrite.mjs, the file's one writer); the dev board's presses run it. Part: plan.model, plan.effort,
 // build.model, build.effort, workflows (true or false) or source. Also `set-setting keep-logs-days <N>`: the days the
 // dev logs' archive is kept (a whole number from 7 to 365).
+import { join } from 'node:path'
 import { RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
 import { KEEP_DAYS, MAX_DAYS } from '../../../devboard/hooks/reader/logtable.ts'
+import { whoIs } from '../control.ts'
+import { settingsFrom } from '../../../devboard/hooks/reader/sessionsettings.ts'
 import { setKeepDays, setSetting } from '../settingwrite.mjs'
-import { folders } from '../world.mjs'
+import { folders, readJson, sayer } from '../world.mjs'
 
 const LANES = Object.fromEntries(RUNNERS.map((r) => [r.session, r.env]))   // a runner's name here, its key in sessions.json
 const PARTS = ['plan.model', 'plan.effort', 'build.model', 'build.effort', 'workflows', 'source']
+
+// A lane's part as the file holds it now: 'plan.model' is the plan stage's model, 'workflows' on or off
+const valueOf = (t, lane, part) => {
+  const lanes = settingsFrom(readJson(join(t, 'state', 'sessions.json')))[lane]
+  const v = part.split('.').reduce((o, k) => o?.[k], lanes)
+  return typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v)
+}
+
+// queue.log: the setting's name and what it was and is, and who changed it (the maintainer, 2026-10-27: "Queue it")
+const said = (name, was, now) => {
+  if (was !== now) sayer(folders())(`setting: ${name}: ${was} → ${now}, ${whoIs({ board: process.env.PRW_BY === 'board' })}`)
+}
 
 export const main = (args) => {
   const [runner = '', part = '', value] = args
@@ -17,10 +32,15 @@ export const main = (args) => {
     if (!Number.isInteger(days) || days < KEEP_DAYS || days > MAX_DAYS) {
       throw new Error(`usage: run-queue.sh set-setting keep-logs-days <${KEEP_DAYS} to ${MAX_DAYS}>`)
     }
-    return setKeepDays(folders().t, days)
+    const was = readJson(join(folders().t, 'state', 'sessions.json'))?.keepLogsDays ?? KEEP_DAYS
+    setKeepDays(folders().t, days)
+    return said('days the logs are kept', was, days)
   }
   if (!Object.hasOwn(LANES, runner) || !PARTS.includes(part) || (part !== 'workflows' && !value)) {
     throw new Error('usage: run-queue.sh set-setting <' + Object.keys(LANES).join('|') + '> <' + PARTS.join('|') + '> [value]')
   }
-  setSetting(folders().t, LANES[runner], part, value)
+  const t = folders().t
+  const was = valueOf(t, LANES[runner], part)
+  setSetting(t, LANES[runner], part, value)
+  said(`${runner} ${part}`, was, valueOf(t, LANES[runner], part))
 }

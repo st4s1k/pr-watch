@@ -22,10 +22,14 @@ export const STOP_QUESTION = 'Stop everything the development flow runs? Stop no
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
+// The variable the board's calls set (PRW_BY=board), so queue.log says a press from a command (control.ts's whoIs)
+export const BY_BOARD = { PRW_BY: 'board' }
+
 // run-queue.sh with `args`: '' when it went, else why not
 export async function runQueue($: EngineInterface, args: string[]) {
   try {
-    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, ...args], { cwd: board.tools, timeoutMs: 20000 })
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, ...args],
+      { cwd: board.tools, timeoutMs: 20000, env: BY_BOARD })
     return r.exitCode === 0 ? '' : r.stderr.trim() || 'exit ' + r.exitCode
   } catch (err) {
     return message(err)

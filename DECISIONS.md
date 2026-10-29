@@ -4357,6 +4357,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   rebase before fixes) goes, the owner asks for each job; Draft, Held and Your call stay owned by the maintainer; a
   check sends only Merged and Closed as moves, every other fact is an event to the owner (today any row,
   bin/core/statemachine.py allowed()). The spec's new step 4 has seven parts, riskiest first (dev/specs/state-machine.md).
+  Then (2026-10-29): when an owner is done and the picture holds several things to do, a fixed priority picks one, the
+  highest: (1) merged or closed, which ends it; (2) a conflict with main, solved first; (3) staged fixes, pushed; (4)
+  behind main, rebased (seconds, so fixes and tests then run once on today's main); (5) a failing check, run again,
+  then fixed; (6) review findings and teammates' comments, fixed; (7) a head not reviewed, reviewed; (8) approved and
+  green, merged. A step that runs is never interrupted: what else is due waits for its done, then the priority picks
+  again. Why: orders #170, 2026-10-29: Lena's comments and "behind main" came at once; PR Watch started the fix
+  session at 16:34 and rebased the branch under it at 16:38. The maintainer: "there should be a priority to states,
+  if from one state you can get to multiple states, like rebasing, or fixing, then there should be a priority", then
+  "yes" to this order.
 
 - **Everything PR Watch writes on the user's Mac has one owner and a lifetime; logs hold today, archives a week
   (2026-10-28).** Whoever creates a file or folder under the state folder removes it when its PR, ticket, session or

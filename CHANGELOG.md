@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review pass keeps one record of why it waits, part 1
+
+- **Fixed** A queued review's card now names the hold that ends last. Say Claude's plan limit and a Usage tab limit
+  both hold it. The card shows the later one, and the review starts only after it ends. Before, the card always named
+  the plan limit.
+- **Changed** `background/held.json` now keeps why a pass waits and until when. It replaces `background/usageheld.json`
+  and `background/planlimit.json`, which are moved into it once. The network pause, the working hours and Pause
+  follow in later releases.
+
 ## v1.265.10 · 2026-10-29
 
 ### Logs: Keep logs for (days), and the past days after midnight

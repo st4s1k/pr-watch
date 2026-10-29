@@ -26,7 +26,7 @@ def open(config, request, now):  # noqa: A001  (the route's name for it)
     repo, _, number = key.partition("#")
     if not repo or not number.isdigit():
         return refused(400, "no PR named")
-    held = reviews.usage_wait(config, key, now).get("usageWait")
+    held = reviews.held_card(config, key, now).get("usageWait")
     if not held:
         return refused(409, f"{key.replace('#', ' #')}: no limit holds it now")
     try:

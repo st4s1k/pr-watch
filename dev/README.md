@@ -554,6 +554,9 @@ session's cost); each session's answer in `sessions/`.
   is its own container. That name needs `127.0.0.1 host.docker.internal` in /etc/hosts, a sudo step you run:
   `echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts`. Then `sonar auth login --server
   http://host.docker.internal:9000` and `sonar integrate claude --non-interactive`.
+- **`sonar-up.sh`** runs first in every scan: a stopped `sonarqube` container is started and waited for (up to 3 min;
+  queue.log: `sonar: started its stopped container`, nothing on the board). Only Docker down, no container, a start that
+  fails or a server not up after 3 min exit 3 with their own plain line.
 - **`sonar-rescan.sh`** scans origin/main and prints the open counts and the quality gate. The scanner runs on the Mac
   (`@sonar/scan` 5.0.2 through npx, with the node the runner finds, 22.18+; it fetches its own Java once): the Docker
   image is amd64 only and its emulated Node died in the JavaScript/TypeScript part. `--quiet` only scans (what the

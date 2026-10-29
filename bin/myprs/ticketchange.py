@@ -24,12 +24,11 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import jira  # noqa: E402
 from core.host import Host  # noqa: E402
 from myprs import criteria, decisioncheck  # noqa: E402
+from tickets import search  # noqa: E402
 
 KEY = "ticketChanged"                                  # the record's mark: {"say", "at", "queued"}
 READ = "ticketRead"                                    # the record's print of its ticket: {"at", "keys"}
 REREAD = "ticketReread"                                # a start file's: this pass reads the ticket again for a change
-SEARCH = "/rest/api/3/search/jql"
-ME = "/rest/api/3/myself"
 FIELDS = ["summary", "description", "comment", "parent", "issuetype"]
 CHUNK = 100                                            # keys per search: a JQL of bounded length
 GONE = 400                                             # Jira's answer to a search naming a key gone or not yours to see
@@ -82,7 +81,7 @@ def print_of(fields: Dict[str, Any], me: Optional[str] = None, recorded: Optiona
 def _me(host: Host, site: str) -> Optional[str]:
     """Your Jira account's id, None when Jira does not say (the status comment then counts, as any other)."""
     try:
-        return host.jira.call(site, ME).get("accountId")
+        return jira.me(site, host.jira).get("accountId")
     except jira.Failed:
         return None
 
@@ -98,8 +97,7 @@ def _found(host: Host, site: str, keys: List[str], me: Optional[str], recorded: 
     for start in range(0, len(keys), CHUNK):
         part = keys[start:start + CHUNK]
         try:
-            page = host.jira.call(site, SEARCH, {"jql": f"key in ({', '.join(part)})", "fields": FIELDS,
-                                                 "maxResults": CHUNK})
+            issues = search.pages(host, site, f"key in ({', '.join(part)})", FIELDS)
         except jira.Failed as failure:
             if failure.status != GONE:
                 raise
@@ -107,7 +105,7 @@ def _found(host: Host, site: str, keys: List[str], me: Optional[str], recorded: 
                 for key in part:
                     found.update(_found(host, site, [key], me, recorded))
             continue                                      # that one key alone: gone, as Jira no longer gives it
-        for issue in page.get("issues") or []:
+        for issue in issues:
             found[issue["key"]] = print_of(issue.get("fields") or {}, me, recorded)
     return found
 

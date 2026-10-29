@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Jira is asked who you are once per login
+
+- **Fixed** Jira gets fewer calls at every check. Who you are is asked once per login and kept; a new login asks again.
+- **Changed** The ticket-change check reads every page of its search, as My tickets does, so both give the same list.
+
 ## v1.265.12 · 2026-10-29
 
 ### One function says whether and how a session ended

@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
+import { LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
 import { BUGS, pauseFile, QUEUE, RUST, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 import { codeStamp } from './codestamp.mjs'
 import { controlWorld } from './controlworld.mjs'
@@ -31,7 +32,8 @@ const isFile = (path) => {                          // as bash's [ -f <path> ]
 }
 
 // The lane's VIP marks as they read now ('' none): their text, so a new mark changes what the gate's wait looks at
-const vipText = (f) => (f.pauses ? readText(join(f.s, vipFile(f.pauses))) : '')
+const moved = (f) => existsSync(join(f.s, LANE_IDS))   // the state files are named by the ids
+const vipText = (f) => (f.pauses ? readText(join(f.s, vipFile(f.pauses, moved(f)))) : '')
 
 // The VIP calls of a loop's world (vip.ts): the lane's first mark while its item is queued (<names>: the queued item
 // names, read at each call) and not being shipped (<shipping>: its title); one item's mark gone. The one owner of the marks' file
@@ -49,7 +51,7 @@ export function vipWorld(f, names, shipping) {
 export function waitsWorld(f) {
   return {
     stopped: () => readText(join(f.s, 'STOPPED')),
-    paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses)))),
+    paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses, moved(f))))),
     came: (file) => file !== '' && isFile(file),
     red: () => {                                    // green when health.json is younger than 90 s, else it checks now
       const ran = tool('health-check', '--cached', '90')

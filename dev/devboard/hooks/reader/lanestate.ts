@@ -1,16 +1,20 @@
 // A lane's marks, all in one file, state/lane-<lane>.json (the maintainer, 2026-10-27, "Queue in tools, all three
 // parts": one state file per lane): {"seen": …, "tries": …, "shipped": …, "doneSeen": …}, each value the text of the
 // small file it replaces. The runner (runner/ts/lanestate.mjs) writes them; the board reads. Pure.
-import { laneBy } from './lanetable.ts'
+import { idOf, laneBy } from './lanetable.ts'
 
 export type Kind = 'seen' | 'tries' | 'shipped' | 'doneSeen'
 export const KINDS: Kind[] = ['seen', 'tries', 'shipped', 'doneSeen']
 
-// The lane a key names: its state name (lanetable.ts; the watchdog's key is a session, the runner's own an env name)
-export const laneName = (key: string) => (laneBy('session', key) ?? laneBy('env', key))?.state ?? key
+// The lane a key names: its state name, or its id once the ids are taken (moved; lanetable.ts: the watchdog's key is a
+// session, the runner's own an env name)
+export const laneName = (key: string, moved = true) => {
+  const state = (laneBy('session', key) ?? laneBy('env', key))?.state ?? key
+  return moved ? idOf(state) : state
+}
 
 // The file in state/ that holds that lane's marks
-export const laneFile = (key: string) => `lane-${laneName(key)}.json`
+export const laneFile = (key: string, moved = true) => `lane-${laneName(key, moved)}.json`
 
 // The mark of that kind in a lane file's text: '' when there is none, or the file is no JSON
 export function markIn(text: string | null, kind: Kind): string {
@@ -32,5 +36,5 @@ export function oldMark(name: string): { lane: string; kind: Kind } | 'dead' | n
   if (!named) return null
   const kind = ({ 'watchdog-seen': 'seen', 'watchdog-tries': 'tries', shipped: 'shipped', 'done-seen': 'doneSeen' } as const)[named[1]!
     ] as Kind
-  return { lane: laneName(named[2]!), kind }
+  return { lane: laneName(named[2]!, false), kind }   // its state name: the file is moved to the id later
 }

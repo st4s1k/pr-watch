@@ -4,7 +4,7 @@
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { BUGS as BUG_TAG, RUST as RUST_TAG, TESTFIX as TESTFIX_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
-import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
+import { LANE_IDS, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
 import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, RUNNER_PAUSES, RUST, TESTFIX, TESTS, TOOLS } from
   '../../devboard/hooks/reader/watchlanes.ts'
@@ -53,6 +53,8 @@ export const STOP = 'pr-watch-stop'
 // Each runner's tmux session and the file that stops it after its item
 export const RUNNERS = [{ name: QUEUE, stop: 'STOP' }, { name: BUGS, stop: 'STOP-bugs' },
   { name: TESTFIX, stop: 'STOP-testfix' }, { name: TOOLS, stop: 'STOP-tools' }, { name: RUST, stop: 'STOP-rust' }]
+
+const pauseOf = (w: Pick<ControlWorld, 'there'>, lane: string) => pauseFile(lane, w.there(LANE_IDS))   // its file in state/, by the ids once moved
 
 const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it works (the lid still sleeps); nice: the
 // Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the
@@ -172,7 +174,7 @@ export function turnOff(w: ControlWorld, command: string) {
 // tests: the Tests card's Pause (pauseTests). 2 for a lane that is none
 export function pause(w: ControlWorld, lane = '') {
   if (!known(w, lane)) return 2
-  w.write(lane ? pauseFile(lane) : 'PAUSED', isoSeconds(w.now()) + '\n')
+  w.write(lane ? pauseOf(w, lane) : 'PAUSED', isoSeconds(w.now()) + '\n')
   if (lane === 'tests') return pauseTests(w)
   for (const pid of w.pids(lane)) w.end(pid)
   w.say(lane ? `${tagOf(lane)}paused ${whoIs(w)}: ${runnerOf(lane)}'s Claude session stops now and goes on at Resume`
@@ -202,7 +204,7 @@ export function resume(w: ControlWorld, lane = '') {
   const held = heldStart(w)                         // the tools build's clock stops at a pause: its time is kept
   const underTop = !!lane && lane !== 'tests' && w.there('PAUSED')
   if (underTop) pauseOthers(w, lane)
-  w.remove(lane ? pauseFile(lane) : 'PAUSED')
+  w.remove(lane ? pauseOf(w, lane) : 'PAUSED')
   if (underTop) w.remove('PAUSED')
   if (!lane || lane === 'tools') addHeld(w, held)
   if (lane === 'tests') {
@@ -211,7 +213,7 @@ export function resume(w: ControlWorld, lane = '') {
     return 0
   }
   w.say(`${tagOf(lane)}resumed ${lane ? runnerOf(lane) : 'every runner'}, ${whoIs(w)}`)
-  const still = underTop ? [] : PAUSE_LANES.filter((l) => l !== lane && w.there(pauseFile(l))).map(runnerOf)
+  const still = underTop ? [] : PAUSE_LANES.filter((l) => l !== lane && w.there(pauseOf(w, l))).map(runnerOf)
   const top = underTop ? "; the top line's Pause is over, the other runners are paused on their own" : ''
   w.print(`${lane ? `${runnerOf(lane)} resumed (it goes` : 'resumed (each runner goes'} on once the health check is ` +
     `green${top}${still.length ? `; still paused on its own: ${still.join(', ')}` : ''})`)
@@ -220,7 +222,7 @@ export function resume(w: ControlWorld, lane = '') {
 
 // Every runner but <lane> paused on its own; the ones already so keep their time
 function pauseOthers(w: ControlWorld, lane: string) {
-  for (const l of RUNNER_PAUSES) if (l !== lane && !w.there(pauseFile(l))) w.write(pauseFile(l), isoSeconds(w.now()) + '\n')
+  for (const l of RUNNER_PAUSES) if (l !== lane && !w.there(pauseOf(w, l))) w.write(pauseOf(w, l), isoSeconds(w.now()) + '\n')
 }
 
 // The dev board's ‖ "pause here" on a queue's row (pauseat.ts): <lane>'s runner pauses before the item <title>; no

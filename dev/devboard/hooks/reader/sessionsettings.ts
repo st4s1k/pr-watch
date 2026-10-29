@@ -5,6 +5,7 @@
 import type { SessionSetting, Settings, RunStage, Source, StageSetting } from '../model.ts'
 import { DEFAULT_STAGE, EFFORTS, LANES, SOURCES } from '../settings.ts'
 import { asRecord, readJson, type Io } from './io.ts'
+import { keyed } from './lanetable.ts'
 
 const MODEL = /^[A-Za-z0-9._[\]-]{1,40}$/            // a /config name: no space, nothing a shell would read
 
@@ -20,7 +21,8 @@ const sourceOf = (got: Record<string, unknown>): Source =>
   SOURCES.includes(got.source as Source) ? got.source as Source : got.cloud === true ? 'cloud' : 'api'
 
 function lane(settings: unknown, name: string): SessionSetting {
-  const got = asRecord(asRecord(settings)[name])
+  const s = asRecord(settings)
+  const got = asRecord(keyed(s, name))   // the id key, or the old name from before the move
   if (!('plan' in got) && !('build' in got) && ('model' in got || 'effort' in got)) {
     const model = got.model
     return { plan: DEFAULT_STAGE.plan, build: stage({ model: model === 'default' ? undefined : model, effort: 'by-size' }, 'build'),

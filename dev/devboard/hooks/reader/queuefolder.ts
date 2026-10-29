@@ -4,7 +4,7 @@
 import { asRecord, readJson, type Io } from './io.ts'
 import { checkItem, isRefused, textOf, type Item as ItemFile } from './item.ts'
 import { inboxItem, sameTitle, type Item } from './items.ts'
-import { laneBy, RUNNERS, type RunnerFolder } from './lanetable.ts'
+import { keyed, laneBy, RUNNERS, type RunnerFolder } from './lanetable.ts'
 import { order } from './order.ts'
 import type { Files } from './paths.ts'
 
@@ -39,7 +39,7 @@ export async function folderFiles(io: Io, f: Files, sub: string): Promise<{ name
 export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]> {
   const files = await folderFiles(io, f, lane)
   const texts = files.map((x) => x.text)
-  const turn = Number(asRecord(await readJson(io, f.at('queue-turns.json')))[turnKey(lane)]) || 0
+  const turn = Number(keyed(asRecord(await readJson(io, f.at('queue-turns.json'))), turnKey(lane))) || 0
   const found: Found[] = []
   for (const i of order(texts.map((t) => t.split('\n')), turn, io.now)) {
     const item = inboxItem(texts[i]!)

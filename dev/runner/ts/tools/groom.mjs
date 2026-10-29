@@ -19,12 +19,13 @@
 //
 // state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "asks": [{list, title, why}]}; to (the tools' queue
 // only): "later", "deleted" or "left".
-// state/queue-turns.json: {"queue": 0, "bugs": 0, "testfix": 0, "tools": 0}: each list's next slot of the six
+// state/queue-turns.json: {"app": 0, "bugs": 0, "tests": 0, "tools": 0}: each list's next slot of the six
 // (S S S M M L).
-import { basename, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { isoSeconds } from '../../../devboard/hooks/reader/clock.ts'
 import { isRefused } from '../../../devboard/hooks/reader/item.ts'
-import { RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
+import { idOf, keyed, LANE_IDS, RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
 import { EMPTY, EMPTY_TURNS, LISTS, SCOPES, summary, turnKey, turnPast } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
 import * as queuedir from '../queuedir.mjs'
@@ -55,9 +56,13 @@ export function turns() {
 export function turn(path, lane, title) {
   const blocks = queuedir.itemsIn(path).map((i) => i.text.trim().split('\n'))
   const key = turnKey(basename(path), lane)
-  const from = Number(turns()[key] ?? 0) || 0
+  const from = Number(keyed(turns(), key) ?? 0) || 0
   const next = turnPast(blocks, from, title, at.now())
-  if (next !== null) update(at.turns, EMPTY_TURNS, (r) => { r[key] = next })
+  if (next !== null) update(at.turns, EMPTY_TURNS, (r) => {
+    const to = existsSync(join(dirname(at.turns), LANE_IDS)) ? idOf(key) : key   // the id once the ids are taken
+    for (const name of [key, idOf(key)]) if (name !== to) delete r[name]
+    r[to] = next
+  })
 }
 
 const FOLDER_LANE = Object.fromEntries(RUNNERS.map((r) => [r.state, r.folder]))

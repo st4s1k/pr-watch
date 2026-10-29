@@ -5,7 +5,8 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { liveVip, marks, unvip, vip, vipDone, vipFile } from '../vip.ts'
+import { liveVip, marks, unvip, vip, vipDone, vipFile as vipFileOf } from '../vip.ts'
+const vipFile = (lane) => vipFileOf(lane, false)   // these worlds have no state/.lane-ids: the old names
 
 const ITEMS = [
   { name: 'first-item', text: '**First item.** *(S · feature)* Words.\n' },

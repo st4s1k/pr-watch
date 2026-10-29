@@ -7,7 +7,7 @@
 import type { ToolsDone } from '../model.ts'
 import { iso, isoSeconds, mdhm, midnight, plusMinutes, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
-import { RUNNERS, type RunnerState } from './lanetable.ts'
+import { LANE_IDS, RUNNERS, type RunnerState } from './lanetable.ts'
 import { laneFile, markIn } from './lanestate.ts'
 import type { Files } from './paths.ts'
 import { PUSHED } from './shipping.ts'
@@ -54,8 +54,9 @@ export type LaneDoneRead = { done: Record<AppLane, ToolsDone[]>; seen: Record<Ap
 // One git log for all three lanes, from an hour before the earliest of their presses (or midnight): a push made before
 // it and released after is missed, accepted
 export async function laneDone(io: Io, f: Files, lines: Record<AppLane, string[]>): Promise<LaneDoneRead> {
+  const moved = (await io.read(f.at(LANE_IDS))) !== null   // the lane files are named by the ids
   const press = Object.fromEntries(await Promise.all(APP_LANES.map(async (lane) =>
-    [lane, pressOf(markIn(await io.read(f.at(laneFile(lane))), 'doneSeen'))] as const))) as Record<AppLane, ReturnType<typeof pressOf>>
+    [lane, pressOf(markIn(await io.read(f.at(laneFile(lane, moved))), 'doneSeen'))] as const))) as Record<AppLane, ReturnType<typeof pressOf>>
   const day = midnight(io.now)
   const from = (lane: AppLane) => press[lane].at || day
   const earliest = new Date(Math.min(...APP_LANES.map((lane) => from(lane).getTime())))

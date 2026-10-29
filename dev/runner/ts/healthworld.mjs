@@ -14,7 +14,7 @@ import { folder } from './queuedir.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { readJson, readText } from './world.mjs'
 
-const SWITCH = /^(STOPPED|PAUSED(-.+)?|STOP(-.+)?|\.off-.+|\.restart-.+)$/   // the files in state/ that stop, pause or turn off
+const SWITCH = /^(STOPPED|PAUSED(-.+)?|STOP(-.+)?|\.off-.+|\.restart-.+|\.lane-ids)$/   // the files in state/ that stop, pause or turn off, and the mark of their names
 const QUEUE_FOLDERS = RUNNERS.map((r) => r.folder)
 
 // The board's data, else why not (its first line on stderr)

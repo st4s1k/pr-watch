@@ -4301,7 +4301,7 @@ shipped is in `CHANGELOG.md`.
 
 - **Reuse what time has tested: state in SQLite, each check sends the whole picture, logs rotated the logrotate way
   (2026-10-29).** State: PR Watch's state moves from JSON files with lock files into one SQLite database
-  (`pr-watch.db` in the state folder, WAL, Python's own sqlite3): every move is one transaction, an update names the
+  (`pr-watch.db` in the state folder, WAL; then 2026-10-29: only prw opens it, "The Rust plan's choices"): every move is one transaction, an update names the
   fields it changes and leaves the rest, cleanup is a delete, the health check a query. New state goes there from now
   on, first the state machine's tables (step 4's part 0); the other JSON state files move after step 6, planned whole
   like the move-outs. Logs stay text files for people. State machine: each check sends the whole current picture of a
@@ -4459,6 +4459,17 @@ shipped is in `CHANGELOG.md`.
   data", then "go, record both and queue the board". The terminal cost the board: charts drawn as pictures Claude Code
   places and deletes itself (the leftover chart lines), CPU and memory inside the Claude session's own process (17 to
   90 % and about 1 GB with the board open), and an 80-column layout.
+
+- **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
+  "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
+  lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;
+  Windows and Linux build and test on the private github.com copy (the maintainer's Windows PC as a self-hosted
+  runner, Linux in Docker on this Mac), the maintainer's ask that "no workflows unless the maintainer asks" needs;
+  macOS installers at every release, Windows and Linux once a day and on the maintainer's word; the dev tools stay on
+  this Mac; an early Windows and Linux preview; the weight budget raised for htmx; live sessions capped by a setting,
+  4 by default; the state folder `%USERPROFILE%\.pr-watch` on Windows.
+
+  Why: the maintainer, 2026-10-29, "all your picks", to the plan's thirteen questions.
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

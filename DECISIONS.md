@@ -4558,6 +4558,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   open: "I thought chart would not be that wide also all that empty space", then quiz "Rest below, width cap".
   Was: the left column also held Notifications and Errors, and Usage took all the width they left.
 
+  The window is built from round 3's mockup (branch tools/board-window-round-3: dev/board-window and the pictures in
+  dev/mockups/board-window). When builds go on again is said once, in the builds' callout ("Room about 07:30"); the
+  lanes' queues, Usage's text and the chart's ring no longer give that time. The chart's numbers (where builds stop,
+  the builds' line, when the week runs out) are computed in Rust by the window from the read's usage figures, not
+  taken from the terminal board's TypeScript model. The cost, said to the maintainer: the runner's gate keeps its
+  TypeScript model, so the same model exists in two languages. Why: the maintainer, 2026-10-29, on the live window,
+  quiz: "Yes, build it", "Once, in the callout", "Rewrite in Rust".
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

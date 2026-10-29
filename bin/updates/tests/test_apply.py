@@ -57,6 +57,15 @@ class Case(unittest.TestCase):
 
 class Apply(Case):
 
+    def test_a_download_an_update_left_goes_at_the_next(self):
+        left = os.path.join(self.config["state_dir"], ".update-x1")
+        os.makedirs(os.path.join(left, "disk"))
+        with open(os.path.join(left, "PR-Watch-v1.0.9.dmg"), "w") as dmg:
+            dmg.write("half")
+        self.installed()
+        self.apply()
+        self.assertEqual([name for name in os.listdir(self.config["state_dir"]) if name.startswith(".update-")], [])
+
     def test_it_fast_forwards_clears_the_swaps_mark_after_and_tells_the_top(self):
         seen = []
         forward = self.installed()

@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files  # noqa: E402
-from reviews import passcard, passloop, privaterecord, queue, steps  # noqa: E402
+from reviews import passcard, passloop, privaterecord, queue, records, steps  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
 
@@ -127,14 +127,16 @@ def forget(state_dir: str, repo: str, kept: Set[int]) -> None:
 
 
 def forget_gone(state_dir: str, repos: List[Dict[str, Any]], merged: Mapping[str, Any]) -> None:
-    """The runs of the PRs no longer open and not on the Merged list, in each repo read well (threadcarry.forget's
-    filter: not one with an error, a stale read or a wait)."""
+    """The runs and the review folders (background/<review>/) of the PRs no longer open and not on the Merged list,
+    in each repo read well (threadcarry.forget's filter: not one with an error, a stale read or a wait)."""
     on_page = [pr for key in ("prs", "mine") for pr in merged.get(key) or []]
     for repo in repos:
         if repo.get("error") or repo.get("stale") or repo.get("waiting") or "mine" not in repo:
             continue
         open_now = {pr["number"] for pr in (repo.get("prs") or []) + (repo.get("mine") or [])}
-        forget(state_dir, repo["name"], open_now | {pr["number"] for pr in on_page if pr.get("repo") == repo["name"]})
+        kept = open_now | {pr["number"] for pr in on_page if pr.get("repo") == repo["name"]}
+        forget(state_dir, repo["name"], kept)
+        records.forget_folders(state_dir, repo["name"], kept)
 
 
 def route(query: Mapping[str, List[str]], state_dir: str) -> Tuple[int, Dict[str, Any]]:

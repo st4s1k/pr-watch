@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch cleans up after updates and closed PRs
+
+- **Fixed** An update that stopped half way left its download behind. The next update removes it.
+- **Fixed** A PR's review folder stayed for good. It now goes once the PR is closed and off the Merged list.
+  A new review pass also drops the last pass's check logs.
+
 ## v1.265.13 · 2026-10-29
 
 ### Jira is asked who you are once per login

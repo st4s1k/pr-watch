@@ -97,7 +97,7 @@ first; one that needs the top's parts takes `Top` second.
 - `<state_dir>/.update.lock` (an update installs), `.fetch.lock` (one fetch at a time), `.jobwait.lock` (one next try
   at a time); `.pr-watchd.lock` is the watcher's, held while the code swaps.
 - `<state_dir>/skill-edits/<time>/`: a checkout's own skill files you edited, kept before an update replaced them.
-- `<state_dir>/.update-*/`: an app update's download, while it installs.
+- `<state_dir>/.update-*/`: an app update's download, while it installs; one an update left (stopped half way) goes at the next update.
 
 It writes one line per update, wait and refusal in `<state_dir>/actions.log` ("<time> pr-watch updated v1.0.0 ->
 v1.1.0 …": `whatsnew.py` finds the release an update came from in it, when the page kept none).

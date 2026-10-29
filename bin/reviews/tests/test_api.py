@@ -12,7 +12,7 @@ from reviews import api  # noqa: E402
 import layers  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["SessionLog", "actions_per_step", "after_look", "again_candidates", "again_line", "again_number", "already_read", "asked_ahead", "background_running", "begin_pass",
+GIVES = ["SessionLog", "TellHands", "actions_per_step", "after_look", "again_candidates", "again_line", "again_number", "already_read", "arrived", "asked_ahead", "background_running", "begin_pass",
          "begin_status", "busy_prs", "by_author", "call_changes", "carried_findings", "checkout", "claims_of", "claude_defaults",
          "clean_models", "close_why", "closing", "ctl_script", "ctl_tools", "died_words", "drop_copy",
          "drop_first_prompt", "drop_hidden", "drop_status", "each_pass_once", "end_pass", "end_private", "end_rogue",
@@ -21,7 +21,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "again_candidates", "ag
          "found_marks", "held_by", "held_card", "held_copies", "held_sessions", "history_lines", "history_path", "home", "hook_settings",
          "hurry", "in_line", "in_order", "job_ended", "job_scripts", "keep_for_jobs", "keep_going", "keep_silent",
          "keep_steps", "kind_of", "last_decisions", "latest", "libfile_path", "link_scripts", "load", "load_plan", "load_starts",
-         "lock_shows", "map_routes", "memory_per_review", "minutes_of", "model_chosen", "model_defaults", "model_flags", "model_of",
+         "lock_shows", "map_routes", "mark_of", "memory_per_review", "minutes_of", "model_chosen", "model_defaults", "model_flags", "model_of",
          "model_rules", "model_word", "models_as_read", "name_in", "needs_of", "no_mark_refused", "nothing_new", "off_since",
          "others_since", "own_copy", "own_parts", "pane_path", "pass_begun", "pass_closing", "pass_ended",
          "pass_found", "pass_minutes", "pass_noun", "pass_progress", "pass_reads", "pass_record", "pass_reviewed",
@@ -30,19 +30,20 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "again_candidates", "ag
          "recheck_ended", "record_stamp", "refused", "register", "reopened_name", "reopened_why", "reorder",
          "repo_of", "review_moved", "review_plan", "rogue_check", "rogue_count", "rogue_look", "rogue_rows", "rogue_scan",
          "rogue_windows", "running_body", "running_jobs", "sample_memory", "save_run", "save_starts", "say_mended",
-         "script_tools", "send", "session_at", "session_book", "session_ended", "session_env", "session_folder",
+         "script_tools", "session_at", "session_book", "session_ended", "session_env", "session_folder",
          "session_name", "session_started", "sessions_of", "sessions_on", "settle", "settle_one", "shown_in_line",
          "since_line", "skill_path", "skipped_steps", "slots", "spelled", "standing_paragraph", "start_decision",
          "start_due", "start_next", "start_session", "start_stepped", "status_line", "status_path", "stop_jobs",
-         "stop_pass", "stop_status_loops", "story_footer", "switched_off", "take_next", "thread_busy", "thread_reads",
+         "stop_pass", "stop_status_loops", "story_footer", "switched_off", "take_next", "tell", "thread_busy", "thread_reads",
          "tick", "tidy_history", "tool_results", "trust_folder", "twinned", "unshortened", "utc_time",
          "waiting_short", "why_refusal", "window_ended", "window_of", "window_wait", "worker_free", "worker_freed",
          "workflow_tables"]
-CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FREED", "KEEP_GOING_LIMIT", "KEPT_VERSIONS", "KIND_LABELS",
-             "MEMORY_LEAST", "MISSING_TOOLS", "MODULES", "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD", "OWN_MODEL",
-             "OWN_STEPS", "PASS_STATES", "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REVIEW_PROMPT",
-             "REVIEW_STATES", "REVIEW_STEPS", "SESSION_KINDS", "STANDING_PARAGRAPH", "THREAD_FILES", "TIMER", "WAITS",
-             "WHY_REFUSED", "WINDOW_GONE", "run_routes"]
+CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FAILING", "FREED", "KEEP_GOING_LIMIT", "KEPT_VERSIONS",
+             "KIND_LABELS", "MEMORY_LEAST", "MISSING_TOOLS", "MODULES", "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD",
+             "OWN_MODEL", "OWN_STEPS", "PASS_STATES", "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "QUEUE",
+             "REVIEW_PROMPT", "REVIEW_STATES", "REVIEW_STEPS", "SESSIONS", "SESSION_KINDS", "STANDING_PARAGRAPH",
+             "STEPS_SUFFIX", "THREAD_FILES", "TIMER", "TOLD", "UNKNOWN", "UNREACHED", "WAITS", "WHY_REFUSED",
+             "WINDOW_GONE", "run_routes"]
 
 
 class Contract(unittest.TestCase):

@@ -2995,6 +2995,10 @@ shipped is in `CHANGELOG.md`.
   Start takes it up there again.
   Why: the maintainer, 2026-10-13: a ticket's session found the wrong repo and asked, and the answer "restart it on
   trading" led nowhere. The session cannot leave its worktree, Resume keeps the repo, and Start picks the same one.
+  It moves only on a yes or a repo name. A question in reply gets its answer in the chat, then the session asks
+  again; on a move the chat says "Moved to <repo>", not "No session runs".
+  Why: the maintainer, 2026-10-29, quiz "Answer, ask again", after a session took "why would you start it in ops
+  then?" as a yes and moved, the question unanswered.
 - **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
   click on the row opens the card under it; the key, "API-7 ↗", is every row's one link to Jira, and a click elsewhere
   on a story's row shows or folds its subtasks (Enter or Space too); a subtask's title is no link (the maintainer,

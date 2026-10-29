@@ -3232,6 +3232,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (not `dashboard/vendor/`).
   Why: the maintainer, 2026-10-22, after the ticket card's font sizes differed from the rest of the app and its grey
   text was low contrast: "I like shared tokens and variables in design, easy to manage consistent changes".
+  Spacing too (2026-10-27, "Freeze now, clean later"): the same test counts the raw px in padding, margin and gap per
+  style sheet (`raw_spacing`); more fails and names the lines, fewer lowers the kept number. The full clean waits for
+  the ux-sweep.
   Then (2026-10-25) corners, tints and row states too: tokens by role (--radius-l/m/s, --tint-hover, --tint-picked,
   --tint-lit), one shared row-state style for hover, picked, lit and open that every list uses, one small-button size;
   the same test refuses a raw border-radius or tint outside tokens.css and a row :hover / .lit / picked rule outside the

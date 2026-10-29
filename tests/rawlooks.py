@@ -1,6 +1,7 @@
 """DECISIONS, "Sizes, colours and spacing come only from shared tokens": the counts test_architecture's guard reads.
 corners() and tints() count the raw corner sizes and colour mixes a file writes; row_states() names the rules that set a
-list row's hover, picked, lit or opened look, which only ui/rowstate/ may; buttons() names the rules that set a
+list row's hover, picked, lit or opened look, which only ui/rowstate/ may; spaces() names the padding, margin and gap
+values written in raw px; buttons() names the rules that set a
 button's look, which only ui/button/ may."""
 import re
 
@@ -14,6 +15,8 @@ ROW_STATE = re.compile(r"[:.](?:hover|hovered|lit|chosen|onround|open|opened)(?!
 LOOK = re.compile(r"(?<![-\w])(?:background(?:-color|-image)?|box-shadow|border-radius)\s*:")
 BUTTON = re.compile(r"^button(?![\w-])|\.[\w-]*btn(?![\w-])")
 BUTTON_LOOK = re.compile(r"(?<![-\w])(?:color|background(?:-[a-z]+)*|border(?:-[a-z]+)*|padding(?:-[a-z]+)*|height|min-height)\s*:")
+SPACING = re.compile(r"(?<![-\w])((?:padding|margin)(?:-[a-z]+)*|(?:row-|column-)?gap)\s*:\s*([^;}\"'`]+)")
+RAW_PX = re.compile(r"(?<![\w.-])0*[1-9]\d*(?:\.\d+)?px|(?<![\w.-])0*\.\d*[1-9]\d*px")
 WRAPPERS = re.compile(r":(?:is|where|has)\(")
 
 
@@ -99,4 +102,14 @@ def buttons(css):
             compounds = [part for part in re.split(r"[\s>+~]+", piece) if part]
             if compounds and BUTTON.search(compounds[-1]):
                 found.append(piece)
+    return found
+
+
+def spaces(css):
+    """[declaration, …]: each padding, margin or gap (and its -top, -inline, row-gap … forms) of `css` that writes a
+    raw px value other than 0."""
+    found = []
+    for name, value in SPACING.findall(strip(css)):
+        if RAW_PX.search(value):
+            found.append(f"{name}: {' '.join(value.split())}")
     return found

@@ -10,8 +10,9 @@
 //   docsweep picture <page> <picture> <vX.Y.Z>      a picture on <page> that shows an old look (both from the repo root)
 //   docsweep queue [--unfinished]                   after the session: one docs item ("Docs sweep: <pages>.", S, M
 //                                                   over 4 pages), a bullet per page with its drifts and its pictures
-//                                                   to re-shoot in it, through queue-add. A page under dev/ is never
-//                                                   queued (the maintainer, 2026-10-23). A page a waiting sweep item
+//                                                   to re-shoot in it, through queue-add. A page under dev/ is queued
+//                                                   only when DEV_PAGES names it, in the tools lane (the maintainer,
+//                                                   2026-10-27), its own item. A page a waiting sweep item
 //                                                   names (the queue folder, parked items, the inbox) is left; when
 //                                                   a sweep item waits in the queue or the inbox, the new
 //                                                   pages fold into it: it goes out (its file deleted) and the one
@@ -28,7 +29,7 @@ import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isoSeconds, ymd } from '../../../devboard/hooks/reader/clock.ts'
-import { bullets, isSweep, item, pictureLinks, pngSize, stillQueued, summary, swept, sweepPages } from '../docsitem.ts'
+import { bullets, isSweep, item, laneOf, pictureLinks, pngSize, stillQueued, summary, swept, sweepPages } from '../docsitem.ts'
 import { deletePair, filesIn } from '../item.mjs'
 import { titleOf } from '../queuedir.ts'
 import { append, load as loadRecord, save } from '../records.mjs'
@@ -103,28 +104,29 @@ function itemsIn(dir) {
   }
 }
 
-// The items in a queue folder (dev/queue/app/ or its parked/app/), the .item files and the pairs: itemsIn's shape, path
+// The items in a queue folder (dev/queue/<lane>/ or its parked/<lane>/), the .item files and the pairs: itemsIn's shape, path
 // the file's real one
 const folderItems = (where) => filesIn(join(f.t, 'queue'), where)
   .map((i) => ({ title: titleOf(i.text), text: i.text, path: join(where, i.file) }))
 
-// The feature runner's items asked: 'queue' (its queue folder and its inbox's pending files) and 'waiting' (the items
-// parked for the maintainer, dev/queue/parked/app/)
-function waitingItems(lists = ['queue', 'waiting']) {
-  const queue = lists.includes('queue') ? [...folderItems(join(f.t, 'queue', 'app')), ...itemsIn(INBOX)] : []
-  return [...queue, ...(lists.includes('waiting') ? folderItems(join(f.t, 'queue', 'parked', 'app')) : [])]
+// A lane's items asked: 'queue' (its queue folder; the app's also the inbox's pending files) and 'waiting' (the items
+// parked for the maintainer, dev/queue/parked/<lane>/)
+function waitingItems(lane, lists = ['queue', 'waiting']) {
+  const queue = lists.includes('queue')
+    ? [...folderItems(join(f.t, 'queue', lane)), ...(lane === 'app' ? itemsIn(INBOX) : [])] : []
+  return [...queue, ...(lists.includes('waiting') ? folderItems(join(f.t, 'queue', 'parked', lane)) : [])]
 }
 
-// The docs-sweep item still in the queue or the inbox (not parked), or null
-const waitingSweep = () => waitingItems(['queue']).find((i) => isSweep(i.title)) ?? null
+// The docs-sweep item still in the lane's queue or the inbox (not parked), or null
+const waitingSweep = (lane) => waitingItems(lane, ['queue']).find((i) => isSweep(i.title)) ?? null
 
-// <text> queued: '' when it went in, else why not
-function put(text) {
-  const name = 'docs-sweep'
+// <text> queued in <lane>: '' when it went in, else why not
+function put(text, lane) {
+  const name = lane === 'app' ? 'docs-sweep' : `docs-sweep-${lane}`
   mkdirSync(SESSIONS, { recursive: true })
   const path = join(SESSIONS, name + '.item')
   writeFileSync(path, text)
-  const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'queue-add', name, path, '--force'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'queue-add', name, path, '--force', '--lane', lane], { encoding: 'utf8' })
   if (r.status === 0) return ''
   return (r.stderr ?? '').trim().split('\n').filter(Boolean).at(-1) ?? `queue-add exit ${r.status}`
 }
@@ -137,19 +139,14 @@ function retire(old) {
   return () => writeFileSync(old.path, old.text)
 }
 
-function queue(finished) {
-  const record = load()
+// One item for the pages of <lane> that drifted: they go in <queued>, <waiting> or <failed>
+function queueLane(lane, pages, record, day, { queued, waiting, failed }) {
   const drifts = record.drifts ?? []
   const named = record.pictures ?? []
-  const pages = [...new Set([...drifts, ...named].map((e) => e.page))].filter(swept)
-  const day = (record.at || ymd(new Date())).slice(0, 10)
   let titles = null
-  const queued = []
-  const waiting = []
-  const failed = []
   const fresh = []                                   // [page, bullet lines] of this sweep
   for (const page of pages) {
-    titles ??= waitingItems().map((i) => i.title)
+    titles ??= waitingItems(lane).map((i) => i.title)
     if (stillQueued(page, titles)) {
       waiting.push(page)
       continue
@@ -162,18 +159,27 @@ function queue(finished) {
     }
     fresh.push([page, bullets(page, its, pictures, sizeOf)])
   }
-  if (fresh.length) {
-    const old = waitingSweep()                       // one waits: this sweep's pages fold into it
-    const { pages: kept, extra } = old ? sweepPages(old.text) : { pages: [], extra: [] }
-    const undo = old ? retire(old) : null            // first: queue-add counts the place without the old item
-    const why = put(item([...kept, ...fresh], day, extra))
-    if (why && undo) undo()                          // the new one did not go in: the old stays
-    for (const [page] of fresh) {
-      if (why) failed.push({ page, why })
-      else queued.push(page)
-    }
+  if (!fresh.length) return
+  const old = waitingSweep(lane)                     // one waits: this sweep's pages fold into it
+  const { pages: kept, extra } = old ? sweepPages(old.text) : { pages: [], extra: [] }
+  const undo = old ? retire(old) : null              // first: queue-add counts the place without the old item
+  const why = put(item([...kept, ...fresh], day, extra), lane)
+  if (why && undo) undo()                            // the new one did not go in: the old stays
+  for (const [page] of fresh) {
+    if (why) failed.push({ page, why })
+    else queued.push(page)
   }
-  Object.assign(record, { queued, waiting, failed, finished })
+}
+
+function queue(finished) {
+  const record = load()
+  const pages = [...new Set([...(record.drifts ?? []), ...(record.pictures ?? [])].map((e) => e.page))].filter(swept)
+  const day = (record.at || ymd(new Date())).slice(0, 10)
+  const done = { queued: [], waiting: [], failed: [] }
+  for (const lane of new Set(pages.map(laneOf))) {
+    queueLane(lane, pages.filter((p) => laneOf(p) === lane), record, day, done)
+  }
+  Object.assign(record, done, { finished })
   save(RECORD, record)
   console.log(summary(record))
 }

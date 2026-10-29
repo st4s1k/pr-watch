@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finished ticket's checkout is removed
+
+- **Fixed** A ticket's checkout in `checkouts/.dev` now goes once all its PRs are merged or closed. Before, only a PR's
+  folder went, so old ticket folders piled up and kept the Mac busy.
+- **Changed** It stays while a session runs in it or it holds uncommitted work, and says why once. The branch is kept.
+  `actions.log` has one line per folder removed.
+
 ## v1.265.2 · 2026-10-29
 
 ### A session held by a repo part of a ticket is no longer called rogue

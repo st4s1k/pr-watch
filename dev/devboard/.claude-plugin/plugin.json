@@ -1,6 +1,6 @@
 {
   "name": "devboard",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Adds /devboard: names this session pr-watch-dev and opens the dev board's window",
   "author": {
     "name": "pr-watch maintainer"

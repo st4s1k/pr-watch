@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a "ticket is needed" ask that stayed on My tickets
+
+- **Fixed** A "ticket is needed" ask now leaves My tickets when the story's own session puts the work in a PR of the
+  same ticket. The session runs `pr-watch-ctl.sh ticket-needed-done <KEY> <id> --why "<line>"`; the ask reads
+  "withdrawn" and its why and who go in the action log.
+- **Changed** An ask of another story cannot be taken back: the command is refused and the ask stays.
+  `ticket-needed` now prints the ask's id, and pr-fix and pr-implement tell their sessions to close the ask in the same step.
+
 ## v1.265.29 · 2026-10-29
 
 ### The zip library moves to 9.1.3, closing two critical alerts

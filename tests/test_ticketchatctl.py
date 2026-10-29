@@ -1,4 +1,4 @@
-"""The Ticket chat (bin/ticketchat/) through the top's commands (bin/ticketctl.py, bin/ticketneededctl.py): the chat of a ticket's group on My PRs, which borrows the ticket's PR Watch session.
+"""The Ticket chat (bin/ticketchat/) through the top's commands (bin/ticketctl.py, bin/newticket/neededctl.py): the chat of a ticket's group on My PRs, which borrows the ticket's PR Watch session.
 An answer typed in it goes as My tickets' card sends it, any other message in the chat's words; the session's ask, plan,
 ticket-needed and PR show in its thread through its own commands; the summary gives the closed row's line. On the test kit
 with fake acts: no tmux, no Claude Code, no Jira; seconds."""
@@ -24,7 +24,7 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(HOME, "config.json")
 from chat import api as chat  # noqa: E402
 from kit import Kit  # noqa: E402
 import ticketctl  # noqa: E402
-import ticketneededctl  # noqa: E402
+from newticket import neededctl as ticketneededctl  # noqa: E402
 from ticketchat import api, summary  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 

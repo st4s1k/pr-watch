@@ -4691,7 +4691,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   new key reaches the
   asking session in one line. The maintainer, 2026-10-17: "the session should never handle ticket opening, ticket
   opening is for the ticket opening functionality in a separate session"; 2026-10-21: "all we need to do is to create
-  a ticket and assign it to me, from there in my tickets we can start its implementation".
+  a ticket and assign it to me, from there in my tickets we can start its implementation". When the work goes into a PR of the same
+  ticket instead, the story's session closes the ask with `ticket-needed-done <KEY> <id> --why "<line>"` (state
+  withdrawn); an ask of another story is refused (2026-10-29).
 - **A teammate's comment that comes after your PR merged, inside its ticket: the session asks you first, a new PR
   on the same ticket or a new ticket (2026-10-29).** The session that gets it (the PR's fix session, or the story's
   once that one ended) changes nothing, asks for no ticket and replies in no thread before your answer: it runs

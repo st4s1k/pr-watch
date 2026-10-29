@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.265.34 · 2026-10-30
 
 ### Fixed a review's end-pass running past the 120 s Bash limit
 - **Fixed** A review no longer reports an error on a big PR when its last step is slow. The `pr-review` skill now

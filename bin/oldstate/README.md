@@ -1,7 +1,7 @@
 # oldstate
 
 PR Watch's state folder lives in `~/.pr-watch`. A folder from before the move (`<tickets_dir>/.pr-watch`,
-`~/Library/Application Support/PR Watch/state`, or the `state_dir` of an old `config.json`) is named in the Errors
+Application Support's state folder, or the `state_dir` of an old `config.json`) is named in the Errors
 panel under "state folder" until it is gone:
 
 - Something still uses it: `<folder> is PR Watch's old folder, still used by Docker Desktop (47110, 47295). Quit and

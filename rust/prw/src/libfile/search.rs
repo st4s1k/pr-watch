@@ -45,7 +45,7 @@ pub fn parse(flags: &[String]) -> Result<Query, Failure> {
     }
 }
 
-/// `--find` with no path: each known cache that is there, Maven's first, its hits as absolute paths.
+/// `--find` with no path: each known cache that is there, in caches.rs's order, its hits as absolute paths.
 pub fn run_default(caches: &Caches, query: &Query) -> Reply {
     let Query::Find(name) = query else {
         return Err(fail(2, USAGE.into()));

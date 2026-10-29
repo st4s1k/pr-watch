@@ -9,7 +9,7 @@
 //!     libfile <jar|folder> <entry>     that entry's text
 //!
 //!     libfile <cache|folder|jar> --find <name>    the folders, files and jar entries whose name holds <name>
-//!     libfile --find <name>      the same in every known cache (Maven's first)
+//!     libfile --find <name>      the same in every known cache (in caches.rs's order)
 //!     libfile <cache|folder|jar> --grep <text> [--include <glob>]   the files (jar: entries) that hold <text>
 //!
 //! Exit 1: no such entry or folder, or the entry is not text; 2: no such path, a path not in a cache, or an

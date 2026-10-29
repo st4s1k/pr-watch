@@ -5345,7 +5345,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   path of the repo, a diff read in a checkout, a comment's or a handed change's fix keep waiting for their push.
   PR Watch writes nothing to GitHub. Why: the maintainer's dev chat, 2026-10-26 ("is this frozen or what"): trading
   #201 sat in Pushing · "Fixes not pushed" for 80 minutes over a description-only fix.
-- **A chat's session reads with PR Watch's own words, never Grep or Glob or free Bash (2026-10-26).** This Claude Code has
+- **Every chat can read everything the app knows, with PR Watch's own read words, never Grep or Glob or free Bash
+  (2026-10-26; every read in every chat, 2026-10-29).** This Claude Code has
   no Grep or Glob tool, so the New ticket chat (the only chat with its own session that `bin/chatstart.py` launches, besides future ones)
   got the words of `bin/chatreads/` in its spec's `ctl_words`: `code <repo> <pattern>` and `code <repo> show <path>` (git at origin's
   main of a watched repo, fetched first, never the work tree), `board open` and `board "<words>"` (the team's open tickets,
@@ -5356,6 +5357,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   duplicate or find the PR behind a failing check; the maintainer, "you're the boss".
   Then (2026-10-27) the Ticket chat has its own session and its own word list, made from one table per spec with the
   guard's words and its first message; a word may run bare only where its table says so ("A chat has its own session; it reads its card's sessions and messages them only through PR Watch", 2026-10-27).
+  Then (2026-10-29) the reads are one list that every chat has; only a chat's changes stay its own (New ticket its
+  draft, the Ticket chat its messages to its ticket's sessions). The list: everything the page shows, by one word
+  over the page's own read addresses (cards, tickets, sessions and their history, Activity, Errors, Logs, Usage,
+  Settings without passwords or tokens), so a new screen is readable by every chat at once; and what the page does
+  not keep, read from GitHub and Jira: a PR's description, changes and comments (open or merged), one ticket's whole
+  text, main's history of a file. Why: the New ticket chat of API-5121 could not read #172's changes and said "I
+  could not read the #172 diff here, only its title"; the maintainer, 2026-10-29: "there is a presumption that an AI
+  chat in an app knows everything about the app, or atleast can check everything", then "yes".
+  Was: each chat's spec named its own reads (New ticket: `code`, `board`, `prs`, `pr-checks`, `refs`).
 
 - **A chat has its own session; it reads its card's sessions and messages them only through PR Watch (2026-10-27).**
   Every chat starts a session of its own; the Ticket chat no longer borrows the ticket's. A chat talks only to PR

@@ -1263,12 +1263,10 @@ class Pages(unittest.TestCase):
         page.wait("!!document.querySelector('#ticket-API-9.tgcard')")
         self.assertEqual(page.js("document.querySelector('#ticket-API-9 .prow .title').textContent"), "[API-9] Void a market")
         self.assertTrue(page.js("document.querySelector('#ticket-API-9 .byline').textContent.startsWith('api · API-9 ↗ · 2 PRs · fully automatic')"))
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .pstate > *')].map(e => e.textContent.trim())"),
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 > .top .pstate > *')].map(e => e.textContent.trim())"),
                          ["Nothing for you now", "its PRs are open, on My PRs."])
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .mstage')].map(e => [e.className, e.querySelector('b').textContent + e.querySelector('.mfact').textContent])"),
-                         [["mstage done", "Readdone"], ["mstage done", "Plan2 criteria"], ["mstage done", "Builddone"], ["mstage done", "Testdone"],
-                          ["mstage run", "PRworking"]])
-        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .mrhead')].map(e => e.textContent)"), ["Plan"])
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 .mstage, #ticket-API-9 .mrhead').length"), 0,
+                         "with PRs, their cards show the steps and the plan is not repeated")
         self.assertEqual(page.js("[document.querySelectorAll('#ticket-API-9 .minecard').length, "
                                  "document.querySelectorAll('#ticket-API-9 .tgprs-in .minecard').length]"), [2, 2], "the PRs show once, in the PRs row")
         self.assertEqual(page.js("document.querySelector('#ticket-API-9 .byline .tglink').getAttribute('href')"), "https://acme.example/browse/API-9")

@@ -102,6 +102,15 @@ session uses your Claude plan.
 
 Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.
 
+### Remind after
+
+A state that waits for you reminds you once, after this many hours, on its card in the state map and in a
+notification. They are **Plan ready**, **Stopped**, **Asks you**, **Not yours**, **Waits for GitHub**, **Your call**,
+**Held** and **Merge refused**. A state you leave sooner never reminds. The notification follows your Notifications
+switch and working hours; one held back by them comes at the next check inside the hours.
+
+Key `tickets.remind_hours`, default `4`. Rule: a whole number from 1 to 168.
+
 ### Start in my session
 
 A skill of yours, such as `ticket-workflow`, picked from the ones installed in `~/.claude/skills`. With one picked,

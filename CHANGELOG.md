@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A merged PR's lines show once in Recent, not twice
+
+- **Fixed** Recent no longer shows a merged PR's lines twice. When a PR merged, "merged or closed, its threads with
+  your session dropped" and "the session … ended: its PR is merged or closed" each landed twice in the same second.
+- **Fixed** The page and the timer both ran the threads' clean-up at once, and both saw the same merged PR. They now
+  take turns with a lock (`bin/oneturn.py`); the one that finds it taken skips, and the other writes each line once.
+
 ## v1.265.19 · 2026-10-29
 
 ### Fixed a session restart on a new Claude Code breaking

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A test for a second-repo window whose part ended
+
+- **Changed** Nothing changes for you, only a test. A ticket's window in a second repo is held while its part runs
+  (fixed in v1.265.24). The new test shows a window whose part ended is still rogue.
+
 ## v1.265.24 · 2026-10-29
 
 ### Fixed a recheck's verdict counting fixed threads as comments

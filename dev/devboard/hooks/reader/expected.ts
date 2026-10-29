@@ -41,7 +41,7 @@ export const toolsBuildOf = (d: BoardData) => d.sessions?.runner.find((s) => s.l
 // tools' item in its check (it spent all of its cost and ran all of its time)
 type Lane = { lane: QueueKey; items?: QueueItem[]; build?: { cost?: number | null; minutes: number } | null; over?: boolean }
 
-// The four queues, each with its runner's build in flight: for what the items cost and how long they take
+// The five queues, each with its runner's build in flight: for what the items cost and how long they take
 export function queuesOf(d: BoardData): Lane[] {
   const toolsBuild = toolsBuildOf(d)
   return [
@@ -49,10 +49,11 @@ export function queuesOf(d: BoardData): Lane[] {
     { lane: 'bugs', items: d.bugs?.queue?.next, build: d.bugs?.building },
     { lane: 'testfix', items: d.testfix?.queue?.next, build: d.testfix?.building },
     { lane: 'tools', items: d.tools?.queue?.next, build: toolsBuild, over: !toolsBuild && d.tools?.flight?.stage === 'check' },
+    { lane: 'rust', items: d.rust?.queue?.next, build: d.rust?.building },
   ]
 }
 
-// Each item of the four queues with its expected cost (and ≈ % of the window, when it is calibrated); the item being
+// Each item of the five queues with its expected cost (and ≈ % of the window, when it is calibrated); the item being
 // built with what its session spent so far (the tools' one in its check: all of it)
 export function price(d: BoardData, builds: Built[]) {
   const unit = d.usage?.window_unit

@@ -12,7 +12,7 @@ import type { SessionRecord } from '../hooks/sessionname.ts'
 import { asNode, frame, inFlow, isRow, natural, textOf, type Node } from '../hooks/layout.ts'
 import type { Folded } from '../hooks/folds.ts'
 import { FOLDS_KEY } from '../hooks/foldsio.ts'
-import { FIRST_PICKS, type Picks } from '../hooks/lists.ts'
+import { FIRST_PICKS, LISTS, type Picks } from '../hooks/lists.ts'
 import { PALETTES, type Palette } from '../hooks/palette.ts'
 import { drawn as drawnMoving, drawWith, type Moving } from '../hooks/ui/context.ts'
 
@@ -239,8 +239,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const moving: Moving[] = []
   const view: BoardView = {
     toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs, watchTests: !!ui.watchTests },
-    tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, queueDone: 0, bugsDone: 0, testfixDone: 0, queueParked: 0, bugsParked: 0,
-      testfixParked: 0, toolsParked: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
+    tops: { ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, 0])) as BoardView['tops'], ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     chart: ui.chart || 'week', day: ui.day, dayHover: ui.dayHover, updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }

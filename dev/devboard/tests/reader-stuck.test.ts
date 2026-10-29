@@ -55,6 +55,18 @@ test('a lane out of doctors: amber while it runs, red while it is down, one line
     ['doctors:tests:17:09', 'warning', 'tests job: 3 of 3 doctors used, next free at 17:09']])
 })
 
+test('a Rust runner that stopped is a red row; off with items waiting, an amber one', () => {
+  const stopped = { time: '01:40', why: 'the build session did not finish', item: 'x' }
+  const rows = (runner: object, count = 2) => stuck(board({ rust: { runner, queue: { next: [], count } } as never }))
+  expect(rows({ running: false, state: 'stopped', stopped }).map((r) => [r.key, r.tone, r.what]))
+    .toEqual([['rust-stopped:01:40:x', 'error', 'Rust runner stopped: the build session did not finish']])
+  expect(rows({ running: false, state: 'off', stopped: null }).map((r) => [r.key, r.tone, r.what]))
+    .toEqual([['rust-off', 'warning', '2 Rust items wait: the Rust runner is not running']])
+  expect(rows({ running: false, state: 'off', stopped: null }, 1)[0]!.what).toBe('1 Rust item wait: the Rust runner is not running')
+  const bugs = stuck(board({ bugs: { runner: { running: false, state: 'off', stopped: null }, queue: { next: [], count: 1 } } as never }))
+  expect(bugs.map((r) => r.key)).toEqual(['bugs-off'])
+})
+
 test('stopped by you: no row for the watchdog or a bug runner that ended', () => {
   const d = board({
     runner: { running: true, stopped: null }, watchdog: { running: false, doctors: 0, doctors_max: 3, last: '' },

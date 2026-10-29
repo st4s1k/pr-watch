@@ -1,4 +1,4 @@
-// The edge of an In flight card (the runner's, the bug runner's, the tests runner's, the tools'): pulsing green while that runner works,
+// The edge of an In flight card (the runner's, the bug runner's, the tests runner's, the tools', the Rust runner's): pulsing green while that runner works,
 // a Claude session of its own or a stage running (the maintainer, 2026-10-07: "I want a greeen pulsating border on
 // the in flights that are actually working"); grey while it restarts; red only when it really stopped; amber while
 // the bug or tests runner is off or a stage is stuck (the watchdog is on it); calm (dim) while it waits. Pure, no $.
@@ -29,8 +29,8 @@ export function runnerEdge(d: BoardData): FlightEdge {
   return r.restarting ? 'inactive' : 'dim'
 }
 
-// The bug runner's and the tests runner's, which wait for an item: the same edge
-const waiterEdge = (lane: 'bugs' | 'testfix') => (d: BoardData): FlightEdge => {
+// The bug runner's, the tests runner's and the Rust runner's, which wait for an item: the same edge
+const waiterEdge = (lane: 'bugs' | 'testfix' | 'rust') => (d: BoardData): FlightEdge => {
   const b = d[lane]
   if (!b) return 'dim'
   if (b.runner.state === 'stopped') return calm(b.runner.stopped) ? 'dim' : 'error'
@@ -40,6 +40,7 @@ const waiterEdge = (lane: 'bugs' | 'testfix') => (d: BoardData): FlightEdge => {
 }
 export const bugEdge = waiterEdge('bugs')
 export const testEdge = waiterEdge('testfix')
+export const rustEdge = waiterEdge('rust')
 
 // The tools' item works while it is built or checked, or the tools runner has a session; Merge and Live are held
 export const toolsEdge = (d: BoardData): FlightEdge => (hasSession(d, 'tools') || runs(d.tools?.flight, held(d, 'tools')) ? 'pulse' : 'dim')

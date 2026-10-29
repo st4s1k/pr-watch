@@ -4,7 +4,9 @@
 import { expect } from 'claude-code/testing'
 import type { EngineInterface } from 'claude-code'
 import { test } from './test.ts'
-import { failureLine, parkHere } from '../hooks/parkio.ts'
+import { afterPark, failureLine, parkHere } from '../hooks/parkio.ts'
+import { afterVip } from '../hooks/vipio.ts'
+import { RUNNING, RUST_QUEUED } from './fixtures.ts'
 import { board } from '../hooks/state.ts'
 
 function engine(exits: number[], stderr = '') {
@@ -35,7 +37,7 @@ test('Park on a row that is no inbox file falls through to the runner park', asy
 
 test("the runner park is told the row's queue folder", async () => {
   board.tools = '/t'
-  for (const [list, lane] of [['queue', 'app'], ['bugs', 'bugs'], ['testfix', 'tests']] as const) {
+  for (const [list, lane] of [['queue', 'app'], ['bugs', 'bugs'], ['testfix', 'tests'], ['rust', 'rust']] as const) {
     const e = engine([1, 0])
     await parkHere(e.$, list, 'Some item.')
     expect(e.calls[1]).toEqual(['park', '-', 'parked by you', 'Some item.', lane])
@@ -52,4 +54,16 @@ test("a failure's toast is one line, whole characters", async () => {
   expect(e.toasts[0]).not.toContain('�')
   expect(failureLine('a\nb')).toBe('b')
   expect(Array.from(failureLine('😀'.repeat(300))).every((c) => c === '😀' || c === '…')).toBe(true)
+})
+
+test('the row leaves its own lane at once and the other lanes stay: Park and VIP, the Rust queue too', () => {
+  const d = { ...RUNNING, rust: RUST_QUEUED }
+  const parked = afterPark(d, 'rust', 'Rust piece 2', new Date(2026, 9, 29, 10, 0))
+  expect(parked.rust!.queue!.next.map((i) => i.title)).toEqual(['Rust piece 1', 'Rust piece 3'])
+  expect(parked.parked!.rust![0]!.title).toBe('Rust piece 2')
+  expect(parked.queue).toEqual(d.queue)
+  const vip = afterVip(d, 'rust', 'Rust piece 3', true)
+  expect(vip.rust!.queue!.next.map((i) => [i.title, !!i.vip])).toEqual([['Rust piece 3', true], ['Rust piece 1', false], ['Rust piece 2', false]])   // a VIP builds first
+  expect(afterVip(vip, 'rust', 'Rust piece 3', false).rust!.queue!.next.some((i) => i.vip)).toBe(false)
+  expect(vip.queue).toEqual(d.queue)
 })

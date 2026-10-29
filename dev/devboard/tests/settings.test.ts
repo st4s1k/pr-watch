@@ -140,7 +140,7 @@ test('a press shows at once; state/sessions.json is written (run-queue.sh set-se
   await clock.advance(400)
   expect(written(calls)).toEqual({ '': lane(['fable', 'by-size'], ['sonnet', 'by-size']),
     bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), testfix: lane(['opus', 'by-size'], ['sonnet', 'by-size']),
-    tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, 'cloud') })
+    tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, 'cloud'), rust: lane(['opus', 'by-size'], ['sonnet', 'by-size']) })
   expect(sets(calls).map((a) => a.slice(3))).toEqual([['runner', 'plan.model', 'sonnet'], ['runner', 'plan.model', 'fable'],
     ['bugs', 'workflows', 'true'], ['tools', 'build.effort', 'high'], ['tools', 'source', 'cloud']])   // each press, in order
 })

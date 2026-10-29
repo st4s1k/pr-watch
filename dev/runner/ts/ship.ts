@@ -9,6 +9,7 @@
 // tried again once the limit resets (limitwait.ts), never parked. A ticket session that waits for the Mac holds each
 // check (macwait.ts). Pure: the runner's world comes in as a ShipWorld,
 // the real one in shipworld.mjs.
+import { cargoCheck, type CargoWorld } from './cargo.ts'
 import { coveredCheck, type CoverWorld } from './covered.ts'
 import { changedTestsCheck, docsCheck, type DocsWorld } from './docs.ts'
 import { queued, type BugsWorld } from './bugswait.ts'
@@ -24,7 +25,7 @@ import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
-export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & CoverWorld & EachWorld & MarkWorld & BugsWorld & {
+export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & CargoWorld & CoverWorld & EachWorld & MarkWorld & BugsWorld & {
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
 }
@@ -36,13 +37,21 @@ export type Shipped = 'shipped' | 'parked' | 'retried' | 'held' | 'unpushed' | '
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
-export type Wrong = { check: 'parse' | 'docs' | 'tests' | 'covered'; said: string; todo: string; still: string; log: string }
+export type Wrong = { check: 'parse' | 'cargo' | 'docs' | 'tests' | 'covered'; said: string; todo: string; still: string; log: string }
 
 // The parse check's, word for word as the bash said it
 export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'parse',
   said: `Scripts of commit ${sha} do not parse (log: ${log}).`,
   todo: 'fix the syntax there and amend the commit there; run no tests (the tests job tests each release)',
   still: `it still does not parse after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
+
+// The cargo check's: a commit under rust/ that cargo fmt, clippy or test refuses
+export const cargoFailing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'cargo',
+  said: `Cargo fails on commit ${sha} (${bad.join(' ')}; log: ${log}).`,
+  todo: 'fix the code or the test there and amend the commit there; in rust/ run `$HOME/.cargo/bin/cargo fmt --check`, ' +
+    '`$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` and `$HOME/.cargo/bin/cargo test` there and no other ' +
+    'test (the tests job tests each release)',
+  still: `its cargo check still fails after a fix session (${bad.join(' ')}; log ${log})`, log })
 
 // The docs check's
 export const docsFailing = (sha: string, log: string): Wrong => ({ check: 'docs',
@@ -97,13 +106,17 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
       w.say(`  the parse check timed out on ${check.timedOut}: stopping`)
       return 'stopping'
     }
-    const docs = check.bad.length ? '' : docsCheck(w, sha)
+    const cargo = check.bad.length ? { bad: [], log: '' } : cargoCheck(w, sha)
+    if (cargo === null) return 'stopping'
+    const early = check.bad.length || cargo.bad.length
+    const docs = early ? '' : docsCheck(w, sha)
     if (docs === null) return 'stopping'
-    const tested = check.bad.length || docs ? { bad: [], log: '' } : changedTestsCheck(w, sha)
+    const tested = early || docs ? { bad: [], log: '' } : changedTestsCheck(w, sha)
     if (tested === null) return 'stopping'
-    const cover = check.bad.length || docs || tested.bad.length ? { missing: [], log: '' } : coveredCheck(w, sha)
+    const cover = early || docs || tested.bad.length ? { missing: [], log: '' } : coveredCheck(w, sha)
     if (cover === null) return 'stopping'
     const wrong = check.bad.length ? notParsing(sha, check.bad, check.log)
+      : cargo.bad.length ? cargoFailing(sha, cargo.bad, cargo.log)
       : docs ? docsFailing(sha, docs)
       : tested.bad.length ? testsFailing(sha, tested.bad, tested.log)
       : cover.missing.length ? uncovered(sha, cover.missing, cover.log) : null

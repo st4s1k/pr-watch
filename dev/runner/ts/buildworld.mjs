@@ -38,11 +38,12 @@ import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readT
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const AGAIN = 120                                    // seconds before a ship whose node failed is started again
 
-// What the feature runner, the bug runner and the tests runner each have of their own: the list's name, the queue
+// What the feature runner, the bug, tests and Rust runners each have of their own: the list's name, the queue
 // folder and the idle mark
 const laneOf = (f) => ({
   bugs: { list: 'Bugs', idle: '.bugs-idle', folder: 'bugs' },
   testfix: { list: 'Queue', idle: '.testfix-idle', folder: 'tests' },
+  rust: { list: 'Rust', idle: '.rust-idle', folder: 'rust' },
 }[f.lane] ?? { list: 'Queue', idle: '.bugs-idle', folder: 'app' })
 
 // A node's first error line in what it said on stderr
@@ -96,6 +97,7 @@ export function buildWorld(f, shipHow = undefined) {
   const pass = passWorld(f, lane.idle)               // the bug and tests runners wait for an item; the feature runner ends
   const shipping = shipWorld(f)
   const testfix = f.lane === 'testfix'               // no groom session and no docs sweep: its items are the tests job's
+  const ungroomed = testfix || f.lane === 'rust'     // the groom looks at the app and bug lists only
   const runner = (name) => join(f.t, 'runner', name)
   const fl = lane.folder
   const seenFile = join(f.s, `queue-seen-${fl}.json`)
@@ -121,7 +123,7 @@ export function buildWorld(f, shipHow = undefined) {
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, folderAdded.splice(0)),
+    groom: ungroomed ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, folderAdded.splice(0)),
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
     // the hand-dropped items, into the queue folder
     applyInbox: () => {

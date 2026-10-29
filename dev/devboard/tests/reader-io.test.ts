@@ -50,7 +50,7 @@ test('a big log with the same size and time is not read from its end again; a ch
 test('a .how file is read once and kept between reads; one written again under its name is read again', async () => {
   const how = TOOLS + '/sessions/20261007-090000-build.txt.how'
   const files = { [how]: 'default · default · workflows off\nrunner\n', [how.replace('.how', '.model')]: 'claude-opus-5-5\n' }
-  const set = { '': DEFAULT, bugs: DEFAULT, testfix: DEFAULT, tools: DEFAULT }
+  const set = { '': DEFAULT, bugs: DEFAULT, testfix: DEFAULT, tools: DEFAULT, rust: DEFAULT }
   const first = fakeIo({ files })
   expect((await defaults(first, TOOLS + '/sessions', set)).model['']).toBe('Opus 5.5')
   expect(first.seen.filter((p) => p === how).length).toBe(1)

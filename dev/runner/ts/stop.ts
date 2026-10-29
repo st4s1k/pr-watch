@@ -14,7 +14,7 @@
 // the maintainer's own sessions (only a "claude -p" whose pid a runner wrote in sessions/*.pid, and the runners' own
 // tmux sessions). Pure: the runner's world comes in as a StopWorld, the real one from commands.mjs (stopworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
+import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, RUST, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
   type ControlWorld } from './control.ts'
 import { keep, STOPPED_BY_YOU, type KeepWorld } from './keep.ts'
 import { stopsNow } from './waits.ts'
@@ -25,9 +25,9 @@ export const ENDING = 60                            // seconds Start waits for a
 
 // The loops the end waits for and ends, as the board names them
 export const LOOPS: [string, string][] = [[QUEUE, 'the runner'], [BUGS, 'the bug runner'], [TESTFIX, 'the tests runner'],
-  [TOOLS, 'the tools runner'], [TESTS, 'the tests job'], [ERRORS, 'the errors loop'], [WATCHDOG, 'the watchdog']]
+  [TOOLS, 'the tools runner'], [RUST, 'the Rust runner'], [TESTS, 'the tests job'], [ERRORS, 'the errors loop'], [WATCHDOG, 'the watchdog']]
 const LOCKS = [['.ship.lock', 'a push or release'], ['.tools-land.lock', 'a tools merge']]
-export const BUILDS = ['dev', 'bugs', 'testfix', 'fix', 'bugfix', 'testfix-fix']   // work folders
+export const BUILDS = ['dev', 'bugs', 'testfix', 'rust', 'fix', 'bugfix', 'testfix-fix', 'rust-fix']   // work folders
 export const TOOLS_TREE = 'tools'                         // the tools runner's item, a work folder too (toolsworld.mjs)
 
 export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {

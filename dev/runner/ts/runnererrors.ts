@@ -6,7 +6,7 @@ import { calm } from '../../devboard/hooks/finished.ts'
 import type { BoardData, Stopped } from '../../devboard/hooks/model.ts'
 import type { Rec } from './errorstore.ts'
 
-const LANES: Record<string, string> = { '': 'Runner', bugs: 'Bug runner', testfix: 'Tests runner' }   // an inbox's runner
+const LANES: Record<string, string> = { '': 'Runner', bugs: 'Bug runner', testfix: 'Tests runner', rust: 'Rust runner' }   // an inbox's runner
 const OWN = /^(stopped|bugs-stopped|failed):/           // the stops are told by their runner, a failed test is a test result
 const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
 // Twelve hex digits of the text: two 32-bit FNV-1a runs from different starts (no node types in the type check)

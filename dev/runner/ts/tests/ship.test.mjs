@@ -6,7 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { docsFailing, fixPrompt, notParsing, ship, testsFailing } from '../ship.ts'
+import { cargoFailing, docsFailing, fixPrompt, notParsing, ship, testsFailing } from '../ship.ts'
 import { POLL } from '../macwait.ts'
 import { WAITS } from './mackit.mjs'
 import { shipKit } from './shipkit.mjs'
@@ -333,4 +333,22 @@ test('its item is unchanged: pushed as before', async () => {
   const w = itemWorld('Item text.')
   assert.equal(await ship(w, BUILT, 'First item.'), 'shipped')
   assert.ok(w.steps.includes(`push ${BUILT}`))
+})
+
+test('a rust commit whose cargo test fails twice is parked, never pushed', async () => {
+  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' }, { 'rust/src/main.rs': 'fn main() {}\n' })
+  w.cargoFailing = ['test']
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('session')), ['session fix'])
+  assert.ok(w.steps.includes('park.py First item. What it does. · its cargo check still fails after a fix session ' +
+    '(test; log /t/sessions/cargo-fixed00.log) · fixed00'))
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
+  assert.match(cargoFailing(FIXED, ['test'], 'L').todo, /cargo test/)
+})
+
+test('a rust commit that passes cargo ships as any other', async () => {
+  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' })
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(w.steps.some((s) => s.startsWith('cargo ')))
 })

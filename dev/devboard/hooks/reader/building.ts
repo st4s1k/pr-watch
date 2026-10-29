@@ -1,6 +1,6 @@
 // The two PR Watch runners' processes: the build session and its last note, the suites in ../pr-watch-work/test and the
 // release being cut, the tests job's process, a planned restart, and the bug runner and the tests runner each as one
-// block (tmux pr-watch-bugs, LANE=bugs: dev/queue/bugs/; tmux pr-watch-testfix, LANE=testfix: dev/queue/tests/).
+// block (tmux pr-watch-bugs, LANE=bugs: dev/queue/bugs/; tmux pr-watch-testfix, LANE=testfix: dev/queue/tests/; tmux pr-watch-rust, LANE=rust: dev/queue/rust/).
 import type { Bugs, Building, FailedTest, Releasing, Rerun, RunnerSession, Testing, TestsJob } from '../model.ts'
 import { hm, plusMinutes, round } from './clock.ts'
 import { failures } from './failedtests.ts'
@@ -106,6 +106,8 @@ export const BUGS_FILES: LaneFiles = { tmux: 'pr-watch-bugs', stop: (f) => f.sto
   empty: 'no bugs queued' }
 export const TESTS_FILES: LaneFiles = { tmux: 'pr-watch-testfix', stop: (f) => f.stopTestfix, idle: '.testfix-idle',
   inbox: (f) => f.testsInbox, empty: 'no tests queued' }
+export const RUST_FILES: LaneFiles = { tmux: 'pr-watch-rust', stop: (f) => f.stopRust, idle: '.rust-idle',
+  inbox: (f) => f.rustInbox, empty: 'no Rust items queued' }
 
 // The bug runner's or the tests runner's: its state (building, shipping, waiting for an item, paused, stopping, stopped,
 // or off: never started), its build and what it ships. <lines>: its own queue.log lines, its tag taken off

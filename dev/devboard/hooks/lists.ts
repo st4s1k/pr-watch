@@ -68,7 +68,7 @@ export const ALL = 'all'
 export const FILL = ''
 export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4', queueDone: '4',
   bugsDone: '4', testfixDone: '4', queueParked: '4', bugsParked: '4', testfixParked: '4', toolsParked: '4' }
-export const QUEUES = RUNNERS.map((r) => r.state) as QueueKey[]   // the runners (lanetable.ts)
+export const QUEUES = RUNNERS.filter((r) => r.id !== 'rust').map((r) => r.state) as QueueKey[]   // the runners with a queue card (lanetable.ts); the Rust card comes with part 2
 const DONES: DoneKey[] = ['queueDone', 'bugsDone', 'testfixDone', 'done']
 const PARKS: ParkKey[] = ['queueParked', 'bugsParked', 'testfixParked', 'toolsParked']
 export const CHOICES = ['4', '6', '8', '10', ALL]

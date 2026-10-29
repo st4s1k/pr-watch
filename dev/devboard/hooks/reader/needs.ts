@@ -10,7 +10,8 @@ export type Need = { ask: string; proof: string }
 const NOUN: Record<string, string> = { queue: 'item', bugs: 'bug', waiting: 'parked item', tools: 'tools item' }
 const PARKED: Record<ParkLane, { noun: string; list: string }> = {   // each lane: its word and its groom list
   queue: { noun: 'item', list: 'waiting' }, bugs: { noun: 'bug', list: 'waiting' },
-  testfix: { noun: 'test', list: 'waiting' }, tools: { noun: 'tools item', list: 'tools' } }
+  testfix: { noun: 'test', list: 'waiting' }, tools: { noun: 'tools item', list: 'tools' },
+  rust: { noun: 'Rust item', list: 'waiting' } }
 
 // A sentence: a first word of small letters made big, a full stop at the end unless it has one
 function sentence(s: string) {

@@ -3,9 +3,10 @@
 // stopped after their items; Pause and Resume; the status in a few lines. Pure: the runner's world comes in as a
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS as BUG_TAG, TESTFIX as TESTFIX_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { BUGS as BUG_TAG, RUST as RUST_TAG, TESTFIX as TESTFIX_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
-import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, RUNNER_PAUSES, TESTFIX, TESTS, TOOLS } from
+import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, RUNNER_PAUSES, RUST, TESTFIX, TESTS, TOOLS } from
   '../../devboard/hooks/reader/watchlanes.ts'
 import { addHeld, heldStart } from './heldflight.ts'
 import { pauseAtFile } from './pauseat.ts'
@@ -29,7 +30,7 @@ export type ControlWorld = TmuxWorld & {
   named(start: string): string[]                    // the files in state/ whose names begin so, in name order
   forgetSeen(): void                                // every lane's seen mark gone (lane-<lane>.json)
   pids(lane?: string): string[]                     // the pids the runners' sessions wrote (sessions/*.pid); with
-  // <lane> (queue, bugs, testfix, tools), only that runner's: the sessions its own Pause holds
+  // <lane> (queue, bugs, testfix, tools, rust), only that runner's: the sessions its own Pause holds
   end(pid: string): void                            // that process ended (kill)
   tail(n: number): string[]                         // queue.log's last <n> lines
   say(line: string): void                           // a queue.log line
@@ -39,25 +40,27 @@ export type ControlWorld = TmuxWorld & {
 }
 
 export const WATCHDOG = 'pr-watch-watchdog'
-export { BUGS, ERRORS, HEALTH, QUEUE, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
+export { BUGS, ERRORS, HEALTH, QUEUE, RUST, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
 export const RESTART = 'pr-watch-restart'
 export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.ts)
 export const STOP = 'pr-watch-stop'
 
 // Each runner's tmux session and the file that stops it after its item
 export const RUNNERS = [{ name: QUEUE, stop: 'STOP' }, { name: BUGS, stop: 'STOP-bugs' },
-  { name: TESTFIX, stop: 'STOP-testfix' }, { name: TOOLS, stop: 'STOP-tools' }]
+  { name: TESTFIX, stop: 'STOP-testfix' }, { name: TOOLS, stop: 'STOP-tools' }, { name: RUST, stop: 'STOP-rust' }]
 
 const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it works (the lid still sleeps); nice: the
 // Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the
 // tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the
 // maintainer: "even our services run under 15 min")
 
-// A runner's tmux command; <first>: a built commit the feature, bug or tests runner ships first (the watchdog's
-// restart of a lane whose ship hung)
-const runnerCommand = (t: string, name: string, first: string) => name === BUGS || name === TESTFIX
-  ? `LANE=${name === BUGS ? 'bugs' : 'testfix'} FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
-  : name === TOOLS ? `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop` : `FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
+// A runner's tmux command; <first>: a built commit the feature, bug, tests or Rust runner ships first (the watchdog's
+// restart of a lane whose ship hung); LANE= is the lane's env name in the lanes table ('' for the feature runner)
+const runnerCommand = (t: string, name: string, first: string) => {
+  if (name === TOOLS) return `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop`
+  const lane = laneBy('tmux', name)?.env
+  return `${lane ? `LANE=${lane} ` : ''}FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
+}
 
 const once = (w: ControlWorld, name: string, command: string) => {
   w.remove(`.off-${name}`)                          // turned off by you (turnOff): on again
@@ -88,25 +91,27 @@ export function startRunner(w: ControlWorld, name: string, first = ''): boolean 
 }
 
 // run-queue.sh start [sha]: every loop that does not run starts (the watchdog, the health loop, the errors loop, the
-// tests job, the four runners); with a sha the feature runner tests and ships that built commit first
+// tests job, the five runners); with a sha the feature runner tests and ships that built commit first
 export function startAll(w: ControlWorld, first: string) {
   startWatchdog(w)
   for (const name of [HEALTH, ERRORS, TESTS]) startLoop(w, name)
   startRunner(w, BUGS)
   startRunner(w, TESTFIX)
   startRunner(w, TOOLS)
+  startRunner(w, RUST)
   if (!startRunner(w, QUEUE, first)) return w.print(`already running: tmux attach -t ${QUEUE}`)
   if (!w.has(RESTART)) w.remove('.restarting')      // a restart that waits keeps its mark
   w.print(`started: tmux attach -t ${QUEUE} (log: ${w.log})`)
 }
 
-// run-queue.sh start-queue, start-bugs, start-testfix, start-tools (the board's Start on a runner's row): that runner
+// run-queue.sh start-queue, start-bugs, start-testfix, start-tools, start-rust (the board's Start on a runner's row): that runner
 // alone runs, its STOP file gone; the others stay as they are
 export const STARTS: Record<string, { name: string; said: string }> = {
   'start-queue': { name: QUEUE, said: 'the runner runs' },
   'start-bugs': { name: BUGS, said: 'the bug runner runs' },
   'start-testfix': { name: TESTFIX, said: 'the tests runner runs' },
   'start-tools': { name: TOOLS, said: 'the tools runner runs' },
+  'start-rust': { name: RUST, said: 'the Rust runner runs' },
 }
 export function startOne(w: ControlWorld, command: string) {
   const how = STARTS[command]!
@@ -120,13 +125,14 @@ export function startTests(w: ControlWorld) {
   w.print(`the tests job runs: tmux attach -t ${TESTS}`)
 }
 
-// run-queue.sh stop, stop-bugs, stop-testfix, stop-tools: the runners named stop after the item each runs now; one a restart waits
+// run-queue.sh stop, stop-bugs, stop-testfix, stop-tools, stop-rust: the runners named stop after the item each runs now; one a restart waits
 // for loses its mark, so it stays stopped too
 export const STOPS: Record<string, { files: string[]; said: string }> = {
-  stop: { files: RUNNERS.map((r) => r.stop), said: 'the four runners stop after the item each runs now' },
+  stop: { files: RUNNERS.map((r) => r.stop), said: 'the five runners stop after the item each runs now' },
   'stop-bugs': { files: ['STOP-bugs'], said: 'the bug runner stops after the item it runs now' },
   'stop-testfix': { files: ['STOP-testfix'], said: 'the tests runner stops after the item it runs now' },
   'stop-tools': { files: ['STOP-tools'], said: 'the tools runner stops after the item it runs now' },
+  'stop-rust': { files: ['STOP-rust'], said: 'the Rust runner stops after the item it runs now' },
 }
 export function stopAfter(w: ControlWorld, command: string) {
   const how = STOPS[command]!
@@ -151,7 +157,7 @@ export function turnOff(w: ControlWorld, command: string) {
   w.print(`${off.what} is off (start turns it on)`)
 }
 
-// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on. With <lane> (queue, bugs, testfix, tools:
+// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on. With <lane> (queue, bugs, testfix, tools, rust:
 // an In flight card's Pause; the maintainer, 2026-10-09: "pause not stop, is it possible to pause and resume their
 // work, so that they don't start over again?"): that runner's only, the others go on; its line in its own lines.
 // tests: the Tests card's Pause (pauseTests). 2 for a lane that is none
@@ -203,7 +209,7 @@ export function resume(w: ControlWorld, lane = '') {
 // title takes the mark away (its line's ×). 2 for a lane that is none
 export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'print'>, lane: string, title: string) {
   if (!(RUNNER_PAUSES as readonly string[]).includes(lane)) {
-    w.print(`no runner ${lane}: queue, bugs, testfix or tools`)
+    w.print(`no runner ${lane}: queue, bugs, testfix, tools or rust`)
     return 2
   }
   if (title.trim()) w.write(pauseAtFile(lane), title.trim() + '\n')
@@ -215,13 +221,13 @@ export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'prin
 }
 
 const runnerOf = (lane: string) => LANES.find((l) => l.pause === lane)?.name ?? lane   // "the bug runner"
-const TAGS: Record<string, string> = { bugs: BUG_TAG, testfix: TESTFIX_TAG, tools: TOOLS_TAG }
+const TAGS: Record<string, string> = { bugs: BUG_TAG, testfix: TESTFIX_TAG, tools: TOOLS_TAG, rust: RUST_TAG }
 const tagOf = (lane: string) => TAGS[lane] ?? ''   // its queue.log lines'
 
 // No lane, or one of the five; else said
 function known(w: ControlWorld, lane: string) {
   if (!lane || (PAUSE_LANES as readonly string[]).includes(lane)) return true
-  w.print(`nothing called ${lane} pauses: queue, bugs, testfix, tools or tests`)
+  w.print(`nothing called ${lane} pauses: queue, bugs, testfix, tools, rust or tests`)
   return false
 }
 
@@ -232,6 +238,7 @@ export function status(w: ControlWorld) {
   w.print(`bug runner: ${on(BUGS)}`)
   w.print(`tests runner: ${on(TESTFIX)}`)
   w.print(`tools runner: ${on(TOOLS)}`)
+  w.print(`Rust runner: ${on(RUST)}`)
   w.print(`tests job: ${w.has(TESTS) ? w.read('tests-job.json').replace(/[\n ]/g, '').slice(0, 160) : 'not running'}`)
   w.print(`errors loop: ${on(ERRORS)}`)
   w.print(lockStatus(lockOf(w.read('origin-lock.json')), w.now()))

@@ -13,8 +13,11 @@ from core.host import Host  # noqa: E402
 RETRY = 1800                                           # a look that failed is tried again after this long at most
 
 
+FILE = "update.json"                                   # in the state folder
+
+
 def path(config: dict) -> str:
-    return os.path.join(config["state_dir"], "update.json")
+    return os.path.join(config["state_dir"], FILE)
 
 
 def read_state(host: Host, config: dict) -> dict:

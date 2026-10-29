@@ -17,6 +17,7 @@ from sessions import api as sessions  # noqa: E402
 
 TIMER = sessions.TIMER                                 # the review timer's window: a review's name ends in -<pr>
 Kept = TypeVar("Kept")
+SESSIONS, QUEUE, FAILING = "sessions.json", "queue.json", "failing.json"   # in home(): the passes, the line, the starts that fail
 
 
 def home(config: Dict[str, Any], *parts: str) -> str:

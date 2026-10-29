@@ -24,7 +24,7 @@ import { asRecord, exists, out, pastLogLines, readJson, type Io } from './io.ts'
 import { modeOf } from './gatemode.ts'
 import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { laneDone } from './lanedone.ts'
-import { lanePark } from './lanepark.ts'
+import { laneLater, lanePark } from './lanepark.ts'
 import { lockWait } from './lockwait.ts'
 import { readCredit } from './apicredit.ts'
 import { after } from './text.ts'
@@ -163,6 +163,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.tools = await tools(io, f, log, table)               // the tools' own queue (dev/queue/tools/), its item in flight, its runner
   const queued = [data.queue?.next, data.bugs?.queue?.next, data.testfix?.queue?.next, data.rust?.queue?.next].flatMap((q) => (q ?? []).map((i) => i.title))
   data.parked = await lanePark(io, f, queued)   // each lane's Parked part
+  data.later = await laneLater(io, f)           // and its Later table (the board window's Queue it)
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm
   data.origin_lock = await originLock(io, f.at('origin-lock.json'))   // another Mac runs the builds

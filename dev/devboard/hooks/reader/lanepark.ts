@@ -44,3 +44,23 @@ export async function lanePark(io: Io, f: Files, queued: string[]): Promise<Park
   }
   return rows
 }
+
+// A later item as the window's Later table lists it: its title, when it was queued, why it is kept (its Valuable line),
+// and the id `queuedir queue-it` takes
+export type LaterRow = { title: string; day: string; valuable: string; id: string }
+export type LaterRows = Partial<Record<ParkLane, LaterRow[]>>
+
+// Each lane's later items, from dev/queue/later/<lane>/ (the maintainer, 2026-10-27: a valuable cut item kept there),
+// newest first
+export async function laneLater(io: Io, f: Files): Promise<LaterRows> {
+  const rows = Object.fromEntries(RUNNERS.map((r) => [r.state, []])) as unknown as Record<ParkLane, LaterRow[]>
+  for (const lane of Object.keys(FOLDERS) as ParkLane[]) {
+    for (const { name, text } of await folderFiles(io, f, 'later/' + FOLDERS[lane])) {
+      const title = /^\*\*(.+?)\*\*/.exec(text.trim())?.[1]
+      const queued = /^Queued: (\d{4}-(\d\d-\d\d \d\d:\d\d))$/m.exec(text)?.[2] ?? ''
+      if (title) rows[lane].push({ title: plain(title), day: queued, valuable: /^Valuable: (.+)$/m.exec(text)?.[1] ?? '', id: name })
+    }
+    rows[lane].sort((a, b) => Number(a.day < b.day) - Number(a.day > b.day))
+  }
+  return rows
+}

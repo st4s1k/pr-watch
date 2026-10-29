@@ -1,5 +1,8 @@
 # The dev board in Ghostty: block bars and the week as a chart
 
+Replaced (2026-10-29): the board is a window of its own now (specs/devboard.md), which draws the same chart; the rules and
+the maintainer's words below for what the chart shows still hold. The terminal parts (block bars, pictures) are gone.
+
 The maintainer, 2026-10-09, after moving to Ghostty: "are there any improvements to the devboard we can make now that
 we use ghostty? performance and UI", then "3" (block bars and the week as a chart) "but the question is what will
 happen in other terminal apps". Picture: specs/board-ghostty.png (source mockups/board-ghostty/board-ghostty.html):

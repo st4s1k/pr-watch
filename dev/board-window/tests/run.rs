@@ -1,0 +1,299 @@
+// Every button runs a run-queue.sh command (the item, 2026-10-29): each card's controls pressed by egui_kittest give
+// their command to a recorder in place of the shell. One test per card. The words after run-queue.sh are what the
+// recorder keeps, joined by a space.
+mod common;
+use board_window::Recorder;
+use common::{choose, click, click_in, first, fold, hover, running, settle, tall, title, wait_for, READ, WIDE};
+use eframe::egui::accesskit::Role;
+use egui_kittest::kittest::{By, Queryable};
+use serde_json::{json, Value};
+
+fn read() -> Value {
+    serde_json::from_str(READ).unwrap()
+}
+
+#[test]
+fn the_runners_card_stops_pauses_and_resumes() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    click(&mut h, "Pause", 0); // the card's own, before any runner's
+    wait_for(&mut h, &rec, 1);
+    click(&mut h, "Stop", 0);
+    h.get_by_label("Stop now").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 2);
+    click(&mut h, "Stop", 0);
+    h.get_by_label("After the current items").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 3);
+    assert_eq!(rec.calls(), ["pause", "stop-all now", "stop-all after"]);
+}
+
+#[test]
+fn the_card_resumes_what_you_paused_and_starts_what_you_stopped() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["pause"] = json!({"by": "you", "since": "09:00", "waiting_for": []});
+    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    let mut h = running(r, &rec, WIDE);
+    click(&mut h, "Resume", 0);
+    click(&mut h, "Start", 0);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["resume", "start"]);
+}
+
+#[test]
+fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["lane_pauses"] = json!({"bugs": "09:00"});
+    r["bugs"]["runner"]["running"] = json!(false);
+    let mut h = running(r, &rec, WIDE);
+    // the card's Pause is the first; then the rows: runner, bugs, tests, tools, rust
+    click(&mut h, "Pause", 2); // the tests runner (a row's is called Pause, Resume or Start)
+    click(&mut h, "Start", 0); // the bug runner does not run
+    click(&mut h, "Session", 3); // the tools runner's: its session runs
+    wait_for(&mut h, &rec, 3);
+    assert_eq!(
+        rec.calls(),
+        ["pause testfix", "start-bugs", "session-window 84603 build"]
+    );
+}
+
+#[test]
+fn a_lanes_in_flight_card_pauses_and_opens_its_session() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Tools"); // folded at first
+    click_in(&mut h, "TOOLS IN FLIGHT", "Watch");
+    click_in(&mut h, "TOOLS IN FLIGHT", "Session");
+    click_in(&mut h, "TOOLS IN FLIGHT", "Pause");
+    click_in(&mut h, "FEATURES IN FLIGHT", "Watch"); // the features runner runs no session: said, not run
+    wait_for(&mut h, &rec, 3);
+    assert_eq!(
+        rec.calls(),
+        ["session-window 84603 build", "session-window 84603 build", "pause tools"]
+    );
+    assert!(h.state().failed.iter().any(|f| f.contains("no session runs")));
+}
+
+#[test]
+fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
+    let rec = Recorder::new();
+    let r = read();
+    let queued = first(&r["queue"]["next"][0]);
+    let full = title(&r["queue"]["next"][0]["title"]);
+    let mut h = running(r.clone(), &rec, WIDE);
+    hover(&mut h, &queued);
+    click(&mut h, "VIP", 0);
+    hover(&mut h, &queued);
+    click(&mut h, "Park", 0);
+    wait_for(&mut h, &rec, 2);
+    // an inbox item is parked by its first call alone; a queue row is not one (see the next test)
+    assert_eq!(
+        rec.calls(),
+        [format!("vip queue {full}"), format!("queuedir parkinbox {full} parked by you")]
+    );
+    let parked = &r["parked"]["queue"][0];
+    hover(&mut h, &first(parked));
+    click(&mut h, "Unpark", 0);
+    wait_for(&mut h, &rec, 3);
+    assert_eq!(
+        rec.calls()[2],
+        format!("unpark app {} {}", title(&parked["title"]), title(&parked["file"]))
+    );
+}
+
+#[test]
+fn a_queue_row_that_is_no_inbox_item_is_parked_from_the_queue() {
+    let rec = Recorder::new();
+    rec.refuses("parkinbox"); // `queuedir parkinbox` finds no inbox item of that title
+    let r = read();
+    let full = title(&r["queue"]["next"][0]["title"]);
+    let mut h = running(r.clone(), &rec, WIDE);
+    hover(&mut h, &first(&r["queue"]["next"][0]));
+    click(&mut h, "Park", 0);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [format!("queuedir parkinbox {full} parked by you"), format!("park - parked by you {full} app")]
+    );
+    assert!(h.state().failed.is_empty(), "the second way worked: {:?}", h.state().failed);
+}
+
+#[test]
+fn the_tools_lane_parks_and_unparks_by_queuedir_and_title() {
+    let rec = Recorder::new();
+    let r = read();
+    let queued = &r["tools"]["queue"]["next"][1]; // the first is the one in flight too
+    let mut h = running(r.clone(), &rec, WIDE);
+    fold(&mut h, "Tools");
+    tall(&mut h);
+    hover(&mut h, &first(queued));
+    click_in(&mut h, "TOOLS QUEUE", "Park");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(
+        rec.calls(),
+        [format!("queuedir park tools {} parked by you", title(&queued["title"]))]
+    );
+}
+
+#[test]
+fn a_lanes_done_card_keeps_the_time_it_was_marked_seen() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    click_in(&mut h, "FEATURES DONE", "Mark all seen");
+    wait_for(&mut h, &rec, 1);
+    let call = &rec.calls()[0];
+    let release = read()["done_release"].as_str().unwrap().to_string();
+    assert!(call.starts_with("lane-mark queue doneSeen 20"), "{call}");
+    assert!(call.ends_with(&release), "{call}");
+}
+
+#[test]
+fn clear_done_clears_the_errors_that_are_done() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["errors"][0]["done"] = json!(true);
+    let id = title(&r["errors"][0]["id"]);
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Errors");
+    click(&mut h, "Clear done", 0);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("errorwatch --clear-shown {id}")]);
+}
+
+#[test]
+fn the_sessions_card_ends_a_runners_session_and_cleans_up_idle_ones() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}, {"pid": "2", "sid": "x", "name": "b"}]);
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Sessions");
+    click(&mut h, "End", 0);
+    assert!(rec.calls().is_empty(), "End ran before it was confirmed");
+    h.get_by_label_contains("End the build session").click();
+    settle(&mut h);
+    click(&mut h, "Clean up", 0);
+    assert_eq!(rec.calls().len(), 1, "Clean up ran before it was confirmed");
+    h.get_by_label_contains("End 2:").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["endsession 84603 runner", "endsession 14245 dd289773 2 x"]);
+}
+
+#[test]
+fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Settings");
+    choose(&mut h, "tools plan model", "Sonnet 5.5");
+    choose(&mut h, "tools build effort", "high");
+    choose(&mut h, "tools build model", "Fable 5.1");
+    choose(&mut h, "tools plan effort", "By size");
+    choose(&mut h, "source tools", "Cloud");
+    h.query_all(By::new().label("workflows tools").role(Role::Switch))
+        .next()
+        .unwrap()
+        .click();
+    settle(&mut h);
+    for name in ["API credit", "cloud"] {
+        h.query_all(By::new().label(name).role(Role::Switch)).next().unwrap().click();
+        settle(&mut h);
+    }
+    wait_for(&mut h, &rec, 8);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-setting tools plan.model sonnet",
+            "set-setting tools build.effort high",
+            "set-setting tools build.model fable",
+            "set-setting tools plan.effort by-size",
+            "set-setting tools source cloud",
+            "set-setting tools workflows true",
+            "api-credit on",
+            "cloud on",
+        ]
+    );
+}
+
+#[test]
+fn the_gates_picker_sets_its_mode() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    choose(&mut h, "builds may use", "the whole week");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [r#"gate-set {"mode":"whole"}"#]);
+}
+
+#[test]
+fn the_tests_job_logs_pauses_resumes_and_starts() {
+    let rec = Recorder::new();
+    rec.answers(Ok(r#"{"tag":"v1.265.9","path":"p","failed":["FAIL test_a"],"log":["one","two"],"cut":0}"#));
+    let mut h = running(read(), &rec, WIDE);
+    click_in(&mut h, "TESTS", "Log");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["progress --suite v1.265.9"]);
+    h.get_by_label("FAIL test_a"); // the log's lines open in place under the card
+    h.get_by_label("two");
+    click_in(&mut h, "TESTS", "Pause");
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls()[1], "pause tests");
+    let mut r = read();
+    r["lane_pauses"] = json!({"tests": "09:00"});
+    let mut h = running(r.clone(), &rec, WIDE);
+    click_in(&mut h, "TESTS", "Resume");
+    r["tests_job"]["state"] = json!("off");
+    let mut h = running(r, &rec, WIDE);
+    click_in(&mut h, "TESTS", "Start");
+    wait_for(&mut h, &rec, 4);
+    assert_eq!(&rec.calls()[2..], ["resume tests", "start-tests"]);
+}
+
+#[test]
+fn a_later_row_is_queued_again_by_its_id() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["later"] = json!({"tools": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept for a reason", "id": "later-card"}]});
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Tools");
+    tall(&mut h);
+    assert!(h.query_by_label_contains("A later card").is_none(), "Later is folded at first");
+    fold(&mut h, "Later");
+    tall(&mut h);
+    hover(&mut h, "A later card");
+    click_in(&mut h, "TOOLS LATER", "Queue it");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["queuedir queue-it tools later-card"]);
+}
+
+#[test]
+fn a_failed_press_is_a_line_in_notifications_until_dismissed() {
+    let rec = Recorder::new();
+    rec.answers(Err("boom\nit broke"));
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Notifications");
+    click(&mut h, "Pause", 0);
+    wait_for(&mut h, &rec, 1);
+    h.get_by_label("Pause failed: it broke");
+    click(&mut h, "Dismiss", 0);
+    assert!(h.query_by_label("Pause failed: it broke").is_none());
+}
+
+#[test]
+fn a_red_system_is_one_amber_notification_per_system_and_sha() {
+    // 9cce3aaf8 (the maintainer, 2026-10-29): told on the board, no fix item queued
+    let rec = Recorder::new();
+    let mut r = read();
+    r["systems"] = json!([
+        {"system": "windows", "sha": "a1b2c3d", "time": "2026-10-30 04:12"},
+        {"system": "linux", "sha": "a1b2c3d", "time": "2026-10-30 04:12"}
+    ]);
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Notifications"); // starts folded
+    tall(&mut h);
+    for system in ["windows", "linux"] {
+        let said = format!("{system} fails on a1b2c3d in the daily run of the three systems");
+        assert_eq!(h.query_all_by_label_contains(&said).count(), 1, "{said}");
+    }
+}

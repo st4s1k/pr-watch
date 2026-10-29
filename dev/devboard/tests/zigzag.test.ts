@@ -5,7 +5,6 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
-import { pauseLine } from '../hooks/weekchart.ts'
 import { climbRate, rides, turnOf, zigzag } from '../hooks/zigzag.ts'
 import { FLAT, SHIPPING } from './fixtures.ts'
 
@@ -54,17 +53,4 @@ test('one turn: builds run from the resume line to the pause line at the usual p
   expect([near(turn.run), near(turn.wait)]).toEqual([near(5 / (2 - 100 / 168)), near(5 / (100 / 168))])   // about 3.6 h, 8.4 h
   expect(turnOf({ ...s, points: [[0, 0], [H, 0.3], [2 * H, 0.6]] }, U)!.run).toBeNull()   // slower than the calendar: no pause
   expect([turnOf(s, { ...U, gate_gap: 0 }), turnOf(s, { ...U, gate_resume: false }), turnOf(s, { ...U, gate_on: false })]).toEqual([null, null, null])
-})
-
-test('the parts that ride the pause line, both ends on it: with no gap or the resume line off; never with a gap', () => {
-  const s = { ...S, points: [[0, 0], [H, 2], [2 * H, 4], [24 * H, 25]] as [number, number][] }   // 2 % an hour
-  const riding = (u: Usage) => {                                                  // each part of the path: on the line?
-    const path = zigzag(s, u)!.path
-    const parts = path.slice(1).map((b, i) => rides(pauseLine(s, u), path[i]!, b))
-    return parts.filter((v, i) => i === 0 || v !== parts[i - 1])                 // runs of the same answer as one: it rides along the curve in many bits
-  }
-  expect([riding({ ...U, gate_resume: false }), riding({ ...U, gate_gap: 0 })]).toEqual([[false, true], [false, true]])   // up to it, then on it
-  expect(riding({ ...U, gate_resume: false, gate_points: 5 })).toEqual([false, true, false])   // flat to it, on it, up in the last 12 h
-  expect([riding(U).includes(true), zigzag(s, U)!.path.length > 3]).toEqual([false, true])   // a gap: up, flat, up, never on it
-  expect(rides(null, [0, 20], [80, 100])).toBe(false)                              // the gate off: no line
 })

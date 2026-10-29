@@ -1,0 +1,69 @@
+// The board's icons: Lucide's (assets/icons, ISC), drawn white so each takes the colour of the words beside it.
+// egui_extras' SVG loader draws them (setup.rs installs it), at the size they are shown, so they stay sharp.
+use eframe::egui::{include_image, Image, ImageSource};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Icon {
+    Pause,
+    Play,
+    Stop,
+    Session,
+    Watch,
+    Close,
+    Left,
+    Right,
+    Check,
+    AllSeen,
+    Log,
+    CleanUp,
+    Vip,
+    Unvip,
+    Park,
+    Unpark,
+    SortUp,
+    SortDown,
+    Fine,
+    Alert,
+    Release,
+    Commit,
+    Pending,
+    Failed,
+}
+
+impl Icon {
+    pub fn source(self) -> ImageSource<'static> {
+        match self {
+            Icon::Pause => include_image!("../assets/icons/pause.svg"),
+            Icon::Play => include_image!("../assets/icons/play.svg"),
+            Icon::Stop => include_image!("../assets/icons/square.svg"),
+            Icon::Session => include_image!("../assets/icons/terminal.svg"),
+            Icon::Watch => include_image!("../assets/icons/eye.svg"),
+            Icon::Close => include_image!("../assets/icons/x.svg"),
+            Icon::Left => include_image!("../assets/icons/chevron-left.svg"),
+            Icon::Right => include_image!("../assets/icons/chevron-right.svg"),
+            Icon::Check => include_image!("../assets/icons/check.svg"),
+            Icon::AllSeen => include_image!("../assets/icons/check-check.svg"),
+            Icon::Log => include_image!("../assets/icons/scroll-text.svg"),
+            Icon::CleanUp => include_image!("../assets/icons/eraser.svg"),
+            Icon::Vip => include_image!("../assets/icons/star.svg"),
+            Icon::Unvip => include_image!("../assets/icons/star-off.svg"),
+            Icon::Park => include_image!("../assets/icons/circle-parking.svg"),
+            Icon::Unpark => include_image!("../assets/icons/undo-2.svg"),
+            Icon::SortUp => include_image!("../assets/icons/arrow-up.svg"),
+            Icon::SortDown => include_image!("../assets/icons/arrow-down.svg"),
+            Icon::Fine => include_image!("../assets/icons/circle-check.svg"),
+            Icon::Alert => include_image!("../assets/icons/triangle-alert.svg"),
+            Icon::Release => include_image!("../assets/icons/tag.svg"),
+            Icon::Commit => include_image!("../assets/icons/git-commit-horizontal.svg"),
+            Icon::Pending => include_image!("../assets/icons/circle-dashed.svg"),
+            Icon::Failed => include_image!("../assets/icons/circle-alert.svg"),
+        }
+    }
+
+    /// The icon as an image `size` points square, in `colour`
+    pub fn image(self, size: f32, colour: eframe::egui::Color32) -> Image<'static> {
+        Image::new(self.source())
+            .fit_to_exact_size(eframe::egui::vec2(size, size))
+            .tint(colour)
+    }
+}

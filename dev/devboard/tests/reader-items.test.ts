@@ -12,7 +12,6 @@ import { queue } from '../hooks/reader/queue.ts'
 import { specOf } from '../hooks/reader/spec.ts'
 import { tools } from '../hooks/reader/tools.ts'
 import { RUNNING } from './fixtures.ts'
-import { board, must, said } from './kit.tsx'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const LONG = 'The dev board drops a tools item whose title wraps onto a second line; the runner still builds it'
@@ -73,11 +72,4 @@ test("a wrapped item's own text is found by its title: its spec link and its par
     + ' Spec: specs/big.md\n'
   expect(specOf(TOOLS, text, 'A big item whose title runs onto its next line')).toBe(TOOLS + '/specs/big.md')
   expect(partsIn(text, 'A big item whose title runs onto its next line')?.total).toBe(3)
-})
-
-test('an item with no tag shows its title and no " · " where its size and kind go', () => {
-  const next = [{ n: 1, title: 'No tag yet', size: '', kind: '', building: false }, ...RUNNING.queue!.next.slice(0, 1)]
-  const row = said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, next } }, 80), 'queue0'))
-  expect(row).toMatch(/No tag yet/)
-  expect(row).not.toMatch(/·/)
 })

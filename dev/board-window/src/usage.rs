@@ -269,8 +269,7 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
         });
         ui.label(
             RichText::new(format!(
-                "Builds go on about {}, when their share reaches {:.0}\u{a0}%.",
-                text(u, "gate_back").replace(' ', "\u{a0}"),
+                "Builds go on when their share reaches {:.0}\u{a0}%.",
                 num(u, "gate_builds")
             ))
             .color(TEXT2),

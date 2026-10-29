@@ -71,6 +71,7 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False, ac=No
             found["why"] = selfreview.text(prwatch.one_line(why), 300)
         localreview.note_answer(record, finding, not by_hand)   # a push of the work read waits for each answer
         prwatch.write_json(path, record)
+    settle.closed(config["state_dir"], repo_name, number, [finding], value, by_hand)
     return True, f"{repo_name} #{number}: {finding} " + (f"marked {value}" if value else "open again") \
         + (f" ({found['why']})" if found.get("why") else "")
 

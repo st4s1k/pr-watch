@@ -28,7 +28,7 @@ CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 TABLES = ["session", "step", "pr", "question", "jira", "stack", "review", "pass", "finding"]
 ENDS = {"session": ["ended"], "step": ["done", "over", "left"], "pr": ["Merged", "Closed"], "question": ["answered"],
         "jira": ["merge", "story"], "stack": ["rebased", "retargeted", "kept"], "review": ["ended"],
-        "pass": ["ended", "dropped"], "finding": ["agreed", "not a problem", "left as is"]}   # a key rests here: no limit
+        "pass": ["ended", "dropped"], "finding": ["agreed", "not a problem", "left as is", "ended"]}   # a key rests here: no limit
 
 
 class States(unittest.TestCase):

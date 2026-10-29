@@ -10,8 +10,9 @@ from settle import bestfix, findstates, record, words  # noqa: E402
 AGREED, NOT_A_PROBLEM, LEFT, YOUR_CALL = record.AGREED, record.NOT_A_PROBLEM, record.LEFT, record.YOUR_CALL
 VERDICTS = record.VERDICTS
 PICKS = {f"pick:{side}": side for side in record.SIDES}   # the card's box: the review's fix or your session's
-read, of, settle, pick, reviewed, drop = (record.read, record.of, record.record, record.pick, record.reviewed,
-                                         record.drop)
+read, of, settle, pick, reviewed, drop, known = (record.read, record.of, record.record, record.pick,
+                                                 record.reviewed, record.drop, record.known)
 card, quiet, calls, rules, work = words.card, words.quiet, words.calls, words.rules, words.work   # what each side hears
-FINDING_STATES, asked = findstates.FINDING, findstates.asked   # a finding's state table, and your session asking about it
+FINDING_STATES = findstates.FINDING                    # a finding's state table
+asked, closed = findstates.asked, findstates.closed    # your session asking the review about a finding, the review closing it
 FIX_RULE, fix_problem, fix_fields = bestfix.RULE, bestfix.problem, bestfix.fields   # the review's best fix

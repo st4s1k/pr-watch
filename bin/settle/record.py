@@ -155,6 +155,13 @@ def said_of(finding, entry):
     return f"{finding}: {state}{detail}"
 
 
+def known(state_dir):
+    """The PRs with a debate, or a finding still open in the state log."""
+    return set(read(state_dir)) | findstates.open_prs(state_dir)
+
+
 def drop(state_dir, keys):
-    """The debates of these PRs ("<repo>#<PR>": merged or closed) go. Returns the keys dropped."""
+    """The debates of these PRs ("<repo>#<PR>": merged or closed) go, and their findings still open end in the state
+    log. Returns the keys dropped."""
+    findstates.ended(state_dir, keys)
     return files.drop_keys(path(state_dir), keys)

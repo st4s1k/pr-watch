@@ -284,5 +284,73 @@ class CardEndsClean(Base):
         self.assertEqual(settle.read(self.config["state_dir"]), {})
 
 
+class StateLog(Base):
+    """A finding the review closes leaves "asked" in the state log at once (bin/settle/findstates.py closed()), and a
+    merged or closed PR ends the findings still open."""
+
+    def setUp(self):
+        super().setUp()
+        review = selfreview.read(self.config, "api", 199)
+        review["findings"].append({"id": "f3", "file": "src/x.py", "line": 3, "problem": "Third.", "fix": "x", "mark": ""})
+        self.save(review)
+
+    def lines(self):
+        path = os.path.join(self.config["state_dir"], "state-machine.log")
+        if not os.path.exists(path):
+            return []
+        with open(path) as source:
+            return [line.split(" ", 1)[1].split(" · ")[0] for line in source.read().splitlines() if " finding " in line]
+
+    def mark(self, key, value, by_hand=False):
+        ok, said = selfmark.mark(self.config, "api", 199, key, value, "", by_hand=by_hand)
+        self.assertTrue(ok, said)
+
+    def test_marks_close_each_asked_finding_with_one_line(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1", "f2", "f3"])
+        self.mark("f1", "done")
+        self.mark("f2", "not relevant")
+        self.mark("f3", "left as is")
+        self.assertEqual(self.lines()[3:], ["finding api#199/f1: asked → agreed by session v2",
+                                            "finding api#199/f2: asked → not a problem by session v2",
+                                            "finding api#199/f3: asked → left as is by session v2"])
+        self.assertFalse([line for line in self.lines() if "would refuse" in line])
+
+    def test_a_card_mark_is_a_line_by_you(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1"])
+        self.mark("f1", "done", by_hand=True)
+        self.assertEqual(self.lines()[-1], "finding api#199/f1: asked → agreed by you v2")
+        self.assertFalse([line for line in self.lines() if "would refuse" in line])
+
+    def test_a_finding_never_asked_or_a_mark_taken_off_adds_no_line(self):
+        self.mark("f1", "done")
+        self.assertEqual(self.lines(), [])
+        settle.asked(self.config["state_dir"], "api", 199, ["f2"])
+        self.mark("f2", "")
+        self.assertEqual(self.lines(), ["finding api#199/f2: none → asked by session v1"])
+
+    def test_asked_agreed_asked_then_a_mark_ends_in_agreed(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1"])
+        self.verdict("f1", "agreed", "bound it")
+        settle.asked(self.config["state_dir"], "api", 199, ["f1"])
+        self.mark("f1", "done")
+        self.assertEqual(self.lines()[-1], "finding api#199/f1: asked → agreed by session v4")
+
+    def test_a_merged_pr_ends_its_open_findings_once(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1", "f2"])
+        self.verdict("f2", "agreed", "bound it")
+        threadcarry.forget(self.config, [{"name": "api", "mine": []}])
+        self.assertEqual([line for line in self.lines() if "ended" in line],
+                         ["finding api#199/f1: asked → ended by app v2", "finding api#199/f2: agreed → ended by app v3"])
+        count = len(self.lines())
+        threadcarry.forget(self.config, [{"name": "api", "mine": []}])
+        self.assertEqual(len(self.lines()), count)
+
+    def test_a_pr_with_only_an_asked_finding_still_ends_with_its_merge(self):
+        settle.asked(self.config["state_dir"], "api", 199, ["f1"])
+        self.assertEqual(settle.read(self.config["state_dir"]), {})
+        threadcarry.forget(self.config, [{"name": "api", "mine": []}])
+        self.assertEqual(self.lines()[-1], "finding api#199/f1: asked → ended by app v2")
+
+
 if __name__ == "__main__":
     unittest.main()

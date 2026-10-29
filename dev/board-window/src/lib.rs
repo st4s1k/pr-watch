@@ -32,6 +32,7 @@ mod usage;
 mod week;
 mod weekchart;
 mod weektip;
+mod widths;
 
 pub use parts::{drawn, Drawn};
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};

@@ -9,6 +9,7 @@ use crate::controls::row_action;
 use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
+use crate::widths::fit_all;
 use crate::theme::{semibold, GREEN, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Align, Id, Layout, RichText, Sense, Ui};
@@ -100,21 +101,15 @@ fn open_id(key: &str, title: &str) -> Id {
     Id::unique(("board-window-open-row", key, title))
 }
 
-/// A column's width: the title's takes what is left
-fn column(c: &Col, last: bool, actions: usize) -> Column {
-    let least = if last { 70.0 * actions as f32 } else { 0.0 };
+/// A column's width: the title's takes what is left, the rest fit their widest cell (widths.rs); the last one keeps
+/// room for the row's actions
+fn column(c: &Col, fitted: f32, last: bool, actions: usize) -> Column {
     match c.cell {
         Cell::Title => Column::remainder().clip(true),
-        Cell::Number => Column::exact(28.0),
-        Cell::Hash => Column::auto().at_least(least.max(64.0)).clip(true),
-        Cell::Quiet => Column::auto()
-            .at_least(least.max(120.0))
-            .at_most(260.0)
-            .clip(true),
-        _ => Column::auto()
-            .at_least(least.max(40.0))
-            .at_most(240.0)
-            .clip(true),
+        _ => {
+            let least = if last { 70.0 * actions as f32 } else { 0.0 };
+            Column::exact(fitted.max(least)).clip(true)
+        }
     }
 }
 
@@ -143,14 +138,16 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let was = ctx.data(|d| d.get_temp::<usize>(hovered_id(t.key)));
     let mut now = None;
     let last = t.columns.len() - 1;
+    let ui_room = ui.available_width();
     let mut builder = TableBuilder::new(ui)
         .id_salt(t.key)
         .vscroll(false)
         .striped(false)
         .cell_layout(Layout::left_to_right(Align::Center))
         .sense(Sense::click());
+    let widths = fit_all(&ctx, t.columns, &rows, ui_room);
     for (i, c) in t.columns.iter().enumerate() {
-        builder = builder.column(column(c, i == last, t.actions.len()));
+        builder = builder.column(column(c, widths[i], i == last, t.actions.len()));
     }
     builder
         .header(HEAD_HIGH, |mut h| {

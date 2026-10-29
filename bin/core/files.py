@@ -6,6 +6,7 @@ import fcntl
 import json
 import os
 import random
+import shutil
 import sys
 import time
 
@@ -15,10 +16,11 @@ from core.log import one_line  # noqa: E402
 STATE_SOURCE = "state"                                 # the Errors panel's source of a broken state file
 
 
-def write_text(path, text):
+def write_text(path, text, keep_mode=False):
     """Writes a file whole or not at all: a new file next to it, then renamed over it, so a reader (or a crash, or a
-    full disk) never leaves half a file. Each writer has its own temporary file. Raises OSError (a read-only folder,
-    a full disk); the old file then stays as it was."""
+    full disk) never leaves half a file. Each writer has its own temporary file. keep_mode: the old file's permissions
+    (a file of someone else's, as ~/.claude.json) go to the new one. Raises OSError (a read-only folder, a full disk);
+    the old file then stays as it was."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     tmp = os.path.join(folder, f".{os.path.basename(path)}.{random.getrandbits(48):012x}.tmp")
@@ -26,6 +28,8 @@ def write_text(path, text):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(text)
+        if keep_mode and os.path.exists(path):
+            shutil.copymode(path, tmp)
         os.replace(tmp, path)
     except BaseException:
         with contextlib.suppress(OSError):

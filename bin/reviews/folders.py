@@ -14,6 +14,7 @@ from typing import Any, Dict, Iterable, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import git  # noqa: E402
+from core.files import locked, write_text  # noqa: E402
 from core.log import one_line  # noqa: E402
 from reviews import records  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
@@ -147,8 +148,5 @@ def trust(top: Top, config: Dict[str, Any], where: str) -> None:
         shutil.copy2(path, os.path.join(backups, f".claude.json.{stamp(top.clock())}"))
     data = data or {}
     data.setdefault("projects", {}).setdefault(folder, {})["hasTrustDialogAccepted"] = True
-    with open(path + ".pr-watch.tmp", "w") as out:
-        json.dump(data, out, indent=2)
-    if os.path.exists(path):
-        shutil.copymode(path, path + ".pr-watch.tmp")
-    os.replace(path + ".pr-watch.tmp", path)
+    with locked(path):
+        write_text(path, json.dumps(data, indent=2), keep_mode=True)

@@ -23,6 +23,7 @@ const LANES = {
   app: { inbox: () => join(f.t, 'inbox'), noun: "the app's queue" },
   bugs: { inbox: () => join(f.t, 'inbox', 'bugs'), noun: "the bugs' queue" },
   tests: { inbox: () => join(f.t, 'inbox', 'tests'), noun: "the tests' queue" },
+  rust: { inbox: () => join(f.t, 'inbox', 'rust'), noun: 'the Rust queue' },
 }
 
 // The inbox's files that match <test>, by name (no dot file, as a glob)

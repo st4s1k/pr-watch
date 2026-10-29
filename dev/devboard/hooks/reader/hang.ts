@@ -143,13 +143,13 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
   for (const l of lines) {
     const at = stamp(l)
     if (!at || at.getTime() < from) continue
-    if (/  \w{7} (?:does not parse|fails test_docs|fails its changed files' tests)/.test(l)) {
+    if (/  \w{7} (?:does not parse|fails test_docs|fails cargo|fails its changed files' tests)/.test(l)) {
       r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
     }
     else if (/  fix session: /.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} runs its changed files' tests/.test(l)) r = { stage: 'Tests', since: at, usual: u.Tests }
-    else if (/  \w{7} parses|  \w{7} passes its changed files' tests|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
+    else if (/  \w{7} parses|  \w{7} passes cargo|  \w{7} passes its changed files' tests|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
     else if (PUSHED.test(l)) r = { stage: 'Release', since: at, usual: u.Release }
     else if (/  push failed \(GitHub|the usage limit stopped the fix session/.test(l)) r = null
   }

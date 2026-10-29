@@ -17,6 +17,7 @@ import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { appCloud } from './appcloud.ts'
 import { bugsLook, type BugsWorld } from './bugswait.ts'
 import type { CloudWorld } from './cloud.ts'
+import { RUST_NOTE } from './cargo.ts'
 import { applyInbox, stateOf, type InboxWorld, type Queued, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
@@ -72,7 +73,10 @@ const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work
   'the Bugs queue (dev/queue/bugs/), not the app queue (dev/queue/app/).'
 
 // The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
-const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
+const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE, rust: RUST_NOTE }
+
+// What an empty queue says for the runners that wait for items (the feature runner ends)
+const IDLE: Record<string, string> = { bugs: 'no bugs queued', testfix: 'no tests queued', rust: 'no Rust items queued' }
 
 // The lane's words on tests: the tests runner's own, else WORK.md's Tests section, pasted word for word
 const testNote = (lane: string, tests: string) => {
@@ -227,11 +231,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       await w.groom(w.list, added)                  // an item added (or one left wanted): the groom looks
       const work = w.workAt(from)
       const item = vip?.title ?? work[0]?.title ?? ''   // the item being shipped removed itself there
-      if (w.lane === 'bugs' || w.lane === 'testfix') {
+      if (IDLE[w.lane]) {
         if (!item) {                                // nothing waits: look again in 5 min, from main
           if (!(await finish())) return 'stopping'
           base = ''
-          if (idleWait(w, w.lane === 'bugs' ? 'no bugs queued: waiting for one' : 'no tests queued: waiting for one', code)) {
+          if (idleWait(w, `${IDLE[w.lane]}: waiting for one`, code)) {
             return 'stopped'                        // the restart is asked: STOP is there, the session ends
           }
           continue

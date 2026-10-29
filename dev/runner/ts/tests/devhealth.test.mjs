@@ -14,13 +14,13 @@ const ago = (minutes) => plusMinutes(NOW, -minutes)
 const at = (minutes, words) => `${ymdhm(ago(minutes))} ${words}`   // a queue.log line written <minutes> ago
 
 const lane = () => ({ queue: { count: 0 }, runner: { running: true }, building: null })
-const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, bugs: lane(), testfix: lane(),
+const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, bugs: lane(), testfix: lane(), rust: lane(),
   tools: { queue: { count: 0 }, runner: { running: true, item: '' } } }
 
 // A world where everything is fine; <over> changes some of it
 const world = (over = {}) => ({ now: NOW, watchdogLook: ago(1), up: new Set([WATCHDOG, ...LANES.map((l) => l.tmux)]),
   files: new Set(), lines: [], lastLook: ago(60), health: { green: true, at: isoSeconds(ago(1)), failing: [], red_since: null },
-  folders: { app: 0, bugs: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
+  folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
 const without = (f, ...names) => ({ ...f, up: new Set([...f.up].filter((n) => !names.includes(n))) })
 const lines = (rule, f) => rule(f).map((p) => p.line)
 
@@ -71,14 +71,14 @@ test('left for the maintainer, or a runner park, after the last look; nothing be
 test('the board agrees with the folders, the tmux sessions and the log, lane by lane', () => {
   assert.deepEqual(lines(boardAgrees, world()), [])
   const tools = (over) => world({ board: { ...BOARD, tools: { ...BOARD.tools, ...over } } })
-  assert.deepEqual(lines(boardAgrees, { ...tools({ queue: { count: 31 } }), folders: { app: 0, bugs: 0, tests: 0, tools: 32 } }),
+  assert.deepEqual(lines(boardAgrees, { ...tools({ queue: { count: 31 } }), folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 32 } }),
     ['board: the tools runner shows 31 waiting, its folder holds 32 · tools'])
   assert.deepEqual(lines(boardAgrees, without(world(), 'pr-watch-tools-runner')),
     ['board: the tools runner shows running, its tmux session is not running · tools'])
   assert.deepEqual(lines(boardAgrees, tools({ runner: { running: false } })),
     ['board: the tools runner shows not running, its tmux session is running · tools'])
   const flying = world({ board: { ...BOARD, tools: { ...BOARD.tools, queue: { count: 31 }, flight: {} } },
-    folders: { app: 0, bugs: 0, tests: 0, tools: 32 } })   // an item past its check: the folder still holds it
+    folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 32 } })   // an item past its check: the folder still holds it
   assert.deepEqual(lines(boardAgrees, flying), [])
   assert.equal(lines(boardAgrees, { ...flying, board: { ...flying.board, tools: { ...flying.board.tools, flight: null } } }).length, 1)
   assert.deepEqual(lines(boardAgrees, { ...without(world(), 'pr-watch-tools-runner'), files: new Set(['.restart-pr-watch-tools-runner']) }), [])

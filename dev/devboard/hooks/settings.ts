@@ -30,7 +30,7 @@ export const SETTINGS_MS = 300
 // What the board shows: the read's settings, else the defaults
 export const shown = (d: BoardData | null): Settings =>
   ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT, testfix: d?.settings?.testfix || DEFAULT,
-    tools: d?.settings?.tools || DEFAULT })
+    tools: d?.settings?.tools || DEFAULT, rust: d?.settings?.rust || DEFAULT })
 
 // A dropdown's options: the model /model's five rows with each one's version and line (models.ts; the shut face says
 // "Opus 5.5"), the effort default to max, the one set kept first when the list lacks it (a hand-set value shows

@@ -16,7 +16,7 @@ export type Doing = Omit<Step, 'who'>               // the step without its hold
 
 // Each runner by its lane ('' the feature runner): who it is in a lock (world.mjs's folders(); WHO names another)
 export const RUNNERS: Record<string, string> = { '': 'the runner', bugs: 'the bug runner', testfix: 'the tests runner',
-  tools: 'the tools runner' }
+  tools: 'the tools runner', rust: 'the Rust runner' }
 
 export type LockWorld = Pick<WaitsWorld, 'stopped' | 'sleep' | 'say'> & {
   make(lock: string): boolean                       // made the folder now: false when it was there

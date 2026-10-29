@@ -1,0 +1,45 @@
+// The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under rust/ ships only
+// when cargo fmt, clippy and test pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four": the
+// Rust lane ships only what cargo accepts). A commit that changes nothing there runs nothing. Pure: the runner's world
+// comes in as a CargoWorld, the real one in shipworld.mjs.
+import { short } from './names.ts'
+
+export const CARGO_MISSING = 'cargo missing'      // the step cargo.cargo names when the program is not there
+export const RUST = /^rust\//                       // the files that start it
+
+// The Rust runner's note, added to its build prompt (buildloop.ts's LANE_NOTE)
+export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-watch-work/rust wherever the steps say ' +
+  'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/rust-fix. Your item moves one piece of PR Watch ' +
+  "into `prw` (rust/) by the rules of dev/specs/rust-migration.md. Use cargo by its path, `$HOME/.cargo/bin/cargo`, never " +
+  'through PATH. Before READY, in rust/: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo ' +
+  'test` must pass, and `tests/run.sh --changed` too; the runner checks the same before it ships.'
+
+export type CargoWorld = {
+  changed(sha: string): string[]                    // the files <sha> changed since its fork from main
+  fixTree(sha: string): boolean                     // the fix folder, clean, at <sha>; false: it could not
+  cargo(sha: string, log: string): string[]         // fmt, clippy, test in the fix folder's rust/, into <log>; the failing steps
+  cargoLog(sha: string): string                     // sessions/cargo-<sha>.log
+  say(line: string): void                           // a queue.log line
+}
+
+// The steps of cargo that fail on <sha> and their log; none when they pass or no rust/ file changed; null when the fix
+// folder could not be put at <sha> (no step ran: the ship stops, the watchdog's doctor looks)
+export function cargoCheck(w: CargoWorld, sha: string): { bad: string[]; log: string } | null {
+  if (!w.changed(sha).some((path) => RUST.test(path))) return { bad: [], log: '' }
+  if (!w.fixTree(sha)) {
+    w.say(`  the fix folder could not be put at ${short(sha)} for cargo: stopping`)
+    return null
+  }
+  const log = w.cargoLog(sha)
+  const bad = w.cargo(sha, log)
+  if (bad[0] === CARGO_MISSING) {                   // no fix session can mend that: the ship stops, the watchdog's doctor looks
+    w.say(`  cargo is not installed for ${short(sha)}: stopping`)
+    return null
+  }
+  if (!bad.length) {
+    w.say(`  ${short(sha)} passes cargo`)
+    return { bad: [], log: '' }
+  }
+  w.say(`  ${short(sha)} fails cargo: ${bad.join(' ')}`)
+  return { bad, log }
+}

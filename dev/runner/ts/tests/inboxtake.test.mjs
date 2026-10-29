@@ -84,3 +84,9 @@ test('a file that cannot be an item moves to done/ as .failed, said, and the oth
   assert.deepEqual(readdirSync(join(k.inbox, 'done')).sort(), ['01-bad.item.failed', '02-good.item'])
   assert.ok(k.log().includes('not queued: 01-bad.item: '))
 })
+
+test('the Rust inbox goes into dev/queue/rust/', (t) => {
+  const k = taking(t, { '01-first-piece.item': item('First piece.', 'S', 'docs', 'Queued: 2026-10-20 09:30\n') }, 'rust')
+  assert.deepEqual(said(k.run('inbox-take', ['rust'])), [0, 'took 1'])
+  assert.deepEqual(k.folder('rust'), ['first-piece.json'])
+})

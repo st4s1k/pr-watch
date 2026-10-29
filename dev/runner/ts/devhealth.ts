@@ -71,6 +71,7 @@ const OF: { [id: string]: (d: BoardData) => Shown | null } = {   // each lane's 
   app: laneOf,
   bugs: (d) => laneOf(d.bugs),
   tests: (d) => laneOf(d.testfix),
+  rust: (d) => laneOf(d.rust),
   tools: (d) => d.tools ? { ...laneOf({ queue: d.tools.queue, runner: d.tools.runner,
     building: { item: d.tools.runner?.item } }), flying: !!d.tools.flight } : null,
 }

@@ -20,7 +20,7 @@ type SessionSettingsProps = { data: BoardData; width: number; onSet: OnSet; onCr
 
 const NAME: Record<Lane, [string, string]> = { '': ['Queue runner', 'builds · fixes · rebases · doctors · triage'],
   bugs: ['Bug runner', 'builds · fixes · rebases'], testfix: ['Tests runner', 'builds · fixes · rebases'],
-  tools: ['Tools runner', 'builds · fixes'] }
+  tools: ['Tools runner', 'builds · fixes'], rust: ['Rust runner', 'builds · fixes · rebases'] }
 
 // A runner's box, an empty line above each (the maintainer, 2026-10-25: below the SETTINGS title too); narrow, the same
 // box as wide as the card

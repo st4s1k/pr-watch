@@ -11,7 +11,7 @@ import { replay, type RebaseWorld } from './rebase.ts'
 import { bigger, LANE_KIND, releaseCut, type ReleaseWorld } from './release.ts'
 
 export const MAIN = 'origin/main'
-const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env]   // the lanes (LANE=) whose push is released at once (the maintainer, 2026-10-23)
+const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env, laneBy('id', 'rust')!.env]   // the lanes (LANE=) whose push is released at once (the maintainer, 2026-10-23; a Rust piece too)
 
 export type PushWorld = RebaseWorld & ReleaseWorld & {
   lane: string                                      // '' (the queue), bugs, testfix: which runner pushes

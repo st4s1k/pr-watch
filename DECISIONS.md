@@ -4480,8 +4480,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   SHA-256). On crates.io that day: reqwest 853 M downloads, rustls 1.06 B, chrono 928 M, sha2 1.14 B, qrcode 24 M with
   no release since July 2024 (a finished crate: QR codes do not change). jiff was set aside: younger, still 0.2. (2) At
   the switch, the open PRs' heads count as reviewed: prw starts with its empty db and does not review them again; the
-  maintainer reviews one by hand if needed. Why: the maintainer, 2026-10-30: "looks good on crates", and on the heads:
-  "ok, I can manually review if needed".
+  maintainer reviews one by hand if needed. (3) Setup's Import is not ported: it copied, at the first setup, the
+  config.json of another copy running from a git checkout on the same Mac; prw reads the same config.json in the same
+  folder, and a new user has no other copy. Why: the maintainer, 2026-10-30: "looks good on crates", on the heads: "ok,
+  I can manually review if needed", and "drop import".
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

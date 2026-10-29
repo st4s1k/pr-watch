@@ -4,12 +4,13 @@
 // margins on both sides, the header bar full width.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
-use common::{board, card, fold, picture, settle, tall, WIDE};
+use common::{board, card, drawn_from, fold, picture, settle, tall, WIDE};
 
-use board_window::{drawn, Board};
+use board_window::{drawn, saved, Board};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use std::collections::HashMap;
 
 /// Where the cards stop growing (lib.rs's WIDEST), in points
 const CAP: f32 = 1400.0;
@@ -148,4 +149,80 @@ fn a_wide_window_keeps_the_cards_within_1400_and_in_the_middle_with_notification
     settle(&mut h);
     let top = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(window, errors.max.y));
     picture(&mut h, "wide-capped", Some(top));
+}
+
+/// A place for the window's settings, as eframe's file is
+#[derive(Default)]
+struct Mem(HashMap<String, String>);
+
+impl eframe::Storage for Mem {
+    fn get_string(&self, key: &str) -> Option<String> {
+        self.0.get(key).cloned()
+    }
+    fn set_string(&mut self, key: &str, value: String) {
+        self.0.insert(key.into(), value);
+    }
+    fn remove_string(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+    fn flush(&mut self) {}
+}
+
+/// Drags the border between the columns by `by` points, from the middle of the strip between them
+fn drag_border(h: &mut Harness<'static, Board>, by: f32) {
+    let (runners, usage) = (at(h, "RUNNERS"), at(h, "USAGE"));
+    let from = egui::pos2((runners.max.x + usage.min.x) / 2.0, runners.center().y);
+    h.hover_at(from);
+    settle(h);
+    h.drag_at(from);
+    settle(h);
+    h.hover_at(from + egui::vec2(by, 0.0));
+    settle(h);
+    h.drop_at(from + egui::vec2(by, 0.0));
+    settle(h);
+}
+
+#[test]
+fn the_border_between_the_columns_drags_and_its_width_survives_a_restart() {
+    // the maintainer, 2026-10-29, "yes to all five and the split": the panels drag wider or narrower; the width of the
+    // left column is kept when the window closes
+    let mut h = board(WIDE);
+    let (runners, usage) = (at(&h, "RUNNERS").width(), at(&h, "USAGE").min.x);
+    drag_border(&mut h, 60.0);
+    let (wider, moved) = (at(&h, "RUNNERS").width(), at(&h, "USAGE").min.x);
+    assert!(
+        (wider - runners - 60.0).abs() <= 1.0,
+        "Runners is {wider} wide after a drag of 60, was {runners}"
+    );
+    assert!(
+        (moved - usage - 60.0).abs() <= 1.0,
+        "Usage starts at {moved} after a drag of 60, was {usage}"
+    );
+
+    // a drag far to the left stops at the narrowest Runners can be
+    drag_border(&mut h, -300.0);
+    let least = at(&h, "RUNNERS").width();
+    drag_border(&mut h, -300.0);
+    assert!(
+        (at(&h, "RUNNERS").width() - least).abs() <= 1.0 && (least - 400.0).abs() <= 1.0,
+        "Runners is {least} wide at the narrowest, not a stop"
+    );
+
+    // the width is saved and the next board starts with it
+    drag_border(&mut h, 100.0);
+    let kept = at(&h, "RUNNERS").width();
+    let mut mem = Mem::default();
+    eframe::App::save(h.state_mut(), &mut mem);
+    let mut next = Board::new(saved());
+    next.restore(&mem);
+    let again = drawn_from(next, WIDE);
+    assert!(
+        (at(&again, "RUNNERS").width() - kept).abs() <= 1.0,
+        "the next board's Runners is {} wide, was {kept}",
+        at(&again, "RUNNERS").width()
+    );
+    assert!(
+        !eframe::App::persist_egui_memory(h.state()),
+        "eframe keeps more than the width"
+    );
 }

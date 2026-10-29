@@ -717,3 +717,53 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
         assert!(h.ctx.content_rect().width() > 0.0, "{name}");
     }
 }
+
+#[test]
+fn an_open_rows_markdown_draws_formatted() {
+    // the maintainer, 2026-10-29, "yes to all five and the split": an item's text shows as formatted Markdown
+    let mut read = board_window::saved();
+    read["queue"]["next"][0]["md"] =
+        "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into();
+    let title: String = read["queue"]["next"][0]["title"]
+        .as_str()
+        .unwrap()
+        .chars()
+        .take(30)
+        .collect();
+    let rec = board_window::Recorder::new();
+    let mut h = common::drawn_with_boxes(Board::running(read, std::sync::Arc::new(rec)), WIDE);
+    h.get_by_label_contains(&title).click();
+    settle(&mut h);
+    let heading = h.get_by_label("Heading").rect();
+    let one = h.get_by_label("one").rect();
+    let two = h.get_by_label("two").rect();
+    assert!(
+        h.query_all_by_value("let code = 1;").count() > 0, // a code block is a read-only text box
+        "the code block does not show"
+    );
+    for raw in ["## ", "- one", "```"] {
+        assert_eq!(
+            h.query_all_by_label_contains(raw).count(),
+            0,
+            "the Markdown shows raw: {raw}"
+        );
+    }
+    assert!(
+        heading.width() / 7.0 > one.width() / 3.0, // a letter of the heading is wider than one of the list
+        "the heading is not bigger than a list line: {heading:?} {one:?}"
+    );
+    let (why, expected) = (
+        h.get_by_label_contains("Why: first").rect(),
+        h.get_by_label_contains("Expected: second").rect(),
+    );
+    assert!(expected.min.y > why.min.y + 4.0, "single line breaks run together");
+    assert!(
+        two.min.y > one.min.y && two.min.x == one.min.x,
+        "the list items are not one under the other"
+    );
+    assert_eq!(
+        h.query_all_by_label_contains("text is in the item").count(),
+        0,
+        "the row says where its text is, though it shows it"
+    );
+}

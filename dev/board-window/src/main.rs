@@ -30,6 +30,9 @@ fn main() -> eframe::Result {
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.follow(live);
+            if let Some(s) = cc.storage {
+                board.restore(s);
+            }
             Ok(Box::new(board))
         }),
     );

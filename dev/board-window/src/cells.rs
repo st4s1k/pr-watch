@@ -6,6 +6,7 @@ use crate::icons::Icon;
 use crate::parts::pill;
 use crate::tables::{Cell, Col, Row};
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, SMALL, TEXT, TEXT2, TEXT3};
+use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
     self, vec2, Align, Color32, Label, Layout, Rect, RichText, Stroke, Ui, UiBuilder,
 };
@@ -107,10 +108,22 @@ pub fn first_line(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     );
 }
 
-/// An open row's title: whole and wrapped, its marks before it, its triage line, then what the read has about it,
-/// its first line where a closed row's title is. Gives the height it takes: egui_extras wants a row's height before
+/// The item's lines stay lines ("Why:", "Expected:", each on its own), as Markdown would join them; code stays as it is
+fn line_breaks(md: &str) -> String {
+    let mut code = false;
+    let mut out = String::with_capacity(md.len());
+    for line in md.lines() {
+        code ^= line.trim_start().starts_with("```");
+        out.push_str(line);
+        out.push_str(if code || line.trim().is_empty() { "\n" } else { "  \n" });
+    }
+    out
+}
+
+/// An open row's title: whole and wrapped, its marks before it, its triage line, then what the read has about it and
+/// the item's Markdown, its first line where a closed row's title is. Gives the height it takes: egui_extras wants a row's height before
 /// it is drawn, so the table keeps it for the next frame
-pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> f32 {
+pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool, cache: &mut CommonMarkCache) -> f32 {
     // the wrapped line's first row is a control's height, its words centred in it, as the first line's cells are
     let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
     let all = ui.scope_builder(
@@ -136,6 +149,10 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool) -> f32 {
             }
             for line in &r.more {
                 ui.add(Label::new(RichText::new(line).color(fade(TEXT2, faded))).wrap());
+            }
+            if !r.md.is_empty() {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap); // the table's cell truncates
+                CommonMarkViewer::new().show(ui, cache, &line_breaks(&r.md));
             }
             ui.add_space(pad);
         },

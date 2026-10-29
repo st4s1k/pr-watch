@@ -15,3 +15,5 @@ saved and restarted".
 no end, it writes `watcher-stuck-<time>.txt` to the state folder (every thread's stack, the commands it started), one
 line in actions.log and one notice ("Watcher restarted: no check finished for 10 min; stuck in <place>"), ends those
 commands and the process. Its lock goes with it; the next start of the tick checks again.
+
+One repo's read (`reporead.REPO_SECONDS`, 4 min) stays under `LIMIT`, so a stuck repo fails alone before the watcher restarts.

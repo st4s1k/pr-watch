@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import reporead  # noqa: E402
+from core import commands  # noqa: E402
+from stuckwatch import guard  # noqa: E402
 
 REPO = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 
@@ -79,6 +81,26 @@ class Run(unittest.TestCase):
             found = reporead.run(REPO, [], {}, "", True)
         self.assertEqual((found["lookError"], found["cards"]), (None, None))
         cards.assert_not_called()
+
+    def test_a_repo_whose_look_hangs_fails_alone_and_the_next_is_still_read(self):
+        """The stop was there before the item (it passed at once); it stays under the test now."""
+        stuck, ok = dict(REPO, name="stuck"), dict(REPO, name="ok")
+        sleeps = [sys.executable, "-c", "import time; time.sleep(30)"]
+        prints = [sys.executable, "-c", "print('PR 3 (4 lines): new PR')"]
+
+        def outside(command, timeout=60, **options):
+            return commands.outside(sleeps if "stuck" in command else prints, timeout=timeout)
+        with mock.patch.object(reporead, "REPO_SECONDS", 0.5), mock.patch.object(prwatch, "outside", outside):
+            found = [answer for _, answer in reporead.each([stuck, ok], lambda repo: reporead.run(repo, [], {}, "", True))]
+        self.assertIn("stopped, tried again at the next check", str(found[0]["lookError"]))
+        self.assertIsNone(found[1]["lookError"])
+        self.assertIn("PR 3", found[1]["stdout"])
+
+
+class Limits(unittest.TestCase):
+    def test_a_repos_read_stops_well_before_the_stuck_watch_restarts_the_watcher(self):
+        self.assertEqual(reporead.REPO_SECONDS, 240)
+        self.assertLessEqual(reporead.REPO_SECONDS, guard.LIMIT - 5 * 60)
 
 
 if __name__ == "__main__":

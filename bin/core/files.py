@@ -8,12 +8,26 @@ import os
 import random
 import shutil
 import sys
+import threading
 import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.commands import outside  # noqa: E402
 from core.log import one_line  # noqa: E402
 
 STATE_SOURCE = "state"                                 # the Errors panel's source of a broken state file
+LOCK_SECONDS = 120.0                                   # s locked() waits for another's lock before it gives up
+_HELD = threading.local()                              # the lock files this thread holds: {path: how many times}
+
+
+def _held():
+    if not hasattr(_HELD, "paths"):
+        _HELD.paths = {}
+    return _HELD.paths
+
+
+class LockWait(RuntimeError):
+    """Another process held a lock for LOCK_SECONDS: gave up. Not an OSError, which callers catch and let pass."""
 
 
 def write_text(path, text, keep_mode=False):
@@ -37,23 +51,60 @@ def write_text(path, text, keep_mode=False):
         raise
 
 
+def holder(fd):
+    """Who holds the lock file open as `fd`: "pid 123 (its command)", "pid 123 (gone)" or "an unknown process"."""
+    pid = os.pread(fd, 32, 0).decode(errors="replace").strip()
+    if not pid.isdigit():
+        return "an unknown process"
+    command = outside(["ps", "-p", pid, "-o", "command="], timeout=10).stdout.strip()
+    return f"pid {pid} ({command or 'gone'})"
+
+
 class locked:
     """`with locked(path):` holds <path>.lock (flock) while it reads, changes and writes `path`. The watcher, the
     dashboard and the review sessions all change the same state files; without the lock a writer that read a file
-    before another saved it would write it back without that change."""
+    before another saved it would write it back without that change. The thread that holds it takes it again at once
+    (as an RLock); another's lock is waited for LOCK_SECONDS, then LockWait names its pid and command. The lock file
+    holds the holder's pid."""
 
     def __init__(self, path):
         self.lock_path = path + ".lock"
+        self.key = os.path.abspath(self.lock_path)
+        self.nested = False
 
     def __enter__(self):
-        os.makedirs(os.path.dirname(os.path.abspath(self.lock_path)), exist_ok=True)
-        self.handle = open(self.lock_path, "w")
-        fcntl.flock(self.handle, fcntl.LOCK_EX)
+        held = _held()
+        if self.key in held:                           # a second flock in this process would wait on the first forever
+            held[self.key] += 1
+            self.nested = True
+            return self
+        os.makedirs(os.path.dirname(self.key), exist_ok=True)
+        self.fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o666)   # not truncated: a waiter keeps the pid
+        end = time.monotonic() + LOCK_SECONDS
+        while True:
+            try:
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    who = holder(self.fd)
+                    os.close(self.fd)
+                    raise LockWait(f"{os.path.basename(self.lock_path)} is held by {who} for over "
+                                   f"{round(LOCK_SECONDS)} s: gave up") from None
+                time.sleep(0.2)
+        os.ftruncate(self.fd, 0)
+        os.pwrite(self.fd, f"{os.getpid()}\n".encode(), 0)
+        held[self.key] = 1
         return self
 
     def __exit__(self, *exc):
-        fcntl.flock(self.handle, fcntl.LOCK_UN)
-        self.handle.close()
+        held = _held()
+        if self.nested:
+            held[self.key] -= 1
+            return
+        del held[self.key]
+        fcntl.flock(self.fd, fcntl.LOCK_UN)
+        os.close(self.fd)
 
 
 @contextlib.contextmanager

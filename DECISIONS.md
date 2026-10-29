@@ -1487,6 +1487,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   approval, and then it merges on its own without me doing anything"; "consistency and congruency is key, take from
   ticket workflow the inspiration and make it automated". Before, Ready only ran `gh pr ready`: nobody was asked, and
   a push that dropped an approval left the PR waiting for ever. Confirmed: "yes, queue everything".
+  Then (2026-10-29) Ask again also asks a teammate who only commented: once a push carries the fixes of all their
+  comments and each has its reply, they are requested again, once per push, as one whose approval a push lost. Why:
+  orders #170, 2026-10-29: Lena's 8 comments were fixed and answered at 17:01, but GitHub had dropped his request
+  when he commented and Ask again asked nobody; the maintainer, "yes".
 - **Reviewers come from groups you set; Ask for reviewers asks the whole group (2026-10-29).** In Settings a group
   is a name and its GitHub logins; each repo may pick a group, and one group is the default for every repo without
   its own. When PR Watch first sees your PR, Ask for reviewers asks every member of the repo's group, or of the

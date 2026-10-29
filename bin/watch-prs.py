@@ -160,7 +160,7 @@ import duringpass  # noqa: E402
 from reviews.api import fullreview  # noqa: E402
 import locksleft  # noqa: E402
 from locksleft import LOCK_LEFT_HINT, LOCK_OFF, PASSES, lock_group  # noqa: E402
-from core.files import locked  # noqa: E402
+from core.files import locked, write_json  # noqa: E402
 import prwatch  # noqa: E402
 import passapproval, prbatch  # noqa: E402,E401
 import passfolder  # noqa: E402
@@ -189,10 +189,8 @@ def load(path):
 
 
 def save(path, state):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path + ".tmp", "w") as out:
-        json.dump(state, out, indent=1, sort_keys=True)
-    os.replace(path + ".tmp", path)
+    with locked(path):
+        write_json(path, state)
 
 
 def still_open(repo, number):

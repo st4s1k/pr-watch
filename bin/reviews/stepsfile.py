@@ -5,11 +5,11 @@ or not at all: the dashboard reads it at each change."""
 from __future__ import annotations
 
 import json
-import os
 import sys
 from typing import Any, Dict, List, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.files import locked, write_json  # noqa: E402
 from reviews import actions  # noqa: E402
 
 SUFFIX = ".steps.json"
@@ -41,10 +41,9 @@ def save_starts(status: str, transcript: Optional[str], starts: Mapping[int, int
     page and the lock count the same. `finished`: the card's steps once the pass ended (steps.finished_card(), with
     "did": every row, actions.finished_did()), kept until the next pass on the PR (start-pass, self-start)."""
     try:                                    # whole or not at all: the dashboard reads it at each change
-        with open(status + SUFFIX + ".tmp", "w") as out:
-            json.dump(dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {}),
-                           **({"finished": finished} if finished else {})), out)
-        os.replace(status + SUFFIX + ".tmp", status + SUFFIX)
+        with locked(status + SUFFIX):
+            write_json(status + SUFFIX, dict({"log": transcript, "starts": starts}, **({"shown": shown} if shown else {}),
+                                             **({"finished": finished} if finished else {})))
     except OSError:
         pass
 

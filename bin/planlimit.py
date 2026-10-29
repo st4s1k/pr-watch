@@ -12,24 +12,22 @@ stalled the same way, while a teammate's PR stayed locked "Reviewing · step N o
 - One record in Errors per reset, not per pass: the first pass that meets it writes it, the end of the hold marks it
   recovered.
 
-Its file: <state_dir>/background/planlimit.json, {"until"} while it holds.
+Its hold is the `limit` hold on every pass in the held record (bin/reviews/held.py) while it holds.
 
 Why: the usage tab's design review, 2026-10-13: nothing in bin/ read Claude Code's own limit answer."""
-import contextlib
 import os
 import sys
 from datetime import timedelta, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core.files import locked  # noqa: E402
 import limitsaid  # noqa: E402
 import passstop  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402
-from reviews import api as reviews  # noqa: E402
+from reviews import api as reviews, held  # noqa: E402
 
-FILE = "planlimit.json"
+REASON = "limit"
 MESSAGE = "Your Claude plan's limit is reached: reviews wait for its reset"   # one key for every reset (no time in it)
 HINT = "Nothing to do: reviews start again by themselves after the reset."
 LOCK_OFF = "stopped by the Claude plan's limit; it goes on after the reset, about {at}"   # "Lock off: the review pass was …"
@@ -75,52 +73,22 @@ def shared(until, now):
 def hold(config, until, now):
     """Every start held until `until`, or the hold's own end when that is later. Returns (True when no hold ran: the
     first pass that met the limit, the end of the hold now)."""
-    path = path_of(config)
-    with locked(path):
-        held = current(path)
-        kept = prwatch.parse_stamp(held["until"]) if held else None
-        if kept and kept > now and kept >= until:
-            return False, kept
-        prwatch.write_json(path, {"until": stamp(until)})
-    return not (kept and kept > now), until
+    before = held.hold(config, held.EVERY, REASON, stamp(until), now, longest=True)
+    if before and before["until"] >= stamp(until):
+        return False, prwatch.parse_stamp(before["until"])
+    return not before, until
 
 
 def holds(config, now):
-    """True while the plan's limit holds every start. Once its reset came the hold ends: its file goes, its record in
-    Errors is marked recovered, one line in actions.log."""
-    path = path_of(config)
-    if not os.path.exists(path):
+    """True while the plan's limit holds every start. Once its reset came the hold ends: its record in Errors is
+    marked recovered, one line in actions.log."""
+    if held.get(config, held.EVERY, REASON) is None:
         return False
-    with locked(path):                                    # a new hold waits for this one's end: its record stays
-        held = current(path)
-        if held and prwatch.parse_stamp(held["until"]) > now:
-            return True
-        with contextlib.suppress(FileNotFoundError):     # another start step ended it meanwhile
-            os.remove(path)
-        if held:
-            pausepass.bg().mended(config, MESSAGE)
-            prwatch.log_action(config["state_dir"], "Your Claude plan's limit reset: reviews start again")
+    if held.end(config, held.EVERY, REASON, now) is None:   # not over, or another start step ended it meanwhile
+        return held.get(config, held.EVERY, REASON) is not None
+    pausepass.bg().mended(config, MESSAGE)
+    prwatch.log_action(config["state_dir"], "Your Claude plan's limit reset: reviews start again")
     return False
 
 
-def until(config, now=None):
-    """The stamp the plan's limit holds every start until, or None (the page's "goes on about 03:00")."""
-    held = current(path_of(config))
-    return held["until"] if held and prwatch.parse_stamp(held["until"]) > (now or prwatch.clock()) else None
-
-
-def current(path):
-    """The hold as its file has it; None when there is none, or it does not read."""
-    held = reviews.load(path, {})
-    try:
-        return held if prwatch.parse_stamp(held["until"]) else None
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
-def path_of(config):
-    return reviews.home(config, FILE)
-
-
-def stamp(moment):
-    return moment.astimezone(timezone.utc).strftime(prwatch.STAMP)
+stamp = held.stamp

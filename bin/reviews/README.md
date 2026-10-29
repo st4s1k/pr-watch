@@ -134,6 +134,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `load_starts`, `save_starts`, `lock_shows` | the step starts of this session's log; them and what the lock shows, kept for the card | `bin/review-status.py` |
 | `running_body`, `final_steps`, `final_body`, `finished_steps`, `workflow_tables` | the lock's body while it runs and once it ended, the card's finished steps, the workflows' tables | `bin/review-status.py` |
 | `load_plan`, `review_plan` | the questions a pass wrote for the lock; `bin/review-plan.py`'s work | `bin/review-status.py`, `bin/review-plan.py` |
+| `held_card` | a queued PR's card part from its held record (`background/held.json`, `bin/reviews/held.py`): the hold in force, the one that ends last, as `planUntil` (Claude's plan limit) or `usageWait` (a limit of the Usage tab) | `bin/background.py`, `bin/heldmine.py` |
 | `utc_time` | a time every reader of a PR shares: "08:57 UTC (11:57 GMT+3)" | `bin/planlimit.py` (the lock's dismissal: when a pass goes on after the plan's reset) |
 | `pass_progress`, `pass_reviewed` | what the reviewing card shows of a running pass, and of the last one that ended | `bin/background.py`, `bin/sessionend.py` |
 | `others_since`, `keep_silent`, `since_line`, `no_mark_refused`, `carried_findings`, `found_marks` | who wrote since a PR's mark; the silent approvals kept; start-pass's since line; why end-pass refuses `--no-mark`; what a new mark keeps; what a pass's end records it found (ready, held, clean, your approval dropped) | `bin/watch-prs.py` |

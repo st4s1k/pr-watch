@@ -18,7 +18,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "drop_first_prompt", "drop_hidden", "drop_status", "each_pass_once", "end_pass", "end_private", "end_rogue",
          "end_when_clean", "entry_reads", "event_lines", "exclude_claude", "final_body", "final_steps", "finish_pass",
          "finished_line", "finished_steps", "first_prompt_command", "folder_of", "forget_ended", "forget_runs",
-         "found_marks", "held_copies", "held_sessions", "history_lines", "history_path", "home", "hook_settings",
+         "found_marks", "held_card", "held_copies", "held_sessions", "history_lines", "history_path", "home", "hook_settings",
          "hurry", "in_line", "in_order", "job_ended", "job_scripts", "keep_for_jobs", "keep_going", "keep_silent",
          "keep_steps", "kind_of", "latest", "libfile_path", "link_scripts", "load", "load_plan", "load_starts",
          "lock_shows", "map_routes", "memory_per_review", "minutes_of", "model_chosen", "model_defaults", "model_flags", "model_of",
@@ -35,7 +35,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "since_line", "skill_path", "skipped_steps", "slots", "spelled", "standing_paragraph", "start_decision",
          "start_due", "start_next", "start_session", "start_stepped", "status_line", "status_path", "stop_jobs",
          "stop_pass", "stop_status_loops", "story_footer", "switched_off", "take_next", "thread_busy", "thread_reads",
-         "tick", "tidy_history", "tool_results", "trust_folder", "twinned", "unshortened", "usage_wait", "utc_time",
+         "tick", "tidy_history", "tool_results", "trust_folder", "twinned", "unshortened", "utc_time",
          "waiting_short", "why_refusal", "window_ended", "window_of", "window_wait", "worker_free", "worker_freed",
          "workflow_tables"]
 CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FREED", "KEEP_GOING_LIMIT", "KEPT_VERSIONS", "KIND_LABELS",

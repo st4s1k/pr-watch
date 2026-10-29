@@ -91,3 +91,15 @@ test('the next item comes from the folder: workAt reads no WORK.md, whatever its
   const out = inWorld(k, `console.log(JSON.stringify(w.workAt('${sha}')))`)
   assert.deepEqual(JSON.parse(out), [{ title: 'Only one.', text: '**Only one.** *(S · bug)*\nWords of Only one..' }])
 })
+
+test('workAt leaves out an item whose need is not done, and lists it once the need is in done/', (it) => {
+  const k = appClone(it)
+  k.node(`q.add('app', 'later-one', ${JSON.stringify(item('Later one.', 'S', 'bug', 'Needs: item first-one done\n'))});
+q.add('app', 'first-one', ${JSON.stringify(item('First one.', 'M', 'bug'))}); q.add('app', 'plain', ${JSON.stringify(item('Plain one.', 'M', 'bug'))}); q.save('add')`)
+  git(k.clone, 'commit', '-q', '--allow-empty', '-m', 'a commit')
+  const sha = git(k.clone, 'rev-parse', 'HEAD')
+  const titles = () => JSON.parse(inWorld(k, `console.log(JSON.stringify(w.workAt('${sha}').map((q) => q.title)))`))
+  assert.deepEqual(titles(), ['First one.', 'Plain one.'])
+  k.node(`q.done('app', 'first-one', 'abc1234'); q.save('done')`)
+  assert.deepEqual(titles().sort(), ['Later one.', 'Plain one.'])
+})

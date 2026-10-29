@@ -109,3 +109,43 @@ test('a pair with a fault is skipped; folderText finds a pair in done/', async (
   expect(await folderFiles(io, f, 'app')).toEqual([])
   expect(await itemTag(io, f, 'Done pair')).toEqual({ size: 'M', kind: 'bug' })
 })
+
+const pair = (lane: string, id: string, title: string, more: object = {}, where = '') =>
+  [[TOOLS + '/queue/' + where + lane + '/' + id + '.json', JSON.stringify({ id, title, size: 'S', kind: 'feature', lane, content: [`items/${id}.md`], ...more })],
+    [TOOLS + '/queue/items/' + id + '.md', 'Words.\n']] as const
+const world = (...pairs: (readonly (readonly [string, string])[])[]) => fakeIo({ files: Object.fromEntries(pairs.flat()) })
+
+test('an item whose need is queued in another lane says "waits for <its title>"', async () => {
+  const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('bugs', 'a', 'First one.'))
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.next.map((i) => [i.title, i.waits])).toEqual([['Second one', 'waits for First one.']])
+})
+
+test('a need in later/ or in no folder says "waits for <name>: not in the queue"', async () => {
+  const io = world(pair('app', 'b', 'Second one.', { needs: ['a', 'nowhere'] }), pair('bugs', 'a', 'Parked later.', {}, 'later/'))
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.next[0]!.waits).toBe('waits for Parked later.: not in the queue · nowhere: not in the queue')
+})
+
+test("an item with needs is in its lane's queue list, never under Parked", async () => {
+  const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('bugs', 'a', 'First one.'))
+  const q = await queue(io, filesOf(io), null, null)
+  expect(titles(q.next)).toEqual(['Second one'])
+  expect(io.seen.filter((p) => p.includes('/parked/app/b'))).toEqual([])
+})
+
+test('a need in done/ leaves no waits words, and a lane with no needs reads no other folder', async () => {
+  const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('tools', 'a', 'First one.', { done: { sha: 'abc1234' } }, 'done/'))
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.next[0]).not.toHaveProperty('waits')
+  const plain = world(pair('app', 'c', 'Plain one.'))
+  await queue(plain, filesOf(plain), null, null)
+  expect(plain.seen.filter((p) => p.includes('/later/'))).toEqual([])
+})
+
+test('an id in done/ and again queued counts as done: the board agrees with the runners', async () => {
+  const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('bugs', 'a', 'First one.', {}),
+    pair('app', 'a', 'First one.', { done: { sha: 'abc1234' } }, 'done/'))
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.next.find((i) => i.title === 'Second one')).not.toHaveProperty('waits')
+})

@@ -99,3 +99,21 @@ test('cutWhy puts "cut: " before a why, once', () => {
   assert.equal(cutWhy('board polish'), 'cut: board polish')
   assert.equal(cutWhy('cut: board polish'), 'cut: board polish')
 })
+
+const needing = (title, size, needs) => file(title, size, 1, needs.map((n) => `Needs: item ${n} done\n`).join(''))
+
+test('an item whose need is not done is passed over and the next one is picked', () => {
+  const files = [needing('Needs x', 'S', ['x']), file('Plain M', 'M', 2)]
+  assert.equal(firstOf(files, 0, NOW, new Set()).title, 'Plain M')
+})
+
+test('an item whose needs are all done is picked', () => {
+  const files = [needing('Needs x', 'S', ['x']), file('Plain M', 'M', 2)]
+  assert.equal(firstOf(files, 0, NOW, new Set(['x'])).title, 'Needs x')
+})
+
+test('a needed item that is nowhere keeps the item passed over', () => {
+  const files = [needing('Needs two', 'S', ['x', 'nowhere']), file('Plain M', 'M', 2)]
+  assert.equal(firstOf(files, 0, NOW, new Set(['x'])).title, 'Plain M')
+  assert.equal(firstOf([files[0]], 0, NOW, new Set(['x'])), null)
+})

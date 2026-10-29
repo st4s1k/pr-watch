@@ -2,7 +2,10 @@
 name: queuing
 description: "How work gets queued: show it first (mockup or three lines) and queue after a yes, check the queue for overlap, decisions go to DECISIONS the same day, autonomous queue work"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 2c3c9790-8824-4174-9839-c254f3b2a092
+  modified: 2026-10-29T10:31:11.842Z
 ---
 
 ## Show it before it is queued
@@ -29,6 +32,8 @@ side by side, name them (A/B/M1...), recommend one.
 - mock.py loads the dashboard's real CSS: prefix a mockup's own classes (sp-, mk-...); a plain `.row` took the
   dashboard's raised-box style and the maintainer asked "did it render correctly?" (2026-10-08). Draw on the real
   card's look (their phone screenshots), not a made-up card; check the PNG's bottom is not cut (--height).
+- Every mockup, by an agent or by this session, also runs the frontend-design skill for the look (2026-10-29: the
+  maintainer, mid-work on the egui board: "hope you're using ux and frontend skills / plugins"); say which ran.
 - Every mockup brief says "run the ux-check skill first" (2026-10-24): two Sonnet mockup agents skipped it and drew chat
   bubbles whose time line sat as close to the next bubble as to its own (Proximity; ux-check's 2.0 ratio would have
   caught it). The maintainer answered with https://lawsofux.com/, which ux-check's references/laws.md already cites law

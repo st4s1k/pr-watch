@@ -27,6 +27,7 @@ import devhands  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from reviews import tell as tell_door  # noqa: E402
 import ticketsession  # noqa: E402
 from tickets import ticketprompt  # noqa: E402
 import ticketstart  # noqa: E402
@@ -508,10 +509,13 @@ class Run(unittest.TestCase):
 
     def test_build_it_goes_to_the_sessions_own_socket(self):
         record = dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w")
-        with mock.patch.object(ticketstart.reviews, "send", return_value=("sent", "")) as send:
+        with mock.patch.object(tell_door.Hands, "send", return_value=("sent", "")) as send, \
+                mock.patch.object(tell_door.Hands, "row", return_value={"messaging": True}), \
+                mock.patch.object(tell_door.Hands, "log", return_value=None):
             self.assertEqual(ticketstart.ACTS.tell(self.config, record, "PR Watch: Build it."), ("sent", ""))
-        self.assertEqual(send.call_args.args[1:], ({"name": "ABC-1 · Implementing", "session": "s1", "cwd": "/w"},
-                                                   "PR Watch: Build it."))
+        target, text = send.call_args.args[1:]
+        self.assertEqual(target, {"name": "ABC-1 · Implementing", "session": "s1", "cwd": "/w"})
+        self.assertTrue(text.startswith("PR Watch: Build it."), "the door adds its mark after the message")
 
     def started(self, **fields):
         return dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w",

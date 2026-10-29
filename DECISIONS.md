@@ -197,6 +197,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   window go back to the dashboard, and ask first only when something changed. Only Install saves.
   Why: the maintainer wants to look through the setup and back out without changing anything; a first setup has no
   dashboard to go back to.
+  Then (2026-10-30): Start watching saves, where Install did, on the new one-screen setup ("The first run is one screen,
+  two when something blocks, and Settings holds the rest").
 - **A critical error always notifies, also with the Notifications switch off and in Manual.** Only Shut down silences
   it. Warnings and infos never notify; they stay in the Errors panel.
   Why: a critical error means nothing is checked or posted (the watcher stopped, gh logged out or as someone else);
@@ -4470,6 +4472,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   spec, and nothing checks the whole before the switch. Why: the Rust lane had shipped nothing; its one item parked on "no
   answer from windows, linux, macos". The maintainer: "historical consistency is not important, what is the fastest
   way to migrate to the new devboard and the new rust backend", then "yes to all five and the split".
+  Then (2026-10-30): the test rules' "coverage aims at 100 %" is measured, with no target: one end-to-end test per item
+  and unit tests only for the state machine and the time math ("The Rust move is ripped off like a bandaid", badade290).
+  And (5)'s page stays except the setup screens and Settings, which the setup item builds as HTML and CSS with htmx
+  before the switch ("The first run is one screen, two when something blocks, and Settings holds the rest").
   Was: one piece per item, its Python caller switched to `prw` in the same item so the app works after every item,
   the Python as reference with the same words and log lines, and every item green on three systems before it ships. And until 2026-10-30: first `prw` ran read-only beside
   the old app for a few days, compared with what the old app did (GitHub's Scientist), and the switch waited for them
@@ -4506,11 +4512,52 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   HTTPS), chrono (local time: the working hours and the reminders), qrcode (the phone's code) and sha2 (an update's
   SHA-256). On crates.io that day: reqwest 853 M downloads, rustls 1.06 B, chrono 928 M, sha2 1.14 B, qrcode 24 M with
   no release since July 2024 (a finished crate: QR codes do not change). jiff was set aside: younger, still 0.2. (2) At
-  the switch, the open PRs' heads count as reviewed: prw starts with its empty db and does not review them again; the
+  the switch, your open PRs' heads count as reviewed: prw starts with its empty db and does not review them again; the
   maintainer reviews one by hand if needed. (3) Setup's Import is not ported: it copied, at the first setup, the
   config.json of another copy running from a git checkout on the same Mac; prw reads the same config.json in the same
   folder, and a new user has no other copy. Why: the maintainer, 2026-10-30: "looks good on crates", on the heads: "ok,
   I can manually review if needed", and "drop import".
+
+- **The first run is one screen, two when something blocks, and Settings holds the rest; the Rust setup item builds both
+  (2026-10-30).** Today's 5-step setup (Check, You & repos, Options, Extras, Install: 7 clicks, 18 settings and about
+  1,020 words before the first check) is never ported. Screen 1 appears only when something blocks: what is missing,
+  with its fix (git, the GitHub CLI and GitHub's sign-in, by a device code PR Watch shows; Claude Code and Docker are
+  optional rows). Screen 2 is for everyone: your repos, ticked where you opened or reviewed a PR in the last 90 days
+  (nothing ticked, with the search, when there are none), a search over all your repos, Add owner/name, the Automatic
+  review switch and Start watching. The end says the first check passed and has "Later, when you want them" links that
+  open Settings at Jira, Usage, Claude Code and Updates. Every other setting keeps its default. Settings keeps its 14
+  sections: 38 settings show first (49 once Jira is connected) and the rest sit under each section's Advanced, one click
+  (Reviews: 3 shown, 28 under Advanced; today 99 settings show, a section at a time). Search, a link to a setting, a
+  field that fails its check and the tour open the fold. The Jira work email and token move into Settings › Jira, with
+  Test; the review skills, the ticket-workflow skill, the waiting-PRs hook and the ticket board move into Settings ›
+  Claude Code. It is built in the Rust setup item (rust-install) as HTML and CSS with htmx, from the pictures in
+  dev/mockups/setup-lighter (branch mockup/setup-lighter, ce87e96c4); no new mockups. The two bugs of the old setup wait
+  for it, with no fix in Python: its Extras said "change later in Settings" about the skills, the ticket board and the
+  Jira token, which Settings did not have; and My tickets' "Connect Jira" landed on a Settings › Jira with no token
+  field. For these pages it changes "htmx cards and the Tauri window come after the switch" and "its Preact part goes in
+  the same item" (the Rust entry and "The page moves to htmx"): the old setup page and the old Settings dialog go at the
+  switch, because the old app still reads them. Why: the maintainer, 2026-10-29: "also need to reduce friction in setup
+  process and settings, for new users, some of it may be overwhelming"; 2026-10-30, on where to build it, quiz: "Rust
+  setup item" (not a Python change first). Was: the 5-step setup page and Settings with all 99 settings shown, a section
+  at a time.
+
+- **Every script that ships with the app becomes a `prw` command, the skills' Python helpers too; `watch-events.sh` goes
+  (2026-10-30).** Each shell script of the app (install.sh, uninstall.sh, Install PR Watch.command, the words of
+  bin/pr-watch-ctl.sh, bin/session-start.sh, the skills' config.sh, refs.sh and jira-*.sh) and each Python helper of the
+  skills (the seven jira-*.py, writing-std's check.py and the five scripts of its references/) is a `prw` command in the
+  Rust item that owns its work, by the table in dev/specs/rust-migration.md ("The shell scripts"). A skill that called a
+  script calls the command, and the shipped skills hold no `.sh` and no `.py` file (rust-install's test checks it).
+  `bin/watch-events.sh` goes with no replacement: prw starts every review session itself, in a host, so a session you
+  opened has no use for the fallback that followed the events and armed a Monitor. The dev tools' scripts are the next
+  plan's. Why: "Rust for everything but UI" (4b132707e) rules out shell and Python, and Windows has neither by default.
+
+- **`prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).** The page keeps its own
+  small state in the browser's localStorage (the open tab, folded bands, unsent chat text, the theme's copy, the tour's
+  place), and the browser files that per address, port included; a new port would lose it. So `prw serve` binds the port
+  it saved, waiting up to 10 s for the old process to let it go; the first start picks a free port and saves it; a saved
+  port still taken after the wait stops it with one line naming the port. Today's app does the same (dashboard/server.py
+  `bind()`: "a page's theme and storage belong to its port"). The app's data stays in pr-watch.db, not in the browser.
+  Why: the maintainer, 2026-10-30: "how should we store app state between restarts".
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new
@@ -4537,6 +4584,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer, 2026-10-29, after Tauri, Dioxus and Slint were compared: "also there's HTMLX in rust I think",
   then "htmx, card by card". No display logic written twice (the repo already moved the "ready" lines server-side for
   that, bin/myprs/ready.py); the page moves with its routes instead of in a second project; no build step.
+  Then (2026-10-30): the first pages are the setup screens and Settings, built in rust-install before the switch; their
+  old parts (setup.html, the Settings dialog) go at the switch, not in the same item, because the old app still reads
+  them ("The first run is one screen, two when something blocks, and Settings holds the rest").
 
 - **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
   (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden
@@ -4943,6 +4993,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sanitized, as optional skills plugins to enable/install in PR Watch"; "I hope there is also a way to display in
   detail what it does, the algorithm of the skill"; "and a preview of the ticketboard somewhere there as well, and in
   docs".
+  Then (2026-10-30): the switches are in Settings › Claude Code, not in the setup, which has no Extras step any more
+  ("The first run is one screen, two when something blocks, and Settings holds the rest"). Was: "Setup › Extras has two
+  switches, off by default, between the review skills and "Show waiting PRs"."
 - **A question for someone else is kept in parts, listed at the top of My tickets, and answered with a link.** A
   session asks with `pr-watch-ctl.sh question <KEY> --for <role> --blocks <what|none> --file <json>` (pr-fix adds
   `--pr <repo>#<PR>`): title, why, case, each rule with its link, today, the choices, its pick and why, what it

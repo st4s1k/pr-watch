@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The zip library moves to 9.1.3, closing two critical alerts
+
+- **Fixed** Nothing changes for you. `prw libfile` reads jars as before. GitHub's two critical alerts for `zip` 2.6.1 ("Zip Cloaking") close, because `prw` now uses `zip` 9.1.3.
+- **Changed** A jar entry whose two name headers disagree is skipped in a listing or a search. `zip` 9 reports it as an error.
+
 ## v1.265.28 · 2026-10-29
 
 ### A building ticket's row says Building

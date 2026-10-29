@@ -237,6 +237,26 @@ class Live(unittest.TestCase):
         self.assertEqual(sessionlive.role("Review"), "Review")
         self.assertEqual(sessionlive.role(""), "Session")
 
+    def test_a_story_session_says_its_step_not_the_name_it_started_with(self):
+        self.assertEqual(sessionlive.role("plan-ABC-1-api", "Building"), "Building")
+        self.assertEqual(sessionlive.role("plan-ABC-1-api", "Planning"), "Planning")
+        self.assertEqual(sessionlive.role("plan-ABC-1-api", "Planning"), "Planning")
+        self.assertEqual(sessionlive.role("build-ABC-1-api", "Planning"), "Planning")
+        self.assertEqual(sessionlive.role("fix-ABC-1-api-107", "Building"), "Fixing #107", "only a story's own session")
+
+    def test_the_stage_follows_the_step_as_the_line_above_does(self):
+        from tickets import own
+        for step, word in ((None, "Planning"), ("read", "Planning"), ("plan", "Planning"), ("planned", "Building"),
+                           ("build", "Building"), ("test", "Building"), ("pr", "Building")):
+            self.assertEqual(own.stage(step), word, step)
+            self.assertTrue(own.running({"key": "A-1"}, {"step": step}, None)["title"].startswith(word + " ·"), step)
+
+    def test_the_line_of_a_building_story_says_building_working(self):
+        live = sessionlive.of(self.tmp, "s1", "plan-ABC-1-api", [row(busy=True)], NOW, "Building")
+        self.assertTrue(live["text"].startswith("Building · working"), live["text"])
+        live = sessionlive.of(self.tmp, "s1", "plan-ABC-1-api", [row(busy=True)], NOW, "Planning")
+        self.assertTrue(live["text"].startswith("Planning · working"), live["text"])
+
     def test_the_newest_line_of_the_session_is_its_own(self):
         nowlines.keep(self.tmp, "A-1", {"doing": "old", "at": "2026-10-19T13:00:00Z", "session": "s1"})
         nowlines.keep(self.tmp, "A-2", {"doing": "new", "at": AT, "session": "s1"})

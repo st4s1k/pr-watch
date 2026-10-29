@@ -38,6 +38,11 @@ def about(record: dict) -> str:
                                         record.get("moved")) if part)
 
 
+def stage(step: str | None) -> str:
+    """"Planning" while the plan is written, else "Building": the first word of running()'s hover and of the live line."""
+    return "Planning" if step in PLANNING else "Building"
+
+
 def running(record: dict, said: dict, pr: dict | None) -> dict:
     """The step it is at, in the hover: "Planning · writing the plan", "Building · tests, 3 of 4 criteria"; "ABC-12 ·
     Plan" when the step is a subtask's (storywork.said()'s "on")."""
@@ -45,10 +50,10 @@ def running(record: dict, said: dict, pr: dict | None) -> dict:
     if said.get("on") not in (None, record.get("key")):
         step_text = f"{said['on']} · {card.STEPS[card.AT.get(step, 0)]}"
     elif step in PLANNING:
-        step_text = f"Planning · {PLANNING[step]}"
+        step_text = f"{stage(step)} · {PLANNING[step]}"
     else:
         done = plan.done_of(listed) if step in ("build", "test") else ""
-        step_text = f"Building · {BUILDING.get(step or '', 'starting')}{done}"
+        step_text = f"{stage(step)} · {BUILDING.get(step or '', 'starting')}{done}"
     return {"kind": "running", "title": " · ".join(part for part in (step_text, about(record)) if part)}
 
 
@@ -155,14 +160,14 @@ def handed(found: dict, story: str) -> dict:
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
           dialog: Callable[[dict], dict | None] = lambda record: None,
           builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None,
-          live: Callable[[str, dict], dict | None] = lambda state_dir, record: None,
+          live: Callable[[str, dict, str], dict | None] = lambda state_dir, record, stage: None,
           wait: Callable[[dict], str | None] = lambda pr: None, full: bool = False) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); a session that runs hands over to My PRs (handed()); found:
     who.facts() (your PR of the key); prompted(record): True while a prompt in its session's window waits for you
     (start.Acts' prompted), asked only of a session that runs; dialog(record): Claude Code's own question dialog open
     in its window (start.Acts' dialog), asked only of a session that runs; builds(record): Build by itself takes its
-    plan (buildwait.taken()), so a ready one says it waits, as of `now`; live(state_dir, record): the {text, title}
+    plan (buildwait.taken()), so a ready one says it waits, as of `now`; live(state_dir, record, stage): the {text, title}
     line of a session that runs, under the row (start.Acts' live; bin/sessionlive.py); wait(pr): what an open PR of a
     story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too
     (storywork.said()). full: the Fully automatic switch, the choice of each record with none of its own."""
@@ -197,7 +202,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
             if record["key"] == story and (said.get("step") in ("pr", *states.FINISHED) or record.get("delivered")) else None
         mine = dict(line(record, said, pr, stand), card=words,
                     **({"live": found_live} if record.get("state") == "started"
-                       and (found_live := live(state_dir, record)) else {}))
+                       and (found_live := live(state_dir, record, stage(said.get("step")))) else {}))
         shown[record["key"]] = handed(mine, story) if record.get("state") == "started" and not words.get("over") else mine
     return shown
 

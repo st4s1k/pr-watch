@@ -382,13 +382,14 @@ class Acts:
         from health import api as health                  # here, as promptwait: only a session that runs needs it
         return tickets.open_dialog(health.transcript(record["session"])) if record.get("session") else None
 
-    def live(self, state_dir, record):
-        """What the record's session does and waits for, one line (bin/sessionlive.py), None without a session."""
+    def live(self, state_dir, record, stage=None):
+        """What the record's session does and waits for, one line (bin/sessionlive.py), None without a session. stage:
+        the step it is at now, "Planning" or "Building" (tickets/own.py)."""
         if not record.get("session"):
             return None
         import sessionlive                                # here: only a ticket whose session runs needs it
         from health import api as health
-        return sessionlive.of(state_dir, record["session"], record.get("name"), health.sessions(), prwatch.clock())
+        return sessionlive.of(state_dir, record["session"], record.get("name"), health.sessions(), prwatch.clock(), stage)
 
     def press(self, record, keys):
         """Each key pressed in the record's session's window (its tmux), in order: a choice of its dialog."""

@@ -43,10 +43,14 @@ login):
   maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 
-The Rust runner's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks"): after its checks, a
-commit goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
-(`runner/ts/systems.ts`). `dev/setup.sh ci` sets up the macOS runner and the Linux runner (Docker) on this Mac. The
-Windows PC, once:
+The Rust lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
+and the split"): a Rust item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
+`run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `rust/` since the
+last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
+(`runner/ts/systems.ts`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
+one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
+see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `systemsday.ts` turns it on. `dev/setup.sh ci` sets
+up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, once:
 1. Install Git for Windows and rustup (the minimal profile, with `rustfmt` and `clippy`).
 2. On the copy: Settings › Actions › Runners › New runner › Windows; download the zip and unpack it.
 3. Get a token there; run `config.cmd --url https://github.com/st4s1k/pr-watch --token <token> --labels Windows --runasservice --windowslogonaccount <your Windows user> --windowslogonpassword <its password>`
@@ -236,7 +240,8 @@ again from scratch. Kept: the queues, the inbox, the logs, the branches. Never t
 
 The maintainer, 2026-10-29: "yes to all four". The fifth runner (tmux `pr-watch-rust`) is the bug runner's loop on
 `dev/queue/rust/`; each item moves one piece of PR Watch into `prw` (`specs/rust-migration.md`). A commit that touches
-`rust/` ships only when cargo fmt, clippy and test pass (`runner/ts/cargo.ts`), then on the three systems (above).
+`rust/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
+on main's head, never before a ship (above).
 
 ## The tools runner (2026-10-07)
 

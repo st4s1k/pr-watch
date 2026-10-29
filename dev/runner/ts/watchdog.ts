@@ -7,8 +7,9 @@
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
 // Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
-// It also reads PR Watch's move log every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts), and puts a parked
-// item back in its lane when all its Waits are met (parkwaits.ts).
+// It also reads PR Watch's move log every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts), puts a parked
+// item back in its lane when all its Waits are met (parkwaits.ts), and starts the three systems' daily run once a day
+// (systemsday.ts).
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -37,6 +38,9 @@ const LOGIN_FAILED = 'login-failed'                 // state/login-failed: a ses
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
+export const SYSTEMS = 'pr-watch-systems'            // the tmux session of the three systems' daily run (systemsday.ts)
+const SYSTEMS_TRIED = '.watchdog-systems'           // when it last started that run: once a day
+const DAY = 24 * 3600                               // seconds between two starts of it
 
 export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & ParkWorld & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
   tagged(version: string): boolean                 // that release is tagged on origin
@@ -114,6 +118,16 @@ function cutLeft(w: WatchWorld) {
   w.write(CUT_TRIED, `${now}\n`)
   w.start(CUT, `LANE= ${w.t}/run-queue.sh release`)
   w.say('watchdog: unreleased commits on main: release cut')
+}
+
+// The three systems' daily run (systemsday.ts), when a day went by since it was started: run-queue.sh systems-day in a
+// session of its own, with the Rust lane's tag in queue.log. The copy's run takes up to an hour when a machine is off,
+// and the watchdog never waits for it, as for a cut
+function systemsDue(w: WatchWorld) {
+  const now = w.seconds()
+  if (w.has(SYSTEMS) || now - (Number(w.read(SYSTEMS_TRIED)) || 0) < DAY) return
+  w.write(SYSTEMS_TRIED, `${now}\n`)
+  w.start(SYSTEMS, `LANE=rust ${w.t}/run-queue.sh systems-day`)
 }
 
 // A runner that stopped with a word of its own: one doctor, then it starts again (not while the login fails: no doctor,
@@ -281,6 +295,11 @@ export async function watch(w: WatchWorld): Promise<number> {
       flowLook(w)                                   // PR Watch's flow, at most once per 10 min (flowlook.ts)
     } catch (e) {
       w.say(`watchdog: cut or flow look failed (${e instanceof Error ? e.message : e})`)   // never the watchdog's end
+    }
+    try {
+      systemsDue(w)                                 // the three systems' daily run, in a session of its own (systemsday.ts)
+    } catch (e) {
+      w.say(`watchdog: systems look failed (${e instanceof Error ? e.message : e})`)
     }
     try {
       parkLook(w)                                   // parked items whose Waits are met go back to their lane (parkwaits.ts)

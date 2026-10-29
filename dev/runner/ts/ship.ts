@@ -1,5 +1,6 @@
-// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), the docs check and the changed files'
-// tests (docs.ts) and, for a feature, the coverage check (covered.ts), one fix session for each check that fails, then
+// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), the cargo check of a commit under rust/
+// (cargo.ts: this Mac's, the three systems run once a day on main's head, systemsday.ts), the docs check and the changed
+// files' tests (docs.ts) and, for a feature, the coverage check (covered.ts), one fix session for each check that fails, then
 // the push (none when its item was parked, dropped or edited meanwhile: held) and the release under the ship lock (push.ts); shipping never waits for the full suite (the tests job tests
 // each release). A check that timed out twice on a file, or a fix folder
 // that could not be checked out, stops the ship with no fix session: the runner stops, the watchdog's doctor looks.
@@ -22,11 +23,10 @@ import type { SessionEnd, SessionOpts } from './session.ts'
 import { shipEach, type EachWorld } from './shipeach.ts'
 import { itemChanged, itemSeen, markShipped, noteShip, notePushed, settleLeft, titleFor, type MarkWorld } from './shipmark.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
-import { systemsCheck, WAIT_MINUTES, type SystemsWorld } from './systems.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
-export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & CargoWorld & SystemsWorld & CoverWorld & EachWorld & MarkWorld & BugsWorld & {
+export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & CargoWorld & CoverWorld & EachWorld & MarkWorld & BugsWorld & {
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
 }
@@ -38,7 +38,7 @@ export type Shipped = 'shipped' | 'parked' | 'retried' | 'held' | 'unpushed' | '
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
-export type Wrong = { check: 'parse' | 'cargo' | 'systems' | 'docs' | 'tests' | 'covered'; said: string; todo: string; still: string; log: string }
+export type Wrong = { check: 'parse' | 'cargo' | 'docs' | 'tests' | 'covered'; said: string; todo: string; still: string; log: string }
 
 // The parse check's, word for word as the bash said it
 export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'parse',
@@ -53,15 +53,6 @@ export const cargoFailing = (sha: string, bad: string[], log: string): Wrong => 
     '`$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` and `$HOME/.cargo/bin/cargo test` there and no other ' +
     'test (the tests job tests each release)',
   still: `its cargo check still fails after a fix session (${bad.join(' ')}; log ${log})`, log })
-
-// The three systems' check's: a commit under rust/ that fails on windows, linux or macos on the github.com copy
-export const systemsFailing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'systems',
-  said: `Commit ${sha} fails on ${bad.join(', ')} on the github.com copy (log: ${log}).`,
-  todo: 'read the log, fix the code for that system and keep what differs per system behind the core adapter ' +
-    '(rust-migration rule 4); amend the commit there; in rust/ run `$HOME/.cargo/bin/cargo fmt --check`, ' +
-    '`$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` and `$HOME/.cargo/bin/cargo test` there and no other ' +
-    'test (the runner then runs it on the three systems again)',
-  still: `it still fails on ${bad.join(', ')} after a fix session (log ${log})`, log })
 
 // The docs check's
 export const docsFailing = (sha: string, log: string): Wrong => ({ check: 'docs',
@@ -128,17 +119,11 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
     const cover = clean ? coveredCheck(w, sha) : { missing: [], log: '' }
     if (cover === null) return 'stopping'
     clean = clean && !cover.missing.length
-    const systems = clean ? systemsCheck(w, sha) : { bad: [], quiet: [], log: '' }   // last: it waits on the copy's run
-    if (systems.quiet.length && !systems.bad.length) {   // a machine that is off: no fix session can mend that
-      const why = `no answer from ${systems.quiet.join(', ')} (it is off, or GitHub did not answer in ${WAIT_MINUTES} min); log ${systems.log}`
-      return park(w, sha, why, title) ? 'parked' : 'stopping'
-    }
     const wrong = check.bad.length ? notParsing(sha, check.bad, check.log)
       : cargo.bad.length ? cargoFailing(sha, cargo.bad, cargo.log)
       : docs ? docsFailing(sha, docs)
       : tested.bad.length ? testsFailing(sha, tested.bad, tested.log)
-      : cover.missing.length ? uncovered(sha, cover.missing, cover.log)
-      : systems.bad.length ? systemsFailing(sha, systems.bad, systems.log) : null
+      : cover.missing.length ? uncovered(sha, cover.missing, cover.log) : null
     if (!wrong) break
     const tried = fixed.get(wrong.check)
     if (tried) {

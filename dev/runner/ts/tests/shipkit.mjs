@@ -113,12 +113,6 @@ export function shipKit() {
       return w.cargoFailing
     },
     cargoLog: (sha) => `/t/sessions/cargo-${sha.slice(0, 7)}.log`,
-    systemsResult: { windows: 'success', linux: 'success', macos: 'success' },   // each system's run on the copy (systems.ts)
-    systems: (sha, log) => {
-      step(`systems ${sha} · ${log}`)
-      return w.systemsResult
-    },
-    systemsLog: (sha) => `/t/sessions/systems-${sha.slice(0, 7)}.log`,
     docsLog: (sha) => `/t/sessions/docs-${sha.slice(0, 7)}.log`,
     write: (path, text) => {
       w.written[path] = text

@@ -11,9 +11,10 @@ const FRESH = 15
 // A toast kept as a notification until dismissed, with when it was said
 export type Note = { key: string; text: string; at: number }
 
-// Only news: a failed test, a release, a tests job run that failed, a costly build. A runner's red error (a stop, an
-// inbox file not applied, a Stuck row) is an Errors row instead, sorted by the errors loop (runner/ts/runnererrors.ts;
-// the maintainer, 2026-10-26: "Errors, sorted, and I'm told")
+// Only news: a failed test, a release, a tests job run that failed, a costly build, a system the daily run of the three
+// systems found red (the maintainer, 2026-10-29: "I wanna see as much progress as possible on mac first": told, not
+// queued as a fix). A runner's red error (a stop, an inbox file not applied, a Stuck row) is an Errors row instead,
+// sorted by the errors loop (runner/ts/runnererrors.ts; the maintainer, 2026-10-26: "Errors, sorted, and I'm told")
 export function toasts(d: BoardData): Toast[] {
   const out: Toast[] = []
   for (const f of [...((d.testing && d.testing.failed) || []), ...(d.failing || [])]) {
@@ -41,6 +42,9 @@ export function toasts(d: BoardData): Toast[] {
       out.push({ key: 'costly:' + partKey(f.item), text: who + f.item + ' has cost ' + f.units.toFixed(1) + ' M, twice a usual build (' + usual.toFixed(1) + ' M)' })
     }
   }
+  for (const s of d.systems ?? []) {
+    out.push({ key: 'systems:' + s.system + ':' + s.sha, text: s.system + ' fails on ' + s.sha + ' in the daily run of the three systems' })
+  }
   return out
 }
 
@@ -51,11 +55,11 @@ export function fresh(d: BoardData, said: string[]) {
   return { all, shown: all.filter((n) => !(first && n.quiet)), first }
 }
 
-// A notification's colour by its kind: stops, failures and an inbox file not applied red, a costly build and Stuck
-// amber, a release green
+// A notification's colour by its kind: stops, failures and an inbox file not applied red, a costly build, Stuck and a
+// red system amber, a release green
 export function noteTone(key: string): Tone {
   if (/^(stopped|bugs-stopped|failed|tests-failed|not-queued):/.test(key)) return 'error'
-  if (/^(costly|stuck):/.test(key)) return 'warning'
+  if (/^(costly|stuck|systems):/.test(key)) return 'warning'
   if (/^release:/.test(key)) return 'success'
   return 'permission'
 }

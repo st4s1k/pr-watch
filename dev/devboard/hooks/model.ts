@@ -245,6 +245,10 @@ export type Tools = { queue: { next: QueueItem[]; count: number }; flight: Tools
 // An inbox file a runner could not put in the queue: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }
 
+// A system the daily run of the three systems found red on main's head (reader/redsystems.ts): "windows", "linux" or "macos",
+// the sha's first 7 characters, and the time of the queue.log line that says so ("2026-10-30 04:12")
+export type RedSystem = { system: string; sha: string; time: string }
+
 // The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
 export type CloneWait = { why: string; behind: number; since: string }
 
@@ -274,6 +278,7 @@ export type BoardData = {
   suite_minutes?: number | null
   failing?: FailedTest[]
   not_applied?: NotApplied[]    // the last day's, oldest first
+  systems?: RedSystem[]         // the systems the daily run found red in the last day, oldest first (the Notifications card)
   usage?: Usage | null
   shares?: Shares | null        // each runner's own use of the week so far (reader/shares.ts)
   pause?: Pause | null

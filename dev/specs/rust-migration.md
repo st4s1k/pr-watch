@@ -32,8 +32,10 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 4. **Outside tests first.** Each item writes its tests from its spec before its code and sees them fail. They run prw's
    words and addresses as a process and import no PR Watch code. A test that cannot fail first says why in the commit.
 5. **It ships on this Mac.** An item ships when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
-   `cargo test` pass on this Mac. Windows and Linux run once a day on main's head; a red system becomes a fix item, a
-   silent one nothing (the runner's `runner/ts/cargo.ts` and `runner/ts/systems.ts`).
+   `cargo test` pass on this Mac. Windows and Linux run once a day on main's head, never before a ship; a red system is
+   a line in queue.log and a dev board notification, a silent one a line (the runner's `runner/ts/cargo.ts` and
+   `runner/ts/systemsday.ts`). A fix item in this lane waits for the maintainer's word: `QUEUE_FIX_ITEMS` there is off
+   ("I wanna see as much progress as possible on mac first", 2026-10-29).
 6. **No new macOS-only code.** What differs per system sits behind one core adapter, with a stand-in for tests ("What
    differs per system"). The one exception is the trial's starter, which goes with the trial.
 7. **Cargo by its path**, `$HOME/.cargo/bin/cargo`, never through PATH.
@@ -442,7 +444,8 @@ names the queued items it replaces (the parked state machine and rust-* items am
 The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS a935071cc):
 
 1. A Rust item ships when cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run once a day on main's
-   head, a red system becomes a fix item.
+   head, a red system becomes a fix item. (Later that night, "I wanna see as much progress as possible on mac first": a
+   red system is a line in queue.log and a dev board notification for now; the fix item waits behind `QUEUE_FIX_ITEMS`.)
 2. Python gets only the fixes you need now; a feature waits for its part in Rust.
 3. prw is built beside the old app: no Python caller switches to it, no fallback, no matching of the old words, log
    lines, exit codes or JSON beyond what the page reads; its own empty pr-watch.db, nothing imported.

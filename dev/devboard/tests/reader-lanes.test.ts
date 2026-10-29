@@ -170,6 +170,15 @@ test('one whole read of another log and the queue folders: the bug runner builds
   expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
 })
 
+test('one whole read: a system the daily run found red in the last day is in the board data, once (reader/redsystems.ts)', async () => {
+  const red = '2026-10-07 04:12 [rust] systems a1b2c3d: fails on windows'
+  const old = '2026-10-05 04:12 [rust] systems 0d0d0d0: fails on linux'
+  const log = [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.', old, red, red].join('\n') + '\n'
+  const data = await wholeRead({ '/check/queue.log': log })
+  expect(data.systems).toEqual([{ system: 'windows', sha: 'a1b2c3d', time: '2026-10-07 04:12' }])
+  expect((await wholeRead()).systems).toEqual([])
+})
+
 test("the bug build's usual time is the middle of past builds of its size and kind, else its runner's own builds", async () => {
   const past = { '20261005-1000-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 40 },
     '20261005-1100-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 50 },

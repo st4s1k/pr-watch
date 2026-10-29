@@ -58,6 +58,13 @@ export function notePushed(w: MarkWorld, sha: string) {
 // A doctor's push landed <sha>: the item in flight for it (else the commit's subject) leaves the queue
 export const markPushed = (w: MarkWorld, sha: string) => markShipped(w, recordOf(w, sha)?.titles ?? [w.subject(sha)], sha)
 
+// A doctor's push for any lane: the world (one per queue folder) whose record is for <sha>, else whose queue holds the
+// commit's subject, marks it; none: the first (the runner's own)
+export function markPushedIn(worlds: MarkWorld[], sha: string) {
+  const own = worlds.find((w) => recordOf(w, sha)) ?? worlds.find((w) => w.itemText?.(w.subject(sha)) != null) ?? worlds[0]!
+  markPushed(own, sha)
+}
+
 // The item's text as the ship began (null: not asked, or no such item)
 export const itemSeen = (w: MarkWorld, title: string) => (title ? w.itemText?.(title) ?? null : null)
 

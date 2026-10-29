@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { exactNames } from '../queuedir.ts'
-import { markPushed } from '../shipmark.ts'
+import { markPushed, markPushedIn } from '../shipmark.ts'
 import { ship } from '../ship.ts'
 import { shipKit } from './shipkit.mjs'
 
@@ -106,4 +106,14 @@ test('exactNames: the whole title only, its full stop or not; two files with it 
   assert.deepEqual(exactNames(files, 'Fix the gate'), ['a', 'c'])
   assert.deepEqual(exactNames(files, 'Fix the'), [])
   assert.deepEqual(exactNames(files, 'Fix the gate twice.'), ['b'])
+})
+
+test("a doctor's push marks a bug runner's item in the bugs queue, not the feature one", () => {
+  const app = world()
+  const bugs = world()
+  app.itemText = () => null                              // the feature queue has no such item
+  bugs.itemText = (title) => (title === SUBJECT ? 'text' : null)
+  markPushedIn([app, bugs], BUILT)
+  assert.deepEqual(app.done, [])
+  assert.deepEqual(bugs.done, [[SUBJECT, BUILT]])
 })

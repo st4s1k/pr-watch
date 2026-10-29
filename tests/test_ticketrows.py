@@ -157,8 +157,8 @@ class TicketRows(unittest.TestCase):
                       " [...card.children].filter(e => { const s = getComputedStyle(e); return s.backgroundColor !== 'rgba(0, 0, 0, 0)' ||"
                       " parseFloat(s.borderTopWidth) > 0 || parseFloat(s.borderBottomWidth) > 0; }).length]; })"
                       f"(row.nextElementSibling))({ROW.format('API-20')})")
-        self.assertEqual(got, [True, True, "10px", "10px", "0px", "0px", "10px", "10px", True, True, 0],
-                         "one background, the same 10 px outer radius, flat where they meet, no inner box")
+        self.assertEqual(got, [True, True, "8px", "8px", "0px", "0px", "8px", "8px", True, True, 0],
+                         "one background, the same 8 px outer radius, flat where they meet, no inner box")
         self.assertEqual(page.errors(), [])
 
     def test_a_click_on_the_key_opens_the_tickets_jira_url_and_nothing_else(self):

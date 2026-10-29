@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A subtask left at its plan starts again once what it needs is done
+
+- **Fixed** A subtask whose session ended at its plan now starts again by itself. This happens when the story's
+  session took another subtask, and every subtask it needs is merged or closed. Before, it stayed In Progress with
+  "No session on it." and no button, as API-5158 did after API-5159 closed.
+- **Fixed** Until then, its row says "it waits for" and the key it needs. The story's row has Start when it could
+  start.
+
 ## v1.265.14 · 2026-10-29
 
 ### PR Watch cleans up after updates and closed PRs

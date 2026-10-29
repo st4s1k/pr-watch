@@ -1,6 +1,6 @@
 """Start and Resume on a story: its one PR Watch session takes its subtasks of yours one at a time. A subtask's row has
 no Start of its own; the story's row has it (buttons()). Start on a story (start()) asks start.start() for each of its
-To Do subtasks of yours, what each needs first (triage.py), then blockers, then Jira's rank (order.py): the first that nobody is on starts the story's
+To Do subtasks of yours (and each one left at its plan with no session, once what it needs is done: stalled.py), what each needs first (triage.py), then blockers, then Jira's rank (order.py): the first that nobody is on starts the story's
 session, the others wait for its PR, as before (start.py, subtasks.py). Resume goes first: a session of the story's
 that ended, or could not start, on a subtask still open starts again; refused, nothing else starts. A ticket of yours
 with no subtasks at all starts as itself; a story with subtasks, none of them yours and open, or a story someone else
@@ -14,7 +14,8 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import door, family, order, own, read, search, start as single, starts, triage, who, work  # noqa: E402
+from tickets import (door, family, order, own, read, search, stalled, start as single, starts, triage, who,  # noqa: E402
+                     work)
 
 AGAIN = {"ended": "Resume", "failed": "Start"}         # the story's session on a subtask still open: its button
 
@@ -39,10 +40,19 @@ def todo(held: dict, left: list, worked: set) -> list:
             and row["key"] not in waiting and row["key"] not in worked]
 
 
+def restartable(state_dir: str, kept: dict, found: dict, story: str, record: dict) -> bool:
+    """Whether a subtask left at its plan with no session has nothing to wait for and nobody on it, and the story's
+    session does not hold its ticket (stalled.ready())."""
+    if record.get("key") and starts.holds(record, work.record(state_dir, record["key"])):
+        return False
+    return any(not who.first(found, key, story) for key in stalled.ready(state_dir, kept, story, record))
+
+
 def buttons(state_dir: str, kept: dict, found: dict) -> dict:
     """{story: its row's button or None} of each story with a subtask of yours open: Resume (Start for one that could
     not start) on the session that ended on one of them (again()); else Start while one of todo() has nobody on it,
-    nor on the story by its claim, session or WORK.md (who.FROM_STORY). A unit that starts nothing (family.held()) has
+    nor on the story by its claim, session or WORK.md (who.FROM_STORY), or while a subtask left at its plan with no
+    session has nothing left to wait for (stalled.ready()). A unit that starts nothing (family.held()) has
     none here, and the view gives it none. kept: the Jira read (read.kept()); found: who.facts()."""
     held, worked, shown = starts.kept(state_dir), work.worked(state_dir), {}
     for head, left in family.opened(kept):
@@ -52,6 +62,8 @@ def buttons(state_dir: str, kept: dict, found: dict) -> dict:
         if again(record, left, story):
             shown[story] = own.button(AGAIN[record["state"]], own.START)
         elif any(not who.first(found, key, story) for key in todo(record, left, worked)):
+            shown[story] = own.button("Start", own.START)
+        elif restartable(state_dir, kept, found, story, record):
             shown[story] = own.button("Start", own.START)
         else:
             shown[story] = None
@@ -83,7 +95,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.A
         status, said = single.start(host, state_dir, on, acts, first, auto, full)
         if status != 200:
             return status, said
-    fresh = [key for key in todo(held, left, work.worked(state_dir)) if only is None or key in only]
+    fresh = [key for key in [*stalled.ready(state_dir, kept, story, held), *todo(held, left, work.worked(state_dir))]
+             if only is None or key in only]
     answers = [single.start(host, state_dir, on, acts, one, auto, full) for one in order.ordered(fresh, rows, triage.after(state_dir))]
     if first:
         return 200, {"ok": True}

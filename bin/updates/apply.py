@@ -31,8 +31,9 @@ def apply(host: Host, top: Top, config: dict, how: str = "updated", jobs: str = 
     with runlocks.held(config["state_dir"], runlocks.UPDATE) as mine:
         if not mine:
             return {"ok": False, "retry": True, "busy": True, "message": "an update is already running"}
-        if not dry:                    # a mark an update that stopped half-way left: no cover before this one's swap
-            state.unmark_installing(host, config)
+        if not dry:                    # what an update that stopped half-way left: its mark (no cover before this one's
+            state.unmark_installing(host, config)    # swap) and its download
+            appinstall.sweep(config["state_dir"])
         try:
             info = look.local_state(host, config, look.fetch(config))
         except Exception as failure:

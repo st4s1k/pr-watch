@@ -4,6 +4,7 @@ checks, and re-applies with the new app's code; a step that fails changes nothin
 dashboard's Errors panel) with what to do. The app relaunches itself when it sees it was swapped."""
 from __future__ import annotations
 
+import glob
 import hashlib
 import os
 import re
@@ -56,6 +57,13 @@ def download(asset: dict, release: str, folder: str) -> str:
     if not os.path.isfile(target):
         raise RuntimeError(f"could not download {asset['name']}")
     return target
+
+
+def sweep(state_dir: str) -> None:
+    """Removes every .update-* folder in the state folder (a download an update that stopped half way left). Only
+    called under the update lock, so none is in use."""
+    for left in glob.glob(os.path.join(state_dir, ".update-*")):
+        shutil.rmtree(left, ignore_errors=True)
 
 
 def team_of(app: str) -> Optional[str]:
@@ -149,7 +157,10 @@ def install_app(host: Host, top: Top, config: dict, info: dict, how: str, jobs: 
         return refused(why, step, detail=f"{step}: {getattr(failure, 'stderr', None) or failure}")
     finally:
         if attached:
-            subprocess.run(["hdiutil", "detach", "-force", disk], capture_output=True, timeout=120)
+            try:
+                subprocess.run(["hdiutil", "detach", "-force", disk], capture_output=True, timeout=120)
+            except (OSError, subprocess.SubprocessError):
+                pass                                   # a detach that fails or times out never skips the removal below
         shutil.rmtree(work, ignore_errors=True)
         shutil.rmtree(fresh, ignore_errors=True)
     # Re-apply with the code that just arrived, then the old app goes.

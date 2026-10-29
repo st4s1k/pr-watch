@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """How a session Auto-fix started ends (bin/devstart.py starts it; the turn runs due()).
 
-- Its Claude Code ended, or its window is gone (ended()): said once (actions.log). One that ended within QUICK of its
+- Its Claude Code ended, or its window closed (ended()): said once (actions.log). One that ended within QUICK of its
   start, before the ticket kept any session (bin/ticketsession.py) or before it was first seen holding the ticket
   (bin/takeover.py), is a failed start, with how it ended: the findings it carried are untold, the ticket keeps no
   session of it (else the card would ask which is next instead), and its call is notified. Its window, kept for its
@@ -69,8 +69,7 @@ def ended(config, now):
     for ticket, kept in devstart.read(config).items():
         if kept.get("state") != "started":
             continue
-        server = tmux.server_of(kept["tmux"])
-        how = tmux.dead(kept["tmux"], server) if server else "its window is gone"
+        how = tmux.ended(kept["tmux"])
         if not how:
             continue
         if kept.get("done"):                              # its work was done: it ends as one closed then

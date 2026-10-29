@@ -110,13 +110,6 @@ def same_state(config, given):
     return os.path.realpath(config["state_dir"]) == os.path.realpath(given)
 
 
-def how_ended(name):
-    """How the session in PR Watch's window `name` ended ("exited with status 1", "its window is gone"); "" while it
-    runs. The window stays after its session ends (remain-on-exit), for this."""
-    server = tmux.server_of(name)
-    return (tmux.dead(name, server) or "") if server else reviews.WINDOW_GONE
-
-
 def pr_limits(config, where, branch, session=""):
     """The guard's limits for Auto-fix's session: its worktree, and the PR's branch as its own; with its `session` id,
     the worktrees of the ticket's other PRs it is given later (grants_path()); pr-watch-ctl.sh only with pr-fix's

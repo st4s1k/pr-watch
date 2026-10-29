@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### One function says whether and how a session ended
+
+- **Fixed** Nothing changes for you in most cases. A session still running on the old tmux server could read as ended
+  in some places, which showed a wrong "rogue" warning. All places now ask `core/tmux.ended()`, which checks every tmux
+  server PR Watch uses.
+- **Changed** The words "exited with status", "was stopped by signal" and "its window is gone" now live only in
+  `core/tmux.py`.
+
 ## v1.265.11 · 2026-10-29
 
 ### A review pass keeps one record of why it waits, part 1

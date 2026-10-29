@@ -779,7 +779,8 @@ class AutoUpdate(Copies):
         """New code on disk restarts the dashboard at its next request, any request (the page itself here), but not
         while the update still runs: its re-apply may run in this very server (Update now), and a restart in the middle
         would cut it off and leave its mark. The restart begun meanwhile waits, and goes once the update let go of its
-        lock, with no other request (2026-10-07: never a server on files still being replaced)."""
+        lock, with no other request (2026-10-07: never a server on files still being replaced). Its page says PR Watch is
+        updating, 503, until then."""
         self.box.edit_config(lambda c: c.update(update_check_interval=0))
         env = {"PR_WATCH_APPLY_DRY": "1", "PR_WATCH_CODE_TURN": "3600", "PR_WATCH_CODE_LOOK": "0"}   # not its loop
         proc, base, token = self.box.start_server(repo=self.installed, env=env)
@@ -788,7 +789,7 @@ class AutoUpdate(Copies):
         self.git(self.installed, "merge", "-q", "--ff-only", self.v11)   # new code, as an update's swap leaves it
         with open(os.path.join(self.box.state, ".update.lock"), "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            self.assertEqual(client.call("/")[0], 200)     # begins the restart
+            self.assertEqual(client.call("/")[0], 503)     # begins the restart; the page waits: the code moved
             with self.assertRaises(subprocess.TimeoutExpired):
                 proc.wait(timeout=2)                       # still this server
             code, data = client.call("/api/status")        # it still answers while it waits

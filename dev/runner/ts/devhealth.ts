@@ -4,8 +4,9 @@
 import type { BoardData } from '../../devboard/hooks/model.ts'
 import { hm, iso, plusMinutes, stamp } from '../../devboard/hooks/reader/clock.ts'
 import { MAINTAINERS, said, STOP } from '../../devboard/hooks/reader/lanehang.ts'
+import { RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES, laneLines, leftToYou } from '../../devboard/hooks/reader/watchlanes.ts'
-import { BUGS, QUEUE, RUNNERS, TESTFIX, TOOLS, WATCHDOG } from './control.ts'
+import { RUNNERS, WATCHDOG } from './control.ts'
 
 export type Facts = {
   now: Date
@@ -66,13 +67,14 @@ type Shown = { count?: number; running?: boolean; item?: string; flying?: boolea
 type Block = { queue?: { count?: number }; runner?: { running?: boolean } | null; building?: { item?: string } | null }
 const laneOf = (b: Block | null | undefined): Shown | null =>
   b ? { count: b.queue?.count, running: b.runner?.running, item: b.building?.item } : null
-const BOARD_LANES: { key: string; folder: string; tmux: string; of: (d: BoardData) => Shown | null }[] = [
-  { key: 'runner', folder: 'app', tmux: QUEUE, of: laneOf },
-  { key: 'bugs', folder: 'bugs', tmux: BUGS, of: (d) => laneOf(d.bugs) },
-  { key: 'testfix', folder: 'tests', tmux: TESTFIX, of: (d) => laneOf(d.testfix) },
-  { key: 'tools', folder: 'tools', tmux: TOOLS, of: (d) => d.tools ? { ...laneOf({ queue: d.tools.queue, runner: d.tools.runner,
-    building: { item: d.tools.runner?.item } }), flying: !!d.tools.flight } : null },
-]
+const OF: { [id: string]: (d: BoardData) => Shown | null } = {   // each lane's block of the board's data, by its id
+  app: laneOf,
+  bugs: (d) => laneOf(d.bugs),
+  tests: (d) => laneOf(d.testfix),
+  tools: (d) => d.tools ? { ...laneOf({ queue: d.tools.queue, runner: d.tools.runner,
+    building: { item: d.tools.runner?.item } }), flying: !!d.tools.flight } : null,
+}
+const BOARD_LANES = LANE_RUNNERS.map((r) => ({ key: r.session, folder: r.folder, tmux: r.tmux, of: OF[r.id]! }))
 function titleOf(start: string) {                 // a start line's title: no "(while the item before is tested)", no end dots or spaces
   const title = start.replace(/ \(while the item before is tested\)$/, '')
   let end = title.length

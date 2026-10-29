@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
@@ -35,7 +36,7 @@ const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attribu
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again.
 // <queueLane>: the queue folder (app, bugs, tests, tools) a park looks in, when the board's park names a row's ('': the runner's own)
 export function shipWorld(f, end = '', queueLane = '') {
-  const fl = queueLane || (f.lane === 'bugs' ? 'bugs' : f.lane === 'testfix' ? 'tests' : 'app')
+  const fl = queueLane || laneBy('env', f.lane)?.folder || 'app'
   const ship = f.work('ship')
   const rel = f.work('release')
   const park = f.work('park' + (f.lane ? `-${f.lane}` : ''))

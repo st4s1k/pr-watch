@@ -1,19 +1,21 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of
 // a rule"): the four runners, the tests job, the errors loop and the health loop, each with its tmux session and its
-// own lines in queue.log, as the dev board splits them (lanes.ts and testsjob.ts). One table for the watchdog
+// own lines in queue.log, as the dev board splits them (lanes.ts and testsjob.ts). The names are in lanetable.ts. One table for the watchdog
 // (runner/ts/watchdog.ts) and the board (doctors.ts).
 import type { BoardData } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
 import { lanes as split, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
+import { laneBy, LANE_ROWS, RUNNERS, type LaneId, type RunnerState } from './lanetable.ts'
 import { parse } from './testsjob.ts'
 
-export const QUEUE = 'pr-watch-queue'               // each lane's tmux session
-export const BUGS = 'pr-watch-bugs'
-export const TESTFIX = 'pr-watch-testfix'          // the tests runner (the tests job's own: TESTS)
-export const TOOLS = 'pr-watch-tools-runner'
-export const TESTS = 'pr-watch-tests'
-export const ERRORS = 'pr-watch-errors'
-export const HEALTH = 'pr-watch-health'
+const tmux = (id: LaneId) => laneBy('id', id)!.tmux!      // each lane's tmux session (lanetable.ts)
+export const QUEUE = tmux('app')
+export const BUGS = tmux('bugs')
+export const TESTFIX = tmux('tests')          // the tests runner (the tests job's own: TESTS)
+export const TOOLS = tmux('tools')
+export const TESTS = tmux('suite')
+export const ERRORS = tmux('errors')
+export const HEALTH = tmux('health')
 // bash running run-queue.sh <one of steps> (a pattern for pgrep -f and RegExp): a Claude session whose prompt names
 // such a step is none (2026-10-09: a doctor's prompt held the watchdog back while it ran, and showed a stopped runner
 // as running)
@@ -22,7 +24,7 @@ export const HAND = runQueue('push|ship|fix|park')   // a step by hand: a runner
 export const QUEUE_RUNS = runQueue('loop|push|ship|fix')   // the runner's loop, or a push or ship by hand
 
 export type Lane = {
-  key: string                                       // its marks' file: state/lane-<key>.json (lanestate.ts; runner is queue)
+  key: string                                       // its marks' file: state/lane-<key>.json (lanestate.ts)
   name: string                                      // as queue.log names it: "watchdog: the bug runner …"
   tmux: string
   runner: boolean                                   // a runner (it stops with a word of its own), else a loop
@@ -32,11 +34,11 @@ export type Lane = {
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
 // overnight"): the feature runner, the bug runner, the tests runner, the tools runner; state/PAUSED pauses them all. Each pauses before
 // an item too (pause here: pauseat.ts)
-export const RUNNER_PAUSES = ['queue', 'bugs', 'testfix', 'tools'] as const
+export const RUNNER_PAUSES = RUNNERS.map((r) => r.state)
 // And the tests job (the maintainer, 2026-10-15: "I want to be able to pause the test job, full suite on each release,
 // I assume it may load the mac"): its suite ends at its Pause; state/PAUSED only holds its next one
-export const PAUSE_LANES = [...RUNNER_PAUSES, 'tests'] as const
-export type PauseLane = typeof PAUSE_LANES[number]
+export const PAUSE_LANES = LANE_ROWS.filter((r) => r.kind === 'runner' || r.kind === 'job').map((r) => r.state as PauseLane)
+export type PauseLane = RunnerState | 'tests'
 export const pauseFile = (lane: string) => `PAUSED-${lane}`   // in state/: that runner paused by you, since when
 // That runner paused by you: every runner by the RUNNERS card's Pause (state/PAUSED), or this one by its own
 export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: PauseLane) => d.pause?.by === 'you' || !!d.lane_pauses?.[lane]
@@ -44,15 +46,10 @@ export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: Pau
 // line's its suite still runs to its end)
 export const leftToYou = (l: Lane, top: boolean, own: (lane: PauseLane) => boolean) => !!l.pause && ((l.runner && top) || own(l.pause))
 
-export const LANES: Lane[] = [
-  { key: 'runner', name: 'the runner', tmux: QUEUE, runner: true, pause: 'queue' },
-  { key: 'bugs', name: 'the bug runner', tmux: BUGS, runner: true, pause: 'bugs' },
-  { key: 'testfix', name: 'the tests runner', tmux: TESTFIX, runner: true, pause: 'testfix' },
-  { key: 'tools', name: 'the tools runner', tmux: TOOLS, runner: true, pause: 'tools' },
-  { key: 'tests', name: 'the tests job', tmux: TESTS, runner: false, pause: 'tests' },
-  { key: 'errors', name: 'the errors loop', tmux: ERRORS, runner: false },
-  { key: 'health', name: 'the health loop', tmux: HEALTH, runner: false },
-]
+export const LANES: Lane[] = LANE_ROWS.filter((r) => r.kind !== 'queue').map((r) => ({
+  key: r.session!, name: r.label, tmux: r.tmux!, runner: r.kind === 'runner',
+  ...(r.kind === 'runner' || r.kind === 'job' ? { pause: r.state as PauseLane } : {}),
+}))
 
 // Each lane's own lines (its tag taken off), by its key; the health loop writes none
 export function laneLines(log: string[]): Record<string, string[]> {

@@ -24,12 +24,12 @@
 // Missing, unreadable or not one of those: the stage's default, plan opus by-size, build sonnet by-size, workflows off,
 // source api. The file read as the board reads it (devboard/hooks/reader/sessionsettings.ts: each part checked, a lane
 // from before the split read in the new shape). Pure: the file's JSON is given (tools/settings.mjs reads it).
+import type { RunnerEnv } from '../../devboard/hooks/reader/lanetable.ts'
 import { settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
-import { inEffect } from '../../devboard/hooks/settings.ts'
+import { inEffect, LANES } from '../../devboard/hooks/settings.ts'
 
-const LANES = ['', 'bugs', 'testfix', 'tools'] as const
 const STAGES = ['plan', 'build'] as const
-type Lane = (typeof LANES)[number]
+type Lane = RunnerEnv
 
 // by-size as the effort claude takes: medium for an S item, high otherwise
 export const resolved = (effort: string, size: string) => (effort === 'by-size' ? (size === 'S' ? 'medium' : 'high') : effort)

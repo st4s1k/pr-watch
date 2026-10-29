@@ -22,6 +22,7 @@ import { fits, stillSpends } from './gateroom.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
 import { dayHm, hm, midnight } from './reader/clock.ts'
+import { RUNNERS } from './reader/lanetable.ts'
 
 // A line over the first item a limit does not reach (its place in its list), its words, what the items under it
 // wait for: the window (dim) or the week (fainter), and whether it is where builds pause (gate: drawn yellow)
@@ -45,7 +46,7 @@ type Turn = { lane: QueueKey; at: number; before: number; after: number; start: 
 // flight, and the turn it opens (an item's first build; the parts after it open none)
 type Spend = { start: number; units: number; building: boolean; turn?: Turn }
 
-const TURNS: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']   // the runners, in the order their turns are counted
+const TURNS = RUNNERS.map((r) => r.state) as QueueKey[]   // the runners, in the order their turns are counted
 const NONE = (lanes: QueueKey[]) => Object.fromEntries(lanes.map((l) => [l, []])) as unknown as Cuts
 
 // What an item still costs, M units: a waiting one its cost for each part left; the one being built what it still

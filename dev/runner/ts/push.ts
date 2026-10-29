@@ -5,12 +5,13 @@
 // replayed again over main each time main moved meanwhile. Pure: the runner's world comes in as a PushWorld, the real
 // one in shipworld.mjs.
 import type { Doing } from './hold.ts'
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
 import { bigger, LANE_KIND, releaseCut, type ReleaseWorld } from './release.ts'
 
 export const MAIN = 'origin/main'
-const RELEASING = ['', 'bugs']                        // the lanes whose push is released at once (the maintainer, 2026-10-23)
+const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env]   // the lanes (LANE=) whose push is released at once (the maintainer, 2026-10-23)
 
 export type PushWorld = RebaseWorld & ReleaseWorld & {
   lane: string                                      // '' (the queue), bugs, testfix: which runner pushes

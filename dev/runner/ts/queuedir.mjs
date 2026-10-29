@@ -37,7 +37,8 @@ import { cutWhy, exactNames, isReplaced, noDots, titleOf } from './queuedir.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { fromText, isRefused, isVersion } from '../../devboard/hooks/reader/item.ts'
+import { fromText, isRefused, isVersion, LANES } from '../../devboard/hooks/reader/item.ts'
+import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { convertAll, deletePair, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
@@ -46,7 +47,8 @@ import { folders } from './world.mjs'
 const gitBin = () => process.env.QUEUE_GIT ?? '/usr/bin/git'     // a fixed path, not a search through PATH; the tests put a fake one
 
 export const BRANCH = 'queue'
-export const LANES = ['app', 'bugs', 'tools', 'tests', 'rust']
+export { LANES }                                    // the queue's folders (lanetable.ts)
+const INBOXES = RUNNERS.filter((r) => r.id !== 'tools').map((r) => ({ dir: r.id === 'app' ? '' : r.folder, lane: r.folder }))   // under inbox/; the tools runner has none
 const TRIES = 3                                     // a push that lost: pulled and pushed again this many times
 const DONE_WORD = { tools: 'Done' }                 // the line a finished item gets; the other lanes: "Shipped"
 
@@ -328,7 +330,7 @@ export function park(lane, name, why, at = new Date()) {
 // Refused when the file makes no item (it stays)
 export function parkInbox(title, why, at = new Date()) {
   const want = noDots(title)
-  for (const [dir, lane] of [['', 'app'], ['bugs', 'bugs'], ['tests', 'tests']]) {
+  for (const { dir, lane } of INBOXES) {
     const where = join(f.t, 'inbox', dir)
     const file = itemsIn(where).find((i) => noDots(inboxTitle(i.text)) === want || noDots(titleOf(i.text)) === want)
     if (!file) continue

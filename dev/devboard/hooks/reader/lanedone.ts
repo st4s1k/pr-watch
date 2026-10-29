@@ -7,15 +7,16 @@
 import type { ToolsDone } from '../model.ts'
 import { iso, isoSeconds, mdhm, midnight, plusMinutes, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
+import { RUNNERS, type RunnerState } from './lanetable.ts'
 import { laneFile, markIn } from './lanestate.ts'
 import type { Files } from './paths.ts'
 import { PUSHED } from './shipping.ts'
 import { withSonar } from './sonarword.ts'
 import { plain } from './text.ts'
 
-export type AppLane = 'queue' | 'bugs' | 'testfix'
-export type DoneLane = AppLane | 'tools'
-export const APP_LANES: AppLane[] = ['queue', 'bugs', 'testfix']
+export type AppLane = Exclude<RunnerState, 'tools'>
+export type DoneLane = RunnerState
+export const APP_LANES: AppLane[] = RUNNERS.filter((r) => r.id !== 'tools').map((r) => r.state as AppLane)   // the tools runner cuts no release
 
 const RELEASE_TAG = /(^|, )tag: v\d/
 const SHA = /^[0-9a-f]{7,40}$/

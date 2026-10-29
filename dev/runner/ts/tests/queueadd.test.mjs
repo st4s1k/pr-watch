@@ -56,7 +56,7 @@ test('a numbered item, one with no tag, and an unconfirmed visible one are refus
   assert.match(unconfirmed.stderr, /^not queued: a visible or behavioural item needs the maintainer's yes first/)
   const lane = k.add('z', TESTS_ITEM, '--lane', 'nonsense')
   assert.equal(lane.status, 2)
-  assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tools, tests, rust\n")
+  assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tests, tools, rust\n")
   assert.deepEqual([k.folder('app'), k.folder('bugs'), k.folder('tests')], [[], [], []])
   assert.ok(!existsSync(join(k.tools, 'inbox')))
 })

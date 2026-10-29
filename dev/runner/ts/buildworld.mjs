@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
 import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
@@ -102,7 +103,7 @@ export function buildWorld(f, shipHow = undefined) {
   const shipTitles = new Set()                        // the titles the loop gave to ship, till it answers: hidden from the next pick
   const turnNow = () => {
     try {
-      const key = fl === 'app' ? 'queue' : fl === 'tests' ? 'testfix' : fl
+      const key = laneBy('folder', fl)?.state ?? fl
       return Number(JSON.parse(readText(join(f.s, 'queue-turns.json')))[key]) || 0
     } catch {
       return 0

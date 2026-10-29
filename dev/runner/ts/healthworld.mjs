@@ -7,6 +7,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { iso } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES } from '../../devboard/hooks/reader/watchlanes.ts'
 import { WATCHDOG } from './control.ts'
 import { folder } from './queuedir.mjs'
@@ -14,7 +15,7 @@ import { tmuxWorld } from './tmux.mjs'
 import { readJson, readText } from './world.mjs'
 
 const SWITCH = /^(STOPPED|PAUSED(-.+)?|STOP(-.+)?|\.off-.+|\.restart-.+)$/   // the files in state/ that stop, pause or turn off
-const QUEUE_FOLDERS = ['app', 'bugs', 'tests', 'tools']
+const QUEUE_FOLDERS = RUNNERS.map((r) => r.folder)
 
 // The board's data, else why not (its first line on stderr)
 function boardOf(f) {

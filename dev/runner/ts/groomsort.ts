@@ -3,15 +3,17 @@
 // on, and the groom record's summary. The tool groom (tools/groom.mjs) reads
 // and writes the files.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { laneBy, RUNNERS, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
 import { CYCLE, laid, order, plainIdx, queued } from '../../devboard/hooks/reader/order.ts'
 import { titleOf } from './queuedir.ts'
 import type { Block } from './queuefile.ts'
 
-export const LISTS = ['queue', 'bugs', 'tools']
-export const SCOPES: Record<string, string[]> = { queues: ['queue', 'bugs'], tools: ['tools'] }   // the lists
+const state = (id: LaneId) => laneBy('id', id)!.state!      // a lane's name in queue-turns.json and the groom record (lanetable.ts)
+export const LISTS = [state('app'), state('bugs'), state('tools')]
+export const SCOPES: Record<string, string[]> = { queues: [state('app'), state('bugs')], tools: [state('tools')] }   // the lists
                                                     // one groom session looks at
 export type Turns = { [key: string]: unknown }
-export const EMPTY_TURNS = { queue: 0, bugs: 0, testfix: 0, tools: 0 }
+export const EMPTY_TURNS = Object.fromEntries(RUNNERS.map((r) => [r.state, 0]))
 export type Note = { list: string; title: string; why: string; to?: 'later' | 'deleted' | 'left' }   // to: where a dropped item went
 export type GroomRecord = { at: string; dropped: Note[]; asks: Note[] }
 export const EMPTY: GroomRecord = { at: '', dropped: [], asks: [] }
@@ -26,8 +28,7 @@ export function place(items: string[], text: string, turn = 0, now = new Date())
 
 // Whose turn it is in state/queue-turns.json: the tools' queue and the tests runner's (their folders) have their own, else
 // the lane's. <name>: the folder's name
-export const turnKey = (name: string, lane: string) =>
-  ({ tools: 'tools', tests: 'testfix' } as { [k: string]: string })[name] ?? lane
+export const turnKey = (name: string, lane: string) => laneBy('folder', name)?.state ?? lane
 
 // The list's turn moved on past <title>, an item a runner started: each item of its size before it took a slot too.
 // null (no change) for a pinned, placed-last or 3-day item, or one not in the list

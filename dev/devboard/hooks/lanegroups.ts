@@ -10,16 +10,19 @@ import type { BoardData, Tone } from './model.ts'
 import { BUILD_LANE, BUGS_LANE, STAGE_WORDS, TOOLS_LANE, type LaneDef } from './lanes.ts'
 import { TESTS_LANE } from './lanes-tests.ts'
 import { LISTS } from './lists.ts'
+import { laneBy, type LaneId } from './reader/lanetable.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 import type { TextSeg } from './text.ts'
 
 export type Group = { key: string; title: string; lane: LaneDef }
 
+const board = (id: LaneId) => laneBy('id', id)!.board!      // the lane's list title (lanetable.ts)
+
 export const GROUPS: Group[] = [
-  { key: 'group-features', title: 'Features', lane: BUILD_LANE },
-  { key: 'group-bugs', title: 'Bugs', lane: BUGS_LANE },
-  { key: 'group-tests', title: 'Tests', lane: TESTS_LANE },
-  { key: 'group-tools', title: 'Tools', lane: TOOLS_LANE },
+  { key: 'group-features', title: board('app'), lane: BUILD_LANE },
+  { key: 'group-bugs', title: board('bugs'), lane: BUGS_LANE },
+  { key: 'group-tests', title: board('tests'), lane: TESTS_LANE },
+  { key: 'group-tools', title: board('tools'), lane: TOOLS_LANE },
 ]
 
 const word = (t: string, c: Tone): TextSeg[] => [{ t, c }]

@@ -10,6 +10,7 @@ import { itemTag, type Lane } from './queuefolder.ts'
 import { unitsOf } from './cost.ts'
 import { round } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, type Io } from './io.ts'
+import { laneBy } from './lanetable.ts'
 import type { Files } from './paths.ts'
 import { logsOf } from './transcript.ts'
 
@@ -50,7 +51,7 @@ async function namedCost(io: Io, f: Files, how: string[]): Promise<number | null
 
 // The item's size and kind, from its item file in its lane's queue folder (shipping.ts)
 async function tagged(io: Io, f: Files, lane: string, item: string): Promise<[string, string]> {
-  const folder: Lane = lane === 'bugs' ? 'bugs' : lane === 'testfix' ? 'tests' : lane === 'tools' ? 'tools' : 'app'
+  const folder = (laneBy('state', lane)?.folder ?? 'app') as Lane
   const tag = await itemTag(io, f, item, [folder])
   return tag ? [tag.size, tag.kind] : ['', '']
 }

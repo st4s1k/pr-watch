@@ -8,7 +8,7 @@ limited to unsticking runners, "too narrow of a rule". Who does what: `runner/ch
 ## The lanes and their trouble
 
 tmux `pr-watch-watchdog` (`runner/ts/watchdog.ts`) looks once a minute at each lane: the runner, the bug runner, the
-tools runner, the tests job, the errors loop and the health loop (`devboard/hooks/reader/watchlanes.ts`: each lane's
+tools runner, the tests job, the errors loop and the health loop (`devboard/hooks/reader/watchlanes.ts`, from the names in `lanetable.ts`: each lane's
 tmux session and its own lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`; a stage or
 session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
 

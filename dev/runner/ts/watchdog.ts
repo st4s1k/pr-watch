@@ -11,6 +11,7 @@
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
 import { RUNNERS, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
@@ -95,7 +96,7 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
   if (cure.how === 'again') mark(w, l, k.lines, r.n)
   if (cure.how !== 'done') return true
   const busy = w.has(CUT)
-  const lane = ['bugs', 'testfix'].includes(l.key) ? l.key : ''
+  const lane = laneBy('session', l.key)?.env ?? ''   // LANE= of that runner; '' for the feature runner, a job or a loop
   const sha = cure.how === 'done' ? cure.sha : ''
   // the doctor's own commit is pushed first (push releases it), never cut without it
   if (!busy) w.start(CUT, `LANE=${lane} ${w.t}/run-queue.sh ${sha ? `push ${sha}` : 'release'}`)   // its line in its lane's

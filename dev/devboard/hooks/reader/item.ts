@@ -5,6 +5,7 @@
 // and writes. Here, not in runner/ts, because the board reads items too and cannot import outside devboard/.
 // Also here: the one-item conversion of the old .item text (fromText), the old text rebuilt (textOf) and the orphan check.
 import { TAG } from './items.ts'
+import { FOLDERS, type FolderName } from './lanetable.ts'
 import { BOLD } from './text.ts'
 
 export const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
@@ -33,10 +34,10 @@ const only = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).ever
 const oneOf = <T extends string>(set: readonly T[]) => (v: unknown): v is T => set.some((s) => s === v)
 const matches = (re: RegExp) => (v: unknown): v is string => typeof v === 'string' && re.test(v)
 
-export const LANES = ['app', 'bugs', 'tools', 'tests', 'rust'] as const
+export const LANES: readonly FolderName[] = FOLDERS.map((r) => r.folder)       // the queue's folders (lanetable.ts)
 const SIZES = ['S', 'M', 'L'] as const
 const KINDS = ['bug', 'behaviour', 'feature', 'docs', 'polish'] as const
-export type Lane = (typeof LANES)[number]
+export type Lane = FolderName
 export type State = 'queued' | 'parked' | 'later' | 'done'
 const isLane = oneOf(LANES)
 

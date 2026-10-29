@@ -7,7 +7,7 @@ session works, none otherwise: the dot), a hover and the button. Which button an
 on from the plan; "You stopped it" after Stop on its card, stop.py); "Build it" on a ready plan; the step it is at
 ("Building · tests, 3 of 4 criteria", or "ABC-12 · Plan" while its newest step is a subtask's) in the hover; a PR is a
 link to its card on My PRs. A subtask's Start and Resume show on its story's row instead (view.act_of(),
-storystart.py). A story's other subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows
+storystart.py). A story's other subtask you pressed Start on, or one left at its plan with no session (stalled.py): "it waits for ABC-11's PR" or "it waits for ABC-11", dim. The kinds order the rows
 of a group (view.ORDER): asks, then running, then a PR. Each ticket a start holds also gets its card's words
 (card.py)."""
 from __future__ import annotations
@@ -18,7 +18,7 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from tickets import (automode, buildwait, card, delivery, dialog as dialogs, drafts, parts, plan, prstand, situation,  # noqa: E402
-                     questions, starts, states, storywork, work)
+                     questions, read, stalled, starts, states, storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the PR"}
@@ -166,7 +166,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
     line of a session that runs, under the row (start.Acts' live; bin/sessionlive.py); wait(pr): what an open PR of a
     story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too
     (storywork.said()). full: the Fully automatic switch, the choice of each record with none of its own."""
-    shown, steps = {}, states.steps(state_dir)
+    shown, steps, kept = {}, states.steps(state_dir), read.kept(state_dir)
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
             continue
@@ -182,8 +182,10 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
                                for one in questions.blocking(state_dir, key)])   # questions for others that stop it
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
-        if starts.holds(record, its_own):
+        holding = starts.holds(record, its_own)
+        if holding:
             shown.update(waiting(record))
+        shown.update(stalled.lines(state_dir, kept, story, record, holding))
         # a draft a question names: its fold; its sessions in other repos: their lines
         words = drafts.shown(state_dir, card.card(record, said, pr, parts.card(state_dir, story, on)))
         own_subtasks = list(record.get("subtasks") or [])

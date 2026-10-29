@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
-from tickets import api, claims, family, move, pick, read, starts, storystart, triage, work  # noqa: E402
+from tickets import api, claims, family, move, pick, read, starts, states, storystart, triage, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
 from tickets.tests.startfixtures import REPOS, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
@@ -241,6 +241,18 @@ class TheStorysButton(Setup):
                  repos=REPOS[:1])
         self.hold({"key": "ABC-11", "state": "failed", "error": "no clone of api here"})
         self.assertEqual(self.buttons(), {"ABC-1": START})
+
+    def test_start_on_a_subtask_left_at_plan_with_no_session(self):
+        kit = self.kit([story(), sub("ABC-11", status="Done", category="done"),
+                        sub("ABC-12", status="In Progress", category="indeterminate", dependsOn=["ABC-11"])],
+                       repos=REPOS[:1])
+        states.seen(self.state, states.STEP, "ABC-12", "plan", states.BY_SESSION)
+        self.hold({"key": "ABC-11", "state": "ended"})
+        self.assertEqual(self.buttons(), {"ABC-1": START})
+        self.assertEqual(self.buttons({"ABC-12": CLAIM}), {"ABC-1": None}, "you claimed it")
+        status, _ = storystart.start(kit, self.state, lambda config: {}, self.acts, "ABC-1")
+        self.assertEqual((status, starts.kept(self.state)["ABC-1"]["key"], self.acts.launched),
+                         (200, "ABC-12", [(self.state, "ABC-1")]))
 
 
 class ThePress(Setup):

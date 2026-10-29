@@ -51,7 +51,7 @@ ANSWER = ("Answer each finding with one command: {command} <id> \"<what you say>
           "only that; a reply that says fixed with neither names the folder it runs in. A diff never goes in the "
           "text: its card folds it to one line.")
 FINDINGS = "findings"                                  # a message's topic (topics()) but a comment or a check
-# a failing check's word (bin/checktell.py): kept under the check on the card, never typed into a review's window
+# a failing check's word (bin/checksession/checktell.py): kept under the check on the card, never typed into a review's window
 CHECK_ANSWER = ("Say your word on each failing check with one command: {command} check:<name> \"<what you say>\", "
                 "as \"noted, no change: not required\". It shows under the check on the My PRs card and goes to no "
                 "review: none answers a check. A fix for a check: stage it (git add), then {ends}")

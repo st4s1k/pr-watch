@@ -40,10 +40,12 @@ OFF = "staged · {why}: the fixes stay staged for your push"
 NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"
 
 
-def stage(config, repo_name, number, note, now=None, session=None, diff=None, folder=None, here=None, by=None):
+def stage(config, repo_name, number, note, now=None, session=None, diff=None, folder=None, here=None, by=None,
+          job="fixes"):
     """The fixes kept as staged, told to the review as read-this, the branch given back: (exit code, what to print).
     note: the PR comment to post with the push ("" for none). session, diff, folder, here: as handchange.finish() takes
-    them; by: the session's name."""
+    them; by: the session's name; job: the one that held the branch and gives it back (a check session's, not the
+    fix session's)."""
     state_dir, now = config["state_dir"], now or prwatch.clock()
     taken = session and takeover.refusal(config, repo_name, number, session)
     if taken:
@@ -62,7 +64,7 @@ def stage(config, repo_name, number, note, now=None, session=None, diff=None, fo
         "folder": kept, "diff": diff or "", "note": note.strip(), "at": fixpush.stamp(now)}})
     thread.say(state_dir, repo_name, number, thread.YOU, thread.REVIEW, [], SAID.format(
         where="in " + kept if kept else "as the diff sent"), now, who=who, diff=diff or "", folder=kept)
-    branchhold.give(state_dir, repo_name, number, "fixes")
+    branchhold.give(state_dir, repo_name, number, job)
     branchhold.take(state_dir, repo_name, number, "push", now)   # kept until the push or its refusal: no rebase between
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {who} staged the fixes")
     off = pushfixes.off(config, repo_name, number)

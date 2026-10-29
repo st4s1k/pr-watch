@@ -10,8 +10,8 @@
               "found": {check name: {verdict, details, failingTest, head, at, failed}}: what a pass found (the test
               its "What failed" names first: findings.failing_test()), at the head and the failure it read,
               "posted": {where: "note" | "comment", id, block}: where its section is on GitHub, and its text,
-              "reruns": {check name: {head, at, run, ok, why}}: your PR's check judged flaky, re-run once per head
-              (bin/checktell.py)}}
+              "reruns": {check name: {head, at, run, ok, why, by}}: your PR's red required check, re-run once per head
+              (bin/checksession/due.py; by "you": your press, dashboard/checkrerun.py)}}
 
 Written by the watcher's check and by the pass's end, one writer at a time."""
 import os

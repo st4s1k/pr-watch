@@ -5,8 +5,8 @@
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
 // ui/minemove/) while another session runs; not mine: a box of the sessions and "Send these 2 there"; nobody: begin(), under the card ("Start a fix session"
-// and a box with "Give #199 to it", only while no session is on it); boxes are ui/dropdown/'s. A check judged flaky also says PR Watch's re-run
-// (bin/checktell.py). candidates() is also the session's name menu (ui/telling/), the one place to switch the
+// and a box with "Give #199 to it", only while no session is on it); boxes are ui/dropdown/'s. A red required check also says PR Watch's re-run
+// (bin/checksession/checktell.py), then its check session is "on it". candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (over()).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
@@ -79,11 +79,11 @@ const ownerUi = (() => {
     const o = ((pr.thread || {}).owners || {})[id];
     return o ? line(pr, o, view || PAGE()) : "";
   };
-  function rerun(c, v) {                                // a check judged flaky: PR Watch's re-run of it
+  function rerun(c, v) {                                // PR Watch's one re-run of a red required check
     const r = c.rerun;
-    if (!r.ok) return `<div class="ownerline amber">Judged flaky · PR Watch could not run it again: ${esc(r.why || "GitHub refused")}</div>`;
+    if (!r.ok) return `<div class="ownerline amber">PR Watch could not run it again: ${esc(r.why || "GitHub refused")}</div>`;
     const again = c.at && c.at > r.at;                   // it ended after the re-run: it failed again
-    return `<div class="ownerline${again ? " red" : ""}">Judged flaky · PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
+    return `<div class="ownerline${again ? " red" : ""}">PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
   }
   const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
   const STUCK = ["stuck", "review stuck"];

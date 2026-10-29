@@ -17,7 +17,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from core import messenger  # noqa: E402
 import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
-import checktell  # noqa: E402
+from checksession import api as checksession  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 from devsession.api import devsession  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
@@ -106,5 +107,6 @@ def of(config, repo_name, number, review, listed, now=None):
                                 shown.get("tell"), told.get("name"), quiet,
                                 checktell.failing_names(config, repo_name, number),
                                 teamcomments.waiting(config["state_dir"], repo_name, number),
-                                promptwait.waiting(config, repo_name, number, listed))
+                                promptwait.waiting(config, repo_name, number, listed),
+                                checksession.owner(config, repo_name, number))
     return shown if any(shown.values()) else None

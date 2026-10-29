@@ -22,6 +22,7 @@ from reviewask import api as reviewask  # noqa: E402
 import fixmove  # noqa: E402
 import rebasetell  # noqa: E402
 import solveconflict  # noqa: E402
+from checksession import api as checksession  # noqa: E402
 from conflictsession import api as conflictsession  # noqa: E402
 import stackhand  # noqa: E402
 
@@ -119,11 +120,13 @@ def ask_repo(settings, repo, cards):
 
 
 def solve_repo(settings, repo, cards):
-    """The conflict sessions of one repo tidied, and Solve conflicts by itself (when its switch is on), from the cards
-    this check read of it (none, or kept: nothing)."""
+    """The conflict and check sessions of one repo tidied, and Solve conflicts by itself (when its switch is on), from
+    the cards this check read of it (none, or kept: nothing)."""
     if not read_cards(cards):
         return
     mine = cards.get("mine") or []
-    conflictsession.tidy(settings, repo["name"], [pr["number"] for pr in mine], prwatch.clock())
+    numbers = [pr["number"] for pr in mine]
+    conflictsession.tidy(settings, repo["name"], numbers, prwatch.clock())
+    checksession.tidy(settings, repo["name"], numbers, prwatch.clock())
     for pr in mine:
         solveconflict.by_itself(settings, repo["name"], pr)

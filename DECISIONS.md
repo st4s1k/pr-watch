@@ -1556,10 +1556,14 @@ shipped is in `CHANGELOG.md`.
   (required) — the verdict`, a `<br>` right after it, none at its end) in a "Failing checks" section of the triage
   note, edited in place; with no note yet, a comment of its own that the next note takes in; a check that turns green
   leaves the section, and the section goes with the last one. Your PRs: under the check's line on the card, with
-  Copy as prompt; nothing on GitHub. With the PR's Auto-fix on, the check then goes to the PR's session as a message
-  (item "check:<name>", answered and clocked like a finding); one judged flaky (its verdict's first part) is re-run
-  instead, once per head (`gh run rerun <run> --failed`, bin/checktell.py): "Judged flaky · PR Watch ran it again at
-  14:50 · running"; one that fails again then goes to the session.
+  Copy as prompt; nothing on GitHub. Then (2026-10-29), state machine step 5 part 4: built (bin/checksession/, skill
+  pr-check). A required check of your PR that fails is run again once per head by PR Watch (`gh run rerun <run>
+  --failed`, bin/checksession/checktell.py), at the turn, with Check pass (`investigate_checks`) on; still red after
+  that, it starts `check-<ticket>-<repo>-<pr>`, with the check as its one job, which stages its fix and runs
+  `check-staged` (PR Watch pushes, as for `fixes-staged`) or `check-call` (a call for the maintainer). One session per
+  PR, once per head and check, never while another job holds the branch. No check is told into a running session any
+  more, and a pass's verdict no longer decides a rerun ("Judged flaky" is gone from the card). Your press on the card
+  (Re-run, a move to another session) stays.
   No lock, approval or change request. `investigate_checks`, on by default, global
   and per repo or author; Not reviewed: nothing. The short passes are kinds in one table (`bin/shortpasses/`). The
   card has no Send to channel: the channels are gone. It starts when the review's pass ends: an idle question window
@@ -4205,6 +4209,7 @@ shipped is in `CHANGELOG.md`.
   - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
   - `bin/conflictsession/api.py` STARTING, LEAVES: a conflict session's start whose process died is over; a session that
     is done is closed a minute after.
+  - `bin/checksession/record.py` STARTING and `bin/checksession/api.py` LEAVES: the same for a check session.
   - `bin/errors/announcing.py` SAME_CAUSE, STAYS_FIXED and `bin/errors/model.py` REOPEN_AFTER: Errors' notices.
   - `bin/health/login.py` KEPT: Claude Code's login check, not GitHub's.
   - `bin/limitsaid.py` NO_TIME, LONGEST and `bin/planlimit.py` DAY_AWAY: Claude's plan limit.

@@ -40,7 +40,7 @@ REPLY, RESULT, MARK, SETTLE = "reply", "result", "mark", "settle"   # the kinds:
 COMMENT = "comment"                                    # a teammate's comment on GitHub, for your session
 PUSH = "push"                                          # Auto-push's: push the settled fixes, then post the replies
 NUDGE = "nudge"                                        # an item told and not answered for 10 min (bin/answerclock.py)
-CHECK = "check"                                        # a failing check of your PR, for your session (bin/checktell.py)
+CHECK = "check"                                        # a failing check of your PR, for your session (bin/checksession/checktell.py)
 REBASE = "rebase"                                      # pr-watch rebased the PR or skipped it (bin/rebasetell.py)
 CLEAR = "clear"                                        # a private review's result with nothing open (bin/threadsays.py)
 CHANGE = "change"                                      # a change the ticket's session hands the fix session (bin/handed/)
@@ -229,7 +229,7 @@ def reviewed(state_dir, repo_name, number, findings, at):
 
 
 def anew(state_dir, repo_name, number, ids, at):
-    """These items came again at `at` (a check that fails anew: bin/checktell.py): what was said about them before was
+    """These items came again at `at` (a check that fails anew: bin/checksession/checktell.py): what was said about them before was
     about the earlier failure (about()), and the card shows none of it under the new one."""
     change(state_dir, repo_name, number, lambda entry: raised_in(entry, ids, stamp(at)))
 

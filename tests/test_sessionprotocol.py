@@ -1,5 +1,5 @@
 """Review and dev sessions follow one protocol (bin/core/caller.py, bin/claims.py, bin/answers.py, bin/answerclock.py,
-bin/owners.py, bin/checktell.py, bin/devsession/claimwait.py, bin/teamcomments/ told.waiting()): a session claims its PR, every
+bin/owners.py, bin/checksession/checktell.py, bin/devsession/claimwait.py, bin/teamcomments/ told.waiting()): a session claims its PR, every
 message gets an answer or turns red, and every open item has an owner. The maintainer (2026-10-08): "I see yellow and
 red, and I don't see anybody fixing it", "I don't see a robust communication protocol between review and dev
 sessions", then "ok" to the mockup mockups/session-protocol (4 states, 10 min nudge, 20 min red). No sandbox:
@@ -21,7 +21,7 @@ import answerclock  # noqa: E402
 import answers  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checkpass  # noqa: E402
-import checktell  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 import claims  # noqa: E402
 from devsession import claimwait  # noqa: E402
 import devstart  # noqa: E402
@@ -465,78 +465,7 @@ class Protocol(Setup):
 
     # ---------- failing checks ----------
 
-    def test_a_check_judged_flaky_is_run_again_once_per_head_and_else_goes_to_the_session(self):
-        failingchecks.change(self.config["state_dir"], "api", 199, {
-            "head": "abc1234", "failing": [{"name": "test", "required": True, "at": "2026-10-08T14:40:00Z",
-                                            "url": "https://github.com/acme/api/actions/runs/123/job/9"}]})
-        reruns = []
-        ran = lambda repo, run: (reruns.append(run), (True, ""))[1]   # noqa: E731
-        flaky = {"test": {"verdict": "Flaky: green and red on this same commit.", "details": "- What failed: x"}}
-        repo = self.config["repos"][0]
-        checks = lambda: [m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []   # noqa: E731
-                          if m["kind"] == thread.CHECK]
-        checktell.found(self.config, repo, 199, "abc1234", flaky, T0, rerun_it=ran)
-        self.assertEqual((reruns, checks()), (["123"], []), "re-run, not told")
-        checktell.found(self.config, repo, 199, "abc1234", flaky, T0 + MIN, rerun_it=ran)
-        self.assertEqual(reruns, ["123"], "once per head")
-        self.assertEqual(checks()[-1]["ids"], ["check:test"], "the second time it goes to the session")
-        checktell.found(self.config, repo, 199, "def5678", flaky, T0 + 2 * MIN, rerun_it=ran)
-        self.assertEqual(reruns, ["123", "123"], "a new head: once more")
-        self.assertEqual(failingchecks.of(self.config["state_dir"], "api", 199)["reruns"]["test"],
-                         {"head": "def5678", "at": "2026-10-08T14:54:00Z", "run": "123", "ok": True, "why": ""})
-        broke = {"test": {"verdict": "The PR: the query plan changed.", "details": "- Fix: add the index"}}
-        checktell.found(self.config, repo, 199, "fff0000", broke, T0, rerun_it=ran)
-        self.assertEqual(reruns, ["123", "123"], "the PR's fault: no re-run")
-        self.assertIn("The PR: the query plan changed.", checks()[-1]["text"])
-        self.assertIn("A red required check is yours to fix, whoever broke it", checks()[-1]["text"])
-        self.assertNotIn("If the PR caused it", checks()[-1]["text"], "required: never only when the PR caused it")
-        self.assertIn("ack api 199 check:test", checks()[-1]["text"])
-        refused = lambda repo, run: (False, "gh run rerun: HTTP 403")   # noqa: E731
-        before = len(checks())
-        checktell.found(self.config, repo, 199, "aaa1111", flaky, T0, rerun_it=refused)
-        self.assertEqual(len(checks()), before + 1, "a re-run GitHub refused: told instead")
-
-    def test_only_a_verdict_that_says_flaky_first_is_flaky_and_auto_fix_off_runs_nothing(self):
-        self.assertTrue(checktell.flaky("Flaky: green and red on this same commit."))
-        self.assertFalse(checktell.flaky("The PR, not flaky: the new test asserts the wrong value; a flaky retry won't help"))
-        self.assertTrue(checktell.flaky("Infra: the runner died."), "a check judged infra is run again as a flaky one")
-        self.assertFalse(checktell.flaky("The PR, not infra: the test asserts the wrong value"))
-        self.assertFalse(checktell.flaky("Slower since 4055370 (850 → 5090 ms) and never flaky: fix the query"),
-                         "a timing test that climbs is never re-run")
-        myprs.put_auto_fix(self.config, "api", 199, False, "test")
-        ran = mock.Mock(return_value=(True, ""))
-        self.assertEqual(checktell.found(self.config, self.config["repos"][0], 199, "abc1234",
-                                         {"test": {"verdict": "Flaky.", "details": "x"}}, T0, rerun_it=ran), ([], False))
-        ran.assert_not_called()
-
-    def test_a_flaky_check_that_fails_again_after_its_re_run_goes_to_the_session_once(self):
-        failingchecks.change(self.config["state_dir"], "api", 199, {
-            "head": "abc1234", "mine": True, "failing": [{"name": "test", "at": "2026-10-08T14:58:00Z"}],
-            "found": {"test": {"verdict": "Flaky.", "details": "x", "head": "abc1234"}},
-            "reruns": {"test": {"head": "abc1234", "at": "2026-10-08T14:55:00Z", "run": "1", "ok": True, "why": ""}}})
-        checks = lambda: [m for m in thread.of(self.config["state_dir"], "api", 199).get("log") or []   # noqa: E731
-                          if m["kind"] == thread.CHECK]
-        self.assertEqual(len(checktell.again(self.config, T0 + 10 * MIN)), 1)
-        self.assertIn("failed again", checks()[0]["text"])
-        checktell.again(self.config, T0 + 11 * MIN)
-        self.assertEqual(len(checks()), 1, "once")
-        state, repo = self.config["state_dir"], self.config["repos"][0]
-        read = lambda failed: failingchecks.change(state, "api", 199, {"found": {"test": {   # noqa: E731
-            "verdict": "Flaky: fix the test's wait in its own small PR.", "details": "- x", "head": "abc1234",
-            "failed": failed}}})
-        anew = {"test": {"verdict": "Flaky: fix the test's wait in its own small PR.", "details": "- x"}}
-        read("2026-10-08T14:58:00Z")                   # the new failure's pass read the failure again() told
-        checktell.found(self.config, repo, 199, "abc1234", anew, T0 + 12 * MIN)
-        self.assertEqual(len(checks()), 1, "that pass does not tell it a second time")
-        read("2026-10-08T15:20:00Z")                   # a later failure on the same head
-        checktell.found(self.config, repo, 199, "abc1234", anew, T0 + 13 * MIN)
-        self.assertEqual(len(checks()), 2, "a later failure is told")
-        failingchecks.change(state, "api", 199, {"reruns": {"test": {"head": "abc1234", "at": "2026-10-08T14:55:00Z",
-                                                                     "run": "1", "ok": True, "why": ""}}})
-        read("2026-10-08T14:58:00Z")
-        self.assertEqual(checktell.again(self.config, T0 + 14 * MIN), [], "a pass read it first: it told, not again()")
-
-    def test_the_card_shows_pr_watchs_re_run_of_a_flaky_check(self):
+    def test_the_card_shows_pr_watchs_re_run_of_a_check(self):
         failingchecks.change(self.config["state_dir"], "api", 199, {
             "head": "abc1234", "failing": [{"name": "test", "required": True}],
             "found": {"test": {"verdict": "Flaky.", "details": "x", "head": "abc1234", "at": "2026-10-08T14:45:00Z"}},

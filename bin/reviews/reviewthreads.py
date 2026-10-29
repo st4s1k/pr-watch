@@ -1,5 +1,6 @@
 """The review threads the reviewer started on a PR, read from GitHub: what a mark keeps of them (watch-prs.py: who
 resolved one since), and how many are open when a pass ends (the finished lock's "1 comment" or "nothing to fix")."""
+import re
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -10,12 +11,14 @@ THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: Strin
     reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
       nodes { id isResolved resolvedBy { login } path
         comments(first: 1) { totalCount nodes { author { login } } }
-        latest: comments(last: 1) { nodes { author { login } createdAt } } } } } } }"""
+        latest: comments(last: 1) { nodes { author { login } createdAt body } } } } } } }"""
+
+FIXED_IN = re.compile(r"\s*Fixed in\b")                 # the reviewer's close-out reply (pr-review skill): not an ask
 
 
 def my_threads(repo, number):
     """The review threads the reviewer started on a PR, page by page: [{"id", "path", "resolved", "by"}];
-    "by" is who resolved it (None while open), "own" that it was the reviewer; "replied" is when the reviewer last replied in it (None: never)."""
+    "by" is who resolved it (None while open), "own" that it was the reviewer; "replied" is when the reviewer last replied in it (None: never, or a "Fixed in" close-out)."""
     owner, name = repo["repo"].split("/")
     found, after = [], None
     for _ in range(30):
@@ -27,7 +30,7 @@ def my_threads(repo, number):
             first = (thread["comments"]["nodes"] or [{}])[0]
             last = ((thread.get("latest") or {}).get("nodes") or [{}])[0]
             replied = last.get("createdAt") if (last.get("author") or {}).get("login") == repo["me"] \
-                and thread["comments"].get("totalCount", 1) > 1 else None
+                and thread["comments"].get("totalCount", 1) > 1 and not FIXED_IN.match(last.get("body") or "") else None
             if (first.get("author") or {}).get("login") == repo["me"]:
                 by = (thread.get("resolvedBy") or {}).get("login") or "someone"   # "someone": a deleted account
                 found.append({"id": thread["id"], "path": thread["path"], "resolved": thread["isResolved"],

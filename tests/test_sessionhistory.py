@@ -153,6 +153,16 @@ class Rogue(Case):
         self.assertEqual([one["tmux"] for one in rogue.rogues(self.config, found, T0)], names[2:],
                          "a window no record names is still rogue")
 
+    def test_a_window_of_a_part_whose_record_ended_is_rogue(self):
+        import reviewstop
+        from tickets import starts
+        state = self.config["state_dir"]
+        prwatch.write_json(starts.path(state), {
+            "API-5127@platform": {"key": "API-5127", "state": "ended", "session": SESSION,
+                                  "tmux": "plan-API-5127-platform"}})
+        found = self.found(windows=[("plan-API-5127-platform", at(-1))], dev=reviewstop.dev_records(self.config))
+        self.assertEqual([one["tmux"] for one in rogue.rogues(self.config, found, T0)], ["plan-API-5127-platform"])
+
     def test_a_window_with_no_record_is_rogue_and_end_it_closes_it(self):
         found = self.found(windows=[("review-api-999", at(-5)), (NAME, at())], sessions={NAME: record()})
         self.assertEqual(rogue.rogues(self.config, found, T0),

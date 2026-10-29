@@ -40,9 +40,15 @@ skill with your change. A stale reference is worse than none.
    harness, never drawn by hand. The same code then becomes the real window, so mockup and window cannot drift.
 5. **Use egui's widgets, not a terminal copy.** Hover shows a cut line's whole text (`on_hover_text`); cards fold
    (`CollapsingHeader`); tables are `egui_extras::TableBuilder`; charts are `egui_plot` with values on hover.
-6. **Nothing macOS-only.** No Mac paths, fonts or commands: the dev tools run on this Mac today, and the tests should
+6. **Modern, calm and consistent, from existing components.** One theme set once (`Visuals`, spacing, rounding, one
+   accent, one type scale), nothing styled per widget; egui's own components and the taken crates' (`references/crates.md`)
+   before anything drawn by hand; the same component for the same job everywhere (a list with columns is always a
+   `TableBuilder`, on/off is always the toggle). No terminal tricks: no text glyphs, brackets or `──` lines standing in
+   for a widget. The maintainer, 2026-10-29: "don't use terminal tricks now, you have a full-blow UI library", then
+   "make it as good looking and modern as possible, and use existing components for consistency and a natural feel".
+7. **Nothing macOS-only.** No Mac paths, fonts or commands: the dev tools run on this Mac today, and the tests should
    run on Windows the day the maintainer works there (tools/board-window-windows, in Later).
-7. **Cargo is `$HOME/.cargo/bin/cargo`**, not whatever is on PATH. Run `cargo fmt`, `cargo clippy --all-targets
+8. **Cargo is `$HOME/.cargo/bin/cargo`**, not whatever is on PATH. Run `cargo fmt`, `cargo clippy --all-targets
    -- -D warnings` and `cargo test` before saying done.
 
 ## Where to look

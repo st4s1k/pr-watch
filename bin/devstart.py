@@ -131,7 +131,8 @@ def claim(config, ticket, pr_key, label, now, need, held=None):
             return "full"
         files.write_json(path(config), {**data, ticket: {"pr": pr_key, "ticket": label, "state": "starting",
                                                          "at": stamp(now), **({"because": need["why"], "said": need[
-                                                             "said"]} if need["takes"] else {})}})
+                                                             "said"]} if need["takes"] else {}),
+                                                         **({"again": True} if need.get("again") else {})}})
     return "claimed"
 
 

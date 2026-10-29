@@ -42,20 +42,36 @@ YOURS = {"session": "id-API-12", "name": "API-12", "pid": 1500}   # the session 
 
 class FixRestart(unittest.TestCase):
 
-    def need(self, started):
+    def need(self, started, work=("f1",), review=None):
         """takeover.need() for a PR's own fix session that ended, with work waiting on the PR."""
         chosen = {"sessions": [], "ended": {"name": "API-12 · Auto-fix", "at": "2026-10-07T09:00:00Z"}, "fix": True}
-        with mock.patch.object(takeover, "work", return_value=["f1"]), \
+        with mock.patch.object(takeover, "work", return_value=list(work)), \
+                mock.patch.object(takeover, "checks", return_value=[]), \
                 mock.patch.object(takeover, "newer", return_value=False), \
                 mock.patch.object(takeover.ticketsession, "read",
                                   return_value={"API-12": {"claimed": ticketsession.STARTED}}):
-            return takeover.need({}, "api", 199, {}, chosen, "API-12", dict(started, session="s9"), T0, [])
+            return takeover.need({}, "api", 199, review or {}, chosen, "API-12", dict(started, session="s9"), T0, [])
 
     def test_a_fix_session_a_restart_of_the_mac_ended_starts_again(self):
         self.assertTrue(self.need({"bootEnded": True})["again"])
 
-    def test_a_fix_session_that_ended_otherwise_waits_for_newer_work(self):
-        self.assertIsNone(self.need({}))
+    def test_a_fix_session_that_ended_with_a_staged_fix_waiting_starts_again_and_says_what_waits(self):
+        review = {"findings": [{"id": "f2", "mark": selfreview.LOCALLY}]}
+        again = self.need({}, work=[], review=review)
+        self.assertTrue(again["again"])
+        self.assertEqual(again["why"], "started again · a staged fix")
+
+    def test_a_fix_session_that_ended_with_a_finding_open_starts_again(self):
+        self.assertTrue(self.need({})["again"])
+
+    def test_a_fix_session_started_again_that_ends_within_30_min_asks(self):
+        self.assertIsNone(self.need({"again": True, "began": "2026-10-07T08:40:00Z"}))
+
+    def test_a_fix_session_started_again_that_ran_over_30_min_starts_again(self):
+        self.assertTrue(self.need({"again": True, "began": "2026-10-07T08:20:00Z"})["again"])
+
+    def test_a_fix_session_that_ended_with_nothing_waiting_asks(self):
+        self.assertIsNone(self.need({}, work=[]))
 
 
 class Takeover(devstart_tests.Setup):

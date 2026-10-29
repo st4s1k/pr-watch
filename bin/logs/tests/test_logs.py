@@ -109,6 +109,15 @@ class Logs(unittest.TestCase):
         lines = api.read_days(self.state, "actions.log", 7, TODAY)
         self.assertEqual([line.split(" ", 1)[1] for line in lines], ["late", "now"])
 
+    def test_read_past_gives_only_the_archived_days(self):
+        for ago, text in ((2, "two"), (1, "one")):
+            os.makedirs(self.archive, exist_ok=True)
+            with gzip.open(os.path.join(self.archive, gz(TODAY - timedelta(days=ago))), "wt") as out:
+                out.write(f"{text}\n")
+        self.old_archive(9)
+        log.log_action(self.state, "now")
+        self.assertEqual(api.read_past(self.state, "actions.log", 7, TODAY), ["two", "one"])
+
     def test_the_watcher_s_check_starts_the_day_s_move(self):
         kit = Kit(config={"keep_logs_days": 7})
         self.addCleanup(kit.close)

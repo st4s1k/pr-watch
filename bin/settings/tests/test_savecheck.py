@@ -51,6 +51,14 @@ class Save(unittest.TestCase):
         self.assertEqual((clean["notifications"], clean["suggest_conflicts"]), ({"on": True}, {"on": True}),
                          "left out: the default")
 
+    def test_keep_logs_for_is_kept_and_holds_to_1_to_90(self):
+        errors, clean = self.check(keep_logs_days=14)
+        self.assertEqual((errors, clean["keep_logs_days"]), ({}, 14))
+        self.assertEqual(self.check()[1]["keep_logs_days"], 7)
+        for wrong in (0, 91):
+            errors, _ = self.check(keep_logs_days=wrong)
+            self.assertEqual(errors["keep_logs_days"], "a whole number of days from 1 to 90")
+
     def test_a_field_left_out_takes_its_default_and_each_part_gives_what_it_keeps(self):
         errors, clean = self.check()
         self.assertEqual(errors, {})

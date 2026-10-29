@@ -39,7 +39,7 @@ const sessionSheet = (() => {
   }
 
   function Sessions({rows, page, pages, live, rogue, when, local = true, onPage = () => {}, onEndIt = () => {}}) {
-    if (!rows.length) return html`<div class="errempty">No session yet. Each review PR Watch starts shows here, live or ended, for 4 weeks.</div>`;
+    if (!rows.length) return html`<div class="errempty">No session yet. Each review PR Watch starts shows here, live or ended, as long as the logs are kept (Settings › General).</div>`;
     return html`<div class="scount">${plural(live, "live session")}${rogue ? html` · <b class="srogue">${rogue} rogue</b>` : ""}</div>
       ${rows.map(row => html`<div class=${"srow " + tone(row)} key=${(row.tmux || row.pid) + (row.startedAt || "")}>
         <span class="sdot" aria-hidden="true"></span>
@@ -65,7 +65,7 @@ const sessionSheet = (() => {
       const text = JSON.stringify(data);
       if (text === last || !shown()) return;
       last = text; shownPage = data.page;
-      $("sesPath").textContent = data.path ? `From ${data.path}, kept 4 weeks, and what runs now` : "";
+      $("sesPath").textContent = data.path ? `From ${data.path}, kept as long as the logs, and what runs now` : "";
       draw($("sesList"), Object.assign({}, data, {when: deps.when, local: deps.local, onPage: n => { shownPage = n; void load(); }, onEndIt: endIt}));
       deps.bind($("sesList"));                          // the page's own buttons: Open terminal, Stop, End session, Export
     } catch (failure) {

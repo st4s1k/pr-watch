@@ -25,6 +25,8 @@ import { park, retryAlone } from './park.ts'
 import { planWorld } from './planworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import * as queuedir from './queuedir.mjs'
+import { unmet } from '../../devboard/hooks/reader/needwait.ts'
+import { doneIds } from './item.mjs'
 import { added as addedFiles, titleOf } from './queuedir.ts'
 import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
@@ -155,8 +157,9 @@ export function buildWorld(f, shipHow = undefined) {
     workAt: (sha) => {                               // the queue folder's items in order, minus the ones in flight
       const inFlight = sha !== gitOut(f.repo, 'rev-parse', 'origin/main')
         ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []
-      const files = queuedir.items(fl).filter((i) => inboxItem(i.text) && !inFlight.some((s) => sameTitle(titleOf(i.text), s)) &&
-        ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)))
+      const done = doneIds(queuedir.ROOT)           // a need is met when its item is in any lane's done/
+      const files = queuedir.items(fl).filter((i) => inboxItem(i.text) && unmet(i.text, done).length === 0 &&
+        !inFlight.some((s) => sameTitle(titleOf(i.text), s)) && ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)))
       const sorted = order(files.map((i) => i.text.trim().split('\n')), turnNow(), new Date())
       return sorted.map((idx) => ({ title: titleOf(files[idx].text), text: files[idx].text.trim() }))
     },

@@ -3,6 +3,7 @@
 // and the board's list. Pure: the world reads the files.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { noDots, titleOf, words } from '../../devboard/hooks/reader/item.ts'
+import { unmet } from '../../devboard/hooks/reader/needwait.ts'
 import { inboxItem } from '../../devboard/hooks/reader/items.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
 
@@ -13,9 +14,9 @@ export { noDots, titleOf }                          // read in devboard/hooks/re
 
 // The first file by the queue rule (<turn>: the lane's saved slot of the six, <now> for the 3-day jump), with its title
 // and its whole text on one line (what the runner counts its builds by); a file it cannot read is passed over; null
-// when no file can be read
-export function firstOf(files: ItemFile[], turn: number, now: Date): First | null {
-  const readable = files.filter((f) => inboxItem(f.text))
+// when no file can be read. A file with a need not in <done> (ids in any lane's done/) is passed over too.
+export function firstOf(files: ItemFile[], turn: number, now: Date, done = new Set<string>()): First | null {
+  const readable = files.filter((f) => inboxItem(f.text) && unmet(f.text, done).length === 0)
   const [at] = order(readable.map((f) => f.text.split('\n')), turn, now)
   const file = at === undefined ? undefined : readable[at]
   return file ? { name: file.name, title: titleOf(file.text), text: words(file.text) } : null

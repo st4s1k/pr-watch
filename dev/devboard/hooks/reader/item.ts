@@ -153,17 +153,13 @@ export function toJson(item: Item): string {
 
 // An item and its .md as the old .item text, for the readers that still parse lines until part 2c (group and steps have no
 // line: no old reader knows them). Done or Shipped, then Parked, come last: lanepark.ts reads the last line. Code never
-// parses the .md. <titleOf>: the title of an item id (what it knows), so a need is written Pinned: after "<title>" and
-// order.ts keeps its place until part 2c; else "Needs: item <id> done".
-export function textOf(item: Item, md: string, titleOf: (id: string) => string | undefined = () => undefined): string {
+// parses the .md. A need is "Needs: item <id> done" (reader/needwait.ts reads it).
+export function textOf(item: Item, md: string): string {
   const lines = [`**${item.title}** *(${item.size} · ${item.kind})*`]
   if (item.queued !== undefined) lines.push(`Queued: ${item.queued}`)
   if (item.pinned) lines.push('Pinned: first')
   if (item.retry !== undefined) lines.push(`Retry alone: ${item.retry}`)
-  for (const id of item.needs) {
-    const title = titleOf(id)
-    lines.push(title === undefined ? `Needs: item ${id} done` : `Pinned: after "${title}"`)
-  }
+  for (const id of item.needs) lines.push(`Needs: item ${id} done`)
   for (const wait of item.waits) lines.push(`Waits: ${wait}`)
   if (item.valuable !== undefined) lines.push(`Valuable: ${item.valuable}`)
   for (const said of item.confirmed) lines.push(`Confirmed: ${said}`)

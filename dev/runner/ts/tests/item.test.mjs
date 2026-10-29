@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { checkItem, fromText, isRefused, orphans, textOf, toJson, whereOf } from '../../../devboard/hooks/reader/item.ts'
 import { order } from '../../../devboard/hooks/reader/order.ts'
-import { convertAll, deletePair, moveItem, onceTo, readAll, readItem, writeItem, writePair } from '../item.mjs'
+import { convertAll, deletePair, doneIds, moveItem, onceTo, readAll, readItem, writeItem, writePair } from '../item.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const simple = { id: 'a-b', title: 'A title', size: 'S', kind: 'bug', lane: 'tools', content: ['items/a-b.md'],
@@ -233,16 +233,22 @@ test('conversion: a tag later in the text is read and taken out of the .md; no t
   assert.ok(isRefused(fromText('a', 'tools', '*(S · bug)* no title\n', TITLES)))
 })
 
-test('textOf: a need whose title is known is written Pinned: after it, and order() puts it right after that item', () => {
+test('textOf: each need is a Needs: item <id> done line', () => {
   const need = { ...simple, confirmed: [], waits: [], needs: ['other-one', 'gone'], steps: [] }
-  const text = textOf(need, 'Body.\n', (id) => (id === 'other-one' ? 'Other one.' : undefined))
-  assert.ok(text.includes('Pinned: after "Other one."\n') && text.includes('Needs: item gone done\n'), text)
-  const lines = (t) => t.split('\n')
-  const list = [`**Zed.** *(S · bug)*\nQueued: 2026-10-27 12:00`, text, '**Other one.** *(S · bug)*\nQueued: 2026-10-27 12:00']
-  const at = order(list.map(lines), 0, new Date('2026-10-27T13:00:00')).map((i) => list[i].slice(0, 6))
-  assert.deepEqual(at.slice(-2), ['**Othe', '**A ti'])
-  const back = fromText('a-b', 'tools', text, new Map([['Other one', 'other-one']]))
+  const text = textOf(need, 'Body.\n')
+  assert.ok(text.includes('Needs: item other-one done\nNeeds: item gone done\n') && !text.includes('Pinned: after'), text)
+  const back = fromText('a-b', 'tools', text, new Map())
   assert.deepEqual(back.item.needs, ['other-one', 'gone'])
+})
+
+test('doneIds: the ids in done/ of every lane', (t) => {
+  const root = tempDir(t, 'item-doneids')
+  put(root, 'done/app/a.json', '{}')
+  put(root, 'done/tools/b.json', '{}')
+  put(root, 'tools/c.json', '{}')
+  put(root, 'done/bugs/.hidden.json', '{}')
+  assert.deepEqual([...doneIds(root)].sort(), ['a', 'b'])
+  assert.deepEqual([...doneIds(join(root, 'nowhere'))], [])
 })
 
 test('conversion: the result passes the same check as a file', () => {

@@ -47,13 +47,11 @@ export function pairsIn(root, where, refuse = () => {}) {
   return found
 }
 
-// [{ name, text, file }] of the items in folder <where> by file name: its pairs, each rebuilt as its old .item text (textOf;
-// a need whose item is in the folder as "Pinned: after <its title>"), and its old .item files (the inboxes'). <name> has no
-// extension, <file> is the real name. A faulty pair is skipped and <refuse>(its line) is called.
+// [{ name, text, file }] of the items in folder <where> by file name: its pairs, each rebuilt as its old .item text (textOf), and its old .item
+// files (the inboxes'). <name> has no extension, <file> is the real name. A faulty pair is skipped and <refuse>(its line) is called.
 export function filesIn(root, where, refuse = () => {}) {
   const pairs = pairsIn(root, where, refuse)
-  const titles = new Map(pairs.map((p) => [p.item.id, p.item.title]))
-  const found = pairs.map(({ item, md, file }) => ({ name: item.id, text: textOf(item, md, (id) => titles.get(id)), file }))
+  const found = pairs.map(({ item, md, file }) => ({ name: item.id, text: textOf(item, md), file }))
   let olds = []
   try {
     olds = readdirSync(where).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
@@ -64,6 +62,17 @@ export function filesIn(root, where, refuse = () => {}) {
     } catch {}                                      // moved away since the listing: not there
   }
   return found.sort((a, b) => (a.file < b.file ? -1 : 1))   // by the real name, as before
+}
+
+// The ids of the items in done/<lane>/ of every lane (a need is met by any lane's); a missing folder gives none
+export function doneIds(root) {
+  const ids = new Set()
+  for (const lane of LANES) {
+    try {
+      for (const n of readdirSync(join(root, 'done', lane))) if (n.endsWith('.json') && !n.startsWith('.')) ids.add(n.slice(0, -5))
+    } catch {}
+  }
+  return ids
 }
 
 // <data> in <path> in one step: a reader never sees half of it

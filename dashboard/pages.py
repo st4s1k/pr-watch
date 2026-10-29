@@ -70,7 +70,7 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)
                        "ui/ticketneeded/ticketneeded.js",   # a ticket's session's ask for a ticket, under its story's row
                        "ui/questions/questions.js",   # then Questions for others (its answer box and age: the two above)
-                       "ui/statemap/mapticket.js",   # a ticket's map, in the popup My PRs' Map › opens (ui/statemap/)
+                       "ui/statemap/mapticket.js",   # a ticket's map, in the popup a My tickets row's "Stages" opens (ui/statemap/)
                        "ui/ticketsubs/ticketsubs.js",   # a story's subtasks, the part of its card
                        "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog
                        "ui/startdialog/startdialog.js",

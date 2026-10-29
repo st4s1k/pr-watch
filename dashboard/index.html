@@ -651,7 +651,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
   released: ["green", "unlock"], failed: ["red", "error"], recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
   whenAgo, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
-didPanel.mount({remember, giveBack, syncLayers, top: topLayer}); stateMap.mount({syncLayers, top: topLayer});   // ui/didpanel/: a card's What it did; ui/statemap/: its Map ›, in the same frame
+didPanel.mount({remember, giveBack, syncLayers, top: topLayer}); stateMap.mount({syncLayers, top: topLayer});   // ui/didpanel/: a card's What it did; ui/statemap/: its "Stages", in the same frame
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
@@ -1177,7 +1177,7 @@ function renderPrs() {
     {card: cardOf, quiet: quietRow});
   inPlace.put($("prs"), nextRound.end() || html + mergedList.onPage(merged, mergedProps("all")));   // Next's end frame, or the bands and the merged ones last
   bindButtons(document); cardBar.bind(document); mergedList.bind(document); nextRound.bind($("prs"), renderPrs);   // the fold of the older merged ones stays as you left it
-  bandFold.bind($("prs"), renderPrs); stateMap.bindReview($("prs"));   // Map › on a card and a Quiet row opens Where it is (ui/statemap/)
+  bandFold.bind($("prs"), renderPrs); stateMap.bindReview($("prs"));   // "Stages" on a card and a Quiet row opens its popup (ui/statemap/)
   lightCard();
 }
 function lightCard() {                                  // #api/209, #my-prs/api/199: that card opened and lit (ui/cardfocus/)
@@ -1249,7 +1249,7 @@ function renderMine() {
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
   foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); readyFold.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers; the fold's rows; Review's fold
-  stateMap.bind(document, key => prs.find(p => `${p.repo}#${p.number}` === key)); lightCard();   // Map › opens Where it is (ui/statemap/)
+  stateMap.bind(document, key => prs.find(p => `${p.repo}#${p.number}` === key)); lightCard();   // "Stages" opens its popup (ui/statemap/)
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};

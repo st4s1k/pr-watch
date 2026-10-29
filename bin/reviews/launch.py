@@ -10,6 +10,7 @@ from __future__ import annotations
 import glob
 import os
 import shlex
+import shutil
 import sys
 import uuid
 from datetime import datetime
@@ -95,7 +96,8 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
     number, name = int(entry["pr"]), records.session_name(repo["name"], entry["pr"])
     own = records.home(config, name)
     os.makedirs(own, exist_ok=True)
-    for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status and step counts go
+    shutil.rmtree(os.path.join(own, "logs"), ignore_errors=True)
+    for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status, step counts and run logs go
         os.remove(left)
     session, claude = session or str(uuid.uuid4()), tools.find("claude") or ""
     logged_in, why = top.login_ready(config, claude, now)

@@ -180,10 +180,11 @@ In `<state_dir>/background/` (`home()`), per pass `review-<repo>-<PR>/`: `status
 happening>", line 2 what it waits for), `status.skipped.json` (the steps it skips, with why), `status.steps.json` (the
 loop's step starts, what the lock shows, the finished steps), `status.pass.json` (what its start kept: marker, head,
 the loop's pid, the session's folder, when it began; and its end's open comments), `status.log` (the loop's output),
-and the session's `status.workflows`, `status.agents.json`, `status.interval`. `<state_dir>/sessions.log`: one JSON
+`logs/run-*.log` (a check's whole log, gone at the next pass), and the session's `status.workflows`, `status.agents.json`, `status.interval`. `<state_dir>/sessions.log`: one JSON
 line per start, end, move and "found", today's; past days in `archive/` (`bin/logs/`), read back for `keep_logs_days`. Also in `background/`: `ended.json` (a window that closed with nothing to
 answer, for its card), `rogue.json` (the last check's rogue sessions), and the marks `freed`, `freed.<queue>` and
-`start-step`. `<state_dir>/jobs/<session>/`: a session's link to the scripts and its first prompt;
+`start-step`. A PR's folder (`review-<repo>-<PR>/`, older `pr-watch-<repo>-<PR>/`) goes once the PR is closed and off the Merged
+list (`forget_runs`), unless a window of it is open. `<state_dir>/jobs/<session>/`: a session's link to the scripts and its first prompt;
 `<state_dir>/app-old/<version>/`: a version kept for the jobs that run on it.
 
 Also `background/queue.json` (the queue), `failing.json` (why the last start failed) and `start.lock` (one start at

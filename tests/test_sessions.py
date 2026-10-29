@@ -1962,6 +1962,9 @@ class Background(unittest.TestCase):
                 out.write("{}")
         with open(os.path.join(own, "notes.md"), "w") as out:
             out.write("the session's own file")
+        os.makedirs(os.path.join(own, "logs"))
+        with open(os.path.join(own, "logs", "run-1.log"), "w") as out:
+            out.write("a check's whole log")
         self.cycle()
         self.assertEqual(self.started(), ["review-api-215"])
         self.assertEqual(sorted(os.listdir(own)), ["notes.md"])

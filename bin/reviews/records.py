@@ -1,11 +1,14 @@
 """The review sessions' state folder, <state_dir>/background/ (home()), and what its records say of a session: its tmux
 name (review-<repo>-<PR>, from the name table; a reopened one's ends in -2), a PR's latest pass (past.json), the Claude Code session
 in a window (sessions.json, else reopened.json) and the folders reopened sessions work in. Read here; the records are
-written by the top for now (bin/background.py: start(), settle(), save_sessions(), reopen())."""
+written by the top for now (bin/background.py: start(), settle(), save_sessions(), reopen()). Also removes the
+folders of a PR that is gone (forget_folders())."""
 from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import sys
 from typing import Any, Dict, Optional, Set, TypeVar
 
@@ -48,6 +51,19 @@ def name_in(found: Dict[str, Any], repo_name: str, number: int, reopened: bool =
     new = reopened_name(repo_name, number) if reopened else session_name(repo_name, number)
     old = f"pr-watch-{repo_name}-{int(number)}" + ("-reopened" if reopened else "")
     return old if new not in found and old in found else new
+
+
+def forget_folders(state_dir: str, repo_name: str, kept: Set[int]) -> None:
+    """Removes the review folders (background/review-<repo>-<PR>, older pr-watch-<repo>-<PR>, each with -2 or
+    -reopened) of the repo's PRs not in `kept`, but those a window is still open for (sessions.json, reopened.json)."""
+    background = os.path.join(state_dir, "background")
+    ours = re.compile(rf"(?:review|pr-watch)-{re.escape(repo_name)}-(\d+)(?:-2|-reopened)?")
+    open_now = set(load(os.path.join(background, "sessions.json"), {})) | set(
+        load(os.path.join(background, "reopened.json"), {}))
+    for name in os.listdir(background) if os.path.isdir(background) else []:
+        found = ours.fullmatch(name)
+        if found and int(found.group(1)) not in kept and name not in open_now:
+            shutil.rmtree(os.path.join(background, name), ignore_errors=True)
 
 
 def latest(config: Dict[str, Any], repo_name: Optional[str], number: Any) -> Optional[Dict[str, Any]]:

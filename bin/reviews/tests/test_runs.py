@@ -170,6 +170,18 @@ class Runs(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(os.path.join(self.folder, "runs", "api"))), ["7", "8", "9"])
         self.assertEqual(os.listdir(os.path.join(self.folder, "runs", "other")), ["1"], "a repo not read: untouched")
 
+    def test_a_closed_prs_review_folder_goes_with_forget_gone(self):
+        background = os.path.join(self.folder, "background")
+        for name in ("review-api-9", "review-api-10", "pr-watch-api-10-reopened", "review-api-11", "review-other-1",
+                     "review-api-2-x"):
+            os.makedirs(os.path.join(background, name))
+        files.write_json(os.path.join(background, "sessions.json"), {"review-api-11": {}})
+        repos = [{"name": "api", "prs": [{"number": 7}], "mine": []},
+                 {"name": "other", "error": "no network", "prs": [], "mine": []}]
+        runs.forget_gone(self.folder, repos, {"prs": [{"repo": "api", "number": 9}], "mine": []})
+        self.assertEqual(sorted(os.listdir(background)), ["review-api-11", "review-api-2-x", "review-api-7",
+                                                          "review-api-9", "review-other-1", "sessions.json"])
+
     def test_route_lists_and_gives_one_and_refuses_bad_names(self):
         self.finish()
         self.run_ending(10)

@@ -502,3 +502,44 @@ test('a release that failed and is tagged on origin since gets no doctor and no 
   assert.deepEqual([w.tasks, w.started], [[], []])
   assert.deepEqual(w.said.filter((l) => !l.includes('is on it')), ['watchdog: the runner release v1.80.0 failed, since released'])
 })
+
+// One pass of the watch loop: its sleep, its looks
+async function pass(w) {
+  const from = w.looks
+  w.stopped = () => w.looks >= from + 2
+  await watch(w)
+}
+
+test("the three systems' daily run starts in a session of its own once a day: not again that day, not while it runs", async () => {
+  const w = watchWorld({ files: { '.watchdog-systems': `${NOW - 25 * 3600}\n` } })
+  await pass(w)
+  assert.deepEqual(w.started, ['pr-watch-systems LANE=rust /t/run-queue.sh systems-day'])
+  assert.equal(w.read('.watchdog-systems'), `${NOW}\n`)
+  await pass(w)                                     // it runs still: no second
+  assert.equal(w.started.length, 1)
+  w.tmux.delete('pr-watch-systems')
+  await pass(w)                                     // it ended, and the day has not gone by
+  assert.equal(w.started.length, 1)
+  w.seconds = () => NOW + 24 * 3600
+  await pass(w)                                     // a day later
+  assert.equal(w.started.length, 2)
+})
+
+test("the three systems' daily run: with no file yet the first look starts it; after Stop none starts", async () => {
+  const fresh = watchWorld()
+  fresh.remove('.watchdog-systems')                   // no file yet (a new Mac): the first look starts it
+  await pass(fresh)
+  assert.equal(fresh.started.length, 1)
+  const stopped = watchWorld({ stopAt: 1 })           // Stop is there at its first sleep
+  await watch(stopped)
+  assert.deepEqual(stopped.started, [])
+})
+
+test("a systems look that fails is one line, never the watchdog's end", async () => {
+  const w = watchWorld({ files: { '.watchdog-systems': `${NOW - 25 * 3600}\n` } })
+  w.start = () => {
+    throw new Error('tmux is gone')
+  }
+  await pass(w)
+  assert.deepEqual(w.said.filter((l) => /systems look/.test(l)), ['watchdog: systems look failed (tmux is gone)'])
+})

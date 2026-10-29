@@ -1,8 +1,8 @@
 // The daily docs sweep's queue item (tools/docsweep.mjs queues it; the session: docsweep.ts). One docs item for every
 // page that drifted ("Docs sweep: <pages>.", S, M over 4 pages), a bullet per page with its drifts and its pictures to
 // re-shoot in it. A page with a drift lists every picture it shows for re-shooting, each at its size now, with the
-// README-pictures tooling, never by hand. A page under dev/ is the tools', never swept: no item names it (the
-// maintainer, 2026-10-23). A page a waiting sweep item names is left; a sweep item that waits in the queue folds into
+// README-pictures tooling, never by hand. A page under dev/ is the tools': swept only when DEV_PAGES names it (the
+// maintainer, 2026-10-27: "A named list"), its item in the tools lane. A page a waiting sweep item names is left; a sweep item that waits in the queue folds into
 // the new one, every Confirmed line kept. Pure: the pages, the pictures and their sizes come in.
 import { BOLD } from './queuefile.ts'
 
@@ -22,8 +22,14 @@ const RESHOOT = 'docs/development/make-screenshots.sh (themes.png: make-theme-pr
 const NEW = 'Docs sweep: '
 const MANY = 4                                      // pages: more is an M
 
-// A page the sweep queues a fix for: none under dev/ (the tools' pages)
-export const swept = (page: string) => !page.startsWith('dev/')
+// The dev pages the sweep also checks (the maintainer, 2026-10-27); every other page under dev/ stays out
+export const DEV_PAGES = ['dev/README.md', 'dev/specs/devboard.md', 'dev/specs/model-effort-tree.md', 'dev/runner/charter.md']
+
+// A page the sweep queues a fix for: one outside dev/, or a dev page on the list
+export const swept = (page: string) => !page.startsWith('dev/') || DEV_PAGES.includes(page)
+
+// The queue lane of a page's fix: a dev page is the tools', the rest the app's
+export const laneOf = (page: string) => (page.startsWith('dev/') ? 'tools' : 'app')
 
 // Words for a bold title: one line, no star (a "**" would end the bold)
 const clean = (words: string) => words.replaceAll('*', '').split(/\s+/).filter(Boolean).join(' ')

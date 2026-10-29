@@ -98,7 +98,8 @@ test("the sweep's task names the releases, the pages, how to note a drift and a 
   assert.match(task, /git -C \/r log --oneline v1\.2\.0\.\.origin\/main/)
   for (const page of ['README.md', 'docs/', 'tourchapters.js', 'How it works', 'plugins/ticketboard/README.md'])
     assert.ok(task.includes(page), page)
-  assert.ok(!task.includes('dev/devboard/README.md') && !task.includes('dev/specs/'))   // dev/ is never swept
+  assert.ok(!task.includes('dev/devboard/README.md') && !task.includes('dev/specs/cardtop'))   // only the named dev pages
+  assert.ok(task.includes('dev/specs/devboard.md') && task.includes('dev/runner/charter.md'))
   assert.match(task, /\/t\/run-queue\.sh docsweep drift <page> "<what it still says, a few words>" "<what is true now/)
   assert.match(task, /\/t\/run-queue\.sh docsweep picture <page> /)
   assert.match(task, /never edit a file, commit, push or queue/)

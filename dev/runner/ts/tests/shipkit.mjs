@@ -14,7 +14,7 @@ export function shipKit() {
   const w = {
     fix: FIX, dev: DEV, ship: SHIP, park: PARK,
     steps: [], said: [], slept: [], tasks: [], written: {},
-    holds: [],                                       // each step the ship lock was held for ({ what, then })
+    holds: [],                                       // each step the ship lock was held for ({ what, next })
     files: {},                                       // sha → { path: text }; a path with null: the item removed it
     tests: {},
     slow: {},                                        // path → how many of its parses time out

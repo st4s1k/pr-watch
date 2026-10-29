@@ -6,7 +6,7 @@
 // record, was dropped. One git log and one read of the item files per read, one tag lookup per fix found.
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
-import { folderFiles } from './queuefolder.ts'
+import { folderFiles, LANES } from './queuefolder.ts'
 import { plain, titlePattern } from './text.ts'
 
 // A followed title: when it was taken, the error records it came from, and whether it is still only queued
@@ -47,7 +47,7 @@ async function gone(io: Io, queued: [string, Open][]): Promise<string[]> {
   for (const inbox of [f.inbox, f.bugsInbox]) {
     for (const e of await io.list(inbox)) if (e.kind === 'file' && e.name.endsWith('.item')) texts.push((await io.read(inbox + '/' + e.name)) ?? '')
   }
-  for (const lane of ['app', 'bugs', 'tools', 'tests', 'parked/app', 'parked/bugs', 'parked/tools', 'parked/tests']) {
+  for (const lane of [...LANES, ...LANES.map((l) => 'parked/' + l)]) {
     texts.push(...(await folderFiles(io, f, lane)).map((x) => x.text))      // the .item files and the pairs
   }
   const all = texts.join('\n')

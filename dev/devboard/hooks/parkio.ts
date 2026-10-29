@@ -9,6 +9,7 @@ import { LANES } from './lanes.ts'
 import { LISTS, type ParkKey, type QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
 import { mdhm } from './reader/clock.ts'
+import { laneBy } from './reader/lanetable.ts'
 import type { ParkedRow } from './reader/lanepark.ts'
 import { plain } from './reader/text.ts'
 import { board, changedByPress, paths, view } from './state.ts'
@@ -67,7 +68,7 @@ export async function runQueue($: EngineInterface, what: string, args: string[])
 }
 
 // The queue folder a Queue list is in
-const queueLane = (list: QueueKey) => (list === 'queue' ? 'app' : list === 'testfix' ? 'tests' : list)
+const queueLane = (list: QueueKey) => laneBy('state', list)?.folder ?? list
 
 // A click on [ Park ] of queue <list>'s row titled <title>. A row that is still a file in an inbox goes to Parked by
 // queuedir (no runner needed); else the runner's own park

@@ -3,10 +3,11 @@
 // folders(). A plan file goes when its item ships or is parked (queuedir.mjs).
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { slugOf } from './names.ts'
 import { readText } from './world.mjs'
 
-export const PLAN_PREFIX = { app: 'runner', bugs: 'bugs', tests: 'testfix', tools: 'tools' }   // the queue's lanes: the plan files' names
+export const PLAN_PREFIX = Object.fromEntries(RUNNERS.map((r) => [r.folder, r.session]))   // the queue's lanes: the plan files' names
 
 // The plan file of the item titled <title> in that queue lane (state <s>)
 export const planOf = (s, queueLane, title) => join(s, 'plans', `${PLAN_PREFIX[queueLane]}-${slugOf(title)}.md`)

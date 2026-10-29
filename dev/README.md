@@ -76,7 +76,7 @@ Layout:
 - `queue.log`'s cost on each session line is that session's own: its transcript and its agents' (`run-queue.sh usage --session`,
   by its session id), the same as `run-queue.sh buildcost` and the dev board show; `usage --since` stays for all use.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files, each removed when its item ships or is parked), `lane-<lane>.json` (each lane's names: `devboard/hooks/reader/lanetable.ts`; its marks: the watchdog's seen and tries, the last sha shipped, Done's Mark all seen; `runner/ts/lanestate.mjs`, the old small files moved into them once by `cli.mjs`), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `gate-override`) and the marks and caches (`.release-kind`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-up`, `.watchdog-stuck`, `.watchdog-cut`, `.watchdog-claude-quiet`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
@@ -438,7 +438,7 @@ failing says its error in queue.log in one line, never a traceback (a loop's: "s
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
 (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, what went wrong `trouble.ts`, the doctor `doctor.ts`,
-`watchworld.mjs`; the flow look, `flow.ts`, `flowlook.ts`, `flowworld.mjs`; its lanes and their stuck rule are the board's too: `devboard/hooks/reader/watchlanes.ts`,
+`watchworld.mjs`; the flow look, `flow.ts`, `flowlook.ts`, `flowworld.mjs`; its lanes and their stuck rule are the board's too: `devboard/hooks/reader/watchlanes.ts` (every name of each lane is in `devboard/hooks/reader/lanetable.ts`, the one table the lane lists read),
 `lanehang.ts`); the build loops (`buildloop.ts`, the
 inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
 `toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,

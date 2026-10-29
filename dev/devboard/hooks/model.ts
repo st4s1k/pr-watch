@@ -3,6 +3,7 @@
 import type { Versions } from './models.ts'
 import type { AppLane } from './reader/lanedone.ts'
 import type { ParkRows } from './reader/lanepark.ts'
+import type { RunnerState } from './reader/lanetable.ts'
 import type { DocsSweep, Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
 
@@ -126,7 +127,7 @@ export type Pause = { by: string; since: string; waiting_for: string[] }
 // ("21:04"), by its name (queue, bugs, testfix, tools, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
 export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; tests?: string }
 // Each runner's "pause here" (the board's ‖ on a queue's row; runner/ts/pauseat.ts): the item's title it pauses before
-export type PauseAts = Partial<Record<'queue' | 'bugs' | 'testfix' | 'tools', string>>
+export type PauseAts = Partial<Record<RunnerState, string>>
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
 // what it waits for while it stops, and when everything ended ("" while it stops)
 export type Stop = { how: string; since: string; waits: string; ended: string }

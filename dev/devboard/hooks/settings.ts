@@ -8,10 +8,11 @@
 // a run of presses (runner/ts/settingwrite.mjs, the file's one writer); run-queue.sh settings reads it as each session
 // starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings, RunStage, Source, StageSetting } from './model.ts'
+import { RUNNERS, type RunnerEnv } from './reader/lanetable.ts'
 import { rowsOf, type Versions } from './models.ts'
 
-export type Lane = '' | 'bugs' | 'testfix' | 'tools'
-export const LANES: Lane[] = ['', 'bugs', 'testfix', 'tools']
+export type Lane = RunnerEnv
+export const LANES: Lane[] = RUNNERS.map((r) => r.env)       // the runners' keys here (lanetable.ts)
 export const STAGES: RunStage[] = ['plan', 'build']
 export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows' | 'source'
 export const SOURCES: Source[] = ['subscription', 'api', 'cloud']

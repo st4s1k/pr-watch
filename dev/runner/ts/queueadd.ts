@@ -1,9 +1,10 @@
 // queue-add's pure parts (the tool: runner/ts/tools/queue-add.mjs): an item's title, the error record an error item
 // names, and the line that says the place.
+import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { pyRepr, words } from './pyform.ts'
 import { BOLD } from './queuefile.ts'
 
-export const TESTS = 'testfix'                      // the tests runner's lane (--lane tests): tmux, folders, turn
+const TESTS = laneBy('id', 'tests')!.state!         // the tests runner's lane (--lane tests): tmux, folders, turn
 export const NOUN: { [lane: string]: string } = { bugs: 'bugs ', [TESTS]: 'tests ', tools: 'tools ', rust: 'rust ' }   // what the place
                                                     // line says before "place", by lane
 

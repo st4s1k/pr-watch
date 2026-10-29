@@ -24,6 +24,7 @@
 import { basename, join } from 'node:path'
 import { isoSeconds } from '../../../devboard/hooks/reader/clock.ts'
 import { isRefused } from '../../../devboard/hooks/reader/item.ts'
+import { RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
 import { EMPTY, EMPTY_TURNS, LISTS, SCOPES, summary, turnKey, turnPast } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
 import * as queuedir from '../queuedir.mjs'
@@ -59,7 +60,7 @@ export function turn(path, lane, title) {
   if (next !== null) update(at.turns, EMPTY_TURNS, (r) => { r[key] = next })
 }
 
-const FOLDER_LANE = { queue: 'app', bugs: 'bugs', testfix: 'tests', tools: 'tools' }
+const FOLDER_LANE = Object.fromEntries(RUNNERS.map((r) => [r.state, r.folder]))
 
 // The full title of the item of <lane> whose title starts so; null when none does
 export function find(lane, start) {
@@ -115,7 +116,7 @@ const USAGE = `usage: run-queue.sh groom turn <folder> <queue|bugs> <title>
 export async function main(args) {
   const [how, ...rest] = args
   const scope = (s) => Object.hasOwn(SCOPES, s)
-  if (how === 'turn' && rest.length === 3 && ['queue', 'bugs'].includes(rest[1])) {
+  if (how === 'turn' && rest.length === 3 && SCOPES.queues.includes(rest[1])) {
     turn(...rest)
   } else if (how === 'begin' && rest.length === 1 && scope(rest[0])) {
     begin(rest[0])

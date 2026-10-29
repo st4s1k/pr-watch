@@ -5,11 +5,11 @@
 import { mdhm, iso } from './clock.ts'
 import type { Io } from './io.ts'
 import type { Files } from './paths.ts'
-import type { AppLane } from './lanedone.ts'
+import { RUNNERS, type RunnerState } from './lanetable.ts'
 import { folderFiles } from './queuefolder.ts'
 import { plain } from './text.ts'
 
-export type ParkLane = AppLane | 'tools'
+export type ParkLane = RunnerState
 // day: "10-24 09:12"; file: where its text is, none when it cannot be put back
 export type ParkedRow = { title: string; day: string; why: string; file?: string }
 export type ParkRows = Partial<Record<ParkLane, ParkedRow[]>>
@@ -23,7 +23,7 @@ export function folderRow(file: string, text: string): ParkedRow | null {
 }
 
 // A lane's folder under dev/queue/parked/
-const FOLDERS: Record<ParkLane, string> = { queue: 'app', bugs: 'bugs', testfix: 'tests', tools: 'tools' }
+const FOLDERS = Object.fromEntries(RUNNERS.map((r) => [r.state, r.folder])) as Record<ParkLane, string>
 
 const newest = (rows: ParkedRow[]) => [...rows].sort((a, b) => Number(a.day < b.day) - Number(a.day > b.day))
 
@@ -31,7 +31,7 @@ const newest = (rows: ParkedRow[]) => [...rows].sort((a, b) => Number(a.day < b.
 // is queued again is a half-done Unpark: left out)
 export async function lanePark(io: Io, f: Files, queued: string[]): Promise<ParkRows> {
   const back = new Set(queued.map((t) => plain(t)))
-  const rows: Record<ParkLane, ParkedRow[]> = { queue: [], bugs: [], testfix: [], tools: [] }
+  const rows = Object.fromEntries(RUNNERS.map((r) => [r.state, []])) as unknown as Record<ParkLane, ParkedRow[]>
   for (const lane of Object.keys(FOLDERS) as ParkLane[]) {
     const sub = 'parked/' + FOLDERS[lane]
     for (const { file, text } of await folderFiles(io, f, sub)) {

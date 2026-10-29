@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### end-pass no longer marks a PR it could not post to
+
+- **Fixed** A PR is offered again when GitHub did not answer at the end of a pass. Before, `end-pass` marked the head as
+  reviewed although no verdict and no triage note were posted. Now it marks nothing in that case, and still releases the claim.
+
 ## v1.265.31 · 2026-10-29
 
 ### A frozen repo fails alone, and a lock never waits for itself

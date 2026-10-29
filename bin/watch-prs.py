@@ -829,6 +829,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
               "found nothing new; --no-mark is for an early stop only. Nothing done: run it again without --no-mark")
         return VERDICT_REFUSED
     problems, ready, left, pr = [], False, None, {}      # left: the lock still on the PR, its id if read
+    unposted = False                                     # the verdict or note asked for was not posted: no mark
     hold = gone = None                                   # hold: the approval waits for the update; gone: ours stays so
     clean = verdict == "approve"                         # nothing outstanding (mark: a rebase after it is a short pass)
     lock_hint, taken = LOCK_LEFT_HINT.format(me=repo["me"]), None
@@ -901,8 +902,9 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
         if back:
             print(back)
         if pr["state"] != "OPEN" and (verdict in ("approve", "comment") or note):
+            unposted = pr["state"] not in ("MERGED", "CLOSED")
             failed(f"no verdict and no note: the PR is {pr['state']}",
-                   None if pr["state"] in ("MERGED", "CLOSED") else "verdict", passverdict.VERDICT_HINT)
+                   "verdict" if unposted else None, passverdict.VERDICT_HINT)
         elif verdict == "approve":
             try:
                 why = passapproval.problem(repo, number, pr, head)
@@ -942,6 +944,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                                    "event=COMMENT", "-f", f"commit_id={head}", "-f", f"body={body}", timeout=60)
                         print(f"verdict posted at {head[:7]}: {body}")
             except Exception as failure:
+                unposted = True
                 failed(f"verdict not posted: {prwatch.one_line(failure)}", "verdict", passverdict.verdict_hint(ready))
         if (note or hold) and pr["state"] == "OPEN":
             try:
@@ -953,8 +956,11 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 print(post_note(repo, number, text, note or "the note",
                                 lambda new: checkpass.noted(config, repo, number, new)))
             except Exception as failure:
+                unposted = True
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", passverdict.NOTE_HINT)
-        if do_mark:
+        if unposted and do_mark:
+            print("not marked: the verdict or the note was not posted, so the next check offers the PR again")
+        elif do_mark:
             try:
                 mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict, dropped=gone,
                      pass_start=saved)

@@ -134,7 +134,7 @@ function lock({ there = false, pid = '', note = '', alive = [] } = {}) {
   return w
 }
 
-const QUEUE_CHANGE = { who: 'the runner', what: 'queue change', then: 'pushes the queue change' }
+const QUEUE_CHANGE = { who: 'the runner', what: 'queue change', next: 'pushes the queue change' }
 
 test('a free lock is taken at once: who holds it and what for, then its pid, in it; nothing said', () => {
   const w = lock()
@@ -152,7 +152,7 @@ test('a lock held by a live runner is waited for, 5 s at a time, then taken; wha
     long.slept.push(s)
     if (long.slept.length === 50) long.there = false
   }
-  hold(long, '/s/.ship.lock', '77', { who: 'the bug runner', what: 'park of def5678', then: 'pushes the park of def5678' })
+  hold(long, '/s/.ship.lock', '77', { who: 'the bug runner', what: 'park of def5678', next: 'pushes the park of def5678' })
   assert.deepEqual([long.slept.length, long.said], [50, ["  waits for a doctor's push and release of abc1234, then pushes the park of def5678"]])
   assert.equal(long.words, 'the bug runner: park of def5678')
 })
@@ -164,7 +164,7 @@ test('a new holder that took the lock meanwhile is said too; a doctor that waits
     if (w.slept.length === 2) Object.assign(w, { pid: '43', words: 'the bug runner: queue change' })   // 41 let go, 43 took it
     if (w.slept.length === 4) w.there = false
   }
-  hold(w, '/s/.ship.lock', '77', { who: 'a doctor', what: 'push and release of abc1234', then: 'pushes abc1234 and releases' })
+  hold(w, '/s/.ship.lock', '77', { who: 'a doctor', what: 'push and release of abc1234', next: 'pushes abc1234 and releases' })
   assert.deepEqual(w.said, ["  a doctor waits for the bug runner's release v1.154.3, then pushes abc1234 and releases",
     "  a doctor waits for the bug runner's queue change, then pushes abc1234 and releases"])
 })

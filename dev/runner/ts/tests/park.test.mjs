@@ -16,7 +16,7 @@ test('a park moves the item to parked/<lane>/ and writes no WORK.md: its build m
   assert.deepEqual(w.steps, ['hold', 'fetch', `park.py First item. What it does. · ${WHY} · abcdef0`,
     'refs/parked/first-item abcdef0123', 'shipped main0', 'let go'])
   assert.deepEqual(w.said, [`  parked "First item.": ${WHY} (dev/queue/parked; the queue goes on)`])
-  assert.deepEqual(w.holds, [{ what: 'park of abcdef0', then: 'pushes the park of abcdef0' }])
+  assert.deepEqual(w.holds, [{ what: 'park of abcdef0', next: 'pushes the park of abcdef0' }])
   assert.deepEqual(w.written, {})
 })
 

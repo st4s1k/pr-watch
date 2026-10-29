@@ -76,7 +76,7 @@ export async function pushOnly(w: PushWorld, sha: string): Promise<boolean> {
 
 // Under the ship lock: <sha> pushed, then main released (a Queue or Bugs item; a test fix only pushes); false when the push could not land
 export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean> {
-  w.hold({ what: `push and release of ${short(sha)}`, then: `pushes ${short(sha)} and releases` })
+  w.hold({ what: `push and release of ${short(sha)}`, next: `pushes ${short(sha)} and releases` })
   try {
     const pushed = await pushOnly(w, sha)
     if (!pushed) return false
@@ -93,7 +93,7 @@ export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean
 // Under the ship lock: main's head released, once more (a release that failed, its cause fixed by the watchdog's
 // doctor); said in queue.log either way
 export function releaseAgain(w: PushWorld) {
-  w.hold({ what: 'release again', then: 'releases main again' })
+  w.hold({ what: 'release again', next: 'releases main again' })
   try {
     releaseCut(w)
   } finally {

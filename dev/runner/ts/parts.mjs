@@ -60,7 +60,7 @@ export const PARTS = {
   hold: { args: '<lock folder> <pid> [what]',
     help: 'returns once that lock is held for that pid.',
     run: ([lock, pid, what = 'step by hand']) => {
-      hold(lockWorld(f), lock, pid, { who: f.who, what, then: `takes its ${what}` })
+      hold(lockWorld(f), lock, pid, { who: f.who, what, next: `takes its ${what}` })
     } },
   'docs-day': { args: '',
     help: 'the daily docs sweep, when a day went by.',

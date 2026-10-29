@@ -13,7 +13,7 @@ test('main did not move: pushed, its sha the last shipped, then released, all un
   assert.equal(await pushAndRelease(w, 'item'), true)
   assert.deepEqual(w.steps, ['hold', 'fetch', 'push item', 'shipped item', 'fetch', 'cut v1.3.0 at main0', 'let go'])
   assert.deepEqual(w.said, ['  pushed item to main', '  released v1.3.0'])
-  assert.deepEqual(w.holds, [{ what: 'push and release of item', then: 'pushes item and releases' }])   // in the lock
+  assert.deepEqual(w.holds, [{ what: 'push and release of item', next: 'pushes item and releases' }])   // in the lock
 })
 
 test('a queue push and a bugs push each cut at once, also 10 min after the last tag', async () => {
@@ -66,7 +66,7 @@ test('a release cut again holds the ship lock for that, in its words', () => {
   const w = shipKit()
   releaseAgain(w)
   assert.deepEqual(w.steps, ['hold', 'fetch', 'cut v1.3.0 at main0', 'let go'])
-  assert.deepEqual(w.holds, [{ what: 'release again', then: 'releases main again' }])
+  assert.deepEqual(w.holds, [{ what: 'release again', next: 'releases main again' }])
 })
 
 test('main moved: replayed over it in ../pr-watch-work/ship, and that sha pushed', async () => {

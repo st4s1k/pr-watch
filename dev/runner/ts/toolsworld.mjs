@@ -45,12 +45,12 @@ export function toolsWorld(f) {
   const queue = join(t, 'queue', 'tools')            // the queue: one item per file, .item or a pair
   const seenFile = join(f.s, 'queue-seen-tools.json')   // the files the groom has looked at
   const holdShipLock = () => hold(lockWorld(f), ship, String(process.pid), { who: f.who, what: 'push of a tools change',
-    then: 'pushes a tools change' })
+    next: 'pushes a tools change' })
   const letGoShipLock = () => rmSync(ship, { recursive: true, force: true })
   const pass = passWorld(f, '.tools-idle')
   const runner = (name, ...args) => toolLogged(f.log, name, ...args)   // a tool (tools/<name>.mjs), its errors in queue.log
   const logged = (dir, ...args) =>                  // git, its errors in queue.log, as bash's 2>>"$LOG"
-    intoLog(f.log, (fd) => spawnSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'ignore', fd] }).status === 0)
+    intoLog(f.log, (fd) => spawnSync('/usr/bin/git', ['-C', dir, ...args], { stdio: ['ignore', 'ignore', fd] }).status === 0)
   const relative = (dir, ...args) => splitLines(gitOut(dir, 'diff', '--name-only', '--no-renames', `--relative=${own}`,
     ...args))
   const dropTree = (branch) => {
@@ -195,7 +195,7 @@ export function toolsWorld(f) {
     check: (log) => runInto(log, './devboard/check.sh', ['--no-update'], { cwd: inTree(), env: ownEnv() }).status === 0,
     // the landing: the push, under the land lock and the ship lock
     hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go
-      { who: f.who, what: 'tools item onto main', then: 'puts its item on main' }),
+      { who: f.who, what: 'tools item onto main', next: 'puts its item on main' }),
     letGo: () => rmSync(land, { recursive: true, force: true }),
     holdShip: holdShipLock,
     letGoShip: letGoShipLock,

@@ -313,13 +313,16 @@ class Colours(unittest.TestCase):
         """Item "My tickets colours each status by its kind and each priority by Jira's arrow, a dot before the
         status" (mockups/ticket-colors, C): every colour the tab gives a status, a priority or a Done title is one of
         the mockup's seven theme tokens, and each passes 4.5 on the band (--panel) in every theme."""
-        with open(os.path.join(REPO, "dashboard", "ui", "mytickets", "mytickets.css")) as source:
-            text = re.sub(r"/\*.*?\*/", "", source.read(), flags=re.S)
+        text = ""
+        for part in ("mytickets", "ticketsubs", "ticketside"):          # the row, a subtask's status, the side column's priority
+            with open(os.path.join(REPO, "dashboard", "ui", part, part + ".css")) as source:
+                text += re.sub(r"/\*.*?\*/", "", source.read(), flags=re.S)
         used = {value.strip() for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text)
-                if re.search(r"\.(tst|tm)\b|\.tkrow\.done", selectors)
+                if re.search(r"\.(s2st|tkprio)\b|\.tkrow\.done", selectors)
                 for value in re.findall(r"(?<![-\w])color:([^;}]+)", body)}
         tokens = ("--muted", "--blue", "--merged", "--red", "--green", "--amber", "--text")
-        self.assertEqual(used, {f"var({token})" for token in tokens})
+        done = "color-mix(in srgb, var(--green) 80%, var(--text))"      # the Done status: green, a little toward the text
+        self.assertEqual(used, {f"var({token})" for token in tokens if token != "--green"} | {done})
         for name, found in themes().items():
             for token in tokens:
                 with self.subTest(theme=name, pair=f"{token} on --panel"):
@@ -1204,7 +1207,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tglink')].map(a => [a.getAttribute('href'), a.target])"),
                          [["https://acme.example/browse/API-9", "_blank"]])
         self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Nothing for you now: Nothing found")
-        self.assertIn("You:", page.js("document.querySelector('#ticket-API-4 .tgsay').textContent"))
+        self.assertEqual(page.js("document.querySelector('#ticket-API-4').classList.contains('tgone')"), True,
+                         "one PR: its card is the ticket's, with no title line")
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_story_groups_subtasks_prs(self):
@@ -1346,7 +1350,8 @@ class Pages(unittest.TestCase):
         card = {"say": "answer its question before the build.", "owner": "You:", "tone": "you", "steps": []}
         page = self.groups_page([{"number": 41, "ticket": "API-9"}],
                                 {"API-9": self.ticket("API-9", "Void a market", running=state == "started", card=card)}, before=fake)
-        page.wait("!!document.querySelector('#ticket-API-9 .tgchat .tgchat-row')")
+        page.click("#ticket-API-9 .minecard > .top > .caret")   # a green card is folded: its bar, with Chat, shows once it opens
+        page.wait("!!document.querySelector('#ticket-API-9 .cbchat:not([hidden])')")
         return page
 
     def test_my_prs_ticket_group_chat(self):
@@ -1380,13 +1385,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_ticket_chat_off_without_session(self):
-        """With no session running for the ticket, the chat's box says why and Send is off."""
+        """With no session running for the ticket, the chat's box (beside the card) says why and Send is off."""
         page = self.chat_group(state="held", line="No session runs for this ticket.", waits=False)
-        page.click("#ticket-API-9 .tgchat-row")
-        page.wait("!!document.querySelector('#ticket-API-9 .cht textarea')")
-        page.wait("document.querySelector('#ticket-API-9 .cht textarea').disabled")
-        self.assertEqual(page.js("[document.querySelector('#ticket-API-9 .cht textarea').placeholder, "
-                                 "document.querySelector('#ticket-API-9 .cht-bar .primary').disabled]"),
+        page.click("#ticket-API-9 .cbchat")
+        page.wait("!!document.querySelector('#sideChat .cht textarea')")
+        page.wait("document.querySelector('#sideChat .cht textarea').disabled")
+        self.assertEqual(page.js("[document.querySelector('#sideChat .cht textarea').placeholder, "
+                                 "document.querySelector('#sideChat .cht-send').disabled]"),
                          ["No session runs for this ticket", True])
         self.assertEqual(page.errors(), [])
 
@@ -7671,15 +7676,15 @@ class Pages(unittest.TestCase):
             out.write(json.dumps({"type": "user", "message": {"role": "user", "content": "Review PR 209"}}) + "\n")
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box, ready="document.getElementById('pr-api-209') !== null")
-        self.assertEqual(page.js("[...document.querySelectorAll('#pr-api-209 .cardbar .cbmenu button')].map(b => b.textContent)"),
-                         ["Reopen terminal", "Export"], "the rare ones, in the bar's ⋯")
+        self.assertEqual(page.js("[...document.querySelectorAll('#pr-api-209 .cbmenu button')].map(b => b.textContent)"),
+                         ["Reopen terminal", "Export"], "the rare ones, in the title line's ⋯")
         self.assertEqual(page.js("document.querySelectorAll('#pr-api-209 .bgline button').length"), 0, "no button on the fact line")
         self.assertEqual(page.js("document.querySelector('#pr-api-209 .bgline .meta + .dot + .meta').textContent"),
                          "session ended: nothing to answer", "one muted line")
         screen = "(document.querySelector('#termScreen .xterm-rows') || {}).textContent || ''"
         page.click("#pr-api-209 [data-cardmenu]")
         page.click("#pr-api-209 [data-term]")
-        self.assertEqual(page.wait(f"({screen}).includes('attached to pr-watch-api-209-reopened') && "
+        self.assertEqual(page.wait(f"({screen}).includes('attached to review-api-209-2') && "
                                    "document.getElementById('termTitle').textContent"),
                          "api #209: its review session, reopened with its memory")
         self.assertEqual(page.js("document.getElementById('termNote').textContent"),
@@ -8086,11 +8091,13 @@ class Pages(unittest.TestCase):
                          {"209": "api #209: review starting in the background",
                           "215": "api #215 is 2nd in the queue: it starts at the first check after api #209"},
                          "both answered while the start's fetch still waits, in press order")
+        for n in (209, 215):                              # a queued card folds to one line: open it to read its line
+            page.click(f"#pr-api-{n} > .caret")
         self.assertEqual(page.wait(f"{line(215)}.includes('2nd') && {line(215)}"),
                          "Review queued · 2nd · starts after api #209")
         self.assertEqual([page.js(button(209)), page.js(button(215))], ["Queued", "Queued"])
         open(go, "w").close()
-        self.assertTrue(box.wait_for(lambda: "pr-watch-api-209" in box.state_file("background/sessions.json")),
+        self.assertTrue(box.wait_for(lambda: "review-api-209" in box.state_file("background/sessions.json")),
                         "the first pressed starts first")
         queued = lambda: [(e["pr"], e.get("asked")) for e in json.loads(box.state_file("background/queue.json"))]  # noqa
         self.assertTrue(box.wait_for(lambda: queued() == [(215, True)]), queued())

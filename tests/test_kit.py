@@ -198,6 +198,7 @@ class TheAppsHost(unittest.TestCase):
                       "resume": False, "gap": None},
             "tickets": {"auto_plan": False, "auto_build": False, "auto_full": False, "at_once": 1,
                         "testing_statuses": "", "ask_reviewers": True, "finish_in_jira": True,
+                        "remind_hours": 4,
                         "jira_moves": {"start": {"status": "In Progress", "how": "auto"},
                                        "pr": {"status": "Pending", "how": "auto"},
                                        "merge": {"status": "Closed", "how": "auto"},

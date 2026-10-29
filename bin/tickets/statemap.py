@@ -23,7 +23,7 @@ from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from settings import api as settings  # noqa: E402
-from tickets import family, prkeep, prstates, read, statelayout, states  # noqa: E402
+from tickets import family, prkeep, prstates, read, reminders, statelayout, states  # noqa: E402
 
 MAP = "/api/map"
 SCOPE = ".smap svg"                                    # where the page puts the picture
@@ -72,7 +72,7 @@ def picture(query: Dict[str, List[str]]) -> Tuple[int, Dict[str, Any]]:
 def _now(table: statemachine.Table, entry: Dict[str, Any], who: str) -> Dict[str, Any]:
     state = entry["state"]
     return {"part": table.name, "state": state, "label": statemachine.label(table, state), "since": entry.get("at"),
-            "words": ((entry.get("moves") or [{}])[-1]).get("why") or "",
+            "words": " · ".join(filter(None, [((entry.get("moves") or [{}])[-1]).get("why"), reminders.words(entry)])),
             "running": statemachine.kind(table, state) in RUNNING and who != "you" and state not in ENDED}
 
 

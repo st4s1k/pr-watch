@@ -4045,6 +4045,11 @@ shipped is in `CHANGELOG.md`.
   starts the conflict session, which stages its files and runs `pr-watch-ctl.sh conflicts-solved`, and PR Watch
   continues the rebase and pushes with a lease; `conflicts-call` gives it back as a call. A rebase skip for a conflict
   with main is told to no session, the switch on or off (bin/rebasetell.py). `bin/solverebase.py` is gone.
+  Then (2026-10-29), state machine step 5 part 5: built (bin/tickets/reminders.py). Each state that waits for you (Plan
+  ready, Stopped, Asks you, Not yours, Waits for GitHub, Your call, Held, Merge refused) reminds once, at a check, after
+  `tickets.remind_hours` (4, Settings › Tickets): one notification by the app's rule, the stay (its last move's time)
+  kept as `reminded` in its entry; a notice the rule held back comes at the next check; a stay left sooner never
+  reminds. No timer: the stamps are the clock. Part 2 is open: Stopped and Asks you show no "reminded" on a card yet.
 - **A PR's number sits in a column of its own right after the title, on every PR row and card**: a one-line row is
   the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers line up), the repo's
   name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97 ↗" on the title's

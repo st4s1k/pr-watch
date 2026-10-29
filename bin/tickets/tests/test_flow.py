@@ -64,7 +64,8 @@ class Settings(unittest.TestCase):
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_full": False,
                                                  "at_once": 1,
                                                  "testing_statuses": "", "ask_reviewers": True,
-                                                 "finish_in_jira": True, "jira_moves": jiramoves.DEFAULT})
+                                                 "finish_in_jira": True, "remind_hours": 4,
+                                                 "jira_moves": jiramoves.DEFAULT})
 
     def test_fully_automatic_is_off_by_default(self):
         self.assertIs(flow.switches({})["full"], False)
@@ -74,7 +75,9 @@ class Settings(unittest.TestCase):
         self.assertEqual(flow.switches({}), {"plan": False, "build": False, "full": False}, "all off by default")
         self.assertEqual(flow.switches({"tickets": {"auto_plan": True, "auto_ready": True, "auto_build": "yes"}}),
                          {"plan": True, "build": False, "full": False}, "an old config's auto_ready is read as nothing")
-        self.assertEqual(api.RULES, {"tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}})
+        self.assertEqual(api.RULES, {"tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"},
+                                     "tickets.remind_hours": {"least": 1, "most": 168,
+                                                              "rule": "a whole number from 1 to 168"}})
 
     def test_a_place_in_a_queue(self):
         self.assertEqual([ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 102, 111)],

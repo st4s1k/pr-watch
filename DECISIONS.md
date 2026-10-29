@@ -4615,6 +4615,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   TypeScript model, so the same model exists in two languages. Why: the maintainer, 2026-10-29, on the live window,
   quiz: "Yes, build it", "Once, in the callout", "Rewrite in Rust".
 
+- **The dev board reads the state in Rust, inside the window (2026-10-29).** The window reads dev/state, the queue
+  folder and the logs itself (serde_json), keeps the read in memory and reads a file again only when it changes.
+  `git fetch` and the usage call run on their own timers and never hold a read or a button. Was: the window ran
+  `node dev/devboard/progress.mjs --json` every 2 s, about 8.5 s a read, most of it `git fetch` (10 s) and the usage
+  call (2.7 s). The cost, said to the maintainer: about 5,700 lines to port, roughly 5 % of a week; the runner uses 30
+  of the board's TypeScript files and keeps them until it moves, so the same reading exists in two languages for now.
+  The board-only TypeScript goes when the maintainer says so. Why: the maintainer, 2026-10-29: "can we get rid of
+  typescript then? use serde_json and rust?", then quiz "Rust reader now".
+  The window looks like a technical instrument, as Blender and IntelliJ do: dense rows, small flat buttons, a small
+  corner radius, figures at text size. Its sizes come with the mockup's yes. Why: the maintainer, 2026-10-29: "this
+  devboard is not web UI where we need big buttons and very round corners, it is a technical instrument".
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

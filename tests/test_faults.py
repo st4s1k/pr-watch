@@ -86,6 +86,13 @@ class Notifications(unittest.TestCase):
         self.assertFalse(os.path.exists(calls), "osascript was not run")
         self.assertEqual(records(self.state), [], "off is no failure")
 
+    def test_with_the_system_notifier_off_a_terminal_notifier_on_path_still_shows_it(self):
+        calls = os.path.join(self.state, "osascript.calls")
+        self.tool("terminal-notifier", "exit 0")
+        self.tool("osascript", f"echo called >> '{calls}'")
+        self.assertEqual(prwatch.notify({"state_dir": self.state}, "x"), "terminal-notifier")
+        self.assertFalse(os.path.exists(calls), "osascript was not run")
+
     def test_a_notification_no_sender_shows_is_one_warning_and_never_a_notification(self):
         # the real senders are off here by patch, not by PR_WATCH_NO_SYSTEM_NOTIFIER, which now turns osascript off too
         for sender in ("notifier", "app_notifier"):

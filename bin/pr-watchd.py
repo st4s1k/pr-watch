@@ -459,6 +459,7 @@ def main():
                     os.remove(os.path.join(STATE, prwatch.CHECK_NOW_FILE))   # taken: this start checks
                 except FileNotFoundError:              # one that cannot be removed ends the start here: no loop
                     pass
+                prwatch.HOST.fire("check.start", CONFIG, STATE, now())   # the day's log move first: this check's lines are today's
             try:
                 with Guard(STATE, lambda text: prwatch.notify_by_rule(CONFIG, text, critical=True)):
                     check_prs()                        # one that runs 10 min awake unpaused is saved and ended

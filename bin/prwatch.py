@@ -1264,7 +1264,7 @@ def notify(config, text, url=None, group=None, subtitle=None, card=None):
     terminal-notifier. A click opens `card`, a PR's card in the dashboard (core/pagelink.py: the app's window there,
     else the running page), else `url`; a newer one with the same `group` replaces the older; otherwise osascript (a
     click opens Script Editor). Returns the sender used, or "off": the person turned the app's notifications off, so
-    no other sender shows it either; PR_WATCH_NO_SYSTEM_NOTIFIER=1 with no log shows nothing and returns "off" too."""
+    no other sender shows it either; PR_WATCH_NO_SYSTEM_NOTIFIER=1 never reaches osascript: only a terminal-notifier on PATH shows it."""
     title = config.get("title") or DEFAULTS["title"]
     log = os.environ.get("PR_WATCH_NOTIFIER_LOG")
     if log:
@@ -1272,8 +1272,6 @@ def notify(config, text, url=None, group=None, subtitle=None, card=None):
             out.write(json.dumps({"title": title, "text": text, "url": url, "card": card, "group": group,
                                   "subtitle": subtitle}) + "\n")
         return "log"
-    if os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":   # a test or a leftover sandbox process: never the screen
-        return "off"
     senders = []
     app = app_notifier()
     if app:
@@ -1292,6 +1290,8 @@ def notify(config, text, url=None, group=None, subtitle=None, card=None):
         if name == "app" and done.returncode == 3:
             return "off"
         failures.append(f"{name}: {one_line(done.stderr or done.stdout or f'exit {done.returncode}', 160)}")
+    if os.environ.get("PR_WATCH_NO_SYSTEM_NOTIFIER") == "1":   # a test or a leftover sandbox process: never the screen
+        return "off"
     script = f"display notification {applescript_text(text)} with title {applescript_text(title)}"
     if subtitle:
         script += f" subtitle {applescript_text(subtitle)}"

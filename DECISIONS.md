@@ -3752,7 +3752,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (ARCHITECTURE.md). Three layers, calls go down only. Core (`bin/core/`) is the only part that touches the outside
   world, one adapter each with a stand-in for tests (ports and adapters), and imports only core. A feature
   (`bin/<name>/`: `api.py`, `README.md`, `tests/`) imports core, its own modules and other features' `api` only,
-  and plugs into the host's hook points with `register(host)` (check, pr.changed, card.parts, routes, settings,
+  and plugs into the host's hook points with `register(host)` (check.start, check, pr.changed, card.parts, routes, settings,
   errors); turning it off is not registering it. The top (the watcher, the dashboard, the app shell) only wires, and
   reaches a feature only through its `api`. `tests/test_layers.py` fails an import that goes up, into a feature's
   insides, or round in a circle. A feature's tests run on the test kit (`tests/kit.py`: the host with core's fakes)

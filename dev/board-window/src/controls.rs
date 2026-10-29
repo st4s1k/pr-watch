@@ -264,13 +264,13 @@ pub fn pick<S: AsRef<str>>(
     }
 }
 
-/// A link that only records its press
-pub fn link(ui: &mut Ui, b: &mut Board, words: &str) {
+/// A link that opens a page in the browser
+pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
     if ui
         .link(RichText::new(words).font(crate::theme::regular(BODY)))
         .clicked()
     {
-        b.press(words, Vec::new());
+        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 }
 

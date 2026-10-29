@@ -297,3 +297,80 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
         assert_eq!(h.query_all_by_label_contains(&said).count(), 1, "{said}");
     }
 }
+
+fn opened_urls(h: &egui_kittest::Harness<'static, board_window::Board>) -> Vec<String> {
+    h.output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            eframe::egui::OutputCommand::OpenUrl(u) => Some(u.url.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
+    let rec = Recorder::new();
+    let mut r = read();
+    let names: Vec<String> = list_names(&r["sessions"]["away"]);
+    let mut h = running(r.clone(), &rec, WIDE);
+    fold(&mut h, "Sessions"); // folded at first
+    assert!(h.query_by_label(names[0].as_str()).is_none(), "folded until pressed");
+    h.get_by_label_contains("other Claude sessions on this Mac").click();
+    settle(&mut h);
+    for n in &names {
+        assert!(h.query_by_label(n.as_str()).is_some(), "{n} shows once pressed");
+    }
+    // a name opens that session; End asks first
+    h.get_by_label(names[0].as_str()).click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert!(rec.calls()[0].starts_with("session-window "), "{:?}", rec.calls());
+    // with ten, the list scrolls: the rows are 22 px, six show
+    let one = r["sessions"]["away"][0].clone();
+    r["sessions"]["away"] = serde_json::Value::Array((0..10).map(|i| {
+        let mut x = one.clone();
+        x["name"] = json!(format!("away-{i}"));
+        x
+    }).collect());
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Sessions");
+    h.get_by_label_contains("other Claude sessions on this Mac").click();
+    settle(&mut h);
+    let first = h.get_by_label("away-0").rect();
+    let last = h.get_by_label("away-9").rect();
+    let _ = last;
+    let seen = (0..10)
+        .filter(|i| {
+            let n = h.get_by_label(&format!("away-{i}")).rect();
+            n.top() - first.top() < 6.0 * 22.0 + 1.0
+        })
+        .count();
+    assert_eq!(seen, 6, "six rows show; the rest scroll");
+}
+
+fn list_names(v: &Value) -> Vec<String> {
+    v.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn billing_and_usage_open_their_pages() {
+    let mut h = common::board(WIDE);
+    fold(&mut h, "Settings");
+    h.query_all(By::new().label("Billing").role(Role::Link)).next().expect("a Billing link").click();
+    h.step();
+    assert_eq!(opened_urls(&h), ["https://platform.claude.com/settings/billing"]);
+    h.query_all(By::new().label("Usage").role(Role::Link)).next().expect("a Usage link").click();
+    h.step();
+    assert_eq!(opened_urls(&h), ["https://claude.ai/settings/usage"]);
+}
+
+#[test]
+fn no_control_only_records_a_press() {
+    for f in ["controls", "side", "settings"] {
+        let s = std::fs::read_to_string(format!("src/{f}.rs")).unwrap();
+        assert!(!s.contains("fn link(") && !s.contains(" link("), "{f} still has link");
+    }
+}

@@ -2,7 +2,7 @@
 // runners' and yours side by side; its Log opens the log under it), Released (a table of the releases), as the
 // terminal board's Waiting.tsx, Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{section, Head};
-use crate::controls::{action, dot, link, menu_action, Kind};
+use crate::controls::{action, dot, menu_action, Kind};
 use crate::run::cmd;
 use crate::icons::Icon;
 use crate::parts::fact;
@@ -72,7 +72,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
     let (runner, other, away) = (
         list(&s["runner"]).to_vec(),
         list(&s["other"]).to_vec(),
-        list(&s["away"]).len(),
+        list(&s["away"]).to_vec(),
     );
     let head = Head::new("SESSIONS", "Sessions").facts(vec![
         fact(runner.len(), "runner", Tone::Plain),
@@ -151,11 +151,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                         );
                     });
                 }
-                link(
-                    &mut c[1],
-                    b,
-                    &format!("{away} other Claude sessions on this Mac"),
-                );
+                away_sessions(&mut c[1], b, &away);
             });
         },
     );
@@ -179,6 +175,36 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             },
         );
     }
+}
+
+/// The other Claude sessions on this Mac, folded under their count: a name opens that session, End asks first;
+/// six rows show, the rest scroll
+fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
+    let words = format!("{} other Claude sessions on this Mac", away.len());
+    egui::CollapsingHeader::new(RichText::new(words).font(regular(BODY)))
+        .id_salt("away")
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(6.0 * 22.0)
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0; // rows of 22 px, no gap
+                    ui.spacing_mut().button_padding.y = 2.0;
+                    for x in away {
+                        ui.horizontal(|ui| {
+                            ui.set_height(22.0);
+                            if ui.link(text(x, "name")).clicked() {
+                                let c = cmd(&["session-window", text(x, "pid"), text(x, "name")]);
+                                b.press(format!("Session {}", text(x, "name")), c);
+                            }
+                            let how = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
+                            ui.label(RichText::new(format!("{}  {how}", text(x, "folder"))).color(TEXT3));
+                            let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
+                            let way = format!("End {}", text(x, "name"));
+                            menu_action(ui, b, Icon::Stop, "End", Kind::Danger, vec![(way.as_str(), end)]);
+                        });
+                    }
+                });
+        });
 }
 
 fn age(min: i64) -> String {

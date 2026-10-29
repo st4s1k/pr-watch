@@ -12,7 +12,8 @@ export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-w
   'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/rust-fix. Your item moves one piece of PR Watch ' +
   "into `prw` (rust/) by the rules of dev/specs/rust-migration.md. Use cargo by its path, `$HOME/.cargo/bin/cargo`, never " +
   'through PATH. Before READY, in rust/: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo ' +
-  'test` must pass, and `tests/run.sh --changed` too; the runner checks the same before it ships.'
+  'test` must pass, and `tests/run.sh --changed` too; the runner checks the same before it ships, ' +
+  "then waits for the three systems' run on the github.com copy."
 
 export type CargoWorld = {
   changed(sha: string): string[]                    // the files <sha> changed since its fork from main

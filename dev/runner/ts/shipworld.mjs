@@ -18,6 +18,7 @@ import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
+import { runSystems } from './systemsworld.mjs'
 import { keepWork } from './keepwork.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
@@ -127,6 +128,9 @@ export function shipWorld(f, end = '', queueLane = '') {
     // the cargo check: fmt, clippy and test in the fix folder's rust/ (fixTree put the commit there)
     cargo: (_sha, log) => runCargo(f.fix, log),
     cargoLog: (sha) => join(f.t, 'sessions', `cargo-${sha.slice(0, 7)}.log`),
+    // the three systems' check: the run on the github.com copy (the commit is pushed from the fix folder)
+    systems: (sha, log) => runSystems(f.fix, sha, log),
+    systemsLog: (sha) => join(f.t, 'sessions', `systems-${sha.slice(0, 7)}.log`),
     itemTests,
     // of these failing tests, the ones that fail on origin/main too (the fix folder put there); none when it cannot be
     failOnMain: (tests, log) => (isDir(f.fix) && at(f.fix, 'origin/main') && ok(f.fix, 'clean', '-fdq')

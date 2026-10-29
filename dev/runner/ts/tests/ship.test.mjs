@@ -6,7 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cargoFailing, docsFailing, fixPrompt, notParsing, ship, testsFailing } from '../ship.ts'
+import { cargoFailing, docsFailing, fixPrompt, notParsing, ship, systemsFailing, testsFailing } from '../ship.ts'
 import { POLL } from '../macwait.ts'
 import { WAITS } from './mackit.mjs'
 import { shipKit } from './shipkit.mjs'
@@ -351,4 +351,57 @@ test('a rust commit that passes cargo ships as any other', async () => {
   const w = world({ 'rust/src/main.rs': 'fn main() {}\n' })
   assert.equal(await ship(w, BUILT), 'shipped')
   assert.ok(w.steps.some((s) => s.startsWith('cargo ')))
+})
+
+const RUST_FILES = { 'rust/src/main.rs': 'fn main() {}\n' }
+
+test('a rust commit failing on windows twice is parked, never pushed', async () => {
+  const w = world(RUST_FILES, RUST_FILES)
+  w.systemsResult = { windows: 'failure', linux: 'success', macos: 'success' }
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('session')), ['session fix'])
+  assert.ok(w.steps.includes('park.py First item. What it does. · it still fails on windows after a fix session ' +
+    '(log /t/sessions/systems-fixed00.log) · fixed00'))
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
+  assert.match(systemsFailing(FIXED, ['windows'], 'L').todo, /core adapter/)
+})
+
+test('a rust commit with no answer from windows is parked, no fix session, never pushed', async () => {
+  const w = world(RUST_FILES)
+  w.systemsResult = { windows: '', linux: 'success', macos: 'success' }
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.ok(!w.steps.some((s) => s.startsWith('session')))
+  assert.ok(w.steps.includes('park.py First item. What it does. · no answer from windows (it is off, or GitHub did not answer in 60 min); ' +
+    'log /t/sessions/systems-built00.log · built00'))
+  assert.ok(!w.steps.some((s) => s.startsWith('push')))
+})
+
+test('a rust commit green on all three ships', async () => {
+  const w = world(RUST_FILES)
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(w.steps.includes(`systems ${BUILT} · /t/sessions/systems-built00.log`))
+  assert.ok(w.steps.includes(`push ${BUILT}`))
+})
+
+test('the run waits for the other checks: a rust commit failing cargo starts none', async () => {
+  const w = world(RUST_FILES, RUST_FILES)
+  w.cargoFailing = ['fmt']
+  w.sessions = [{ result: 'FAILED fix · no' }]
+  await ship(w, BUILT)
+  assert.ok(!w.steps.some((s) => s.startsWith('systems')))
+})
+
+test('a commit with no rust/ file never starts the run', async () => {
+  const w = world()
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.ok(!w.steps.some((s) => s.startsWith('systems')))
+})
+
+test('one system failing while another is silent: the failure gets its fix session first', async () => {
+  const w = world(RUST_FILES, RUST_FILES)
+  w.systemsResult = { windows: '', linux: 'failure', macos: 'success' }
+  w.sessions = [{ result: `READY ${FIXED} fix` }]
+  await ship(w, BUILT)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('session')), ['session fix'])
 })

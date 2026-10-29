@@ -692,6 +692,21 @@ A commit that touches `rust/` ships only when `cargo fmt --check`, `cargo clippy
 `sessions/cargo-<sha>.log`): one fix session, then the item is parked. `run-queue.sh start-rust` and `stop-rust` start
 and stop it; `start` starts it with the others. The board's Rust card and the quarter-of-the-week gate come in later parts.
 
+The three systems (the maintainer, 2026-10-29: "all your picks"): after those checks pass, the runner pushes the commit to
+the branch `ci/<sha7>` on the private github.com copy (by its URL, not origin) and waits up to 60 minutes for its run of
+`.github/workflows/rust.yml`: one job each on Windows, Linux and macOS (`runner/ts/systems.ts`, `systemsworld.mjs`, the
+log in `sessions/systems-<sha>.log`). A system that fails gets one fix session, then the item is parked. A system that
+does not answer in time (the PC is off), or a push to the copy fails, parks the item with no fix session. The branch is deleted after. `dev/setup.sh ci`
+sets up the macOS runner and the Linux runner (Docker) on this Mac.
+
+Windows PC, once:
+1. Install Git for Windows and rustup (the minimal profile, with `rustfmt` and `clippy`).
+2. On the copy: Settings › Actions › Runners › New runner › Windows; download the zip and unpack it.
+3. Get a token there; run `config.cmd --url https://github.com/st4s1k/pr-watch --token <token> --labels Windows --runasservice --windowslogonaccount <your Windows user> --windowslogonpassword <its password>`
+   (as that user, so the service finds your cargo; the default account has none).
+4. The runner then runs as a service; check it shows Idle on that page.
+5. Its name is up to you; the workflow picks it by the labels `self-hosted` and `Windows`.
+
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner". tmux `pr-watch-tools-runner`

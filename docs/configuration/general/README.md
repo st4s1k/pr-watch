@@ -43,3 +43,11 @@ PR leaves the page the moment it merges, and the check reads no merged PRs.
 
 Key `merged_keep`, default `86400` (1 day), in seconds; `0` is Off. Presets from 1 h to 1 week, or a number in min
 or h. Rule: at least 1 min, or Off.
+
+### Keep logs for (days)
+
+Each log holds only today. The days before sit in `archive/<name>-YYYY-MM-DD.log.gz` in the state folder, one file per
+log per day (read one with `zless`); older ones go after this many days. The Logs sheet, Activity and the Sessions
+sheet list the past days as long.
+
+Key `keep_logs_days`, default `7`. Rule: a whole number of days from 1 to 90.

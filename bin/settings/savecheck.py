@@ -119,6 +119,7 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
                        for key in defaults}
     check("auto_merge.method", clean["auto_merge"]["method"])   # bin/automerge/'s rule
     clean["update_check_interval"], clean["merged_keep"] = number("update_check_interval"), number("merged_keep")
+    clean["keep_logs_days"] = number("keep_logs_days")
     branch = text("update_branch")
     if check("update_branch", branch) and branch:
         wrong = parts.branch(dict(clean, update_branch=branch))

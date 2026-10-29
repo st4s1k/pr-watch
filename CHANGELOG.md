@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Logs: Keep logs for (days), and the past days after midnight
+
+- **Fixed** Settings, General has a new "Keep logs for (days)" field, 1 to 90, default 7. Save keeps it. Before, a saved value was dropped.
+- **Fixed** After midnight, the Logs sheet, Activity and the health check still show the past days. They read them from `archive/`. Before, they went blank when the log moved there.
+
 ## v1.265.9 · 2026-10-29
 
 ### The PR Watch page reports every error, not only one while it starts

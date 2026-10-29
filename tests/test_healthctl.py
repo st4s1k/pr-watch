@@ -3,6 +3,7 @@ text and --json the same; the dashboard's /api/health carries the same verdict; 
 errors.log, the rogue look, the sessions' own lines, the move log) reaches its rule. A sandbox HOME; the health
 check's lines are made up (nothing reaches launchctl or gh). Seconds."""
 import atexit
+import gzip
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import timedelta
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -122,17 +124,18 @@ class Healthctl(unittest.TestCase):
         self.assertEqual([one["since"] for one in healthctl.app_problems(self.config, prwatch.clock())],
                          ["2026-10-28T21:58:00Z"])
 
-    def test_the_move_log_reaches_the_flow_rules_and_only_its_tail_is_read(self):
-        put("state-machine.log", data="2026-10-28T10:00:00Z pr old#1: Held → Fixing by app v1\n" + LATE + "\n")
-        late = lambda: [one["line"] for one in healthctl.flow_problems(self.config, prwatch.clock()) if one["rule"] == "late"]
-        self.assertEqual(late(), ["pr old#1 in Fixing since 10:00 UTC: 12 h, limit 70 min, owner your session first · app · late",
-                                  "pr orders#167 in Fixing since 18:00 UTC: 4 h, limit 70 min, owner your session first · app · late"])
-        with mock.patch.object(healthctl, "LOG_BYTES", len(LATE) + 10):
-            self.assertEqual(late(), ["pr orders#167 in Fixing since 18:00 UTC: 4 h, limit 70 min, owner your session first · app · late"],
-                             "the first, cut line is left out")
+    def test_yesterdays_moves_in_the_archive_reach_the_flow_rules(self):
+        today = prwatch.clock().astimezone().date()
+        archive = os.path.join(HOME, "archive")
+        os.makedirs(archive)
+        with gzip.open(os.path.join(archive, f"state-machine-{(today - timedelta(days=1)).isoformat()}.log.gz"), "wt") as out:
+            out.write("2026-10-28T10:00:00Z pr old#1: Held → Fixing by app v1\n")
+        put("state-machine.log", data=LATE + "\n")
+        late = [one["line"] for one in healthctl.flow_problems(self.config, prwatch.clock()) if one["rule"] == "late"]
+        self.assertEqual(late, ["pr old#1 in Fixing since 10:00 UTC: 12 h, limit 70 min, owner your session first · app · late",
+                                "pr orders#167 in Fixing since 18:00 UTC: 4 h, limit 70 min, owner your session first · app · late"])
 
     def test_no_log_gives_no_moves(self):
-        self.assertEqual(healthctl.log_lines(os.path.join(HOME, "nothing.log")), [])
         self.assertEqual(healthctl.flow_problems(self.config, prwatch.clock()), [])
 
     def test_a_rule_that_cannot_look_is_a_problem_never_green(self):

@@ -267,6 +267,7 @@ import shortpass  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 import threadcarry  # noqa: E402
 import merged.api as merged_api, netpause.api as netpause_api, reviews.api as reviews_api, checksteps.api as checksteps_api  # noqa: E402,E401
+from logs import api as logs  # noqa: E402
 from phone import api as phone_api  # noqa: E402
 from refs import api as refs_api  # noqa: E402
 sys.path.insert(0, HERE)
@@ -2150,22 +2151,17 @@ def activity(kind="", repo="", page="1"):
     ACTIVITY_PER_PAGE. Returns {items, page, pages, total, kinds {kind: count}, repos [names], path (the folder)}."""
     config = settings_now()
     urls = {repo_entry["name"]: f"https://{repo_entry['host']}/{repo_entry['repo']}" for repo_entry in config["repos"]}
-    items = []
+    items, today = [], prwatch.clock().astimezone().date()
     for name in ("actions.log", prwatch.SETTINGS_LOG):
-        try:
-            with open(os.path.join(WATCH_DIR, name), errors="replace") as log:
-                for line in log:
-                    if not LOG_LINE.match(line):
-                        continue
-                    at, _, text = line.rstrip("\n").partition(" ")
-                    done = prwatch.activity(text)
-                    if done:
-                        url = done["link"] or (f"{urls[done['name']]}/pull/{done['number']}" if done["name"] in urls
-                                               else None)
-                        items.append({"at": at, "kind": done["kind"], "repo": done["name"], "number": done["number"],
-                                      "text": done["short"], "detail": text, "url": url})
-        except OSError:
-            pass
+        for line in logs.read_days(WATCH_DIR, name, config["keep_logs_days"], today):
+            if not LOG_LINE.match(line):
+                continue
+            at, _, text = line.partition(" ")
+            done = prwatch.activity(text)
+            if done:
+                url = done["link"] or (f"{urls[done['name']]}/pull/{done['number']}" if done["name"] in urls else None)
+                items.append({"at": at, "kind": done["kind"], "repo": done["name"], "number": done["number"],
+                              "text": done["short"], "detail": text, "url": url})
     items += review_passes(config, urls)
     items.sort(key=lambda item: item["at"], reverse=True)
     kinds = {name: sum(1 for item in items if item["kind"] == name) for name in prwatch.ACTIVITY_KINDS}

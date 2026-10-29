@@ -16,6 +16,7 @@ go. A line written while a log moves lands in the new file, once. Read an old da
 |---|---|
 | `register` | hooks `check` |
 | `due(state_dir, today, keep_days)` | the day's move and clean-up, once a day; never raises |
+| `read_past(state_dir, name, days, today)` | a log's archived lines of the last `days` days, oldest first |
 | `read_days(state_dir, name, days, today)` | a log's lines of the last `days` days, then today's, oldest first |
 | `ARCHIVE`, `KEEP_DAYS` | the folder's name; the days an archive stays when the setting is not there |
 

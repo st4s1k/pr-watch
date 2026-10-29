@@ -8,6 +8,7 @@ from logs import rotate  # noqa: E402
 ARCHIVE = rotate.ARCHIVE
 KEEP_DAYS = 7                                          # days an archive stays when the setting is not there
 due = rotate.due                                       # (state_dir, today (a date), keep_days): the day's move
+read_past = rotate.read_past                           # (state_dir, name, days, today) -> the archived days' lines alone
 read_days = rotate.read_days                           # (state_dir, name, days, today) -> a log's lines, oldest first
 
 

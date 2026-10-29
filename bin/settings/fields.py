@@ -42,6 +42,7 @@ FIELDS: Dict[str, Rule] = {
                      "rule": "Full review, Comments only or Not reviewed"},          # switch off
     "update_check_interval": {"least": 300, "off": True, "rule": "at least 5 min, or Off"},
     "merged_keep": {"least": 60, "off": True, "rule": "at least 1 min, or Off"},   # Merged PRs stay for (bin/merged/)
+    "keep_logs_days": {"least": 1, "most": 90, "rule": "a whole number of days from 1 to 90"},   # Keep logs for (bin/logs/)
     "update_branch": {"match": BRANCH_OK.pattern, "rule": "a branch name, e.g. main or origin/main"},
 }
 

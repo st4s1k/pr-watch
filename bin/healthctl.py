@@ -17,24 +17,12 @@ from core.log import one_line  # noqa: E402
 from devsession.api import nowlines  # noqa: E402
 from errors import api as errors  # noqa: E402
 from health import api as health  # noqa: E402
+from logs import api as logs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from selfcheck import api as selfcheck  # noqa: E402
 import prwatch  # noqa: E402
 import setup  # noqa: E402
 import statesctl  # noqa: E402
-
-LOG_BYTES = 2_000_000                                  # the move log's tail that is read: the rules look back a day
-
-
-def log_lines(path: str) -> List[str]:
-    """The last LOG_BYTES of the move log, in lines; none when there is no log."""
-    try:
-        with open(path, "rb") as source:
-            size = source.seek(0, os.SEEK_END)
-            source.seek(max(0, size - LOG_BYTES))
-            return source.read().decode(errors="replace").splitlines()[1 if size > LOG_BYTES else 0:]
-    except OSError:
-        return []
 
 
 def app_problems(config: Dict[str, Any], now: datetime) -> List[Dict[str, Any]]:
@@ -57,7 +45,7 @@ def flow_problems(config: Dict[str, Any], now: datetime) -> List[Dict[str, Any]]
 
     def kept(*parts: str) -> Dict[str, Any]:
         return files.read_json(os.path.join(state, *parts))
-    found = selfcheck.moves(log_lines(os.path.join(state, statemachine.LOG)))
+    found = selfcheck.moves(logs.read_days(state, statemachine.LOG, 1, now.astimezone().date()))   # the rules look back a day
     sides = (selfcheck.pr_sides(kept("dashboard-cards.json"), kept("merged", "read.json"), kept("myprs", "states.json"), now)
              + selfcheck.ticket_sides(kept("tickets", "read.json"), kept("tickets", "states.json"), now))
     return selfcheck.late(found, tables, now) + selfcheck.missed(found, tables, now) + selfcheck.truth(sides, tables, now)

@@ -70,14 +70,19 @@ def due(state_dir, today, keep_days):
         pass
 
 
-def read_days(state_dir, name, days, today):
-    """The lines of the log `name` (actions.log): its archived days of the last `days` days, oldest first, then
-    today's. A file that does not read is left out."""
+def read_past(state_dir, name, days, today):
+    """The lines of the log `name` (actions.log) in its archived days of the last `days` days, oldest first. A file
+    that does not read is left out."""
     stem, lines = name.removesuffix(".log"), []
     for back in range(days, 0, -1):
         path = os.path.join(archive_of(state_dir), f"{stem}-{(today - timedelta(days=back)).isoformat()}.log.gz")
         lines += read_lines(path, gzip.open)
-    return lines + read_lines(os.path.join(state_dir, name), open)
+    return lines
+
+
+def read_days(state_dir, name, days, today):
+    """The archived days of the log `name` (read_past), then today's lines."""
+    return read_past(state_dir, name, days, today) + read_lines(os.path.join(state_dir, name), open)
 
 
 def read_lines(path, opener):

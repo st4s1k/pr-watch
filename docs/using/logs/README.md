@@ -27,7 +27,7 @@ Events and Errors:
 - **Repo** and a text filter (Events: a PR number, a person, a word); **Severity** and **Source** (Errors). A tab's
   filters stay while another tab shows.
 - New lines appear on top as they are written. While you have scrolled down, the view holds still and a **3 new**
-  line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000.
+  line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000, back through the days kept ([Keep logs for](../../configuration/general/README.md#keep-logs-for-days)).
 - **Show the file in Finder**: the file itself (`events.log`, `errors-history.log` in the state folder), to copy it
   or open it in another app. Only on the Mac itself.
 

@@ -1,0 +1,71 @@
+---
+name: egui
+description: Write or change Rust UI code with egui and eframe, pinned to the versions PR Watch uses (egui, eframe, egui_extras and egui_kittest 0.37, egui_plot 0.38), with headless tests and pictures by egui_kittest. Use when writing or reviewing any egui or eframe code, the dev board window (dev/board-window), an egui mockup or its pictures, an egui test, or when an egui call does not compile, even if nobody says "egui".
+when_to_use: 'egui, eframe, egui_plot, egui_extras, egui_kittest, the board window, dev/board-window, an egui mockup, "draw it in egui", "the window", a Rust GUI, "does not compile" in a UI crate, TableBuilder, Plot, Harness, snapshot pictures.'
+allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check-version.py *) Bash(${CLAUDE_SKILL_DIR}/scripts/check-version.py)
+metadata:
+  skill-docs-version: "11"
+---
+
+# egui
+
+egui changes its API every release, and what you remember is from older ones. Write against the versions below,
+from `references/`, never from memory. When a call does not compile, look it up in the crate source on disk
+(`~/.cargo/registry/src/index.crates.io-*/<crate>-<version>/src/`), not on the web.
+
+## Versions this skill is for
+
+egui, eframe, egui_extras, egui_kittest 0.37 · egui_plot 0.38 (dev/board-window/Cargo.toml, 2026-10-29).
+
+The check, against every Cargo file in the repo:
+
+!`${CLAUDE_SKILL_DIR}/scripts/check-version.py`
+
+On STALE you refresh it yourself, then go on with your task; it never waits for the maintainer (the maintainer,
+2026-10-29, asking that the skill update itself: "maybe not with that gate, cause you can't run it autonomously"). Read each changed
+crate's source and CHANGELOG, fix `references/` and the line above, run `check-version.py --accept`, and commit the
+skill with your change. A stale reference is worse than none.
+
+## Rules (the maintainer's, with why)
+
+1. **No bounce past the edge.** `ctx.global_style_mut(|s| s.spacing.scroll.kinetic.rubber_band = false)`.
+   The maintainer, 2026-10-29, on the first live window: "overscroll has this weird effect".
+2. **Paint the background.** A bare `run_ui_native` Ui has no fill: paint `ui.visuals().panel_fill` over
+   `ui.max_rect()` first, or use a central panel. Else an overscroll or a gap shows black.
+3. **Builds never open a window.** A build session writes the window's code and checks it compiles
+   (`cargo build --example <name>`); the pictures egui_kittest draws headless are the proof of what it shows. Only
+   the maintainer opens the window (`cargo run --example <name>`).
+4. **A mockup is drawn by egui itself**, from real saved data, as pictures by egui_kittest, plus a runnable window.
+   States (a tooltip open, a card folded, a table sorted, a row hovered) are made by pressing the real widgets in the
+   harness, never drawn by hand. The same code then becomes the real window, so mockup and window cannot drift.
+5. **Use egui's widgets, not a terminal copy.** Hover shows a cut line's whole text (`on_hover_text`); cards fold
+   (`CollapsingHeader`); tables are `egui_extras::TableBuilder`; charts are `egui_plot` with values on hover.
+6. **Nothing macOS-only.** No Mac paths, fonts or commands: the dev tools run on this Mac today, and the tests should
+   run on Windows the day the maintainer works there (tools/board-window-windows, in Later).
+7. **Cargo is `$HOME/.cargo/bin/cargo`**, not whatever is on PATH. Run `cargo fmt`, `cargo clippy --all-targets
+   -- -D warnings` and `cargo test` before saying done.
+
+## Where to look
+
+- `references/api.md`: read before writing app, panel, scroll, layout, tooltip, fold, style or font code.
+- `references/extras-plot.md`: read before a table (TableBuilder) or a chart (Plot, Line, axes, hover labels).
+- `references/kittest.md`: read before any test, any picture, or pressing widgets headless.
+- `references/crates.md`: read before adding any other crate or building a widget yourself; the vetted list.
+
+## Gotchas
+
+- `eframe::run_simple_native` is gone. A closure app is `eframe::run_ui_native(name, options, |ui, frame| ..)`;
+  a struct app implements `eframe::App`, whose method is `ui(&mut self, ui, frame)`.
+- `SidePanel` and `TopBottomPanel` are gone: `egui::Panel::left/right/top/bottom(id)`, then `CentralPanel` last, each
+  `.show(ui, ..)` inside a Ui, not on a Context. The root Ui of `App::ui` has no margin and no background.
+- egui_kittest panics at the end of `run()` when a visible input widget has no accessible name (a bare `×` button,
+  an unnamed ComboBox), and on a character no font draws (`allow_missing_glyphs()`). Name every widget.
+- egui_plot 0.38: `Line::new(name, points)`, name first; no hover value unless you set `label_formatter`.
+- A truncated `Label` already shows its whole text on hover (`show_tooltip_when_elided`, on by default).
+- Style changes go through `ctx.global_style_mut(..)` (all of it) or `ui.style_mut()` (this Ui only).
+- `Label` text runs past its box unless you set truncation or wrapping; the board's test checks no text runs past
+  its box, so set it on every line that can be long, and give it `on_hover_text` with the whole text.
+- egui is immediate mode: no widget objects to keep. Keep state (folds, sort column, picked layout) in your app
+  struct or in `ctx.data_mut`, keyed by a stable `Id`; an `Id` made from changing text loses its state.
+- egui_kittest pictures need its `wgpu` and `snapshot` features (dev-dependencies) and a GPU; they still open no
+  window.

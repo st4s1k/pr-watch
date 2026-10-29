@@ -58,6 +58,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core.files import locked  # noqa: E402  # pr-watch's own lock on a state file: put_state() takes it too
+from statefolder import api as statefolder  # noqa: E402
 FAKE_BIN = os.path.join(TESTS, "fake-gh")
 FIXTURES = os.path.join(TESTS, "fixtures")
 PLACEHOLDER = re.compile(r"\{\{(now|hhmm)(?:-(\d+)([smh]))?\}\}")
@@ -537,7 +538,9 @@ class Sandbox:
             pane.write("\n❯ \n")
 
     def close(self, keep=False):
+        """Stops everything and removes the home; a state folder path the table does not list fails it at the end."""
         closers, self.closers = self.closers, []
+        left = []
         try:
             for closer in closers:
                 closer()
@@ -551,8 +554,12 @@ class Sandbox:
             if self.ports:
                 self.ports.close()
             if not keep:
+                left = statefolder.unlisted(self.state)
                 browser.remove_whole(self.home)
             OPEN.discard(self)
+        if left:
+            raise AssertionError("PR Watch wrote paths no rule lists: " + ", ".join(left)
+                                 + ". Add each to bin/statefolder/table.py with its owner and lifetime.")
 
     def __enter__(self):
         return self
@@ -566,7 +573,10 @@ def close_open():
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     for box in list(OPEN):
-        box.close()
+        try:
+            box.close()
+        except AssertionError as unlisted:             # the test that left the path reports it; every box still closes
+            print(unlisted, file=sys.stderr)
 
 
 def interrupted(signum, frame):

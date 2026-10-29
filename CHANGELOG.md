@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The state folder's paths each have an owner and a lifetime
+
+- **Added** Nothing changes for you. `bin/statefolder/table.py` lists every path PR Watch writes in `~/.pr-watch`, with
+  the code that writes it and how long it stays. A test sandbox that leaves a path the table does not list now
+  fails and names it.
+- **Added** The table marks the paths that still have no end, such as `backups/` and `checkouts/`. They are known
+  leaks, and a new one is refused.
+
 ## v1.265.21 · 2026-10-29
 
 ### Checks no longer hang on a repo's review file

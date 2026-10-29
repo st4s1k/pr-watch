@@ -218,6 +218,26 @@ class ReviewFacts(unittest.TestCase):
         self.assertTrue(prwatch.is_lock(given))
         self.assertTrue(body("github.com/acme/api", "7", "1", status).startswith("**Reviewing** · step 6 of 6"))
 
+    def test_a_refused_final_push_is_not_reported_as_pushed(self):
+        """Error record edeb7549e798: GitHub was unreachable, `--final` printed "final status pushed" all the same and
+        the lock kept "Reviewing · step 2 of 6". A failed PUT now says so and exits non-zero (end-pass reports it)."""
+        folder = temp_folder(self)
+        status, bin_dir = os.path.join(folder, "status"), os.path.join(folder, "bin")
+        os.mkdir(bin_dir)
+        with open(status, "w") as out:
+            out.write("6 posting the verdict\n")
+        with open(os.path.join(bin_dir, "gh"), "w") as out:
+            out.write('#!/bin/sh\n[ "$1" = pr ] && { echo OPEN; exit 0; }\n'
+                      'echo "error connecting to github.com" >&2; exit 1\n')
+        os.chmod(os.path.join(bin_dir, "gh"), 0o755)
+        found = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), "--final",
+                                "github.com/acme/api", "7", "1", status],
+                               env=dict(os.environ, PATH=bin_dir + os.pathsep + os.environ["PATH"]),
+                               capture_output=True, text=True)
+        self.assertNotEqual(found.returncode, 0, found.stdout + found.stderr)
+        self.assertNotIn("final status pushed", found.stdout)
+        self.assertIn("final status not pushed: error connecting to github.com", found.stdout + found.stderr)
+
     def test_step_counts_of_another_pass_are_not_used(self):
         """Seen on a PR: "working, -41 steps". A new pass on the same PR reused the pass folder, and read the step
         starts the last pass had saved (from its own, longer session log). Counts belong to one session's log."""

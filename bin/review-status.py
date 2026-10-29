@@ -219,8 +219,11 @@ if final:
     elif no_lock:
         print(f"no lock to update (a private review, or one with its lock off); finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     elif pr_state() not in ENDED:                       # no answer: try the push all the same
-        prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f", f"body={body}"],
-                        timeout=120)
+        pushed = prwatch.outside(["gh", "api", "-X", "PUT", f"repos/{repo}/pulls/{pr}/reviews/{marker}", "-f",
+                                  f"body={body}"], timeout=120)
+        if pushed.returncode:                           # GitHub refused or never got it: the lock keeps its old body
+            print(f"final status not pushed: {prwatch.one_line(pushed.stderr or pushed.stdout or pushed.returncode)}")
+            sys.exit(1)
         print(f"final status pushed; finished {moment:%Y-%m-%dT%H:%M:%SZ}")
     sys.exit(0)
 

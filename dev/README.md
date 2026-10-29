@@ -5,7 +5,7 @@ part of the product: the app never ships them. The maintainer, 2026-10-13: "I wa
 from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
 where the clone is (`runner/ts/world.mjs`'s `folders`): the tools root is the clone's `dev/`, and each work
 folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev, bugs, testfix, fix, bugfix, testfix-fix,
-park, park-bugs, park-testfix, queue, queue-bugs, queue-testfix, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
+park, park-bugs, park-testfix, queue, queue-bugs, queue-testfix, release, ship, test, tools, plus rust and rust-fix; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
 another place. `setup.sh` keeps them really in `pr-watch-work.noindex` (Spotlight skips that name; the maintainer,
 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
 
@@ -680,6 +680,17 @@ it began); what a
 build left uncommitted goes on a branch `stopped/<folder>-<time>`, its folder left clean. The board: an amber "Stopped by you at HH:MM", never red, and [ Start ]: `run-queue.sh start`,
 which ends the stop (and a Pause) and starts everything; interrupted items build again from scratch. Kept: the
 queues, the inbox, the logs, the branches. Never touched: your own sessions. Spec: `specs/stop-start.md`.
+
+## The Rust runner (2026-10-29)
+
+The maintainer, 2026-10-29: "yes to all four". The fifth runner (tmux `pr-watch-rust`, `LANE=rust`, "the Rust runner") is
+the bug runner's loop on the folder `dev/queue/rust/` (`queue-add --lane rust`): its own folders `rust` and `rust-fix` in
+`../pr-watch-work/`, `inbox/rust/`, `STOP-rust`, `lane-rust.json`, `PAUSED-rust`, its lines in queue.log start "[rust] ",
+and an empty queue waits, never stops. Each item moves one piece of PR Watch into `prw` (`specs/rust-migration.md`).
+A commit that touches `rust/` ships only when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+`cargo test` pass on it in the fix folder (`runner/ts/cargo.ts`, cargo by `$HOME/.cargo/bin/cargo`, the log in
+`sessions/cargo-<sha>.log`): one fix session, then the item is parked. `run-queue.sh start-rust` and `stop-rust` start
+and stop it; `start` starts it with the others. The board's Rust card and the quarter-of-the-week gate come in later parts.
 
 ## The tools runner (2026-10-07)
 

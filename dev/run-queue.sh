@@ -4,7 +4,7 @@
 #                             with a sha: test and ship that built commit first
 #   run-queue.sh boot         at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped
 #                             them (the dev board's Stop)
-#   run-queue.sh stop         stop the four runners after the item each runs now (stop-bugs, stop-testfix, stop-tools: that
+#   run-queue.sh stop         stop the five runners after the item each runs now (stop-bugs, stop-testfix, stop-tools, stop-rust: that
 #                             one only)
 #   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/ts/stop.ts); start
 #                             starts them all again
@@ -17,12 +17,12 @@
 #   run-queue.sh park <sha|-> <why> [title]   an item out of the queue, under Waiting for the maintainer; the queue goes on
 #   run-queue.sh unwatch      end the watchdog (start starts it), e.g. before working on a stopped runner by hand
 #   run-queue.sh watch        the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md)
-#   run-queue.sh start-queue | start-bugs | start-testfix | start-tools   that runner alone runs (the board's Start on its row)
+#   run-queue.sh start-queue | start-bugs | start-testfix | start-tools | start-rust   that runner alone runs (the board's Start on its row)
 #   run-queue.sh start-tests  the tests job runs (the board's Start on its card)
 #   run-queue.sh stop-tests   end the tests job (start starts it; the watchdog leaves it off); state/tests-job.json
-#   run-queue.sh pause|resume [queue|bugs|testfix|tools]  Pause and Resume: the Claude sessions stop now, go on at Resume
+#   run-queue.sh pause|resume [queue|bugs|testfix|tools|rust]  Pause and Resume: the Claude sessions stop now, go on at Resume
 #                             (that runner's only, its In flight card's Pause; none named: all of them)
-#   run-queue.sh vip|unvip <queue|bugs|testfix|tools> <item name or title start>   mark that item VIP, or take the mark off: VIP items
+#   run-queue.sh vip|unvip <queue|bugs|testfix|tools|rust> <item name or title start>   mark that item VIP, or take the mark off: VIP items
 #                             build first in their lane, in the order marked, past the usage gate and the Bugs wait only
 #                             (the board's [ VIP ]); your Pause, Pause here and Stop still hold them; runner/ts/vip.ts
 #   run-queue.sh pause|resume tests   the tests job's own: the suite running now ends, the newest release at Resume
@@ -54,6 +54,12 @@
 # inbox/tests/, STOP-testfix, lane-testfix.json); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
 # The tests job's failures go there (queue-add --lane tests), no longer to the Bugs. It runs only the failing test's file, never the full suite, and starts an
 # item only while the load average is under its limit (state/sessions.json's testfix load, default 20; "waiting: load N").
+# The Rust runner (tmux pr-watch-rust, LANE=rust; the maintainer, 2026-10-29: "yes to all four": a migration lane, each
+# item moves one piece of PR Watch into `prw`, dev/specs/rust-migration.md): the same loop on its own queue, the folder
+# dev/queue/rust/, in its own folders (../pr-watch-work/rust, rust-fix, inbox/rust/, STOP-rust, lane-rust.json); its
+# queue.log lines start "[rust] "; an empty queue waits, never stops. A commit that touches rust/ ships only when cargo fmt
+# --check, clippy --all-targets -D warnings and test pass on it (runner/ts/cargo.ts, `$HOME/.cargo/bin/cargo`): one fix
+# session, then parked. Its piece is released at once, as the bug runner's.
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools, runner/tools-runner.sh; the maintainer, 2026-10-07: "I
 # hoped it would be automated", then a third runner): the tools' own queue (dev/queue/tools/), one item at a time, in a worktree
 # of the tools, merged into the tools' main; its queue.log lines start "[tools] "; it shares the session and the waits

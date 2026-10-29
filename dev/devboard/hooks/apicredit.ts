@@ -30,6 +30,7 @@ const UP: Record<Lane, (d: BoardData) => boolean> = {
   bugs: (d) => !!d.bugs?.runner && !['stopped', 'off'].includes(d.bugs.runner.state),
   testfix: (d) => !!d.testfix?.runner && !['stopped', 'off'].includes(d.testfix.runner.state),
   tools: (d) => !!d.tools?.runner && !['stopped', 'off'].includes(d.tools.runner.state),
+  rust: (d) => !!d.rust?.runner && !['stopped', 'off'].includes(d.rust.runner.state),
 }
 
 // NOW's title says "on the API credit" only while at least one runner runs and every running one is on it

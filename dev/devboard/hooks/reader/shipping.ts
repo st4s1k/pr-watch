@@ -6,7 +6,8 @@ import { median, round, secondsBetween, stamp } from './clock.ts'
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { after, newestRelease, RELEASE, title } from './text.ts'
-import { itemTag } from './queuefolder.ts'
+import { itemTag, type Lane } from './queuefolder.ts'
+import { laneBy } from './lanetable.ts'
 
 export const CHECKED =                              // an item's check
   /  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})/
@@ -33,7 +34,7 @@ export const bugBuildMinutes = (bugLines: string[], items: string[]) => buildMin
 
 // The item's size and kind, from its item file in the lane's queue folder (else its done folder)
 export async function sizeKind(io: Io, item: string, folder = 'pr-watch-dev'): Promise<[string, string]> {
-  const lane = folder === 'pr-watch-bugs' ? 'bugs' : folder === 'pr-watch-testfix' ? 'tests' : 'app'
+  const lane = (laneBy('tmux', folder)?.folder ?? 'app') as Lane   // the lane's queue folder (lanetable.ts)
   const tag = await itemTag(io, filesOf(io), item, [lane])
   return tag ? [tag.size, tag.kind] : ['', '']
 }

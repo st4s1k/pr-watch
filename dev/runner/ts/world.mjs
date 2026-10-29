@@ -219,6 +219,7 @@ const OWN = {
   bugs: { dev: 'bugs', fix: 'bugfix', marks: 'bugs', stop: 'STOP-bugs' },
   testfix: { dev: 'testfix', fix: 'testfix-fix', marks: 'testfix', stop: 'STOP-testfix' },
   tools: { dev: 'dev', fix: 'fix', marks: '', stop: 'STOP-tools' },
+  rust: { dev: 'rust', fix: 'rust-fix', marks: 'rust', stop: 'STOP-rust' },
 }
 const LANES = Object.fromEntries(LANE_RUNNERS.map((r) => [r.env, { ...OWN[r.env], pauses: r.state, tag: r.tag }]))
 

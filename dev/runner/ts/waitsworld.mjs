@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
-import { BUGS, pauseFile, QUEUE, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { BUGS, pauseFile, QUEUE, RUST, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 import { codeStamp } from './codestamp.mjs'
 import { controlWorld } from './controlworld.mjs'
 import { askRestart } from './restart.ts'
@@ -69,7 +69,7 @@ export function loopWorld(f) {
   return { stopped: () => waits.came(stopped), paused: waits.paused, nap: (seconds) => nap(waits, seconds, stopped) }
 }
 
-const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS }   // by lane (world.mjs)
+const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS, rust: RUST }   // by lane (world.mjs)
 
 // The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate (room for
 // the next build: gateask.mjs), the lock on origin (originlockworld.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart

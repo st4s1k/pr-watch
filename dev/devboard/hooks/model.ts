@@ -118,14 +118,14 @@ export type Watchdog = { running: boolean; doctors: number; doctors_max: number;
 
 // What each runner used of the week so far by its own sessions (builds, fixes, rebases and their agents), M units;
 // `others` the rest of the runners' sessions (the watchdog's doctors, the errors triage, the groom)
-export type Shares = { runner: number; bugs: number; testfix: number; tools: number; others: number }
+export type Shares = { runner: number; bugs: number; testfix: number; tools: number; rust: number; others: number }
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }
 
 // Each runner paused by you on its own (its In flight card's Pause), and the tests job (its card's): since when
-// ("21:04"), by its name (queue, bugs, testfix, tools, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
-export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; tests?: string }
+// ("21:04"), by its name (queue, bugs, testfix, tools, rust, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
+export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; rust?: string; tests?: string }
 // Each runner's "pause here" (the board's ‖ on a queue's row; runner/ts/pauseat.ts): the item's title it pauses before
 export type PauseAts = Partial<Record<RunnerState, string>>
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
@@ -172,15 +172,15 @@ export type RunnerSession = {
 
 // A runner's session settings (run-queue.sh settings, state/sessions.json): a plan and a build line (model, effort: "by-size"
 // is S medium, else high), workflows. "" the runner's, bugs the bug runner's, testfix the tests runner's, tools the tools
-// runner's
+// runner's, rust the Rust runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
 // what a runner's sessions run on: its subscription, the API credit or a cloud session; each source but the subscription
 // has a master switch (state/api-key.on, state/cloud.on), off for every runner
 export type Source = 'subscription' | 'api' | 'cloud'
 export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; source: Source }
-export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting }
-export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string }   // which model or effort "default" is, a lane each
+export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting; rust: SessionSetting }
+export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string; rust?: string }   // which model or effort "default" is, a lane each
 
 // A session followed in a window of its own (register.tsx openSession): its pid and the name the window shows
 export type Followed = { pid: string; label: string }
@@ -283,6 +283,7 @@ export type BoardData = {
   origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null
   testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/queue/tests/
+  rust?: Bugs | null            // the Rust runner's: the same block, its queue dev/queue/rust/
   queue?: Queue
   sessions?: Sessions
   log?: string[]

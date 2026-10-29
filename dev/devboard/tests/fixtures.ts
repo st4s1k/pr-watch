@@ -234,7 +234,7 @@ export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD
 // Each runner's own use of the week (reader/shares.ts), 2 M units in 1 % of an estimated week: 31 %, 9 %, 4 %, others 6 %;
 // each In flight card's build alone: 8.6 M of a usual 3.2 M (4.3 % of 1.6 %), a bug 1.2 M, a tools item 0.8 M of 0.6 M
 export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: { ...SHIPPING.usage!, week_unit: 2, estimated: true },
-  shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, others: 12 }, testfix: null, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
+  shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, rust: 0, others: 12 }, testfix: null, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
   tools: { ...TOOLS_RUNNER, flight: { ...TOOLS_RUNNER.flight!, units: 0.8, usual: 0.6 } } }
 
 // Both runners wait at the ship lock with nothing in flight (reader/lockwait.ts): the runner for the bug runner's

@@ -171,7 +171,7 @@ export const NO_WAKEUPS = 'ScheduleWakeup,CronCreate,CronDelete'
 export function sessionName(lane: string, label: string) {
   if (label === 'doctor' || label === 'triage') return 'pr-watch-' + label
   if (label === 'docsweep') return 'pr-watch-docs'
-  return { tools: 'pr-watch-tools', bugs: 'pr-watch-bugfix', testfix: 'pr-watch-testfix' }[lane] ?? 'pr-watch-build'
+  return { tools: 'pr-watch-tools', bugs: 'pr-watch-bugfix', testfix: 'pr-watch-testfix', rust: 'pr-watch-rust' }[lane] ?? 'pr-watch-build'
 }
 
 // claude's arguments: the prompt, the session to go on in, its name, the lane's model and effort, no wakeups, the

@@ -42,7 +42,7 @@ test("a file in parked/bugs lands in Bugs, one in parked/tests in the tests' lan
 
 test('WORK.md and work.md are never read for the Parked part', async () => {
   const { io, f } = world({ [TOOLS + '/work.md']: '- **In a list.** Parked by the tools runner on 2026-10-20 09:12: x. Its branch: y.\n' })
-  expect(await lanePark(io, f, [])).toEqual({ queue: [], bugs: [], testfix: [], tools: [] })
+  expect(await lanePark(io, f, [])).toEqual({ queue: [], bugs: [], testfix: [], tools: [], rust: [] })
   expect(io.seen.filter((p) => /work\.md$/i.test(p))).toEqual([])
 })
 

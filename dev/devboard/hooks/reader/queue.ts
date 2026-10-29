@@ -48,9 +48,9 @@ async function groom(io: Io, f: Files): Promise<Groom | null> {
     asks: asks.map((a) => ({ list: str(a.list), title: str(a.title), why: str(a.why) })) }
 }
 
-export type Lists = Queue & { bugs: QueueItem[]; testfix: QueueItem[] }
+export type Lists = Queue & { bugs: QueueItem[]; testfix: QueueItem[]; rust: QueueItem[] }
 
-// The groom's asks whose item is still in a lane or parked (dev/queue/parked/<lane>/); <titles>: the three runners' lists'
+// The groom's asks whose item is still in a lane or parked (dev/queue/parked/<lane>/); <titles>: the runners' lists'
 // titles, and the tools' queue is read here
 async function asked(io: Io, f: Files, titles: string[]) {
   const record = await groom(io, f)
@@ -62,11 +62,14 @@ async function asked(io: Io, f: Files, titles: string[]) {
 }
 
 // The three runners' lists, the flaky tests of the last 7 days, the groom and the docs sweep
-export async function queue(io: Io, f: Files, item: string | null, bug: string | null, test: string | null = null): Promise<Lists> {
+export async function queue(io: Io, f: Files, item: string | null, bug: string | null, test: string | null = null,
+  rust: string | null = null): Promise<Lists> {
   const { list: items, titles } = await laneList(io, f, 'app', item)
   const { list: bugs, titles: bugTitles } = await laneList(io, f, 'bugs', bug)
   const { list: testfix, titles: testTitles } = await laneList(io, f, 'tests', test)
+  const { list: rustList, titles: rustTitles } = await laneList(io, f, 'rust', rust)
   const flaky = recentFlaky((await io.read(f.flaky)) ?? '', io.now)
-  return { next: items, count: items.length, bugs, testfix, groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles]), flaky,
+  return { next: items, count: items.length, bugs, testfix, rust: rustList,
+    groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles, ...rustTitles]), flaky,
     docs: await docsSweep(io, f) }
 }

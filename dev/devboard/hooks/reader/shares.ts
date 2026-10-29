@@ -129,7 +129,7 @@ export async function shares(io: Io, f: Files): Promise<{ shares: Shares | null;
   const all = Object.values(store.sids)
   const lane = (l: ShareLane) => all.filter((s) => s.lane === l).reduce((n, s) => n + s.week, 0) / 1e6
   return {
-    shares: week && all.every((s) => s.seen) ? { runner: lane('runner'), bugs: lane('bugs'), testfix: lane('testfix'), tools: lane('tools'),
+    shares: week && all.every((s) => s.seen) ? { runner: lane('runner'), bugs: lane('bugs'), testfix: lane('testfix'), tools: lane('tools'), rust: lane('rust'),
       others: lane('others') } : null,
     answered: all.filter((s) => s.label === 'build' && s.result.startsWith('READY ')).map((s) => ({ lane: s.lane, result: s.result, units: s.units / 1e6 })),
   }

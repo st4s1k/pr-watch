@@ -33,6 +33,7 @@ const LINES = {
     '2026-10-24 15:00   pushed 9999999 to main'],
   bugs: ['2026-10-24 11:30   pushed 4444444 to main'],
   testfix: ['2026-10-24 11:40   pushed 5555555 to main'],
+  rust: [] as string[],
 }
 const isLog = (argv: string[]) => argv[0] === 'git' && argv.includes('log')
 const read = (files: Record<string, string> = {}, now = NOW) => {
@@ -59,7 +60,7 @@ test('never pressed: each lane its own commits live since midnight, newest first
     { title: 'Yesterday late: a feature', time: '09:00', day: '10-24 09:00', sha: '1111111' },
   ])
   expect([d.bugs.map((x) => x.title), d.testfix.map((x) => x.title)]).toEqual([['A bug fixed'], ['A failing test passes']])
-  expect(seen).toEqual({ queue: '', bugs: '', testfix: '' })
+  expect(seen).toEqual({ queue: '', bugs: '', testfix: '', rust: '' })
   expect(io.ran.filter(isLog)).toEqual([['git', '-C', REPO, 'log', '--first-parent', '--reverse', 'origin/main',
     '--since=2026-10-23T23:00:00', '--format=%H%x09%cI%x09%D%x09%s']])          // one read for all three, an hour before the earliest
 })
@@ -88,5 +89,5 @@ test('pressed while a release was being cut: the release the board had not shown
 
 test('git says nothing: every lane empty', async () => {
   const io = fakeIo({ now: NOW })
-  expect((await laneDone(io, filesOf(io), LINES)).done).toEqual({ queue: [], bugs: [], testfix: [] })
+  expect((await laneDone(io, filesOf(io), LINES)).done).toEqual({ queue: [], bugs: [], testfix: [], rust: [] })
 })

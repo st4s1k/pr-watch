@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { home, read, write } from './homekit.mjs'
 
-const LOOPS = ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-tests',
+const LOOPS = ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-tests',
   'pr-watch-errors', 'pr-watch-watchdog', 'pr-watch-health']
 const SLOW = 60                                      // seconds a wait gets on a busy Mac (a load of 30: node over 2 s to start)
 

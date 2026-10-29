@@ -79,27 +79,29 @@ export const COMMANDS = {
   'start-bugs': by(() => startOne(control(), 'start-bugs')),
   'start-testfix': by(() => startOne(control(), 'start-testfix')),
   'start-tools': by(() => startOne(control(), 'start-tools')),
+  'start-rust': by(() => startOne(control(), 'start-rust')),
   'start-tests': by(() => startTests(control())),   // the board's Start on the Tests job card
   stop: by(() => stopAfter(control(), 'stop')),
   'stop-bugs': by(() => stopAfter(control(), 'stop-bugs')),
   'stop-testfix': by(() => stopAfter(control(), 'stop-testfix')),
   'stop-tools': by(() => stopAfter(control(), 'stop-tools')),
+  'stop-rust': by(() => stopAfter(control(), 'stop-rust')),
   'stop-all': { args: '<now|after>', run: ([how]) => stopAll(stopWorld(f), how) },
   'stop-wait': by(() => stopWait(stopWorld(f))),
   restart: by(() => restart(control())),
   'restart-wait': by(() => restartWait(control())),
-  pause: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
-  resume: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => resume(control(), lane) },
-  'pause-at': { args: '<queue|bugs|testfix|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
+  pause: { args: '[queue|bugs|testfix|tools|rust|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
+  resume: { args: '[queue|bugs|testfix|tools|rust|tests]', run: ([lane = '']) => resume(control(), lane) },
+  'pause-at': { args: '<queue|bugs|testfix|tools|rust> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
   // the board's Mark all seen: that lane's mark kept in state/lane-<lane>.json (one writer, under its lock)
   'lane-mark': { args: '<lane> <kind> <text>', run: ([lane = '', kind = '', text = '']) => {
     if (!KINDS.includes(kind)) return 2
     setLaneMark(f.s, lane, kind, text + '\n')
   } },
   // the board's [ VIP ]: the item builds first in its lane, in the order marked, past the gate and the Bugs wait only (vip.ts)
-  vip: { args: '<queue|bugs|testfix|tools> <item name or title start>', run: ([lane = '', ...start]) =>
+  vip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>', run: ([lane = '', ...start]) =>
     vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  unvip: { args: '<queue|bugs|testfix|tools> <item name or title start>', run: ([lane = '', ...start]) =>
+  unvip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>', run: ([lane = '', ...start]) =>
     unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
   'health-loop': by(health),
   status: by(() => status(control())),

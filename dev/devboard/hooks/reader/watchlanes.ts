@@ -1,10 +1,10 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of
-// a rule"): the four runners, the tests job, the errors loop and the health loop, each with its tmux session and its
+// a rule"): the five runners, the tests job, the errors loop and the health loop, each with its tmux session and its
 // own lines in queue.log, as the dev board splits them (lanes.ts and testsjob.ts). The names are in lanetable.ts. One table for the watchdog
 // (runner/ts/watchdog.ts) and the board (doctors.ts).
 import type { BoardData } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
-import { lanes as split, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
+import { lanes as split, RUST as RUST_TAG, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
 import { laneBy, LANE_ROWS, RUNNERS, type LaneId, type RunnerState } from './lanetable.ts'
 import { parse } from './testsjob.ts'
 
@@ -13,6 +13,7 @@ export const QUEUE = tmux('app')
 export const BUGS = tmux('bugs')
 export const TESTFIX = tmux('tests')          // the tests runner (the tests job's own: TESTS)
 export const TOOLS = tmux('tools')
+export const RUST = tmux('rust')
 export const TESTS = tmux('suite')
 export const ERRORS = tmux('errors')
 export const HEALTH = tmux('health')
@@ -32,7 +33,7 @@ export type Lane = {
 }
 
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
-// overnight"): the feature runner, the bug runner, the tests runner, the tools runner; state/PAUSED pauses them all. Each pauses before
+// overnight"): the feature runner, the bug runner, the tests runner, the tools runner, the Rust runner; state/PAUSED pauses them all. Each pauses before
 // an item too (pause here: pauseat.ts)
 export const RUNNER_PAUSES = RUNNERS.map((r) => r.state)
 // And the tests job (the maintainer, 2026-10-15: "I want to be able to pause the test job, full suite on each release,
@@ -46,7 +47,7 @@ export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: Pau
 // line's its suite still runs to its end)
 export const leftToYou = (l: Lane, top: boolean, own: (lane: PauseLane) => boolean) => !!l.pause && ((l.runner && top) || own(l.pause))
 
-export const LANES: Lane[] = LANE_ROWS.filter((r) => r.kind !== 'queue').map((r) => ({
+export const LANES: Lane[] = LANE_ROWS.map((r) => ({
   key: r.session!, name: r.label, tmux: r.tmux!, runner: r.kind === 'runner',
   ...(r.kind === 'runner' || r.kind === 'job' ? { pause: r.state as PauseLane } : {}),
 }))
@@ -60,6 +61,7 @@ export function laneLines(log: string[]): Record<string, string[]> {
     bugs,
     testfix: tagged(log, TESTFIX_TAG),
     tools: tagged(log, '[tools] '),
+    rust: tagged(log, RUST_TAG),
     tests: log.filter((_, i) => job.has(i)),
     errors: tagged(log, 'errors: '),
     health: [],

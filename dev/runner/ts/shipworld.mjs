@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
+import { runCargo } from './cargoworld.mjs'
 import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
@@ -123,6 +124,9 @@ export function shipWorld(f, end = '', queueLane = '') {
     },
     // the docs check: test_docs in the fix folder (fixTree put the commit there)
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
+    // the cargo check: fmt, clippy and test in the fix folder's rust/ (fixTree put the commit there)
+    cargo: (_sha, log) => runCargo(f.fix, log),
+    cargoLog: (sha) => join(f.t, 'sessions', `cargo-${sha.slice(0, 7)}.log`),
     itemTests,
     // of these failing tests, the ones that fail on origin/main too (the fix folder put there); none when it cannot be
     failOnMain: (tests, log) => (isDir(f.fix) && at(f.fix, 'origin/main') && ok(f.fix, 'clean', '-fdq')

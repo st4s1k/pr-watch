@@ -23,8 +23,8 @@ function answer(files: Record<string, string>, stamp: string, how: string, lane:
 
 // The runners' settings: each lane's build model, "default" where not given
 const lane = (model: string | undefined) => ({ ...DEFAULT, build: { ...DEFAULT.build, model: model ?? 'default' } })
-const set = (models: Partial<Record<'' | 'bugs' | 'testfix' | 'tools', string>> = {}): Settings =>
-  ({ '': lane(models['']), bugs: lane(models.bugs), testfix: lane(models.testfix), tools: lane(models.tools) })
+const set = (models: Partial<Record<'' | 'bugs' | 'testfix' | 'tools' | 'rust', string>> = {}): Settings =>
+  ({ '': lane(models['']), bugs: lane(models.bugs), testfix: lane(models.testfix), tools: lane(models.tools), rust: lane(models.rust) })
 
 // A world with Claude Code's folder at CLAUDE, and ANTHROPIC_MODEL when given
 const world = (files: Record<string, string>, model?: string) =>

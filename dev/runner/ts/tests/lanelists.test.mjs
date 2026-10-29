@@ -7,6 +7,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
+import { folders } from '../world.mjs'
+import { RUNNERS as CONTROLLED } from '../control.ts'
 
 const DEV = fileURLToPath(new URL('../../../', import.meta.url))
 const NAME = '(?:app|queue|runner|bugs|testfix|tests|tools|suite|rust)'   // a lane's name
@@ -54,4 +57,12 @@ test('the guard catches a list or a map of lane names', () => {
     assert.ok(holds(line), line)
   }
   assert.ok(!holds("const lane = 'bugs'"))
+})
+
+test('rust is a runner everywhere: the table, the control, the folders', () => {
+  assert.ok(RUNNERS.some((r) => r.id === 'rust' && r.tmux === 'pr-watch-rust' && r.tag === '[rust] '))
+  assert.ok(CONTROLLED.some((r) => r.name === 'pr-watch-rust' && r.stop === 'STOP-rust'))
+  const f = folders({ LANE: 'rust', HOME: '/h', PR_WATCH_WORK: '/w' })
+  assert.deepEqual([f.dev, f.fix, f.tag, f.pauses], ['/w/rust', '/w/rust-fix', '[rust] ', 'rust'])
+  assert.ok(f.stop.endsWith('/state/STOP-rust'))
 })

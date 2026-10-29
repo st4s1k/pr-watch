@@ -116,7 +116,7 @@ const USAGE = `usage: run-queue.sh groom turn <folder> <queue|bugs> <title>
 export async function main(args) {
   const [how, ...rest] = args
   const scope = (s) => Object.hasOwn(SCOPES, s)
-  if (how === 'turn' && rest.length === 3 && SCOPES.queues.includes(rest[1])) {
+  if (how === 'turn' && rest.length === 3 && RUNNERS.some((r) => r.state === rest[1])) {
     turn(...rest)
   } else if (how === 'begin' && rest.length === 1 && scope(rest[0])) {
     begin(rest[0])

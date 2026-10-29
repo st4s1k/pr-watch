@@ -30,7 +30,7 @@ EOF
 run_node() {                        # run_node <args>: node runs runner/ts/cli.mjs <args> (the runner's command); its exit
   local node tag                    # status. No node that runs .ts files: said in queue.log and on the tmux pane, 1
   node=$(find_node) || {
-    case "${LANE:-}" in bugs) tag="[bugs] " ;; testfix) tag="[testfix] " ;; tools) tag="[tools] " ;; *) tag="" ;; esac
+    tag=""; [ -n "${LANE:-}" ] && tag="[$LANE] "          # the lane's tag in queue.log ([bugs] ...)
     mkdir -p "$T/state"
     echo "$(date '+%Y-%m-%d %H:%M') ${tag}no node that runs TypeScript (22.18 or newer): ${1:-it} did not run" \
       | tee -a "$T/state/queue.log"

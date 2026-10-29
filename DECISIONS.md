@@ -4417,8 +4417,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   state files and 29 lock files in ~/.pr-watch, 170 code files that read log text, no use of Python's logging, 69 code
   files that write actions.log from many processes; API-4664 stayed a week in PR open over one lost "done".
 
-- **PR Watch moves to Rust one piece at a time, in a lane of its own; every piece becomes a `prw` subcommand
-  (2026-10-29).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
+- **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
+  subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
   (2026-10-19): the backend moves to Rust. A lane of its own (`rust`: its queue folder, runner and dev board card, a
   quarter of each week) moves one piece per item: one of the 33 `pr-watch-ctl.sh` commands, one of about 60 dashboard
   routes, a step of the check, the state machine. The piece becomes a subcommand of the one binary `prw` (`rust/`),
@@ -4442,6 +4442,27 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   overall stability". A plain rewrite was set aside: 364 of the 374 test files import the Python code, so no test
   could check a new program, and nothing would ship until the switch. Measured: builds cost about 8 M units per 1,000
   lines; the move is roughly 1 to 2 weeks of a whole week's usage, 4 to 8 weeks at a quarter.
+  Then (2026-10-29, evening): the fastest way, with the history of the old app not kept. (1) A Rust item ships when
+  cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run once a day on main's head, a red system
+  becomes a fix item and a silent one nothing (this replaces "The Rust plan's choices" 7 and 8 for each item). (2)
+  Python gets only the fixes you need now; a feature waits for its part in Rust, and the queued features are folded
+  into Rust items or wait for the switch; the builds' share Python no longer uses goes to the Rust lane. (3) `prw` is
+  built beside the old app, not inside it: no Python caller switches to it, no Python fallback (`prw serve` passing an
+  address to Python, `prw ctl` passing a word to a script), no matching of the old words, log lines, exit codes or
+  JSON beyond what the page reads; its own empty `pr-watch.db`, nothing imported (the old JSON state, logs and records
+  stay behind). The plan shrinks from 73 items to about 30 (dev/specs/rust-migration.md). (4) The switch is one step:
+  first `prw` runs read-only beside the old app for a few days (it reads GitHub and Jira, decides, writes nothing, and
+  logs what it would do), compared with what the old app did, the parallel run of GitHub's Scientist; when they agree,
+  one install switches and the old app's LaunchAgent goes. (5) The page and the Swift app stay for now: `prw serve`
+  serves the page and the JSON its addresses give; htmx cards and the Tauri window come after the switch, for Windows
+  and Linux. The dev board ships first as round 3's mockup on the live read and its buttons; its Rust chart math,
+  dragged panels and formatted Markdown are a second item (tools/board-window-2). The plain rewrite's cost named
+  above stays true: the Python tests cannot check `prw`, so each Rust item writes its own outside tests from the
+  spec, and the parallel run checks the whole. Why: the Rust lane had shipped nothing; its one item parked on "no
+  answer from windows, linux, macos". The maintainer: "historical consistency is not important, what is the fastest
+  way to migrate to the new devboard and the new rust backend", then "yes to all five and the split".
+  Was: one piece per item, its Python caller switched to `prw` in the same item so the app works after every item,
+  the Python as reference with the same words and log lines, and every item green on three systems before it ships.
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

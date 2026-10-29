@@ -49,6 +49,7 @@ from myprs.api import findingwords  # noqa: E402
 import handchange  # noqa: E402
 from health import api as health  # noqa: E402
 import needsyou  # noqa: E402
+import oneturn  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import pushfixes  # noqa: E402
@@ -81,6 +82,13 @@ def claimable(entry, now):
 
 
 def due(config, now, start=None, found=None, look=None, start_dev=None):
+    """_due(), by one caller at a time (the page's builds and the timer would each end the same session, and log it).
+    The other gets []."""
+    with oneturn.alone(config, "due") as mine:
+        return _due(config, now, start, found, look, start_dev) if mine else []
+
+
+def _due(config, now, start=None, found=None, look=None, start_dev=None):
     """The turn: each PR with something to carry gets one run, claimed once: in a process of its own (start(repo, pr),
     else spawn()) when it has something slow to do (a message for the review, one for a session on the ticket, or the
     review's answer going back to the session that sent the reply: bin/threadsender.py), else here (what nobody takes
@@ -354,6 +362,13 @@ def ticket_sessions(config, repo_name, number, found, look=None):
 
 
 def forget(config, repos):
+    """_forget(), by one caller at a time: the page's builds and the timer meet the same merged PR, and each logged it.
+    The other gets []."""
+    with oneturn.alone(config, "forget") as mine:
+        return _forget(config, repos) if mine else []
+
+
+def _forget(config, repos):
     """The threads, debates, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read
     well (repos: the last read's, each with "mine"), and the wait marks no open PR's story has (bin/waitmark.py). A new PR
     of yours is met first: Auto-fix and Auto-push on if its ticket is Fully automatic (bin/tickets/ticketauto.py). Returns the log."""

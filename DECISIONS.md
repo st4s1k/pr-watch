@@ -4475,6 +4475,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the old app for a few days, compared with what the old app did (GitHub's Scientist), and the switch waited for them
   to agree.
 
+- **The Rust move is ripped off like a bandaid (2026-10-30).** No Python spending until the switch: the tests runner,
+  the tests job and the bug runner are paused (Python tests and fixes for code that goes at the switch); a bug the
+  maintainer hits is built on their word. The Rust lane builds straight from the spec: no plan session, no review
+  session, one end-to-end test per item that runs `prw` as a program with the fake gh, plus unit tests only for the
+  state machine and the time math; its items push to main with no release and no wait on the other lanes, and only the
+  switch releases. The plan's items merge into about 12. Was: about 3 weeks, each Rust item with an Opus plan, a
+  review, its own outside tests and a full release. Why: this week's builds cost about 235 M units: Python test fixes
+  34 M, Python bug fixes 92 M, plan sessions 60 M. The maintainer, 2026-10-30: "3 weeks is too long, I believe you
+  can do better with less usage, what are you testing everything?", then quiz: all four cuts, and "make it quick and
+  painless like ripping off a bandaid".
+  The app's own UI after the switch stays HTML and CSS (htmx cards in a Tauri window), not native egui; with hot
+  reloading, its changes are made live on the real page, with no mockups first. The dev board stays an egui window.
+  Why: the maintainer, 2026-10-30: "I like native, and I feel icky about desktop apps being web apps", then quiz
+  "Keep htmx + Tauri", "I also like hot reloading, no need for mockups", "egui is too limited, after all CSS and HTML
+  are very documented and evolved style-wise".
+
 - **Rust for everything but UI (2026-10-30).** PR Watch's backend and its dev tools are Rust. JavaScript or
   TypeScript stays only for UI: the page, and the Claude Code plugin behind /devboard (Claude Code loads only
   JavaScript plugins). No Python after the switch. No shell scripts: they do not run on Windows; each becomes a `prw`

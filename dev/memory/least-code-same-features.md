@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 8765c77a-4cce-43dc-ab6a-ea2ba801c010
-  modified: 2026-10-28T23:24:39.964Z
+  modified: 2026-10-29T11:45:03.819Z
 ---
 
 Judge a design by the code, libraries and moving parts it needs for the features it keeps: the features and the big
@@ -20,3 +20,8 @@ Bullet, 1986): essential complexity stays, accidental complexity goes.
 **How to apply:** in a proposal, say what it adds and what it deletes (with numbers), and show the features stay the
 same. Example: the in-page terminal gave way to the user's own terminal (`prw attach`): same watch, open and type,
 minus 492 KB of xterm.js and the page's terminal code. Related: [[reuse-tested-designs]].
+
+A mockup or build that replaces a screen lists the old screen's features first and checks each one is drawn before it
+is shown. Round 3 of the egui board (2026-10-29) left out four that the terminal board had, and the maintainer found
+each on the live window: the Usage card's Day view ("there's no day view, or am I mistaken?"), a day's split by who
+on hover, un-VIP on a VIP row ("VIP item has a VIP button?"), and the gate's daily steps.

@@ -9,5 +9,5 @@
 - [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
 - [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool or pattern before designing; build our own only when none fits
 - [GitHub settings out of reach](github-settings-out-of-reach.md) — company repo settings cannot change; PR Watch keeps its own rebase, merge, clean-up
-- [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features or the big picture; say what a proposal adds and deletes
+- [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features or the big picture; say what a proposal adds and deletes; a replacement lists the old screen's features first
 - [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in one line first and wait; say "Back to /effort medium" once the hard topic is settled

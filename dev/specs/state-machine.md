@@ -26,6 +26,10 @@ every move with no row is refused".
    "solved", "your call"). An app job ends the same way ("pushed", "lease lost", "rebased"). The table picks the next
    state for that outcome, and the app starts its owner. This repeats until an end state: Merged or Closed. No session
    starts another or hands it work.
+   When the picture holds several things to do, a fixed priority picks one, the highest: merged or closed; a conflict
+   with main; staged fixes (push); behind main (rebase); a failing check (run again, then fix); findings and comments
+   (fix); a head not reviewed (review); approved and green (merge). A running step is never interrupted; the rest wait
+   for its done (DECISIONS "A PR's state is kept and owned", 2026-10-29).
 4. **Each check sends the whole picture.** What the check reads on GitHub and Jira (merged, closed, a new comment,
    new findings, behind main, a red check, a Jira status) is not a move. Each check sends the whole current picture,
    every fact and not only what changed, to the state that owns the PR. The table says, per state, which facts it acts

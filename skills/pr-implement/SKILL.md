@@ -121,6 +121,8 @@ something, it should be rare, because most of the cases it asks can be robust go
   `Also in:` line, and PR Watch starts its own session there ("A part in another repo"). You never draft, create or
   edit a Jira ticket: run `$CTL ticket-needed $KEY --what "<one line>" --why "<one line>"` and go on with your own
   work. PR Watch shows "A ticket is needed" on My tickets and your user opens it there; you hear its key in one line.
+  When the work an ask names goes into a PR of your own ticket, close the ask in the same step:
+  `$CTL ticket-needed-done $KEY <id> --why "<one line>"`; a wrong id lists the story's waiting asks.
   Why: the maintainer, 2026-10-17: "the session should never handle ticket opening, ticket opening is for the ticket
   opening functionality in a separate session".
 - **Never hand work to your user's own sessions.** No message to a session of theirs, no ask to push for you, no
@@ -379,6 +381,7 @@ Nothing else is written anywhere.
 | The ticket's status after the merge | PR Watch's row | nothing: PR Watch moves it | `$CTL step $KEY done` ("After the merge") |
 | A change in another watched repo | — | one line per repo in `plan.md`; PR Watch starts its session there | `Also in: <repo>: <change>`, `Merges first: <repo>` |
 | A ticket the work needs | PR Watch's line "<NEW> is created" | nothing in Jira; one ask, then you go on | `$CTL ticket-needed $KEY --what "<line>" --why "<line>"` |
+| An ask for a ticket whose work went into a PR of your ticket | — | the ask leaves My tickets | `$CTL ticket-needed-done $KEY <id> --why "<line>"` |
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
 | A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `$CTL question $KEY --for "<who>" --blocks "<what>\|none" --file <json>`, `$CTL decided $KEY <id> "<what you read>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `$CTL unask $KEY "<why>"` |

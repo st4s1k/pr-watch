@@ -49,7 +49,9 @@ The dashboard's addresses (`addresses.py`; `dashboard/newticketroutes.py` adds t
 version of the draft it saw; a draft that changed since gets a 409 and the preview again.
 
 A ticket's session says a ticket is needed with `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`
-(`bin/ticketneededctl.py`; the fix and ticket sessions run it). `needed.py` keeps the ask; three more addresses:
+(`bin/newticket/neededctl.py`; the fix and ticket sessions run it). When the work goes into a PR of the session's own ticket
+instead, `ticket-needed-done <KEY> <id> --why "<line>"` closes the ask (state "withdrawn", its why and who in the action log); it leaves
+My tickets, and an ask of another story is refused. `needed.py` keeps the ask; three more addresses:
 `GET /api/newticket/needed` (the asks with their words), `POST /api/newticket/needed/open {id, how}` (`how` "open" drafts
 at once, "chat" talks first; the chat's args hold only the ask's id, so a second press reaches the same chat, seeded as a
 subtask of the story assigned to you) and `POST /api/newticket/needed/dismiss {id}`. A created ticket calls `after` (`bin/neededtell.py`'s, on a thread of its own), which tells the asking session its key; its

@@ -1480,6 +1480,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   approval, and then it merges on its own without me doing anything"; "consistency and congruency is key, take from
   ticket workflow the inspiration and make it automated". Before, Ready only ran `gh pr ready`: nobody was asked, and
   a push that dropped an approval left the PR waiting for ever. Confirmed: "yes, queue everything".
+- **Reviewers come from groups you set; Ask for reviewers asks the whole group (2026-10-29).** In Settings a group
+  is a name and its GitHub logins; each repo may pick a group, and one group is the default for every repo without
+  its own. When PR Watch first sees your PR, Ask for reviewers asks every member of the repo's group, or of the
+  default group, once; those GitHub already asked count as asked. With no group set, it keeps the rule above: one
+  recent reviewer, in turn. Each PR's card has a Reviewers row: who is asked, an × to take one off, and + to add a
+  person or a whole group, so no GitHub page is needed. Its look is drawn and shown before it is built.
+  Why: the maintainer, 2026-10-29, after the team's review was asked by hand on three PRs and #170 had waited with
+  nobody asked: "only guys working in java repos", "there should be a configurable list of usernames, maybe per
+  repo as well, and with ability to create groups of users, and indicate the group instead of a list each time,
+  some users may have different needs", then quiz: "The whole group", "A default group", "Yes, a Reviewers row".
 - **A story can wait for someone outside GitHub: one mark per story, amber on the PRs it holds, and Merge holds
   them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
   ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own

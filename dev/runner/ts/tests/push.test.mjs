@@ -151,3 +151,18 @@ test('main moves while the rebase session runs: its result is replayed over the 
     `rebase ${SHIP} item onto origin/main from `, `rebase ${FIX} item onto origin/main from fork`,
     `rebase ${SHIP} item' onto origin/main from `, "push item''"])
 })
+
+test('a Rust piece is pushed with no release; only the rust-switch item releases; other lanes as before', async () => {
+  const piece = shipKit()
+  piece.lane = 'rust'
+  assert.equal(await pushAndRelease(piece, 'item', 'Move the PR list into prw'), true)
+  assert.ok(!piece.steps.some((s) => s.startsWith('cut ')))
+  const last = shipKit()
+  last.lane = 'rust'
+  await pushAndRelease(last, 'item', 'The rust-switch: prw replaces the Python app')
+  assert.ok(last.steps.some((s) => s.startsWith('cut ')))
+  const tools = shipKit()
+  tools.lane = 'tools'
+  await pushAndRelease(tools, 'item')
+  assert.ok(!tools.steps.some((s) => s.startsWith('cut ')))
+})

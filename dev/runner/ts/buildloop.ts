@@ -274,7 +274,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       const spec = w.itemSpec?.(item) ?? item
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
-        slug: slugOf(item), size: batch.length > 1 ? 'M' : inboxItem(work.find((q) => sameTitle(q.title, item))?.text ?? '')?.size ?? '',
+        slug: slugOf(item), noPlan: w.lane === 'rust', size: batch.length > 1 ? 'M' : inboxItem(work.find((q) => sameTitle(q.title, item))?.text ?? '')?.size ?? '',
         planTask: (file, wrong) => planPrompt(w.planPrompt(), from, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
         buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testRules(from), spec,
           w.lane === 'testfix' ? '' : w.partPath(item)) +

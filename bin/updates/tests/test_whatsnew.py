@@ -2,6 +2,7 @@
 releases a page at a time, for a checkout and for the app; the release last shown, the top's (ui.json) else the one
 the last update came from; its address on the host's routes point. The sections are given: no git, no install.
 Seconds. The same against a real checkout and the app's own top: tests/test_update.py WhatsNewSince."""
+import gzip
 import os
 import sys
 import unittest
@@ -108,6 +109,14 @@ class LastSeen(unittest.TestCase):
         kept = Top(seen="v1.58.0")
         self.assertEqual(api.last_seen(kept, self.kit.state_dir), "v1.58.0", "the page's, whatever the port")
         self.assertEqual(kept.parts("whats_new_seen"), [(self.kit.state_dir,)])
+
+    def test_the_update_of_yesterday_is_found(self):
+        os.makedirs(os.path.join(self.kit.state_dir, "archive"))
+        with gzip.open(os.path.join(self.kit.state_dir, "archive", "actions-2026-10-28.log.gz"), "wt") as out:
+            out.write("2026-10-28T08:00:00Z pr-watch updated v1.61.0+2 -> v1.62.0 (abc1234 -> def5678): pulled\n")
+        self.log("2026-10-29T08:00:00Z pr-watch auto-update of v1.63.0 not now: a review is running")
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-29T10:00:00Z"}):
+            self.assertEqual(api.last_seen(Top(), self.kit.state_dir), "v1.61.0")
 
     def test_only_the_log_s_end_is_read(self):
         self.log("2026-10-01T08:00:00Z pr-watch updated v1.60.0 -> v1.61.0 (abc1234 -> def5678): pulled",

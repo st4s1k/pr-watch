@@ -243,7 +243,6 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
-from collections import deque
 from http.cookies import CookieError, SimpleCookie
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -726,11 +725,8 @@ def with_level(config, entry, pr, mark):
 
 
 def tail(name, source, urls, count=80, hosts=None):
-    try:
-        with open(os.path.join(WATCH_DIR, name)) as log:
-            lines = [line.rstrip("\n") for line in deque(log, maxlen=count) if LOG_LINE.match(line)]
-    except OSError:
-        return []
+    lines = [line for line in logs.read_days(WATCH_DIR, name, 1, prwatch.clock().astimezone().date())[-count:]
+             if LOG_LINE.match(line)]     # yesterday's archive and today's log: a log holds one day
     items = []
     for line in lines:
         at, _, text = line.partition(" ")

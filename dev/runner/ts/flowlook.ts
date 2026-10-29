@@ -14,7 +14,7 @@ import { prSides, ticketSides, truthItem, truths, unknownIds } from './flowtruth
 export type FlowWorld = Pick<ControlWorld, 'read' | 'write' | 'say'> & {
   seconds(): number                                 // seconds since 1970
   states(): string | null                           // what `pr-watch-ctl.sh states --json` prints; null: it failed
-  appLog(path: string): string                      // PR Watch's state-machine.log, '' when none
+  appLog(path: string): string                      // PR Watch's state-machine.log: its kept days, then today's; '' when none
   appState(): string                                // PR Watch's state folder
   appFile(name: string): string                     // a file of it by its relative name, '' when none
   queued(): string                                  // the queue's text now (bugitems.ts inQueue)

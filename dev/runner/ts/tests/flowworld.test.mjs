@@ -6,6 +6,8 @@ import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { gzipSync } from 'node:zlib'
+import { ymd } from '../../../devboard/hooks/reader/clock.ts'
 import { flowWorld, tellSession } from '../flowworld.mjs'
 import { tempDir } from './tempdir.mjs'
 
@@ -71,4 +73,15 @@ test('the states command: its output; none, or one that fails to run, is null', 
   script(join(home, 'ctl'), 'echo "$@"')
   assert.equal(flowWorld({ s: home }, join(home, 'ctl')).states(), 'states --json\n')
   assert.equal(flowWorld({ s: home }, join(home, 'missing')).states(), null)
+})
+
+test('appLog reads the archived day, then today\'s', (it) => {
+  const { home } = setup(it, '')
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  mkdirSync(join(home, 'archive'))
+  writeFileSync(join(home, 'archive', `state-machine-${ymd(yesterday)}.log.gz`), gzipSync('2026-10-28T23:59:00Z old line\n'))
+  writeFileSync(join(home, 'state-machine.log'), '2026-10-29T00:01:00Z new line\n')
+  const log = flowWorld({ s: home }, join(home, 'ctl')).appLog(join(home, 'state-machine.log'))
+  assert.equal(log, '2026-10-28T23:59:00Z old line\n2026-10-29T00:01:00Z new line')
 })

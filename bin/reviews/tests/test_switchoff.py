@@ -3,12 +3,14 @@ switch stops is its caller's to say (bin/autotakes.py rows()), each one leaves w
 when settings.log says a switch is off. Save tells it through the host's save.done point, and compares the kinds of
 review as sessions read them (save.compare). Plain functions and the test kit, a temporary folder. Seconds. The
 switches' own rows: tests/test_minereview.py, tests/test_rules.py."""
+import gzip
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -107,6 +109,13 @@ class Since(unittest.TestCase):
         self.assertEqual(api.off_since(self.config, "auto_review.on"), "", "on again under the new key")
         self.log("not a stamp config changed: auto_review.enabled: true → false")
         self.assertEqual(api.off_since(self.config, "auto_review.enabled"), "", "a line that does not read")
+
+    def test_a_switch_turned_off_yesterday_says_since(self):
+        os.makedirs(os.path.join(self.tmp, "archive"))
+        with gzip.open(os.path.join(self.tmp, "archive", "settings-2026-10-28.log.gz"), "wt") as out:
+            out.write("2026-10-28T14:02:00Z config changed: auto_review.enabled: true → false (dashboard: Settings)\n")
+        with mock.patch.dict(os.environ, {"PR_WATCH_NOW": "2026-10-29T10:00:00Z"}):
+            self.assertTrue(api.off_since(self.config, "auto_review.enabled").startswith(" since "))
 
 
 if __name__ == "__main__":

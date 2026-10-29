@@ -146,7 +146,7 @@ pub fn chart(ui: &mut Ui, u: &Value, d: &Value) {
                         .style(LineStyle::Dotted { spacing: 5.0 }),
                 );
             }
-            for (key, colour) in [("cross", week), ("back", GREEN)] {
+            for (key, colour) in [("cross", week)] {
                 if let Some(at) = point(&d[key]) {
                     p.vline(
                         VLine::new("", at[0])

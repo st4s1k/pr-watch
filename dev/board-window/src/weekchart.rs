@@ -9,7 +9,7 @@
 // and a click opens that day in the Day view.
 use crate::parts::record;
 use crate::read::{list, num, point, points, text};
-use crate::theme::{semibold, AMBER, BUILDS, GREEN, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
+use crate::theme::{semibold, BUILDS, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
 use crate::usage::{tone, Swatch};
 use crate::week::{date, days, when};
 use crate::Board;
@@ -253,33 +253,11 @@ fn lit_id() -> egui::Id {
     egui::Id::unique("board-window-week-day-lit")
 }
 
-/// While builds wait: the thin amber line from their dot to where they go on, a green ring and mark there; their
-/// dot in blue
+/// While builds wait: their dot in blue (when they go on is said once, in the builds' callout)
 fn waits(p: &mut egui_plot::PlotUi<'_>, plan: &Value) {
     let Some(dot) = point(&plan["dot"]) else {
         return;
     };
-    if let Some([x, y]) = point(&plan["back"]).filter(|_| plan["waits"].as_bool() == Some(true)) {
-        p.line(
-            Line::new("", PlotPoints::from(vec![dot, [x, dot[1]]]))
-                .color(AMBER)
-                .width(1.0)
-                .allow_hover(false),
-        );
-        p.vline(
-            VLine::new("", x)
-                .color(GREEN.gamma_multiply(0.8))
-                .width(1.0)
-                .style(LineStyle::Dashed { length: 4.0 }),
-        );
-        p.points(
-            Points::new("", vec![[x, y]])
-                .shape(MarkerShape::Circle)
-                .radius(5.0)
-                .filled(false)
-                .color(GREEN),
-        );
-    }
     p.points(
         Points::new("", vec![dot])
             .shape(MarkerShape::Circle)

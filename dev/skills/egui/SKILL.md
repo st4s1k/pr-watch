@@ -81,6 +81,16 @@ skill with your change. A stale reference is worse than none.
   (the maintainer, 2026-10-29, on the first live board). Set it false once in the style unless words must be copied.
 - egui_extras lights a row only while the row itself is hovered, so a button on it takes the light away. Set
   `row.set_hovered(..)` from the pointer being anywhere in the row's rect, kept from the last frame.
+- A row of nested `ui.horizontal` blocks inside `horizontal_wrapped` does not wrap: it ran past its card and widened
+  it (round 3's legend). Make each item one widget (allocate its size, paint its mark and its galley), and the row
+  wraps between items, never inside one.
+- A `ComboBox` face wraps its words in a narrow column ("Sonnet 5.5" in two lines): set `.wrap_mode(TextWrapMode::
+  Extend)` on it.
+- egui_plot keeps a plot's bounds in memory by its id: with `default_x_bounds`/`default_y_bounds`, a plot that shows
+  another day keeps the old day's bounds. Put what it shows in the id (`Plot::new(("day chart", start))`).
+- An egui_extras row's height is given before its cells are drawn. For a row that grows (one opened in place),
+  measure what its cell took, keep it in `ctx.data` for the next frame, and `ctx.request_discard(..)` when it
+  changed, so the clipped frame never shows.
 - `ui.horizontal` never wraps its labels: a long sentence there runs past its card, and the parent's rect grows, so
   every card drawn after it is wider. Use `horizontal_wrapped`, and a no-break space (`\u{a0}`) between a number and
   its unit ("19\u{a0}%").

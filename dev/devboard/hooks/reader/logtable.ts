@@ -51,7 +51,7 @@ export const pastNames = (files: string[], today: string, keep: number) =>
 export const expired = (files: string[], today: string, keep: number) =>
   files.filter((f) => dayOf(f) && tooOld(dayOf(f)!, today, keep))
 
-// The state/ log names a source <text> writes (state/x.log, join(f.s, 'x.log'), join(s, 'x.log')) that LOGS lacks
+// The state/ log names a source <text> writes (a path under state/, or a join on the state folder) that LOGS lacks
 export function unlisted(text: string): string[] {
   const found = [...text.matchAll(/state\/([A-Za-z0-9_-]+\.log)\b|join\((?:f\.s|s), '([A-Za-z0-9_-]+\.log)'\)/g)]
     .map((m) => m[1] ?? m[2]!)

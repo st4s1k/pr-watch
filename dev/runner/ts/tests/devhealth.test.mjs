@@ -3,10 +3,15 @@
 // Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/devhealth.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { hm, isoSeconds, plusMinutes, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { gzipSync } from 'node:zlib'
+import { hm, isoSeconds, plusMinutes, ymd, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { LANES } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { WATCHDOG } from '../control.ts'
+import { pastLines } from '../logrotateworld.mjs'
 import { answer, boardAgrees, healthGreen, lanesRun, leftForYou, problems, watchdogLooks } from '../devhealth.ts'
 
 const NOW = new Date(2026, 9, 28, 14, 0)
@@ -113,4 +118,23 @@ test('not green exits 1 and the JSON and the text agree', () => {
   assert.equal(out.green, false)
   assert.deepEqual(out.problems.map((p) => p.line), text.text.split('\n'))
   assert.deepEqual(Object.keys(out.problems[0]).sort(), ['line', 'owner', 'rule', 'since', 'what'])
+})
+
+test('a quiet clock across midnight: yesterday 23:50 in the archive and today 00:10 give the same lanes as one file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'devhealth-'))
+  try {
+    mkdirSync(join(dir, 'archive'))
+    const before = `${ymdhm(plusMinutes(NOW, -15 * 60))} [tools] stopping: the loop failed in node (x)\n`   // 23:00 the day before
+    const after = `${ymdhm(plusMinutes(NOW, -13 * 60))} watchdog: started the tools runner\n`
+    const day = ymd(plusMinutes(NOW, -24 * 60))
+    writeFileSync(join(dir, 'archive', `queue-${day}.log.gz`), gzipSync(before))
+    writeFileSync(join(dir, 'queue.log'), after)
+    const split = pastLines(join(dir, 'queue.log'), NOW)
+    const whole = (before + after).split('\n').filter(Boolean)
+    const gone = without(world(), 'pr-watch-tools-runner')
+    assert.deepEqual(split, whole)
+    assert.deepEqual(lines(lanesRun, { ...gone, lines: split }), lines(lanesRun, { ...gone, lines: whole }))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

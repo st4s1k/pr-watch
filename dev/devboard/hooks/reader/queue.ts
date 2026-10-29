@@ -6,7 +6,7 @@
 // docs sweep (reader/docsweep.ts).
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
-import { asRecord, readJson, str, type Io } from './io.ts'
+import { asRecord, pastLogLines, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
 import { inboxTitle, stillAsked } from './asks.ts'
 import { docsSweep } from './docsweep.ts'
@@ -68,7 +68,7 @@ export async function queue(io: Io, f: Files, item: string | null, bug: string |
   const { list: bugs, titles: bugTitles } = await laneList(io, f, 'bugs', bug)
   const { list: testfix, titles: testTitles } = await laneList(io, f, 'tests', test)
   const { list: rustList, titles: rustTitles } = await laneList(io, f, 'rust', rust)
-  const flaky = recentFlaky((await io.read(f.flaky)) ?? '', io.now)
+  const flaky = recentFlaky((await pastLogLines(io, f.flaky)).join('\n'), io.now)
   return { next: items, count: items.length, bugs, testfix, rust: rustList,
     groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles, ...rustTitles]), flaky,
     docs: await docsSweep(io, f) }

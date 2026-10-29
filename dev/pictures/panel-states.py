@@ -12,6 +12,7 @@ per state, one column per variant."""
 import argparse
 import base64
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -154,6 +155,7 @@ def main():
     time.sleep(1)
     chrome.kill()
     subprocess.run(["pkill", "-f", f"user-data-dir={profile}"])
+    shutil.rmtree(profile, ignore_errors=True)      # a mockup leaves no Chrome profile
     subprocess.run(["sips", "-s", "dpiWidth", "144", "-s", "dpiHeight", "144", png], stdout=subprocess.DEVNULL)
     print(png)
     if not a.no_open:

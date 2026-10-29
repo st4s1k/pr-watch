@@ -206,7 +206,7 @@ test('the watchdog survives a look that throws, and says so', async () => {
     throw new Error('boom')
   }
   assert.equal(await watch(w), 0)
-  assert.deepEqual(w.said, ['watchdog: flow look failed (boom)'])
+  assert.deepEqual(w.said, ['watchdog: cut or flow look failed (boom)'])
 })
 
 test('a states command that fails once keeps the open signals said: they are not told again', () => {

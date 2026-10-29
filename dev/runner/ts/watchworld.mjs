@@ -1,7 +1,8 @@
 // The watchdog's world (runner/ts/watchdog.ts), read and written for real: the switches' world (controlworld.mjs),
 // state/STOPPED, queue.log's lines, the clock, a nap that Stop ends, the doctor session in ../pr-watch, the processes
 // (ps) and the tmux panes, the waits (Pause, the health check), the Mac's sleep and dark wake, its own code's stamp and
-// its restart in its own tmux pane, the flow look's reads and its message to pr-watch-dev (flowworld.mjs).
+// its restart in its own tmux pane, the flow look's reads and its message to pr-watch-dev (flowworld.mjs), the parked
+// items' facts and their move back (queuedir.mjs).
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -13,6 +14,7 @@ import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { flowWorld } from './flowworld.mjs'
 import { laneMark, setLaneMark } from './lanestate.mjs'
+import { parkFacts, unparkAll } from './queuedir.mjs'
 import { releaseClock } from './releasetime.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
@@ -46,6 +48,17 @@ export function watchWorld(given) {
     ...controlWorld(f),
     ...flowWorld(f),
     ...releaseClock(f.repo),
+    parkFacts,
+    unparkAll: (back) => {                          // the move's queue.log line says who (only for this call)
+      const was = process.env.QUEUE_BY
+      process.env.QUEUE_BY = 'the watchdog'
+      try {
+        return unparkAll(back)
+      } finally {
+        if (was === undefined) delete process.env.QUEUE_BY
+        else process.env.QUEUE_BY = was
+      }
+    },
     laneMark: (key, kind) => laneMark(f.s, key, kind),
     setLaneMark: (key, kind, text) => setLaneMark(f.s, key, kind, text),
     stopped: loop.stopped,

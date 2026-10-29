@@ -7,7 +7,8 @@
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
 // Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
-// It also reads PR Watch's move log every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts).
+// It also reads PR Watch's move log every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts), and puts a parked
+// item back in its lane when all its Waits are met (parkwaits.ts).
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -20,6 +21,7 @@ import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
 import { HAND, laneLines, LANES, leftToYou, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { flowLook, type FlowWorld } from './flowlook.ts'
+import { parkLook, type ParkWorld } from './parkwaits.ts'
 import type { MacWait } from './macwait.ts'
 import { cutDue, type ReleaseWorld } from './release.ts'
 import { procsOf, releaseIn } from './trouble.ts'
@@ -36,7 +38,7 @@ const UP = '.watchdog-up'                           // the lanes' tmux sessions 
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
 
-export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
+export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & ParkWorld & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
   tagged(version: string): boolean                 // that release is tagged on origin
   unreleased(): boolean                             // main has app changes and an Unreleased section after the newest tag
   table(): Proc[]                                   // every process (ps)
@@ -278,7 +280,12 @@ export async function watch(w: WatchWorld): Promise<number> {
       cutLeft(w)
       flowLook(w)                                   // PR Watch's flow, at most once per 10 min (flowlook.ts)
     } catch (e) {
-      w.say(`watchdog: flow look failed (${e instanceof Error ? e.message : e})`)   // never the watchdog's end
+      w.say(`watchdog: cut or flow look failed (${e instanceof Error ? e.message : e})`)   // never the watchdog's end
+    }
+    try {
+      parkLook(w)                                   // parked items whose Waits are met go back to their lane (parkwaits.ts)
+    } catch (e) {
+      w.say(`watchdog: parked look failed (${e instanceof Error ? e.message : e})`)
     }
   }
 }

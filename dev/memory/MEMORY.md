@@ -3,7 +3,7 @@
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; decisions go to DECISIONS.md the same day; keep going when told to do the queue
 - [Machine and tools](machine-and-tools.md) — Ghostty and terminals; network check by curl; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder
-- [Git and GitHub](git-and-github.md) — no Co-Authored-By or Claude line; private st4s1k copy, the maintainer pushes there; delete only on the maintainer's word
+- [Git and GitHub](git-and-github.md) — no Co-Authored-By or Claude line; private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word
 - [Usage](usage.md) — week only, in %; gate points read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
 - [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused
 - [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule

@@ -2,7 +2,10 @@
 name: git-and-github
 description: "Commits and repos: no Co-Authored-By or Claude line, the private personal copy, delete only on the maintainer's word"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 537d8f00-a76e-40c0-bc9a-86c5ee164bc4
+  modified: 2026-10-29T16:14:43.221Z
 ---
 
 ## No Co-Authored-By trailer
@@ -18,8 +21,9 @@ Commits in pr-watch carry no Co-Authored-By line and no Claude attribution.
 Since 2026-10-15 github.com/st4s1k/pr-watch is a private copy of pr-watch with its full history (the maintainer: "make
 the repo private and we'll clean up later, main thing is to keep it sync"). origin has two push addresses, the
 company's and this one, so every push from the clone and its worktrees (all the runners) lands in both. Actions are off
-there. Releases were copied once, up to v1.172.8 (2026-10-15), by a one-off script now deleted; later releases are not
-copied (one-offs are cleaned up, see [[initiative]]).
+there. Releases land there too: on 2026-10-29 both had all 985 releases, the latest with the same DMG and prw assets.
+A push that failed only on github.com leaves gaps (that day: tags v1.209.3 and v1.263.4 and one tools branch);
+compare `git ls-remote --tags origin` with `personal`, and `gh release list` on both, to check the sync.
 
 **Why:** it becomes public later, made from a filtered export (WORK.md, Later, "Public copy"), never this history.
 2026-10-15 the maintainer opened a second way: "consider the posibility to rewrite git history, in the future, when we
@@ -32,8 +36,10 @@ over every file in every commit, since old commits still hold company words the 
 The maintainer, 2026-10-15, asked whether to strip them sooner: "with the rewrite". New commits get none since
 d6afe21f (dev/git-hooks/commit-msg, see "No Co-Authored-By trailer"), so the count stops growing.
 
-**How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude Code's
-auto mode blocks Claude from pushing company code to the personal account as such: the maintainer runs those steps.
+**How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude may
+push there itself: since 2026-10-29 `.claude/settings.local.json` allows `git push personal *` and
+`dev/release-mirror.sh` (the maintainer: "I want you to be able to do it"); auth is gh's github.com login over HTTPS, so
+no SSH key is needed. The release mirror catches up missing tags, branches and releases at every release.
 Before the copy goes public: suggest what to clean (see [[initiative]]), and Buy Me a Coffee for donations.
 
 ## No rushed deletes

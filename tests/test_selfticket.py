@@ -24,7 +24,7 @@ import selfreview  # noqa: E402
 import selfstart  # noqa: E402
 import selfticket  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import decisions  # noqa: E402
+from tickets import decisions, ticketroot  # noqa: E402
 
 SEARCH = "/rest/api/3/search/jql"
 SITE, HEAD, TEXT = "https://jira.example.com", "1990000aaaa", "texthash0001"
@@ -51,6 +51,9 @@ class Check(unittest.TestCase):
                        "API-4800": issue("API-4800", comments=["7"])}
         self.kit = Kit(jira=fakes.Jira({SEARCH: search(self.issues)}))
         self.addCleanup(self.kit.close)
+        spawn = mock.patch.object(ticketroot, "spawn")      # no process asks Jira
+        spawn.start()
+        self.addCleanup(spawn.stop)
         self.config = {"state_dir": self.kit.state_dir, "jira_site": SITE + "/", "repos": [API]}
         with open(os.path.join(self.kit.state_dir, "dashboard-cards.json"), "w") as cards:
             json.dump({"fetchedAt": None, "repos": {"api": {"mine": [{"number": 5, "head": HEAD}]}}}, cards)

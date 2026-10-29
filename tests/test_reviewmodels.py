@@ -229,7 +229,7 @@ class Week(Case):
 
 class Card(Case):
     def test_a_pass_s_card_says_its_model(self):
-        config = prwatch.expand({"state_dir": self.state, "repos": [], "me": "octo-reviewer"})
+        config = dict(prwatch.expand({"repos": [], "me": "octo-reviewer"}), state_dir=self.state)
         prwatch.write_json(background.home(config, "sessions.json"), {"review-api-215": {
             "name": "review-api-215", "repo": "api", "pr": 215, "session": "s-1", "private": True, "limit": 30,
             "stay": 30, "startedAt": T0.strftime(prwatch.STAMP), "kind": "mine_recheck", "model": "sonnet",

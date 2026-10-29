@@ -1,5 +1,6 @@
 """A background session started under mocks (bin/reviews/launch.py start()): no tmux, no Claude, nothing on the screen.
 What it hands tmux's new-session, to read the session's prompt and flags."""
+import contextlib
 import os
 import subprocess
 import sys
@@ -17,11 +18,14 @@ TMUX_MAX = 16 * 1024                                   # what tmux sends its ser
 def new_session(config, repo, entry, where, now, session, here, raw=False, claude_dir=None):
     """start() of the queue `entry` as Claude Code session `session`, its scripts in `here`: the arguments of its tmux
     new-session as the session gets them (CLAUDE, then its prompt, then its flags: run_as()); raw: as tmux gets them.
-    claude_dir: the folder of the person's Claude Code settings (CLAUDE_CONFIG_DIR); none: no hook of theirs rewrites
-    a command, whatever this Mac's settings hold (hookrewrites.py)."""
+    claude_dir: the folder of the person's Claude Code settings (CLAUDE_CONFIG_DIR); none: it is <where>/.claude (the
+    pass's project folder is made there, not in the Mac's home) and no hook of theirs rewrites a command, whatever
+    this Mac's settings hold (hookrewrites.py)."""
     calls = []
-    own = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": claude_dir}) if claude_dir \
-        else mock.patch.object(hookrewrites, "prefixes", return_value=[])
+    own = contextlib.ExitStack()
+    own.enter_context(mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": claude_dir or os.path.join(where, ".claude")}))
+    if not claude_dir:
+        own.enter_context(mock.patch.object(hookrewrites, "prefixes", return_value=[]))
 
     def answer(*args, server=None):
         calls.append(args)

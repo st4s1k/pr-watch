@@ -112,8 +112,8 @@ user's Mac has one owner and a lifetime", "A pass never starts for a head alread
   `register()`, for the drop at a save); Settings' pattern of a list (`settings.api.one_of`: `model_rules()`); a
   pass's short-pass kind, your private review's kind, its latest pass and Review now (`kind_of()`); what a session
   does, in words (`bin/sessionjob.py`: `session_started()`).
-- From the environment: `HOME` (`~/.claude/projects/<project>/<session>.jsonl`, a session's log for the action
-  counts); `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` (Claude Code's own model and effort, as Claude Code picks
+- From the environment: `CLAUDE_CONFIG_DIR`, else `HOME` (`<it>/projects/<project>/...`: a session's log for the
+  action counts, and each pass's own folder, `projectfolder.py`); `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` (Claude Code's own model and effort, as Claude Code picks
   them: `claude_defaults()`).
 
 ## What it gives

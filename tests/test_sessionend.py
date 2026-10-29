@@ -50,7 +50,8 @@ class Finished(unittest.TestCase):
                       mock.patch.object(health, "transcript", return_value=None),     # no Claude Code log to read
                       mock.patch.object(jobwait, "ended"),                               # no update waits
                       mock.patch.object(job_wait, "ended"),                              # nor after a mark
-                      mock.patch.dict(os.environ, {"PR_WATCH_NOW": NEXT_TURN})):
+                      mock.patch.dict(os.environ, {"PR_WATCH_NOW": NEXT_TURN,
+                                                   "CLAUDE_CONFIG_DIR": os.path.join(self.state, "claude")})):
             patch.start()
             self.addCleanup(patch.stop)
         self.sessions({NAME: {"name": NAME, "repo": "api", "pr": 215, "session": "s-1", "startedAt": STARTED,

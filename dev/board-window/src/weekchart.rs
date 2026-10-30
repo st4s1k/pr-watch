@@ -201,7 +201,8 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
                     .anchor(egui::Align2::RIGHT_BOTTOM),
                 );
             }
-            let at = p.pointer_coordinate();
+            // only inside the chart: the plot's own pointer reads the whole window
+            let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
             if let Some(at) = at {
                 if (0.0..=100.0).contains(&at.x) {
                     p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));

@@ -83,7 +83,7 @@ use std::sync::{Arc, Mutex};
 /// and which page, the one row opened in place, the log opened, each choice's and dropdown's pick, the day the Day
 /// view shows, each switch, every press, and what runs them
 pub struct Board {
-    pub read: Value,
+    pub read: Arc<Value>,
     pub folded: HashSet<String>,
     pub touched: HashMap<String, bool>, // the parts you folded or opened, and whether each is folded now (kept)
     pub sorts: HashMap<String, (usize, bool)>, // a table's column and whether it goes up
@@ -156,7 +156,7 @@ impl Board {
             }
         });
         Board {
-            read,
+            read: Arc::new(read),
             folded: FOLDED.iter().map(|k| k.to_string()).collect(),
             touched: HashMap::new(),
             sorts: HashMap::new(),
@@ -205,7 +205,7 @@ impl Board {
         // the window shows the press at once; the next read confirms it, a failed command brings the old state back
         if let Some((args, old)) = steps
             .first()
-            .and_then(|args| Some((args, now::apply(&mut self.read, args)?)))
+            .and_then(|args| Some((args, now::apply(Arc::make_mut(&mut self.read), args)?)))
         {
             self.holds.note(what, args, &old);
             self.undo.insert(what.to_string(), old);
@@ -223,7 +223,7 @@ impl Board {
             Ok(mut read) => {
                 chart::fill(&mut read);
                 self.holds.over(&mut read);
-                self.read = read;
+                self.read = Arc::new(read);
                 self.undo.clear();
                 self.read_failed = false;
                 // a switch or a pick shows what the files say again (one a command changed, or another way did)
@@ -250,9 +250,9 @@ impl Board {
             match (d.answer, d.then) {
                 (Err(why), _) => {
                     if let Some(old) = old {
-                        self.read = old;
+                        self.read = Arc::new(old);
                     }
-                    self.holds.failed(&d.what, &mut self.read);
+                    self.holds.failed(&d.what, Arc::make_mut(&mut self.read));
                     self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why)));
                 }
                 (Ok(answer), Then::Suite) => self.suite = Some(run::suite_lines(&answer)),

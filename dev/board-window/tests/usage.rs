@@ -169,6 +169,31 @@ fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
 }
 
 #[test]
+fn the_week_chart_lights_a_day_only_while_the_pointer_is_inside() {
+    // the maintainer, 2026-10-30: the chart's cursor followed the pointer anywhere in the window
+    let mut h = board(WIDE);
+    settle(&mut h);
+    let chart = card(&h, "WEEK CHART").frame;
+    let (_, from, to) = days()[1];
+    let x = chart.lerp_inside(egui::vec2(((from + to) / 2.0 / 100.0) as f32, 0.5)).x;
+    // the chart asks for a frame by itself only when its lit day changes (egui asks on a pointer move, too)
+    let chart_asks = |h: &mut Harness<'static, Board>| {
+        (0..8)
+            .filter(|_| {
+                h.step();
+                h.ctx.repaint_causes().iter().any(|c| c.to_string().contains("weekchart.rs"))
+            })
+            .count()
+    };
+    h.hover_at(egui::pos2(x, chart.top() - 20.0));
+    assert_eq!(chart_asks(&mut h), 0, "a pointer above the chart lights a day");
+    h.hover_at(egui::pos2(x, chart.center().y));
+    assert!(chart_asks(&mut h) >= 1, "a pointer inside the chart lights no day");
+    settle(&mut h);
+    assert!(shows(&h, "Tue 27 Oct"), "a pointer on Tuesday shows no day");
+}
+
+#[test]
 fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
     // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour
     for held in [false, true] {

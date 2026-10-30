@@ -1,0 +1,26 @@
+//! The state tables of a PR and of a PR's items (a finding, a comment, a handed change, a failing check).
+#![deny(clippy::wildcard_enum_match_arm)]
+mod item;
+mod pr;
+
+use prw_core::table::Registry;
+
+pub fn register(registry: &mut Registry) {
+    registry.add(pr::table());
+    registry.add(item::table());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tables_are_whole() {
+        let mut registry = Registry::default();
+        register(&mut registry);
+        assert_eq!(registry.names(), ["pr", "item"]);
+        for table in registry.tables() {
+            table.check().unwrap();
+        }
+    }
+}

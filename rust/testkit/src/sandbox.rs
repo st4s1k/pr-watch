@@ -1,0 +1,203 @@
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Once;
+
+use serde_json::Value;
+
+static COUNT: AtomicUsize = AtomicUsize::new(0);
+static BUILT: Once = Once::new();
+
+/// What one run of a program said.
+pub struct Run {
+    pub code: i32,
+    pub out: String,
+    pub err: String,
+}
+
+impl Run {
+    /// The answer as JSON; a test fails when it is not.
+    pub fn json(&self) -> Value {
+        serde_json::from_str(&self.out)
+            .unwrap_or_else(|why| panic!("not JSON ({why}): {}\nstderr: {}", self.out, self.err))
+    }
+}
+
+/// A temp state folder with a config.json, a temp HOME and a bin folder with the fake gh as `gh`. Gone when dropped.
+pub struct Sandbox {
+    root: PathBuf,
+    prw: PathBuf,
+}
+
+impl Sandbox {
+    /// `prw` is the built program under test (`env!("CARGO_BIN_EXE_prw")`).
+    pub fn new(prw: &str) -> Sandbox {
+        let root = env::temp_dir().join(format!(
+            "prw-sandbox-{}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::SeqCst)
+        ));
+        let sandbox = Sandbox {
+            root,
+            prw: PathBuf::from(prw),
+        };
+        for folder in [sandbox.state(), sandbox.home(), sandbox.bin()] {
+            fs::create_dir_all(folder).expect("a sandbox folder");
+        }
+        fs::write(sandbox.state().join("config.json"), "{}\n").expect("config.json");
+        let fake = sandbox.fake("fake-gh");
+        fs::copy(&fake, sandbox.bin().join(exe("gh"))).expect("the fake gh in bin");
+        sandbox.world(r#"{"answers": []}"#);
+        sandbox
+    }
+
+    pub fn state(&self) -> PathBuf {
+        self.root.join("state")
+    }
+
+    pub fn home(&self) -> PathBuf {
+        self.root.join("home")
+    }
+
+    pub fn bin(&self) -> PathBuf {
+        self.root.join("bin")
+    }
+
+    fn world_file(&self) -> PathBuf {
+        self.root.join("gh-world.json")
+    }
+
+    fn gh_log(&self) -> PathBuf {
+        self.root.join("gh-calls.log")
+    }
+
+    /// Replace the fake gh's world file: `{"answers": [{"args": ["pr", "list"], "stdout": "...", "code": 0}]}`.
+    pub fn world(&self, json: &str) {
+        fs::write(self.world_file(), json).expect("the world file");
+    }
+
+    /// Every call the fake gh got, as its arguments.
+    pub fn gh_calls(&self) -> Vec<Vec<String>> {
+        fs::read_to_string(self.gh_log())
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a call line"))
+            .collect()
+    }
+
+    /// The command for `program` with the sandbox's environment and nothing of the real one that matters.
+    pub fn command(&self, program: &Path) -> Command {
+        let mut command = Command::new(program);
+        let path = env::join_paths(
+            std::iter::once(self.bin())
+                .chain(env::split_paths(&env::var_os("PATH").unwrap_or_default())),
+        )
+        .expect("a PATH");
+        command
+            .env("PATH", path)
+            .env("HOME", self.home())
+            .env("USERPROFILE", self.home())
+            .env("PRW_STATE_DIR", self.state())
+            .env("FAKE_GH_WORLD", self.world_file())
+            .env("FAKE_GH_LOG", self.gh_log())
+            .env("PRW_BIN", &self.prw)
+            .env_remove("PRW_NOW");
+        command
+    }
+
+    pub fn prw(&self, args: &[&str]) -> Run {
+        self.run(self.prw_command(args))
+    }
+
+    /// `prw` with the clock fixed at `now` (`PRW_NOW`: a day, or a day and a time).
+    pub fn prw_at(&self, now: &str, args: &[&str]) -> Run {
+        let mut command = self.prw_command(args);
+        command.env("PRW_NOW", now);
+        self.run(command)
+    }
+
+    /// The fake gh, called as a program finds it on PATH.
+    pub fn gh(&self, args: &[&str]) -> Run {
+        let mut command = self.command(&self.bin().join(exe("gh")));
+        command.args(args);
+        self.run(command)
+    }
+
+    /// The fake claude playing `script`: one line each, `prw <words>`, or `hook <words> -- <stdin>`.
+    pub fn claude(&self, script: &str) -> Run {
+        let file = self.root.join("claude-script.txt");
+        fs::write(&file, script).expect("a script");
+        let mut command = self.command(&self.fake("fake-claude"));
+        command.arg(file);
+        self.run(command)
+    }
+
+    fn prw_command(&self, args: &[&str]) -> Command {
+        let mut command = self.command(&self.prw);
+        command.args(args);
+        command
+    }
+
+    fn run(&self, mut command: Command) -> Run {
+        let output = command.output().expect("the program runs");
+        Run {
+            code: output.status.code().unwrap_or(-1),
+            out: String::from_utf8_lossy(&output.stdout).into_owned(),
+            err: String::from_utf8_lossy(&output.stderr).into_owned(),
+        }
+    }
+
+    /// A fake's file next to prw, built first when it is not there or is older than its source.
+    fn fake(&self, name: &str) -> PathBuf {
+        let target = self.prw.parent().expect("prw has a folder");
+        BUILT.call_once(|| {
+            let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+            let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+            let mut build = Command::new(cargo);
+            build
+                .args([
+                    "build",
+                    "--quiet",
+                    "-p",
+                    "testkit",
+                    "--bins",
+                    "--manifest-path",
+                ])
+                .arg(manifest)
+                .arg("--target-dir")
+                .arg(target.parent().expect("a target folder"));
+            if target.ends_with("release") {
+                build.arg("--release");
+            }
+            assert!(
+                build.status().expect("cargo runs").success(),
+                "the fakes build"
+            );
+        });
+        target.join(exe(name))
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
+fn exe(name: &str) -> String {
+    format!("{name}{}", env::consts::EXE_SUFFIX)
+}
+
+/// A bare git repo in `folder`, as a temp remote: its path is the remote's url.
+pub fn git_remote(folder: &Path) -> PathBuf {
+    let remote = folder.join("remote.git");
+    let status = Command::new("git")
+        .args(["init", "--quiet", "--bare"])
+        .arg(&remote)
+        .status()
+        .expect("git runs");
+    assert!(status.success(), "git init --bare");
+    remote
+}

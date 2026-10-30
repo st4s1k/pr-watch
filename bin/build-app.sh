@@ -73,7 +73,7 @@ if [ -z "$LINK" ]; then
   prws=()
   for arch in $ARCHS; do
     case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-    CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$CARGO" build --release --locked --target "$triple" --manifest-path "$REPO_DIR/rust/Cargo.toml" \
+    CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$CARGO" build --release --locked -p prw --target "$triple" --manifest-path "$REPO_DIR/rust/Cargo.toml" \
       || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
     prws+=("$REPO_DIR/rust/target/$triple/release/prw")
   done

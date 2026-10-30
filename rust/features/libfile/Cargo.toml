@@ -1,0 +1,10 @@
+[package]
+name = "prw-libfile"
+description = "prw libfile: a file of a library a repo pins, read from a package cache"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+zip.workspace = true

@@ -2,6 +2,7 @@
 //! repo pins really ships, which the reference repos (read at their latest main) cannot say. It only reads, and only
 //! inside the caches in caches.rs: a review's allowed list stays tight, so no unzip is on it.
 //!
+//! ```text
 //!     libfile <jar>              the jar's entries, one per line
 //!     libfile <folder>           the folder's files, relative, sorted
 //!     libfile <file>             that file's text
@@ -9,11 +10,11 @@
 //!     libfile <jar|folder> <entry>     that entry's text
 //!
 //!     libfile <cache|folder|jar> --find <name>    the folders, files and jar entries whose name holds <name>
-//!     libfile --find <name>      the same in every known cache (in caches.rs's order)
 //!     libfile <cache|folder|jar> --grep <text> [--include <glob>]   the files (jar: entries) that hold <text>
+//! ```
 //!
-//! Exit 1: no such entry or folder, or the entry is not text; 2: no such path, a path not in a cache, or an
-//! archive that cannot be read.
+//! Exit 1: no such entry or folder, or the entry is not text; 2: no such path, a flag where the path goes, a path not
+//! in a cache, or an archive that cannot be read.
 mod archive;
 mod caches;
 mod folder;
@@ -69,10 +70,9 @@ pub fn run(args: &[String]) -> ExitCode {
 fn read(args: &[String]) -> Reply {
     let (shown, entry) = match args {
         [flag] if flag == "--help" || flag == "-h" => return Ok(format!("{USAGE}\n")),
-        [flag, ..] if flag == "--find" => {
-            let query = search::parse(args)?;
+        [flag, ..] if flag.starts_with("--") && flag != "--help" => {
             let (_, caches) = here()?;
-            return search::run_default(&caches, &query);
+            return Err(caches.path_first(flag));
         }
         [path] => (path, ""),
         [path, flag, ..] if flag.starts_with("--") => {

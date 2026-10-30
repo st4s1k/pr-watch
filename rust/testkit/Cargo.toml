@@ -1,0 +1,18 @@
+[package]
+name = "testkit"
+description = "The outside tests' kit: the sandbox and the fakes (gh, claude, Jira, git remotes)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[[bin]]
+name = "fake-gh"
+path = "src/bin/fake-gh.rs"
+
+[[bin]]
+name = "fake-claude"
+path = "src/bin/fake-claude.rs"

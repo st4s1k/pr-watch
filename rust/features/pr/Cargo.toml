@@ -1,0 +1,10 @@
+[package]
+name = "prw-pr"
+description = "The state tables of a PR and a PR's items"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true

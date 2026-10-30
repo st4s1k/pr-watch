@@ -1,0 +1,104 @@
+//! A ticket's step, from reading it to done (dev/specs/state-machine.md). Its PR's states are the PR table's.
+use prw_core::states;
+use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};
+
+states!(Step {
+    Read,
+    Plan,
+    PlanReady,
+    Build,
+    Test,
+    Pr,
+    Finishing,
+    Done,
+    Over,
+    NotYours,
+    Stopped,
+});
+
+const fn waits(id: &'static str, word: &'static str, owner: Owner, limit: Option<u32>) -> StateDef {
+    StateDef {
+        id,
+        word,
+        owner,
+        limit,
+        end: false,
+    }
+}
+
+fn def(state: Step) -> StateDef {
+    match state {
+        Step::Read => waits("read", "Reading", Owner::Session("plan"), Some(60)),
+        Step::Plan => waits("plan", "Planning", Owner::Session("plan"), Some(60)),
+        Step::PlanReady => waits("plan_ready", "Plan ready", Owner::You, None),
+        Step::Build => waits("build", "Building", Owner::Session("build"), Some(75)),
+        Step::Test => waits("test", "Testing", Owner::Session("build"), Some(60)),
+        Step::Pr => waits("pr", "PR open", Owner::App, None),
+        Step::Finishing => waits("finishing", "Finishing", Owner::Session("build"), Some(120)),
+        Step::Done => StateDef {
+            id: "done",
+            word: "Done",
+            owner: Owner::Nobody,
+            limit: None,
+            end: true,
+        },
+        Step::Over => waits("over", "Over", Owner::App, None),
+        Step::NotYours => waits("not_yours", "Not yours", Owner::You, None),
+        Step::Stopped => waits("stopped", "Stopped", Owner::You, None),
+    }
+}
+
+const SESSION: &[Who] = &[Who::Session];
+const CHECK: &[Who] = &[Who::Check];
+const YOU_OR_SESSION: &[Who] = &[Who::You, Who::Session];
+const CHECK_OR_SESSION: &[Who] = &[Who::Check, Who::Session];
+const CHECK_OR_YOU: &[Who] = &[Who::Check, Who::You];
+const STOPPERS: &[Who] = &[Who::App, Who::Check, Who::You];
+const RESUMERS: &[Who] = &[Who::App, Who::You];
+const BACK: &[Who] = &[Who::Check, Who::You, Who::Session];
+
+const FIRST: [First<Step>; 2] = [("read", Step::Read, SESSION), ("plan", Step::Plan, SESSION)];
+
+/// The steps a ticket works through, which a reassignment or Stop can interrupt.
+const WORKING: [Step; 6] = [
+    Step::Read,
+    Step::Plan,
+    Step::PlanReady,
+    Step::Build,
+    Step::Test,
+    Step::Pr,
+];
+
+fn moves() -> Vec<Move<Step>> {
+    let mut rows: Vec<Move<Step>> = vec![
+        (Step::Read, "plan", Step::Plan, SESSION),
+        (Step::Plan, "written", Step::PlanReady, SESSION),
+        (Step::PlanReady, "changes", Step::Plan, SESSION),
+        (Step::PlanReady, "build_it", Step::Build, YOU_OR_SESSION),
+        (Step::Build, "test", Step::Test, SESSION),
+        (Step::Test, "fix", Step::Build, SESSION),
+        (Step::Test, "pr_opened", Step::Pr, SESSION),
+        (Step::Pr, "change_asked", Step::Build, SESSION),
+        (Step::Pr, "merged", Step::Finishing, CHECK_OR_SESSION),
+        (Step::Pr, "pr_closed", Step::Over, CHECK),
+        (Step::Finishing, "delivered", Step::Done, SESSION),
+        (Step::Finishing, "late", Step::Over, CHECK),
+        (Step::Over, "finished_late", Step::Done, SESSION),
+        (Step::NotYours, "back_on_it", Step::Plan, BACK),
+        (Step::Stopped, "resume", Step::Read, RESUMERS),
+    ];
+    for from in [Step::Pr, Step::Finishing, Step::Over] {
+        rows.push((from, "all_merged", Step::Done, CHECK));
+    }
+    for from in WORKING {
+        rows.push((from, "reassigned", Step::NotYours, CHECK_OR_YOU));
+    }
+    for from in [Step::Read, Step::Plan, Step::Build, Step::Test] {
+        rows.push((from, "stop", Step::Stopped, STOPPERS));
+    }
+    rows
+}
+
+pub fn table() -> TableDef {
+    build("step", Step::ALL, def, &FIRST, &moves())
+}

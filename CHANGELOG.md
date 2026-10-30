@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### prw has a core, a testkit and the door for every state
+- **Added** Nothing changes for you yet: `prw` is built beside the old app and nothing calls it. It now has `prw version`,
+  `prw db`, `prw paths`, `prw tables`, `prw state move|list|moves|forget`, `prw logs rotate` and `prw daily`, with
+  `--json` answers that carry a `version`.
+- **Added** A PR, a ticket's step, a question, a session, a PR's item and a review pass have state tables. A move no table
+  row allows is refused with one line, and the key is parked.
+- **Added** `pr-watch.db` keeps the states and the moves, in WAL mode, with one `BEGIN IMMEDIATE` transaction per move.
+- **Changed** `prw libfile --find <name>` with no path now exits 2 and names the caches. Put the path first.
+
 ## v1.265.34 · 2026-10-30
 
 ### Fixed a review's end-pass running past the 120 s Bash limit

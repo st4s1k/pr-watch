@@ -54,7 +54,7 @@ def cargo() -> Optional[str]:
 def build(tool: str, repo_dir: str, target: str) -> str:
     """`cargo build --release` in rust/, its binary copied to `target`."""
     with tempfile.TemporaryDirectory(prefix=".prw-build-") as scratch:      # not in rust/: kept versions copy a checkout
-        done = subprocess.run([tool, "build", "--release", "--locked", "--manifest-path",
+        done = subprocess.run([tool, "build", "--release", "--locked", "-p", "prw", "--manifest-path",
                                os.path.join(repo_dir, "rust", "Cargo.toml")], capture_output=True, text=True,
                               env={**os.environ, "CARGO_TARGET_DIR": scratch})
         if done.returncode:

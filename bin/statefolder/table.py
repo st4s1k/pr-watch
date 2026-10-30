@@ -31,7 +31,9 @@ TABLE = [
     ("archive/*", LOGS, "archive"),
     ("config.json", "bin/settings/", "kept"),
     ("ui.json", "dashboard/looks.py", "kept"),
-    ("pr-watch.db*", "rust/prw/", "kept"),                  # not written yet: prw opens it (DECISIONS.md)
+    ("pr-watch.db*", "rust/core/", "kept"),                  # prw-core's store opens it (DECISIONS.md)
+    ("logs/*.log", "rust/core/", "log"),                    # prw-core's log: one line per event, today only
+    ("logs/archive/*", "rust/core/", "archive"),
     ("*.lock", "bin/core/files.py", "mark"),
     ("*.broken", "bin/core/files.py", "mark"),
     ("config.json.bak", "bin/settings/save.py", "mark"),

@@ -1,0 +1,113 @@
+//! One parser for words and flags, and how a word answers. Exit 0 is the answer, 1 is refused with one line,
+//! 2 is a usage error or a broken thing with one line on stderr. A `--json` answer carries `"version"`, pinned by a
+//! test: it is PR Watch's public interface.
+use std::process::ExitCode;
+
+use serde_json::{Map, Value};
+
+/// The version every `--json` answer carries.
+pub const VERSION: u32 = 1;
+
+/// Flags that take the next token as their value.
+const VALUED: [&str; 6] = [
+    "--by",
+    "--keep",
+    "--since",
+    "--state-dir",
+    "--version",
+    "--why",
+];
+const PLAIN: [&str; 1] = ["--json"];
+
+/// A call that ends without an answer: the exit code and the one line for stderr.
+#[derive(Debug)]
+pub struct Failure {
+    pub code: u8,
+    pub line: String,
+}
+
+pub type Reply = Result<String, Failure>;
+
+/// Exit 1: the call is understood and refused.
+pub fn refused(line: impl Into<String>) -> Failure {
+    Failure {
+        code: 1,
+        line: line.into(),
+    }
+}
+
+/// Exit 2: a wrong call, or something broken.
+pub fn usage(line: impl Into<String>) -> Failure {
+    Failure {
+        code: 2,
+        line: line.into(),
+    }
+}
+
+/// Print the answer or the one line, and give the exit code.
+pub fn finish(reply: Reply) -> ExitCode {
+    match reply {
+        Ok(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(failure) => {
+            eprintln!("prw: {}", failure.line);
+            ExitCode::from(failure.code)
+        }
+    }
+}
+
+/// A `--json` answer: `fields` with the version first.
+pub fn json(fields: Value) -> String {
+    let mut body = Map::new();
+    body.insert("version".into(), VERSION.into());
+    if let Value::Object(fields) = fields {
+        body.extend(fields);
+    }
+    format!("{}\n", Value::Object(body))
+}
+
+/// The words and the flags of one call, in any order.
+pub struct Args {
+    words: Vec<String>,
+    flags: Vec<(String, Option<String>)>,
+}
+
+impl Args {
+    pub fn parse(raw: &[String]) -> Result<Args, Failure> {
+        let mut words = Vec::new();
+        let mut flags = Vec::new();
+        let mut tokens = raw.iter();
+        while let Some(token) = tokens.next() {
+            if VALUED.contains(&token.as_str()) {
+                let value = tokens
+                    .next()
+                    .ok_or_else(|| usage(format!("{token} needs a value")))?;
+                flags.push((token.clone(), Some(value.clone())));
+            } else if PLAIN.contains(&token.as_str()) {
+                flags.push((token.clone(), None));
+            } else if token.starts_with("--") {
+                return Err(usage(format!("{token} is not a flag of any word")));
+            } else {
+                words.push(token.clone());
+            }
+        }
+        Ok(Args { words, flags })
+    }
+
+    pub fn words(&self) -> Vec<&str> {
+        self.words.iter().map(String::as_str).collect()
+    }
+
+    pub fn json(&self) -> bool {
+        self.flags.iter().any(|(name, _)| name == "--json")
+    }
+
+    pub fn flag(&self, name: &str) -> Option<&str> {
+        self.flags
+            .iter()
+            .find(|(flag, _)| flag == name)
+            .and_then(|(_, value)| value.as_deref())
+    }
+}

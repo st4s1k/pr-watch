@@ -39,7 +39,7 @@ pr-watch's scripts, written exactly so in each call: {watch}, {review_status}, {
 questions), {refs} (the reference repos: only it) \
 and {libfile} libfile <path> [<entry>] (a file of a library the repo pins, in a package cache: Maven's or Gradle's jars, \
 Go's, Cargo's or NuGet's cache, or this checkout's node_modules or .venv; \
-{libfile} libfile --find <name> finds the folders, files and jar entries whose name holds it in every known cache (<cache or folder> --find <name> in one), --grep <text> [--include <glob>] \
+{libfile} libfile <cache or folder> --find <name> finds the folders, files and jar entries whose name holds it, --grep <text> [--include <glob>] \
 the files that hold it).
 Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \

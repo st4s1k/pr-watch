@@ -1,0 +1,52 @@
+//! Every path prw writes, with its owner and its lifetime. A file prw writes is named here first.
+use std::path::{Path, PathBuf};
+
+/// One thing prw keeps in the state folder.
+pub struct Entry {
+    pub path: &'static str,
+    pub owner: &'static str,
+    pub lifetime: &'static str,
+}
+
+pub const ENTRIES: [Entry; 4] = [
+    Entry {
+        path: "pr-watch.db",
+        owner: "prw-core's store",
+        lifetime: "kept; a key's rows go N days after its end state",
+    },
+    Entry {
+        path: "logs/<name>.log",
+        owner: "prw-core's log",
+        lifetime: "today; then archived",
+    },
+    Entry {
+        path: "logs/archive/<name>-YYYY-MM-DD.log.gz",
+        owner: "prw-core's log",
+        lifetime: "Keep logs for N days (7 by default)",
+    },
+    Entry {
+        path: "config.json",
+        owner: "the maintainer's settings; prw only reads it",
+        lifetime: "kept",
+    },
+];
+
+pub fn config(state_dir: &Path) -> PathBuf {
+    state_dir.join("config.json")
+}
+
+pub fn db(state_dir: &Path) -> PathBuf {
+    state_dir.join("pr-watch.db")
+}
+
+pub fn logs(state_dir: &Path) -> PathBuf {
+    state_dir.join("logs")
+}
+
+pub fn log(state_dir: &Path, name: &str) -> PathBuf {
+    logs(state_dir).join(format!("{name}.log"))
+}
+
+pub fn archive(state_dir: &Path) -> PathBuf {
+    logs(state_dir).join("archive")
+}

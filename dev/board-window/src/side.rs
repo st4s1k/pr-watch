@@ -2,7 +2,7 @@
 // runners' and yours side by side; its Log opens the log under it), Released (a table of the releases), as the
 // terminal board's Waiting.tsx, Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{section, Head};
-use crate::controls::{action, dot, menu_action, Kind};
+use crate::controls::{action, dot, menu_action, session_buttons, Kind};
 use crate::run::cmd;
 use crate::icons::Icon;
 use crate::parts::fact;
@@ -117,9 +117,10 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                             count(x, "minutes")
                         );
                         ui.add(Label::new(RichText::new(words).color(TEXT)).truncate());
+                        let open = cmd(&["session-window", text(x, "pid"), text(x, "label")]);
                         let end = cmd(&["endsession", text(x, "pid"), "runner"]);
                         let way = format!("End the {} session", text(x, "label"));
-                        menu_action(ui, b, Icon::Stop, "End", Kind::Danger, vec![(way.as_str(), end)]);
+                        session_buttons(ui, b, text(x, "label"), open, Some((way.as_str(), end)));
                     });
                     let cost = format!(
                         "pid {}, {:.2} M units so far",
@@ -149,6 +150,8 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                             ))
                             .color(TEXT3),
                         );
+                        let open = cmd(&["session-window", text(x, "pid"), text(x, "name")]);
+                        session_buttons(ui, b, text(x, "name"), open, None);
                     });
                 }
                 away_sessions(&mut c[1], b, &away);
@@ -177,7 +180,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
     }
 }
 
-/// The other Claude sessions on this Mac, folded under their count: a name opens that session, End asks first;
+/// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first;
 /// six rows show, the rest scroll
 fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
     let words = format!("{} other Claude sessions on this Mac", away.len());
@@ -192,15 +195,13 @@ fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
                     for x in away {
                         ui.horizontal(|ui| {
                             ui.set_height(22.0);
-                            if ui.link(text(x, "name")).clicked() {
-                                let c = cmd(&["session-window", text(x, "pid"), text(x, "name")]);
-                                b.press(format!("Session {}", text(x, "name")), c);
-                            }
+                            ui.label(RichText::new(text(x, "name")).color(TEXT));
                             let how = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
                             ui.label(RichText::new(format!("{}  {how}", text(x, "folder"))).color(TEXT3));
+                            let open = cmd(&["session-window", text(x, "pid"), text(x, "name")]);
                             let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
                             let way = format!("End {}", text(x, "name"));
-                            menu_action(ui, b, Icon::Stop, "End", Kind::Danger, vec![(way.as_str(), end)]);
+                            session_buttons(ui, b, text(x, "name"), open, Some((way.as_str(), end)));
                         });
                     }
                 });

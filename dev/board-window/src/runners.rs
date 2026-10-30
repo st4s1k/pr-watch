@@ -83,20 +83,21 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
     );
 }
 
-/// A runner's row: its key, its name, its state, and its share of the week in words and as a number
-type NowRow<'a> = (&'a str, &'a str, (String, Tone, bool), String, f32);
+/// A runner's row: its key, its name, its state, its share of the week in words and as a number, and whether it runs
+type NowRow<'a> = (&'a str, &'a str, (String, Tone, bool), String, f32, bool);
 
 fn now(ui: &mut Ui, b: &mut Board) {
-    let r = b.read.clone();
     let rows: Vec<NowRow> = RUNNERS
         .iter()
         .map(|(key, name)| {
             let id = if key.is_empty() { "runner" } else { key };
-            let (words, share) = share(&r, id);
-            (*key, *name, rowstate::state(&r, key, runner(&r, key)), words, share)
+            let (words, share) = share(&b.read, id);
+            let state = rowstate::state(&b.read, key, runner(&b.read, key));
+            let running = runner(&b.read, key)["running"].as_bool() == Some(true);
+            (*key, *name, state, words, share, running)
         })
         .collect();
-    let (others, others_share) = share(&r, "others");
+    let (others, others_share) = share(&b.read, "others");
     let most = rows
         .iter()
         .map(|x| x.4)
@@ -138,8 +139,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                     }
                 })
                 .body(|mut body| {
-                    for (key, name, (words, tone, session), share_words, share) in rows {
-                        let running = runner(&r, key)["running"].as_bool() == Some(true);
+                    for (key, name, (words, tone, session), share_words, share, running) in rows {
                         body.row(CONTROL_HIGH, |mut row| {
                             row.col(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;

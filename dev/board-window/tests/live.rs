@@ -92,8 +92,8 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
         *s = (*s).min(i.delay);
     });
     h.run_steps(120);
-    assert!(*soonest.lock().unwrap() >= Duration::from_secs(1), "{:?}", soonest.lock().unwrap());
-    // a running lane turns its mark: ten frames a second at most, never one a frame
+    assert_eq!(*soonest.lock().unwrap(), Duration::MAX, "an idle board asks for a frame");
+    // a running lane turns its mark: thirty frames a second at most, never one a frame
     let mut busy = common::board(1100.0);
     let turning = Arc::new(Mutex::new(Duration::MAX));
     let seen = turning.clone();
@@ -102,5 +102,15 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
         *s = (*s).min(i.delay);
     });
     busy.run_steps(120);
-    assert!(*turning.lock().unwrap() >= Duration::from_millis(200));
+    let ask = *turning.lock().unwrap();
+    assert!((Duration::from_millis(25)..=Duration::from_millis(40)).contains(&ask), "{ask:?}");
+}
+
+#[test]
+fn the_read_is_shared_not_copied_each_frame() {
+    let mut h = common::board(1100.0);
+    let before = h.state().read.clone();
+    h.hover_at(egui::pos2(300.0, 300.0));
+    h.run_steps(10);
+    assert!(std::sync::Arc::ptr_eq(&before, &h.state().read), "the read was copied");
 }

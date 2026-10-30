@@ -2,6 +2,8 @@
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
+use prw_pr::engine::PRIVATE;
+use prw_pr::items::DETAIL;
 use prw_pr::picture::Picture;
 
 pub const PR: &str = "pr";
@@ -15,6 +17,10 @@ pub struct Item {
     pub kind: String,
     pub state: String,
     pub word: String,
+    /// A finding: where it is, its point, problem and fix (what the private review wrote); null for the rest.
+    pub detail: serde_json::Value,
+    /// The one line you or its session said about it.
+    pub said: String,
 }
 
 pub struct Card {
@@ -78,20 +84,27 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
     let mut cards = Vec::new();
     for kept in door::list(conn, reg, Some(PR))? {
         let (repo, number) = kept.key.rsplit_once('#').unwrap_or((&kept.key, "0"));
-        let pic: Picture = keep::picture(conn, PR, &kept.key)?
+        let mut pic: Picture = keep::picture(conn, PR, &kept.key)?
             .and_then(|facts| serde_json::from_str(&facts).ok())
             .unwrap_or_default();
+        pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
         let kept_key = kept.key.clone();
         let prefix = format!("{}/", kept.key);
         let kinds = keep::items_of(conn, &kept.key)?;
         let rows = items.iter().filter_map(|item| {
             let id = item.key.strip_prefix(&prefix)?;
             let kind = kinds.iter().find(|(name, _)| name == id)?.1.clone();
+            let at = format!("{kept_key}/{id}");
+            let note = |kind: &str| keep::note_get(conn, kind, &at).ok().flatten();
             Some(Item {
                 id: id.into(),
                 kind,
                 state: item.state.clone(),
                 word: item.word.clone(),
+                detail: note(DETAIL)
+                    .and_then(|text| serde_json::from_str(&text).ok())
+                    .unwrap_or_default(),
+                said: note("said").unwrap_or_default(),
             })
         });
         let held = prw_pr::waits::held(conn, &pic)?;

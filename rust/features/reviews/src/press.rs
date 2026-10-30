@@ -22,7 +22,7 @@ pub struct Said {
     pub extra: Value,
 }
 
-fn said(ok: bool, message: impl Into<String>) -> Said {
+pub(crate) fn said(ok: bool, message: impl Into<String>) -> Said {
     Said {
         ok,
         message: message.into(),
@@ -30,7 +30,7 @@ fn said(ok: bool, message: impl Into<String>) -> Said {
     }
 }
 
-fn no(message: impl Into<String>) -> Said {
+pub(crate) fn no(message: impl Into<String>) -> Said {
     said(false, message)
 }
 
@@ -54,11 +54,6 @@ fn target(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<Target, Said> 
     let Some(picture) = ctx.picture(&key).ok().filter(|_| open) else {
         return Err(no(format!("{toast} is not an open PR")));
     };
-    if picture.mine {
-        return Err(no(format!(
-            "{toast} is yours: its private review is not built in this prw yet"
-        )));
-    }
     if picture.draft {
         return Err(no(format!("{toast} is a draft: nothing to review yet")));
     }
@@ -104,7 +99,14 @@ pub fn now(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         (_, Err(why)) => return failed(toast, why.line),
         _ => {}
     }
-    match ask_for(ctx, key, on.picture.size).and_then(|()| start::next(ctx, state_dir)) {
+    let asked = (if on.picture.mine {
+        crate::mine::take_for_review(ctx, key)
+    } else {
+        Ok(())
+    })
+    .and_then(|()| ask_for(ctx, key, on.picture.size))
+    .and_then(|()| start::next(ctx, state_dir));
+    match asked {
         Ok(()) => front(ctx, state_dir, key, toast),
         Err(why) => failed(toast, why.line),
     }
@@ -173,17 +175,18 @@ fn front(ctx: &mut Ctx, state_dir: &Path, key: &str, toast: &str) -> Said {
 
 /// Make room for `key` as `how` says: pause the review that started last by itself, add a worker, or wait.
 fn busy_answer(ctx: &mut Ctx, state_dir: &Path, key: &str, how: &str) -> Result<String, String> {
+    let queue = start::queue_of(ctx, key);
     match how {
         "pause" => {
-            let victim = last_by_itself(ctx).ok_or("no review runs that can be paused")?;
+            let victim = last_by_itself(ctx, queue).ok_or("no review runs that can be paused")?;
             pause_it(ctx, state_dir, &victim, Some(key)).map_err(|why| why.line)?;
         }
         "add" => {
-            let now = rules::at_once(state_dir, start::PRS) as u64;
+            let now = rules::at_once(state_dir, queue) as u64;
             if now >= rules::MOST {
                 return Err(format!("{} workers is the most", rules::MOST));
             }
-            set_at_once(state_dir, start::PRS, now + 1)?;
+            set_at_once(state_dir, queue, now + 1)?;
         }
         "wait" => return Ok("waits at the front".into()),
         other => return Err(format!("{other} is not a way")),
@@ -199,8 +202,8 @@ fn busy_answer(ctx: &mut Ctx, state_dir: &Path, key: &str, how: &str) -> Result<
 }
 
 /// The running review to pause: the one that started by itself last; else the one you asked for first.
-fn last_by_itself(ctx: &Ctx) -> Option<String> {
-    let mut running: Vec<(i64, bool, String)> = start::running(ctx)
+fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
+    let mut running: Vec<(i64, bool, String)> = start::running_in(ctx, queue)
         .ok()?
         .into_iter()
         .map(|key| {
@@ -268,7 +271,8 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if pass::state(ctx, &on.key).ok().flatten().as_deref() != Some("paused") {
         return failed(&on.toast, "no review is paused");
     }
-    let free = start::free(ctx, state_dir).unwrap_or(0) > 0;
+    let queue = start::queue_of(ctx, &on.key);
+    let free = start::free(ctx, state_dir, queue).unwrap_or(0) > 0;
     let done = if free {
         start::resume(ctx, state_dir, &on.key)
     } else {

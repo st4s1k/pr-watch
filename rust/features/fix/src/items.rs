@@ -1,9 +1,11 @@
 //! The fix session's words about a PR's items and comments: `open`, `ack`, `not-mine` and `reply`. The session moves
 //! an item only while the fix job owns the PR; each word prints one line (`open`, one per open thing).
+use std::path::Path;
+
 use prw_core::keep;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, ItemRow};
+use prw_pr::items::{self, ItemRow, FIXED_AT};
 use prw_push::key_of;
 
 use crate::{fix_job, place};
@@ -145,24 +147,44 @@ pub fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failur
     Ok(())
 }
 
-/// `prw reply <id> <text> [--folder]` on an item: with the folder of the fix it is fixed locally; without, the answer
-/// is a dispute and the review weighs it. On a teammate's comment it is the draft posted after the push.
+/// Where a fix is, as the session says it: the worktree it made it in, or a diff file of it.
+#[derive(Clone, Copy)]
+pub enum Fix<'a> {
+    Folder(&'a str),
+    Diff(&'a str),
+}
+
+impl Fix<'_> {
+    /// The place the review reads the fix from; refused when there is nothing there.
+    fn place(self) -> Result<String, Failure> {
+        match self {
+            Fix::Folder(folder) => place(Some(folder)),
+            Fix::Diff(file) if Path::new(file).is_file() => Ok(file.into()),
+            Fix::Diff(file) => Err(refused(format!(
+                "say where the fix is: {file} is no diff file (--diff <file>)"
+            ))),
+        }
+    }
+}
+
+/// `prw reply <id> <text> [--folder | --diff]` on an item: with the place of the fix it is fixed locally, and the
+/// review reads the change there before the push; without, the answer is a dispute and the review weighs it. On a
+/// teammate's comment it is the draft posted after the push.
 pub fn reply(
     ctx: &mut Ctx,
-    repo: &str,
-    number: u64,
-    id: &str,
-    text: &str,
-    folder: Option<&str>,
+    (repo, number): (&str, u64),
+    (id, text): (&str, &str),
+    fix: Option<Fix>,
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
     let Some(row) = item(ctx, &key, id)? else {
         return prw_push::reply::write(ctx, repo, number, id, text);
     };
     let job = fix_job(ctx, &key)?;
-    let said = if folder.is_some() {
-        place(folder)?;
+    let said = if let Some(fix) = fix {
+        let at = fix.place()?;
         fixed(ctx, &key, id, &job)?;
+        keep::note_put(ctx.conn, FIXED_AT, &format!("{key}/{id}"), &at)?;
         "fixed locally"
     } else {
         let event = match row.state.as_str() {

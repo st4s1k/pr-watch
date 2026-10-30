@@ -100,6 +100,10 @@ fn moves() -> Vec<Move<Item>> {
     for from in Item::ALL.iter().filter(|state| !def(**state).end) {
         rows.push((*from, "pr_ended", Item::Done, APP));
     }
+    // Your mark on the card taken off: a finding you settled is open again.
+    for from in [Item::Done, Item::NotRelevant, Item::LeftAsIs] {
+        rows.push((from, "reopen", Item::Open, YOU));
+    }
     rows
 }
 

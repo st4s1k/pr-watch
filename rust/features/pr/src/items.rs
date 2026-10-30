@@ -8,6 +8,23 @@ use serde::Serialize;
 use crate::engine::{Ctx, PR};
 
 pub const ITEM: &str = "item";
+/// The note of where an item's fix was made: a worktree or a diff file (key: `<pr>/<item>`).
+pub const FIXED_AT: &str = "fixat";
+/// The note of what the card shows of a finding: its place, point, problem and fix (key: `<pr>/<item>`).
+pub const DETAIL: &str = "finding";
+/// The note of the one line a private review said of the PR (key: the PR).
+pub const SUMMARY: &str = "reviewsummary";
+
+/// The word the card's mark box shows for an item in `state`; "" while it is still open.
+pub fn mark_of(state: &str) -> &'static str {
+    match state {
+        "done" => "done",
+        "not_relevant" => "not relevant",
+        "left_as_is" => "left as is",
+        "fixed_locally" | "staged" | "pushed" => "fixed locally",
+        _ => "",
+    }
+}
 
 fn key_of(pr: &str, item: &str) -> String {
     format!("{pr}/{item}")
@@ -58,6 +75,25 @@ pub fn mov(
         job_kind: None,
     };
     door::move_key(ctx.conn, ctx.reg, &call, ctx.now)
+}
+
+/// The states of a finding that still wait for a fix: the review's, the fix session's and yours.
+const OPEN_FINDING: [&str; 6] = [
+    "open",
+    "asked",
+    "debating",
+    "agreed",
+    "fixed_locally",
+    "your_call",
+];
+
+/// How many findings of the PR (items of kind finding) still wait for a fix.
+pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<u32, Failure> {
+    let open = list(ctx, pr)?
+        .iter()
+        .filter(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()))
+        .count();
+    Ok(u32::try_from(open).unwrap_or(u32::MAX))
 }
 
 /// The PR ended: its open items are done.

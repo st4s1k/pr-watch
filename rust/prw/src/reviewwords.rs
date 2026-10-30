@@ -11,7 +11,15 @@ use prw_reviews::press::{self, Said};
 use serde_json::{json, Value};
 
 pub fn answers(word: &str) -> bool {
-    ["review-now", "review-stop", "queue-order"].contains(&word)
+    [
+        "review-now",
+        "review-mine",
+        "mine-review-on",
+        "mine-review-off",
+        "review-stop",
+        "queue-order",
+    ]
+    .contains(&word)
 }
 
 fn line(said: Said) -> Reply {
@@ -35,7 +43,14 @@ pub fn run(state_dir: &Path, registry: &Registry, word: &str, args: &Args, rest:
         Ok::<_, prw_core::wire::Failure>(json!({"repo": repo, "pr": number(pr)?}))
     };
     match (word, rest) {
-        ("review-now", [repo, pr]) => line(press::now(&mut ctx, state_dir, &on(pr, repo)?)),
+        ("review-now" | "review-mine", [repo, pr]) => {
+            line(press::now(&mut ctx, state_dir, &on(pr, repo)?))
+        }
+        ("mine-review-on" | "mine-review-off", []) => {
+            let on = word == "mine-review-on";
+            settings::put(state_dir, &["auto_review", "mine", "on"], json!(on)).map_err(usage)?;
+            Ok(format!("Private review is {}\n", if on { "on" } else { "off" }))
+        }
         ("review-stop", [repo, pr]) => line(press::stop(&mut ctx, state_dir, &on(pr, repo)?)),
         ("queue-order", []) if args.has("--auto") => {
             line(press::order(&mut ctx, state_dir, &json!({"reset": true})))
@@ -46,7 +61,7 @@ pub fn run(state_dir: &Path, registry: &Registry, word: &str, args: &Args, rest:
             .collect()),
         ("queue-order", keys) => line(press::order(&mut ctx, state_dir, &json!({"order": keys}))),
         _ => Err(usage(format!(
-            "that is not how prw {word} is written: prw review-now <repo> <pr>, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]"
+            "that is not how prw {word} is written: prw review-now|review-mine <repo> <pr>, prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]"
         ))),
     }
 }

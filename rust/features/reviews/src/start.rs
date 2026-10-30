@@ -18,6 +18,17 @@ use crate::{limit, pass, time};
 
 /// The queue the passes of other people's PRs are in.
 pub const PRS: &str = "prs";
+/// The queue of the private reviews of your own PRs.
+pub const MINE: &str = "mine";
+
+/// The queue a PR's pass is in: yours (private) or someone else's.
+pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
+    if ctx.picture(key).is_ok_and(|picture| picture.mine) {
+        MINE
+    } else {
+        PRS
+    }
+}
 
 /// Why `entry` cannot start now: outside the working hours (a Review now ignores them) and the day's limit.
 pub fn holds_for(ctx: &Ctx, rules: &Rules, entry: &Entry) -> Result<Vec<Hold>, Failure> {
@@ -40,14 +51,22 @@ pub fn holds_for(ctx: &Ctx, rules: &Rules, entry: &Entry) -> Result<Vec<Hold>, F
     Ok(holds)
 }
 
-/// The passes that run now.
+/// The passes that run now, in every queue.
 pub fn running(ctx: &Ctx) -> Result<Vec<String>, Failure> {
     pass::keys_in(ctx, "running")
 }
 
-/// Free workers of the queue of other people's PRs.
-pub fn free(ctx: &Ctx, state_dir: &Path) -> Result<usize, Failure> {
-    Ok(rules::at_once(state_dir, PRS).saturating_sub(running(ctx)?.len()))
+/// The passes that run now in one queue.
+pub fn running_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
+    Ok(running(ctx)?
+        .into_iter()
+        .filter(|key| queue_of(ctx, key) == queue)
+        .collect())
+}
+
+/// Free workers of a queue.
+pub fn free(ctx: &Ctx, state_dir: &Path, queue: &str) -> Result<usize, Failure> {
+    Ok(rules::at_once(state_dir, queue).saturating_sub(running_in(ctx, queue)?.len()))
 }
 
 /// Start the session of the queued pass `key`. Ok(None): the cap of sessions is full, it waits its turn.
@@ -58,13 +77,14 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
     let by_hand = queue::get(ctx.conn, key)
         .map_err(|why| why.line)?
         .is_some_and(|entry| entry.asked.is_some());
+    let private = crate::mine::first_words(repo, &number);
     let job = Job {
         kind: Kind::Review,
         repo,
         pr: &number,
         ticket: &picture.ticket,
         folder: None,
-        input: "",
+        input: if picture.mine { &private } else { "" },
     };
     match launch::start(state_dir, &job)? {
         Started::Started(id) => {
@@ -105,11 +125,15 @@ pub fn tell(ctx: &Ctx, state_dir: &Path, key: &str, text: &str) {
 /// holds. Every queued pass keeps its holds as the record says.
 pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
-    let mut free = free(ctx, state_dir)?;
+    let mut free = std::collections::HashMap::new();
+    for queue in [PRS, MINE] {
+        free.insert(queue, self::free(ctx, state_dir, queue)?);
+    }
     for key in pass::keys_in(ctx, "paused")? {
-        if free > 0 && pass::resumes_next(ctx, &key)? {
+        let workers = free.entry(queue_of(ctx, &key)).or_default();
+        if *workers > 0 && pass::resumes_next(ctx, &key)? {
             resume(ctx, state_dir, &key)?;
-            free -= 1;
+            *free.entry(queue_of(ctx, &key)).or_default() -= 1;
         }
     }
     let queued = pass::keys_in(ctx, "queued")?;
@@ -123,12 +147,13 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         };
         let holds = holds_for(ctx, &rules, entry)?;
         holds::put(ctx.conn, &key, holds.clone())?;
-        if !holds.is_empty() || free == 0 {
+        let workers = free.entry(queue_of(ctx, &key)).or_default();
+        if !holds.is_empty() || *workers == 0 {
             continue;
         }
         match begin(ctx, state_dir, &key) {
             Ok(Some(id)) => {
-                free -= 1;
+                *free.entry(queue_of(ctx, &key)).or_default() -= 1;
                 prw_core::log::action(&format!("{key}: the review session {id} started"));
             }
             Ok(None) => {}
@@ -140,11 +165,12 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 
 /// The busy question, as the page asks it.
 pub fn busy_question(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<serde_json::Value, Failure> {
-    let cap = rules::at_once(state_dir, PRS);
+    let queue = queue_of(ctx, key);
+    let cap = rules::at_once(state_dir, queue);
     let (repo, number) = prw_push::split(key)?;
-    let worker = rules::worker(PRS).unwrap_or("review");
+    let worker = rules::worker(queue).unwrap_or("review");
     Ok(json!({
         "text": format!("All {cap} {worker} workers are busy. Start {repo} #{number} now?"),
-        "queue": PRS, "key": key, "running": running(ctx)?, "options": ["pause", "add", "wait"],
+        "queue": queue, "key": key, "running": running_in(ctx, queue)?, "options": ["pause", "add", "wait"],
     }))
 }

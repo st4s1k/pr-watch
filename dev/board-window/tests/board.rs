@@ -828,7 +828,7 @@ fn a_column_is_as_wide_as_its_widest_cell() {
     read["releases"][0]["when"] = "00:14".into();
     let mut h = common::running(read.clone(), &board_window::Recorder::new(), WIDE);
     read["releases"][0]["when"] = "yesterday 23:52".into(); // a later read, with a wider cell
-    h.state_mut().read = read;
+    h.state_mut().read = std::sync::Arc::new(read);
     settle(&mut h);
     let when = h.get_by_label("yesterday 23:52").rect().min.x;
     let row = h.get_by_label("yesterday 23:52").rect().center().y;

@@ -4833,6 +4833,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   taken from the terminal board's TypeScript model. The cost, said to the maintainer: the runner's gate keeps its
   TypeScript model, so the same model exists in two languages. Why: the maintainer, 2026-10-29, on the live window,
   quiz: "Yes, build it", "Once, in the callout", "Rewrite in Rust".
+  Then (2026-10-30): the go-on time is also said where the pause shows. A lane the usage gate pauses reads "Paused for
+  usage · goes on 18:12", its next item is amber with the hover "Builds go on about 18:12", and the Usage card says
+  "Next build about 18:12"; the callout keeps it too (the tools item devboard-goes-on). Why: the maintainer, with both
+  lanes paused: "still unclear from devboard when builds resume, cause they're paused rn", then "yes" to the item,
+  and, asked about the clash with "Once, in the callout": "Keep it, update 10-29".
 
 - **The dev board reads the state in Rust, inside the window (2026-10-29).** The window reads dev/state, the queue
   folder and the logs itself (serde_json), keeps the read in memory and reads a file again only when it changes.

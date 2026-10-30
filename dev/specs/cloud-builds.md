@@ -58,7 +58,7 @@ that falls back to building here runs past a closed gate.
 
 ## Left
 
-- STOP-tools (STOP for the app's runners) is not seen while the runner waits for the cloud's branch: up to 3 h.
+- A stop of the runner (in the holds) is not seen while the runner waits for the cloud's branch: up to 3 h.
 - Not kept across a restart: a runner restarted while it waits starts a new cloud session (cloud/<slug>-2); the first
   one's branch stays on origin. A branch pushed after the 3 h stays on origin too.
 - Not tried for real yet from the runner's tmux: `claude --cloud` with no terminal, and a cloud session pushing a branch

@@ -3,7 +3,7 @@
 # then a third runner, "tool runner"): the tools' own queue (dev/queue/tools/) built by itself, one item at a time, beside the
 # feature and bug runners.
 #   tools-runner.sh loop      the loop: run-queue.sh start starts it; stop-tools (or stop) ends it after its item
-# Per item: the same waits as the others (STOP-tools, Pause, the health check, the usage gate); the tools' inbox
+# Per item: the same waits as the others (its stop, Pause, the health check, the usage gate); the tools' inbox
 # (inbox/tools/) put in the queue folder and the folder put in order (groom); its first item (dev/queue/tools/) built by one session (runner/prompt-tools.md, the lane's settings) in a fresh worktree of
 # the pr-watch repo at main (../pr-watch-work/tools, on branch tools/<slug>, the board's types copied in); then the
 # runner's own check (devboard/check.sh, never the session's word), rebased on a main that moved, the item pushed to
@@ -21,4 +21,4 @@ set -u
 T=$(cd "$(dirname "$0")/.." && pwd)  # the tools root (the live folder): this file is in its runner/
 . "$T/runner/ts.sh"                 # run_node: the runner's command by node
 [ "${1:-}" = loop ] || { sed -n '2,20p' "$0"; exit 2; }
-LANE=tools run_node loop            # one item at a time until STOP-tools; an empty queue waits, never stops
+LANE=tools run_node loop            # one item at a time until it is stopped; an empty queue waits, never stops

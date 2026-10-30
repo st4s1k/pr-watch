@@ -141,5 +141,5 @@ test", "building", "stops after this test"), "No test queued. It looks at main e
 "No failing tests queued." in its queue, its own [ Pause ], [ Session ] and [ Watch ] (a Watch card, "WATCH · TESTS
 RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). The Mac's load never
 holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
-`pr-watch-testfix`, `STOP-testfix`, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
+`pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.

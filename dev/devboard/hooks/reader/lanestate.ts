@@ -1,10 +1,10 @@
 // A lane's marks, all in one file, state/lane-<lane>.json (the maintainer, 2026-10-27, "Queue in tools, all three
-// parts": one state file per lane): {"seen": …, "tries": …, "shipped": …, "doneSeen": …}, each value the text of the
+// parts": one state file per lane): {"seen": …, "tries": …, "shipped": …, "doneSeen": …, "pause-here": …}, each value the text of the
 // small file it replaces. The runner (runner/ts/lanestate.mjs) writes them; the board reads. Pure.
 import { idOf, laneBy } from './lanetable.ts'
 
-export type Kind = 'seen' | 'tries' | 'shipped' | 'doneSeen'
-export const KINDS: Kind[] = ['seen', 'tries', 'shipped', 'doneSeen']
+export type Kind = 'seen' | 'tries' | 'shipped' | 'doneSeen' | 'pause-here'   // pause-here: the item title its runner waits before
+export const KINDS: Kind[] = ['seen', 'tries', 'shipped', 'doneSeen', 'pause-here']
 
 // The lane a key names: its state name, or its id once the ids are taken (moved; lanetable.ts: the watchdog's key is a
 // session, the runner's own an env name)

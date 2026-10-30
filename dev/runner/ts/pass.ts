@@ -14,8 +14,8 @@ export const LOCK_WAIT = 300                        // before the lock on origin
 export type LoopEnd = 'stopped' | 'done' | 'stopping'
 
 export type PassWorld = WaitsWorld & {
-  stop: string                                      // its STOP file: it ends after its item
-  unstop(): void                                    // that file gone
+  stop: string                                      // its lane id: it ends after its item when that lane is stopped
+  unstop(): void                                    // that stop gone
   gate(): boolean                                   // run-queue.sh usage --gate: false while builds wait
   room(): string                                    // the room time in the gate's last note ("11:31", "Thu 14:20"; '' none)
   now(): Date
@@ -31,7 +31,7 @@ export type PassWorld = WaitsWorld & {
 
 export const NEW_CODE = 'its code changed: it starts again on the new files'
 
-// STOP came: said with <words>, the file gone
+// The stop came: said with <words>, the stop gone
 export function stopped(w: PassWorld, words: string): LoopEnd {
   w.say(words)
   w.unstop()
@@ -60,13 +60,16 @@ export function gateSleep(room: string, now: Date): { seconds: number, at: strin
 // waited out its 30 min with the gate off
 export function gateWait(w: PassWorld) {
   const { seconds, at } = gateSleep(w.room(), w.now())
-  w.say(`paused by the usage gate; looking again ${at ? 'about ' + at : 'in 30 min'}, or as soon as the gate changes`)
+  const why = `paused by the usage gate; looking again ${at ? 'about ' + at : 'in 30 min'}, or as soon as the gate changes`
+  w.say(why)
+  w.waiting?.(why)                                  // a wait by a rule, in the holds
   const was = w.gateFile()
   let now = was
   for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(w.stop) && now === was; n--) {
     w.sleep(LOOK)
     now = w.gateFile()
   }
+  w.waiting?.('')
   if (w.came(w.stop)) w.say(STOP_WAIT)
   else if (now !== was) w.say('gate changed: going on')
   else w.say('gate open: going on')                       // the wait ran out: the board ends the pause here

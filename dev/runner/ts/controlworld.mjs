@@ -3,7 +3,8 @@
 import { appendFileSync, existsSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { clearMarks } from './lanestate.mjs'
+import { clearMarks, setLaneMark } from './lanestate.mjs'
+import { update } from './records.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { sleep } from './waitsworld.mjs'
 import { readText, sayer } from './world.mjs'
@@ -44,6 +45,8 @@ export function controlWorld(f) {
     remove: (name) => rmSync(at(name), { force: true }),
     read: (name) => readText(at(name)),
     write: (name, text) => writeFileSync(at(name), text),
+    update: (name, change) => update(at(name), {}, change),   // under a lock: two writers at once keep both
+    markHere: (lane, title) => setLaneMark(f.s, lane, 'pause-here', title),
     append: (name, line) => appendFileSync(at(name), line + '\n'),
     named: (start) => names(f.s).filter((n) => n.startsWith(start)),
     forgetSeen: () => clearMarks(f.s, 'seen'),

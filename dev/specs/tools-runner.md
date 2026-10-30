@@ -26,7 +26,7 @@ Claude Code reloads it by itself when its files change, so board items need no /
 tmux `pr-watch-tools-runner` (`runner/tools-runner.sh loop`, started by `run-queue.sh start`; since 2026-10-07 run by
 node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolsland.ts`), one item at a time:
 
-1. Waits as the others do: STOP-tools, Pause (the top line's, or its own: `state/PAUSED-tools`), the health check, the
+1. Waits as the others do: its stop, Pause (the top line's, or its own; both in `state/holds.json`), the health check, the
    usage gate. work.md put in the queue rule's order
    (groom.py; the feature runner no longer does it); an item written as a bullet ("- **title** …") is numbered first
    (2026-10-08: six items written so waited six hours). An empty queue waits, never stops.
@@ -55,7 +55,7 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
    devboard/hooks/statefiles.ts, which the runner's TypeScript reads with): `run-queue.sh restart`; each runner that runs
    (the feature runner, the bug runner, this one) stops after its item and starts again on the new files (marks
    `.restart-<tmux session>`; restart-wait in its own tmux session, so the tools runner never waits on itself). One
-   whose STOP file was there before the restart (`stop`, `stop-bugs`, `stop-tools`; this runner the same) gets no mark:
+   whose stop (in the holds) was there before the restart (`stop`, `stop-bugs`, `stop-tools`; this runner the same) gets no mark:
    it ends after its item and stays stopped, and a stop while the restart waits takes its mark away. The line names
    both: "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs". The item stays Live until every
    marked runner restarted, then Done; none marked: Done at once (a runner started later runs the new files). Board-only items: Done at once, "the board reloads by
@@ -69,7 +69,7 @@ main; what the session left uncommitted is committed on its branch, which stays 
 
 The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
 that stopped with a reason ("stopping: …", "no progress on … twice", "stopping: the loop failed in node") gets a
-doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped by STOP-tools is left as it is.
+doctor session, then starts again (2026-10-08, specs/watchdog.md); one stopped after its item is left as it is.
 
 ## What stays
 

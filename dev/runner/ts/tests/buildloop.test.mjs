@@ -180,6 +180,15 @@ test('the turn moves on at start, never on a pause-here pick', async () => {
   assert.deepEqual(w.turned, ['First.'])
 })
 
+test('a lane at its pause-here waits any number of looks: no \"no progress\" stop; the line taken away, it builds', async () => {
+  const w = world({ items: [...Array(7).fill('First.'), ''], sessions: [ready('sha1')] })   // the item is read at each look
+  let looks = 0
+  w.pauseHere = (item) => item === 'First.' && ++looks <= 6   // six looks at the line, then the × takes it away
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(looks, 7)
+  assert.ok(w.said.includes('start: First.') && !w.said.some((l) => l.startsWith('no progress')))
+})
+
 test('STOP: the item being shipped finishes first, then stopped and the STOP file gone', async () => {
   const w = world({ items: ['First.'], sessions: [{ ...ready('sha1'), stop: true }] })
   assert.equal(await buildLoop(w, ''), 'stopped')

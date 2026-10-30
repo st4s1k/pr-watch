@@ -61,8 +61,8 @@ test('the guard catches a list or a map of lane names', () => {
 
 test('rust is a runner everywhere: the table, the control, the folders', () => {
   assert.ok(RUNNERS.some((r) => r.id === 'rust' && r.tmux === 'pr-watch-rust' && r.tag === '[rust] '))
-  assert.ok(CONTROLLED.some((r) => r.name === 'pr-watch-rust' && r.stop === 'STOP-rust'))
+  assert.ok(CONTROLLED.some((r) => r.name === 'pr-watch-rust' && r.id === 'rust'))
   const f = folders({ LANE: 'rust', HOME: '/h', PR_WATCH_WORK: '/w' })
   assert.deepEqual([f.dev, f.fix, f.tag, f.pauses], ['/w/rust', '/w/rust-fix', '[rust] ', 'rust'])
-  assert.ok(f.stop.endsWith('/state/STOP-rust'))
+  assert.equal(f.stop, 'rust')                     // its stop is its lane id (holds.ts)
 })

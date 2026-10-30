@@ -11,6 +11,7 @@ import { cloneWait } from './clonewait.ts'
 import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
 import { timed } from './buildtime.ts'
+import { heldOf } from './holdsread.ts'
 import { building, inbox, laneRunner, planned, releasing, rerunning, RUST_FILES, suites, TESTS_FILES, testing, testsJob } from './building.ts'
 import { defaults, versions } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
@@ -135,7 +136,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     pause_at: await pauseAts(io, f),
   }
   if (modeOf(asRecord(await readJson(io, f.gate))) === 'whole') data.runner.paused = null   // the whole week: the gate holds nothing, whatever an old line says
-  data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
+  data.runner.stopping = running && (await heldOf(io, f, 'app')).held === 'stopped' && !restarting
   const bugs: Bugs & { releasing?: unknown } = await laneRunner(io, bugLines, table, tree, people.own, items)
   const testfix: Bugs & { releasing?: unknown } = await laneRunner(io, testLines, table, testTree, people.own, items, TESTS_FILES)
   const rust: Bugs & { releasing?: unknown } = await laneRunner(io, rustLines, table, rustTree, people.own, items, RUST_FILES)

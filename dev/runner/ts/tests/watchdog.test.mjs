@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HAND } from '../../../devboard/hooks/reader/watchlanes.ts'
+import { holdsOf } from '../control.ts'
 import { doctorPrompt } from '../doctor.ts'
 import { lookOnce, watch } from '../watchdog.ts'
 import { WAITS } from './mackit.mjs'
@@ -174,7 +175,7 @@ test('still stuck after its doctor: the lane restarts, its build shipped first, 
     await lookOnce(w)
     assert.deepEqual(w.killed, ['pr-watch-bugs'])
     assert.deepEqual(w.started, [`pr-watch-bugs LANE=bugs FIRST=3cf1224abcdef ${NICE} /t/run-queue.sh loop`])
-    assert.ok(w.there('STOP-bugs'))                 // the maintainer asked it to stop after its item: it still does
+    assert.ok('bugs' in holdsOf(w).holds.stopped)   // the maintainer asked it to stop after its item: it still does
     assert.equal(w.said.at(-1), 'watchdog: the bug runner Check unstuck (it ran 4 h): found nothing to end; the bug runner restarted')
     later(w)
     await lookOnce(w)

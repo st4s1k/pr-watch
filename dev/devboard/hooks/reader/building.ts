@@ -5,7 +5,9 @@ import type { Bugs, Building, FailedTest, Releasing, Rerun, RunnerSession, Testi
 import { hm, plusMinutes, round } from './clock.ts'
 import { failures } from './failedtests.ts'
 import { exists, linesOf, out, readJson, type Io } from './io.ts'
+import { heldOf } from './holdsread.ts'
 import { holds, paused, startItem, stopped } from './lanes.ts'
+import type { LaneId } from './lanetable.ts'
 import { lockWait } from './lockwait.ts'
 import { filesOf, type Files } from './paths.ts'
 import { inFolder, labels, procs, shipRun, underJob, type Found, type Proc } from './procs.ts'
@@ -99,14 +101,14 @@ export async function building(io: Io, log: string[], table: Proc[], own: Runner
     note: note || '', stage: named.get(found[0]!.ppid) === 'plan' ? 'plan' : 'build', label: mine?.label || '', cost: mine?.cost ?? null }
 }
 
-// What the two waiting runners (bug, tests) each have of their own: tmux session, STOP file, idle mark, inbox, the
+// What the waiting runners (bug, tests, Rust) each have of their own: tmux session, lane id (its stop), idle mark, inbox, the
 // words its log says with nothing queued
-export type LaneFiles = { tmux: string; stop: (f: Files) => string; idle: string; inbox: (f: Files) => string; empty: string }
-export const BUGS_FILES: LaneFiles = { tmux: 'pr-watch-bugs', stop: (f) => f.stopBugs, idle: '.bugs-idle', inbox: (f) => f.bugsInbox,
+export type LaneFiles = { tmux: string; id: LaneId; idle: string; inbox: (f: Files) => string; empty: string }
+export const BUGS_FILES: LaneFiles = { tmux: 'pr-watch-bugs', id: 'bugs', idle: '.bugs-idle', inbox: (f) => f.bugsInbox,
   empty: 'no bugs queued' }
-export const TESTS_FILES: LaneFiles = { tmux: 'pr-watch-testfix', stop: (f) => f.stopTestfix, idle: '.testfix-idle',
+export const TESTS_FILES: LaneFiles = { tmux: 'pr-watch-testfix', id: 'tests', idle: '.testfix-idle',
   inbox: (f) => f.testsInbox, empty: 'no tests queued' }
-export const RUST_FILES: LaneFiles = { tmux: 'pr-watch-rust', stop: (f) => f.stopRust, idle: '.rust-idle',
+export const RUST_FILES: LaneFiles = { tmux: 'pr-watch-rust', id: 'rust', idle: '.rust-idle',
   inbox: (f) => f.rustInbox, empty: 'no Rust items queued' }
 
 // The bug runner's or the tests runner's: its state (building, shipping, waiting for an item, paused, stopping, stopped,
@@ -126,7 +128,7 @@ export async function laneRunner(io: Io, lines: string[], table: Proc[], tree: S
   const last = lines[lines.length - 1] || ''
   const restarting = await planned(io, lane.tmux)    // a planned restart (run-queue.sh restart): no red stop, no amber
   const stop = alive || restarting ? null : await stopped(io, lines)
-  const stopFile = await exists(io, lane.stop(f))
+  const stopFile = (await heldOf(io, f, lane.id)).held === 'stopped'
   const waits = lockWait(lines)
   let state: string
   if (restarting && (!alive || stopFile)) state = 'restarting'

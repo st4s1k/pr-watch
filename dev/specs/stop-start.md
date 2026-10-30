@@ -33,7 +33,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   every runner session still alive, not kept for a resume (a `sessions/*.pid` whose pid is a `claude -p` that
   started before the file was written); then the lock on origin is let go (`runner/ts/originlock.ts`: another Mac may
   build; README.md, "Continue on another Mac").
-- **After the current items**: STOP, STOP-bugs and STOP-tools tell each runner to end after its item; the tests job
+- **After the current items** (`run-queue.sh stop` is the same): every runner is stopped in the holds (`state/holds.json`, by you) and ends after its item; the tests job
   and the errors loop end at their next pass (a suite or a triage that runs finishes first); the watchdog ends at its
   next look and starts nothing again. A loop that only waits (the usage gate, an empty Bugs list, Pause or the health
   check before its next item) ends within 30 s (`nap` and `ready` with its STOP, runner/ts/waits.ts). Once every loop ended by itself, the same as
@@ -43,7 +43,7 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
   `../pr-watch-work/bugfix` or the tools' worktree goes on a new branch `stopped/<folder>-<time>`, the folder left clean;
   the tests job says off; the tools' In flight of an item being built or checked goes; `state/STOPPED` gets "ended
   <time>".
-- **Start**: `run-queue.sh start`: an end that runs finishes first (up to a minute), STOPPED and the STOP files go, every Pause stays (only Resume ends it),
+- **Start**: `run-queue.sh start`: an end that runs finishes first (up to a minute), STOPPED and the runners' stops go, every Pause stays (only Resume ends it),
   then everything starts; interrupted items build again from scratch (the tests job tests the interrupted tag again,
   the errors loop takes its batch again).
 - While stopped: `run-queue.sh restart` does nothing (Start starts everything on the new files).

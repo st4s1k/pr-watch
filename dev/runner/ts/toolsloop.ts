@@ -211,7 +211,11 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       w.say(`no progress on "${item}" twice: stopping`)
       return 'stopping'
     }
-    if (w.pauseHere(item) || !ready(w, w.stop, '', false)) continue   // its "pause here", paused, or the health check red: a STOP ends it
+    if (w.pauseHere(item)) {                        // its "pause here": it waits there, a look is no build try
+      built.again()
+      continue
+    }
+    if (!ready(w, w.stop, '', false)) continue      // paused, or the health check red: a STOP ends it
     const done = await buildItem(w, item, text, name)
     if (vip && done === 'built') w.vipDone(name)    // cut off ('again') or no worktree: the mark stays
     if (done === 'stopping') return 'stopping'

@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { laneFile } from '../../../devboard/hooks/reader/lanestate.ts'
 import { LANE_IDS } from '../../../devboard/hooks/reader/lanetable.ts'
-import { pauseFile } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { moveLaneIds } from '../laneids.mjs'
 import { tempDir } from './tempdir.mjs'
 import { vipFile } from '../vip.ts'
@@ -53,8 +52,6 @@ test('an id already there wins over the old name', (t) => {
 })
 
 test('names switch at the mark', () => {
-  assert.equal(pauseFile('tests', false), 'PAUSED-tests')
-  assert.deepEqual(['tests', 'testfix', 'queue'].map((l) => pauseFile(l)), ['PAUSED-suite', 'PAUSED-tests', 'PAUSED-app'])
   assert.deepEqual([laneFile('runner', false), laneFile('runner')], ['lane-queue.json', 'lane-app.json'])
   assert.deepEqual([vipFile('testfix', false), vipFile('testfix')], ['vip-testfix.json', 'vip-tests.json'])
 })

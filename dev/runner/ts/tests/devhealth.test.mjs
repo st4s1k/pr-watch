@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { gzipSync } from 'node:zlib'
 import { hm, isoSeconds, plusMinutes, ymd, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
+import { holdsRead } from '../../../devboard/hooks/reader/holds.ts'
 import { LANES } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { WATCHDOG } from '../control.ts'
 import { pastLines } from '../logrotateworld.mjs'
@@ -18,13 +19,17 @@ const NOW = new Date(2026, 9, 28, 14, 0)
 const ago = (minutes) => plusMinutes(NOW, -minutes)
 const at = (minutes, words) => `${ymdhm(ago(minutes))} ${words}`   // a queue.log line written <minutes> ago
 
+// The facts of holds and restart marks, from the names the files had before holds.json (holds.ts reads them still)
+const switches = (...names) => ({ ...holdsRead((n) => (names.includes(n) ? '' : null)),
+  restarts: new Set(names.filter((n) => n.startsWith('.restart-')).map((n) => n.slice(9))) })
+
 const lane = () => ({ queue: { count: 0 }, runner: { running: true }, building: null })
 const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, bugs: lane(), testfix: lane(), rust: lane(),
   tools: { queue: { count: 0 }, runner: { running: true, item: '' } } }
 
 // A world where everything is fine; <over> changes some of it
 const world = (over = {}) => ({ now: NOW, watchdogLook: ago(1), up: new Set([WATCHDOG, ...LANES.map((l) => l.tmux)]),
-  files: new Set(), lines: [], lastLook: ago(60), health: { green: true, at: isoSeconds(ago(1)), failing: [], red_since: null },
+  ...switches(), lines: [], lastLook: ago(60), health: { green: true, at: isoSeconds(ago(1)), failing: [], red_since: null },
   folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
 const without = (f, ...names) => ({ ...f, up: new Set([...f.up].filter((n) => !names.includes(n))) })
 const lines = (rule, f) => rule(f).map((p) => p.line)
@@ -40,7 +45,7 @@ test('the watchdog: its session gone, or no look in 10 min', () => {
   assert.deepEqual(lines(watchdogLooks, without(world(), WATCHDOG)), ['watchdog: its tmux session is gone · dev session'])
   assert.deepEqual(lines(watchdogLooks, world({ watchdogLook: null })), ['watchdog: no look in 10 min · dev session'])
   for (const off of ['STOPPED', '.off-pr-watch-watchdog']) {   // the maintainer's own stop: no problem
-    assert.deepEqual(lines(watchdogLooks, without(world({ files: new Set([off]) }), WATCHDOG)), [])
+    assert.deepEqual(lines(watchdogLooks, without(world(switches(off)), WATCHDOG)), [])
   }
 })
 
@@ -48,7 +53,7 @@ test('a lane that should run: gone with no stop of the maintainer is a problem, 
   const gone = without(world(), 'pr-watch-tools-runner')
   assert.deepEqual(lines(lanesRun, gone), ['the tools runner is not running · watchdog'])
   for (const file of ['STOP-tools', 'PAUSED-tools', 'PAUSED', '.off-pr-watch-tools-runner', '.restart-pr-watch-tools-runner', 'STOPPED']) {
-    assert.deepEqual(lines(lanesRun, { ...gone, files: new Set([file]) }), [], file)
+    assert.deepEqual(lines(lanesRun, { ...gone, ...switches(file) }), [], file)
   }
   assert.deepEqual(lines(lanesRun, { ...gone, lines: [at(30, '[tools] the queue is empty')] }), [])
   assert.deepEqual(lines(lanesRun, { ...gone, lines: [at(30, '[tools] stopped (STOP file)')] }), [])
@@ -57,7 +62,7 @@ test('a lane that should run: gone with no stop of the maintainer is a problem, 
   assert.equal(lines(lanesRun, { ...gone, lines: [...after, at(10, '[tools] start: Y.')] }).length, 1)   // started again, then gone
   const stopped = [at(30, '[tools] stopping: the loop failed in node (x)')]
   assert.deepEqual(lines(lanesRun, { ...gone, lines: stopped }), [`the tools runner is not running since ${hm(ago(30))} · watchdog`])
-  assert.deepEqual(lines(lanesRun, without(world({ files: new Set(['PAUSED']) }), 'pr-watch-errors')), ['the errors loop is not running · watchdog'])   // a pause never holds a loop
+  assert.deepEqual(lines(lanesRun, without(world(switches('PAUSED')), 'pr-watch-errors')), ['the errors loop is not running · watchdog'])   // a pause never holds a loop
 })
 
 test('left for the maintainer, or a runner park, after the last look; nothing before it', () => {
@@ -86,7 +91,7 @@ test('the board agrees with the folders, the tmux sessions and the log, lane by 
     folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 32 } })   // an item past its check: the folder still holds it
   assert.deepEqual(lines(boardAgrees, flying), [])
   assert.equal(lines(boardAgrees, { ...flying, board: { ...flying.board, tools: { ...flying.board.tools, flight: null } } }).length, 1)
-  assert.deepEqual(lines(boardAgrees, { ...without(world(), 'pr-watch-tools-runner'), files: new Set(['.restart-pr-watch-tools-runner']) }), [])
+  assert.deepEqual(lines(boardAgrees, { ...without(world(), 'pr-watch-tools-runner'), ...switches('.restart-pr-watch-tools-runner') }), [])
   const started = [at(50, '[tools] start: First one.'), at(40, '[tools] start: Second one.')]
   const building = (item, log) => ({ ...tools({ runner: { running: true, item } }), lines: log })
   assert.deepEqual(lines(boardAgrees, building('Second one', started)), [])
@@ -103,12 +108,12 @@ test('the runners\' health check: unreadable, or red over 30 min', () => {
   const red = (minutes) => world({ health: { green: false, at: isoSeconds(ago(1)), failing: ['GitHub', "Claude's login"], red_since: isoSeconds(ago(minutes)) } })
   assert.deepEqual(lines(healthGreen, red(31)), [`runners' health check red since ${hm(ago(31))}: GitHub, Claude's login · maintainer`])
   assert.deepEqual(lines(healthGreen, red(29)), [])
-  assert.deepEqual(lines(healthGreen, { ...red(31), files: new Set(['STOPPED']) }), [])   // the loop ended with the rest
+  assert.deepEqual(lines(healthGreen, { ...red(31), ...switches('STOPPED') }), [])   // the loop ended with the rest
   assert.deepEqual(lines(healthGreen, world({ health: {} })), ["runners' health check: health.json unreadable · watchdog"])
 })
 
 test('not green exits 1 and the JSON and the text agree', () => {
-  const f = without(world({ watchdogLook: ago(11), files: new Set() }), 'pr-watch-tools-runner')
+  const f = without(world({ watchdogLook: ago(11) }), 'pr-watch-tools-runner')
   assert.equal(problems(f).length, 3)   // the watchdog, the tools runner gone, and the board showing it running
   const text = answer(f, false)
   const json = answer(f, true)
@@ -137,4 +142,11 @@ test('a quiet clock across midnight: yesterday 23:50 in the archive and today 00
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a wait left by a runner that died is no stop of yours: only "switched off" is', () => {
+  const gone = without(world(), 'pr-watch-bugs')
+  const waits = (why) => ({ ...gone, holds: { paused: {}, stopped: {}, waiting: { bugs: why } } })
+  assert.deepEqual(lines(lanesRun, waits('paused by the usage gate; looking again in 30 min')), ['the bug runner is not running · watchdog'])
+  assert.deepEqual(lines(lanesRun, waits('switched off: start turns it on')), [])
 })

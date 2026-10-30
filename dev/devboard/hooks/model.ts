@@ -283,7 +283,7 @@ export type BoardData = {
   shares?: Shares | null        // each runner's own use of the week so far (reader/shares.ts)
   pause?: Pause | null
   lane_pauses?: LanePauses
-  pause_at?: PauseAts                 // each runner's "pause here": the title it pauses before (state/PAUSE-AT-<lane>)
+  pause_at?: PauseAts                 // each runner's "pause here": the title it waits before (the lane's "pause-here" mark)
   stop?: Stop | null
   origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null

@@ -1,0 +1,263 @@
+//! A state table as data: its states (word, owner, time limit, end) and its rows (from, event, to, who may send
+//! it). Each feature crate keeps its tables as enums with exhaustive matches (no `_` arm) and builds the data from
+//! them with `build`; the door, `prw tables` and the checks read only the data.
+
+/// An enum of states with `ALL`, its list, made from the same names: the list cannot miss a state.
+#[macro_export]
+macro_rules! states {
+    ($(#[$meta:meta])* $name:ident { $($variant:ident),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $name {
+            $($variant),+
+        }
+
+        impl $name {
+            pub const ALL: &'static [$name] = &[$($name::$variant),+];
+        }
+    };
+}
+
+/// Who sends a move. `--by` names one: `you`, `app`, `check`, or `session:<id>`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Who {
+    You,
+    App,
+    Check,
+    Session,
+}
+
+impl Who {
+    pub fn word(self) -> &'static str {
+        match self {
+            Who::You => "you",
+            Who::App => "app",
+            Who::Check => "check",
+            Who::Session => "session",
+        }
+    }
+
+    /// The kind `by` names: its words up to a `:`.
+    pub fn of(by: &str) -> Option<Who> {
+        match by.split(':').next()? {
+            "you" => Some(Who::You),
+            "app" => Some(Who::App),
+            "check" => Some(Who::Check),
+            "session" => Some(Who::Session),
+            _ => None,
+        }
+    }
+}
+
+/// Who a state waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    You,
+    App,
+    Github,
+    /// A session of this kind (`review`, `fix`, `plan`).
+    Session(&'static str),
+    Nobody,
+}
+
+impl Owner {
+    pub fn word(self) -> String {
+        match self {
+            Owner::You => "you".into(),
+            Owner::App => "app".into(),
+            Owner::Github => "github".into(),
+            Owner::Session(kind) => format!("{kind} session"),
+            Owner::Nobody => "nobody".into(),
+        }
+    }
+}
+
+/// One state: `id` is the word kept in the db, `word` the one the page shows.
+#[derive(Clone, Copy, Debug)]
+pub struct StateDef {
+    pub id: &'static str,
+    pub word: &'static str,
+    pub owner: Owner,
+    /// Minutes the state may last before it counts as stalled; None: it waits as long as it takes.
+    pub limit: Option<u32>,
+    pub end: bool,
+}
+
+impl StateDef {
+    /// True when the state, kept since `since`, has lasted past its limit at `now`.
+    pub fn overdue(&self, since: i64, now: i64) -> bool {
+        self.limit
+            .is_some_and(|minutes| now - since > i64::from(minutes) * 60)
+    }
+}
+
+/// One row: the event moves a key from `from` (None: a key with no state yet) to `to`, sent by any of `by`.
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub from: Option<&'static str>,
+    pub event: &'static str,
+    pub to: &'static str,
+    pub by: &'static [Who],
+}
+
+#[derive(Clone, Debug)]
+pub struct TableDef {
+    pub name: &'static str,
+    pub states: Vec<StateDef>,
+    pub rows: Vec<Row>,
+}
+
+/// The first rows: (event, the state it starts in, who may send it).
+pub type First<S> = (&'static str, S, &'static [Who]);
+/// The moves: (from, event, to, who may send it).
+pub type Move<S> = (S, &'static str, S, &'static [Who]);
+
+/// A table from an enum's states: `all` lists them, `def` says each one (an exhaustive match).
+pub fn build<S: Copy>(
+    name: &'static str,
+    all: &[S],
+    def: fn(S) -> StateDef,
+    first: &[First<S>],
+    moves: &[Move<S>],
+) -> TableDef {
+    let rows = first
+        .iter()
+        .map(|&(event, to, by)| Row {
+            from: None,
+            event,
+            to: def(to).id,
+            by,
+        })
+        .chain(moves.iter().map(|&(from, event, to, by)| Row {
+            from: Some(def(from).id),
+            event,
+            to: def(to).id,
+            by,
+        }))
+        .collect();
+    TableDef {
+        name,
+        states: all.iter().map(|&state| def(state)).collect(),
+        rows,
+    }
+}
+
+impl TableDef {
+    pub fn state(&self, id: &str) -> Option<&StateDef> {
+        self.states.iter().find(|state| state.id == id)
+    }
+
+    /// The row that lets `who` send `event` from `from` (None: a key with no state), if there is one.
+    pub fn row(&self, from: Option<&str>, event: &str, who: Who) -> Option<&Row> {
+        self.rows
+            .iter()
+            .find(|row| row.from == from && row.event == event && row.by.contains(&who))
+    }
+
+    /// True when `event` by `who` already led to `state`: sent twice, it changes nothing.
+    pub fn leads_to(&self, state: &str, event: &str, who: Who) -> bool {
+        self.rows
+            .iter()
+            .any(|row| row.to == state && row.event == event && row.by.contains(&who))
+    }
+
+    /// The events a key in `from` may take next, one per row.
+    pub fn next_from<'a>(&'a self, from: &'a str) -> impl Iterator<Item = &'a Row> {
+        self.rows.iter().filter(move |row| row.from == Some(from))
+    }
+
+    /// Ok when every row names states that exist, every state is reached, and every state but an end has a way out.
+    pub fn check(&self) -> Result<(), String> {
+        let name = self.name;
+        for row in &self.rows {
+            for id in row.from.into_iter().chain([row.to]) {
+                if self.state(id).is_none() {
+                    return Err(format!("{name}: row '{}' names {id}, no state", row.event));
+                }
+            }
+        }
+        for state in &self.states {
+            if !self.rows.iter().any(|row| row.to == state.id) {
+                return Err(format!("{name}: {} is never reached", state.id));
+            }
+            if !state.end && self.next_from(state.id).next().is_none() {
+                return Err(format!(
+                    "{name}: {} is not an end and has no way out",
+                    state.id
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The tables of every feature, filled by each feature's `register`.
+#[derive(Default)]
+pub struct Registry {
+    tables: Vec<TableDef>,
+}
+
+impl Registry {
+    pub fn add(&mut self, table: TableDef) {
+        self.tables.push(table);
+    }
+
+    pub fn table(&self, name: &str) -> Option<&TableDef> {
+        self.tables.iter().find(|table| table.name == name)
+    }
+
+    pub fn tables(&self) -> &[TableDef] {
+        &self.tables
+    }
+
+    pub fn names(&self) -> Vec<&'static str> {
+        self.tables.iter().map(|table| table.name).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STATE: StateDef = StateDef {
+        id: "fixing",
+        word: "Fixing",
+        owner: Owner::Session("fix"),
+        limit: Some(70),
+        end: false,
+    };
+
+    #[test]
+    fn a_state_is_overdue_past_its_limit() {
+        assert!(!STATE.overdue(1000, 1000 + 70 * 60));
+        assert!(STATE.overdue(1000, 1000 + 70 * 60 + 1));
+        let waits = StateDef {
+            limit: None,
+            ..STATE
+        };
+        assert!(!waits.overdue(0, i64::MAX / 2));
+    }
+
+    #[test]
+    fn a_broken_table_is_caught() {
+        let none: &[Who] = &[];
+        let mut table = TableDef {
+            name: "t",
+            states: vec![STATE],
+            rows: vec![Row {
+                from: None,
+                event: "go",
+                to: "fixing",
+                by: none,
+            }],
+        };
+        assert!(table.check().unwrap_err().contains("no way out"));
+        table.rows.push(Row {
+            from: Some("fixing"),
+            event: "x",
+            to: "gone",
+            by: none,
+        });
+        assert!(table.check().unwrap_err().contains("no state"));
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "prw-sessions"
+description = "The state tables of a session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true

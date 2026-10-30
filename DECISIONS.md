@@ -5686,3 +5686,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   change and the comments of other PRs (kept with the push: `fixpush` "others") are rows too. No loose "pushed … fixed …" line under the card.
   Why: the maintainer, 2026-10-27, on #121's four cut-off comments and a hover box over the cards: "wtf is this format";
   look B of `dev/mockups/pushed-in-push-step/`, and "Yes" to the phone rule.
+- **prw's tables are enums with rows as data, in their feature's crate; the door reads only the data (2026-10-30).** A
+  state's id, word, owner and time limit are one exhaustive `match` (no `_` arm); a row is (from, event, to, who may send
+  it), and a key with no state starts only by a first row. A move that no row allows by that sender parks its key with one
+  line and is kept as a refused move; an event that already led to the state a key is in changes nothing. prw's logs are
+  `<state folder>/logs/<name>.log`, archived to `logs/archive/`, apart from the old app's files in the same folder.
+  `prw libfile --find <name>` with no path exits 2 and names the caches (error d48383cbe6ba): the path goes first.
+  Why: the item "The Rust ground and the door" (the maintainer, 2026-10-29, "yes to all five and the split").

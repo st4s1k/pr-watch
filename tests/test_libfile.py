@@ -36,7 +36,7 @@ def built():
     cargo = os.environ.get("CARGO") or shutil.which("cargo") or os.path.join(home, ".cargo", "bin", "cargo")
     if not os.path.exists(cargo):
         raise unittest.SkipTest("no cargo: dev/setup.sh rust")
-    done = subprocess.run([cargo, "build", "--release", "--locked", "--manifest-path",
+    done = subprocess.run([cargo, "build", "--release", "--locked", "-p", "prw", "--manifest-path",
                            os.path.join(REPO, "rust", "Cargo.toml")], capture_output=True, text=True,
                           env={**os.environ, "HOME": home})
     assert done.returncode == 0, done.stderr
@@ -221,18 +221,18 @@ class Searches(Base):
         self.assertEqual(done.stdout.splitlines(), ["acme/api/event-schemas-models/0.1.60",
                                                     f"{shown}"])
 
-    def test_find_with_no_path_uses_the_default_caches_and_a_folder_of_a_cache_is_accepted(self):
+    def test_find_needs_a_path_first_and_a_folder_of_a_cache_is_accepted(self):
         repo = os.path.join(self.home, ".m2", "repository")
         folder = os.path.join(repo, "acme", "models", "0.1.60")
         make_jar(os.path.join(folder, "models-0.1.60.jar"), {"schemas/x/Foo.json": b"{}"})
-        done = self.run_it("--find", "Foo.json")
-        self.assertEqual((done.returncode, done.stdout.splitlines()),
-                         (0, [f"{repo}/acme/models/0.1.60/models-0.1.60.jar!schemas/x/Foo.json"]))
+        done = self.run_it("--find", "Foo.json")        # error d48383cbe6ba: a flag where the path goes
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("comes after the path", done.stderr)
+        self.assertIn("Maven", done.stderr)
         done = self.run_it(folder, "--find", "Foo.json")
         self.assertEqual(done.stdout.splitlines(), ["models-0.1.60.jar!schemas/x/Foo.json"])
         done = self.run_it(folder)
         self.assertEqual((done.returncode, done.stdout.splitlines()), (0, ["models-0.1.60.jar"]))
-        self.assertEqual(self.run_it("--find", "nothing-like-it").returncode, 1)
 
     def test_help_shows_find(self):
         for flag in ("--help", "-h"):

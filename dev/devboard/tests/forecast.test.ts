@@ -71,6 +71,16 @@ test('no window open says "the window runs out here"; a stopped runner takes no 
   expect(queueCuts(d(false))).toEqual({ ...none, queue: [] })               // without the bug runner, a and b fit
 })
 
+test('a runner on Antigravity takes no turn, its list no week line', () => {
+  const d = (more: object) => ({ runner: { running: true }, usage: usage(96, 0),
+    queue: { next: [item('a', 2), item('b', 2)] }, bugs: { runner: { running: true, state: 'running' }, queue: { next: [item('x', 2)] } },
+    settings: { bugs: { source: 'antigravity' } }, ...more }) as unknown as BoardData
+  const ahead = Date.now() / 1000 + 3600
+  expect(queueCuts(d({ antigravity_on: true }))).toEqual(none)                           // x spends none: a and b fit
+  expect(queueCuts(d({ antigravity_on: false })).queue.map((c) => c.at)).toEqual([1])    // switch off: the subscription
+  expect(queueCuts(d({ antigravity_on: true, antigravity_until: ahead })).queue.map((c) => c.at)).toEqual([1])   // out of quota
+})
+
 test('a runner paused by you takes no turn, as a stopped one; the no-network pause keeps its turns', () => {
   const d = (more: object) => ({ runner: { running: true }, usage: usage(96, 0),
     queue: { next: [item('a', 2), item('b', 2)] }, bugs: { runner: { running: true, state: 'running' }, queue: { next: [item('x', 2)] } },

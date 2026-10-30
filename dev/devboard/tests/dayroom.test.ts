@@ -42,6 +42,10 @@ test("the room's figures: the builds running, the next build's cost, in % of the
   const stopped = world()
   const off = { ...stopped, bugs: { ...stopped.bugs!, runner: { ...stopped.bugs!.runner, running: false } } }
   expect(near(roomFor(off).cost, 5)).toBe(true)                    // the bug runner off: the runner's next, b
+  const agy = { ...world(), settings: { bugs: { source: 'antigravity' } }, antigravity_on: true } as unknown as BoardData
+  expect(near(roomFor(agy).cost, 5)).toBe(true)                    // the bug runner on Antigravity takes no turn: b
+  const building = { ...agy, bugs: { ...agy.bugs!, queue: { ...agy.bugs!.queue!, next: [q('x', 50, true, 0)] } } }
+  expect(near(roomFor(building).running, 2)).toBe(true)            // its build in flight adds nothing: only a's 2 %
   expect(roomOf(world(70, { gate_on: false }))).toBeNull()         // the gate off: no bar
   expect(roomOf(world(70, { gate_resume: true }))).toBeNull()      // the resume line on: no cost counted, no bar
   expect(roomOf({ ...off, queue: { ...off.queue!, next: [q('a', 30, true, 10)], count: 1 } })).toBeNull()   // no next build

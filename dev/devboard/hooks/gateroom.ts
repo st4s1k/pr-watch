@@ -6,7 +6,7 @@ import type { QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
 import { queuesOf } from './reader/expected.ts'
 import { laneBy } from './reader/lanetable.ts'
-import { agyRuns, inEffect, shown, type Lane } from './settings.ts'
+import { onAgy, type Lane } from './settings.ts'
 
 // What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
 export function stillSpends(i: QueueItem) {
@@ -17,6 +17,10 @@ export function stillSpends(i: QueueItem) {
 // What the builds in flight in `lanes` still spend, M units
 export const inFlight = (lanes: { items?: QueueItem[] }[]) =>
   lanes.flatMap((l) => (l.items || []).filter((i) => i.building)).reduce((sum, i) => sum + stillSpends(i), 0)
+
+// The queues whose runner spends the Claude week: one on Antigravity spends none of it
+export const spending = (d: BoardData, now = new Date()) =>
+  queuesOf(d).filter((l) => !onAgy(d, laneBy('state', l.lane)!.env as Lane, now))
 
 // A build fits: the use before it (the builds running included) plus its cost at or under the room left under the
 // pause line; any one unit for all three. usage.ts's gate() says the same for the runners
@@ -37,8 +41,7 @@ const CLAIM_MS = 60 * 60000
 export function gateRoom(d: BoardData, lane: QueueKey, claims: Claims, now: Date): { args: string[]; claim: Claim | null } {
   const unit = d.usage?.week_unit
   if (!unit) return { args: [], claim: null }
-  const agy = (key: QueueKey) => inEffect(shown(d)[laneBy('state', key)!.env as Lane].source, !!d.api_credit, !!d.cloud_on,
-    agyRuns(d, now)) === 'antigravity'                // an Antigravity build spends nothing of the Claude week
+  const agy = (key: QueueKey) => onAgy(d, laneBy('state', key)!.env as Lane, now)   // an Antigravity build spends nothing of the Claude week
   const lanes = queuesOf(d).filter((l) => l.lane !== lane && !agy(l.lane))
   const next = queuesOf(d).find((l) => l.lane === lane)?.items?.find((i) => !i.building)
   const building = inFlight(lanes)

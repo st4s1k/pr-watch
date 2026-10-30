@@ -55,6 +55,10 @@ export const inEffect = (pick: Source, api: boolean, cloud: boolean, agy = false
 export const agyRuns = (d: BoardData | null | undefined, now: Date) =>
   !!d?.antigravity_on && !((d.antigravity_until ?? 0) * 1000 > now.getTime())
 
+// A runner's lane is on Antigravity at <now>: its pick, with Antigravity able to run; it spends none of the Claude week
+export const onAgy = (d: BoardData | null | undefined, lane: Lane, now: Date) =>
+  inEffect(shown(d ?? null)[lane].source, !!d?.api_credit, !!d?.cloud_on, agyRuns(d, now)) === 'antigravity'
+
 // One part set: a line's model or effort to the value picked, workflows on and off, the source picked
 export function changed(s: SessionSetting, part: Part, value?: string): SessionSetting {
   if (part === 'workflows') return { ...s, workflows: value === undefined ? !s.workflows : value === 'true' }

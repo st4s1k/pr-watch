@@ -2,11 +2,13 @@
 // in the chart"): what the builds running still spend and the next build's cost, in % of the week, as the runners' gate
 // counts them; whether that build fits under the pause line now, and when its room comes when it does not. Only with the
 // resume line off (the maintainer, 2026-10-14: "only show next build fits if resume is off"). In the modes with a line
-// of their own always, against that line (budget: true). The twin of devboard/hooks/dayroom.ts roomOf and gateroom.ts.
+// of their own always, against that line (budget: true). A lane on Antigravity spends none of the
+// week. The twin of devboard/hooks/dayroom.ts roomOf and gateroom.ts.
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, mode_now, own_mode, resume_on, used_of};
 use crate::pause::{pause_at, pause_mark, room_at};
 use crate::read::{lanes, list, points};
+use crate::sources;
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
@@ -21,6 +23,11 @@ pub(crate) fn plain(t: &str) -> String {
     t.strip_suffix('.').unwrap_or(&t).to_string()
 }
 
+/// A lane on Antigravity spends none of the week (its settings key: "" for the features runner)
+fn on_agy(read: &Value, lane: &str) -> bool {
+    sources::on_agy(read, if lane == "queue" { "" } else { lane })
+}
+
 /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
 fn still_spends(i: &Value) -> f64 {
     let cost = i["cost"].as_f64().unwrap_or(0.0);
@@ -31,6 +38,7 @@ fn still_spends(i: &Value) -> f64 {
 fn in_flight(read: &Value) -> f64 {
     lanes(read)
         .iter()
+        .filter(|l| !on_agy(read, l.key))
         .flat_map(|l| list(&l.queue["next"]))
         .filter(|i| i["building"] == true)
         .map(still_spends)
@@ -38,13 +46,13 @@ fn in_flight(read: &Value) -> f64 {
 }
 
 /// The next build the gate looks at: the first waiting item of a runner with no build in flight (it asks the gate now),
-/// else the first waiting item of any, in the runners' order. A runner stopped, off or paused by you takes no turn, and
-/// none of its items from its "pause here" on
+/// else the first waiting item of any, in the runners' order. A runner stopped, off, paused by you or on Antigravity
+/// takes no turn, and none of its items from its "pause here" on
 fn next_build(read: &Value) -> Option<&Value> {
     let held = read["pause"]["by"] == "you";
     let turns: Vec<(Option<&Value>, bool)> = lanes(read)
         .iter()
-        .filter(|l| l.runner["running"] == true && !held && !truthy(&read["lane_pauses"][l.key]))
+        .filter(|l| l.runner["running"] == true && !held && !truthy(&read["lane_pauses"][l.key]) && !on_agy(read, l.key))
         .map(|l| {
             let items = list(&l.queue["next"]);
             let at = read["pause_at"][l.key]
@@ -127,4 +135,31 @@ pub fn room_of(read: &Value, tz: &TimeZone) -> Value {
         room_at(u, used + running + cost, tz)
     };
     room(fits, at, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The features runner (key "queue", settings key "") builds `a` and waits with `b`; the bug runner builds `x`
+    fn world(features_on_agy: bool, switch: bool) -> Value {
+        let item = |t: &str, building: bool| json!({"title": t, "building": building, "cost": 30.0, "spent": 10.0});
+        json!({
+            "runner": {"running": true}, "queue": {"next": [item("a", true), item("b", false)]},
+            "bugs": {"runner": {"running": true}, "queue": {"next": [item("x", true)]}},
+            "settings": {"": {"source": if features_on_agy { "antigravity" } else { "subscription" }}},
+            "antigravity_on": switch,
+        })
+    }
+
+    #[test]
+    fn a_lane_on_antigravity_spends_none_and_takes_no_turn() {
+        let on = world(true, true);
+        assert_eq!(in_flight(&on), 20.0, "only the bug runner's x: 30 less 10");
+        assert!(next_build(&on).is_none(), "the bug runner has no waiting item, the features runner takes no turn");
+        let off = world(true, false);
+        assert_eq!(in_flight(&off), 40.0, "the switch off: the subscription, a counts");
+        assert_eq!(next_build(&off).unwrap()["title"], "b");
+        assert_eq!(in_flight(&world(false, true)), 40.0, "picked another source: a counts");
+    }
 }

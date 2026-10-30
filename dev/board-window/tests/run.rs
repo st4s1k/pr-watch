@@ -209,16 +209,17 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
     choose(&mut h, "tools build model", "Fable 5.1");
     choose(&mut h, "tools plan effort", "By size");
     choose(&mut h, "source tools", "Cloud");
+    choose(&mut h, "source tools", "Antigravity");
     h.query_all(By::new().label("workflows tools").role(Role::Switch))
         .next()
         .unwrap()
         .click();
     settle(&mut h);
-    for name in ["API credit", "cloud"] {
+    for name in ["API credit", "cloud", "antigravity", "antigravity"] {
         h.query_all(By::new().label(name).role(Role::Switch)).next().unwrap().click();
         settle(&mut h);
     }
-    wait_for(&mut h, &rec, 8);
+    wait_for(&mut h, &rec, 11);
     assert_eq!(
         rec.calls(),
         [
@@ -227,11 +228,51 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
             "set-setting tools build.model fable",
             "set-setting tools plan.effort by-size",
             "set-setting tools source cloud",
+            "set-setting tools source antigravity",
             "set-setting tools workflows true",
             "api-credit on",
             "cloud on",
+            "antigravity on",
+            "antigravity off",
         ]
     );
+}
+
+/// The time `ahead` seconds from now, as the foot says it
+fn hm_in(ahead: i64) -> (i64, String) {
+    let at = jiff::Timestamp::now().as_second() + ahead;
+    let hm = jiff::Timestamp::from_second(at).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M");
+    (at, hm.to_string())
+}
+
+fn on_antigravity(on: bool, until: i64) -> Value {
+    let mut r = read();
+    r["settings"]["tools"]["source"] = json!("antigravity");
+    r["antigravity_on"] = json!(on);
+    r["antigravity_until"] = json!(until);
+    r
+}
+
+/// The line under a runner's row is painted, so no screen reader or test reads it: sources.rs tests its words
+fn has(h: &common::H, words: &str) -> bool {
+    h.query_all(By::new().label_contains(words)).next().is_some()
+}
+
+#[test]
+fn the_antigravity_note_shows_a_time_ahead_only() {
+    let (ahead, hm) = hm_in(3600);
+    let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    h.get_by_label(&format!("Out of quota, back at {hm}"));
+    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Subscription"));
+    let (past, _) = hm_in(-3600);
+    let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    assert!(!has(&h, "Out of quota"), "a time gone shows no note");
+    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Antigravity"));
+    let mut h = running(on_antigravity(false, 0), &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Subscription"));
 }
 
 #[test]
@@ -433,7 +474,7 @@ fn offered(rec: &Recorder) -> common::H {
 fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     // the maintainer, 2026-10-30: pressing it builds, opens the new window and closes the old one
     let rec = Recorder::new();
-    rec.takes(Duration::from_millis(300));
+    rec.takes(Duration::from_millis(1500)); // slower than a loaded machine's few frames, or the build ends mid-press
     let mut h = offered(&rec);
     click(&mut h, "Restart to update", 0);
     assert!(h.query_by_label("Building…").is_some(), "the button does not say it builds");

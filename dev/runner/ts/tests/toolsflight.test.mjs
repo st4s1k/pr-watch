@@ -69,12 +69,12 @@ test('who builds it is kept, a stage moves only from the one named, and clear en
 
 test('a link and a failed check are kept only by the call that names them', (it) => {
   const { run, record } = flight(it, 'tools-flight.json')
-  run('build', '--item', 'In the cloud')
+  run('build', '--item', 'On Antigravity')
   assert.equal(record().link, '')
-  run('build', '--note', 'building in the cloud', '--link', 'https://claude.ai/code/session_01abc')
-  assert.deepEqual([record().note, record().link], ['building in the cloud', 'https://claude.ai/code/session_01abc'])
+  run('build', '--note', 'building on Antigravity', '--link', 'https://claude.ai/code/session_01abc')
+  assert.deepEqual([record().note, record().link], ['building on Antigravity', 'https://claude.ai/code/session_01abc'])
   run('check', '--note', 'a fix session', '--failed', 'tests')
-  assert.equal(record().link, '')                                         // the next stage: no cloud session
+  assert.equal(record().link, '')                                         // the next stage: no link
   assert.equal(record().failed.what, 'tests')
   assert.match(record().failed.at, /^\d{4}-\d\d-\d\dT/)
   run('check', '--note', "the runner's own check")

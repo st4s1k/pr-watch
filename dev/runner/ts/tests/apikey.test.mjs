@@ -10,8 +10,8 @@ import { tempDir } from './tempdir.mjs'
 
 const KEY = 'sk-ant-secret-123'
 
-test('a runner on the subscription or the cloud: the environment is untouched and the keychain is not read', () => {
-  for (const source of ['subscription', 'cloud']) {
+test('a runner on the subscription or Antigravity: the environment is untouched and the keychain is not read', () => {
+  for (const source of ['subscription', 'antigravity']) {
     const env = { A: '1' }
     const got = withApiKey(env, source, () => assert.fail('read'))
     assert.equal(got.env, env)

@@ -131,7 +131,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     failing: failing(items), not_applied: notApplied(log, io.now), systems: redSystems(log, io.now),
     tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
-    api_credit: await exists(io, f.at('api-key.on')), cloud_on: await exists(io, f.at('cloud.on')),
+    api_credit: await exists(io, f.at('api-key.on')),
     antigravity_on: await exists(io, f.at('antigravity.on')), antigravity_until: Number(await io.read(f.at('antigravity-until'))) || null,
     credit: await readCredit(io, f.at('api-credit.json')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
     usage: await usage(io, f, opts.series, opts.kept), pause: await held(io, f), lane_pauses: await lanePauses(io, f),

@@ -1,4 +1,4 @@
-// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud | [lane] --source: a runner's
+// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --source: a runner's
 // session settings from state/sessions.json, as runner/ts/settingsline.ts says them. The runner's worlds read them
 // in-process with settingsAt(<tools root>, <args>)
 import { existsSync, readFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { settingsLine } from '../settingsline.ts'
 import { folders } from '../world.mjs'
 
 export const USAGE = {
-  args: '[lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud | [lane] --source',
+  args: '[lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --source',
   help: "a runner's session settings from state/sessions.json, as runner/ts/settingsline.ts says them.",
 }
 
@@ -20,8 +20,11 @@ export function settingsAt(t, args) {
     json = undefined                                 // none, or no JSON: the defaults
   }
   const on = (flag) => existsSync(join(t, 'state', flag))   // the master switches
-  return settingsLine(args, json, { api: on('api-key.on'), cloud: on('cloud.on'), agy: agyReady(join(t, 'state'), new Date()) })
+  return settingsLine(args, json, { api: on('api-key.on'), agy: agyReady(join(t, 'state'), new Date()) })
 }
+
+// The lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): the usage gate does not hold it
+export const agyOnAt = (t, lane) => settingsAt(t, [lane, '--source']) === 'antigravity'
 
 export const main = (args) => {
   console.log(settingsAt(folders().t, args))

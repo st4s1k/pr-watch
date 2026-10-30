@@ -20,12 +20,14 @@ test('what the board wrote, each part checked, the defaults otherwise', async ()
   expect(await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)).toEqual({
     '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true, source: 'api' }, bugs: DEFAULT,
     testfix: DEFAULT, tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false, source: 'api' }, rust: DEFAULT })
-  const sources = JSON.stringify({ '': { source: 'subscription' }, bugs: { source: 'x; rm -rf /' }, tools: { source: 'cloud' } })   // one of the three
+  const sources = JSON.stringify({ '': { source: 'subscription' }, bugs: { source: 'x; rm -rf /' }, tools: { source: 'antigravity' } })   // one of the three
   const got = await readSettings(fakeIo({ files: { [FILE]: sources } }), FILE)
-  expect([got[''].source, got.bugs.source, got.testfix.source, got.tools.source]).toEqual(['subscription', 'api', 'api', 'cloud'])
-  const before = JSON.stringify({ tools: { cloud: true }, bugs: { cloud: 'yes' }, testfix: { model: 'opus', cloud: true } })   // from before the sources: cloud only when true, else the API credit
+  expect([got[''].source, got.bugs.source, got.testfix.source, got.tools.source]).toEqual(['subscription', 'api', 'api', 'antigravity'])
+  const before = JSON.stringify({ tools: { cloud: true }, bugs: { cloud: 'yes' }, testfix: { model: 'opus', cloud: true } })   // from before the sources: a cloud read as the subscription, else the API credit
   const old = await readSettings(fakeIo({ files: { [FILE]: before } }), FILE)
-  expect([old[''].source, old.bugs.source, old.testfix.source, old.tools.source]).toEqual(['api', 'api', 'cloud', 'cloud'])
+  expect([old[''].source, old.bugs.source, old.testfix.source, old.tools.source]).toEqual(['api', 'api', 'subscription', 'subscription'])
+  const stored = JSON.stringify({ tools: { source: 'cloud' } })   // the cloud left the sources (2026-10-30)
+  expect((await readSettings(fakeIo({ files: { [FILE]: stored } }), FILE)).tools.source).toBe('subscription')
   expect((await readSettings(fakeIo({ files: { [FILE]: 'not json' } }), FILE)).bugs).toEqual(DEFAULT)
 })
 

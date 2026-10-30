@@ -14,7 +14,7 @@ const fromKeychain = () => {
   return ran.status === 0 ? (ran.stdout ?? '').trim() : ''
 }
 
-// <env> for a session whose runner's <source> is subscription, api or cloud, and what to say about it: { env, line }
+// <env> for a session whose runner's <source> is subscription, api or antigravity, and what to say about it: { env, line }
 // ('' for no line). <read>: the keychain read, a test's own.
 export function withApiKey(env, source, read = fromKeychain) {
   if (source !== 'api') return { env, line: '' }

@@ -246,12 +246,12 @@ const FADED: BoardData = { ...LONG, usage: usage(95, 99),
 const THREE: BoardData = { ...LONG, usage: usage(85, 40, { gate_on: true, calendar: 41, gate_points: 1, gate_opens: 'Sun 20:00' }),
   queue: { ...LONG.queue!, next: LONG.queue!.next.map((i, n) => ({ ...i, cost: [10, 10, 300, 300][n] ?? 10 })) } }
 
-test('a queue whose runner is on the API credit or the cloud draws no week or window line; on the subscription it does', () => {
-  const d = (source: string, more: object = {}) => ({ runner: { running: true }, usage: usage(96, 0), api_credit: true, cloud_on: true,
+test('a queue whose runner is on the API credit or Antigravity draws no week or window line; on the subscription it does', () => {
+  const d = (source: string, more: object = {}) => ({ runner: { running: true }, usage: usage(96, 0), api_credit: true, antigravity_on: true,
     settings: { bugs: { source: 'subscription' }, '': { source } }, queue: { next: [item('a', 2), item('b', 2)] },
     bugs: { runner: { running: true, state: 'running' }, queue: { next: [item('x', 2), item('y', 2)] } }, ...more }) as unknown as BoardData
   expect(queueCuts(d('api')).queue).toEqual([])
-  expect(queueCuts(d('cloud')).queue).toEqual([])
+  expect(queueCuts(d('antigravity')).queue).toEqual([])
   expect(queueCuts(d('api')).bugs.length).toBe(1)                                  // the subscription's runner keeps its line
   expect(queueCuts(d('subscription')).queue.length).toBe(1)
   expect(queueCuts(d('api', { api_credit: false })).queue.length).toBe(1)          // the switch off: it runs on the subscription

@@ -9,14 +9,12 @@
 // is the folder dev/queue/<lane>/, so a pass puts nothing on main before its build. Before each build, what its build
 // folder has uncommitted goes on a branch (keep.ts), so a build never meets an earlier one's leftovers. An item of size
 // M or larger has a plan session first and its build follows the plan, a failed build gets one more on Opus (plan.ts).
-// With the lane's cloud setting on, a cloud session builds the item instead and its branch is shipped the same way (appcloud.ts). The feature runner
+// The feature runner
 // starts nothing and pushes nothing while the Bugs queue has an item (bugswait.ts); a ship that found one is held:
 // its item stays in the queue and is built again once Bugs are empty. Pure: the runner's world comes
 // in as a BuildWorld, the real one in buildworld.mjs.
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
-import { appCloud } from './appcloud.ts'
 import { bugsLook, type BugsWorld } from './bugswait.ts'
-import type { CloudWorld } from './cloud.ts'
 import { RUST_NOTE } from './cargo.ts'
 import { applyInbox, stateOf, type InboxWorld, type Queued, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
@@ -35,7 +33,9 @@ export const MOST_PARKS = 2                         // items parked in a row bef
 
 export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld &
   Pick<PlanWorld, 'read' | 'planFile' | 'session'> &
-  CloudWorld & RecheckWorld & BugsWorld & {
+  RecheckWorld & BugsWorld & {
+  agyOn(): boolean                                  // the lane runs on Antigravity (settings <lane> --source): the usage
+                                                    // gate is not asked, its builds spend none of the Claude week
   lane: string                                      // '' the feature runner, bugs the bug runner, testfix the tests runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (/bugs, /testfix)
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
@@ -197,14 +197,13 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   }
   try {
     for (;;) {
-      const cloudPass = w.cloudOn()                   // read once a pass: the gate and the build agree
-      const agyPass = w.agyOn()
+      const agyPass = w.agyOn()                       // read once a pass
       if (w.came(w.stop)) {
         if (!(await finish())) return 'stopping'
         return stopped(w, 'stopped (STOP file)')
       }
       const vip = w.vipItem?.() ?? null               // a VIP mark: past the usage gate and the Bugs wait (your Pause still holds it)
-      if (!cloudPass && !agyPass && !vip && !w.gate()) {   // a cloud or Antigravity build spends none of the week
+      if (!agyPass && !vip && !w.gate()) {          // an Antigravity build spends none of the week
         if (!(await finish())) return 'stopping'
         gateWait(w)
         continue
@@ -269,15 +268,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
       w.turn(item)
-      const cloud = cloudPass ? await appCloud(w, item, from, w.list) : null
-      if (cloud) {                                  // built in the cloud: its commit ships as a READY, or parks
-        if ('parked' in cloud) {
-          if (!(await finish())) return 'stopping'
-          if (!parkIt(cloud.sha, cloud.parked, item, `stopping: ${short(cloud.sha)} ${cloud.parked}`)) return 'stopping'
-        } else if (!(await shipReady(cloud.sha, item, vip?.item))) return 'stopping'
-        nap(w, BETWEEN, w.stop)
-        continue
-      }
       const spec = w.itemSpec?.(item) ?? item
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
         slug: slugOf(item), noPlan: w.lane === 'rust', size: batch.length > 1 ? 'M' : inboxItem(work.find((q) => sameTitle(q.title, item))?.text ?? '')?.size ?? '',

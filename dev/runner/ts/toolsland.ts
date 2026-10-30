@@ -68,7 +68,6 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   queueParked(item: string, why: string): boolean   // the item's file kept in parked/tools/ with <why> on the `queue` branch
   changedSince(sha: string): string[] | null        // the tools' files the worktree's HEAD changes from <sha>, a file
                                                     // moved: both its names; null when git fails
-  subject(sha: string): string
   dropTree(branch: string): void                    // the worktree gone, and <branch> with it when named
   cleanTree(): void                                 // the worktree as its branch's last commit: a fix cut short left it
                                                     // half done (a rebase given up, files changed or new)

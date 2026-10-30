@@ -1,5 +1,5 @@
 // Antigravity's two files in state/ (the maintainer, 2026-10-30: "make sure antigravity usage doesn't block work, if
-// exhausted, switch"): the master switch antigravity.on (as cloud.on, sources.mjs), and antigravity-until, the seconds
+// exhausted, switch"): the master switch antigravity.on (as api-key.on, apikey.mjs), and antigravity-until, the seconds
 // since 1970 Antigravity rests until after a refusal (runner/ts/agy.ts). Beside them antigravity-misses counts the
 // sessions in a row that ended with no result and no refusal: two count as a refusal.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

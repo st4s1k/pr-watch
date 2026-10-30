@@ -124,12 +124,12 @@ function underVips(all: Cuts, d: BoardData | null): Cuts {
   return all
 }
 
-// The week's and the window's lines belong to the subscription: a runner on the API credit or the cloud is not held by
+// The week's and the window's lines belong to the subscription: a runner on the API credit or Antigravity is not held by
 // them (the maintainer, 2026-10-25: "don't show these on non subscription modes"); its pause lines stay
 function onSubscription(all: Cuts, d: BoardData | null, now: Date): Cuts {
   const s = shown(d)
   for (const key of QUEUES) {
-    if (inEffect(s[lane(key)].source, !!d?.api_credit, !!d?.cloud_on, agyRuns(d, now)) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
+    if (inEffect(s[lane(key)].source, !!d?.api_credit, agyRuns(d, now)) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
   }
   return all
 }

@@ -1,5 +1,5 @@
 // The runners' sources (specs/session-settings.md): the Source dropdown's list, what a pick really runs on, the card's
-// foot with the master switches of the API credit, the cloud and Antigravity, and the line under a runner whose
+// foot with the master switches of the API credit and Antigravity, and the line under a runner whose
 // Antigravity cannot run. Twins of devboard/hooks/settings.ts (inEffect, agyRuns, onAgy).
 use crate::cards::split;
 use crate::controls::{flip, pick, web_link};
@@ -14,10 +14,9 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
 
-pub const SOURCES: [(&str, &str); 4] = [
+pub const SOURCES: [(&str, &str); 3] = [
     ("subscription", "Subscription"),
     ("api", "API credit"),
-    ("cloud", "Cloud"),
     ("antigravity", "Antigravity"),
 ];
 
@@ -100,16 +99,16 @@ pub fn source_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str) {
     });
 }
 
-/// `api-credit on|off`, `cloud on|off`, `antigravity on|off`
+/// `api-credit on|off`, `antigravity on|off`
 fn on_off(what: &str, on: bool) -> Cmd {
     cmd(&[what, if on { "on" } else { "off" }])
 }
 
-/// The card's foot: each switch in a row of its own, in a grid with its name before it and its note or link after: a
-/// wrapped row parted Cloud from its Usage link. A hairline splits it from the table over it
+/// The card's foot: each switch in a row of its own, in a grid with its name before it and its note or link after.
+/// A hairline splits it from the table over it
 pub fn foot(ui: &mut Ui, b: &mut Board, r: &Value) {
     split(ui);
-    grid(ui, "credit and cloud", 3, |ui| {
+    grid(ui, "credit and antigravity", 3, |ui| {
         ui.label(RichText::new("API credit").color(TEXT2));
         flip(ui, b, "API credit", r["api_credit"] == true, |on| on_off("api-credit", on));
         ui.horizontal(|ui| {
@@ -117,13 +116,6 @@ pub fn foot(ui: &mut Ui, b: &mut Board, r: &Value) {
             let used_up = text(&r["credit"], "used_up");
             ui.label(RichText::new(format!("Used up at {used_up}")).color(TEXT3));
             web_link(ui, "Billing", "https://platform.claude.com/settings/billing");
-        });
-        ui.end_row();
-        ui.label(RichText::new("Cloud").color(TEXT2));
-        flip(ui, b, "cloud", r["cloud_on"] == true, |on| on_off("cloud", on));
-        ui.horizontal(|ui| {
-            fill(ui);
-            web_link(ui, "Usage", "https://claude.ai/settings/usage");
         });
         ui.end_row();
         ui.label(RichText::new("Antigravity").color(TEXT2));

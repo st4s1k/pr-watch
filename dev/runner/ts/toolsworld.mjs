@@ -2,7 +2,7 @@
 // repo, whose dev/ the tools are (the live folder: the clone the runners run from) and the item's worktree of it
 // (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the queue, the item
 // files of dev/queue/tools/ (queuedir.mjs: its own branch, main never moves); the tools tools-flight and groom; the usage gate (tool usage); dev/devboard/check.sh; the land lock; a Claude session
-// in the worktree; run-queue.sh restart; the rebase on main (clashworld.mjs); a cloud build (cloudworld.mjs). Its
+// in the worktree; run-queue.sh restart; the rebase on main (clashworld.mjs). Its
 // folders: world.mjs's folders(). Every git path it hands the pure parts is the tools' own, from the tools root (git's
 // --relative): files outside dev/ are pr-watch's, never the tools'.
 import { spawnSync } from 'node:child_process'
@@ -11,7 +11,6 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { clashWorld } from './clashworld.mjs'
-import { cloudWorld } from './cloudworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { tellSession } from './flowworld.mjs'
@@ -25,6 +24,7 @@ import { planWorld } from './planworld.mjs'
 import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
+import { agyOnAt } from './tools/settings.mjs'
 import { passWorld, vipWorld } from './waitsworld.mjs'
 import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
   from './world.mjs'
@@ -95,7 +95,7 @@ export function toolsWorld(f) {
     ...pass,
     ...planWorld(f),
     ...liveWaitWorld(f, (line) => tellSession('pr-watch-dev', line, f.s)),   // why the clone waits, on the board and told
-    ...cloudWorld(f, repo, wt),                     // a cloud session builds the item when the lane's setting is on
+    agyOn: () => agyOnAt(f.t, f.lane),             // the lane runs on Antigravity: no usage gate
     t,
     wt,
     flight: (args) => {
@@ -204,7 +204,6 @@ export function toolsWorld(f) {
       const diff = git(wt, 'diff', '--name-only', '--no-renames', `--relative=${own}`, sha, 'HEAD')
       return diff.status === 0 ? splitLines(diff.stdout ?? '') : null
     },
-    subject: (sha) => gitOut(repo, 'log', '-1', '--format=%s', sha),
     // the live folder takes main: a fast-forward, never over its own commits or edits. Its own memory and notes it
     // commits and pushes first (notesworld.mjs), unless a runner cuts a release (the next pass does it)
     takeMain: () => {

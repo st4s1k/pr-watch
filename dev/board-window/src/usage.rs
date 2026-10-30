@@ -4,6 +4,8 @@
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
+use crate::gate::{mode_now, own_mode};
+use crate::gatewords::{note, now_line, MODES};
 use crate::run::cmd;
 use crate::cards::split;
 use crate::parts::{figure, grid};
@@ -12,6 +14,7 @@ use crate::theme::{regular, Tone, SMALL, TEXT2, TEXT3};
 use crate::week::when;
 use crate::weekchart::runs_out;
 use crate::Board;
+use jiff::tz::TimeZone;
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
 use serde_json::Value;
 
@@ -45,7 +48,7 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
 
 /// "Week" or "Day": which chart the card shows
 pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
-    pick(ui, b, "chart", "Week", &["Week", "Day"], |_| vec![]); // the view only
+    pick(ui, b, "chart", "Week", &["Week", "Day"], &[], |_| vec![]); // the view only
     if b.picks.get("chart").is_some_and(|p| p == "Week") {
         b.day = None;
     }
@@ -230,56 +233,36 @@ fn who(u: &Value) -> (f64, f64) {
     (num(u, "week_used") - last("builds") - p, p)
 }
 
-/// The gate's choices in the terminal board's order and words (reader/gatemode.ts MODES, BuildsMay.tsx LABELS)
-const MODES: [(&str, &str); 8] = [
-    ("auto", "auto"),
-    ("auto-daily", "auto (daily)"),
-    ("whole", "the whole week"),
-    ("workdays", "all but my work days"),
-    ("share", "all but a fixed share"),
-    ("calendar", "up to the calendar"),
-    ("budget", "their own budget"),
-    ("rate", "their own rate"),
-];
-
 /// What the gate lets the builds use, and what it never stops
 fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
     let (s, p) = who(u);
-    let mode = MODES
-        .iter()
-        .find(|(key, _)| *key == text(u, "gate_mode"))
-        .map_or("auto", |m| m.1);
+    let tz = TimeZone::system();
+    let mode = mode_now(u);
+    let shown = MODES.iter().find(|(key, _)| *key == mode).map_or("auto", |m| m.1);
     let labels: Vec<&str> = MODES.iter().map(|m| m.1).collect();
+    let notes: Vec<String> = MODES.iter().map(|m| note(m.0, u, &tz)).collect();
     // wrapped: at 640 wide the sentence ran past the card and widened every card under it. A no-break space keeps a
     // number with its % and a day with its time when a line wraps
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Builds may use").color(TEXT2));
-        pick(ui, b, "builds may use", mode, &labels, |picked| {
+        pick(ui, b, "builds may use", shown, &labels, &notes, |picked| {
             // the gate keeps every number it holds; the pick changes the mode (gate-set.mjs)
             let key = MODES.iter().find(|m| m.1 == picked).map_or("auto", |m| m.0);
             cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
         });
-        ui.label(
-            RichText::new(format!(
-                "Builds go on when their share reaches {:.0}\u{a0}%.",
-                num(u, "gate_builds")
-            ))
-            .color(TEXT2),
-        );
+        // the choices with a line of their own: the builds go on when their share reaches it
+        if own_mode(u) {
+            let share = format!("Builds go on when their share reaches {:.0}\u{a0}%.", num(u, "gate_builds"));
+            ui.label(RichText::new(share).color(TEXT2));
+        }
     });
-    let room = (100.0 - num(u, "week_used") - num(u, "gate_keep")).max(0.0);
-    let reset = text(u, "week_resets")
-        .replace(" 02", "")
-        .replace(' ', "\u{a0}");
-    for line in [
-        format!(
-            "You use about {:.1}\u{a0}% a work day, and {:.0}\u{a0}% stays yours. Builds get {room:.0}\u{a0}% until \
-             {reset}, evenly.",
-            num(u, "gate_auto_day"),
-            num(u, "gate_keep")
-        ),
-        format!("Your sessions {s:.0}\u{a0}%, PR Watch {p:.0}\u{a0}%: the gate never stops these."),
-    ] {
-        ui.label(RichText::new(line).color(TEXT3));
-    }
+    crate::gatebox::boxes(ui, b, u, &tz);
+    ui.horizontal_wrapped(|ui| {
+        for (words, tone) in now_line(&mode, u, &tz) {
+            let colour = if tone == Tone::Plain { TEXT3 } else { tone.colour() };
+            ui.label(RichText::new(words).color(colour));
+        }
+    });
+    let line = format!("Your sessions {s:.0}\u{a0}%, PR Watch {p:.0}\u{a0}%: the gate never stops these.");
+    ui.label(RichText::new(line).color(TEXT3));
 }

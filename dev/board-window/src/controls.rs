@@ -1,16 +1,16 @@
 // The board's controls, one look per kind (the maintainer, 2026-10-29: "try to be consistent"), each egui's own:
 // an action (egui's button with its icon and words), a quiet icon button (no frame until the pointer is on it), a
-// switch for on and off, a dropdown for one of several (never a row of choices: DECISIONS, "No pill rows"), a link.
+// switch for on and off, a number box (egui's DragValue and two step buttons: gatebox.rs), a dropdown for one of
+// several (never a row of choices: DECISIONS, "No pill rows"), a link.
 // Every card draws its controls with these; one that changes something gives its run-queue.sh command (run.rs), which
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;
 use crate::run::Cmd;
-use crate::theme::{ACCENT, BODY, CONTROL_HIGH, RAISED, RED, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, ACCENT, BODY, CONTROL_HIGH, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, pos2, vec2, Color32, Rect, Response, RichText, Sense, Ui, WidgetInfo,
 };
-use std::f32::consts::FRAC_PI_2;
 
 const ICON: f32 = 16.0;
 const QUIET: f32 = CONTROL_HIGH; // a quiet icon button is as wide as it is tall: its 16 pt icon in a 22 pt square
@@ -235,32 +235,30 @@ pub fn flip(ui: &mut Ui, b: &mut Board, name: &str, read: bool, cmd: impl Fn(boo
 }
 
 /// One of several: egui's ComboBox, `shown` on its face and as its value, `name` for screen readers and tests, its mark
-/// the icons' own chevron (down, up while open) in place of egui's filled triangle. Gives the option picked
+/// the icons' own chevron (down, up while open) in place of egui's filled triangle. A row says what its option does
+/// in the dim colour when `notes` has one for it (the row's name stays the option's; the note is its description).
+/// Gives the option picked
 pub fn dropdown<S: AsRef<str>>(
     ui: &mut Ui,
     name: &str,
     shown: &str,
     options: &[S],
+    notes: &[String],
 ) -> Option<String> {
     let mut picked = None;
     let res = egui::ComboBox::from_id_salt(name)
         .selected_text(RichText::new(shown).color(TEXT))
         .icon(|ui, rect, _, open| {
-            let turn = if open { -FRAC_PI_2 } else { FRAC_PI_2 };
-            egui::Image::new(Icon::Right.source())
-                .tint(TEXT2)
-                .rotate(turn, vec2(0.5, 0.5))
+            let icon = if open { Icon::Up } else { Icon::Down };
+            icon.image(12.0, TEXT2)
                 .paint_at(ui, Rect::from_center_size(rect.center(), vec2(12.0, 12.0)));
         })
         .width(0.0)
         .wrap_mode(egui::TextWrapMode::Extend) // a face never parts its words ("Sonnet 5.5" broke in two)
         .show_ui(ui, |ui| {
             ui.set_min_width(120.0);
-            for o in options {
-                if ui
-                    .selectable_label(o.as_ref() == shown, o.as_ref())
-                    .clicked()
-                {
+            for (i, o) in options.iter().enumerate() {
+                if row(ui, o.as_ref(), o.as_ref() == shown, notes.get(i)) {
                     picked = Some(o.as_ref().to_string());
                 }
             }
@@ -276,6 +274,21 @@ pub fn dropdown<S: AsRef<str>>(
     picked
 }
 
+/// A menu row: the option's name, then its note; a press anywhere on it picks it
+fn row(ui: &mut Ui, name: &str, selected: bool, note: Option<&String>) -> bool {
+    let Some(note) = note else {
+        return ui.selectable_label(selected, name).clicked();
+    };
+    let words = (
+        RichText::new(name).color(TEXT),
+        RichText::new(note).font(regular(SMALL)).color(TEXT3),
+    );
+    let res = ui.add(egui::Button::selectable(selected, words));
+    res.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, name));
+    ui.ctx().accesskit_node_builder(res.id, |node| node.set_description(note.as_str()));
+    res.clicked()
+}
+
 fn face_id(name: &str) -> egui::Id {
     egui::Id::unique(("board-window-face", name))
 }
@@ -286,20 +299,21 @@ pub fn face_width(ctx: &egui::Context, name: &str) -> Option<f32> {
 }
 
 /// A dropdown that keeps and records its pick, and runs its command (from the option picked); `read` on its face until
-/// then
+/// then; `notes` are its rows' notes
 pub fn pick<S: AsRef<str>>(
     ui: &mut Ui,
     b: &mut Board,
     id: &str,
     read: &str,
     options: &[S],
+    notes: &[String],
     cmd: impl Fn(&str) -> Cmd,
 ) {
     let shown = b.picks.get(id).cloned().unwrap_or_else(|| read.to_string());
     if shown == "By size" {
         ui.style_mut().spacing.tooltip_width = 300.0;
     }
-    if let Some(o) = dropdown(ui, id, &shown, options) {
+    if let Some(o) = dropdown(ui, id, &shown, options, notes) {
         b.press(format!("{id}: {o}"), cmd(&o));
         b.picks.insert(id.to_string(), o);
     }

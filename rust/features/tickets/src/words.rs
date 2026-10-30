@@ -156,6 +156,16 @@ pub fn questions(conn: &Connection, key: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+/// Keep the questions of `key` as given.
+pub fn keep_questions(conn: &mut Connection, key: &str, all: &[Value]) -> Result<(), String> {
+    put(
+        conn,
+        QUESTIONS,
+        key,
+        &Value::Array(all.to_vec()).to_string(),
+    )
+}
+
 /// `prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<n>]`: a question for someone
 /// else, in parts; the session goes on with what it does not block.
 pub fn question(

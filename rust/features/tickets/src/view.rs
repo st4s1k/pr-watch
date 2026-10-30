@@ -10,7 +10,7 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
-use crate::{flow, moves, read, stage};
+use crate::{flow, moves, others, read, stage};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -423,10 +423,12 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     } else {
         String::new()
     };
+    let (questions, decisions) = others::tab(conn, &keys);
     let answer = json!({"login": true, "lastRead": last_read(&data, signed), "note": note,
         "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
-        "points": data["points"] == true, "groups": shown, "versions": versions});
-    merged(answer, &base)
+        "points": data["points"] == true, "groups": shown, "versions": versions,
+        "questions": questions, "decisions": decisions});
+    merged(base, &answer)
 }
 
 /// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, one group per key asked, from the kept read.

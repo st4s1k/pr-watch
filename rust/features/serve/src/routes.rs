@@ -66,6 +66,7 @@ pub fn router(app: App) -> Router {
         .route("/api/quit", axum::routing::post(quit))
         .merge(crate::action::routes())
         .merge(crate::cards::routes())
+        .merge(crate::chatroutes::routes())
         .merge(crate::fixpress::routes())
         .merge(crate::mergepress::routes())
         .merge(crate::reports::routes())

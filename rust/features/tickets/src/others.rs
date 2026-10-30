@@ -15,13 +15,37 @@ const LONGEST: usize = 20000;
 const NO_LINK: &str = "Add the link to where it was decided: a decision is cited by its link";
 
 /// The story a ticket's decisions belong to: its parent's key, else its own.
-fn story_of(conn: &Connection, key: &str) -> String {
+pub fn story_of(conn: &Connection, key: &str) -> String {
     let data = read::kept(conn);
     read::all(&data)
         .into_iter()
         .find(|row| row["key"] == key)
         .and_then(|row| row["parent"]["key"].as_str().map(String::from))
         .unwrap_or_else(|| key.to_string())
+}
+
+/// The card of a story: its own key and its subtasks', and the PRs of those tickets as `<repo>#<number>`.
+pub fn card(conn: &Connection, story: &str) -> (Vec<String>, Vec<String>) {
+    let data = read::kept(conn);
+    let mut keys = vec![story.to_string()];
+    keys.extend(
+        read::all(&data)
+            .iter()
+            .filter(|row| row["parent"]["key"] == story)
+            .filter_map(|row| row["key"].as_str().map(String::from)),
+    );
+    let by_ticket = crate::prs::by_ticket(conn);
+    let prs = keys
+        .iter()
+        .flat_map(|key| {
+            by_ticket
+                .get(key)
+                .into_iter()
+                .flatten()
+                .map(crate::prs::Pr::key)
+        })
+        .collect();
+    (keys, prs)
 }
 
 /// The decisions of `story`, oldest first.

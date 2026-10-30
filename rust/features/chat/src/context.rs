@@ -1,0 +1,57 @@
+//! What a chat's session is told when it starts: what the chat is for, its id, and how it works. The words it may run
+//! are the guard's table for the kind (its prompt ends with them); nothing here names a command twice.
+use std::path::Path;
+
+use crate::spec::{NEW_TICKET, TICKET};
+use crate::store::Chat;
+use prw_core::settings;
+
+const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
+PR Watch creates or edits it only when your user presses Create in Jira… after the preview. Write the ticket with the \
+write-ticket skill and every sentence to the writing-std skill.\n\
+Draft with `prw ticket-draft {id} <word>`: `set <field>=<value>...` (type, project, parent, summary, assignee, sprint, labels, \
+priority, like, looks-like, customfield_<n>, link=<kind> <KEY>, unlink=<KEY>; a value Jira knows by an id is `<id> (<words>)`; \
+labels are only those the ticket's own text supports), `body \"<markdown>\"` (one line, line breaks as \\n; a first line `# <title>` \
+is the summary), `edit <KEY>`, `needs` (the fields Jira requires that nothing fills: ask your user for each, never guess), `like <KEY>` \
+(the ticket whose fields Create copies) and `show` last.\n\
+Read before you draft with `prw read`: `board open`, `board \"<words>\"` (search for a duplicate first; then `set looks-like=<KEY>`), \
+`prs all`, `pr <repo> <number>`, `code <repo> \"<pattern>\"`, `refs ...`. One plain command per call, no pipe, `&&` or `$(…)`.\n\
+Jira site: {site}; team: {team}; repos: {repos}.\n{extra}";
+
+const TICKET_TEXT: &str = "You are the Ticket chat of {key}'s card on My PRs (chat {id}). You answer your user about this ticket and its PRs.\n\
+Read first: `prw sessions {id} list` and `prw sessions {id} read <who>` for the card's sessions, and `prw read ...` for the app's \
+pages, GitHub and Jira. Answer with `prw chat {id} say \"<text>\"`. Message a session with `prw sessions {id} tell <who> \"<text>\"` \
+only to ask it to do or decide something its log cannot answer; the told session answers in this chat. You never start, stop or \
+end a session, push, commit, merge or write to Jira. `prw ticket-draft {id} edit <KEY>` and `body` prepare a change of {key} or one \
+of its subtasks that your user applies with Update.\n{extra}";
+
+/// The first message of the chat's session.
+pub fn text(state_dir: &Path, chat: &Chat, extra: &str) -> String {
+    let repos = settings::watched(state_dir)
+        .into_iter()
+        .map(|repo| repo.name)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let value = |key: &str| {
+        settings::setting(state_dir, key)
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .unwrap_or("none")
+            .to_string()
+    };
+    let about = chat.args["about"].as_str().map_or(String::new(), |about| {
+        format!("What it is about: {about}\n")
+    });
+    let template = match chat.spec.as_str() {
+        NEW_TICKET => NEW_TICKET_TEXT,
+        TICKET => TICKET_TEXT,
+        _ => "",
+    };
+    template
+        .replace("{id}", &chat.id)
+        .replace("{key}", chat.args["key"].as_str().unwrap_or(""))
+        .replace("{site}", &value("jira_site"))
+        .replace("{team}", &value("jira_team"))
+        .replace("{repos}", &repos)
+        .replace("{extra}", &format!("{about}{extra}"))
+}

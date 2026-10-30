@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
+prw-chat.workspace = true
 prw-core.workspace = true
 prw-errors.workspace = true
 prw-guard.workspace = true
@@ -15,4 +16,6 @@ prw-jira.workspace = true
 prw-pr.workspace = true
 prw-sessions.workspace = true
 prw-usage.workspace = true
+getrandom.workspace = true
+rusqlite.workspace = true
 serde_json.workspace = true

@@ -6,6 +6,7 @@ use std::path::Path;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
+use prw_sessions::record;
 use prw_tickets::Restart;
 
 /// True for the words this file answers.
@@ -20,6 +21,7 @@ pub fn answers(word: &str) -> bool {
         "decided",
         "repo",
         "ticket-needed",
+        "ticket-needed-done",
     ]
     .contains(&word)
 }
@@ -79,15 +81,37 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
         }
         ("ticket-needed", [key]) => prw_tickets::ticket_needed(
             &mut conn,
+            &me,
             key,
             (
                 args.flag("--what").unwrap_or(""),
                 args.flag("--why").unwrap_or(""),
             ),
+            now,
         ),
+        ("ticket-needed-done", [key, id]) => prw_tickets::ticket_needed_done(
+            &mut conn,
+            (&me, key, id),
+            args.flag("--why").unwrap_or(""),
+            now,
+        ),
+        // the ticket of the session that runs it speaks for its story
+        ("ticket-needed-done", [id]) => {
+            let key = record::get(&conn, &me)
+                .ok()
+                .flatten()
+                .map(|own| own.key)
+                .unwrap_or_default();
+            prw_tickets::ticket_needed_done(
+                &mut conn,
+                (&me, &key, id),
+                args.flag("--why").unwrap_or(""),
+                now,
+            )
+        }
         _ => return Err(usage(USAGE)),
     };
     said.map(|line| format!("{line}\n")).map_err(usage)
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\"";
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";

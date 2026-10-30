@@ -4,6 +4,7 @@ members = [
     "core",
     "host",
     "features/cards",
+    "features/chat",
     "features/check",
     "features/errors",
     "features/fix",
@@ -13,9 +14,11 @@ members = [
     "features/libfile",
     "features/loop",
     "features/merge",
+    "features/newticket",
     "features/pr",
     "features/push",
     "features/rebase",
+    "features/reads",
     "features/reviews",
     "features/serve",
     "features/settings",
@@ -60,6 +63,7 @@ zip = { version = "9.1", default-features = false, features = ["deflate"] }
 
 prw-activity = { path = "features/activity" }
 prw-cards = { path = "features/cards" }
+prw-chat = { path = "features/chat" }
 prw-check = { path = "features/check" }
 prw-core = { path = "core" }
 prw-errors = { path = "features/errors" }
@@ -70,9 +74,11 @@ prw-jira = { path = "features/jira" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }
 prw-merge = { path = "features/merge" }
+prw-newticket = { path = "features/newticket" }
 prw-pr = { path = "features/pr" }
 prw-push = { path = "features/push" }
 prw-rebase = { path = "features/rebase" }
+prw-reads = { path = "features/reads" }
 prw-reviews = { path = "features/reviews" }
 prw-serve = { path = "features/serve" }
 prw-settings = { path = "features/settings" }

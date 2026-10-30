@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Chats in prw: the chat part, the read list, the Ticket chat and the New ticket chat
+
+- **Added** Nothing changes for you until the switch. `prw` now runs every chat: each has its own session, started when it opens and ended after 30 idle minutes. Its thread stays after a restart.
+- **Added** `prw read list` names every page address a chat can read, and `prw read <address>` gives it with passwords and tokens cut. `prw read pr`, `ticket`, `board`, `prs`, `log` and `code` read GitHub, Jira and the code.
+- **Added** `prw sessions <chat> list`, `read` and `tell` let the Ticket chat read the sessions of its card and message the story's. A session at work gets the message when its turn ends. One held by a prompt gets nothing.
+- **Added** The Ticket chat has a session of its own, never the ticket's. The plan card drops Build it when the build starts, and says "PR Watch builds it by itself." when it did.
+- **Added** The New ticket chat drafts with `prw ticket-draft`. Jira sees nothing before your press of Create, which sends one create with the body converted for Jira. A likely duplicate asks "Create anyway?" first.
+- **Added** A story's session closes its own ask for a ticket with `prw ticket-needed-done`. The ask leaves My tickets at once. An ask of another story is refused.
+- **Fixed** A new ticket under your story is yours. It keeps only the labels its own text supports, never a sibling's.
+
 ### Tickets in prw, part 8: the QA note and a session that did not finish
 
 - **Added** Nothing changes for you yet, the new `prw` is not the app. `prw jira qa <KEY> <file>` puts a ticket's QA note

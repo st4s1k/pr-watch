@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 35] = [
+const VALUED: [&str; 40] = [
     "--after",
     "--blocks",
     "--by",
@@ -23,9 +23,12 @@ const VALUED: [&str; 35] = [
     "--job",
     "--keep",
     "--kind",
+    "--last",
     "--like",
     "--link",
+    "--new",
     "--note",
+    "--old",
     "--on",
     "--parent",
     "--pr",
@@ -35,10 +38,12 @@ const VALUED: [&str; 35] = [
     "--reply-to",
     "--repo",
     "--since",
+    "--source",
     "--state-dir",
     "--step",
     "--ticket",
     "--type",
+    "--undo",
     "--update",
     "--verdict",
     "--version",
@@ -160,6 +165,15 @@ impl Args {
 
     pub fn json(&self) -> bool {
         self.flags.iter().any(|(name, _)| name == "--json")
+    }
+
+    /// Every value of a flag given more than once, in order.
+    pub fn all(&self, name: &str) -> Vec<&str> {
+        self.flags
+            .iter()
+            .filter(|(flag, _)| flag == name)
+            .filter_map(|(_, value)| value.as_deref())
+            .collect()
     }
 
     pub fn flag(&self, name: &str) -> Option<&str> {

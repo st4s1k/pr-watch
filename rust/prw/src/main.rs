@@ -1,6 +1,7 @@
 //! prw: PR Watch's own commands, one word each. This file only wires: the words are in `words` and `state`, the
 //! tables come from the feature crates, and everything that touches the outside is in prw-core.
 mod cards;
+mod chatwords;
 mod check;
 mod errorwords;
 mod fixwords;
@@ -26,7 +27,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets, step, ask, unask, question, decided, repo, ticket-needed, claim-ticket, unclaim-ticket, auto-review-on|off, auto-rebase-on|off, auto-fix-on|off, auto-push-on|off, auto-merge-on|off, mine-review-on|off, ticket-plan|build|full-on|off, notify-on|off, notify-test, auto-review-hours, switches, config, rules, read refs";
+     screen, sessions, sessions start, sessions <chat>, chat, ticket-draft, read, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets, step, ask, unask, question, decided, repo, ticket-needed, claim-ticket, unclaim-ticket, auto-review-on|off, auto-rebase-on|off, auto-fix-on|off, auto-push-on|off, auto-merge-on|off, mine-review-on|off, ticket-plan|build|full-on|off, notify-on|off, notify-test, auto-review-hours, switches, config, rules, read refs";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -90,6 +91,11 @@ fn run(raw: &[String]) -> Reply {
         }
         ["screen", id] => sessions::screen(&state_dir, &args, id),
         ["sessions"] => sessions::list(&state_dir, &args),
+        ["chat", rest @ ..] => chatwords::chat(&state_dir, &args, rest),
+        ["sessions", id, rest @ ..] if prw_chat::store::is_id(id) => {
+            chatwords::sessions(&state_dir, &args, id, rest)
+        }
+        ["ticket-draft", rest @ ..] => chatwords::ticket_draft(&state_dir, rest),
         ["sessions", "start", kind] => sessions::start_job(&state_dir, &args, kind),
         ["event", id, word] => sessions::event(&state_dir, id, word),
         ["session-start"] => sessions::session_start(&state_dir, &registry(), &args),
@@ -118,6 +124,7 @@ fn run(raw: &[String]) -> Reply {
         ["config", key] => settingswords::config(&state_dir, key),
         ["rules"] => settingswords::rules(&args),
         ["read", "refs", rest @ ..] => settingswords::read_refs(&state_dir, &args, rest),
+        ["read", rest @ ..] => chatwords::read(&state_dir, rest),
         [word, rest @ ..] if settingswords::is_switch(word) => {
             settingswords::switch(&state_dir, word, rest)
         }

@@ -5748,6 +5748,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   could not read the #172 diff here, only its title"; the maintainer, 2026-10-29: "there is a presumption that an AI
   chat in an app knows everything about the app, or atleast can check everything", then "yes".
   Was: each chat's spec named its own reads (New ticket: `code`, `board`, `prs`, `pr-checks`, `refs`).
+  Then (2026-10-31, `prw`): the list is `prw read list` (each address with what it holds), `prw read <address>` over the
+  page's GET addresses with passwords and tokens cut (a POST address is refused), `prw read pr <repo> <n>` (the checks
+  failing on it too), `ticket <KEY>`, `board [open|<words>]`, `prs [all|<repo>]`, `log <repo> [<path>]`, `code <repo>
+  <pattern>` and `code <repo> show <path>`, with `refs`; each argument is checked as a name, a number or a path inside the
+  repo, and a bad one exits 2. The bare-word bug cannot come back: a kind's table is the guard and the first prompt.
 
 - **A chat has its own session; it reads its card's sessions and messages them only through PR Watch (2026-10-27).**
   Every chat starts a session of its own; the Ticket chat no longer borrows the ticket's. A chat talks only to PR
@@ -5781,6 +5786,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   press rule stays). The preview shows an edit's body as a diff, variant A (the maintainer picked "A, lines in place", 2026-10-27, dev/mockups/ticket-edit-diff/): a count line, changed lines red and green with the changed words marked, unchanged runs folded.
   Then (2026-10-27): "These wait for state machine step 3" now means step 5 for "change asked" and Reworking; the
   session words they named shipped on 2026-10-20. The maintainer: "step 5, as the spec says".
+  Then (2026-10-31, `prw`): a chat's thread is in pr-watch.db (`chats`, `chat_messages`, `chat_asks`) and its session's
+  folder is `chats/<id>/`. A chat idle for 30 minutes ends its session (the New ticket chat ends with it; the Ticket chat
+  stays and your next message starts the session again). `tell` answers "Queued for <name>" and sends once, marked, when
+  the session is idle; a working one gets it after its turn, one held by a prompt gets nothing, and 10 minutes without a
+  reply say "<name> has not answered yet". The story's `ticket-needed-done <id>` takes its own ask back; another
+  story's is refused. A change asked through the door waits for rust-pr-flow.
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

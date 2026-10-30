@@ -1,0 +1,17 @@
+[package]
+name = "prw-newticket"
+description = "The New ticket chat: the draft of a ticket, the words that build it, and Create and Update, the only places PR Watch writes a Jira ticket for it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-chat.workspace = true
+prw-core.workspace = true
+prw-errors.workspace = true
+prw-jira.workspace = true
+prw-sessions.workspace = true
+prw-tickets.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true

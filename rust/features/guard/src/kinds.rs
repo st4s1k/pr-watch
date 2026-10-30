@@ -56,6 +56,11 @@ const ASK: Word = word(
 );
 const UNASK: Word = word("unask", &[""], "take a question back");
 const TICKET_NEEDED: Word = word("ticket-needed", &[""], "ask for a ticket");
+const TICKET_NEEDED_DONE: Word = word(
+    "ticket-needed-done",
+    &[""],
+    "take back your own ask for a ticket (`<KEY> <id> --why \"<line>\"`)",
+);
 const QUESTION: Word = word(
     "question",
     &[""],
@@ -222,6 +227,7 @@ const PLAN: Spec = Spec {
         ASK,
         UNASK,
         TICKET_NEEDED,
+        TICKET_NEEDED_DONE,
         QUESTION,
         DECIDED,
         word("repo", &[""], "name the one repo the ticket belongs to"),
@@ -249,6 +255,7 @@ const BUILD: Spec = Spec {
         ASK,
         UNASK,
         TICKET_NEEDED,
+        TICKET_NEEDED_DONE,
         QUESTION,
         DECIDED,
         word("repo", &[""], "name the one repo the ticket belongs to"),
@@ -289,12 +296,25 @@ const BUILD: Spec = Spec {
 const CHAT: Spec = Spec {
     name: "chat",
     words: &[
-        word("chat", &[""], "show a message in the chat"),
-        word("ticket-draft", &[""], "keep the draft of a new ticket"),
+        word(
+            "chat",
+            &[""],
+            "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
+        ),
+        word(
+            "sessions",
+            &[""],
+            "your card's sessions: `<id> list`, `<id> read <who> [--last <n>]`, `<id> tell <who> \"<text>\"`",
+        ),
+        word(
+            "ticket-draft",
+            &[""],
+            "keep the draft of a ticket: `<id> set|body|edit|needs|like|show`",
+        ),
         word(
             "read",
-            &["refs", "code", "board", "prs", "pr", "pr-checks"],
-            "read the reference repos, the code, the board and the PRs",
+            &["list", "/api/", "refs", "code", "log", "board", "prs", "pr", "ticket"],
+            "read the app's pages (`list` names them), GitHub, Jira, the code and the reference repos",
         ),
         LIBFILE,
     ],

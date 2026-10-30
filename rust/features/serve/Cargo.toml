@@ -15,6 +15,7 @@ prw-fix.workspace = true
 prw-health.workspace = true
 prw-loop.workspace = true
 prw-pr.workspace = true
+prw-rebase.workspace = true
 prw-sessions.workspace = true
 axum.workspace = true
 futures-util.workspace = true

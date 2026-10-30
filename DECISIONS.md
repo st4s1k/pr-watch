@@ -5856,3 +5856,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   merged reaches the ticket's session marked as merged, so it asks first.
   Why: the item "What prw does to a PR" part 2 (the maintainer, 2026-10-30, "No releases, bigger items"): Auto-fix and
   its words were spread over about 15 files.
+- **Behind main is the app's rebase and Conflicts with main is the conflict session's (prw, 2026-10-30).** A PR in
+  Behind main is rebased by `prw-rebase` on its base's head only when the global `auto_rebase.on` (off until set) and the
+  card's own switch (`prw switch <repo#pr> auto_rebase on|off`) are on, in the PR's worktree with `git rerere` on, and
+  pushed with a lease on the head its owner read: clean, done(rebased); a lease lost, nothing pushed and back to In
+  review; a conflict `rerere` cannot replay, done(conflict) and the rebase stays stopped for the conflict session. A PR
+  built on another of yours waits while that one is behind, in conflict or being pushed, and then moves only its own
+  commits. Staged fixes and a push come first: the priority picks Pushing before Behind main, and Rebase now refuses a
+  PR with staged fixes. Rebase now (`POST /api/action rebase-now`) ignores the switches; with `ask` it only lists what it
+  would do. The conflict session starts when `solve_conflicts.on` (on by default) and the card's switch are on; its words
+  are `prw conflicts-solved <repo> <pr>` (the app continues the rebase, pushes with a lease) and `prw conflicts-call
+  <repo> <pr> <why>` (the stopped rebase is given up, your call). Each check trial-merges your open PRs in prw's own
+  clone (`git merge-tree`), and "behind" and "conflicts with main" are facts of the picture; a repo with no clone yet
+  keeps GitHub's facts. Every push of PR Watch is `lease::push`, and a push moves the kept picture's head to what was
+  pushed, so the next job's lease is the head just pushed.
+  Why: the item "What prw does to a PR" part 3 (the maintainer, 2026-10-30, "No releases, bigger items"): on 2026-10-29
+  PR Watch rebased orders #170 under a running fix session, and the old rebase was 2,356 lines in `bin/rebase/`.

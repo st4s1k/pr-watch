@@ -11,6 +11,7 @@ mod logacts;
 mod page;
 mod phone;
 mod quit;
+mod rebasepress;
 mod reports;
 mod routes;
 mod sessions;

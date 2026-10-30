@@ -154,9 +154,11 @@ pub fn once(
             Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
         })
         .collect();
+    prw_rebase::trial::run(state_dir, &mut found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
     prw_push::act::run(&mut ctx, state_dir);
+    prw_rebase::act::run(&mut ctx, state_dir);
     prw_fix::act::run(&mut ctx, state_dir);
     let report = Report {
         repos: repos.len(),

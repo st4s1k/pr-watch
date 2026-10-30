@@ -153,6 +153,7 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
             p.staged_fixes = false;
             p.reviewed_now = Some(false);
         }
+        Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => p.reviewed_now = Some(false),
         Outcome::Rebased => {
             p.behind_main = false;
             p.reviewed_now = Some(false);
@@ -190,7 +191,7 @@ pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
         | Outcome::BuildYourCall => Pr::YourCall,
         Outcome::RebaseConflict => Pr::ConflictsWithMain,
         // Someone pushed meanwhile: the head moved, the review reads it again.
-        Outcome::LeaseLost => Pr::InReview,
+        Outcome::LeaseLost | Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => Pr::InReview,
         Outcome::Merged => Pr::Merged,
         Outcome::MergeRefused => Pr::MergeRefused,
         Outcome::ReviewFindings

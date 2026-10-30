@@ -17,19 +17,14 @@ pub fn worktree(state_dir: &Path, repo: &str, number: u64) -> PathBuf {
     paths::checkouts(state_dir).join(format!("{repo}-{number}"))
 }
 
-/// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
-/// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: its owner
-/// has work in it.
-pub fn ensure(
+/// The repo's clone, made if it is not there, with `branches` fetched into `refs/remotes/origin/`.
+pub fn clone_fetch(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
-    number: u64,
-    branch: &str,
-    head: &str,
+    branches: &[&str],
 ) -> Result<PathBuf, String> {
     let clone = clone_dir(state_dir, repo);
-    let place = worktree(state_dir, &repo.name, number);
     let broken = |why| format!("{}: {}", repo.name, said(why));
     if !clone.join(".git").exists() {
         let folder = clone.parent().expect("the clones' folder");
@@ -43,9 +38,35 @@ pub fn ensure(
         )
         .map_err(broken)?;
     }
-    let tracking = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
-    git.run(&clone, &["fetch", "--quiet", "origin", &tracking])
-        .map_err(broken)?;
+    let tracking: Vec<String> = branches
+        .iter()
+        .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
+        .collect();
+    let mut fetch = vec!["fetch", "--quiet", "origin"];
+    fetch.extend(tracking.iter().map(String::as_str));
+    git.run(&clone, &fetch).map_err(broken)?;
+    Ok(clone)
+}
+
+/// True once the repo has its clone: the first worktree makes it.
+pub fn has_clone(state_dir: &Path, repo: &Repo) -> bool {
+    clone_dir(state_dir, repo).join(".git").exists()
+}
+
+/// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
+/// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: its owner
+/// has work in it.
+pub fn ensure(
+    git: &Git,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    branch: &str,
+    head: &str,
+) -> Result<PathBuf, String> {
+    let clone = clone_fetch(git, state_dir, repo, &[branch])?;
+    let place = worktree(state_dir, &repo.name, number);
+    let broken = |why| format!("{}: {}", repo.name, said(why));
     let have = format!("{head}^{{commit}}");
     let target = if !head.is_empty() && git.run(&clone, &["cat-file", "-e", &have]).is_ok() {
         head.to_string()

@@ -19,6 +19,7 @@ rusqlite.workspace = true
 prw-libfile.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true
+prw-rebase.workspace = true
 prw-reviews.workspace = true
 prw-serve.workspace = true
 prw-sessions.workspace = true

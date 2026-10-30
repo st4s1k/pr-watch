@@ -10,6 +10,9 @@ use testkit::Sandbox;
 
 pub const BRANCH: &str = "feature/x-167";
 pub const TITLE: &str = "ORD-5 Add the thing";
+/// A second PR, built on the first one's branch.
+pub const STACK: &str = "feature/y-168";
+pub const STACK_TITLE: &str = "ORD-6 Add the other thing";
 
 /// `git <args>` in `dir` with the sandbox's HOME (its identity and url rules); its answer, trimmed.
 pub fn git(s: &Sandbox, dir: &Path, args: &[&str]) -> String {
@@ -64,6 +67,55 @@ impl Remote {
             &self.dir,
             &["show", &format!("refs/heads/{BRANCH}:{name}")],
         )
+    }
+
+    /// The head of a branch of the remote.
+    pub fn head_of(&self, s: &Sandbox, branch: &str) -> String {
+        git(
+            s,
+            &self.dir,
+            &["rev-parse", &format!("refs/heads/{branch}")],
+        )
+    }
+
+    /// How many commits `branch` has over `base`.
+    pub fn commits_over(&self, s: &Sandbox, base: &str, branch: &str) -> usize {
+        let range = format!("refs/heads/{base}..refs/heads/{branch}");
+        git(s, &self.dir, &["rev-list", "--count", &range])
+            .parse()
+            .unwrap()
+    }
+
+    /// A file of a branch's head.
+    pub fn file_of(&self, s: &Sandbox, branch: &str, name: &str) -> String {
+        git(
+            s,
+            &self.dir,
+            &["show", &format!("refs/heads/{branch}:{name}")],
+        )
+    }
+
+    /// A teammate pushes a commit to main (`name` written with `text`); main's new head.
+    pub fn main_moves(&self, s: &Sandbox, name: &str, text: &str) -> String {
+        git(s, &self.teammate, &["checkout", "-q", "main"]);
+        std::fs::write(self.teammate.join(name), text).unwrap();
+        git(s, &self.teammate, &["add", name]);
+        git(s, &self.teammate, &["commit", "-q", "-m", "main moves"]);
+        git(s, &self.teammate, &["push", "-q", "origin", "main"]);
+        git(s, &self.teammate, &["checkout", "-q", BRANCH]);
+        self.head_of(s, "main")
+    }
+
+    /// A second PR is built on the first one's branch (one commit adding d.txt); its head.
+    pub fn stacked(&self, s: &Sandbox) -> String {
+        git(s, &self.teammate, &["checkout", "-q", "-b", STACK, BRANCH]);
+        std::fs::write(self.teammate.join("d.txt"), "the other thing\n").unwrap();
+        git(s, &self.teammate, &["add", "d.txt"]);
+        git(s, &self.teammate, &["commit", "-q", "-m", STACK_TITLE]);
+        git(s, &self.teammate, &["push", "-q", "origin", STACK]);
+        let head = git(s, &self.teammate, &["rev-parse", "HEAD"]);
+        git(s, &self.teammate, &["checkout", "-q", BRANCH]);
+        head
     }
 
     /// A teammate pushes one more commit to the PR's branch.

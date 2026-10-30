@@ -10,6 +10,7 @@ use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::items;
 
+use crate::lease::{self, Leased};
 use crate::post;
 
 /// How a push ended.
@@ -53,6 +54,12 @@ pub fn run(
                     "{key}: the push failed, the next check tries again: {why}"
                 ))
             })?;
+            if outcome == Outcome::Pushed {
+                let folder = Path::new(&staged.folder);
+                if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
+                    lease::moved(ctx, key, &head)?;
+                }
+            }
             end(ctx, &repo, key, job, &outcome)?;
             outcome
         }
@@ -71,22 +78,11 @@ fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outco
         git.run(folder, &["commit", "--amend", "--no-edit", "--quiet"])
             .map_err(broken)?;
     }
-    let target = format!("HEAD:refs/heads/{branch}");
-    let lease = format!("--force-with-lease=refs/heads/{branch}:{}", staged.head);
-    match git.run(folder, &["push", "--quiet", &lease, "origin", &target]) {
-        Ok(_) => Ok(Outcome::Pushed),
-        Err(why) => {
-            let remote = format!("refs/heads/{branch}");
-            let now = git
-                .run(folder, &["ls-remote", "origin", &remote])
-                .map_err(broken)?;
-            if now.split_whitespace().next() == Some(staged.head.as_str()) {
-                Err(said(why))
-            } else {
-                Ok(Outcome::LeaseLost)
-            }
-        }
-    }
+    let pushed = lease::push(git, folder, branch, &staged.head)?;
+    Ok(match pushed {
+        Leased::Pushed => Outcome::Pushed,
+        Leased::Lost => Outcome::LeaseLost,
+    })
 }
 
 /// What a push leaves behind: pushed, the items go to Pushed and the replies are posted; lost, the items are open

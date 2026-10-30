@@ -84,7 +84,7 @@ pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) {
             ui.spacing_mut().item_spacing.x = 5.0;
             ui.horizontal(|ui| {
                 if busy {
-                    ui.add(egui::Spinner::new().size(10.0).color(tone.colour()));
+                    crate::spin::spinner(ui, 10.0, tone.colour());
                 }
                 ui.add(
                     Label::new(

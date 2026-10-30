@@ -5,11 +5,16 @@ use prw_core::door::{self, Call, Moved};
 use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
 use prw_core::{clock, paths, store};
+
+use crate::flowwords;
 use serde_json::json;
 
 const MOVE: &str = "usage: prw state move <table> <key> <event> --by <you|app|check|session:id> [--version <n>] [--why <text>]";
 
 pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
+    if rest.first().is_some_and(|word| flowwords::answers(word)) {
+        return flowwords::run(state_dir, registry, args, rest);
+    }
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     match rest {
         ["move", tbl, key, event] => {
@@ -25,6 +30,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                 by,
                 version,
                 why: args.flag("--why"),
+                job_kind: None,
             };
             let moved = door::move_key(&mut conn, registry, &call, clock::now())?;
             Ok(moved_answer(args, tbl, key, &moved))
@@ -38,11 +44,14 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                 states
                     .iter()
                     .map(|s| {
-                        let parked = if s.parked {
+                        let mut parked = if s.parked {
                             format!(" · PARKED: {}", s.why)
                         } else {
                             String::new()
                         };
+                        if !s.waiting.is_empty() {
+                            parked.push_str(&format!(" · {}", s.waiting));
+                        }
                         format!(
                             "{} {}: {} v{} · {} · by {}{parked}\n",
                             s.tbl, s.key, s.word, s.version, s.owner, s.by
@@ -82,7 +91,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
             ))
         }
         _ => Err(usage(
-            "usage: prw state move | list [<table>] | moves [--since <day>] | forget <table> <key>",
+            "usage: prw state move | list [<table>] | moves [--since <day>] | forget <table> <key> | pictures | done | job | change | item | items",
         )),
     }
 }

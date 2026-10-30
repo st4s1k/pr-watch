@@ -1,6 +1,7 @@
 //! The fake gh: answers from the world file `FAKE_GH_WORLD` names, `{"answers": [{"args": [...], "stdout": "...",
-//! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. Every call is one
-//! JSON line (its args) at the end of `FAKE_GH_LOG`. A call with no answer exits 1 and says so.
+//! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. An answer may add
+//! `"has": ["text", ...]` (each text must be somewhere in the call's args) and `"sleep_ms": n` (it hangs first).
+//! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::process::ExitCode;
@@ -11,7 +12,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(log) = std::env::var_os("FAKE_GH_LOG") {
         if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
-            let _ = writeln!(file, "{}", Value::from(args.clone()));
+            let _ = file.write_all(format!("{}\n", Value::from(args.clone())).as_bytes());
         }
     }
     let world: Value = std::env::var_os("FAKE_GH_WORLD")
@@ -24,12 +25,22 @@ fn main() -> ExitCode {
             .as_array()
             .map(|list| list.iter().filter_map(Value::as_str).collect())
             .unwrap_or_default();
-        args.len() >= wanted.len() && wanted.iter().zip(&args).all(|(want, got)| want == got)
+        let joined = args.join("\n");
+        let has = answer["has"].as_array().is_none_or(|texts| {
+            texts
+                .iter()
+                .filter_map(Value::as_str)
+                .all(|text| joined.contains(text))
+        });
+        has && args.len() >= wanted.len() && wanted.iter().zip(&args).all(|(want, got)| want == got)
     });
     let Some(answer) = found else {
         eprintln!("fake gh: no answer in the world for: {}", args.join(" "));
         return ExitCode::from(1);
     };
+    if let Some(ms) = answer["sleep_ms"].as_u64() {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
     print!("{}", answer["stdout"].as_str().unwrap_or_default());
     eprint!("{}", answer["stderr"].as_str().unwrap_or_default());
     ExitCode::from(u8::try_from(answer["code"].as_u64().unwrap_or(0)).unwrap_or(1))

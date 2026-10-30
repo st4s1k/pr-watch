@@ -90,6 +90,11 @@ fn moves() -> Vec<Move<Item>> {
         for (event, to) in VERDICTS {
             rows.push((from, event, to, SESSION_OR_YOU));
         }
+        // A finding the review closes leaves at once: your mark, the push that carries its fix, a pass that no
+        // longer finds it (the PR merged or closed is `pr_ended`, below).
+        rows.push((from, "mark_done", Item::Done, YOU));
+        rows.push((from, "carried", Item::Done, APP));
+        rows.push((from, "not_found", Item::Done, SESSION));
     }
     for from in Item::ALL.iter().filter(|state| !def(**state).end) {
         rows.push((*from, "pr_ended", Item::Done, APP));

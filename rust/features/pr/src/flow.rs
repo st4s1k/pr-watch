@@ -1,0 +1,362 @@
+//! The PR's flow, as matches the compiler checks: which job a state runs, which facts it acts on now (`takes`), and
+//! where a job's done leads (`next`). The priority picks one when the picture holds several things to do; a step that
+//! runs is never interrupted, so `takes` is empty for every state that runs a job.
+use prw_core::table::{TableDef, Who};
+
+use crate::outcome::Outcome;
+use crate::picture::Picture;
+use crate::pr::Pr;
+
+/// The kind of job a state runs (its id starts the job's id); None: the state runs none.
+pub fn job_kind(state: Pr) -> Option<&'static str> {
+    match state {
+        Pr::InReview => Some("review"),
+        Pr::Fixing => Some("fix"),
+        Pr::Pushing => Some("push"),
+        Pr::BehindMain => Some("rebase"),
+        Pr::ConflictsWithMain => Some("conflict"),
+        Pr::CheckFailing => Some("check"),
+        Pr::Reworking => Some("build"),
+        Pr::Merging => Some("merge"),
+        Pr::Draft
+        | Pr::WaitsForGitHub
+        | Pr::Staged
+        | Pr::YourCall
+        | Pr::Held
+        | Pr::MergeRefused
+        | Pr::Merged
+        | Pr::Closed => None,
+    }
+}
+
+/// The event that leads into `to` when the app picks it from the picture.
+pub fn entering(to: Pr) -> &'static str {
+    match to {
+        Pr::ConflictsWithMain => "conflicts",
+        Pr::Pushing => "push",
+        Pr::BehindMain => "main_moved",
+        Pr::Reworking => "change_asked",
+        Pr::CheckFailing => "check_failed",
+        Pr::Fixing => "findings",
+        Pr::InReview => "new_head",
+        Pr::Merging => "approved_and_green",
+        Pr::WaitsForGitHub => "nothing_open",
+        Pr::Draft => "marked_ready",
+        Pr::Staged => "fixes_staged",
+        Pr::YourCall => "your_call",
+        Pr::Held => "hold",
+        Pr::MergeRefused => "refused",
+        Pr::Merged => "merged",
+        Pr::Closed => "closed",
+    }
+}
+
+/// The states the priority can pick, highest first after merged and closed.
+pub const PICKS: [Pr; 9] = [
+    Pr::ConflictsWithMain,
+    Pr::Pushing,
+    Pr::BehindMain,
+    Pr::Reworking,
+    Pr::CheckFailing,
+    Pr::Fixing,
+    Pr::InReview,
+    Pr::Merging,
+    Pr::WaitsForGitHub,
+];
+
+/// The highest thing to do: merged or closed; a conflict with main; staged fixes, pushed; behind main, rebased; a
+/// change you asked for, reworked; a failing check; findings and teammates' comments, fixed; a head not reviewed,
+/// reviewed; approved and green, merged. Another's PR only ever waits for a review of its head.
+pub fn pick(picture: &Picture) -> Pr {
+    if picture.merged {
+        return Pr::Merged;
+    }
+    if picture.closed {
+        return Pr::Closed;
+    }
+    if !picture.mine {
+        return if picture.reviewed() {
+            Pr::WaitsForGitHub
+        } else {
+            Pr::InReview
+        };
+    }
+    if picture.conflicts {
+        Pr::ConflictsWithMain
+    } else if picture.staged_fixes {
+        Pr::Pushing
+    } else if picture.behind_main {
+        Pr::BehindMain
+    } else if picture.change_asked {
+        Pr::Reworking
+    } else if picture.checks.failing > 0 {
+        Pr::CheckFailing
+    } else if picture.findings > 0 || picture.teammate_comments > 0 {
+        Pr::Fixing
+    } else if !picture.reviewed() {
+        Pr::InReview
+    } else if picture.ready_to_merge() {
+        Pr::Merging
+    } else {
+        Pr::WaitsForGitHub
+    }
+}
+
+/// What the state acts on now. Draft, Held and Your call are yours; a state that runs a job waits for its done.
+pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
+    match state {
+        Pr::WaitsForGitHub => Some(pick(picture)).filter(|to| *to != state),
+        Pr::Staged => Some(Pr::Pushing),
+        Pr::Draft
+        | Pr::InReview
+        | Pr::Fixing
+        | Pr::Pushing
+        | Pr::YourCall
+        | Pr::Held
+        | Pr::BehindMain
+        | Pr::ConflictsWithMain
+        | Pr::CheckFailing
+        | Pr::Reworking
+        | Pr::Merging
+        | Pr::MergeRefused
+        | Pr::Merged
+        | Pr::Closed => None,
+    }
+}
+
+/// The picture as the job that just ended leaves it: a rebase leaves the PR level with main, a push leaves a new head.
+fn after(done: Outcome, picture: &Picture) -> Picture {
+    let mut p = picture.clone();
+    match done {
+        Outcome::ReviewFindings => {
+            p.findings = p.findings.max(1);
+            p.reviewed_now = Some(true);
+        }
+        Outcome::ReviewNothing => p.reviewed_now = Some(true),
+        Outcome::FixStaged | Outcome::CheckFixStaged | Outcome::BuildStaged => {
+            p.staged_fixes = true;
+        }
+        Outcome::Pushed => {
+            p.staged_fixes = false;
+            p.reviewed_now = Some(false);
+        }
+        Outcome::LeaseLost => {
+            p.staged_fixes = false;
+            p.reviewed_now = Some(false);
+        }
+        Outcome::Rebased => {
+            p.behind_main = false;
+            p.reviewed_now = Some(false);
+        }
+        Outcome::Solved => {
+            p.conflicts = false;
+            p.behind_main = false;
+            p.reviewed_now = Some(false);
+        }
+        Outcome::FixNothing
+        | Outcome::FixYourCall
+        | Outcome::RebaseConflict
+        | Outcome::ConflictYourCall
+        | Outcome::CheckTold
+        | Outcome::Merged
+        | Outcome::MergeRefused
+        | Outcome::BuildYourCall => {}
+    }
+    p
+}
+
+/// Where the done of the job that runs in `state` leads; None when the outcome is not one of that job's.
+pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
+    if job_kind(state) != Some(done.kind()) {
+        return None;
+    }
+    let p = after(done, picture);
+    if p.merged || p.closed {
+        return Some(pick(&p));
+    }
+    Some(match done {
+        Outcome::FixYourCall
+        | Outcome::ConflictYourCall
+        | Outcome::CheckTold
+        | Outcome::BuildYourCall => Pr::YourCall,
+        Outcome::RebaseConflict => Pr::ConflictsWithMain,
+        Outcome::Merged => Pr::Merged,
+        Outcome::MergeRefused => Pr::MergeRefused,
+        Outcome::ReviewFindings
+        | Outcome::ReviewNothing
+        | Outcome::FixStaged
+        | Outcome::FixNothing
+        | Outcome::Pushed
+        | Outcome::LeaseLost
+        | Outcome::Rebased
+        | Outcome::Solved
+        | Outcome::CheckFixStaged
+        | Outcome::BuildStaged => match pick(&p) {
+            // The same job again would find the same: wait for GitHub, the next check reads the picture.
+            again if again == state => Pr::WaitsForGitHub,
+            to => to,
+        },
+    })
+}
+
+/// The event that moves a key from `from` to `to` for `who`, if the table has such a row.
+pub fn event(table: &TableDef, from: &str, to: &str, who: Who) -> Option<&'static str> {
+    table
+        .rows
+        .iter()
+        .find(|row| row.from == Some(from) && row.to == to && row.by.contains(&who))
+        .map(|row| row.event)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::picture::{Checks, Review};
+
+    fn mine() -> Picture {
+        Picture {
+            mine: true,
+            head: "h".into(),
+            reviews: vec![Review {
+                mine: true,
+                head: "h".into(),
+                ..Review::default()
+            }],
+            ..Picture::default()
+        }
+    }
+
+    /// One picture for each thing the priority can pick, and a quiet one.
+    fn pictures() -> Vec<Picture> {
+        let with = |change: fn(&mut Picture)| {
+            let mut p = mine();
+            change(&mut p);
+            p
+        };
+        vec![
+            mine(),
+            with(|p| p.conflicts = true),
+            with(|p| p.staged_fixes = true),
+            with(|p| p.behind_main = true),
+            with(|p| p.change_asked = true),
+            with(|p| p.checks.failing = 1),
+            with(|p| p.findings = 1),
+            with(|p| p.head = "new".into()),
+            with(|p| p.approvals = 1),
+            with(|p| p.merged = true),
+            with(|p| p.closed = true),
+        ]
+    }
+
+    #[test]
+    fn every_pair_of_state_and_outcome_has_its_next() {
+        let table = crate::pr::table();
+        let mut reached = Vec::new();
+        for state in Pr::ALL {
+            for done in Outcome::ALL {
+                for picture in pictures() {
+                    let to = next(*state, *done, &picture);
+                    assert_eq!(
+                        to.is_some(),
+                        job_kind(*state) == Some(done.kind()),
+                        "{state:?} {done:?}"
+                    );
+                    let Some(to) = to else { continue };
+                    let row = |who| event(&table, crate::pr::id(*state), crate::pr::id(to), who);
+                    assert!(
+                        to == *state || row(Who::App).is_some() || row(Who::Check).is_some(),
+                        "{state:?} {done:?} leads to {to:?}: the table has no row"
+                    );
+                    reached.push(to);
+                }
+            }
+        }
+        for pick in PICKS {
+            assert!(
+                reached.contains(&pick),
+                "{pick:?} is never the next of a done"
+            );
+        }
+    }
+
+    #[test]
+    fn the_priority_picks_the_highest() {
+        let busy = Picture {
+            conflicts: true,
+            staged_fixes: true,
+            behind_main: true,
+            change_asked: true,
+            checks: Checks {
+                failing: 1,
+                pending: 0,
+            },
+            findings: 1,
+            approvals: 1,
+            head: "new".into(),
+            ..mine()
+        };
+        let mut p = busy.clone();
+        let mut order = Vec::new();
+        order.push(pick(&Picture {
+            merged: true,
+            ..p.clone()
+        }));
+        order.push(pick(&Picture {
+            closed: true,
+            ..p.clone()
+        }));
+        for clear in 0..7 {
+            order.push(pick(&p));
+            match clear {
+                0 => p.conflicts = false,
+                1 => p.staged_fixes = false,
+                2 => p.behind_main = false,
+                3 => p.change_asked = false,
+                4 => p.checks.failing = 0,
+                5 => p.findings = 0,
+                _ => p.head = "h".into(),
+            }
+        }
+        order.push(pick(&p));
+        assert_eq!(
+            order,
+            [
+                Pr::Merged,
+                Pr::Closed,
+                Pr::ConflictsWithMain,
+                Pr::Pushing,
+                Pr::BehindMain,
+                Pr::Reworking,
+                Pr::CheckFailing,
+                Pr::Fixing,
+                Pr::InReview,
+                Pr::Merging
+            ]
+        );
+        p.change_asked = true;
+        assert_eq!(
+            pick(&p),
+            Pr::Reworking,
+            "the merge holds while a change is open"
+        );
+    }
+
+    #[test]
+    fn only_a_state_that_waits_acts_on_the_picture() {
+        let picture = Picture {
+            findings: 1,
+            ..mine()
+        };
+        for state in Pr::ALL {
+            let acts = takes(*state, &picture);
+            let want = if *state == Pr::WaitsForGitHub {
+                Some(Pr::Fixing)
+            } else if *state == Pr::Staged {
+                Some(Pr::Pushing)
+            } else {
+                None
+            };
+            assert_eq!(acts, want, "{state:?}");
+        }
+    }
+}

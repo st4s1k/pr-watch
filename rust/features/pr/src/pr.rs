@@ -1,5 +1,6 @@
 //! A PR is in one state at a time, and that state owns it (dev/specs/state-machine.md). A check sends only Merged and
 //! Closed as moves; every other fact it reads is for the owner.
+use crate::flow::{entering, PICKS};
 use prw_core::states;
 use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};
 
@@ -73,7 +74,7 @@ fn def(state: Pr) -> StateDef {
     }
 }
 
-/// The states a PR is in while it goes on: a conflict, falling behind main or a failed check can come from any.
+/// The states a PR is in while it goes on: it can be held from any, and merged or closed.
 const OPEN: [Pr; 6] = [
     Pr::InReview,
     Pr::Fixing,
@@ -83,14 +84,25 @@ const OPEN: [Pr; 6] = [
     Pr::YourCall,
 ];
 
+/// The states the app leaves by what the picture says: those that run a job, and the one that waits for GitHub.
+const WAITS_OR_RUNS: [Pr; 9] = [
+    Pr::InReview,
+    Pr::Fixing,
+    Pr::WaitsForGitHub,
+    Pr::Pushing,
+    Pr::Staged,
+    Pr::BehindMain,
+    Pr::ConflictsWithMain,
+    Pr::CheckFailing,
+    Pr::Reworking,
+];
+
 const CHECK: &[Who] = &[Who::Check];
 const APP: &[Who] = &[Who::App];
 const YOU: &[Who] = &[Who::You];
 const SESSION: &[Who] = &[Who::Session];
-const APP_OR_CHECK: &[Who] = &[Who::App, Who::Check];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
 const YOU_OR_APP: &[Who] = &[Who::You, Who::App];
-const YOU_OR_SESSION: &[Who] = &[Who::You, Who::Session];
 
 /// A PR prw sees for the first time gets its first state from its facts, once.
 const FIRST: [First<Pr>; 3] = [
@@ -116,9 +128,6 @@ fn moves() -> Vec<Move<Pr>> {
             Pr::WaitsForGitHub,
             APP_OR_SESSION,
         ),
-        (Pr::WaitsForGitHub, "comment", Pr::Fixing, APP_OR_CHECK),
-        (Pr::WaitsForGitHub, "new_head", Pr::InReview, APP_OR_CHECK),
-        (Pr::WaitsForGitHub, "approved_and_green", Pr::Merging, APP),
         (Pr::Fixing, "fixes_staged", Pr::Staged, SESSION),
         (Pr::Fixing, "fixes_staged_push", Pr::Pushing, SESSION),
         (
@@ -127,7 +136,7 @@ fn moves() -> Vec<Move<Pr>> {
             Pr::WaitsForGitHub,
             APP_OR_SESSION,
         ),
-        (Pr::Fixing, "your_call", Pr::YourCall, SESSION),
+        (Pr::Fixing, "your_call", Pr::YourCall, APP_OR_SESSION),
         (Pr::Staged, "push", Pr::Pushing, YOU_OR_APP),
         (Pr::Staged, "review_again", Pr::InReview, YOU),
         (Pr::Pushing, "newer_fix", Pr::Staged, APP),
@@ -140,28 +149,50 @@ fn moves() -> Vec<Move<Pr>> {
         (Pr::BehindMain, "conflicts", Pr::ConflictsWithMain, APP),
         (Pr::BehindMain, "hold", Pr::Held, YOU),
         (Pr::ConflictsWithMain, "solved", Pr::InReview, SESSION),
-        (Pr::ConflictsWithMain, "your_call", Pr::YourCall, SESSION),
+        (
+            Pr::ConflictsWithMain,
+            "your_call",
+            Pr::YourCall,
+            APP_OR_SESSION,
+        ),
         (Pr::ConflictsWithMain, "hold", Pr::Held, YOU),
         (Pr::CheckFailing, "fixed", Pr::InReview, APP_OR_SESSION),
-        (Pr::CheckFailing, "your_call", Pr::YourCall, SESSION),
+        (Pr::CheckFailing, "your_call", Pr::YourCall, APP_OR_SESSION),
         (Pr::CheckFailing, "hold", Pr::Held, YOU),
         (Pr::Reworking, "fixes_staged", Pr::Pushing, SESSION),
+        (Pr::Reworking, "your_call", Pr::YourCall, APP_OR_SESSION),
         (Pr::Merging, "squashed", Pr::Merged, APP),
         (Pr::Merging, "refused", Pr::MergeRefused, APP),
         (Pr::MergeRefused, "retry", Pr::Merging, YOU_OR_APP),
     ];
     for state in OPEN {
         rows.push((state, "hold", Pr::Held, YOU));
-        rows.push((state, "main_moved", Pr::BehindMain, APP_OR_CHECK));
-        rows.push((state, "conflicts", Pr::ConflictsWithMain, APP_OR_CHECK));
-        rows.push((state, "check_failed", Pr::CheckFailing, CHECK));
-        rows.push((state, "change_asked", Pr::Reworking, YOU_OR_SESSION));
+    }
+    // The app picks the next state from the picture: from a state that runs a job (its done) or waits for GitHub,
+    // any state the priority can pick.
+    for from in WAITS_OR_RUNS {
+        for to in PICKS {
+            let event = entering(to);
+            if from != to && !rows.iter().any(|row| row.0 == from && row.1 == event) {
+                rows.push((from, event, to, APP));
+            }
+        }
     }
     for state in Pr::ALL.iter().filter(|state| !def(**state).end) {
         rows.push((*state, "merged", Pr::Merged, CHECK));
         rows.push((*state, "closed", Pr::Closed, CHECK));
     }
     rows
+}
+
+/// The word the db keeps for a state.
+pub fn id(state: Pr) -> &'static str {
+    def(state).id
+}
+
+/// The state a db word names, if it names one.
+pub fn parse(id: &str) -> Option<Pr> {
+    Pr::ALL.iter().copied().find(|state| def(*state).id == id)
 }
 
 pub fn table() -> TableDef {

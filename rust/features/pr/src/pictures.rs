@@ -1,0 +1,130 @@
+//! `prw state pictures`: every PR's whole picture in one call. Each is kept as the latest; a check sends only Merged
+//! and Closed as moves and the first state of a PR it sees for the first time; the rest is what the state takes now.
+use prw_core::table::Who;
+use prw_core::wire::Failure;
+use prw_core::{door, keep};
+
+use crate::engine::{Answer, Ctx, PR};
+use crate::flow::{entering, job_kind, takes};
+use crate::picture::Picture;
+use crate::pr::{self, Pr};
+
+/// A move a check may send.
+enum CheckMove {
+    Merged,
+    Closed,
+}
+
+impl CheckMove {
+    fn of(picture: &Picture) -> Option<CheckMove> {
+        if picture.merged {
+            Some(CheckMove::Merged)
+        } else if picture.closed {
+            Some(CheckMove::Closed)
+        } else {
+            None
+        }
+    }
+
+    fn to(&self) -> Pr {
+        match self {
+            CheckMove::Merged => Pr::Merged,
+            CheckMove::Closed => Pr::Closed,
+        }
+    }
+}
+
+/// Keep the pictures and settle each key. Then every key past its state's time limit parks with one line.
+pub fn apply(ctx: &mut Ctx, pictures: &[Picture]) -> Result<Vec<Answer>, Failure> {
+    let mut answers = Vec::new();
+    for picture in pictures {
+        let facts =
+            serde_json::to_string(picture).map_err(|why| prw_core::wire::usage(why.to_string()))?;
+        keep::put_picture(ctx.conn, PR, &picture.key, ctx.now, &facts)?;
+        answers.push(settle(ctx, picture)?);
+    }
+    for key in open_keys(ctx)? {
+        let parked = ctx.park_if_overdue(&key)?;
+        if let Some(answer) = answers.iter_mut().find(|answer| answer.key == key) {
+            answer.parked =
+                parked || door::read(ctx.conn, PR, &key)?.is_some_and(|kept| kept.parked);
+        }
+    }
+    Ok(answers)
+}
+
+/// The PR keys with a state that has not ended.
+pub fn open_keys(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+    let table = ctx.table()?;
+    Ok(door::list(ctx.conn, ctx.reg, Some(PR))?
+        .into_iter()
+        .filter(|kept| table.state(&kept.state).is_some_and(|state| !state.end))
+        .map(|kept| kept.key)
+        .collect())
+}
+
+fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
+    let key = picture.key.as_str();
+    let seen_before = door::read(ctx.conn, PR, key)?.is_some();
+    let mut answer = if seen_before {
+        Answer::new(key, "")
+    } else {
+        match first_sight(ctx, picture)? {
+            Some(answer) => answer,
+            None => return Ok(Answer::new(key, "none")),
+        }
+    };
+    let (kept, state) = ctx.row(key)?;
+    answer.state = pr::id(state).into();
+    let mut derived = ctx.picture(key)?;
+    if !seen_before && state == Pr::WaitsForGitHub {
+        derived.reviewed_now = Some(true);
+    }
+    let step = match CheckMove::of(&derived) {
+        Some(end) if !ctx.table()?.state(&kept.state).is_some_and(|def| def.end) => {
+            Some((end.to(), Who::Check))
+        }
+        Some(_) => None,
+        None => takes(state, &derived).map(|to| (to, Who::App)),
+    };
+    if let Some((to, who)) = step {
+        let why = format!("{} read in the picture", entering(to));
+        let moved = ctx.advance(key, &kept, to, who, &why)?;
+        answer.state = moved.state;
+        answer.moved = answer.moved || moved.moved;
+        answer.start = moved.start;
+        crate::done::take_waiting(ctx, key, &mut answer)?;
+    }
+    Ok(answer)
+}
+
+/// A PR prw sees for the first time gets its first state from its facts, once: draft; reviewed (your review at the
+/// head, or your own PR's head at prw's first check: an empty db starts no burst of reviews); or open.
+fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failure> {
+    if picture.merged || picture.closed {
+        return Ok(None);
+    }
+    let (first, to) = if picture.draft {
+        ("seen_draft", Pr::Draft)
+    } else if picture.reviewed() || picture.mine {
+        ("seen_reviewed", Pr::WaitsForGitHub)
+    } else {
+        ("seen_open", Pr::InReview)
+    };
+    let call = prw_core::door::Call {
+        tbl: PR,
+        key: &picture.key,
+        event: first,
+        by: Who::Check.word(),
+        version: Some(0),
+        why: Some(first),
+        job_kind: job_kind(to),
+    };
+    let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+    let mut answer = Answer::new(&picture.key, pr::id(to));
+    if let door::Moved::Moved { job, .. } = moved {
+        answer.moved = true;
+        answer.start = job_kind(to).map(|kind| crate::engine::Start { kind, job });
+    }
+    Ok(Some(answer))
+}

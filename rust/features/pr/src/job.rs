@@ -1,0 +1,69 @@
+//! `prw state job <key> <job> take|give`: the owner asks before each job. Fixes staged or pushing own the branch: no
+//! rebase starts; a rebase that lands anyway (yours) parks the push with one line.
+use prw_core::door;
+use prw_core::keep;
+use prw_core::wire::{usage, Failure};
+
+use crate::engine::{Ctx, PR};
+use crate::pr::Pr;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Reply {
+    Go,
+    Wait(String),
+    Park(String),
+}
+
+impl Reply {
+    pub fn word(&self) -> &'static str {
+        match self {
+            Reply::Go => "go",
+            Reply::Wait(_) => "wait",
+            Reply::Park(_) => "park",
+        }
+    }
+
+    pub fn why(&self) -> &str {
+        match self {
+            Reply::Go => "",
+            Reply::Wait(why) | Reply::Park(why) => why,
+        }
+    }
+}
+
+pub fn ask(ctx: &mut Ctx, key: &str, job: &str, verb: &str, by: &str) -> Result<Reply, Failure> {
+    let (kept, state) = ctx.row(key)?;
+    let owns = kept.job == job;
+    match verb {
+        "give" if owns => return Ok(Reply::Go),
+        "give" => return Ok(Reply::Wait(format!("{job} does not own {key}"))),
+        "take" => {}
+        _ => return Err(usage("usage: prw state job <key> <job> take|give")),
+    }
+    let rebase = job.starts_with("rebase-");
+    let pushing =
+        matches!(state, Pr::Staged | Pr::Pushing) || keep::items_in(ctx.conn, key, "staged")? > 0;
+    if rebase && pushing && !owns {
+        if by == "you" {
+            let line = format!(
+                "a rebase landed while {} owned the branch: look at the push",
+                ctx.word(&kept.state)
+            );
+            door::park(ctx.conn, PR, key, &line)?;
+            return Ok(Reply::Park(line));
+        }
+        return Ok(Reply::Wait("fixes are staged: the push comes first".into()));
+    }
+    if owns {
+        return Ok(Reply::Go);
+    }
+    let owner = if kept.job.is_empty() {
+        "nobody".to_string()
+    } else {
+        kept.job
+    };
+    Ok(Reply::Wait(format!(
+        "{} is run by {owner}",
+        ctx.word(&kept.state)
+    )))
+}

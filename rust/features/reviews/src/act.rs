@@ -48,7 +48,10 @@ fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 };
                 pass::go(ctx, &key, event, &by)?;
                 holds::clear(ctx.conn, &key)?;
-                let head = ctx.picture(&key)?.head;
+                let head = match pass::head_read(ctx, &key)? {
+                    Some(head) => head,
+                    None => ctx.picture(&key)?.head,
+                };
                 pass::ended_on(ctx, &key, &head)?;
             }
         }
@@ -56,11 +59,18 @@ fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Whether the PR is still one to review: open, not a draft, not yours.
+/// Whether the PR is still one to review: open and not a draft (yours too: its review is private).
 pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
     ctx.row(key)
         .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
-        && ctx.picture(key).is_ok_and(|p| !p.mine && !p.draft)
+        && ctx.picture(key).is_ok_and(|p| !p.draft)
+}
+
+/// Whether Automatic review takes the PR by itself: its repo's switch, and for your own PR Private review too.
+fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -> bool {
+    let repo = key.split('#').next().unwrap_or_default();
+    rules::auto_on(state_dir, rules, repo)
+        && (start::queue_of(ctx, key) != start::MINE || rules::mine_on(state_dir))
 }
 
 fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
@@ -68,8 +78,7 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let open = open_keys(ctx)?;
     for key in pass::keys_in(ctx, "queued")? {
         let asked = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
-        let repo = key.split('#').next().unwrap_or_default();
-        let wanted = reviewable(ctx, &key) && (asked || rules::auto_on(state_dir, &rules, repo));
+        let wanted = reviewable(ctx, &key) && (asked || by_itself(ctx, state_dir, &rules, &key));
         if !wanted {
             pass::go(ctx, &key, "drop", "app")?;
             queue::del(ctx.conn, &key)?;
@@ -112,8 +121,7 @@ fn queue_if_needed(
     if pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
         return Ok(());
     }
-    let repo = key.split('#').next().unwrap_or_default();
-    if !rules::auto_on(state_dir, rules, repo) {
+    if !by_itself(ctx, state_dir, rules, key) {
         return Ok(());
     }
     if let Some(why) = rules.too_big(picture.size) {

@@ -5,6 +5,7 @@ use std::path::Path;
 use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
+use prw_fix::items::Fix;
 use prw_pr::engine::Ctx;
 use prw_push::{checkout, fixes, number};
 use serde_json::json;
@@ -76,9 +77,23 @@ pub fn reply(
     (repo, pr, id): (&str, &str, &str),
     text: &str,
 ) -> Reply {
+    let fix = match (args.flag("--folder"), args.flag("--diff")) {
+        (Some(_), Some(_)) => {
+            return Err(usage(
+                "say where the fix is with --folder or --diff, not both",
+            ))
+        }
+        (Some(folder), None) => Some(Fix::Folder(folder)),
+        (None, Some(file)) => Some(Fix::Diff(file)),
+        (None, None) => None,
+    };
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
-    prw_fix::items::reply(&mut ctx, repo, number(pr)?, id, text, args.flag("--folder"))
+    let number = number(pr)?;
+    // the ids of one answer, comma between: each gets it
+    id.split(',')
+        .map(|id| prw_fix::items::reply(&mut ctx, (repo, number), (id, text), fix))
+        .collect()
 }
 
 pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {

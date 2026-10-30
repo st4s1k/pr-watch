@@ -1,0 +1,192 @@
+//! The private review of your own PR: nothing of it goes to GitHub. Review now moves the PR In review, the pass starts
+//! like any other, and the session runs `prw review self-start` (the head, the earlier findings and the staged work it
+//! reads) and `prw review self-end` (its findings file becomes items of the PR, and its done moves the PR on).
+use std::path::{Path, PathBuf};
+
+use prw_core::git::Git;
+use prw_core::keep;
+use prw_core::table::Who;
+use prw_core::wire::{refused, Failure};
+use prw_pr::done;
+use prw_pr::engine::{Ctx, PRIVATE};
+use prw_pr::flow;
+use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
+use prw_pr::pr::Pr;
+use prw_sessions::record;
+use serde::Deserialize;
+
+use crate::findings;
+
+/// The first words of a private review's prompt, after the skill's.
+pub fn first_words(repo: &str, number: &str) -> String {
+    format!(
+        "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
+         write the findings file it names, then end with `prw review self-end {repo} {number}`."
+    )
+}
+
+/// Review now on your own PR: the PR is In review, or why it cannot be (another owner holds it).
+pub fn take_for_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    let (kept, state) = ctx.row(key)?;
+    if state == Pr::InReview {
+        return Ok(());
+    }
+    let table = ctx.table()?;
+    let who = [Who::You, Who::App]
+        .into_iter()
+        .find(|who| flow::event(table, &kept.state, "in_review", *who).is_some())
+        .ok_or_else(|| {
+            refused(format!(
+                "it is {}: its review waits for that",
+                ctx.word(&kept.state)
+            ))
+        })?;
+    ctx.advance(key, &kept, Pr::InReview, who, "Review now")?;
+    Ok(())
+}
+
+/// The job the PR's In review runs, if the PR is yours and the review holds it.
+fn review_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let (kept, _) = ctx.row(key)?;
+    if !ctx.picture(key)?.mine {
+        return Err(refused(format!(
+            "{key} is not your PR: its review is not private"
+        )));
+    }
+    if kept.job.starts_with("review-") {
+        Ok(kept.job)
+    } else {
+        Err(refused(format!(
+            "no review runs on {key}: it is {}",
+            ctx.word(&kept.state)
+        )))
+    }
+}
+
+/// The session you answer to: the ticket's plan or build session that runs.
+fn yours(ctx: &Ctx, ticket: &str) -> String {
+    let found = record::live(ctx.conn)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|session| {
+            !ticket.is_empty()
+                && ["plan", "build"].contains(&session.kind.as_str())
+                && session.key == ticket
+        });
+    found.map_or_else(|| "nobody".into(), |session| session.id)
+}
+
+/// Where the staged fixes of the PR are: the places its fix items name, and the worktree they were staged in.
+fn places(ctx: &Ctx, key: &str, rows: &[ItemRow]) -> Result<Vec<String>, Failure> {
+    let mut found: Vec<String> = Vec::new();
+    for row in rows
+        .iter()
+        .filter(|row| matches!(row.state.as_str(), "fixed_locally" | "staged"))
+    {
+        found.extend(keep::note_get(
+            ctx.conn,
+            FIXED_AT,
+            &format!("{key}/{}", row.item),
+        )?);
+    }
+    found.extend(keep::staged(ctx.conn, key)?.map(|staged| staged.folder));
+    found.sort();
+    found.dedup();
+    Ok(found)
+}
+
+/// How much of one staged change the review reads.
+const READ_AT_MOST: usize = 20_000;
+
+/// A staged change as text: a worktree's diff against its head, or a diff file as it is.
+fn change_in(place: &str) -> String {
+    let at = Path::new(place);
+    let text = if at.is_dir() {
+        Git::find()
+            .and_then(|git| git.run(at, &["diff", "HEAD"]).map_err(prw_core::git::said))
+            .unwrap_or_else(|why| format!("({why})"))
+    } else {
+        std::fs::read_to_string(at).unwrap_or_else(|why| format!("({place}: {why})"))
+    };
+    match text.char_indices().nth(READ_AT_MOST) {
+        Some((end, _)) => format!("{}\n(cut at {READ_AT_MOST} characters)", &text[..end]),
+        None => text,
+    }
+}
+
+/// Where the session writes its findings.
+fn file_of(state_dir: &Path, session: &str) -> PathBuf {
+    state_dir.join("jobs").join(session).join("findings.json")
+}
+
+/// `prw review self-start`: what the review needs, one fact a line, and the staged work it reads.
+pub fn start(ctx: &Ctx, state_dir: &Path, key: &str, session: &str) -> Result<String, Failure> {
+    review_job(ctx, key)?;
+    let picture = ctx.picture(key)?;
+    let rows = items::list(ctx, key)?;
+    let mut said = format!(
+        "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\nticket: {}\nfindings file: {}\nyou answer to: {}\n",
+        picture.head,
+        picture.base,
+        if picture.ticket.is_empty() { "none" } else { &picture.ticket },
+        file_of(state_dir, session).display(),
+        yours(ctx, &picture.ticket),
+    );
+    let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
+    if earlier.is_empty() {
+        said.push_str("earlier findings: none\n");
+    } else {
+        said.push_str("earlier findings:\n");
+        for row in earlier {
+            said.push_str(&format!("{}\n", findings::line(ctx, key, row)?));
+        }
+    }
+    let places = places(ctx, key, &rows)?;
+    if places.is_empty() {
+        said.push_str("staged work: none\n");
+    }
+    for place in places {
+        said.push_str(&format!("staged work in {place}:\n{}\n", change_in(&place)));
+    }
+    Ok(said)
+}
+
+#[derive(Deserialize)]
+struct Written {
+    head: String,
+    #[serde(default)]
+    summary: String,
+    #[serde(default)]
+    findings: Vec<findings::Found>,
+}
+
+/// `prw review self-end`: the findings file read into items, the head marked read, the job done.
+pub fn end(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    (session, file): (&str, Option<&str>),
+) -> Result<String, Failure> {
+    let job = review_job(ctx, key)?;
+    let file = file.map_or_else(|| file_of(state_dir, session), PathBuf::from);
+    let text = std::fs::read_to_string(&file)
+        .map_err(|why| refused(format!("{} cannot be read: {why}", file.display())))?;
+    let written: Written = serde_json::from_str(&text)
+        .map_err(|why| refused(format!("{} does not read: {why}", file.display())))?;
+    let head = ctx.picture(key)?.head;
+    if written.head != head {
+        return Err(refused(format!(
+            "{key} is at {head} now, the file read {}: review the new head",
+            written.head
+        )));
+    }
+    findings::keep_all(ctx, key, &job, &written.findings)?;
+    keep::note_put(ctx.conn, PRIVATE, key, &head)?;
+    keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
+    let open = items::open_findings(ctx, key)?;
+    let word = if open > 0 { "findings" } else { "nothing" };
+    done::apply(ctx, key, word, &job)?;
+    Ok(format!(
+        "{key}: reviewed at {head}, {open} open finding(s)\n"
+    ))
+}

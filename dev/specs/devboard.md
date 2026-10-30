@@ -54,6 +54,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **Open it:** `/devboard` runs `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
   `state/board-window.pid`, and a second `/devboard` says "open already". The program missing, cargo builds it first
   (`dev/setup.sh` builds it too). It runs apart from the session; its words go to `state/board-window.log`.
+- **The Mac's load** (the maintainer, 2026-10-30: "I wanna see mac load here", "B, cells up to 20"): in the header, left
+  of Live, "Load 12.0 · 10 cores" and 10 cells that fill up to the runners' limit (twice the cores, or `testfix.load` of
+  the config). Grey up to the cores, amber above, red above the limit. Read from the system at most every 5 s while the
+  header is drawn; it never asks for a frame (`loadmeter.rs`, `tests/loadmeter.rs`).
 - **Restart to update** (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
   whatever"): when the clone's main has a newer commit that touches the program (`src/`, `assets/`, `fixtures/`,
   `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one), checked after each `git fetch`, the button shows beside

@@ -7,6 +7,7 @@ mod cards;
 mod files;
 mod fixpress;
 mod guard;
+mod instructroutes;
 mod logacts;
 mod mergepress;
 mod page;

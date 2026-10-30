@@ -8,7 +8,7 @@ use crate::run::cmd;
 use crate::parts::fact;
 use crate::read::{count, list, text};
 use crate::links::{named, page};
-use crate::tables::{col, table, Cell, Col, Row, Table};
+use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{Tone, TEXT};
 use crate::Board;
 use eframe::egui::{Align, Label, Layout, RichText, Ui};
@@ -164,6 +164,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                     link: named("Its record", page(text(x, "link"))),
                     building: false,
                     vip: false,
+                    pause: PauseMark::None,
                 })
                 .collect();
             let t = Table {
@@ -177,7 +178,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                         vec![]
                     }
                 },
-                rules: vec![],
+                menu: &[],
                 first: 6,
             };
             table(ui, b, t, rows);

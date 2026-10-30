@@ -3,7 +3,7 @@
 // recorder keeps, joined by a space.
 mod common;
 use board_window::Recorder;
-use common::{choose, click, click_in, first, fold, hover, running, settle, tall, title, wait_for, READ, WIDE};
+use common::{choose, click, click_in, first, fold, hover, right_click, running, settle, tall, title, wait_for, READ, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::{json, Value};
@@ -85,9 +85,9 @@ fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
     let queued = first(&r["queue"]["next"][0]);
     let full = title(&r["queue"]["next"][0]["title"]);
     let mut h = running(r.clone(), &rec, WIDE);
-    hover(&mut h, &queued);
+    right_click(&mut h, &queued);
     click(&mut h, "VIP", 0);
-    hover(&mut h, &queued);
+    right_click(&mut h, &queued);
     click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 2);
     // an inbox item is parked by its first call alone; a queue row is not one (see the next test)
@@ -112,7 +112,7 @@ fn a_queue_row_that_is_no_inbox_item_is_parked_from_the_queue() {
     let r = read();
     let full = title(&r["queue"]["next"][0]["title"]);
     let mut h = running(r.clone(), &rec, WIDE);
-    hover(&mut h, &first(&r["queue"]["next"][0]));
+    right_click(&mut h, &first(&r["queue"]["next"][0]));
     click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 2);
     assert_eq!(
@@ -130,8 +130,8 @@ fn the_tools_lane_parks_and_unparks_by_queuedir_and_title() {
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    hover(&mut h, &first(queued));
-    click_in(&mut h, "TOOLS QUEUE", "Park");
+    right_click(&mut h, &first(queued));
+    click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 1);
     assert_eq!(
         rec.calls(),
@@ -171,7 +171,7 @@ fn the_sessions_card_ends_a_runners_session_and_cleans_up_idle_ones() {
     r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}, {"pid": "2", "sid": "x", "name": "b"}]);
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Sessions");
-    click(&mut h, "End", 0);
+    right_click(&mut h, "busy ");
     assert!(rec.calls().is_empty(), "End ran before it was confirmed");
     h.get_by_label_contains("End the build session").click();
     settle(&mut h);
@@ -192,7 +192,7 @@ fn each_session_row_has_session_and_the_pr_watch_ones_no_end() {
     let others = list_names(&read()["sessions"]["other"]).len();
     let runners = read()["sessions"]["runner"].as_array().unwrap().len();
     assert_eq!(sessions, runners + others, "one Session per row");
-    assert_eq!(in_sessions(&h, "End").len(), runners, "End only for the runners' rows");
+    assert_eq!(in_sessions(&h, "End").len(), 0, "a runner's End is its right-click menu, the other sessions' have none here");
     in_sessions(&h, "Session")[0].click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
@@ -724,13 +724,12 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     fold(&mut h, "Tools");
     tall(&mut h);
     // the title is in the In flight card too: the queue's row is the last
-    let at = h.query_all(By::new().label_contains(&first(&r["tools"]["queue"]["next"][0]))).last().unwrap().rect();
-    h.hover_at(at.center());
+    h.query_all(By::new().label_contains(&first(&r["tools"]["queue"]["next"][0]))).last().unwrap().click_secondary();
     settle(&mut h);
     settle(&mut h);
-    assert!(h.query_all(By::new().label("Pause here").role(Role::Button)).next().is_none(), "the building row has none");
-    hover(&mut h, &first(queued));
-    click_in(&mut h, "TOOLS QUEUE", "Pause here");
+    assert!(h.query_all(By::new().label("Pause here").role(Role::Button)).next().is_none(), "the building row opens no menu");
+    right_click(&mut h, &first(queued));
+    click(&mut h, "Pause here", 0);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [format!("pause-at tools {}", title(&queued["title"]))]);
 
@@ -740,7 +739,8 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    click_in(&mut h, "TOOLS QUEUE", "Remove pause");
+    right_click(&mut h, &first(queued));
+    click(&mut h, "Remove pause", 0);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["pause-at tools"]);
 }

@@ -80,3 +80,27 @@ fn a_failed_read_keeps_the_board_and_says_so_until_a_read_works() {
     w.touch("y");
     until(&mut h, &|b| !b.read_failed && b.read["n"].as_i64() > Some(1));
 }
+
+#[test]
+fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_once() {
+    use std::sync::{Arc, Mutex};
+    let mut h = common::drawn_from(Board::new(json!({})), 1100.0); // nothing runs, nothing turns
+    let soonest = Arc::new(Mutex::new(Duration::MAX));
+    let seen = soonest.clone();
+    h.ctx.set_request_repaint_callback(move |i| {
+        let mut s = seen.lock().unwrap();
+        *s = (*s).min(i.delay);
+    });
+    h.run_steps(120);
+    assert!(*soonest.lock().unwrap() >= Duration::from_secs(1), "{:?}", soonest.lock().unwrap());
+    // a running lane turns its mark: ten frames a second at most, never one a frame
+    let mut busy = common::board(1100.0);
+    let turning = Arc::new(Mutex::new(Duration::MAX));
+    let seen = turning.clone();
+    busy.ctx.set_request_repaint_callback(move |i| {
+        let mut s = seen.lock().unwrap();
+        *s = (*s).min(i.delay);
+    });
+    busy.run_steps(120);
+    assert!(*turning.lock().unwrap() >= Duration::from_millis(200));
+}

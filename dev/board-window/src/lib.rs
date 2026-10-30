@@ -38,6 +38,7 @@ mod runners;
 mod settings;
 mod setup;
 mod side;
+mod spin;
 pub mod slow;
 mod tables;
 mod theme;

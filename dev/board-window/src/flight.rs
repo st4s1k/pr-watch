@@ -154,7 +154,7 @@ fn item(ui: &mut Ui, f: &Value, unit: f64) {
                         ui.add(icon.image(14.0, colour));
                     }
                     None => {
-                        ui.add(egui::Spinner::new().size(13.0).color(colour));
+                        crate::spin::spinner(ui, 13.0, colour);
                     }
                 }
                 ui.label(

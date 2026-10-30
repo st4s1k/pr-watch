@@ -32,7 +32,8 @@
 // (ui/startdialog/): "Build it, then I decide" or "Fully automatic", and a card's Flow switch changes the second
 // later. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes, Send's
 // retry and its window up to five) and draws the tab it gives; one refused says why on the row. Send's box leaves the
-// card at once: the card says your answer is sending meanwhile (ui/ticketcard/). On the Mac, a row's ⋯ at its right end
+// card at once: the card says your answer is sending meanwhile (ui/ticketcard/). Under the owner line, the step's grey line and
+// its reminder, "Building · working · reminded 17:05" (ui/ticketstage/). On the Mac, a row's ⋯ at its right end
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
 // ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: caret, key, title,
 // the owner line, Start (Build it in the card).
@@ -142,6 +143,7 @@ const myTickets = (() => {
         <span class="tkcol tkwork">${button(r, t)}${r.onPrs && prsLink(r)}${asked(r, t.onAct)}</span>
         <span class="tkcol tkstages">${r.map && stateMap.link(r.key)}</span><span class="tkcol tkmore">${menu(r, t)}</span></div></div>
     <div class="tkl2">${said(r)}</div>
+    ${ticketStage.line(r.stage)}
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${failed(r)}
   </div>`;
@@ -225,7 +227,7 @@ const myTickets = (() => {
   const start = {label: "Start", act: "start", primary: false};
   const cards = ticketCard.samples;
   const sprint = [line("API-191", "Payments: void the bets of a voided market", "In Progress", "prog", "8 pts", "Medium",
-    {now: asks, card: cards.asks}),
+    {now: asks, card: cards.asks, stage: {state: "plan", word: "Plan", text: "Plan · yours", reminded: "reminded 17:05"}}),
     line("API-192", "Payments: void the bets of a cancelled event", "To Do", "todo", "3 pts", "High",
       {now: ready, button: {label: "Build it", act: "build", primary: true}, card: cards.ready}),
     line("API-208", "Export: keep the file a week", "In Progress", "prog", "2 pts", "Medium", {now: left}),

@@ -1,0 +1,296 @@
+//! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
+//! (skills/pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
+//! one line saying why and nothing is kept.
+use prw_core::door::{self, Call};
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use prw_core::{clock, keep, settings};
+use serde_json::{json, Value};
+use std::path::Path;
+
+use crate::flow::{move_step, TABLE};
+use crate::{prs, work};
+
+/// A step word: the event it is on the step table, and the state it reaches.
+const STEPS: [(&str, &str, &str); 7] = [
+    ("read", "read", "read"),
+    ("plan", "plan", "plan"),
+    ("planned", "written", "plan_ready"),
+    ("build", "build_it", "build"),
+    ("test", "test", "test"),
+    ("pr", "pr_opened", "pr"),
+    ("done", "delivered", "done"),
+];
+const ASKED: &str = "ticket-ask";
+const QUESTIONS: &str = "ticket-questions";
+const NEEDED: &str = "ticket-needed";
+
+fn by(session: &str) -> String {
+    format!(
+        "session:{}",
+        if session.is_empty() { "cli" } else { session }
+    )
+}
+
+fn note(conn: &Connection, kind: &str, key: &str) -> Option<String> {
+    keep::note_get(conn, kind, key).ok().flatten()
+}
+
+fn put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), String> {
+    keep::note_put(conn, kind, key, value).map_err(|failure| failure.line)
+}
+
+/// `prw step <KEY> <word>`: the ticket's step as its session reports it. The step it is on already says nothing new.
+pub fn step(
+    reg: &Registry,
+    conn: &mut Connection,
+    session: &str,
+    (key, word): (&str, &str),
+    now: i64,
+) -> Result<String, String> {
+    let (_, event, target) = STEPS
+        .iter()
+        .find(|(name, ..)| *name == word)
+        .ok_or_else(|| {
+            let names: Vec<&str> = STEPS.iter().map(|(name, ..)| *name).collect();
+            format!("{word} is not a step: {}", names.join(", "))
+        })?;
+    let at = door::read(conn, TABLE, key)
+        .ok()
+        .flatten()
+        .map(|kept| kept.state);
+    if at.as_deref() == Some(target) {
+        return Ok(format!("{key}: step {word}"));
+    }
+    let why = format!("its session reports {word}");
+    move_step(conn, reg, (key, event, &why), &by(session), now).map_err(|line| {
+        match at.as_deref() {
+            Some(from) if !line.contains("is in ") => {
+                format!("{key} is in {from}: {word} is not a step from there ({line})")
+            }
+            _ => line,
+        }
+    })?;
+    Ok(format!("{key}: step {word}"))
+}
+
+fn question_move(
+    reg: &Registry,
+    conn: &mut Connection,
+    (key, event, by): (&str, &str, &str),
+    now: i64,
+) -> Result<(), String> {
+    let call = Call {
+        tbl: "question",
+        key,
+        event,
+        by,
+        version: None,
+        why: Some("its session asks"),
+        job_kind: None,
+    };
+    door::move_key(conn, reg, &call, now)
+        .map(|_| ())
+        .map_err(|failure| failure.line)
+}
+
+/// The question a ticket's session has open, if one is.
+pub fn asked(conn: &Connection, key: &str) -> Option<String> {
+    let open = door::read(conn, "question", key)
+        .ok()
+        .flatten()
+        .is_some_and(|kept| kept.state == "asked");
+    open.then(|| note(conn, ASKED, key)).flatten()
+}
+
+/// `prw ask <KEY> "<question>"`: one question for you; the session then waits for the answer.
+pub fn ask(
+    reg: &Registry,
+    conn: &mut Connection,
+    session: &str,
+    (key, text): (&str, &str),
+    now: i64,
+) -> Result<String, String> {
+    if text.trim().is_empty() {
+        return Err("usage: prw ask <KEY> \"<question>\"".into());
+    }
+    if asked(conn, key).is_some() {
+        return Err(format!(
+            "{key} has a question open: take it back with `prw unask` first"
+        ));
+    }
+    question_move(reg, conn, (key, "ask", &by(session)), now)?;
+    put(conn, ASKED, key, text.trim())?;
+    Ok(format!(
+        "{key}: asked; wait for the answer, PR Watch brings it"
+    ))
+}
+
+/// `prw unask <KEY> "<why>"`: the session takes its open question back, answered elsewhere.
+pub fn unask(
+    reg: &Registry,
+    conn: &mut Connection,
+    session: &str,
+    (key, why): (&str, &str),
+    now: i64,
+) -> Result<String, String> {
+    if why.trim().is_empty() {
+        return Err("usage: prw unask <KEY> \"<why>\"".into());
+    }
+    if asked(conn, key).is_none() {
+        return Err(format!("{key} has no open question"));
+    }
+    question_move(reg, conn, (key, "answer", &by(session)), now)?;
+    Ok(format!("{key}: question taken back"))
+}
+
+/// Your answer arrived: the question is answered, as you.
+pub fn answered(reg: &Registry, conn: &mut Connection, key: &str, now: i64) -> Result<(), String> {
+    question_move(reg, conn, (key, "answer", "you"), now)
+}
+
+/// The questions for someone else of `key`, each {id, for, blocks, parts, pr, asked, decided}.
+pub fn questions(conn: &Connection, key: &str) -> Vec<Value> {
+    note(conn, QUESTIONS, key)
+        .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
+        .unwrap_or_default()
+}
+
+/// `prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<n>]`: a question for someone
+/// else, in parts; the session goes on with what it does not block.
+pub fn question(
+    conn: &mut Connection,
+    key: &str,
+    given: &[(&str, Option<&str>)],
+    now: i64,
+) -> Result<String, String> {
+    let flag = |name: &str| {
+        given
+            .iter()
+            .find_map(|(flag, value)| (*flag == name).then_some(*value).flatten())
+    };
+    let (Some(role), Some(blocks), Some(file)) = (flag("--for"), flag("--blocks"), flag("--file"))
+    else {
+        return Err("usage: prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>]".into());
+    };
+    let parts: Value = std::fs::read_to_string(file)
+        .map_err(|why| format!("{file} cannot be read: {why}"))
+        .and_then(|text| {
+            serde_json::from_str(&text).map_err(|why| format!("{file} is not JSON: {why}"))
+        })?;
+    let mut all = questions(conn, key);
+    let id = format!("q{}", all.len() + 1);
+    all.push(
+        json!({"id": id, "for": role, "blocks": blocks, "parts": parts, "pr": flag("--pr"),
+        "asked": clock::stamp(now), "decided": null}),
+    );
+    put(conn, QUESTIONS, key, &Value::Array(all).to_string())?;
+    let blocking = if blocks == "none" {
+        "it blocks nothing".to_string()
+    } else {
+        format!("it blocks {blocks}")
+    };
+    Ok(format!(
+        "{key}: question {id} for {role} kept; {blocking}: go on with the rest"
+    ))
+}
+
+/// `prw decided <KEY> <id> "<what it read>"`: the answer to that question read, in one line.
+pub fn decided(
+    conn: &mut Connection,
+    (key, id, read): (&str, &str, &str),
+) -> Result<String, String> {
+    let mut all = questions(conn, key);
+    let one = all
+        .iter_mut()
+        .find(|one| one["id"] == id)
+        .ok_or_else(|| format!("{key} has no question {id}"))?;
+    one["decided"] = json!(read);
+    put(conn, QUESTIONS, key, &Value::Array(all).to_string())?;
+    Ok(format!("{key}: kept what you read of {id}"))
+}
+
+/// `prw ticket-needed <KEY> --what <line> --why <line>`: a new ticket is needed; it shows on the story's row.
+pub fn ticket_needed(
+    conn: &mut Connection,
+    key: &str,
+    (what, why): (&str, &str),
+) -> Result<String, String> {
+    if what.trim().is_empty() || why.trim().is_empty() {
+        return Err(
+            "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"".into(),
+        );
+    }
+    put(
+        conn,
+        NEEDED,
+        key,
+        &json!({"what": what.trim(), "why": why.trim()}).to_string(),
+    )?;
+    Ok(format!("{key}: a ticket is needed; it shows on My tickets. Go on with your own work: PR Watch tells you its key once it is created."))
+}
+
+/// The ticket-needed ask of `key`, if one is open: its "what".
+pub fn needed(conn: &Connection, key: &str) -> Option<String> {
+    let kept: Value = serde_json::from_str(&note(conn, NEEDED, key)?).ok()?;
+    kept["what"].as_str().map(String::from)
+}
+
+/// The repo move `name` asks for `key`, checked: the work it moves, or why not. A move needs a watched repo, a
+/// different one, and no open PR (that PR is in the old repo).
+pub fn move_check(
+    state_dir: &Path,
+    conn: &Connection,
+    key: &str,
+    name: &str,
+) -> Result<work::Work, String> {
+    let now =
+        work::work_of(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
+    let watched: Vec<String> = settings::watched(state_dir)
+        .into_iter()
+        .map(|repo| repo.name)
+        .collect();
+    if !watched.iter().any(|one| one == name) {
+        return Err(format!(
+            "{name} is not one of your repos: {}",
+            watched.join(", ")
+        ));
+    }
+    if now.repo == name {
+        return Err(format!("{key} is in {name} already"));
+    }
+    if prs::by_ticket(conn)
+        .get(key)
+        .is_some_and(|prs| prs.iter().any(prs::Pr::open))
+    {
+        return Err(format!(
+            "{key} has an open PR in {}: it stays there",
+            now.repo
+        ));
+    }
+    Ok(now)
+}
+
+/// The line of a finished move.
+pub fn moved_line(name: &str) -> String {
+    format!("Moved to {name}: its session starts there.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_step_word_is_an_event_the_step_table_has() {
+        let table = crate::step::table();
+        for (word, event, target) in STEPS {
+            assert!(
+                table
+                    .rows
+                    .iter()
+                    .any(|row| row.event == event && row.to == target),
+                "{word}"
+            );
+        }
+    }
+}

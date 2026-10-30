@@ -63,6 +63,11 @@ pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
 /// Starts the session again from its record, in a new host with `claude --resume`: a SessionEnd with no done, or the
 /// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
 pub fn resume(state_dir: &Path, id: &str) -> Result<(), String> {
+    resume_with(state_dir, id, "")
+}
+
+/// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already).
+pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String> {
     let mut conn = store::open(&paths::db(state_dir))?;
     let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
     let kind = Kind::parse(&session.kind)
@@ -76,7 +81,7 @@ pub fn resume(state_dir: &Path, id: &str) -> Result<(), String> {
         folder: Some(session.folder.clone())
             .filter(|folder| !folder.is_empty())
             .map(PathBuf::from),
-        input: "",
+        input,
     };
     let claude = env::claude()?;
     record::restart(&mut conn, id, clock::now())?;

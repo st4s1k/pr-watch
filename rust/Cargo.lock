@@ -1908,6 +1908,7 @@ dependencies = [
  "prw-jira",
  "prw-pr",
  "prw-sessions",
+ "prw-usage",
  "serde_json",
 ]
 

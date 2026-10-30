@@ -32,6 +32,9 @@ pub enum Kind {
     /// To the host: close the session; the program is killed and the host ends. Answered `Reply`. Added in version 1
     /// as an unknown kind to older hosts, which skip it.
     End,
+    /// To the host: keys typed in as they are, with no Enter after them (a choice of Claude Code's dialog); answered
+    /// `Reply`. Added in version 1 as an unknown kind to older hosts, which skip it.
+    Press,
     /// From the host: the screen copy to draw at attach.
     Replay,
     /// From the host: what the program drew since.
@@ -44,7 +47,7 @@ pub enum Kind {
     Unknown,
 }
 
-const KINDS: [(Kind, u8); 13] = [
+const KINDS: [(Kind, u8); 14] = [
     (Kind::Hello, 1),
     (Kind::Attach, 2),
     (Kind::Keys, 3),
@@ -58,6 +61,7 @@ const KINDS: [(Kind, u8); 13] = [
     (Kind::Reply, 11),
     (Kind::Exit, 12),
     (Kind::End, 13),
+    (Kind::Press, 14),
 ];
 
 #[derive(Debug)]

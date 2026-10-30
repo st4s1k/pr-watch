@@ -1,0 +1,7 @@
+/* A My tickets row's grey stage line (ui/ticketstage/ticketstage.js): the step's word and whose move it is, then the
+   reminder. Under the owner line, in the column of the row's words, muted and small as the session's live line. */
+@layer components {
+  .tkstage { grid-column: 3 / -1; color: var(--muted); font-size: var(--size-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tkstage .tkreminded { color: var(--amber); }
+  .ticketstage-frame { padding: var(--space-s); max-width: 760px; display: grid; grid-template-columns: 0 0 1fr; }   /* the gallery's frame: the row's grid */
+}

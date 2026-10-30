@@ -47,6 +47,11 @@ pub fn send(state_dir: &Path, id: &str, text: &str) -> Result<(), String> {
     ask(state_dir, id, Frame::new(Kind::Send, text)).map(|_| ())
 }
 
+/// Types `keys` into the session as they are, with no Enter after them.
+pub fn press(state_dir: &Path, id: &str, keys: &[u8]) -> Result<(), String> {
+    ask(state_dir, id, Frame::new(Kind::Press, keys)).map(|_| ())
+}
+
 /// Closes the session: its program is killed and its host ends.
 pub fn end(state_dir: &Path, id: &str) -> Result<(), String> {
     ask(state_dir, id, Frame::new(Kind::End, Vec::new())).map(|_| ())

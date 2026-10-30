@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Tickets in prw, part 7: the step line, the dialog on the card and drafts under a question
+- **Added** Each row on My tickets gets a grey line with its step and whose move it is, for example "Building · working".
+  A wait for you that ran long adds "reminded 17:05" in amber.
+- **Added** A question Claude Code opens in a ticket's session window shows on the card, with a button for each choice.
+  A click presses the keys a person would. A question that takes several choices is answered in the window.
+- **Added** A question that names a draft shows it under the question by its file name, with a fold that holds its text.
+
+### Tickets in prw, part 7: the step line, the dialog on the card and drafts under a question
+- **Added** Each row on My tickets gets a grey line with its step and whose move it is, for example "Building · working".
+  A wait for you that ran long adds "reminded 17:05" in amber.
+- **Added** A question Claude Code opens in a ticket's session window shows on the card, with a button for each choice.
+  A click presses the keys a person would. A question that takes several choices is answered in the window.
+- **Added** A question that names a draft shows it under the question by its file name, with a fold that holds its text.
+
 ## v1.269.2 · 2026-10-30
 
 ### A ticket QA cannot test goes to Closed when its PR merges

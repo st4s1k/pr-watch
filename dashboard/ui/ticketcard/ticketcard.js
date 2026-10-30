@@ -17,6 +17,8 @@
 // while its session runs); the key on the row opens Jira. A ticket with no session of PR Watch's has no c: Subtasks
 // only. The comments are the side column's (ui/jiracomments/). A ticket whose session runs (r.onPrs, the jump to its card on My PRs) has only a short card: Subtasks; the rest of it (the switch, Open terminal, Stop) is the My PRs card's (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
+// Steps, Repo and Acceptance draw only what the card gives (prw's card holds the Repo, the questions with the drafts they
+// name, the dialog and the switch).
 // Look: specs/ticket-redesign-accepted.png (mockups/ticket-redesign, A5).
 const ticketCard = (() => {
   const {html, render} = htmPreact;
@@ -72,11 +74,11 @@ const ticketCard = (() => {
       ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} comments=${got}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer))}</div>`)}
-      ${full && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
-      ${full && named("Repo", html`<div>${c.repo.name} ${c.repo.why && html`<span class="tdim">· ${c.repo.why}</span>`}${
+      ${full && c.steps && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
+      ${full && c.repo && named("Repo", html`<div>${c.repo.name} ${c.repo.why && html`<span class="tdim">· ${c.repo.why}</span>`}${
         c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}${(c.parts || []).map(p =>
         html`<div class="tdim">${p.repo} · its session ${p.state === "started" ? "runs" : p.why || p.state}</div>`)}</div>`)}
-      ${full && named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
+      ${full && c.criteria && named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       ${c && c.prs && !r.onPrs && flow(c.prs, busy, onAct)}
       ${(stop || primary || term) && html`<div class="tbtns">

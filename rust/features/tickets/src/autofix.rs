@@ -11,7 +11,7 @@ const NOTE: &str = "ticket-auto";
 const NAMES: [&str; 2] = ["auto_fix", "auto_push"];
 
 /// The ticket's choice: on unless it was set off.
-fn chosen(conn: &Connection, key: &str) -> bool {
+pub fn chosen(conn: &Connection, key: &str) -> bool {
     keep::note_get(conn, NOTE, key).ok().flatten().as_deref() != Some("off")
 }
 

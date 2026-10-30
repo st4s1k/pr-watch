@@ -36,10 +36,10 @@ ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, op
 else on a row, Enter or Space too, opens its one **card** under it; a second click folds it. The row is the top of the
 card, one rounded surface. A story's subtasks are in its card, never under its row. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
-(*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its row has
+(*"Implementing · idle · waits for Fixing #108's test run"*), and *"reminded 17:05"* once a wait for you ran long. While PR Watch's session on a ticket runs, its row has
 **My PRs** in the place of **Start**, open or closed. It opens the ticket's card on My PRs and lights it: the question,
 the plan with **Build it** and the steps are there, and so are the **Fully automatic** switch, **Open terminal** and
-**Stop**. Its short card here is **Subtasks**. **Start** and **Resume** stay on My tickets. A ticket
+**Stop**. A question Claude Code opens in the session's window shows on that card, with a button for each choice. Its short card here is **Subtasks**. **Start** and **Resume** stay on My tickets. A ticket
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
 rows it shows. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself

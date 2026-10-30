@@ -7,6 +7,7 @@ mod fixwords;
 mod flowwords;
 mod follow;
 mod pushwords;
+mod rebasewords;
 mod sessions;
 mod state;
 mod words;
@@ -19,7 +20,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -102,6 +103,9 @@ fn run(raw: &[String]) -> Reply {
             &text.join(" "),
         ),
         ["switch", key, name, value] => pushwords::switch(&state_dir, key, name, value),
+        [word @ ("conflicts-solved" | "conflicts-call"), rest @ ..] => {
+            rebasewords::run(&state_dir, &registry(), &args, word, rest)
+        }
         [word, rest @ ..] if fixwords::answers(word) => {
             fixwords::run(&state_dir, &registry(), &args, word, rest)
         }

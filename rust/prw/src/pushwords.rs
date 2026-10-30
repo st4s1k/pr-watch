@@ -10,7 +10,7 @@ use prw_push::{checkout, fixes, number};
 use serde_json::json;
 
 /// The switches a card keeps.
-const SWITCHES: [&str; 2] = ["auto_push", "auto_fix"];
+const SWITCHES: [&str; 4] = ["auto_push", "auto_fix", "auto_rebase", "solve_conflicts"];
 
 fn open(state_dir: &Path) -> Result<store::Connection, wire::Failure> {
     store::open(&paths::db(state_dir)).map_err(usage)
@@ -81,15 +81,14 @@ pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
             SWITCHES.join(", ")
         )));
     }
-    let on = match value {
-        "on" => true,
-        "off" => false,
-        _ => {
-            return Err(usage(
-                "usage: prw switch <repo#pr> auto_push|auto_fix on|off",
-            ))
-        }
-    };
+    let on =
+        match value {
+            "on" => true,
+            "off" => false,
+            _ => return Err(usage(
+                "usage: prw switch <repo#pr> auto_push|auto_fix|auto_rebase|solve_conflicts on|off",
+            )),
+        };
     prw_push::key_of_word(key)?;
     keep::put_switch(&mut open(state_dir)?, key, name, on)?;
     Ok(format!("{key}: {name} {value}\n"))

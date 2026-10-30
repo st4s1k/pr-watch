@@ -31,3 +31,37 @@ pub fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
 pub fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
+
+/// GitHub's world for a check: these PRs are open, and each answers with its node.
+pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
+    let open: String = prs
+        .iter()
+        .map(|(number, _)| format!("{number}\n"))
+        .collect();
+    s.world(
+        &json!({"answers": [
+            answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open),
+            answer(&["api", "graphql"], &["name=orders"], world_for(prs).to_string()),
+        ]})
+        .to_string(),
+    );
+}
+
+/// Your PR `number` at `head` on `branch`, built on `base`; `merge` is what GitHub says of it: `clean`, `behind` or
+/// `conflict`.
+pub fn mine(number: u32, (head, branch, base): (&str, &str, &str), merge: &str) -> (u32, Value) {
+    let (mergeable, status) = match merge {
+        "behind" => ("MERGEABLE", "BEHIND"),
+        "conflict" => ("CONFLICTING", "DIRTY"),
+        _ => ("MERGEABLE", "CLEAN"),
+    };
+    let title = if branch == "feature/y-168" {
+        "ORD-6 Add the other thing"
+    } else {
+        "ORD-5 Add the thing"
+    };
+    let extra = json!({"headRefOid": head, "headRefName": branch, "baseRefName": base,
+        "mergeable": mergeable, "mergeStateStatus": status});
+    (number, node(number, "me", title, extra))
+}

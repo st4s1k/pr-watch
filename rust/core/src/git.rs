@@ -45,6 +45,29 @@ impl Git {
             .env("GIT_TERMINAL_PROMPT", "0");
         crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }
+
+    /// A trial merge of `head` into `base` in `dir`, changing nothing: true when it merges clean, false on a conflict.
+    pub fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, String> {
+        let out = Command::new(&self.program)
+            .args(["merge-tree", "--write-tree", "--quiet", base, head])
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(|why| format!("git cannot run: {why}"))?;
+        match out.status.code() {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(String::from_utf8_lossy(&out.stderr).trim().to_string()),
+        }
+    }
+
+    /// A rebase is stopped in the worktree `dir` (it waits for its conflicts to be solved).
+    pub fn rebasing(&self, dir: &Path) -> bool {
+        ["rebase-merge", "rebase-apply"].iter().any(|name| {
+            self.run(dir, &["rev-parse", "--git-path", name])
+                .is_ok_and(|path| dir.join(path).exists())
+        })
+    }
 }
 
 /// Git's last words, for a line.

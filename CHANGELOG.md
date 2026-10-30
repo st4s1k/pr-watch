@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions in prw, part 2: the guard
+
+- **Added** Nothing changes for you yet: the old app does not use it until the switch. `prw guard <limits>` is the hook that checks each tool call of a session before it runs, and answers in a few milliseconds.
+- **Added** Each kind of session (review, fix, conflict, check, plan, build, chat) has one table of `prw` words. `prw guard words <kind> [--json]` prints it, as the "Your words" block of the first prompt, and the permission rules come from the same table.
+- **Added** A session runs one plain command per call. A push, a merge, a Jira write and a path outside its folders are refused with one line saying what to do instead.
+- **Added** A heavy build waits while the computer is loaded. `prw mac-waits [--json]` lists the sessions that wait.
+
 ### Sessions in prw, part 1: prw host and prw attach
 
 - **Added** Nothing changes for you yet: the old app does not use them until the switch. `prw host <id> -- <command>` starts a session in a small program of its own, `pr-watch-session`, that keeps running when `prw` ends.

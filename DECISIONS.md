@@ -5644,6 +5644,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   runner's source became Antigravity and its switch went on. Why: the maintainer, "is cloud a viable source? ... can
   it be purchased I mean, if not, I don't think we need that choice anymore", then quiz: "Drop it" and "On for all
   five now".
+  Then (2026-10-31): on Antigravity, grooms and the docs sweep run on Gemini 3.8 Flash; plans and builds keep Claude.
+  The two families have separate pools (that night 23 % of the Claude week left, 89 % of Gemini's), and a refusal holds
+  only its own family. Why: the maintainer, "have you weighed the agy model usage rates relative to their capability,
+  or are you using claude models in agy cause its consistent?" (it was consistency, not weighed), quiz "Grooms and docs
+  on Gemini Flash" (tools item agy-light-sessions-gemini).
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they
@@ -6057,6 +6062,25 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   click opens a popup with the rows and local refill times. Google has no web page to link to. Why: the maintainer,
   "there's no usage info on antigravity? or link", "kinda verbose, maybe a button to show in a popup?", quiz "A Quota
   link" (tools item antigravity-quota-popup). That night `/usage` said 23 % of the Claude week left, refilling Fri 6 Nov.
+- **The devboard's Settings card as drawn (2026-10-31).** Every dropdown is flat (no fill or border at rest, a faint
+  fill on hover), the runner names are semibold, the Workflows switch sits centred in its column, and By size gets a
+  heading of its own under the runners table and a small table, S, M, L and XL across, whose efforts the runners use
+  (the mockup dev/mockups/settings-dropdowns/sheet.png, state a). Why: the maintainer, "I wish those dropdowns didn't
+  look like buttons", "'By size' unclear ... configurability", "the first column values need to stand out", "how about
+  a header and a table under it?", quiz "a: sizes across" (tools item settings-flat-dropdowns).
+- **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
+  with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
+  is) and Read problems; the Watchdog row leaves the Runners card. Why: the maintainer, "maybe a more general name like
+  Status, that opens a (something) when you click it, instead of Nothing stuck", "I still to this day don't know what
+  watchdog is", quiz "Build as drawn" (tools item devboard-status).
+- **The dev tools' loops leave tmux with their move to Rust; PR Watch's sessions keep it for now (2026-10-31).** One
+  Rust supervisor, started by launchd at login, owns the runners, the watchdog and the other loops as its children and
+  starts each again on a crash or on new code (the supervisor pattern of supervisord and Erlang's supervisors), so no
+  loop runs old code and its state is one typed read. It comes with the planned move of the dev tools to Rust, not
+  before. PR Watch's ticket and review sessions keep tmux until Windows is a real target; then a PTY host
+  (portable-pty, with the page's xterm.js). Why: the maintainer, "maybe we shouldn't use tmux anymore? ... pros, cons",
+  quiz "Loops off it with the Rust tools". That night the paused runners kept code from 02:30 in their tmux sessions,
+  ignored VIP and pause here, and auto mode refused to end one.
 - **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).

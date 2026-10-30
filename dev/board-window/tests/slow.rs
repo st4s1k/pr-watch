@@ -32,9 +32,10 @@ fn a_read_never_waits_on_fetch_or_usage() {
         fetch: sh("sleep 10; touch fetched"),
         usage: sh("sleep 10; touch used"),
         series: sh("touch serieds"), // runs after the usage call
+        newer: |_| false,
     };
     let live = live::start(w.path(), None);
-    let _slow = slow::start(w.path(), calls, live.wake.clone());
+    let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
     let started = Instant::now();
     live.rx.recv_timeout(Duration::from_secs(2)).expect("the first read within 2 s").unwrap();
     assert!(started.elapsed() < Duration::from_secs(2));
@@ -53,9 +54,10 @@ fn usage_s_second_line_is_kept_and_wakes_the_read() {
         fetch: sh("sleep 4; touch fetched"), // slow, so only the usage call can wake the read in 3 s
         usage: sh("printf 'head\\nline two\\n'"),
         series: sh("echo '{\"s\":1}'"),
+        newer: |_| false,
     };
     let live = live::start(w.path(), None);
-    let _slow = slow::start(w.path(), calls, live.wake.clone());
+    let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
     let state = w.path().join("state");
     let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
     assert!(until(3, || kept(".progress-usage") == "line two" && kept(".progress-series") == "{\"s\":1}"));
@@ -77,9 +79,10 @@ fn a_gate_change_runs_usage_again() {
         fetch: sh("true"),
         usage: sh("echo x >> ran; printf 'a\\nb\\n'"),
         series: sh("true"),
+        newer: |_| false,
     };
     let (wake, _woken) = std::sync::mpsc::channel();
-    let _slow = slow::start(w.path(), calls, wake);
+    let _slow = slow::start(w.path(), calls, wake, Default::default());
     assert!(until(3, || lines(&w, "ran") == 1), "the first run");
     std::thread::sleep(Duration::from_millis(300)); // the watcher is up
     w.touch("gate.json");

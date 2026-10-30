@@ -1,7 +1,7 @@
 // The board's window: the dev board's cards, top to bottom, drawn with egui's own widgets from the read of
 // `run-queue.sh progress --peek --json` (live.rs keeps it up to date; fixtures/read.json is the read of 2026-10-29 05:58
-// the tests draw), with the chart's numbers: the window makes the steps and the plan itself (chart.rs), the read
-// carries the rest of usage.chart. Every button runs a run-queue.sh command (run.rs) and never edits a file.
+// the tests draw), with the chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a
+// run-queue.sh command (run.rs) and never edits a file.
 mod area;
 mod budget;
 mod cards;
@@ -13,7 +13,9 @@ mod controls;
 mod curve;
 mod daychart;
 mod dayscale;
+mod days;
 mod dayview;
+mod daywho;
 mod flight;
 mod fonts;
 mod gate;
@@ -26,7 +28,10 @@ pub mod live;
 mod notes;
 mod pages;
 mod parts;
+mod paths;
+mod pause;
 mod read;
+mod room;
 mod run;
 mod runners;
 mod settings;
@@ -39,6 +44,7 @@ mod week;
 mod weekchart;
 mod weektip;
 mod widths;
+mod zigzag;
 
 pub use parts::{drawn, Drawn};
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
@@ -85,13 +91,11 @@ struct Job {
     then: Then,
 }
 
-/// The saved read, with the chart's numbers: the room and the days the terminal board's model made from it, the steps and
-/// the plan made here in the zone the read's times are in (so the pictures are the same on every Mac)
+/// The saved read, with the chart's numbers made here in the zone the read's times are in (so the pictures are the same on
+/// every Mac)
 pub fn saved() -> Value {
     let mut read: Value =
         serde_json::from_str(include_str!("../fixtures/read.json")).expect("the saved read");
-    read["usage"]["chart"] =
-        serde_json::from_str(include_str!("../fixtures/chart.json")).expect("the saved chart");
     chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
     read
 }

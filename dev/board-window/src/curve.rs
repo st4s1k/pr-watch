@@ -5,6 +5,7 @@ use jiff::tz::TimeZone;
 use serde_json::Value;
 
 pub const WEEK_MS: f64 = 168.0 * 3600.0 * 1000.0;
+pub const HOUR: f64 = 100.0 / 168.0; // an hour, in % of the week's time
 
 // Each number before gate.json has one (devboard/hooks/reader/gatemode.ts DEFAULTS)
 pub const START: f64 = 5.0;
@@ -14,17 +15,20 @@ pub const FREE_DAY: f64 = 5.0;
 pub const FREE_HOUR: f64 = 17.0;
 pub const KEEP_DAY: f64 = 8.0;
 pub const RATE: f64 = 5.0;
+pub const PAUSE_START: f64 = 2.0;
 pub const DAY_END: f64 = 18.0;
 
-/// The curve's numbers: the builds' start (% a day), their line under the calendar (%), the corner (%), the free day
-/// (1 Monday to 7 Sunday) and hour
+/// The curve's numbers: the builds' start (% a day), their line under the calendar (%), the pause line's start (times the
+/// calendar's pace), the corner (%), the free day (1 Monday to 7 Sunday) and hour, and the pause points
 #[derive(Clone, Copy)]
 pub struct Shape {
     pub start: f64,
     pub under: f64,
+    pub pause_start: f64,
     pub corner: f64,
     pub free_day: f64,
     pub free_hour: f64,
+    pub points: f64,
 }
 
 pub fn shape_of(u: &Value) -> Shape {
@@ -32,9 +36,11 @@ pub fn shape_of(u: &Value) -> Shape {
     Shape {
         start: n("gate_start", START),
         under: n("gate_under", UNDER),
+        pause_start: n("gate_pause_start", PAUSE_START),
         corner: n("gate_corner", CORNER),
         free_day: n("gate_free_day", FREE_DAY),
         free_hour: n("gate_free_hour", FREE_HOUR),
+        points: n("gate_points", 0.0),
     }
 }
 
@@ -47,9 +53,25 @@ fn softmax(a: f64, b: f64, r: f64) -> f64 {
     m + r * (((a - m) / r).exp() + ((b - m) / r).exp()).ln()
 }
 
+/// The smaller of a and b with a rounded corner of roundness r
+fn softmin(a: f64, b: f64, r: f64) -> f64 {
+    -softmax(-a, -b, r)
+}
+
 /// The calendar at x, % of the span from `from` to the reset
-fn cal_at(from: f64, x: f64) -> f64 {
+pub fn cal_at(from: f64, x: f64) -> f64 {
     (x - from) / (100.0 - from) * 100.0
+}
+
+/// The pause line where the calendar is at `cal` %, less `drop` (the resume line's), never under 0: the corner of the
+/// climb at `pause_start` times the calendar and the calendar plus the points
+pub fn pause_cal(sh: &Shape, cal: f64, drop: f64) -> f64 {
+    (softmin(sh.pause_start * cal, cal + sh.points, sh.corner) - drop).max(0.0)
+}
+
+/// The same at x
+pub fn pause_y(sh: &Shape, from: f64, x: f64, drop: f64) -> f64 {
+    pause_cal(sh, cal_at(from, x), drop)
 }
 
 /// The builds' line at x: 100 from `free` (none: never), else the corner of the climb at `start` a day and the calendar

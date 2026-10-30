@@ -228,3 +228,18 @@ fn the_border_between_the_columns_drags_and_its_width_survives_a_restart() {
         "eframe keeps more than the width"
     );
 }
+
+#[test]
+fn restart_to_update_shows_beside_live_only_when_main_is_newer() {
+    // the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or whatever"
+    let mut h = board(WIDE);
+    assert!(h.query_by_label("Restart to update").is_none(), "the button shows with nothing newer");
+    h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
+    settle(&mut h);
+    let (button, live) = (h.get_by_label("Restart to update").rect(), h.get_by_label("Live").rect());
+    assert!(
+        (button.center().y - live.center().y).abs() <= 2.0,
+        "the button is not on Live's row"
+    );
+    assert!(button.max.x <= live.min.x, "the button is not left of Live");
+}

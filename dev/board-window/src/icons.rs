@@ -28,6 +28,7 @@ pub enum Icon {
     Commit,
     Pending,
     Failed,
+    Restart,
 }
 
 impl Icon {
@@ -57,6 +58,7 @@ impl Icon {
             Icon::Commit => include_image!("../assets/icons/git-commit-horizontal.svg"),
             Icon::Pending => include_image!("../assets/icons/circle-dashed.svg"),
             Icon::Failed => include_image!("../assets/icons/circle-alert.svg"),
+            Icon::Restart => include_image!("../assets/icons/rotate-cw.svg"),
         }
     }
 

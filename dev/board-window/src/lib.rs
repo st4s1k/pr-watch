@@ -3,6 +3,7 @@
 // beside it; fixtures/read.json is the read of 2026-10-29 05:58 the tests draw), with the
 // chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a run-queue.sh command
 // (run.rs) and never edits a file.
+mod app;
 mod area;
 mod budget;
 mod cards;
@@ -20,6 +21,7 @@ mod daywho;
 mod flight;
 mod fonts;
 mod gate;
+mod header;
 mod icons;
 mod keepsteps;
 mod lane;
@@ -34,6 +36,7 @@ mod paths;
 mod pause;
 mod read;
 pub mod reader;
+pub mod restart;
 mod room;
 mod run;
 mod runners;
@@ -42,6 +45,7 @@ mod setup;
 mod side;
 mod spin;
 pub mod slow;
+pub mod stamp;
 mod tables;
 mod theme;
 mod usage;
@@ -76,6 +80,7 @@ pub struct Board {
     pub day: Option<i64>, // the day the Day view shows, its first hour in ms; none: the one that holds now
     pub switches: HashMap<String, bool>,
     pub presses: Vec<String>,
+    pub restart: restart::Restart, // Restart to update: main has newer program code, and the build runs
     pub failed: Vec<String>, // a press that failed, said in Notifications until dismissed
     pub dismissed: HashSet<String>, // the notifications dismissed or marked seen: this window's memory only
     pub suite: Option<Vec<String>>, // the tests job's log, opened under its card
@@ -146,6 +151,7 @@ impl Board {
             day: None,
             switches: HashMap::new(),
             presses: vec![],
+            restart: Default::default(),
             failed: vec![],
             dismissed: HashSet::new(),
             suite: None,
@@ -207,6 +213,9 @@ impl Board {
         }
         while let Ok(d) = self.answers.try_recv() {
             let old = self.undo.remove(&d.what);
+            if d.then == Then::Restart {
+                restart::answered(self, d.answer.is_ok());
+            }
             match (d.answer, d.then) {
                 (Err(why), _) => {
                     if let Some(old) = old {
@@ -215,7 +224,7 @@ impl Board {
                     self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why)));
                 }
                 (Ok(answer), Then::Suite) => self.suite = Some(run::suite_lines(&answer)),
-                (Ok(_), Then::Nothing) => {}
+                (Ok(_), Then::Nothing | Then::Restart) => {}
             }
         }
     }
@@ -257,7 +266,7 @@ impl Board {
                     .fill(theme::SURFACE)
                     .inner_margin(egui::Margin::symmetric(cards::SIDE - 4, 4)),
             )
-            .show(ui, |ui| runners::header(ui, self));
+            .show(ui, |ui| header::header(ui, self));
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::SURFACE))
             .show(ui, |ui| {
@@ -272,32 +281,5 @@ impl Board {
                         });
                     });
             });
-    }
-}
-
-/// The key the left column's width is kept under
-const LEFT_KEY: &str = "left column";
-
-impl Board {
-    /// What the last run kept: the left column's width
-    pub fn restore(&mut self, s: &dyn eframe::Storage) {
-        self.left = s
-            .get_string(LEFT_KEY)
-            .and_then(|w| w.parse().ok())
-            .unwrap_or(columns::LEFT);
-    }
-}
-
-impl eframe::App for Board {
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        self.ui(ui);
-    }
-
-    fn save(&mut self, s: &mut dyn eframe::Storage) {
-        s.set_string(LEFT_KEY, self.left.to_string());
-    }
-
-    fn persist_egui_memory(&self) -> bool {
-        false // only the width is kept, nothing else changes
     }
 }

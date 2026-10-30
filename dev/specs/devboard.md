@@ -54,6 +54,12 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **Open it:** `/devboard` runs `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
   `state/board-window.pid`, and a second `/devboard` says "open already". The program missing, cargo builds it first
   (`dev/setup.sh` builds it too). It runs apart from the session; its words go to `state/board-window.log`.
+- **Restart to update** (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
+  whatever"): when the clone's main has a newer commit that touches the program (`src/`, `assets/`, `fixtures/`,
+  `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one), checked after each `git fetch`, the button shows beside
+  Live. It runs `board-window restart <x,y,w,h>`: cargo builds, a good build opens the new window at this one's size and
+  place and the old one closes; a failed build is a line in Notifications and the old window stays. While it builds the
+  button says "Building…". The old window removes the pid file only while it holds its own pid.
 - **It reads** with `run-queue.sh progress --peek --json --kept` (`live.rs`) on a thread: at the start, when a file
   changes in `state/`, `queue/`, `sessions/` or `inbox/` (the `notify` crate) once it has been quiet for a moment,
   never twice within 2 s, and every 30 s for the clock. A read that fails keeps the last board; the header says "Read
@@ -69,7 +75,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   a pick shows what the files say again at the next read. The press and its command: Pause and Resume
   `pause|resume [runner|tests]`; Stop `stop-all now|after` (a menu); Start `start`, `start-<runner>`, `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
-  `unpark …`; VIP `vip|unvip <runner> <title>`; Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
+  `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`; End and Clean up (each asks in a
   menu first) `endsession <pid> <session id|runner> …`; Watch and Session `session-window <pid> <label>`; model, effort,
   source and workflows `set-setting …`; API credit and cloud `api-credit|cloud on|off`; "Builds may use"

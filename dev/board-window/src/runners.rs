@@ -1,8 +1,8 @@
-// The board's top: the header bar (what the board is, and that it is live), the Runners card (each runner's state,
-// its share of the week and its actions in one table, the watchdog, then Settings: settings.rs), the callout that
-// says builds wait, and the Stuck line. A runner's Pause and Session are icons at its row's start, Session greyed
-// while nothing builds (the maintainer, 2026-10-29, quiz "Two columns": the row is short enough for Usage beside it). Words as the terminal board's (Header.tsx, Runners.tsx, Now.tsx, Banner.tsx,
-// Stuck.tsx).
+// The board's top: the Runners card (each runner's state, its share of the week and its actions in one table, the
+// watchdog, then Settings: settings.rs), the callout that says builds wait, and the Stuck line. A runner's Pause and
+// Session are icons at its row's start, Session greyed while nothing builds (the maintainer, 2026-10-29, quiz "Two
+// columns": the row is short enough for Usage beside it). Words as the terminal board's (Runners.tsx, Now.tsx,
+// Banner.tsx, Stuck.tsx). The header bar is header.rs.
 use crate::cards::{part, section, split, Head};
 use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
@@ -12,10 +12,10 @@ use crate::run::cmd;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{
-    regular, semibold, Tone, BODY, CONTROL_HIGH, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE,
+    regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3,
 };
 use crate::Board;
-use eframe::egui::{self, Align, Label, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use serde_json::Value;
 
@@ -27,38 +27,6 @@ pub const RUNNERS: [(&str, &str); 5] = [
     ("tools", "Tools runner"),
     ("rust", "Rust runner"),
 ];
-
-/// The header bar: the board's name and what it shows, and at the right that it is live
-pub fn header(ui: &mut Ui, b: &mut Board) {
-    ui.horizontal(|ui| {
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new("pr-watch dev")
-                .font(semibold(TITLE))
-                .color(TEXT),
-        );
-        ui.add(Label::new(RichText::new("What the development flow runs").color(TEXT3)).truncate());
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_space(4.0);
-            ui.label(RichText::new("follows changes").font(regular(SMALL)).color(TEXT3));
-            ui.label(
-                RichText::new(text(&b.read, "now"))
-                    .font(semibold(BODY))
-                    .color(TEXT2),
-            );
-            // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
-            let (words, colour) = if b.read_failed {
-                ("Read failed", RED)
-            } else if b.read.is_null() {
-                ("Reading", TEXT3)
-            } else {
-                ("Live", GREEN)
-            };
-            ui.label(RichText::new(words).color(colour));
-            dot(ui, colour, true);
-        });
-    });
-}
 
 fn runner<'a>(r: &'a Value, key: &str) -> &'a Value {
     if key.is_empty() {

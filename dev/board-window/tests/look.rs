@@ -185,27 +185,12 @@ fn measures() {
         let session = h.query_all_by_label("Session").next().map(|n| n.rect());
         println!("Session: {}", session.map(size).unwrap_or_default());
     }
-    // a queue's row under the pointer: from where the eye reads its title to its Park and VIP
-    let mut h = harness(
+    let h = harness(
         board(&["RUNNERS", "USAGE", "WAITING", "RELEASED"]),
         1100.0,
         1700.0,
         1.0,
     );
-    let queue = card(&h, "FEATURES QUEUE");
-    let eye = egui::pos2(queue.min.x + 160.0, queue.min.y + 110.0);
-    h.hover_at(eye);
-    h.run_steps(4);
-    for name in ["Park", "VIP"] {
-        let at = h.query_all_by_label(name).next().map(|n| n.rect());
-        if let Some(r) = at {
-            println!(
-                "{name} on the hovered row: {}, from the title {}",
-                size(r),
-                fitts(eye, r)
-            );
-        }
-    }
     let next = h
         .get_all_by_label("Next page")
         .next()

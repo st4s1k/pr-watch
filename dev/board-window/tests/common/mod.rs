@@ -163,6 +163,13 @@ pub fn hover(h: &mut H, words: &str) {
     settle(h);
 }
 
+/// Right-clicks the row (or card line) with `words` in it, so its menu opens
+pub fn right_click(h: &mut H, words: &str) {
+    h.get_by_label_contains(words).click_secondary();
+    settle(h);
+    settle(h);
+}
+
 pub fn title(list: &Value) -> String {
     list.as_str().unwrap().to_string()
 }

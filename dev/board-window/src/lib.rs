@@ -62,6 +62,8 @@ pub mod slow;
 pub mod stamp;
 mod stuck;
 mod tables;
+mod tablesort;
+mod rowmenu;
 pub mod theme;
 mod tree;
 mod usage;
@@ -73,6 +75,7 @@ mod zigzag;
 
 pub use parts::{drawn, Drawn};
 pub use pin::heads;
+pub use tables::hovered_row;
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
 
 use eframe::egui::{self, Ui};

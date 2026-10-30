@@ -87,9 +87,9 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `stop-all now|after` (a menu); Start all `start`; a row's Pause and Resume `pause|resume <runner>` (Resume on every row
   under the top Pause), and Pause and Resume on the Tests lane `pause|resume tests`; Start `start-<runner>`, `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
-  `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Remove pause `pause-at <runner>` (the amber line stands right before the item, "Paused here by you: the runner stops before <n>"; none on the row being built); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
+  `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Remove pause `pause-at <runner>` (Park, VIP and Pause here are a queue row's right-click menu, its tooltip "Right-click: Park, VIP, Pause here"; Remove pause is that menu's third entry on the paused row; none on the row being built; the paused item's row is amber with a pause mark, "Builds stop before this item"; rows under it fade); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
-  menu first) `endsession <pid> <session id|runner> …`; Watch and Session `session-window <pid> <label>`; model, effort,
+  menu first; End on a runner's row is that row's right-click menu, the other sessions keep the red square) `endsession <pid> <session id|runner> …`; Watch and Session `session-window <pid> <label>`; model, effort,
   source and workflows `set-setting …`; API credit and cloud `api-credit|cloud on|off`; "Builds may use"
   `gate-set '{"mode":"…"}'` or one number of the picked choice, `gate-set '{"keep_day":9}'` (a % field: drag, type or its
   arrows, a drag writes once when let go; the corner's Sharp–Soft slider; a day's toggle; the hour dropdown;
@@ -109,6 +109,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   not sort (`pin.rs`). A queue row that waits for another item
   says "after <its id>" where its place is, sorts right after the item it waits for, and its open text says "Waits for
   …"; the read gives each item `id` and `after` (its unmet needs) for it (`after.rs`). The other rows keep their `n`.
+- **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause
+  here line". A queue row draws no buttons; a right-click opens Park, VIP and Pause here (`rowmenu.rs`). The paused item
+  is tinted amber with a pause mark and the "Builds pause here" line is gone. A runner's End is its row's right-click
+  menu, and its pid and units sit on the state's line; they wrap under it only when the measured room is too small.
 - **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their
   colour from the number only (the maintainer, 2026-10-30): red when ahead of the calendar by more than the gate's
   points, amber when ahead, grey when not; never green, which means building. While the gate holds the builds, "builds
@@ -171,8 +175,8 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   under the pointer ends with [ Unpark ] when its text is kept (the
   maintainer, 2026-10-24: "un park on hover"); a click on its last columns puts it back: a tools item through
   `run-queue.sh unpark tools <title>` (the file back in `dev/queue/tools/`), the others through `run-queue.sh unpark
-  <app|bugs|tests> <title> <file>` (its text queued at the queue rule's place). A queue row under the pointer ends with [ Park ] where its size · kind stood (not the item being
-  built; "park on hover from queue"); a click on its last columns parks it: tools through `run-queue.sh queuedir park
+  <app|bugs|tests> <title> <file>` (its text queued at the queue rule's place). A queue row has Park in its right-click menu (not the item being
+  built; the maintainer, 2026-10-30: "what if we keep only right click menu?"); picking it parks the row: tools through `run-queue.sh queuedir park
   tools <title> "parked by you"`, the others through `run-queue.sh park - "parked by you" <title>` (nothing built).
   Either way the row moves at once (`hooks/parkio.ts`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.

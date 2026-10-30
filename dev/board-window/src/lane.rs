@@ -5,7 +5,7 @@ use crate::after::{by_needs, place};
 use crate::cards::{line, part, rule, section, Head};
 use crate::controls::{action, Kind};
 use crate::run::Then;
-use crate::lanecmd::{mark_seen, pause_rule, queue_command, suite_log, tests_job, unpark_command};
+use crate::lanecmd::{mark_seen, pause_at, queue_command, suite_log, tests_job, unpark_command};
 use crate::later::later;
 use crate::flight::flight;
 use crate::icons::Icon;
@@ -13,7 +13,7 @@ use crate::lanehead::lane_head;
 use crate::parts::fact;
 use crate::read::{count, goes_on, lanes, list, num, text, Lane};
 use crate::links::{file, named};
-use crate::tables::{col, nothing, table, Cell, Col, Row, Rule, Table};
+use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::Tone;
 use crate::tree::LANE_GAP;
 use crate::Board;
@@ -115,10 +115,11 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     if building > 0 {
         facts.insert(0, fact(building, "building", Tone::Good));
     }
-    let on = goes_on(l);
+    let (on, yours) = (goes_on(l), pause_at(l, &b.read, &next));
     let rows = next
         .iter()
-        .map(|x| Row {
+        .enumerate()
+        .map(|(i, x)| Row {
             cells: vec![
                 place(x, &next),
                 text(x, "title").into(),
@@ -132,13 +133,15 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             more: queued(x),
             md: text(x, "md").into(),
             link: named("Its spec", file(text(x, "spec"))),
+            pause: if yours == Some(i) {
+                PauseMark::Yours
+            } else if i == building && !on.is_empty() {
+                PauseMark::Builds
+            } else {
+                PauseMark::None
+            },
         })
         .collect();
-    let mut rules = vec![];
-    if !on.is_empty() {
-        rules.push(Rule { at: building, words: "Builds pause here".into(), remove: vec![] });
-    }
-    rules.extend(pause_rule(l, &b.read, &next));
     part(
         ui,
         b,
@@ -149,9 +152,9 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             let t = Table {
                 key: &key,
                 columns: &QUEUE,
-                actions: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::Pause, "Pause here")],
+                actions: &[],
+                menu: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::Pause, "Pause here")],
                 act: &|what, row| queue_command(l.key, what, row),
-                rules,
                 first: 4,
             };
             table(ui, b, t, rows);
@@ -184,6 +187,7 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
             title: text(x, "title").into(),
             building: false,
             vip: false,
+            pause: PauseMark::None,
             under: String::new(),
             more: if text(x, "md").is_empty() { vec![NO_TEXT.into()] } else { vec![] },
             md: text(x, "md").into(),
@@ -213,8 +217,8 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 key: &key,
                 columns: &DONE,
                 actions: &[],
+                menu: &[],
                 act: &nothing,
-                rules: vec![],
                 first: 4,
             };
             table(ui, b, t, rows);
@@ -245,6 +249,7 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
             title: text(x, "title").into(),
             building: false,
             vip: false,
+            pause: PauseMark::None,
             under: String::new(),
             more: [vec![text(x, "why").into()], text_line(x)].concat(),
             md: text(x, "md").into(),
@@ -263,8 +268,8 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 key: &key,
                 columns: &PARKED,
                 actions: &[(Icon::Unpark, "Unpark")],
+                menu: &[],
                 act: &|_, row| unpark_command(l, row),
-                rules: vec![],
                 first: 4,
             };
             table(ui, b, t, rows);

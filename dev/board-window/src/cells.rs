@@ -1,14 +1,16 @@
-// How a table's cells show their words: a row's place, its title (VIP and Building before it, an error's triage line
-// under it), a pill, what explains it, when, a sha; faded under "Builds pause here". An open row (a click opened it in
-// place) shows its whole title, wrapped, and what the read has about it under that; its other cells stay on its first
-// line, as a closed row has them. "Builds pause here" is a slim row of its own.
+// How a table's cells show their words: a row's place, its title (the pause mark, VIP and Building before it, an
+// error's triage line under it), a pill, what explains it, when, a sha; faded from the row where builds pause. An open row (a
+// click opened it in place) shows its whole title, wrapped, and what the read has about it under that; its other cells
+// stay on its first line, as a closed row has them.
 use crate::icons::Icon;
 use crate::parts::pill;
-use crate::tables::{Cell, Col, Row};
-use crate::theme::{regular, semibold, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
+use crate::rowmenu::STOPS;
+use crate::tables::{Cell, PauseMark, Row};
+use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
-    self, vec2, Align, Color32, Label, Layout, Rect, RichText, Stroke, Ui, UiBuilder,
+    self, accesskit::Role, vec2, Align, Color32, Label, Layout, Rect, RichText, Ui, UiBuilder,
+    WidgetInfo,
 };
 
 /// A table row is as high as a control, so a row's button fills it and its words sit in the middle
@@ -35,8 +37,12 @@ fn fade(colour: Color32, faded: bool) -> Color32 {
     }
 }
 
-/// VIP and Building, before a title
+/// The pause mark, VIP and Building, before a title
 fn marks(ui: &mut Ui, r: &Row) {
+    if r.pause != PauseMark::None {
+        let mark = ui.add(Icon::Pause.image(14.0, AMBER)).on_hover_text(STOPS);
+        mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, STOPS));
+    }
     if r.vip {
         pill(ui, "VIP", Tone::Vip, false);
     }
@@ -162,31 +168,4 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool, cache: &mut Co
         },
     );
     all.response.rect.height()
-}
-
-/// A pause line: a slim row, its words in the title's column and egui's separator after them, in amber. With a `last`
-/// (a Remove pause) the row is a control's height and `last` draws in the last column
-pub fn pause_row(
-    body: &mut egui_extras::TableBody<'_>,
-    columns: &[Col],
-    words: &str,
-    mut last: Option<&mut dyn FnMut(&mut Ui)>,
-) {
-    let high = if last.is_some() { ROW_HIGH } else { 20.0 };
-    body.row(high, |mut row| {
-        row.set_hovered(false);
-        for (i, c) in columns.iter().enumerate() {
-            row.col(|ui| {
-                if c.cell == Cell::Title {
-                    ui.add(Icon::Pause.image(14.0, AMBER));
-                    ui.label(RichText::new(words).font(semibold(SMALL)).color(AMBER));
-                    ui.visuals_mut().widgets.noninteractive.bg_stroke =
-                        Stroke::new(1.0, AMBER.gamma_multiply(0.6));
-                    ui.add(egui::Separator::default().horizontal().shrink(0.0));
-                } else if let (true, Some(draw)) = (i + 1 == columns.len(), last.as_mut()) {
-                    draw(ui);
-                }
-            });
-        }
-    });
 }

@@ -115,11 +115,10 @@ fn session_first_end_last_at_one_edge() {
                 && (o.center().x < mid) == (e.center().x < mid)
                 && o.min.x < s.min.x), "a button before Session at {width}");
         }
-        for side in [true, false] {
-            let edges: Vec<f32> = ends.iter().filter(|e| (e.center().x < mid) == side).map(|e| e.max.x).collect();
-            assert!(!edges.is_empty());
-            assert!(edges.iter().all(|x| (x - edges[0]).abs() <= 1.0), "End edges differ at {width}: {edges:?}");
-        }
+        // only the other Claude sessions have an End button: the runners' End is their row's right-click menu
+        let edges: Vec<f32> = ends.iter().map(|e| e.max.x).collect();
+        assert!(!edges.is_empty() && ends.iter().all(|e| e.center().x > mid), "End on a runner row at {width}");
+        assert!(edges.iter().all(|x| (x - edges[0]).abs() <= 1.0), "End edges differ at {width}: {edges:?}");
         // in the other Claude sessions' rows the name, then the state, sit between `>_` and End
         let read = world();
         for x in read["sessions"]["away"].as_array().unwrap() {
@@ -135,6 +134,35 @@ fn session_first_end_last_at_one_edge() {
                 "row out of order at {width}: {session:?} {name:?} {state:?} {end:?}");
         }
     }
+}
+
+/// The runner 0 row's name, state and "pid" tail rectangles
+fn runner_line(h: &H, read: &Value) -> (Rect, Rect, Rect) {
+    let x = &read["sessions"]["runner"][0];
+    let state = rect_of(h, &format!("busy {} min", x["minutes"]));
+    let name = rect_of(h, &format!("{} {}", x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()));
+    let pid = h.get_by_label_contains(&format!("pid {}", x["pid"].as_str().unwrap())).rect();
+    (name, state, pid)
+}
+
+#[test]
+fn a_runner_row_keeps_pid_on_its_line_when_it_fits() {
+    // the maintainer, 2026-10-30: the runner's pid and units share its line; they wrap only by measured room
+    let read = world();
+    let h = sessions_open(read.clone(), 1400.0);
+    let (_, state, pid) = runner_line(&h, &read);
+    assert!((pid.center().y - state.center().y).abs() < 3.0, "pid is not on the state's line: {pid:?} {state:?}");
+
+    // at 560 a long name leaves no room for the tail: it goes under the row, inside the card
+    let mut read = read;
+    let label = read["sessions"]["runner"][0]["label"].as_str().unwrap().to_string();
+    read["sessions"]["runner"][0]["label"] = json!(format!("{label} {}", "w".repeat(26)));
+    let h = sessions_open(read.clone(), 560.0);
+    let (name, state, pid) = runner_line(&h, &read);
+    println!("560: name {name:?} state {state:?} pid {pid:?}");
+    let frame = card(&h, "SESSIONS").frame;
+    assert!(pid.min.y >= state.max.y - 0.5, "pid is not under the state: {pid:?} {state:?}");
+    assert!(inside(pid, frame, 560.0) && pid.max.y <= frame.max.y, "pid leaves the card: {pid:?} {frame:?}");
 }
 
 #[test]

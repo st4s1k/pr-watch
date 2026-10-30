@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets in prw, part 5: your instructions and a session's draft
+
+- **Added** Nothing changes for you yet: the old app still runs until the switch. `prw` now adds, edits and removes your
+  instructions, and keeps the skill of Start in my session. Each change is a line in the settings log.
+- **Added** `prw` reads a draft a ticket's session wrote by the ticket's key and file name, only from that ticket's folder.
+
 ### Settings and Usage in prw, part 2: Settings › Usage
 - **Added** Nothing changes for you yet: `prw` now reads your plan's usage and holds its passes, but the old app still runs until the switch. With `usage.read` on, `prw` asks the usage address for your plan's week and 5-hour window. It keeps the reading 5 minutes. `GET /api/usage` gives the tab its lines and rows.
 - **Added** PR Watch's share is its sessions' units since the plan's reset over the units one % costs, learned from readings of 10 % or more. A reply counts once.

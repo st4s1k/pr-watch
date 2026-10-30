@@ -3,12 +3,15 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 mod answer;
 mod autofix;
+mod changes;
 mod claims;
 mod cleanup;
 mod click;
 mod comments;
+mod draft;
 mod flow;
 mod instructions;
+mod mine;
 mod moves;
 mod path;
 mod pick;
@@ -36,10 +39,13 @@ use prw_errors::Report;
 use serde_json::Value;
 
 pub use answer::send as send_answer;
+pub use changes::{add as add_instruction, edit as edit_instruction, remove as remove_instruction};
 pub use claims::{claim, held, unclaim};
 pub use click::{press, STALE};
 pub use comments::listed as comments;
+pub use draft::read as draft;
 pub use instructions::listed as instructions;
+pub use mine::choose as choose_mine;
 pub use moves::answer as move_answer;
 pub use repomove::{move_repo, Restart};
 pub use statuses::shown as jira_moves;

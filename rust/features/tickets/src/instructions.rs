@@ -4,18 +4,24 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::{home, settings};
+
+use crate::mine;
 use serde_json::{json, Value};
 
-const KINDS: [&str; 3] = ["file", "skill", "text"];
+pub(crate) const KINDS: [&str; 3] = ["file", "skill", "text"];
 /// PR Watch's own skill: it always runs, never one of yours.
 const OWN: &str = "pr-implement";
 
-fn folder(state_dir: &Path) -> PathBuf {
+pub(crate) fn folder(state_dir: &Path) -> PathBuf {
     state_dir.join("instructions")
 }
 
+pub(crate) fn text_path(state_dir: &Path, name: &str) -> PathBuf {
+    folder(state_dir).join(format!("{name}.md"))
+}
+
 fn text_of(state_dir: &Path, name: &str) -> Option<String> {
-    std::fs::read_to_string(folder(state_dir).join(format!("{name}.md"))).ok()
+    std::fs::read_to_string(text_path(state_dir, name)).ok()
 }
 
 fn skill_file(name: &str) -> Option<PathBuf> {
@@ -28,7 +34,7 @@ fn skill_file(name: &str) -> Option<PathBuf> {
 }
 
 /// A file's path as written: `~/` is your home folder.
-fn expanded(value: &str) -> PathBuf {
+pub(crate) fn expanded(value: &str) -> PathBuf {
     match (value.strip_prefix("~/"), home::user_dir()) {
         (Some(rest), Some(home)) => home.join(rest),
         _ => PathBuf::from(value),
@@ -36,7 +42,7 @@ fn expanded(value: &str) -> PathBuf {
 }
 
 /// Every instruction, in the order you added them; none before the first.
-fn items(state_dir: &Path) -> Vec<Value> {
+pub(crate) fn items(state_dir: &Path) -> Vec<Value> {
     std::fs::read_to_string(folder(state_dir).join("list.json"))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -48,7 +54,7 @@ fn items(state_dir: &Path) -> Vec<Value> {
 }
 
 /// The names of the skills installed in `~/.claude/skills`, but PR Watch's own.
-fn skills() -> Vec<String> {
+pub(crate) fn skills() -> Vec<String> {
     let Some(dir) = skill_file("x").and_then(|file| file.parent()?.parent().map(Path::to_path_buf))
     else {
         return Vec::new();
@@ -65,7 +71,7 @@ fn skills() -> Vec<String> {
 }
 
 /// The words of what is missing from an instruction: "" while its file, skill or text is there.
-fn gone(state_dir: &Path, item: &Value) -> String {
+pub(crate) fn gone(state_dir: &Path, item: &Value) -> String {
     let value = item["value"].as_str().unwrap_or("");
     match item["kind"].as_str().unwrap_or("") {
         "file" if !expanded(value).is_file() => format!("your rules file is gone: {value}"),
@@ -80,7 +86,7 @@ fn gone(state_dir: &Path, item: &Value) -> String {
 }
 
 /// GET /api/tickets/instructions: the list with each one's text, what is gone and whether its repo is still watched,
-/// the watched repos and the installed skills.
+/// the watched repos, the installed skills and the skill of Start in my session.
 pub fn listed(state_dir: &Path) -> Value {
     let repos: Vec<String> = settings::watched(state_dir)
         .into_iter()
@@ -100,7 +106,7 @@ pub fn listed(state_dir: &Path) -> Value {
             one
         })
         .collect();
-    json!({"items": shown, "repos": repos, "skills": skills()})
+    json!({"items": shown, "repos": repos, "skills": skills(), "mine": mine::shown(state_dir)})
 }
 
 /// What a start tells its plan session of your instructions for `repo`: one line per file or skill to read first, and a

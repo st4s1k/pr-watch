@@ -44,11 +44,10 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/stop", post(stop))
         .route("/api/tickets/resume", post(resume))
         .route("/api/tickets/answer", post(answer))
-        .route("/api/tickets/instructions", get(instructions))
 }
 
 /// Run `job` on a thread that may block, and answer with its (status, body).
-async fn work(
+pub(crate) async fn work(
     State(app): State<App>,
     job: impl FnOnce(&Shared) -> (u16, Value) + Send + 'static,
 ) -> Response {
@@ -242,14 +241,6 @@ async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
             &request["version"],
             clock::now(),
         )
-    })
-    .await
-}
-
-/// Settings › Tickets' list of your instructions.
-async fn instructions(app: State<App>) -> Response {
-    work(app, |shared| {
-        (200, prw_tickets::instructions(&shared.state_dir))
     })
     .await
 }

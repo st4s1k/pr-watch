@@ -100,6 +100,22 @@ fn past(values: &[Value]) -> Option<Value> {
         .max_by_key(|one| one["end"].as_str().unwrap_or("").to_string())
 }
 
+/// The keys of the tickets not Done that the links say block this one ("is blocked by").
+fn blocked_by(fields: &Value) -> Vec<&str> {
+    fields["issuelinks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|link| {
+            link["type"]["inward"]
+                .as_str()
+                .is_some_and(|words| words.eq_ignore_ascii_case("is blocked by"))
+                && link["inwardIssue"]["fields"]["status"]["statusCategory"]["key"] != DONE
+        })
+        .filter_map(|link| link["inwardIssue"]["key"].as_str())
+        .collect()
+}
+
 fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
     let fields = &issue["fields"];
     let key = issue["key"].as_str().unwrap_or("");
@@ -126,6 +142,7 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
         "points": points, "parent": parent, "sprint": sprint(&sprints), "past": past(&sprints),
         "assignee": assignee["displayName"].as_str().unwrap_or(""),
         "mine": assignee["accountId"].as_str() == Some(me) && !me.is_empty(),
+        "blockedBy": blocked_by(fields),
         "descriptionDoc": fields["description"],
         "components": fields["components"].as_array().map(|list| list.iter().filter_map(|one| one["name"].as_str()).collect::<Vec<_>>()),
     })

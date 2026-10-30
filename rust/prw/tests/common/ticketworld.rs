@@ -80,6 +80,15 @@ pub fn check(w: &World, now: &str) -> Value {
     run.json()
 }
 
+/// A check whose sessions (started or resumed) log under `tag`.
+pub fn check_with(w: &World, now: &str, tag: &str) -> Value {
+    *w.now.borrow_mut() = now.into();
+    let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
+    let run = w.run(&tag_env(&args, &log), "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    run.json()
+}
+
 pub fn kept(w: &World, key: &str) -> Value {
     let run = w.run(&[], "", &["state", "list", "step", "--json"]);
     run.json()["states"]
@@ -118,6 +127,32 @@ pub fn setup(tickets: &[Value]) -> (World, FakeJira) {
     let _remote = gitworld::remote(&w.s);
     check(&w, T0);
     (w, jira)
+}
+
+/// `setup`, then these `tickets` settings (switches and numbers) and these working hours (none: always working) are
+/// saved: the first read of Jira starts nothing.
+pub fn setup_with(tickets: &[Value], settings: Value, hours: Option<Value>) -> (World, FakeJira) {
+    let (w, jira) = setup(tickets);
+    let repos = [("acme/ops", "ops"), ("acme/orders", "orders")];
+    let mut block = settings;
+    block["jira_moves"] = serde_json::from_str(MOVES).unwrap();
+    let mut config = json!({"jira_site": jira.url, "me": "me", "check_interval": 0, "tickets": block,
+        "repos": repos.iter().map(|(repo, name)| json!({"repo": repo, "name": name})).collect::<Vec<_>>()});
+    if let Some(hours) = hours {
+        config["working_hours"] = hours;
+    }
+    w.s.config(&config.to_string());
+    (w, jira)
+}
+
+/// The prompts the programs started under `tag` were given that hold `needle`.
+pub fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
+    let text = std::fs::read_to_string(w.log(&format!("{tag}-args"))).unwrap_or_default();
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|one| one["args"].as_array()?.last()?.as_str().map(String::from))
+        .filter(|prompt| prompt.contains(needle))
+        .collect()
 }
 
 /// A server whose sessions log under `tag`.

@@ -2,17 +2,22 @@
 //! answer.
 #![deny(clippy::wildcard_enum_match_arm)]
 mod answer;
+mod auto;
 mod autofix;
+mod back;
 mod changes;
 mod claims;
 mod cleanup;
 mod click;
 mod comments;
 mod draft;
+mod finish;
 mod flow;
 mod instructions;
+mod left;
 mod mine;
 mod moves;
+mod others;
 mod path;
 mod pick;
 mod points;
@@ -39,14 +44,17 @@ use prw_errors::Report;
 use serde_json::Value;
 
 pub use answer::send as send_answer;
+pub use autofix::flip as fully_automatic;
 pub use changes::{add as add_instruction, edit as edit_instruction, remove as remove_instruction};
 pub use claims::{claim, held, unclaim};
 pub use click::{press, STALE};
 pub use comments::listed as comments;
 pub use draft::read as draft;
 pub use instructions::listed as instructions;
+pub use left::stop as left;
 pub use mine::choose as choose_mine;
 pub use moves::answer as move_answer;
+pub use others::{answer as answer_question, decision};
 pub use repomove::{move_repo, Restart};
 pub use statuses::shown as jira_moves;
 pub use view::{answer, groups_of};
@@ -142,6 +150,8 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     prw_errors::recovered(state_dir, SOURCE);
     let mut lines = moves::follow(state_dir, conn, &jira, &data, now);
     lines.extend(flow::follow(state_dir, reg, conn, &data, now));
+    lines.extend(auto::follow(state_dir, reg, conn, &data, now));
+    lines.extend(back::follow(state_dir, conn, &jira, &data));
     lines.extend(remind::run(state_dir, reg, conn, now));
     let count = data["rows"].as_array().map_or(0, Vec::len);
     log::action(&format!(

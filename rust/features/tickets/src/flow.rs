@@ -11,7 +11,7 @@ use prw_core::log;
 use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry};
 use prw_sessions::record::Record;
-use prw_sessions::{end, launch, record};
+use prw_sessions::{end, record};
 use serde_json::Value;
 
 use crate::prs::{self, Pr};
@@ -118,22 +118,6 @@ fn end_sessions(conn: &mut Connection, state_dir: &Path, key: &str) -> Vec<Strin
     lines
 }
 
-/// The build session of the ticket, taken up again with its memory (`claude --resume`) when it has ended. A ticket
-/// with no build session starts none here: Start does.
-fn resume_build(conn: &Connection, state_dir: &Path, key: &str) -> Option<String> {
-    if !live_sessions_of(conn, key).is_empty() {
-        return None;
-    }
-    let session = record::all(conn)
-        .ok()?
-        .into_iter()
-        .find(|one| one.key == key && one.kind == "build" && one.state == "ended")?;
-    Some(match launch::resume(state_dir, &session.id) {
-        Ok(()) => format!("{key}: finishing: session {} resumed", session.id),
-        Err(why) => format!("{key}: session {} did not resume: {why}", session.id),
-    })
-}
-
 /// `event` on `key`'s step by `by`, the job of the state it leads to named for the door.
 pub fn move_step(
     conn: &mut Connection,
@@ -205,7 +189,7 @@ fn pass(
                 log::action(&line);
                 lines.push(line);
                 match to.as_str() {
-                    "finishing" => lines.extend(resume_build(conn, state_dir, key)),
+                    "finishing" => lines.extend(crate::finish::tell(conn, state_dir, key)),
                     "plan" => lines.push(
                         work::begin_plan(state_dir, conn, row)
                             .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}")),

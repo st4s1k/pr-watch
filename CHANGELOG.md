@@ -8,6 +8,28 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets in prw, part 6: Plan and Build by themselves, the finishing word, comments, questions for others and decisions
+
+- **Added** Nothing changes for you yet: the new `prw` does these, the app you use still runs the old code.
+  With Plan on, `prw` starts the To Do tickets of an active sprint inside the working hours. Build does the same for a ready plan.
+- **Added** A merged PR now tells the ticket's session to finish the delivery, once, and only with Finish in Jira on.
+  A teammate's Jira comment goes to the session too, once per comment. Your own comments never do.
+- **Added** `prw step <KEY> pr` asks Jira first. A ticket that left you or is Done stops the session with exit 3.
+- **Added** `POST /api/tickets/auto`, `/question` and `/decision`. The card's Fully automatic switch sets Auto-fix and Auto-push.
+  An answer with its link goes to the session and becomes a decision.
+- **Fixed** The tab's `versions` were always empty. They now hold each step's version.
+
+### Tickets in prw, part 6: Plan and Build by themselves, the finishing word, comments, questions for others and decisions
+
+- **Added** Nothing changes for you yet: the new `prw` does these, the app you use still runs the old code.
+  With Plan on, `prw` starts the To Do tickets of an active sprint inside the working hours. Build does the same for a ready plan.
+- **Added** A merged PR now tells the ticket's session to finish the delivery, once, and only with Finish in Jira on.
+  A teammate's Jira comment goes to the session too, once per comment. Your own comments never do.
+- **Added** `prw step <KEY> pr` asks Jira first. A ticket that left you or is Done stops the session with exit 3.
+- **Added** `POST /api/tickets/auto`, `/question` and `/decision`. The card's Fully automatic switch sets Auto-fix and Auto-push.
+  An answer with its link goes to the session and becomes a decision.
+- **Fixed** The tab's `versions` were always empty. They now hold each step's version.
+
 ### Tickets in prw, part 5: your instructions and a session's draft
 
 - **Added** Nothing changes for you yet: the old app still runs until the switch. `prw` now adds, edits and removes your

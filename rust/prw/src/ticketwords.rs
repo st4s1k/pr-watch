@@ -54,6 +54,11 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
             return Err(Failure { code: 3, line });
         }
     }
+    if let ("step", [key, "pr"]) = (word, rest) {
+        if let Some(line) = prw_tickets::left(state_dir, key) {
+            return Err(Failure { code: 3, line });
+        }
+    }
     let said = match (word, rest) {
         ("step", [key, step]) => prw_tickets::say_step(registry, &mut conn, &me, (key, step), now),
         ("ask", [key, text @ ..]) if !text.is_empty() => {

@@ -12,6 +12,7 @@
  "startFull",
  "versions",
  "questions",
+ "decisions",
  "groups[].id",
  "groups[].title",
  "groups[].note",

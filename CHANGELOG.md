@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings in prw, part 1: config.json read and saved
+- **Added** Nothing changes for you yet: `prw` reads and saves Settings in its own build, and the app still runs on the old code. It keeps the same `config.json` and the same keys.
+- **Added** `GET /api/config` and `POST /api/config`: every field is checked and each repo must be readable with gh on its host. A field left out takes its default. `check` stops after the checks. The old file is kept as `config.json.bak`.
+- **Added** Undo last save (`GET /api/config/undo`, `POST /api/config/rollback`), the team presets (yours stay in `presets.json`), `POST /api/rules/check` and the reference repos (`GET /api/refs`, `POST /api/refs/fetch`).
+- **Added** The words `prw auto-review-on|off [repo]`, `auto-rebase`, `auto-fix`, `auto-push`, `auto-merge`, `mine-review`, `ticket-plan|build|full`, `notify-on|off|test`, `auto-review-hours` and `switches <repo> <pr>`.
+- **Added** `prw config <key>`, `prw rules` and `prw read refs` replace the skills' shell scripts. "Add them for me" copies `~/.claude/settings.json` to the `backups` folder before it adds the rules.
+- **Changed** A save of a risky key from the phone is refused: change it on the Mac itself.
+
 ### Tickets in prw, part 2: a ticket's step kept and moved on events
 
 - **Added** Nothing changes for you yet: this part is built in `prw`, beside the old app, and ships with the switch. Each

@@ -12,6 +12,7 @@ mod pushwords;
 mod rebasewords;
 mod reviewwords;
 mod sessions;
+mod settingswords;
 mod state;
 mod tickets;
 mod words;
@@ -24,7 +25,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, mine-review-on, mine-review-off, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets, auto-review-on|off, auto-rebase-on|off, auto-fix-on|off, auto-push-on|off, auto-merge-on|off, mine-review-on|off, ticket-plan|build|full-on|off, notify-on|off, notify-test, auto-review-hours, switches, config, rules, read refs";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -107,6 +108,15 @@ fn run(raw: &[String]) -> Reply {
             &text.join(" "),
         ),
         ["switch", key, name, value] => pushwords::switch(&state_dir, key, name, value),
+        ["auto-review-hours", rest @ ..] => settingswords::hours(&state_dir, rest),
+        ["notify-test"] => settingswords::notify_test(),
+        ["switches", repo, number] => settingswords::pr_switches(&state_dir, &args, repo, number),
+        ["config", key] => settingswords::config(&state_dir, key),
+        ["rules"] => settingswords::rules(&args),
+        ["read", "refs", rest @ ..] => settingswords::read_refs(&state_dir, &args, rest),
+        [word, rest @ ..] if settingswords::is_switch(word) => {
+            settingswords::switch(&state_dir, word, rest)
+        }
         [word @ ("conflicts-solved" | "conflicts-call"), rest @ ..] => {
             rebasewords::run(&state_dir, &registry(), &args, word, rest)
         }

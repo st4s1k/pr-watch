@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 12] = [
+pub const ENTRIES: [Entry; 16] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -66,8 +66,28 @@ pub const ENTRIES: [Entry; 12] = [
     },
     Entry {
         path: "config.json",
-        owner: "the maintainer's settings; prw only reads it",
+        owner: "prw-settings: Settings and the switch words write it whole at once",
         lifetime: "kept",
+    },
+    Entry {
+        path: "config.json.bak, config.json.broken",
+        owner: "prw-settings: the version before the last Save (a file that does not read goes to .broken)",
+        lifetime: "kept until the next Save; Undo last save puts the .bak back",
+    },
+    Entry {
+        path: "presets.json",
+        owner: "prw-settings: your team presets and the built-in ones you hid",
+        lifetime: "kept; the old app's file, the same format",
+    },
+    Entry {
+        path: "refs.json",
+        owner: "prw-settings: what the last sync of each reference repo recorded",
+        lifetime: "kept; the next sync replaces a repo's record",
+    },
+    Entry {
+        path: "backups/claude-settings-<stamp>.json",
+        owner: "prw-settings: ~/.claude/settings.json as it was before Add them for me",
+        lifetime: "kept until you delete it",
     },
 ];
 

@@ -17,6 +17,7 @@ mod reports;
 mod reviewpress;
 mod routes;
 mod sessions;
+mod settingspress;
 mod stream;
 mod terminal;
 mod tickets;

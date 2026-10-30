@@ -70,6 +70,7 @@ pub fn router(app: App) -> Router {
         .merge(crate::mergepress::routes())
         .merge(crate::reports::routes())
         .merge(crate::sessions::routes())
+        .merge(crate::settingspress::routes())
         .merge(crate::terminal::routes())
         .merge(crate::tickets::routes())
         .fallback(not_yet)

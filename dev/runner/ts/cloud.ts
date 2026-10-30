@@ -16,6 +16,8 @@ export const CLOUD_LOOK = 120                       // seconds between two looks
 
 export type CloudWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
   cloudOn(): boolean                                // the lane's cloud setting (settings <lane> --cloud)
+  agyOn(): boolean                                  // the lane runs on Antigravity (settings <lane> --source): the usage
+                                                    // gate is not asked, its builds spend none of the Claude week
   cloudNote(): string                               // runner/prompt-cloud.md
   startCloud(task: string): Started                 // claude --cloud <task> in the clone
   remoteSha(branch: string): string                 // git ls-remote origin <branch>: its sha, '' when none

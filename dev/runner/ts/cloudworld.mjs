@@ -52,6 +52,7 @@ function claudeCloud(task, cwd, env) {
 export function cloudWorld(f, repo, wt) {
   return {
     cloudOn: () => settingsAt(f.t, [f.lane, '--cloud']) === 'on',
+    agyOn: () => settingsAt(f.t, [f.lane, '--source']) === 'antigravity',
     cloudNote: () => readText(join(f.t, 'runner', f.lane === 'tools' ? 'prompt-cloud.md' : 'prompt-cloud-app.md')),
     startCloud: (task) => {
       const ran = claudeCloud(task, repo, ownEnv())

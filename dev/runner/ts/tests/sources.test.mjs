@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { agyReady, missed, noMiss, rest, setAntigravity } from '../antigravity.mjs'
 import { creditUsedUp } from '../apikey.mjs'
 import { setCloud, setSource } from '../sources.mjs'
 import { settingsAt } from '../tools/settings.mjs'
@@ -57,6 +58,38 @@ test('setCloud on puts cloud.on, off takes it away', (it) => {
   assert.equal(existsSync(flag), false)
 })
 
+test('Antigravity: every runner can pick it; it runs with antigravity.on and no wait ahead, else the subscription', (it) => {
+  const t = root(it)
+  const state = join(t, 'state')
+  for (const lane of ['', 'bugs', 'testfix', 'tools']) setSource(t, lane, 'antigravity')
+  assert.deepEqual(['', 'bugs', 'testfix', 'tools'].map((l) => source(t, l)), Array(4).fill('subscription'))   // switch off
+  setAntigravity(state, true)
+  assert.deepEqual(['', 'bugs', 'testfix', 'tools'].map((l) => source(t, l)), Array(4).fill('antigravity'))
+  rest(state, Date.now() / 1000 + 3600)                                    // a wait ahead
+  assert.equal(source(t, 'tools'), 'subscription')
+  rest(state, Date.now() / 1000 - 60, new Date(0))                         // later wins: the one ahead stays
+  assert.ok(readFileSync(join(state, 'antigravity-until'), 'utf8').trim() > Date.now() / 1000)
+  writeFileSync(join(state, 'antigravity-until'), `${Math.round(Date.now() / 1000) - 60}\n`)   // the wait passed
+  assert.equal(source(t, 'tools'), 'antigravity')
+  assert.ok(agyReady(state, new Date()))
+})
+
+test('rest says whether it began a wait; pressing on clears the wait and the misses', (it) => {
+  const state = join(root(it), 'state')
+  const now = new Date()
+  assert.equal(rest(state, now.getTime() / 1000 + 100, now), true)         // the first: tell once
+  assert.equal(rest(state, now.getTime() / 1000 + 50, now), false)         // one is ahead already
+  assert.equal(Number(readFileSync(join(state, 'antigravity-until'), 'utf8')), Math.round(now.getTime() / 1000 + 100))
+  assert.deepEqual([missed(state), missed(state)], [1, 2])
+  setAntigravity(state, true)
+  assert.equal(existsSync(join(state, 'antigravity-until')), false)
+  assert.equal(missed(state), 1)                                            // the count began again
+  noMiss(state)
+  assert.equal(existsSync(join(state, 'antigravity-misses')), false)
+  setAntigravity(state, false)
+  assert.equal(existsSync(join(state, 'antigravity.on')), false)
+})
+
 test('run-queue.sh source and cloud: "runner" is the feature runner\'s lane; a wrong word writes nothing', async (it) => {
   const t = root(it)
   const run = async (tool, args) => {
@@ -73,6 +106,12 @@ test('run-queue.sh source and cloud: "runner" is the feature runner\'s lane; a w
   assert.equal(picks(t)[''].source, 'cloud')
   await run('cloud', ['on'])
   assert.ok(existsSync(join(t, 'state', 'cloud.on')))
+  await run('source', ['tools', 'antigravity'])
+  await run('antigravity', ['on'])
+  assert.ok(existsSync(join(t, 'state', 'antigravity.on')))
+  assert.equal(picks(t).tools.source, 'antigravity')
+  await assert.rejects(() => run('antigravity', ['maybe']), /usage/)
+  await run('source', ['tools', 'api'])
   for (const bad of [['x', 'api'], ['bugs', 'x'], ['bugs'], []]) await assert.rejects(() => run('source', bad), /usage/)
   await assert.rejects(() => run('cloud', ['maybe']), /usage/)
   assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['cloud', 'api', 'api'])   // nothing else written

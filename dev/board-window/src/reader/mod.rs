@@ -73,6 +73,15 @@ pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
         "cloud_on".into(),
         json!(kept.read(&state.join("cloud.on")).is_some()),
     );
+    read.insert(
+        "antigravity_on".into(),
+        json!(kept.read(&state.join("antigravity.on")).is_some()),
+    );
+    let until = kept
+        .read(&state.join("antigravity-until"))
+        .and_then(|t| t.trim().parse::<i64>().ok())
+        .filter(|n| *n != 0);
+    read.insert("antigravity_until".into(), json!(until));
     if let Some(u) = read.get_mut("usage") {
         usage::overlay(kept, tools, u);
     }

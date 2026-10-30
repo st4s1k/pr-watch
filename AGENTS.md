@@ -1,5 +1,14 @@
 # PR Watch: rules for an agent that is not Claude Code (Antigravity, Gemini, Codex…)
 
+## A session a runner started
+
+A prompt that says "You are a ... session, started by ..." (a runner's build, plan, doctor or triage session, run as
+`agy -p`) follows its task only. Do what the prompt says, end with its one last line, and stop. Nothing below is for you:
+no reading first, no taking an item, no hand-over note, no release. The rest of this file is for a session the
+maintainer opened by hand.
+
+## A session the maintainer opened
+
 PR Watch is a macOS app that watches GitHub pull requests and runs Claude reviews. `dev/` holds its development tools
 (the queue runners, the dev board, specs, notes); it never ships.
 

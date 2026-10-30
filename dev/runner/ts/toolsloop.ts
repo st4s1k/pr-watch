@@ -185,7 +185,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     settleLive(w)                                   // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
     const vip = w.vipItem()                         // a VIP mark: past the usage gate (your Pause still holds it)
-    if (!w.cloudOn() && !vip && !w.gate()) {        // a cloud build spends the cloud credit, not the week
+    if (!w.cloudOn() && !w.agyOn() && !vip && !w.gate()) {   // a cloud or Antigravity build spends none of the week
       gateWait(w)
       continue
     }

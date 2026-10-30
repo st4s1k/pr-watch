@@ -198,12 +198,13 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   try {
     for (;;) {
       const cloudPass = w.cloudOn()                   // read once a pass: the gate and the build agree
+      const agyPass = w.agyOn()
       if (w.came(w.stop)) {
         if (!(await finish())) return 'stopping'
         return stopped(w, 'stopped (STOP file)')
       }
       const vip = w.vipItem?.() ?? null               // a VIP mark: past the usage gate and the Bugs wait (your Pause still holds it)
-      if (!cloudPass && !vip && !w.gate()) {              // a cloud build spends the cloud credit, not the week
+      if (!cloudPass && !agyPass && !vip && !w.gate()) {   // a cloud or Antigravity build spends none of the week
         if (!(await finish())) return 'stopping'
         gateWait(w)
         continue

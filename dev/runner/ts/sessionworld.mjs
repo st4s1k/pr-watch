@@ -1,4 +1,4 @@
-// One Claude session's world (runner/ts/session.ts), read and written for real: the lane's settings
+// One Claude or Antigravity session's world (runner/ts/session.ts), read and written for real: the lane's settings
 // (run-queue.sh settings), the answer files in sessions/, claude itself with its stream through tools/live.mjs, what it
 // cost (the tool usage, usage/usage.ts), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
 // are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
@@ -6,29 +6,31 @@ import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { hm, ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { missed, noMiss, rest } from './antigravity.mjs'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
 import { guardSettings } from './screen.ts'
 import { mcpWithout, session, settingsOf } from './session.ts'
 import { settingsAt } from './tools/settings.mjs'
 import { waitsWorld } from './waitsworld.mjs'
-import { exited, fileStamp, fillPrompt, readText, tool } from './world.mjs'
+import { exited, fileStamp, fillPrompt, readText, sayer, tool } from './world.mjs'
 
-// claude <args> in <dir>, its stream into cli.mjs live <answer> <label> (tools/live.mjs; both children of this node, as
-// the board's Watch finds them: live names the session), its stderr added to <answer>.err, its pid in <answer>.pid
-// while it runs (the dev board's Pause and Stop end it by that pid); WHO: who a lock its commands hold names (a
-// doctor's push)
-async function runClaude(f, dir, answer, label, args) {
+// claude <args> in <dir> (bin: agy, Antigravity's: no input, never the API key), its stream into cli.mjs live <answer>
+// <label> (tools/live.mjs; both children of this node, as the board's Watch finds them: live names the session), its
+// stderr added to <answer>.err, its pid in <answer>.pid while it runs (the dev board's Pause and Stop end it by that
+// pid); WHO: who a lock its commands hold names (a doctor's push)
+async function runClaude(f, dir, answer, label, args, bin = 'claude') {
   const live = spawn(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'live', answer, label],
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
-  const { env, line } = withApiKey({ ...process.env, WHO: f.who }, settingsAt(f.t, [f.lane, '--source']))   // the API credit for a runner on it
+  const { env, line } = bin === 'agy' ? { env: { ...process.env, WHO: f.who }, line: '' }
+    : withApiKey({ ...process.env, WHO: f.who }, settingsAt(f.t, [f.lane, '--source']))   // the API credit for a runner on it
   if (line) appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line} (${label})\n`)
-  const claude = spawn('claude', args, { cwd: dir, stdio: ['inherit', live.stdin, err], env })
+  const claude = spawn(bin, args, { cwd: dir, stdio: [bin === 'agy' ? 'ignore' : 'inherit', live.stdin, err], env })
   closeSync(err)
   live.stdin.destroy()                              // claude has its own end of the pipe: live reads to its end
-  claude.once('error', (e) => appendFileSync(answer + '.err', `claude: ${e.message}\n`))
+  claude.once('error', (e) => appendFileSync(answer + '.err', `${bin}: ${e.message}\n`))
   if (claude.pid) writeFileSync(answer + '.pid', claude.pid + '\n')
   await Promise.all([exited(claude), exited(live)])
   rmSync(answer + '.pid', { force: true })
@@ -85,7 +87,16 @@ export function sessionWorld(given, dir, got) {
     },
     write: (path, text) => writeFileSync(path, text),
     read: readText,
-    claude: (answer, label, args) => runClaude(f, dir, answer, label, args),
+    claude: (answer, label, args, bin) => runClaude(f, dir, answer, label, args, bin),
+    source: () => settingsAt(f.t, [f.lane, '--source']),
+    agyNote: readText(join(f.t, 'runner', 'prompt-agy.md')),
+    agyRefused: (words, until) => {                 // it rests until then, every runner; said once, by the one that began it
+      const first = rest(f.s, until)
+      sayer(f)(`  Antigravity refused: ${words} \u00b7 back at ${hm(new Date(until * 1000))}`)
+      if (first) tellSession('pr-watch-dev', `Antigravity refused: back to it at ${hm(new Date(until * 1000))}`, f.s)
+    },
+    agyMissed: () => missed(f.s),
+    agyOk: () => noMiss(f.s),
     creditUsedUp: () => {                           // said once: only the runner that took the flag off tells it
       if (settingsAt(f.t, [f.lane, '--source']) !== 'api' || !creditUsedUp(f.s)) return   // a runner not on the credit leaves it on
       const line = 'API credit used up: back on the subscription'

@@ -7,7 +7,8 @@ started 18 commits behind main: two clashes, fixed by hand, then all five board 
 
 ## What you see
 
-- The SETTINGS card: each runner (queue, bugs, tests, tools) has a "source" radio, subscription, API credit or cloud
+- The SETTINGS card: each runner (queue, bugs, tests, tools) has a "source" radio, subscription, API credit, cloud (or
+  Antigravity since 2026-10-30, README "Antigravity": its own master switch, state/antigravity.on)
   (state/sessions.json, `"source"` in the lane; `run-queue.sh source <runner> cloud`), and the card's foot has the
   "cloud" master switch (state/cloud.on; `run-queue.sh cloud on|off`). A runner builds in the cloud only while its source
   is cloud and the master switch is on; `run-queue.sh settings <lane> --cloud` says on or off. Default off.

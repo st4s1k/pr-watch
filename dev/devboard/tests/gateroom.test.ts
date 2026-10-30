@@ -9,6 +9,7 @@ import { fits, gateRoom, stillSpends, type Claims } from '../hooks/gateroom.ts'
 import type { Built } from '../hooks/reader/buildcosts.ts'
 import { price } from '../hooks/reader/expected.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
+import { DEFAULT, shown } from '../hooks/settings.ts'
 import { FLAT } from './fixtures.ts'
 
 const q = (title: string, size: string, kind: string, building = false): QueueItem => ({ n: 1, title, size, kind, building })
@@ -38,6 +39,19 @@ test("a runner hands the gate its next build's cost and what the other runners' 
   expect(args(d, 'queue')).toEqual(['--cost', '0.6', '--running', '0'])      // its own build is not counted
   expect(gateRoom({ ...d, usage: { ...d.usage!, week_unit: undefined } }, 'bugs', {}, NOW)).toEqual({ args: [], claim: null })
   expect(gateRoom(d, 'bugs', {}, NOW).claim).toEqual({ title: 'x', cost: 1, at: NOW.toISOString() })   // left when it goes
+})
+
+test("a runner on Antigravity adds nothing to the others' --running, its claim nothing either; only while it runs", () => {
+  const d = three()
+  d.bugs = { queue: { next: [q('x', 'S', 'bug', true)] } } as BoardData['bugs']          // the bug runner builds x
+  price(d, BUILDS)
+  const onAgy = { ...d, antigravity_on: true, settings: { ...shown(d), bugs: { ...DEFAULT, source: 'antigravity' as const } } }
+  expect(args(d, 'tools')).toEqual(['--cost', '0.3', '--running', '0.15'])                // a: 0.05, x: 0.1 (two builds)
+  expect(args(onAgy, 'tools')).toEqual(['--cost', '0.3', '--running', '0.05'])            // x is Antigravity's: only a
+  expect(args({ ...onAgy, antigravity_on: false }, 'tools')).toEqual(args(d, 'tools'))     // the switch is off
+  const rest = Math.round(NOW.getTime() / 1000)
+  expect(args({ ...onAgy, antigravity_until: rest + 600 }, 'tools')).toEqual(args(d, 'tools'))   // a wait ahead
+  expect(args({ ...onAgy, antigravity_until: rest - 600 }, 'tools')).toEqual(args(onAgy, 'tools'))   // it passed
 })
 
 test("a missing cost uses its size's usual; with no build to go by at all, none", () => {

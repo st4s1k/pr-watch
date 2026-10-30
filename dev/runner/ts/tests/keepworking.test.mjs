@@ -26,7 +26,7 @@ test('Opus, Sonnet at high and a default effort get nothing', () => {
 
 function world(said, claudes) {
   const files = new Map()
-  const w = { charter: '', lane: '', pauses: '', held: '', guard: '{}', now: () => new Date(0),
+  const w = { charter: '', lane: '', pauses: '', held: '', guard: '{}', now: () => new Date(0), source: () => 'subscription',
     settings: () => settingsOf(said), answerFile: (l) => `/t/${l}.txt`, started: () => {},
     write: (p, t) => files.set(p, t), read: (p) => files.get(p) ?? '', commitOf: (s) => s, usage: () => '$0', say: () => {},
     sleep: () => {}, stopped: () => '', paused: () => false, came: () => false, red: () => null, macWaits: () => [],

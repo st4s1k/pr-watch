@@ -97,3 +97,10 @@ test('"runner" in place of the session id ends a runner\'s session, which keeps 
   assert.equal(k.run(String(v.pid), 'runner').stdout, `gone ${v.pid}\n`)
   assert.ok(runs(v))
 })
+
+test('"runner" ends an Antigravity session (agy -p) the same way', async (it) => {
+  const k = kit(it)
+  const p = k.session('s1', 0, 'agy')
+  assert.equal(k.run(String(p.pid), 'runner').stdout, `ended ${p.pid}\n`)
+  assert.equal(await ends(p), true)
+})

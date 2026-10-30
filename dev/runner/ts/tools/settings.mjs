@@ -3,6 +3,7 @@
 // in-process with settingsAt(<tools root>, <args>)
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { agyReady } from '../antigravity.mjs'
 import { settingsLine } from '../settingsline.ts'
 import { folders } from '../world.mjs'
 
@@ -19,7 +20,7 @@ export function settingsAt(t, args) {
     json = undefined                                 // none, or no JSON: the defaults
   }
   const on = (flag) => existsSync(join(t, 'state', flag))   // the master switches
-  return settingsLine(args, json, { api: on('api-key.on'), cloud: on('cloud.on') })
+  return settingsLine(args, json, { api: on('api-key.on'), cloud: on('cloud.on'), agy: agyReady(join(t, 'state'), new Date()) })
 }
 
 export const main = (args) => {

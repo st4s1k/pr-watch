@@ -86,7 +86,7 @@ export async function testsJob(io: Io, log: string[], table: Proc[], jobs: Found
 export async function building(io: Io, log: string[], table: Proc[], own: RunnerSession[], tree: Set<string>, bugs = false,
   not = new Set<string>()): Promise<Building | null> {
   const named = labels(table)                       // live beside it says build or plan: its prompt opens with charter.md
-  const every = table.filter((p) => p.command.startsWith('claude -p ')
+  const every = table.filter((p) => (p.command.startsWith('claude -p ') || p.command.startsWith('agy -p '))
     && (named.get(p.ppid) === 'build' || named.get(p.ppid) === 'plan' || p.command.startsWith('claude -p You are a fresh pr-watch')))
   const found = every.filter((p) => tree.has(p.pid) === bugs && !not.has(p.pid))
   const starts = log.filter((l) => l.includes(' start: '))

@@ -1,8 +1,8 @@
 // The runners' session settings (specs/session-settings.md, specs/plan-build-split.md): per runner (the runner, the bug
 // runner, the tests runner, the tools runner) two lines, plan and build, each with its sessions' model (/model's five rows with their
 // version and line, models.ts) and effort (default, by size, low to max), and workflows (on or off, the build line's);
-// and its source, a radio (the subscription, the API credit or a cloud session, runner/ts/cloud.ts). The credit and the
-// cloud each have a master switch at the card's foot: off, no runner uses that source (inEffect).
+// and its source, a radio (the subscription, the API credit, a cloud session, runner/ts/cloud.ts, or Antigravity,
+// runner/ts/agy.ts). Each but the subscription has a master switch at the card's foot: off, no runner uses that source (inEffect).
 // A pick from the board's model or effort dropdown of either line, or a press on workflows or a source, shows at
 // once; settingsio.ts has run-queue.sh set-setting write each one to state/sessions.json SETTINGS_MS after the last of
 // a run of presses (runner/ts/settingwrite.mjs, the file's one writer); run-queue.sh settings reads it as each session
@@ -15,7 +15,7 @@ export type Lane = RunnerEnv
 export const LANES: Lane[] = RUNNERS.map((r) => r.env)       // the runners' keys here (lanetable.ts)
 export const STAGES: RunStage[] = ['plan', 'build']
 export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows' | 'source'
-export const SOURCES: Source[] = ['subscription', 'api', 'cloud']
+export const SOURCES: Source[] = ['subscription', 'api', 'cloud', 'antigravity']
 
 // "by-size" is stored; the board says "by size (S medium, else high)"
 export const EFFORTS = ['default', 'by-size', 'low', 'medium', 'high', 'xhigh', 'max']
@@ -47,8 +47,13 @@ export function options(part: 'model' | 'effort', versions: Versions, now: strin
 }
 
 // What a runner's sessions really run on: its pick, the subscription while the pick's master switch is off
-export const inEffect = (pick: Source, api: boolean, cloud: boolean): Source =>
-  pick === 'subscription' || (pick === 'api' ? api : cloud) ? pick : 'subscription'
+export const inEffect = (pick: Source, api: boolean, cloud: boolean, agy = false): Source =>
+  pick === 'subscription' || ({ api, cloud, antigravity: agy }[pick]) ? pick : 'subscription'
+
+// Antigravity can run at <now>: its master switch is on and no refusal wait is ahead (state/antigravity-until, seconds
+// since 1970); the runners' settings tool says the same (runner/ts/antigravity.mjs)
+export const agyRuns = (d: BoardData | null | undefined, now: Date) =>
+  !!d?.antigravity_on && !((d.antigravity_until ?? 0) * 1000 > now.getTime())
 
 // One part set: a line's model or effort to the value picked, workflows on and off, the source picked
 export function changed(s: SessionSetting, part: Part, value?: string): SessionSetting {

@@ -11,8 +11,8 @@
 // Exits 0 when none failed. Pure: the rule; tools/endsession.mjs reads the record and ps, and ends the pid.
 
 export const SLACK = 60                             // seconds: the process starts a little before it writes its record
-export const CLAUDE = /^\/?claude( |$)/             // its command, as the reader's procs table reads it (Python's
-                                                    // re.match of (^|/)claude( |$): at the command's start)
+export const CLAUDE = /^\/?(?:claude|agy)( |$)/     // its command (a session of Claude's or Antigravity's), as the reader's
+                                                    // procs table reads it: at the command's start
 export const USAGE = 'run-queue.sh endsession <pid> <session id> [<pid> <session id> ...]'
 
 const INT = /^\s*[+-]?\d+\s*$/

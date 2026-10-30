@@ -137,6 +137,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     keepWork: (dir, name, why) => (w.kept.push(`${dir} ${name} · ${why}`), left.shift() ?? null),
     // a cloud build
     cloudOn: () => w.cloud,
+    agyOn: () => w.agy,
     cloudNote: () => 'CLOUD {BRANCH} {BASE} {LIST}\n',
     startCloud: (task) => {
       step('start cloud')
@@ -566,6 +567,13 @@ test('cloud on: the gate does not hold it; the branch taken, dropped, shipped as
   assert.ok(!w.said.some((l) => l.startsWith('paused by the usage gate')))
   assert.ok(w.said.includes('  building in the cloud: https://claude.ai/code/session_01abc (its branch: cloud/first)'))
   assert.deepEqual(w.titles, ['First.'])
+})
+
+test('Antigravity on: the gate does not hold it, the item is built here by a build session', async () => {
+  const w = Object.assign(world({ items: ['First.', ''], gates: [false], sessions: [ready('sha1')] }), { agy: true })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(w.steps.includes('session build') && !w.steps.includes('start cloud'))
+  assert.ok(!w.said.some((l) => l.startsWith('paused by the usage gate')))
 })
 
 test('cloud on, the item before still shipping: the cloud branch from main replayed onto it', async () => {

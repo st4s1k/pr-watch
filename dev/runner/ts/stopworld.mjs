@@ -12,13 +12,13 @@ import { letGo } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { alive, readText, testsState, tool } from './world.mjs'
 
-// <file>'s pid is still the runner's session: a "claude -p" that started before the file was written (a pid used
+// <file>'s pid is still the runner's session: a "claude -p" or "agy -p" that started before the file was written (a pid used
 // again later is someone else's)
 function ours(file, pid) {
   if (!/^\d+$/.test(pid)) return false
   const ps = (spawnSync('ps', ['-o', 'etime=,command=', '-p', pid], { encoding: 'utf8' }).stdout ?? '').trim()
   const [, etime = '', command = ''] = ps.match(/^(\S+)\s+(.*)$/) ?? []
-  if (!/(?:^|\/)claude -p /.test(command)) return false
+  if (!/(?:^|\/)(?:claude|agy) -p /.test(command)) return false
   const age = Math.floor((Date.now() - statSync(file).mtimeMs) / 1000)
   return secs(etime) >= age - 2
 }

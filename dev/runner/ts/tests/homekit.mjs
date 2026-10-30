@@ -42,6 +42,19 @@ export function main(args) {
 }
 `
 
+// The fake agy (Antigravity's CLI): <body> (JavaScript) says what it does; its call ({ bin: 'agy', cwd, argv, and what its
+// function extra() adds when it has one }) in $CALLS first. Its stream on stdout is its own to print (agy -p
+// --output-format stream-json: tests/fixtures/agy-stream.jsonl is a real one)
+export const fakeAgy = (body) => `#!${process.execPath}
+import { appendFileSync, readFileSync, readdirSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+const env = process.env
+const argv = process.argv.slice(2)
+appendFileSync(env.CALLS, JSON.stringify({ bin: 'agy', cwd: process.cwd(), argv, ...(typeof extra === 'function' ? extra() : {}) }) + '\\n')
+${body}
+`
+
 // The fake claude: <body> (JavaScript) answers one step of $PLAN a call (the step in `step`, the steps after it left in
 // $PLAN; none left: "nothing"), setting `result` (none: no result line); its call ({ cwd, argv, and what its
 // function extra() adds when it has one }) in $CALLS before the step; $STOP_FILE pressed (a loop ends after its item).
@@ -180,6 +193,7 @@ export function home(it) {
     return r.stdout.trim()
   }
   h.claude = (body) => write(join(bin, 'claude'), fakeClaude(body), 0o755)
+  h.agy = (body) => write(join(bin, 'agy'), fakeAgy(body), 0o755)
   h.plan = (...steps) => write(h.env.PLAN, steps.map((s) => s + '\n').join(''))
   h.calls = () => read(h.env.CALLS).split('\n').filter(Boolean).map((l) => JSON.parse(l))
   h.log = () => read(join(h.t, 'state', 'queue.log'))

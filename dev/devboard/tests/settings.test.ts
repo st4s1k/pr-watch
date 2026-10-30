@@ -43,7 +43,8 @@ test('the effort options: default, by size, low to max, the one set kept; a pick
   expect(changed(s, 'plan.effort', 'low').plan.effort).toBe('low')
   expect(changed(s, 'workflows').workflows).toBe(true)
   expect(changed(s, 'source', 'cloud')).toEqual({ ...s, source: 'cloud' })                           // the source alone
-  expect(changed(s, 'source', 'x')).toEqual(s)                                                       // not one of the three: nothing
+  expect(changed(s, 'source', 'x')).toEqual(s)                                                       // not one of the sources: nothing
   expect([inEffect('api', false, true), inEffect('cloud', true, false), inEffect('cloud', false, true), inEffect('subscription', false, false)])
     .toEqual(['subscription', 'subscription', 'cloud', 'subscription'])                              // a pick counts while its master is on
+  expect([inEffect('antigravity', false, false), inEffect('antigravity', false, false, true)]).toEqual(['subscription', 'antigravity'])
 })

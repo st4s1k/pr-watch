@@ -2,6 +2,7 @@
 // board's Session; devboard hooks/register.tsx opens it). Its transcript found from the pid, what is there shown, then
 // each step as it comes, until the session's process is gone; Enter closes the window (runner/ts/follow.ts says each)
 import { closeSync, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -91,6 +92,9 @@ const running = (pid) => {
 
 const print = (line) => console.log(line)
 
+// Whether <pid> is an `agy -p` session (the command starts with agy: a runner's session of Antigravity's)
+const agyPid = (pid) => /^\/?(?:\S*\/)?agy -p /.test((spawnSync('/bin/ps', ['-o', 'command=', '-p', pid], { encoding: 'utf8' }).stdout ?? '').trim())
+
 // The window's whole life: the header, the session followed, then Enter closes it. Ctrl+C or ⌘W close the window
 // alone: the session runs in its own runner, and this only reads its transcript
 export async function main(args) {
@@ -104,6 +108,10 @@ export async function main(args) {
   if (process.stdout.isTTY) process.stdout.write(title(pid, label))
   print(BOLD + 'Session · pid ' + pid + END + DIM + ' · read only: this window only shows it; Ctrl+C or ⌘W close it, ' +
     'the session goes on' + END + '\n')
+  if (agyPid(pid)) {                                // its steps are in Watch: it keeps no transcript
+    print('Antigravity keeps no transcript here: Watch shows this session\'s steps')
+    return await closeOnEnter(closed)
+  }
   let path = transcriptOf(home, pid)
   while (path === null && /^\d+$/.test(pid) && running(pid)) {
     await sleep(1)
@@ -111,6 +119,11 @@ export async function main(args) {
   }
   if (path === null) print('No transcript for pid ' + pid + ': the session ended, or it is no Claude session.')
   else await follow(path, () => /^\d+$/.test(pid) && running(pid), print)
+  return await closeOnEnter(closed)
+}
+
+// Enter closes the window
+async function closeOnEnter(closed) {
   const rl = createInterface({ input: process.stdin, output: process.stdout })
   rl.on('SIGINT', closed)
   rl.on('close', closed)                            // the end of its input: as Python's EOFError

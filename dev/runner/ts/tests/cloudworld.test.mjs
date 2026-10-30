@@ -44,6 +44,17 @@ test('the cloud setting: on only while this lane picked the cloud and the cloud 
   assert.equal(w.cloudNote(), 'CLOUD {BRANCH}\n')
 })
 
+test('the Antigravity setting: on only while this lane picked it, the switch is on and no refusal wait runs', (it) => {
+  const { t, w } = world(it)
+  mkdirSync(join(t, 'state'), { recursive: true })
+  writeFileSync(join(t, 'state', 'sessions.json'), JSON.stringify({ tools: { source: 'antigravity' }, bugs: { source: 'api' } }))
+  assert.equal(w.agyOn(), false)                               // the switch is off
+  writeFileSync(join(t, 'state', 'antigravity.on'), 'x')
+  assert.equal(w.agyOn(), true)
+  writeFileSync(join(t, 'state', 'antigravity-until'), `${Math.round(Date.now() / 1000) + 600}\n`)
+  assert.equal(w.agyOn(), false)                               // a refusal wait runs
+})
+
 test('claude --cloud gets the task in the clone; its link read; one that fails says why', (it) => {
   const { home, repo, w } = world(it)
   const bin = join(home, 'bin')

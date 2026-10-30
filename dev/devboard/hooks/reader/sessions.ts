@@ -84,7 +84,7 @@ export async function sessions(io: Io, f: Files, table: Proc[], trees: Trees, co
   const own: RunnerSession[] = []
   for (const p of table) {
     const label = named.get(p.ppid)
-    if (!p.command.startsWith('claude -p ') || label === undefined) continue
+    if (!(p.command.startsWith('claude -p ') || p.command.startsWith('agy -p ')) || label === undefined) continue
     const answer = byPid.get(p.pid)
     own.push({ label, pid: p.pid, minutes: Math.floor(p.secs / 60), cost: await cost(io, p.pid, costs), lane: lane(p.pid, label),
       steps: await steps(io, f, answer), how: await how(io, answer) })

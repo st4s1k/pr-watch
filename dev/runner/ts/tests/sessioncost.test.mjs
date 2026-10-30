@@ -8,7 +8,7 @@ import { session, settingsOf } from '../session.ts'
 function world(sidsOf, asked, said) {
   const files = new Map()
   let n = 0
-  return { charter: '', lane: '', pauses: '', held: '', guard: '{}', now: () => new Date(0),
+  return { charter: '', lane: '', pauses: '', held: '', guard: '{}', now: () => new Date(0), source: () => 'subscription',
     settings: () => settingsOf('sonnet high off'), answerFile: () => `/t/a${n}.txt`, started: () => {},
     write: (p, t) => files.set(p, t), read: (p) => files.get(p) ?? '', commitOf: (s) => s, usage: (sids) => { asked.push(sids); return 'cost' },
     say: (l) => said.push(l), sleep: () => {}, stopped: () => '', paused: () => false, came: () => false,

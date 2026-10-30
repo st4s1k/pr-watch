@@ -175,9 +175,9 @@ export type RunnerSession = {
 // runner's, rust the Rust runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
-// what a runner's sessions run on: its subscription, the API credit or a cloud session; each source but the subscription
-// has a master switch (state/api-key.on, state/cloud.on), off for every runner
-export type Source = 'subscription' | 'api' | 'cloud'
+// what a runner's sessions run on: its subscription, the API credit, a cloud session or Antigravity; each source but the
+// subscription has a master switch (state/api-key.on, state/cloud.on, state/antigravity.on), off for every runner
+export type Source = 'subscription' | 'api' | 'cloud' | 'antigravity'
 export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; source: Source }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting; rust: SessionSetting }
 export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string; rust?: string }   // which model or effort "default" is, a lane each
@@ -264,6 +264,8 @@ export type BoardData = {
   api_credit?: boolean          // the runners' sessions run on the API credit (state/api-key.on), not on the subscription
   credit?: ApiCredit            // its dollars (state/api-credit.json), for the Settings card's switch
   cloud_on?: boolean            // the cloud master switch (state/cloud.on)
+  antigravity_on?: boolean      // the Antigravity master switch (state/antigravity.on)
+  antigravity_until?: number | null   // seconds since 1970 Antigravity rests until after a refusal (state/antigravity-until)
   inbox: string[]
   released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
   releases?: Release[]          // every release, newest first

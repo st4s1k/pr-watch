@@ -220,7 +220,7 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                 if acts {
                                     actions(ui, b, &t, r);
                                 } else if kind == Cell::Number && r.building {
-                                    ui.add(egui::Spinner::new().size(12.0).color(GREEN));
+                                    crate::spin::spinner(ui, 12.0, GREEN);
                                 } else {
                                     show_cell(ui, kind, cell, r, faded);
                                 }

@@ -72,6 +72,7 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     let tools = tools.to_path_buf();
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;
+        let mut shown: Option<Reading> = None;
         loop {
             if last.is_some() {
                 match woken.recv_timeout(EVERY) {
@@ -87,6 +88,10 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
             }
             let reading = read(&tools);
             last = Some(Instant::now());
+            if shown.as_ref() == Some(&reading) {
+                continue; // the same as the last: nothing to draw again
+            }
+            shown = Some(reading.clone());
             if send.send(reading).is_err() {
                 return; // the board is gone
             }

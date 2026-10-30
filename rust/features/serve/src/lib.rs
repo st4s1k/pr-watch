@@ -19,6 +19,7 @@ mod routes;
 mod sessions;
 mod stream;
 mod terminal;
+mod tickets;
 
 use std::io::Write;
 use std::path::Path;

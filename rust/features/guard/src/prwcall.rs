@@ -43,13 +43,36 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
     Ok(())
 }
 
-/// `prw jira comment|transition <KEY> ...`: only on the ticket, its story and the story's subtasks.
+/// `prw jira`: a comment, or a move with an id, only on the ticket, its story and the story's subtasks; `description
+/// put` and `changes --mark` write the ticket or your folders, so no session makes them; the other words only read.
 fn jira(args: &[String], limits: &Limits) -> Result<(), String> {
-    let key = args.get(2).map_or("", String::as_str);
-    if limits
-        .jira_keys
+    let form = args.get(1).map_or("", String::as_str);
+    let operands: Vec<&str> = args[1..]
         .iter()
-        .any(|one| one.eq_ignore_ascii_case(key))
+        .map(String::as_str)
+        .filter(|arg| !arg.starts_with('-'))
+        .collect();
+    let key = operands.get(1).copied().unwrap_or("");
+    let writes = match form {
+        "comment" => true,
+        "transition" => operands.len() > 2,
+        "description" if operands.contains(&"put") => {
+            return Err(
+                "a session never replaces a description: PR Watch's own Create and Edit do".into(),
+            )
+        }
+        "changes" if args.iter().any(|arg| arg == "--mark") => {
+            return Err(
+                "a session never marks changes seen: that writes your ticket folders".into(),
+            )
+        }
+        _ => false,
+    };
+    if !writes
+        || limits
+            .jira_keys
+            .iter()
+            .any(|one| one.eq_ignore_ascii_case(key))
     {
         return Ok(());
     }

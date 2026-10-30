@@ -8,6 +8,7 @@ pub mod footer;
 pub mod gh;
 pub mod git;
 pub mod home;
+pub mod jira;
 pub mod keep;
 pub mod log;
 pub mod machine;

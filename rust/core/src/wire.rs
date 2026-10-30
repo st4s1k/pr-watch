@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 25] = [
+const VALUED: [&str; 32] = [
     "--after",
     "--by",
     "--detail",
@@ -21,24 +21,35 @@ const VALUED: [&str; 25] = [
     "--job",
     "--keep",
     "--kind",
+    "--like",
     "--link",
     "--note",
     "--on",
+    "--parent",
     "--pr",
+    "--project",
+    "--relates",
     "--reply",
+    "--reply-to",
     "--repo",
     "--since",
     "--state-dir",
     "--step",
     "--ticket",
+    "--type",
+    "--update",
     "--verdict",
     "--version",
     "--waits",
     "--why",
 ];
-const PLAIN: [&str; 11] = [
+const PLAIN: [&str; 15] = [
     "--auto",
     "--clear",
+    "--comments",
+    "--dry-run",
+    "--mark",
+    "--no-desc",
     "--full",
     "--no-mark",
     "--story",

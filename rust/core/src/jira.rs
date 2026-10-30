@@ -1,0 +1,263 @@
+//! The Jira adapter: Jira's REST API over HTTPS (reqwest with rustls), with timeouts. The site is `config.json`'s
+//! `jira_site`; the work email and API token are what `prw jira login` saved in `~/.config/jira/credentials`, readable
+//! only by you and never in `config.json`. Its stand-in in tests is the testkit's fake Jira, reached by an `http://`
+//! site. The read side is `get`, `text` and `bytes`; the write side is `post` and `put`: every Jira write goes
+//! through those two.
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use reqwest::blocking::{Client, RequestBuilder};
+use serde_json::Value;
+
+use crate::{home, settings};
+
+const TIMEOUT: Duration = Duration::from_secs(20);
+const LONG: Duration = Duration::from_secs(60);
+
+/// Your Jira email and API token.
+pub struct Login {
+    pub email: String,
+    pub token: String,
+}
+
+/// Where `prw jira login` keeps the login.
+pub fn credentials_file() -> Option<PathBuf> {
+    home::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
+}
+
+/// The saved login; none while the file, the email or the token is missing.
+pub fn saved() -> Option<Login> {
+    let text = fs::read_to_string(credentials_file()?).ok()?;
+    let value = |name: &str| {
+        text.lines()
+            .filter_map(|line| line.split_once('='))
+            .find(|(key, _)| key.trim() == name)
+            .map(|(_, value)| value.trim().trim_matches(['"', '\'']).to_string())
+            .filter(|value| !value.is_empty())
+    };
+    Some(Login {
+        email: value("JIRA_EMAIL")?,
+        token: value("JIRA_TOKEN")?,
+    })
+}
+
+/// Save the login where only you can read it.
+pub fn save(email: &str, token: &str) -> io::Result<PathBuf> {
+    let file =
+        credentials_file().ok_or_else(|| io::Error::other("the home folder is not known"))?;
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let body = format!("JIRA_EMAIL={email}\nJIRA_TOKEN={token}\n");
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut out = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&file)?;
+        out.write_all(body.as_bytes())?;
+    }
+    #[cfg(not(unix))]
+    fs::write(&file, body)?;
+    Ok(file)
+}
+
+/// Why a Jira call did not give its answer.
+#[derive(Debug)]
+pub enum Fail {
+    /// No site or no login: say to run `prw jira login`.
+    NoLogin(String),
+    /// Jira refused the login (HTTP 401 or 403).
+    Refused(String),
+    /// Any other answer, or none.
+    Failed { status: Option<u16>, line: String },
+}
+
+impl fmt::Display for Fail {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Fail::NoLogin(line) | Fail::Refused(line) | Fail::Failed { line, .. } => {
+                out.write_str(line)
+            }
+        }
+    }
+}
+
+impl Fail {
+    /// The HTTP status Jira gave, when it gave one.
+    pub fn status(&self) -> Option<u16> {
+        match self {
+            Fail::Refused(_) => Some(401),
+            Fail::Failed { status, .. } => *status,
+            Fail::NoLogin(_) => None,
+        }
+    }
+}
+
+pub const LOGIN_HINT: &str = "run `prw jira login`";
+
+pub struct Jira {
+    site: String,
+    login: Login,
+    http: Client,
+}
+
+impl Jira {
+    /// Jira for the config's site and the saved login.
+    pub fn open(state_dir: &Path) -> Result<Jira, Fail> {
+        let site = settings::setting(state_dir, "jira_site")
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        if site.is_empty() {
+            return Err(Fail::NoLogin(
+                "no Jira site: set jira_site in Settings, then run `prw jira login`".into(),
+            ));
+        }
+        let login =
+            saved().ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
+        let http = Client::builder()
+            .timeout(LONG)
+            .build()
+            .map_err(|why| Fail::Failed {
+                status: None,
+                line: format!("the Jira client did not start: {why}"),
+            })?;
+        Ok(Jira { site, login, http })
+    }
+
+    pub fn site(&self) -> &str {
+        &self.site
+    }
+
+    fn asking(&self, request: RequestBuilder, accept: &str) -> RequestBuilder {
+        request
+            .basic_auth(&self.login.email, Some(&self.login.token))
+            .header("Accept", accept)
+    }
+
+    fn answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
+        let sent = request.timeout(limit).send().map_err(|why| Fail::Failed {
+            status: None,
+            line: format!("no answer from {}: {}", self.site, short(&why.to_string())),
+        })?;
+        let code = sent.status().as_u16();
+        let body = sent.bytes().map(|bytes| bytes.to_vec()).unwrap_or_default();
+        if (200..300).contains(&code) {
+            return Ok(body);
+        }
+        let mut line = format!("HTTP {code}");
+        let detail = detail_of(&body);
+        if !detail.is_empty() {
+            line = format!("{line}: {detail}");
+        }
+        Err(if code == 401 || code == 403 {
+            Fail::Refused(format!("Jira refused the login ({line}): {LOGIN_HINT}"))
+        } else {
+            Fail::Failed {
+                status: Some(code),
+                line,
+            }
+        })
+    }
+
+    fn json_of(body: &[u8]) -> Result<Value, Fail> {
+        if body.is_empty() {
+            return Ok(Value::Null);
+        }
+        serde_json::from_slice(body).map_err(|_| Fail::Failed {
+            status: None,
+            line: "its answer is not JSON".into(),
+        })
+    }
+
+    /// Jira's JSON answer to GET `path`.
+    pub fn get(&self, path: &str) -> Result<Value, Fail> {
+        let request = self.asking(
+            self.http.get(format!("{}{path}", self.site)),
+            "application/json",
+        );
+        Self::json_of(&self.answer(request, TIMEOUT)?)
+    }
+
+    /// The text of GET `path` (the XML export).
+    pub fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
+        let request = self.asking(self.http.get(format!("{}{path}", self.site)), accept);
+        let body = self.answer(request, LONG)?;
+        Ok(String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// The bytes of GET `path` (an attachment).
+    pub fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
+        let request = self.asking(self.http.get(format!("{}{path}", self.site)), "*/*");
+        self.answer(request, LONG)
+    }
+
+    /// A search: JQL goes in a POST body, and it only reads.
+    pub fn search(&self, body: &Value) -> Result<Value, Fail> {
+        let request = self
+            .asking(
+                self.http
+                    .post(format!("{}/rest/api/3/search/jql", self.site)),
+                "application/json",
+            )
+            .json(body);
+        Self::json_of(&self.answer(request, TIMEOUT)?)
+    }
+
+    /// Write side: POST `body` as JSON to `path`.
+    pub fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+        let request = self
+            .asking(
+                self.http.post(format!("{}{path}", self.site)),
+                "application/json",
+            )
+            .json(body);
+        Self::json_of(&self.answer(request, TIMEOUT)?)
+    }
+
+    /// Write side: PUT `body` as JSON to `path`.
+    pub fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+        let request = self
+            .asking(
+                self.http.put(format!("{}{path}", self.site)),
+                "application/json",
+            )
+            .json(body);
+        Self::json_of(&self.answer(request, TIMEOUT)?)
+    }
+}
+
+fn short(text: &str) -> String {
+    text.chars().take(120).collect()
+}
+
+/// What an error body says is wrong, as one line: Jira's `errorMessages`, then each field's error.
+fn detail_of(body: &[u8]) -> String {
+    let Ok(said) = serde_json::from_slice::<Value>(body) else {
+        return String::new();
+    };
+    let mut found: Vec<String> = said["errorMessages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.as_str().map(String::from))
+        .collect();
+    if let Some(errors) = said["errors"].as_object() {
+        found.extend(
+            errors
+                .iter()
+                .map(|(name, why)| format!("{name}: {}", why.as_str().unwrap_or(""))),
+        );
+    }
+    found.join("; ").chars().take(300).collect()
+}

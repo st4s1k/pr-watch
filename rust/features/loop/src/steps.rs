@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use prw_check::Report;
-use prw_core::{clock, keep, paths, settings, store};
+use prw_core::{clock, keep, paths, store};
 use serde_json::{json, Value};
 
 use crate::events::Event;
@@ -80,14 +80,6 @@ pub fn begin(state_dir: &Path, at: i64) {
 /// The check read and settled; the steps end.
 pub fn finish(state_dir: &Path, report: &Report, events: &[Event], ended: i64) {
     let mut round = shown(state_dir);
-    let jira = if settings::setting(state_dir, "jira_site")
-        .as_str()
-        .is_some_and(|site| !site.is_empty())
-    {
-        "prw does not read Jira yet"
-    } else {
-        "not set up"
-    };
     let acted: Vec<Value> = report
         .prs
         .iter()
@@ -136,7 +128,19 @@ pub fn finish(state_dir: &Path, report: &Report, events: &[Event], ended: i64) {
             },
             acted
         ),
-        step("jira", ORDER[3].1, "skipped", 0.0, jira, Vec::new()),
+        step(
+            "jira",
+            ORDER[3].1,
+            report.jira.state,
+            report.jira.seconds,
+            &report.jira.summary,
+            report
+                .jira
+                .lines
+                .iter()
+                .map(|(text, amber)| line(text, *amber))
+                .collect()
+        ),
     ]);
     round["prs"] = Value::Array(
         report

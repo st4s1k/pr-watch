@@ -34,6 +34,8 @@ pub struct Report {
     /// Wall seconds of reading GitHub, and of keeping the pictures and settling each PR.
     pub read_secs: f64,
     pub write_secs: f64,
+    /// The check's last step: the Jira read and the Jira moves.
+    pub jira: prw_tickets::Step,
 }
 
 impl Report {
@@ -41,6 +43,8 @@ impl Report {
         json!({
             "repos": self.repos, "calls": self.calls, "seconds": self.secs, "names": self.names,
             "failed": self.failed.iter().map(|(repo, why)| json!({"repo": repo, "why": why})).collect::<Vec<_>>(),
+            "jira": {"state": self.jira.state, "summary": self.jira.summary,
+                "lines": self.jira.lines.iter().map(|(text, _)| text).collect::<Vec<_>>()},
             "prs": self.prs.iter().map(|(answer, ticket)| {
                 let mut pr = answer.json();
                 pr["ticket"] = json!(ticket);
@@ -164,6 +168,7 @@ pub fn once(
     prw_fix::act::run(&mut ctx, state_dir);
     prw_reviews::act::run(&mut ctx, state_dir);
     prw_merge::act::run(&mut ctx, state_dir);
+    let jira = prw_tickets::check(state_dir, ctx.conn, now);
     let report = Report {
         repos: repos.len(),
         calls: calls.len(),
@@ -185,6 +190,7 @@ pub fn once(
             .collect(),
         found,
         before,
+        jira,
     };
     log::action(report.summary().trim_end());
     Ok(report)

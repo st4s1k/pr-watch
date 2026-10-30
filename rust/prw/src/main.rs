@@ -13,6 +13,7 @@ mod rebasewords;
 mod reviewwords;
 mod sessions;
 mod state;
+mod tickets;
 mod words;
 
 use std::process::ExitCode;
@@ -23,7 +24,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, mine-review-on, mine-review-off, review-stop, queue-order, review, wait, unwait, check-staged, check-call";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, mine-review-on, mine-review-off, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -119,6 +120,8 @@ fn run(raw: &[String]) -> Reply {
         [word, rest @ ..] if fixwords::answers(word) => {
             fixwords::run(&state_dir, &registry(), &args, word, rest)
         }
+        ["tickets"] => tickets::run(&state_dir, &args),
+        ["jira", rest @ ..] => prw_jira::run(&state_dir, &args, rest),
         ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
         _ => Err(usage(format!(
             "{} is not a word of prw: {WORDS}",

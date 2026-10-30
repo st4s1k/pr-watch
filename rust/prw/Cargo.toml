@@ -16,6 +16,7 @@ prw-merge.workspace = true
 prw-health.workspace = true
 prw-check.workspace = true
 prw-guard.workspace = true
+prw-jira.workspace = true
 rusqlite.workspace = true
 prw-libfile.workspace = true
 prw-pr.workspace = true

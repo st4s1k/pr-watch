@@ -1,0 +1,10 @@
+[
+ "ok",
+ "rows[].key",
+ "rows[].id",
+ "rows[].who",
+ "rows[].ago",
+ "rows[].full",
+ "rows[].body",
+ "rows[].url"
+]

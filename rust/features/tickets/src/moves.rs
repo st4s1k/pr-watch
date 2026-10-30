@@ -1,0 +1,471 @@
+//! Jira moves, made by prw's own code, never by a session (the guard keeps Jira writes out of the sessions). Each point
+//! of a ticket's work (points.rs) moves it to the Jira status Settings › Tickets › Jira moves maps it to: By itself, at
+//! the next check, or Ask me, a question on the ticket's row that Move answers and Not now drops. A move is the
+//! transition Jira offers whose target is that status, else the shortest path of transitions (path.rs); none is no
+//! move, and the row says so: "Jira has no way from Pending to Ready to Test." Nothing leaves Jira's done category, and a
+//! start moves only from To Do. What each point did is kept as the note `jira-move` `KEY:point`: "asked", "declined",
+//! "done" (it moved, or was there) and "unreachable" are final; a failed Jira call is "failed", one line in Errors,
+//! and is tried again at the next check. A ticket whose status comment says "Can QA test it: No" goes to Closed when
+//! its PR merges, never to Ready to Test.
+use prw_core::jira::{Fail, Jira};
+use prw_core::store::Connection;
+use prw_core::{clock, keep, log, settings};
+use prw_errors::Report;
+use serde_json::{json, Value};
+
+use crate::points::{self, POINTS};
+use crate::{path, read};
+
+pub const NONE: &str = "—";
+const KIND: &str = "jira-move";
+const KEPT: i64 = clock::DAY;
+const DEFAULT: [(&str, &str, &str); 4] = [
+    ("start", "In Progress", "auto"),
+    ("pr", "Pending", "auto"),
+    ("merge", "Closed", "auto"),
+    ("story", "Ready to Test", "ask"),
+];
+const STUCK: &str = "Jira has no way";
+
+/// The row of one point: its Jira status (none: no move) and How ("auto" or "ask").
+pub type Row = (Option<String>, String);
+
+/// The four rows of the config: each as saved, a missing or bad part its default (for a new install only).
+pub fn rows(state_dir: &std::path::Path) -> Vec<(&'static str, Row)> {
+    let block = settings::setting(state_dir, "tickets");
+    let saved = &block["jira_moves"];
+    POINTS
+        .iter()
+        .map(|point| {
+            let (_, status, how) = DEFAULT
+                .iter()
+                .find(|(name, ..)| name == point)
+                .copied()
+                .unwrap_or_default();
+            let one = &saved[*point];
+            let said = one["status"]
+                .as_str()
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .unwrap_or(status);
+            let how = one["how"]
+                .as_str()
+                .filter(|how| *how == "auto" || *how == "ask")
+                .unwrap_or(how);
+            let off = *point == "start" && block["in_progress_at_start"] == false && one.is_null();
+            let status = (said != NONE && !off).then(|| said.to_string());
+            (*point, (status, how.to_string()))
+        })
+        .collect()
+}
+
+fn lowered(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or(String::new(), |first| {
+        first.to_lowercase().chain(chars).collect()
+    })
+}
+
+/// {slot: record} as kept.
+fn records(conn: &Connection) -> Vec<(String, Value)> {
+    keep::notes(conn, KIND)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(slot, text)| Some((slot, serde_json::from_str(&text).ok()?)))
+        .collect()
+}
+
+fn record_of(conn: &Connection, key: &str, point: &str) -> Option<Value> {
+    keep::note_get(conn, KIND, &format!("{key}:{point}"))
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+}
+
+/// The record of `key`'s `point`; once the ticket moved ("done") the questions its other points still ask are taken
+/// back ("declined"): a Move on them would send it backwards.
+fn keep_record(
+    conn: &mut Connection,
+    now: i64,
+    one: (&str, &str),
+    status: &str,
+    state: &str,
+    said: &str,
+    why: &str,
+) {
+    let (key, point) = one;
+    if state == "done" {
+        for (slot, mut other) in records(conn) {
+            if other["key"] == key && other["state"] == "asked" {
+                other["state"] = json!("declined");
+                other["said"] = json!("");
+                let _ = keep::note_put(conn, KIND, &slot, &other.to_string());
+            }
+        }
+    }
+    let record = json!({"key": key, "point": point, "status": status, "state": state, "said": said, "why": why, "at": now});
+    let _ = keep::note_put(conn, KIND, &format!("{key}:{point}"), &record.to_string());
+}
+
+fn issue(key: &str) -> String {
+    format!("/rest/api/3/issue/{key}")
+}
+
+fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
+    listed
+        .iter()
+        .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
+}
+
+/// Every comment on `key`, newest first, a page at a time.
+pub fn comments(jira: &Jira, key: &str) -> Result<Vec<Value>, Fail> {
+    let (mut start, mut found) = (0usize, Vec::new());
+    loop {
+        let got = jira.get(&format!(
+            "{}/comment?startAt={start}&maxResults=100&orderBy=-created",
+            issue(key)
+        ))?;
+        let page = got["comments"].as_array().cloned().unwrap_or_default();
+        start += page.len();
+        found.extend(page.iter().cloned());
+        let more = got["total"]
+            .as_u64()
+            .map_or(page.len() >= 100, |total| (start as u64) < total);
+        if page.is_empty() || !more {
+            return Ok(found);
+        }
+    }
+}
+
+/// Whether the story's status comment says QA cannot test it: its "Can QA test it: No" line, or "For QA: No: why".
+fn qa_cannot(jira: &Jira, story: &str) -> Result<bool, Fail> {
+    for comment in comments(jira, story)? {
+        let text = prw_jira::plain(&comment["body"]).replace('*', "");
+        if !text
+            .trim_start_matches('#')
+            .trim_start()
+            .to_lowercase()
+            .starts_with("status")
+        {
+            continue;
+        }
+        let says_no = |line: &str, label: &str| {
+            let line = line.trim().to_lowercase();
+            line.strip_prefix(label)
+                .is_some_and(|rest| rest.trim_start_matches(':').trim().starts_with("no"))
+        };
+        return Ok(text
+            .lines()
+            .any(|line| says_no(line, "can qa test it") || says_no(line, "for qa")));
+    }
+    Ok(false)
+}
+
+/// Move ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Left in Y: done",
+/// "Left in Y: not To Do" for a start, "Jira has no way from Y to X." and on a second line what Jira offers). Takes
+/// the one transition to `status` when Jira offers it, else the shortest path.
+fn to_status(jira: &Jira, key: &str, status: &str, point: &str, why: &str) -> Result<String, Fail> {
+    let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
+    let fields = &ticket["fields"];
+    let name = fields["status"]["name"]
+        .as_str()
+        .unwrap_or("its status")
+        .to_string();
+    let category = fields["status"]["statusCategory"]["key"]
+        .as_str()
+        .unwrap_or("");
+    if path::plain(&name) == path::plain(status) {
+        return Ok(format!("Already in {status}"));
+    }
+    if category == read::DONE {
+        return Ok(format!("Left in {name}: done"));
+    }
+    if point == "start" && category != read::TODO {
+        return Ok(format!("Left in {name}: not To Do"));
+    }
+    let moves = jira.get(&format!("{}/transitions", issue(key)))?;
+    let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
+    if let Some(chosen) = transition(&offered, status) {
+        send(jira, key, chosen)?;
+        let moved = chosen["to"]["name"].as_str().unwrap_or(status);
+        log::action(&format!(
+            "{key}: moved to {moved} in Jira, {}",
+            lowered(why)
+        ));
+        return Ok(format!("Moved to {moved}"));
+    }
+    let project = fields["project"]["key"].as_str().map_or_else(
+        || key.rsplit_once('-').map_or("", |p| p.0).to_string(),
+        String::from,
+    );
+    let kind = fields["issuetype"]["name"].as_str().unwrap_or("");
+    if let Some(route) = path::shortest(jira, &project, kind, &name, &offered, status)? {
+        return walk(jira, key, (&name, offered), &route, (status, why));
+    }
+    let targets: Vec<&str> = offered
+        .iter()
+        .filter_map(|one| one["to"]["name"].as_str())
+        .collect();
+    let offers = if targets.is_empty() {
+        format!("Jira offers no move from {name}.")
+    } else {
+        format!("Jira offers {} from {name}.", targets.join(", "))
+    };
+    Ok(format!("{STUCK} from {name} to {status}.\n{offers}"))
+}
+
+fn send(jira: &Jira, key: &str, chosen: &Value) -> Result<(), Fail> {
+    jira.post(
+        &format!("{}/transitions", issue(key)),
+        &json!({"transition": {"id": chosen["id"]}}),
+    )
+    .map(|_| ())
+}
+
+/// The transitions of `route` (status names, the target last), each step after the first read fresh from Jira; a step
+/// it no longer offers is a failure, tried again at the next check from where the ticket is.
+fn walk(
+    jira: &Jira,
+    key: &str,
+    start: (&str, Vec<Value>),
+    route: &[String],
+    goal: (&str, &str),
+) -> Result<String, Fail> {
+    let (mut at, mut offered) = (start.0.to_string(), Some(start.1));
+    for step in route {
+        let listed = match offered.take() {
+            Some(listed) => listed,
+            None => jira.get(&format!("{}/transitions", issue(key)))?["transitions"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default(),
+        };
+        let chosen = transition(&listed, step).ok_or_else(|| Fail::Failed {
+            status: None,
+            line: format!("Jira no longer offers a move from {at} to {step}"),
+        })?;
+        send(jira, key, chosen)?;
+        at = chosen["to"]["name"].as_str().unwrap_or(step).to_string();
+        let way = if Some(step) != route.last() {
+            format!("on its way to {}, ", goal.0)
+        } else {
+            String::new()
+        };
+        log::action(&format!(
+            "{key}: moved to {at} in Jira, {way}{}",
+            lowered(goal.1)
+        ));
+    }
+    Ok(format!("Moved to {at}"))
+}
+
+fn final_state(said: &str) -> &'static str {
+    if said.starts_with("Moved") || said.starts_with("Already") {
+        "done"
+    } else {
+        "unreachable"
+    }
+}
+
+fn source(key: &str, point: &str) -> String {
+    format!("jira-move:{key}:{point}")
+}
+
+/// Move `key` to `status` for `point` now, and keep what came of it.
+fn make(
+    state_dir: &std::path::Path,
+    conn: &mut Connection,
+    jira: &Jira,
+    now: i64,
+    one: (&str, &str, &str),
+    status: &str,
+) -> String {
+    let (key, point, words) = one;
+    let what = format!("{key}: its move to {status} in Jira failed");
+    match to_status(jira, key, status, point, words) {
+        Ok(said) => {
+            prw_errors::recovered(state_dir, &source(key, point));
+            keep_record(
+                conn,
+                now,
+                (key, point),
+                status,
+                final_state(&said),
+                &said,
+                words,
+            );
+            format!("{key}: {}", said.lines().next().unwrap_or(""))
+        }
+        Err(fail) => {
+            let mut error = Report::new(&source(key, point), "error", &what);
+            error.detail = Some(fail.to_string());
+            error.fix_hint = Some("It is tried again at the next check.".into());
+            prw_errors::report(state_dir, &error);
+            let said = format!(
+                "Move to {status} failed: {}; tried again at the next check",
+                fail.to_string().chars().take(200).collect::<String>()
+            );
+            keep_record(conn, now, (key, point), status, "failed", &said, words);
+            format!("{key}: {what}")
+        }
+    }
+}
+
+/// After each check: each point reached and not handled yet moves its ticket, or is asked on its row, as Settings says.
+/// A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
+pub fn follow(
+    state_dir: &std::path::Path,
+    conn: &mut Connection,
+    jira: &Jira,
+    read: &Value,
+    now: i64,
+) -> Vec<String> {
+    let wanted = rows(state_dir);
+    let reached = points::found(conn, read);
+    forget_failures(state_dir, conn, &reached, &wanted);
+    let mut lines = Vec::new();
+    for (key, point, words) in &reached {
+        let Some((_, (status, how))) = wanted.iter().find(|(name, _)| name == point) else {
+            continue;
+        };
+        let before =
+            record_of(conn, key, point).map(|one| one["state"].as_str().unwrap_or("").to_string());
+        if before.is_some_and(|state| state != "failed") {
+            continue;
+        }
+        let Some(mut status) = status.clone() else {
+            if *point == "merge" {
+                keep_record(conn, now, (key, point), "", "none", "", words);
+            }
+            continue;
+        };
+        if *point == "merge" || *point == "story" {
+            let story = read::all(read)
+                .into_iter()
+                .find(|row| row["key"] == key.as_str())
+                .and_then(|row| row["parent"]["key"].as_str().map(String::from))
+                .unwrap_or_else(|| key.clone());
+            match qa_cannot(jira, &story) {
+                Ok(true) => status = "Closed".into(),
+                Ok(false) => {}
+                Err(fail) => {
+                    lines.push(format!("{key}: its status comment was not read: {fail}"));
+                    continue;
+                }
+            }
+        }
+        if how == "ask" {
+            let said = format!("{}. Move it to {status}?", lowered(words));
+            keep_record(conn, now, (key, point), &status, "asked", &said, words);
+            lines.push(format!("{key}: asks to move to {status}"));
+        } else {
+            lines.push(make(
+                state_dir,
+                conn,
+                jira,
+                now,
+                (key, point, words),
+                &status,
+            ));
+        }
+    }
+    lines
+}
+
+/// A failed move that is not tried again (its point is no longer reached, or its row names another status or no move)
+/// goes from Errors and from the notes.
+fn forget_failures(
+    state_dir: &std::path::Path,
+    conn: &mut Connection,
+    reached: &[(String, &'static str, String)],
+    wanted: &[(&str, Row)],
+) {
+    for (slot, record) in records(conn) {
+        let (key, point) = (
+            record["key"].as_str().unwrap_or(""),
+            record["point"].as_str().unwrap_or(""),
+        );
+        let still = reached.iter().any(|(k, p, _)| k == key && *p == point)
+            && wanted.iter().any(|(p, (status, _))| {
+                *p == point && status.as_deref() == record["status"].as_str()
+            });
+        if record["state"] == "failed" && !still {
+            prw_errors::recovered(state_dir, &source(key, point));
+            let _ = keep::note_del(conn, KIND, &slot);
+        }
+    }
+}
+
+/// Move (`yes`) or Not now on the question of `key`'s row: (ok, message when not). Move makes the move at once; a failed
+/// call answers not ok and the question stays.
+pub fn answer(
+    state_dir: &std::path::Path,
+    conn: &mut Connection,
+    key: &str,
+    point: &str,
+    yes: bool,
+) -> (bool, String) {
+    let Some(record) = record_of(conn, key, point).filter(|one| one["state"] == "asked") else {
+        return (false, "There is nothing to move.".into());
+    };
+    let (now, status, why) = (
+        clock::now(),
+        record["status"].as_str().unwrap_or("").to_string(),
+        record["why"].as_str().unwrap_or("").to_string(),
+    );
+    if !yes {
+        keep_record(conn, now, (key, point), &status, "declined", "", &why);
+        return (true, String::new());
+    }
+    let jira = match Jira::open(state_dir) {
+        Ok(jira) => jira,
+        Err(fail) => return (false, fail.to_string()),
+    };
+    match to_status(&jira, key, &status, point, &why) {
+        Ok(said) => {
+            keep_record(
+                conn,
+                now,
+                (key, point),
+                &status,
+                final_state(&said),
+                &said,
+                &why,
+            );
+            (true, String::new())
+        }
+        Err(fail) => (
+            false,
+            format!(
+                "Move to {status} failed: {}",
+                fail.to_string().chars().take(200).collect::<String>()
+            ),
+        ),
+    }
+}
+
+/// {key: {"text", "hover", "ask": {"point"} or null, "failed", "stuck"}}: what each ticket's row says of its Jira moves:
+/// the question it waits on (the newest), else the words of the newest move of the last day.
+pub fn said(conn: &Connection, now: i64) -> serde_json::Map<String, Value> {
+    let mut all = records(conn);
+    all.sort_by_key(|(_, record)| record["at"].as_i64().unwrap_or(0));
+    let mut found = serde_json::Map::new();
+    for (_, record) in all {
+        let asked = record["state"] == "asked";
+        let words = record["said"].as_str().unwrap_or("");
+        let seen = now - record["at"].as_i64().unwrap_or(0);
+        if !asked && (words.is_empty() || record["state"] == "declined" || seen > KEPT) {
+            continue;
+        }
+        let key = record["key"].as_str().unwrap_or("").to_string();
+        if asked || found.get(&key).is_none_or(|one| one["ask"].is_null()) {
+            let (text, hover) = words.split_once('\n').unwrap_or((words, ""));
+            found.insert(
+                key,
+                json!({"text": text, "hover": hover, "ask": if asked { json!({"point": record["point"]}) } else { Value::Null },
+                    "failed": text.starts_with("Move to"), "stuck": text.starts_with(STUCK)}),
+            );
+        }
+    }
+    found
+}

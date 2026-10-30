@@ -8,6 +8,44 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets in prw, part 1: Jira's adapter, My tickets' reads and moves, and `prw jira`
+
+- **Added** Nothing changes for you yet: this part is built in `prw`, beside the old app, and ships with the switch. `prw`
+  now talks to Jira over HTTPS with the site from `config.json` and the login `prw jira login` saves.
+- **Added** `prw jira` takes the jira-ticket skill's scripts as words: `login`, `fetch`, `root`, `sync`, `text`, `comment`,
+  `create`, `description`, `transition`, `changes`, `attachments` and `render`. With no login each says to run
+  `prw jira login`.
+- **Added** `prw jira comment` fills a status comment's State column from GitHub at every post or `--update`: "Open",
+  "Merged (`<sha>`)" or "Closed". A session never types it.
+- **Added** The check reads your Jira tickets as its last step and keeps them. `GET /api/tickets`, `/read`, `/groups`,
+  `/comments` and `prw tickets --json` answer from that read.
+- **Added** Jira moves work in `prw`: Work starts, Its PR opens, Its PR merges and A story's last subtask merges, by
+  itself or Ask me. A move takes the shortest path of transitions that passes no done, Won't Do, Blocked, Closed or
+  Reopened status but its target. A status no path reaches moves nothing, and the row says why.
+- **Added** A ticket whose status comment says "Can QA test it: No" goes to Closed when its PR merges, never to Ready to Test.
+- **Changed** The guard lets a plan or build session read any ticket with `prw jira` and write only with `comment` and
+  `transition <KEY> <id>` on its ticket's family. `create`, `description put`, `sync`, `changes --mark` and `login` stay
+  refused to every session.
+
+### Tickets in prw, part 1: Jira's adapter, My tickets' reads and moves, and `prw jira`
+
+- **Added** Nothing changes for you yet: this part is built in `prw`, beside the old app, and ships with the switch. `prw`
+  now talks to Jira over HTTPS with the site from `config.json` and the login `prw jira login` saves.
+- **Added** `prw jira` takes the jira-ticket skill's scripts as words: `login`, `fetch`, `root`, `sync`, `text`, `comment`,
+  `create`, `description`, `transition`, `changes`, `attachments` and `render`. With no login each says to run
+  `prw jira login`.
+- **Added** `prw jira comment` fills a status comment's State column from GitHub at every post or `--update`: "Open",
+  "Merged (`<sha>`)" or "Closed". A session never types it.
+- **Added** The check reads your Jira tickets as its last step and keeps them. `GET /api/tickets`, `/read`, `/groups`,
+  `/comments` and `prw tickets --json` answer from that read.
+- **Added** Jira moves work in `prw`: Work starts, Its PR opens, Its PR merges and A story's last subtask merges, by
+  itself or Ask me. A move takes the shortest path of transitions that passes no done, Won't Do, Blocked, Closed or
+  Reopened status but its target. A status no path reaches moves nothing, and the row says why.
+- **Added** A ticket whose status comment says "Can QA test it: No" goes to Closed when its PR merges, never to Ready to Test.
+- **Changed** The guard lets a plan or build session read any ticket with `prw jira` and write only with `comment` and
+  `transition <KEY> <id>` on its ticket's family. `create`, `description put`, `sync`, `changes --mark` and `login` stay
+  refused to every session.
+
 ### Reviews in prw, part 3: The private review of your own PR
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw` now reviews your own PR in private, and nothing goes to GitHub.

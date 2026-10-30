@@ -1,0 +1,106 @@
+//! The statuses Settings › Tickets › Jira moves picks from: each issue type's of the project of each ticket of the kept
+//! read (`/rest/api/3/project/<KEY>/statuses`), kept a day in `pr-watch.db`, read again for a new site or project, or
+//! when asked.
+use prw_core::jira::Jira;
+use prw_core::store::Connection;
+use prw_core::{clock, keep, settings};
+use serde_json::{json, Value};
+
+use crate::{moves, read};
+
+const KEY: &str = "tickets-statuses";
+
+fn projects(read: &Value) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for row in read["rows"].as_array().into_iter().flatten() {
+        if let Some(project) = row["key"]
+            .as_str()
+            .and_then(|key| key.rsplit_once('-'))
+            .map(|(p, _)| p.to_string())
+        {
+            if !found.contains(&project) {
+                found.push(project);
+            }
+        }
+    }
+    found
+}
+
+fn kept(conn: &Connection) -> Value {
+    keep::serve_get(conn, KEY)
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+/// {"names", "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
+fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now: i64) -> Value {
+    let site = settings::setting(state_dir, "jira_site")
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('/')
+        .to_string();
+    let projects = projects(&read::kept(conn));
+    let was = kept(conn);
+    let same = was["site"] == site.as_str() && was["projects"] == json!(projects);
+    let young = was["at"].as_i64().is_some_and(|at| now - at < clock::DAY);
+    if same && !fresh && young {
+        return was;
+    }
+    let nothing = json!({"names": [], "projects": projects, "at": 0});
+    let Ok(jira) = Jira::open(state_dir) else {
+        return if same { was } else { nothing };
+    };
+    if projects.is_empty() {
+        return nothing;
+    }
+    let mut names: Vec<String> = Vec::new();
+    for project in &projects {
+        match jira.get(&format!("/rest/api/3/project/{project}/statuses")) {
+            Ok(listed) => {
+                for status in listed
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|kind| kind["statuses"].as_array().into_iter().flatten())
+                {
+                    if let Some(name) = status["name"]
+                        .as_str()
+                        .filter(|name| !names.iter().any(|seen| seen == name))
+                    {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+            Err(fail) => {
+                let mut left = if same { was } else { nothing };
+                left["failed"] = json!(fail.to_string());
+                return left;
+            }
+        }
+    }
+    let found = json!({"at": now, "site": site, "projects": projects, "names": names});
+    let _ = keep::serve_put(conn, KEY, &found.to_string());
+    found
+}
+
+/// The part's answer: {"names", "projects", "at", "rows": {point: {"status": a name or "—", "how"}}}.
+pub fn shown(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool) -> Value {
+    let found = statuses(state_dir, conn, fresh, clock::now());
+    let rows: serde_json::Map<String, Value> = moves::rows(state_dir)
+        .into_iter()
+        .map(|(point, (status, how))| {
+            (
+                point.to_string(),
+                json!({"status": status.unwrap_or_else(|| moves::NONE.to_string()), "how": how}),
+            )
+        })
+        .collect();
+    let at = found["at"]
+        .as_i64()
+        .filter(|at| *at > 0)
+        .map_or(String::new(), clock::stamp);
+    json!({"names": found["names"], "projects": found["projects"], "at": at, "rows": rows})
+}

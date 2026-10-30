@@ -1,13 +1,136 @@
-//! The state tables of a ticket's step and of the question a session asks you on a ticket.
+//! My tickets: the state tables of a ticket's step and its question, the check's Jira read, Jira moves and the tab's
+//! answer.
 #![deny(clippy::wildcard_enum_match_arm)]
+mod comments;
+mod moves;
+mod path;
+mod points;
 mod question;
+mod read;
+mod statuses;
 mod step;
+mod view;
 
+use std::path::Path;
+use std::time::Instant;
+
+use prw_core::jira::{Fail, Jira};
+use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_core::{clock, log};
+use prw_errors::Report;
+use serde_json::Value;
+
+pub use comments::listed as comments;
+pub use moves::answer as move_answer;
+pub use statuses::shown as jira_moves;
+pub use view::{answer, groups_of};
 
 pub fn register(registry: &mut Registry) {
     registry.add(step::table());
     registry.add(question::table());
+}
+
+/// The check's Jira read, its last step: how it went, for the check's steps.
+pub struct Step {
+    /// `done`, `failed` or `skipped`.
+    pub state: &'static str,
+    pub summary: String,
+    /// What it did, one line each, and whether it is amber.
+    pub lines: Vec<(String, bool)>,
+    pub seconds: f64,
+}
+
+impl Step {
+    fn skipped(summary: &str) -> Step {
+        Step {
+            state: "skipped",
+            summary: summary.into(),
+            lines: Vec::new(),
+            seconds: 0.0,
+        }
+    }
+}
+
+const SOURCE: &str = "tickets";
+
+fn failed_read(
+    state_dir: &Path,
+    conn: &mut Connection,
+    fail: &Fail,
+    now: i64,
+    began: Instant,
+) -> Step {
+    let mut data = read::kept(conn);
+    data["failedAt"] = Value::String(clock::stamp(now));
+    data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
+    read::keep_read(conn, &data);
+    let mut error = Report::new(SOURCE, "error", "My tickets' read of Jira failed");
+    error.detail = Some(fail.to_string());
+    error.fix_hint = Some("It is tried again at the next check.".into());
+    prw_errors::report(state_dir, &error);
+    Step {
+        state: "failed",
+        summary: "Jira did not answer".into(),
+        lines: vec![(fail.to_string(), true)],
+        seconds: began.elapsed().as_secs_f64(),
+    }
+}
+
+/// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
+pub fn check(state_dir: &Path, conn: &mut Connection, now: i64) -> Step {
+    let began = Instant::now();
+    let jira = match Jira::open(state_dir) {
+        Ok(jira) => jira,
+        Err(Fail::NoLogin(why)) => {
+            return Step::skipped(if why.starts_with("no Jira site") {
+                "not set up"
+            } else {
+                "no Jira login: run `prw jira login`"
+            })
+        }
+        Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
+    };
+    let data = match read::fetch(&jira, now) {
+        Ok(data) => data,
+        Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
+    };
+    read::keep_read(conn, &data);
+    prw_errors::recovered(state_dir, SOURCE);
+    let lines = moves::follow(state_dir, conn, &jira, &data, now);
+    let count = data["rows"].as_array().map_or(0, Vec::len);
+    log::action(&format!(
+        "tickets: {count} tickets read from Jira, {} moves",
+        lines.len()
+    ));
+    Step {
+        state: "done",
+        summary: format!("{count} tickets"),
+        lines: lines.into_iter().map(|line| (line, false)).collect(),
+        seconds: began.elapsed().as_secs_f64(),
+    }
+}
+
+/// The tab opened: Jira is read again when the kept read is older than one minute, the moves left to the next check.
+pub fn opened(state_dir: &Path, conn: &mut Connection, now: i64) {
+    let kept = read::kept(conn);
+    let young = kept["at"]
+        .as_str()
+        .and_then(clock::parse)
+        .is_some_and(|at| now - at < 60)
+        && kept["failedAt"].is_null();
+    if young {
+        return;
+    }
+    let began = Instant::now();
+    if let Ok(jira) = Jira::open(state_dir) {
+        match read::fetch(&jira, now) {
+            Ok(data) => read::keep_read(conn, &data),
+            Err(fail) => {
+                failed_read(state_dir, conn, &fail, now, began);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

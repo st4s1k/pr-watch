@@ -1,0 +1,13 @@
+[
+ "names",
+ "projects",
+ "at",
+ "rows.start.status",
+ "rows.start.how",
+ "rows.pr.status",
+ "rows.pr.how",
+ "rows.merge.status",
+ "rows.merge.how",
+ "rows.story.status",
+ "rows.story.how"
+]

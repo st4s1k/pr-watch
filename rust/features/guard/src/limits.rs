@@ -1,0 +1,120 @@
+//! What one session may: its kind, the folders it works in, and the Jira keys it comments on. They travel in the hook's
+//! command line, out of the session's reach.
+use std::path::{Component, Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::kinds::{Kind, Spec};
+
+#[derive(Deserialize)]
+struct Raw {
+    kind: String,
+    #[serde(default)]
+    folders: Vec<String>,
+    /// Folders it may only read.
+    #[serde(default)]
+    read: Vec<String>,
+    #[serde(default)]
+    jira_keys: Vec<String>,
+    /// The path `prw` was started from, so a file of that name in a worktree is no `prw`.
+    #[serde(default)]
+    prw: String,
+}
+
+pub struct Limits {
+    pub spec: &'static Spec,
+    folders: Vec<PathBuf>,
+    readable: Vec<PathBuf>,
+    pub jira_keys: Vec<String>,
+    pub prw: String,
+}
+
+impl Limits {
+    pub fn parse(json: &str) -> Result<Limits, String> {
+        let raw: Raw = serde_json::from_str(json)
+            .map_err(|why| format!("its limits cannot be read ({why})"))?;
+        let kind = Kind::parse(&raw.kind)
+            .ok_or_else(|| format!("{} is no kind of session ({})", raw.kind, Kind::names()))?;
+        let folders: Vec<PathBuf> = raw
+            .folders
+            .iter()
+            .chain(std::iter::once(
+                &std::env::temp_dir().to_string_lossy().into_owned(),
+            ))
+            .map(|folder| resolve(Path::new(folder), Path::new("/")))
+            .collect();
+        let readable = folders
+            .iter()
+            .cloned()
+            .chain(
+                raw.read
+                    .iter()
+                    .map(|folder| resolve(Path::new(folder), Path::new("/"))),
+            )
+            .collect();
+        Ok(Limits {
+            spec: kind.spec(),
+            folders,
+            readable,
+            jira_keys: raw.jira_keys,
+            prw: raw.prw,
+        })
+    }
+
+    /// True when `path` (as the session wrote it, from `cwd`) is inside the folders it may write in.
+    pub fn may_write(&self, path: &str, cwd: &Path) -> bool {
+        inside(&resolve(&expand(path), cwd), &self.folders)
+    }
+
+    /// True when `path` is inside the folders it may read.
+    pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
+        inside(&resolve(&expand(path), cwd), &self.readable)
+    }
+}
+
+fn inside(path: &Path, folders: &[PathBuf]) -> bool {
+    folders.iter().any(|folder| path.starts_with(folder))
+}
+
+/// `~` is the home folder.
+fn expand(path: &str) -> PathBuf {
+    match (path.strip_prefix("~/"), dirs_home()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        (None, Some(home)) if path == "~" => home,
+        _ => PathBuf::from(path),
+    }
+}
+
+fn dirs_home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
+/// The path made absolute from `cwd`, its `..` taken out, and its deepest existing part with symlinks followed.
+fn resolve(path: &Path, cwd: &Path) -> PathBuf {
+    let mut clean = PathBuf::new();
+    for part in cwd.join(path).components() {
+        match part {
+            Component::ParentDir => {
+                clean.pop();
+            }
+            Component::CurDir => {}
+            other => clean.push(other),
+        }
+    }
+    let mut rest = Vec::new();
+    let mut head = clean.clone();
+    loop {
+        if let Ok(real) = head.canonicalize() {
+            return rest.iter().rev().fold(real, |path, part| path.join(part));
+        }
+        match (head.file_name().map(|name| name.to_owned()), head.parent()) {
+            (Some(name), Some(parent)) => {
+                rest.push(name);
+                head = parent.to_path_buf();
+            }
+            _ => return clean,
+        }
+    }
+}

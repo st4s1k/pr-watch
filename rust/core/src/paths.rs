@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 6] = [
+pub const ENTRIES: [Entry; 7] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -28,6 +28,11 @@ pub const ENTRIES: [Entry; 6] = [
         path: "sessions/<id>.sock",
         owner: "prw-core's session host",
         lifetime: "while the session's host runs; a left-behind one is forgotten at the next `prw sessions`",
+    },
+    Entry {
+        path: "macwait/<pid>.json",
+        owner: "prw-core's macwait",
+        lifetime: "while a session waits for the computer to be less loaded",
     },
     Entry {
         path: "hosts/<version>/",

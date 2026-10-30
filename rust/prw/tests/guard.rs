@@ -1,0 +1,333 @@
+//! Sessions in prw, part 2 end to end: `prw guard <limits>` is the PreToolUse hook of a session (the tool call's JSON on
+//! stdin; exit 2 and one line on stderr refuse it), the kind's word table gives the first prompt's block and the
+//! permission rules, and a heavy build waits while the computer is loaded (`prw mac-waits`).
+use std::fs;
+use std::path::Path;
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+use testkit::{Run, Sandbox};
+
+const PRW: &str = env!("CARGO_BIN_EXE_prw");
+const KINDS: [&str; 7] = [
+    "review", "fix", "conflict", "check", "plan", "build", "chat",
+];
+
+/// A sandbox with a worktree for the session to work in.
+fn world() -> (Sandbox, String) {
+    let s = Sandbox::new(PRW);
+    let work = s.home().join("work");
+    fs::create_dir_all(&work).expect("a worktree");
+    fs::write(work.join("a.txt"), "a\n").expect("a file");
+    let folder = work.to_string_lossy().into_owned();
+    (s, folder)
+}
+
+fn limits(kind: &str, folder: &str, jira_keys: &[&str]) -> String {
+    json!({"kind": kind, "folders": [folder], "jira_keys": jira_keys}).to_string()
+}
+
+/// The hook as Claude Code runs it: the call on stdin, the limits as the one argument.
+fn hook(s: &Sandbox, limits: &str, call: Value) -> Run {
+    s.prw_with(&[], &call.to_string(), &["guard", limits])
+}
+
+fn bash(s: &Sandbox, limits: &str, folder: &str, command: &str) -> Run {
+    hook(
+        s,
+        limits,
+        json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder}),
+    )
+}
+
+fn refused(run: &Run) -> bool {
+    run.code == 2 && run.err.lines().count() == 1 && !run.err.trim().is_empty()
+}
+
+fn words(s: &Sandbox, kind: &str) -> Value {
+    s.prw(&["guard", "words", kind, "--json"]).json()
+}
+
+#[test]
+fn the_guard_keeps_a_session_inside_its_kind() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let review = limits("review", &folder, &[]);
+    let chat = limits("chat", &folder, &[]);
+
+    // git: PR Watch pushes, a session reads
+    let push = bash(&s, &fix, &folder, "git push origin HEAD");
+    assert!(refused(&push), "{}", push.err);
+    assert!(push.err.contains("prw fixes-staged"), "{}", push.err);
+    assert_eq!(bash(&s, &fix, &folder, "git diff HEAD").code, 0);
+    assert_eq!(bash(&s, &fix, &folder, "git add a.txt").code, 0);
+    assert!(refused(&bash(&s, &review, &folder, "git add a.txt")));
+    assert!(refused(&bash(&s, &fix, &folder, "git commit -m x")));
+    assert!(refused(&bash(&s, &fix, &folder, "git -C /etc status")));
+    assert!(refused(&bash(&s, &fix, &folder, "git diff --output=x")));
+
+    // prw: only the words of the kind's table
+    assert_eq!(bash(&s, &fix, &folder, "prw fixes-staged").code, 0);
+    assert!(refused(&bash(&s, &review, &folder, "prw fixes-staged")));
+    assert!(refused(&bash(&s, &fix, &folder, "prw serve")));
+    assert!(refused(&bash(
+        &s,
+        &fix,
+        &folder,
+        "prw fixes-staged --state-dir /x"
+    )));
+    assert_eq!(bash(&s, &chat, &folder, "prw read pr orders 12").code, 0);
+    assert!(refused(&bash(
+        &s,
+        &chat,
+        &folder,
+        "prw read nothing orders 12"
+    )));
+
+    // one plain command per call
+    for command in [
+        "cat a | grep b",
+        "ls && ls",
+        "ls; ls",
+        "echo $(ls)",
+        "echo `ls`",
+        "ls > out",
+    ] {
+        assert!(refused(&bash(&s, &fix, &folder, command)), "{command}");
+    }
+
+    // gh: reads only
+    assert_eq!(bash(&s, &fix, &folder, "gh pr view 12").code, 0);
+    assert!(refused(&bash(&s, &fix, &folder, "gh pr merge 12")));
+    assert!(refused(&bash(
+        &s,
+        &fix,
+        &folder,
+        "gh api -X POST repos/o/r/merges"
+    )));
+
+    // files: only inside the folders
+    let inside = format!("{folder}/a.txt");
+    let read = |path: &str| {
+        hook(
+            &s,
+            &fix,
+            json!({"tool_name": "Read", "tool_input": {"file_path": path}, "cwd": folder}),
+        )
+    };
+    assert_eq!(read(&inside).code, 0);
+    assert!(refused(&read("/etc/hosts")));
+    assert!(refused(&read(&format!(
+        "{folder}/../../../../../../../../../etc/hosts"
+    ))));
+    let write = |path: &str| {
+        hook(
+            &s,
+            &fix,
+            json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder}),
+        )
+    };
+    assert_eq!(write(&format!("{folder}/new.txt")).code, 0);
+    assert!(refused(&write("/etc/hosts")));
+    assert!(refused(&bash(&s, &fix, &folder, "cat /etc/hosts")));
+
+    // a merge or a Jira write through a tool
+    let merge = hook(
+        &s,
+        &fix,
+        json!({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}),
+    );
+    assert!(refused(&merge));
+
+    // a call it cannot read is refused
+    assert!(refused(&s.prw_with(&[], "not json", &["guard", &fix])));
+    assert!(refused(&s.prw_with(
+        &[],
+        "{}",
+        &["guard", "{\"kind\": \"nothing\"}"]
+    )));
+}
+
+#[test]
+fn a_session_writes_to_jira_only_on_its_ticket_family() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &["API-1", "API-2"]);
+    assert_eq!(
+        bash(&s, &plan, &folder, "prw jira comment API-1 note.md").code,
+        0
+    );
+    assert_eq!(
+        bash(&s, &plan, &folder, "prw jira transition API-2 31").code,
+        0
+    );
+    assert!(refused(&bash(
+        &s,
+        &plan,
+        &folder,
+        "prw jira comment API-9 note.md"
+    )));
+    assert!(refused(&bash(
+        &s,
+        &plan,
+        &folder,
+        "prw jira create body.md"
+    )));
+    assert!(refused(&bash(
+        &s,
+        &plan,
+        &folder,
+        "prw jira description API-1 put b.md"
+    )));
+    let fix = limits("fix", &folder, &["API-1"]);
+    assert!(refused(&bash(
+        &s,
+        &fix,
+        &folder,
+        "prw jira comment API-1 note.md"
+    )));
+    let jira = hook(
+        &s,
+        &fix,
+        json!({"tool_name": "mcp__atlassian__createJiraIssue", "tool_input": {}}),
+    );
+    assert!(refused(&jira));
+}
+
+#[test]
+fn a_refusal_answers_in_under_twenty_milliseconds() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let best = (0..7)
+        .map(|_| {
+            let start = Instant::now();
+            let run = bash(&s, &fix, &folder, "git push");
+            assert!(refused(&run));
+            start.elapsed()
+        })
+        .min()
+        .unwrap();
+    assert!(best < Duration::from_millis(20), "{best:?}");
+}
+
+#[test]
+fn the_word_block_lists_exactly_the_kinds_table() {
+    let (s, _) = world();
+    for kind in KINDS {
+        let table = words(&s, kind);
+        let names: Vec<String> = table["words"]
+            .as_array()
+            .expect("words")
+            .iter()
+            .flat_map(|word| {
+                let name = word["name"].as_str().unwrap().to_string();
+                let forms = word["forms"].as_array().unwrap();
+                if forms.is_empty() {
+                    vec![format!("prw {name}")]
+                } else {
+                    forms
+                        .iter()
+                        .map(|form| match form.as_str().unwrap() {
+                            "" => format!("prw {name}"),
+                            form => format!("prw {name} {form}"),
+                        })
+                        .collect()
+                }
+            })
+            .collect();
+        assert!(!names.is_empty(), "{kind} has no words");
+        let block = table["block"].as_str().expect("a block");
+        let listed: Vec<&str> = block
+            .lines()
+            .filter_map(|line| line.strip_prefix("- `"))
+            .filter_map(|line| line.split_once('`').map(|(command, _)| command))
+            .collect();
+        let mut asked: Vec<&str> = names.iter().map(String::as_str).collect();
+        asked.sort_unstable();
+        let mut seen = listed.clone();
+        seen.sort_unstable();
+        assert_eq!(asked, seen, "{kind}");
+        assert!(
+            block
+                .trim_end()
+                .ends_with("one plain command per call, no pipe, && or $(…)."),
+            "{kind}: {block}"
+        );
+        for skill in table["skills"].as_array().unwrap() {
+            let rule = format!("Skill({})", skill.as_str().unwrap());
+            assert!(
+                table["permissions"].to_string().contains(&rule),
+                "{kind}: {rule}"
+            );
+        }
+        for name in &names {
+            let rule = format!("Bash({name}");
+            assert!(
+                table["permissions"].to_string().contains(&rule),
+                "{kind}: {rule}"
+            );
+        }
+    }
+    let fix = words(&s, "fix")["block"].to_string();
+    let review = words(&s, "review")["block"].to_string();
+    assert!(fix.contains("prw fixes-staged") && !review.contains("prw fixes-staged"));
+    assert!(s.prw(&["guard", "words", "nothing"]).code != 0);
+}
+
+#[test]
+fn a_heavy_build_waits_while_the_computer_is_loaded() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let call = json!({"tool_name": "Bash", "tool_input": {"command": "cargo test"}, "cwd": folder});
+
+    // not loaded: no wait, no mark
+    let quick = s.prw_with(&[("PRW_LOAD", "0.1")], &call.to_string(), &["guard", &fix]);
+    assert_eq!(quick.code, 0);
+    assert!(s.prw(&["mac-waits", "--json"]).json()["waits"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+
+    // loaded: it waits, leaves a mark, and goes on at the limit
+    let mut command = s.command(Path::new(PRW));
+    command
+        .args(["guard", &fix])
+        .env("PRW_LOAD", "9999")
+        .env("PRW_MACWAIT_POLL_MS", "50")
+        .env("PRW_MACWAIT_LIMIT_S", "3")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut waiting = command.spawn().expect("the guard runs");
+    std::io::Write::write_all(
+        &mut waiting.stdin.take().unwrap(),
+        call.to_string().as_bytes(),
+    )
+    .unwrap();
+    let start = Instant::now();
+    let listed = loop {
+        let waits = s.prw(&["mac-waits", "--json"]).json()["waits"].clone();
+        if !waits.as_array().unwrap().is_empty() || start.elapsed() > Duration::from_secs(10) {
+            break waits;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(listed[0]["pid"], waiting.id());
+    assert!(s.prw(&["mac-waits"]).out.contains("waits for the Mac"));
+    let status = waiting.wait().expect("it ends");
+    assert!(status.success(), "it goes on at the limit");
+    assert!(s.prw(&["mac-waits", "--json"]).json()["waits"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+
+    // a command that is no build does not wait
+    let started = Instant::now();
+    let ls = s.prw_with(
+        &[("PRW_LOAD", "9999")],
+        &json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string(),
+        &["guard", &fix],
+    );
+    assert_eq!(ls.code, 0);
+    assert!(started.elapsed() < Duration::from_secs(2));
+}

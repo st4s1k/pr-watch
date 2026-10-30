@@ -1,0 +1,310 @@
+//! One word table per session kind. From it come the permission rules, the guard's words and the "Your words" block
+//! of the first prompt, so the three cannot drift apart. A kind's table is never empty.
+
+/// One word of `prw` a session may run: its name, the forms after it (`""`: it runs bare) and what it says.
+pub struct Word {
+    pub name: &'static str,
+    pub forms: &'static [&'static str],
+    pub says: &'static str,
+}
+
+const fn word(name: &'static str, forms: &'static [&'static str], says: &'static str) -> Word {
+    Word { name, forms, says }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Review,
+    Fix,
+    Conflict,
+    Check,
+    Plan,
+    Build,
+    Chat,
+}
+
+/// What one kind of session may. A deliberate difference between kinds is a field here, with its reason.
+pub struct Spec {
+    pub name: &'static str,
+    pub words: &'static [Word],
+    /// The skills its first prompt names: all allowed.
+    pub skills: &'static [&'static str],
+    /// git commands that change its folder, besides the reads every kind has (PR Watch commits and pushes).
+    pub git_writes: &'static [&'static str],
+    /// The `gh` reads it may do, as `<noun> <verb>`; `api` is a GET only.
+    pub gh: &'static [&'static str],
+    /// May run the repo's own build and test commands (a review only reads).
+    pub builds: bool,
+}
+
+const REPORT: Word = word(
+    "report",
+    &[""],
+    "tell the maintainer about a problem you cannot solve",
+);
+const LIBFILE: Word = word("libfile", &[""], "read a file of a pinned library");
+const READ_REFS: Word = word(
+    "read",
+    &["refs"],
+    "read the reference repos at their latest main",
+);
+const STEP: Word = word("step", &[""], "say which step of the ticket you are on");
+const ASK: Word = word(
+    "ask",
+    &[""],
+    "ask the maintainer a question on PR Watch's page",
+);
+const QUESTION: Word = word(
+    "question",
+    &[""],
+    "list the questions waiting for an answer",
+);
+const DECIDED: Word = word("decided", &[""], "record a choice the rules settled");
+const JIRA: Word = word(
+    "jira",
+    &["comment", "transition"],
+    "comment on your ticket or move it",
+);
+
+const REVIEW: Spec = Spec {
+    name: "review",
+    words: &[
+        REPORT,
+        LIBFILE,
+        word(
+            "read",
+            &["refs", "code", "pr-checks"],
+            "read the reference repos, the code and the checks",
+        ),
+    ],
+    skills: &["pr-review", "check-reference", "jira-ticket", "writing-std"],
+    git_writes: &[],
+    gh: &[
+        "pr view",
+        "pr diff",
+        "pr checks",
+        "pr list",
+        "run view",
+        "run list",
+        "api",
+    ],
+    builds: false,
+};
+
+const FIX: Spec = Spec {
+    name: "fix",
+    words: &[
+        word("ack", &[""], "mark a finding as read"),
+        word("not-mine", &[""], "say a finding is not for this PR"),
+        word("open", &[""], "list the open items of the PR"),
+        word("reply", &[""], "write a reply to a teammate's comment"),
+        word("comment", &[""], "write a comment on the PR"),
+        word("change-done", &[""], "say a requested change is made"),
+        word(
+            "fixes-staged",
+            &[""],
+            "say your fixes are staged, for PR Watch to push",
+        ),
+        word("claim", &[""], "take a finding"),
+        word("unclaim", &[""], "give a finding back"),
+        word("post-replies", &[""], "post the replies you wrote"),
+        word("net-failed", &[""], "say a step failed on the network"),
+        word("unask", &[""], "take a question back"),
+        word("now", &[""], "set the line the card shows"),
+        word("ticket-needed", &[""], "ask for a ticket"),
+        word("ticket-needed-done", &[""], "say the ticket was made"),
+        word("wait", &[""], "wait for something"),
+        word("unwait", &[""], "stop waiting"),
+        QUESTION,
+        DECIDED,
+        REPORT,
+        LIBFILE,
+        READ_REFS,
+    ],
+    skills: &["pr-fix", "check-reference", "jira-ticket", "writing-std"],
+    git_writes: &["add", "rm", "mv"],
+    gh: &[
+        "pr view",
+        "pr diff",
+        "pr checks",
+        "pr list",
+        "run view",
+        "run list",
+        "api",
+    ],
+    builds: true,
+};
+
+const CONFLICT: Spec = Spec {
+    name: "conflict",
+    words: &[
+        word(
+            "conflicts-solved",
+            &[""],
+            "say every conflict is solved and staged",
+        ),
+        word(
+            "conflicts-call",
+            &[""],
+            "ask the maintainer to decide a conflict",
+        ),
+        REPORT,
+        LIBFILE,
+        READ_REFS,
+    ],
+    skills: &["pr-conflict", "writing-std"],
+    git_writes: &["add", "rm", "mv"],
+    gh: &["pr view", "pr diff"],
+    builds: true,
+};
+
+const CHECK: Spec = Spec {
+    name: "check",
+    words: &[
+        word(
+            "check-staged",
+            &[""],
+            "say your fix is staged, for PR Watch to push",
+        ),
+        word(
+            "check-call",
+            &[""],
+            "ask the maintainer to decide a failing check",
+        ),
+        REPORT,
+        LIBFILE,
+        READ_REFS,
+    ],
+    skills: &["pr-check", "writing-std"],
+    git_writes: &["add", "rm", "mv"],
+    gh: &["pr view", "pr checks", "run view", "run list", "api"],
+    builds: true,
+};
+
+const PLAN: Spec = Spec {
+    name: "plan",
+    words: &[
+        STEP,
+        ASK,
+        QUESTION,
+        DECIDED,
+        word("repo", &[""], "name the one repo the ticket belongs to"),
+        JIRA,
+        REPORT,
+        LIBFILE,
+        READ_REFS,
+    ],
+    skills: &[
+        "pr-implement",
+        "jira-ticket",
+        "check-reference",
+        "ticket-workflow",
+        "writing-std",
+    ],
+    git_writes: &[],
+    gh: &["pr view", "pr list", "issue view", "api"],
+    builds: false,
+};
+
+const BUILD: Spec = Spec {
+    name: "build",
+    words: &[
+        STEP,
+        ASK,
+        QUESTION,
+        DECIDED,
+        word("repo", &[""], "name the one repo the ticket belongs to"),
+        word(
+            "fixes-staged",
+            &[""],
+            "say your change is staged, for PR Watch to push",
+        ),
+        JIRA,
+        REPORT,
+        LIBFILE,
+        READ_REFS,
+    ],
+    skills: &[
+        "pr-implement",
+        "pr-fix",
+        "jira-ticket",
+        "check-reference",
+        "ticket-workflow",
+        "code-style-rules",
+        "writing-std",
+    ],
+    git_writes: &["add", "rm", "mv"],
+    gh: &[
+        "pr view",
+        "pr diff",
+        "pr checks",
+        "pr list",
+        "run view",
+        "run list",
+        "issue view",
+        "api",
+    ],
+    builds: true,
+};
+
+const CHAT: Spec = Spec {
+    name: "chat",
+    words: &[
+        word("chat", &[""], "show a message in the chat"),
+        word("ticket-draft", &[""], "keep the draft of a new ticket"),
+        word(
+            "read",
+            &["refs", "code", "board", "prs", "pr", "pr-checks"],
+            "read the reference repos, the code, the board and the PRs",
+        ),
+        LIBFILE,
+    ],
+    skills: &[
+        "write-ticket",
+        "ticket-briefing",
+        "check-reference",
+        "jira-ticket",
+        "writing-std",
+    ],
+    git_writes: &[],
+    gh: &[
+        "pr view",
+        "pr diff",
+        "pr checks",
+        "pr list",
+        "issue view",
+        "run view",
+        "run list",
+        "api",
+    ],
+    builds: false,
+};
+
+const ALL: [(Kind, &Spec); 7] = [
+    (Kind::Review, &REVIEW),
+    (Kind::Fix, &FIX),
+    (Kind::Conflict, &CONFLICT),
+    (Kind::Check, &CHECK),
+    (Kind::Plan, &PLAN),
+    (Kind::Build, &BUILD),
+    (Kind::Chat, &CHAT),
+];
+
+impl Kind {
+    pub fn parse(name: &str) -> Option<Kind> {
+        ALL.iter()
+            .find(|(_, spec)| spec.name == name)
+            .map(|(kind, _)| *kind)
+    }
+
+    pub fn spec(self) -> &'static Spec {
+        ALL.iter()
+            .find(|(kind, _)| *kind == self)
+            .map(|(_, spec)| *spec)
+            .expect("every kind has a table")
+    }
+
+    pub fn names() -> String {
+        ALL.map(|(_, spec)| spec.name).join(", ")
+    }
+}

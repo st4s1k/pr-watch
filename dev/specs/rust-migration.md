@@ -46,9 +46,10 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 9. **The page and the Swift app stay.** `prw serve` serves the page's files as they are and the JSON their addresses
    read. One exception: the setup screens and Settings are built in rust-install as HTML and CSS with htmx, at /setup
    and /settings, from minijinja templates: a debug build reads them from their files and the open page reloads by
-   itself when one changes, a release packs them into the binary (DECISIONS "The first run is one screen, two when
-   something blocks" and "The pages' templates are minijinja's"); the page itself is not edited until the switch points
-   it at them. The other htmx cards and the Tauri window come after the switch.
+   itself when one changes, a release packs them into the binary, and their folds are remembered in pr-watch.db, not in
+   the browser (DECISIONS "The first run is one screen, two when something blocks", "The pages' templates are
+   minijinja's" and "The page's small memory lives in pr-watch.db"); the page itself is not edited until the switch
+   points it at them. The other htmx cards and the Tauri window come after the switch.
 10. **Every outside write goes through an adapter's write side:** a GitHub write, a git push, a Jira write, a session's
     start, a notification, a file outside prw's state folder.
 11. **No script ships.** Shell scripts are not cross-platform, and Windows has no Python by default. What a script did

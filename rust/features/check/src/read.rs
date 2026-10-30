@@ -1,5 +1,5 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
-use prw_pr::picture::{Checks, Picture, Review};
+use prw_pr::picture::{Checks, Picture, Review, Thread};
 use serde_json::Value;
 
 use crate::ticket;
@@ -31,14 +31,17 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             mine: is_me(text(review, &["author", "login"])),
         })
         .collect();
-    let (mut findings, mut teammate_comments) = (0, 0);
+    let mut findings = 0;
+    let mut threads = Vec::new();
     for thread in list(node, &["reviewThreads", "nodes"]) {
         if thread["isResolved"].as_bool().unwrap_or(false) {
             continue;
         }
-        match is_me(text(&thread["comments"]["nodes"][0], &["author", "login"])) {
-            true => findings += 1,
-            false => teammate_comments += 1,
+        let first = &thread["comments"]["nodes"][0];
+        if is_me(text(first, &["author", "login"])) {
+            findings += 1;
+        } else {
+            threads.push(open_thread(thread, first));
         }
     }
     let picture = Picture {
@@ -60,7 +63,8 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         conflicts: text(node, &["mergeable"]) == "CONFLICTING",
         checks: checks(node),
         findings,
-        teammate_comments,
+        teammate_comments: u32::try_from(threads.len()).unwrap_or(u32::MAX),
+        threads,
         approvals: verdicts(&reviews).0,
         waits: if verdicts(&reviews).1 {
             vec!["changes requested".into()]
@@ -76,6 +80,21 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
     let who =
         (!author.is_empty() && !name.is_empty()).then(|| (author.to_string(), name.to_string()));
     (picture, who)
+}
+
+/// A teammate's open thread: where it is and its first comment.
+fn open_thread(thread: &Value, first: &Value) -> Thread {
+    Thread {
+        id: text(thread, &["id"]).into(),
+        by: text(first, &["author", "login"]).into(),
+        name: text(first, &["author", "name"]).into(),
+        path: text(thread, &["path"]).into(),
+        line: u32::try_from(thread["line"].as_u64().unwrap_or(0)).unwrap_or(0),
+        outdated: thread["isOutdated"].as_bool().unwrap_or(false),
+        body: text(first, &["body"]).into(),
+        url: text(first, &["url"]).into(),
+        at: text(first, &["createdAt"]).into(),
+    }
 }
 
 /// Lines added plus lines deleted.

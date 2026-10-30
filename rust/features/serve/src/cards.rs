@@ -73,15 +73,17 @@ async fn summary(State(app): State<App>) -> Response {
 
 async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
     let shared = &app.shared;
-    if ask.contains_key("ticket") {
-        let said = json!({"ok": false, "message": "No ticket map is kept yet."});
-        return (StatusCode::NOT_FOUND, Json(said)).into_response();
-    }
-    let key = format!(
-        "{}#{}",
-        ask.get("repo").map_or("", String::as_str),
-        ask.get("number").map_or("", String::as_str)
-    );
+    let (key, which) = match ask.get("ticket") {
+        Some(ticket) => (ticket.clone(), Which::Ticket),
+        None => (
+            format!(
+                "{}#{}",
+                ask.get("repo").map_or("", String::as_str),
+                ask.get("number").map_or("", String::as_str)
+            ),
+            which,
+        ),
+    };
     let read = shared
         .reader()
         .map_err(|why| why.to_string())

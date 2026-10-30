@@ -9,7 +9,8 @@ fn part(number: u64) -> String {
          author {{ login ... on User {{ name }} }} \
          reviewRequests(first: 20) {{ nodes {{ requestedReviewer {{ ... on User {{ login }} }} }} }} \
          reviews(last: 100) {{ nodes {{ author {{ login }} state commit {{ oid }} }} }} \
-         reviewThreads(first: 100) {{ nodes {{ isResolved comments(first: 1) {{ nodes {{ author {{ login }} }} }} }} }} \
+         reviewThreads(first: 100) {{ nodes {{ id isResolved isOutdated path line comments(first: 1) {{ nodes {{ \
+         author {{ login ... on User {{ name }} }} body url createdAt }} }} }} }} \
          commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ nodes {{ __typename \
          ... on CheckRun {{ status conclusion isRequired(pullRequestNumber: {number}) }} \
          ... on StatusContext {{ state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }} }} }} "

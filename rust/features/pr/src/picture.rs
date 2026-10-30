@@ -22,6 +22,21 @@ pub struct Review {
     pub mine: bool,
 }
 
+/// A teammate's open thread on your PR: its first comment.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Thread {
+    pub id: String,
+    pub by: String,
+    pub name: String,
+    pub path: String,
+    pub line: u32,
+    pub outdated: bool,
+    pub body: String,
+    pub url: String,
+    pub at: String,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Picture {
@@ -49,6 +64,8 @@ pub struct Picture {
     pub findings: u32,
     /// Open comments of teammates.
     pub teammate_comments: u32,
+    /// Those open comments, one thread each.
+    pub threads: Vec<Thread>,
     pub approvals: u32,
     /// Why the merge waits, one word each (a review requested, a ticket not ready).
     pub waits: Vec<String>,

@@ -445,9 +445,14 @@ fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
 fn world(s: &Sandbox) {
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/auth", "name": "auth"}]}"#);
     let thread = |resolved: bool| json!({"isResolved": resolved, "comments": {"nodes": [{"author": {"login": "me"}}]}});
+    let said = |id: &str, by: &str| {
+        json!({"id": id, "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 7,
+        "comments": {"nodes": [{"author": {"login": by, "name": format!("Name of {by}")}, "body": "Why?", "url": format!("https://x/{id}"), "createdAt": "2026-10-30T09:00:00Z"}]}})
+    };
     let review = json!({"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h167"}}]});
     let orders = json!({"data": {"repository": {
-        "pr167": node(167, "me", "ORD-5 Add the thing", json!({"reviews": review, "reviewThreads": {"nodes": [thread(false), thread(false), thread(true)]}})),
+        "pr167": node(167, "me", "ORD-5 Add the thing", json!({"reviews": review, "reviewThreads": {"nodes": [thread(false), thread(false), thread(true),
+            said("T1", "lena"), said("T2", "omar"), said("T3", "lena")]}})),
         "pr170": node(170, "me", "Move it", json!({"mergeStateStatus": "BEHIND"})),
     }}});
     let auth = json!({"data": {"repository": {"pr9": node(9, "dana", "Fix the auth thing", json!({"headRefName": "bugfix/auth-12-x"}))}}});
@@ -457,6 +462,22 @@ fn world(s: &Sandbox) {
         answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
         answer(&["api", "graphql"], &["name=auth"], auth.to_string()),
     ]}).to_string());
+}
+
+/// orders#170 merges: the next check reads it by its number and keeps it merged.
+fn merged(s: &Sandbox) {
+    let orders = json!({"data": {"repository": {
+        "pr167": node(167, "me", "ORD-5 Add the thing", json!({})),
+        "pr170": node(170, "me", "Move it", json!({"merged": true, "closed": true})),
+    }}});
+    s.world(&json!({"answers": [
+        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+        answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n".into()),
+        answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
+        answer(&["api", "graphql"], &["name=auth"], json!({"data": {"repository": {"pr9": node(9, "dana", "Fix the auth thing", json!({}))}}}).to_string()),
+    ]}).to_string());
+    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
 }
 
 fn card<'a>(status: &'a Value, key: &str) -> &'a Value {
@@ -566,6 +587,10 @@ fn prw_serve_gives_the_cards() {
     world(&s);
     let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
+    for event in ["read", "plan"] {
+        let moved = s.prw(&["state", "move", "step", "ORD-5", event, "--by", "session"]);
+        assert_eq!(moved.code, 0, "{}", moved.err);
+    }
     let server = Server::start(&s, &[("PRW_NOW", T0)]);
     let get = |path: &str| server.api("GET", path, &json!({}));
 
@@ -587,6 +612,33 @@ fn prw_serve_gives_the_cards() {
         "{missing:?}"
     );
     assert_eq!(fixing["ready"]["ready"], false);
+
+    // The teammates' comments in groups per author, and the ticket's steps under the card.
+    let from = &fixing["fromReviewers"];
+    assert_eq!(from["count"], 3);
+    assert_eq!(from["threads"].as_array().unwrap().len(), 3);
+    assert_eq!(from["threads"][0]["path"], "src/a.rs");
+    assert_eq!(from["threads"][0]["comments"][0]["body"], "Why?");
+    assert_eq!(from["groups"][0]["by"], "lena");
+    assert_eq!(from["groups"][0]["count"], 2);
+    assert_eq!(from["groups"][1]["by"], "omar");
+    let stages: Vec<(&str, &str)> = fixing["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["name"].as_str().unwrap(), s["state"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        stages,
+        [
+            ("Read", "done"),
+            ("Plan", "run"),
+            ("Build", "wait"),
+            ("Test", "wait"),
+            ("PR", "wait")
+        ]
+    );
+    assert_eq!(card(&status, "orders#170")["steps"], json!([]));
     let auth = status["repos"]
         .as_array()
         .unwrap()
@@ -612,6 +664,17 @@ fn prw_serve_gives_the_cards() {
         "Merged"
     );
     assert_eq!(get("/api/map?repo=orders&number=999").code, 404);
+
+    // A ticket's map: its steps, and the PRs it has.
+    let ticket = get("/api/map?ticket=ORD-5").json();
+    reads(&ticket, "mapticket");
+    assert_eq!(ticket["now"]["state"], "Planning");
+    assert_eq!(ticket["prs"][0]["pr"], "orders#167");
+    assert_eq!(
+        ticket["toGo"].as_array().unwrap().last().unwrap()["state"],
+        "Done"
+    );
+    assert_eq!(get("/api/map?ticket=NONE-1").code, 404);
     let public = s.prw(&["cards", "--json"]).json();
     reads(&public, "cards");
     assert_eq!(public["version"], 1);
@@ -656,5 +719,17 @@ fn prw_serve_gives_the_cards() {
     }
     nothing_crosses(&drawn);
     assert_eq!(get("/api/map/review/diagram").json()["ok"], true);
+
+    // A merged PR of yours is on the Merged list with its title and branch.
+    assert_eq!(status["merged"]["mine"], json!([]));
+    merged(&s);
+    let after = get("/api/status").json();
+    reads(&after, "status");
+    let list = after["merged"]["mine"].as_array().unwrap();
+    assert_eq!(list.len(), 1, "{after:#}");
+    assert_eq!(list[0]["title"], "Move it");
+    assert_eq!(list[0]["branch"], "feature/x-170");
+    assert_eq!(list[0]["url"], "https://github.com/acme/orders/pull/170");
+    assert_eq!(after["merged"]["prs"], json!([]));
     server.stop();
 }

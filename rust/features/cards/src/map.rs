@@ -13,6 +13,8 @@ pub enum Which {
     Pr,
     /// A teammate's PR you review: its review's pass.
     Review,
+    /// A ticket: its steps, Reading to Done, with the PRs it has.
+    Ticket,
 }
 
 /// The kind of owner a state has, as the diagram colours it.
@@ -59,6 +61,7 @@ pub fn map(
     let (tbl, part) = match which {
         Which::Pr => (PR, "pr"),
         Which::Review => ("pass", "review"),
+        Which::Ticket => ("step", "step"),
     };
     let (Some(table), Some(kept)) = (reg.table(tbl), door::read(conn, tbl, key)?) else {
         return Ok(None);
@@ -99,15 +102,22 @@ pub fn map(
         .collect();
     let cards = read::all(conn, reg)?;
     let me = cards.iter().find(|card| card.key == key);
-    let ticket = me.map(|card| card.pic.ticket.clone()).unwrap_or_default();
+    let ticket = match which {
+        Which::Ticket => key.to_string(),
+        _ => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
+    };
     let prs: Vec<Value> = cards
         .iter()
         .filter(|card| !ticket.is_empty() && card.pic.ticket == ticket)
         .map(|card| json!({"pr": card.key, "state": card.word, "label": card.say()}))
         .collect();
     let started = moves.first().map(|row| row.to.as_str());
+    let whole = match which {
+        Which::Ticket => ["read", "plan"],
+        _ => ["draft", "in_review"],
+    };
     Ok(Some(json!({
-        "ok": true, "pr": key, "ticket": (!ticket.is_empty()).then_some(ticket), "story": null, "prs": prs,
+        "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(ticket), "story": null, "prs": prs,
         "done": done, "taken": taken, "toGo": going,
         "now": {
             "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
@@ -116,6 +126,6 @@ pub fn map(
             "running": !ended && !kept.parked && matches!(owner, Owner::Session(_) | Owner::App),
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),
-        "partial": started.is_some_and(|id| !["draft", "in_review"].contains(&id)),
+        "partial": started.is_some_and(|id| !whole.contains(&id)),
     })))
 }

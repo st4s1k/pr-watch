@@ -3,9 +3,12 @@
 //! `prw cards --json`.
 mod diagram;
 mod map;
+mod merged;
 mod read;
 mod ready;
 mod status;
+mod steps;
+mod team;
 
 pub use diagram::{diagram, Part};
 pub use map::{map, Which};

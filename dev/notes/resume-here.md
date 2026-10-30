@@ -1,6 +1,6 @@
 # Now (2026-10-30 12:30 EET, pr-watch-dev)
 
-- RESTART at about 12:50 for a Claude update: agents (1), (3) and (5) may have stopped half-way. Check the queue and DECISIONS for their commits and redo what is missing. In flight, agents of this session: Check each claim before relaying:
+- Agents (1), (3) and (5) still run (12:55); their reports arrive after /clear: check each claim. Once all three are done, tell the maintainer: they wait for them to restart Claude Code for an update. If a restart came first, check the queue and DECISIONS for their commits and redo what is missing. In flight: Check each claim before relaying:
   (1) Board parity: restores "Builds may use"'s number box per choice and the effect line per menu row (lost when the board moved from the plugin to the egui window, 25eb5cbb0), lists every other control the old panes had that the window lacks, queues tools items first in line. Check its list against `git show 25eb5cbb0^:<file>`.
   (2) DONE: board-text-in-card queued (M, bug), 2nd in tools after Restart to update (building then). Correction told to the maintainer: End does ask first (a one-entry menu); "End last" stands on its own.
   (3) Runners card: a tools item. A paused runner says "Paused by you · <time>" in amber; one meaning per colour; "Pause all", "Stop all", "Resume all". Also a DECISIONS entry for the story Stages map (every box readable, the boxes holding a subtask highlighted, the legend fixed), parked for the htmx move, and a Then on DECISIONS ~3265 (ux-sweep dropped).

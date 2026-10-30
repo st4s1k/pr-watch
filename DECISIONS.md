@@ -6090,6 +6090,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (grey, amber or red), and that % is written on the axis in the same colour. Why: the maintainer, "I want a
   horizontal line ... dashed, whole chart width length, showing the hovered vertical percentage value in the week used
   color in the percentages axis", quiz "Build as drawn" (tools item week-hover-line).
+- **A runner's session row says where it runs and on which model (2026-10-31).** Each running session's row in
+  Sessions › Runners and its lane's In flight line say where it runs and on which model at its effort ("Antigravity ·
+  Sonnet 5.5 high", "Claude · Sonnet 5.5 high"); a Claude session that took over from a refused Antigravity one adds
+  "(Antigravity out till HH:MM)"; the pid moves into the row's hover; a session whose source or model the read cannot
+  tell shows "source unknown" in red; it builds on the Rust read of the sessions (part 4 of the devboard's read in
+  Rust). Why: the maintainer, "also would be nice to know what model antigravity is using", quiz "On each session's row"
+  (tools item session-row-source-model).
 - **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).

@@ -11,6 +11,7 @@ pub mod outcome;
 pub mod picture;
 pub mod pictures;
 pub mod pr;
+pub mod waits;
 
 use prw_core::table::Registry;
 

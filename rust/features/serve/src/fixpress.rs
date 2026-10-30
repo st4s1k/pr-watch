@@ -54,6 +54,7 @@ pub fn run(
             reg: &shared.registry,
             now: clock::now(),
             auto_push: settings::auto_push(&shared.state_dir),
+            auto_merge: settings::auto_merge(&shared.state_dir),
         };
         press(&mut ctx, &shared.state_dir, request)
     });

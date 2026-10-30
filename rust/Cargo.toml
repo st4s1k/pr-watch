@@ -11,6 +11,7 @@ members = [
     "features/health",
     "features/libfile",
     "features/loop",
+    "features/merge",
     "features/pr",
     "features/push",
     "features/rebase",
@@ -62,6 +63,7 @@ prw-guard = { path = "features/guard" }
 prw-health = { path = "features/health" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }
+prw-merge = { path = "features/merge" }
 prw-pr = { path = "features/pr" }
 prw-push = { path = "features/push" }
 prw-rebase = { path = "features/rebase" }

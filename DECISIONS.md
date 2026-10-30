@@ -5872,3 +5872,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   pushed, so the next job's lease is the head just pushed.
   Why: the item "What prw does to a PR" part 3 (the maintainer, 2026-10-30, "No releases, bigger items"): on 2026-10-29
   PR Watch rebased orders #170 under a running fix session, and the old rebase was 2,356 lines in `bin/rebase/`.
+- **What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).** Ask for reviewers: once per PR, when prw first
+  sees it with nobody asked (GitHub asked no person and no person reviewed), one person who reviewed the repo's PRs
+  merged in the last 30 days, in turn by login; every PR of yours, a subtask's too. After a push, whoever's last review
+  (a verdict or a comment) is of an earlier head is asked again, once per push, when none of their comments waits for
+  your answer; never a bot, you or a draft. Check failing: a required check that is red runs again once at each head
+  (`gh run rerun --failed`); still red at the next check, the check session (kind check, pr-check) starts in the PR's
+  worktree with `prw check-staged` (pushed like any fix) and `prw check-call` (your call). If the base branch's own
+  checks are red, the PR is not blamed: nothing runs again and no session starts. Waits: `prw wait <repo> <pr> <who>
+  <what> [--link <url>] [--story]` holds the merge of a PR and the PRs of yours built on it (the whole ticket with
+  `--story`), `prw wait <repo> <pr> --after <pr>` holds it until that PR merged, `prw unwait` and `POST
+  /api/waits/set|clear|after/clear` take them off. Merging is the app's, with `auto_merge.on` (off until set) and the
+  card's switch (`prw switch <repo#pr> auto_merge on|off`): approved, every required check green, nothing open, no wait,
+  no change asked, and not built on another open PR, then `gh pr merge --<method> --match-head-commit <the head it
+  read>`; GitHub's refusal is kept, the PR is Merge refused with GitHub's words on its card, and it is not tried again.
+  The merged list: `POST /api/merged/remove|clear` take PRs off the page, `/branch|branches` delete the head branch on
+  GitHub (never from the phone), unless an open PR is based on it or opened from it.
+  Why: the item "What prw does to a PR" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"): on 2026-10-29
+  orders #170 waited with nobody asked, and the old merge's parts were spread over `bin/reviewask/`, `failingchecks/`,
+  `checksession/`, `mainred/`, `waits/`, `automerge/` and `merged/`. Known gap: a push that only rebased also asks again.

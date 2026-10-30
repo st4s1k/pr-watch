@@ -17,6 +17,7 @@ pub fn run(app: &App, request: &Value) -> Response {
             reg: &shared.registry,
             now: clock::now(),
             auto_push: settings::auto_push(&shared.state_dir),
+            auto_merge: settings::auto_merge(&shared.state_dir),
         };
         prw_rebase::now::press(&mut ctx, &shared.state_dir, request)
     });

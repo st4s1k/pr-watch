@@ -11,7 +11,8 @@ fn one(card: &Card, url: &str) -> Value {
     json!({
         "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
         "author": pic.author, "authorName": pic.author, "mergedAt": prw_core::clock::stamp(card.since),
-        "newCommits": [], "moreCommits": false, "branchState": "", "usedBy": [], "refused": null,
+        "newCommits": [], "moreCommits": false, "branchState": if card.branch_deleted { "deleted" } else { "" },
+        "usedBy": [], "refused": null,
     })
 }
 
@@ -19,7 +20,7 @@ fn one(card: &Card, url: &str) -> Value {
 pub fn list(cards: &[Card], now: i64, link: impl Fn(&Card) -> String) -> Value {
     let mut merged: Vec<&Card> = cards
         .iter()
-        .filter(|card| card.ended && card.pic.merged && now - card.since <= DAY)
+        .filter(|card| card.ended && card.pic.merged && !card.gone && now - card.since <= DAY)
         .collect();
     merged.sort_by_key(|card| -card.since);
     let (mine, others): (Vec<&Card>, Vec<&Card>) = merged.into_iter().partition(|c| c.pic.mine);

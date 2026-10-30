@@ -41,7 +41,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         if is_me(text(first, &["author", "login"])) {
             findings += 1;
         } else {
-            threads.push(open_thread(thread, first));
+            threads.push(open_thread(thread, first, is_me));
         }
     }
     let picture = Picture {
@@ -66,6 +66,17 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         teammate_comments: u32::try_from(threads.len()).unwrap_or(u32::MAX),
         threads,
         approvals: verdicts(&reviews).0,
+        requested: list(node, &["reviewRequests", "nodes"])
+            .iter()
+            .map(|request| &request["requestedReviewer"])
+            .filter_map(|who| {
+                Some(text(who, &["login"]).to_string())
+                    .filter(|login| !login.is_empty() && !login.ends_with("[bot]"))
+                    .or_else(|| {
+                        Some(text(who, &["slug"]).to_string()).filter(|slug| !slug.is_empty())
+                    })
+            })
+            .collect(),
         waits: if verdicts(&reviews).1 {
             vec!["changes requested".into()]
         } else {
@@ -83,7 +94,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
 }
 
 /// A teammate's open thread: where it is and its first comment.
-fn open_thread(thread: &Value, first: &Value) -> Thread {
+fn open_thread(thread: &Value, first: &Value, is_me: impl Fn(&str) -> bool) -> Thread {
     Thread {
         id: text(thread, &["id"]).into(),
         by: text(first, &["author", "login"]).into(),
@@ -94,6 +105,7 @@ fn open_thread(thread: &Value, first: &Value) -> Thread {
         body: text(first, &["body"]).into(),
         url: text(first, &["url"]).into(),
         at: text(first, &["createdAt"]).into(),
+        answered: is_me(text(&thread["last"]["nodes"][0], &["author", "login"])),
     }
 }
 

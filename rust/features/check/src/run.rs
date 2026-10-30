@@ -101,6 +101,7 @@ pub fn once(
         reg: registry,
         now,
         auto_push: settings::auto_push(state_dir),
+        auto_merge: settings::auto_merge(state_dir),
     };
     let gh = if repos.is_empty() {
         None
@@ -155,11 +156,13 @@ pub fn once(
         })
         .collect();
     prw_rebase::trial::run(state_dir, &mut found);
+    prw_merge::checks::main(&mut ctx, state_dir, &found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
     prw_push::act::run(&mut ctx, state_dir);
     prw_rebase::act::run(&mut ctx, state_dir);
     prw_fix::act::run(&mut ctx, state_dir);
+    prw_merge::act::run(&mut ctx, state_dir);
     let report = Report {
         repos: repos.len(),
         calls: calls.len(),

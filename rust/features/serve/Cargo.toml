@@ -12,6 +12,7 @@ prw-cards.workspace = true
 prw-core.workspace = true
 prw-errors.workspace = true
 prw-fix.workspace = true
+prw-merge.workspace = true
 prw-health.workspace = true
 prw-loop.workspace = true
 prw-pr.workspace = true

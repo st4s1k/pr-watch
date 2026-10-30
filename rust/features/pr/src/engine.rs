@@ -10,8 +10,18 @@ use serde_json::{json, Value};
 use crate::flow::{self, entering, job_kind};
 use crate::picture::Picture;
 use crate::pr::{self, Pr};
+use crate::waits;
 
 pub const PR: &str = "pr";
+/// The note of the head a red required check was run again at (key: the PR).
+pub const RERUN: &str = "rerun";
+/// The note that the base branch's own checks are red (key: `<repo>:<base>`).
+pub const MAIN_RED: &str = "mainred";
+
+/// The key of a PR's base branch in the notes: `<repo>:<base>`.
+pub fn main_key(pr_key: &str, base: &str) -> String {
+    format!("{}:{base}", pr_key.split('#').next().unwrap_or_default())
+}
 
 pub struct Ctx<'a> {
     pub conn: &'a mut Connection,
@@ -19,6 +29,8 @@ pub struct Ctx<'a> {
     pub now: i64,
     /// The global Auto-push switch (`auto_push.on`, on by default); each PR's own switch comes on top.
     pub auto_push: bool,
+    /// The global Auto-merge switch (`auto_merge.on`, off by default); each PR's own switch comes on top.
+    pub auto_merge: bool,
 }
 
 /// The job whose owner must start: its kind and its id.
@@ -130,7 +142,39 @@ impl Ctx<'_> {
             || keep::staged(self.conn, key)?.is_some();
         picture.hold_push =
             !(self.auto_push && keep::switch(self.conn, key, "auto_push")?.unwrap_or(true));
+        self.merge_facts(&mut picture)?;
         Ok(picture)
+    }
+
+    /// The facts of a PR's way to the merge that prw keeps: a red check run again at this head, the base's own checks
+    /// red, Auto-merge off, a wait that holds it.
+    fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
+        let key = picture.key.as_str();
+        picture.rerun_due = picture.checks.failing > 0
+            && keep::note_get(self.conn, RERUN, key)?.as_deref() != Some(picture.head.as_str());
+        picture.main_red =
+            keep::note_get(self.conn, MAIN_RED, &main_key(key, &picture.base))?.is_some();
+        picture.held = waits::held(self.conn, picture)?.map(|held| held.text);
+        let off = !(self.auto_merge && keep::switch(self.conn, key, "auto_merge")?.unwrap_or(true));
+        picture.hold_merge = off || (picture.approvals > 0 && self.built_on_open(picture)?);
+        Ok(())
+    }
+
+    /// The PR's base is the branch of another open PR of the same repo: its base merges it, never itself.
+    fn built_on_open(&self, picture: &Picture) -> Result<bool, Failure> {
+        let prefix = format!("{}#", picture.key.split('#').next().unwrap_or_default());
+        for key in crate::pictures::open_keys(self)? {
+            if key == picture.key || !key.starts_with(&prefix) {
+                continue;
+            }
+            let theirs: Option<Picture> = keep::picture(self.conn, PR, &key)?
+                .and_then(|facts| serde_json::from_str(&facts).ok());
+            if theirs.is_some_and(|other| !other.branch.is_empty() && other.branch == picture.base)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Move the key from `from` to `to` as `who`, through the door, at the version just read. The state that runs a

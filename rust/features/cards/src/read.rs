@@ -32,6 +32,15 @@ pub struct Card {
     pub ended: bool,
     /// The card's own Auto-fix switch (on until its owner flips it).
     pub auto_fix: bool,
+    /// The card's own Auto-merge switch (on until its owner flips it).
+    pub auto_merge: bool,
+    /// Why its merge is held by a wait mark or another PR it merges after.
+    pub held: Option<prw_pr::waits::Held>,
+    /// GitHub's answer to the merge it refused, for the card.
+    pub refused: String,
+    /// A merged PR: taken off the page, and its branch deleted.
+    pub gone: bool,
+    pub branch_deleted: bool,
 }
 
 impl Card {
@@ -81,6 +90,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
                 word: item.word.clone(),
             })
         });
+        let held = prw_pr::waits::held(conn, &pic)?;
         cards.push(Card {
             repo: repo.into(),
             number: number.parse().unwrap_or(0),
@@ -98,6 +108,11 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             pic,
             items: rows.collect(),
             auto_fix: keep::switch(conn, &kept_key, "auto_fix")?.unwrap_or(true),
+            auto_merge: keep::switch(conn, &kept_key, "auto_merge")?.unwrap_or(true),
+            held,
+            refused: keep::note_get(conn, "refused", &kept_key)?.unwrap_or_default(),
+            gone: keep::note_get(conn, "merged-gone", &kept_key)?.is_some(),
+            branch_deleted: keep::note_get(conn, "branch-deleted", &kept_key)?.is_some(),
         });
     }
     Ok(cards)

@@ -9,7 +9,9 @@ mod page;
 mod phone;
 mod quit;
 mod routes;
+mod sessions;
 mod stream;
+mod terminal;
 
 use std::io::Write;
 use std::path::Path;
@@ -62,6 +64,7 @@ async fn serve(
         db: Mutex::new(conn),
         hub: hub.clone(),
         phone: phone::Phone::default(),
+        terminals: Default::default(),
         registry,
         quit,
     });
@@ -71,6 +74,7 @@ async fn serve(
         stop: quit_heard.clone(),
     };
     tokio::spawn(stream::watch_db(db, hub, quit_heard.clone()));
+    tokio::spawn(sessions::tick(shared.clone(), quit_heard.clone()));
     tokio::spawn(phone::follow(
         shared.clone(),
         routes::router,

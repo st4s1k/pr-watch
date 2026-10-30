@@ -47,6 +47,11 @@ pub fn send(state_dir: &Path, id: &str, text: &str) -> Result<(), String> {
     ask(state_dir, id, Frame::new(Kind::Send, text)).map(|_| ())
 }
 
+/// Closes the session: its program is killed and its host ends.
+pub fn end(state_dir: &Path, id: &str) -> Result<(), String> {
+    ask(state_dir, id, Frame::new(Kind::End, Vec::new())).map(|_| ())
+}
+
 /// The live sessions; a socket whose host is gone is forgotten.
 pub fn list(state_dir: &Path) -> Vec<Value> {
     let mut live = Vec::new();

@@ -8,7 +8,7 @@ pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
-const STEPS: [&str; 4] = ["
+const STEPS: [&str; 5] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -34,6 +34,15 @@ CREATE TABLE sessions (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, key TEXT NOT NULL, pr TEXT NOT NULL, job TEXT NOT NULL,
     host TEXT NOT NULL, claude TEXT NOT NULL, since INTEGER NOT NULL, state TEXT NOT NULL);
 CREATE INDEX sessions_pr ON sessions (pr);
+", "
+ALTER TABLE sessions ADD COLUMN folder TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN began INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN event TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN event_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN now TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN tool TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN tool_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN restarted INTEGER NOT NULL DEFAULT 0;
 "];
 
 /// The schema version this build expects: the number of steps.

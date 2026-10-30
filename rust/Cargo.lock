@@ -659,6 +659,7 @@ dependencies = [
  "prw-serve",
  "prw-sessions",
  "prw-tickets",
+ "rusqlite",
  "serde_json",
  "testkit",
  "vt100",
@@ -753,6 +754,7 @@ dependencies = [
  "getrandom 0.3.4",
  "prw-cards",
  "prw-core",
+ "prw-sessions",
  "qrcode",
  "serde_json",
  "tokio",
@@ -763,6 +765,7 @@ dependencies = [
 name = "prw-sessions"
 version = "0.1.0"
 dependencies = [
+ "prw-cards",
  "prw-core",
  "prw-guard",
  "rusqlite",

@@ -1,122 +1,12 @@
 //! Sessions in prw, part 3 end to end: `prw sessions start` starts a session for an owner's job, in a host, with its
 //! kind's prompt, model, guard and environment; one record per session in pr-watch.db keeps who owns it. The program
 //! in the host is the testkit's fake tty, installed as `claude`; the fake docker answers the current context.
-use std::path::{Path, PathBuf};
+mod common;
 
+use std::path::Path;
+
+use common::{flag, wait, World, CONFIG, DOCKER};
 use serde_json::Value;
-use testkit::Sandbox;
-
-const PRW: &str = env!("CARGO_BIN_EXE_prw");
-const DOCKER: &str = "tcp://docker.test:2375";
-
-/// A sandbox with a `claude` and a `docker` on its PATH and one watched repo; ends the sessions it started.
-struct World {
-    s: Sandbox,
-    started: std::cell::RefCell<Vec<String>>,
-}
-
-impl Drop for World {
-    fn drop(&mut self) {
-        for id in self.started.borrow().iter() {
-            self.s.prw(&["send", id, "quit"]);
-        }
-    }
-}
-
-impl World {
-    fn new(config: &str) -> World {
-        let s = Sandbox::new(PRW);
-        s.install("fake-tty", "claude");
-        s.install("fake-docker", "docker");
-        s.config(config);
-        let docker = s.home().join(".docker");
-        std::fs::create_dir_all(&docker).unwrap();
-        std::fs::write(
-            docker.join("config.json"),
-            r#"{"currentContext": "colima", "credsStore": "desktop"}"#,
-        )
-        .unwrap();
-        World {
-            s,
-            started: Default::default(),
-        }
-    }
-
-    fn folder(&self, name: &str) -> PathBuf {
-        let folder = self.s.home().join("work").join(name);
-        std::fs::create_dir_all(&folder).unwrap();
-        folder
-    }
-
-    fn log(&self, name: &str) -> PathBuf {
-        self.s.home().join(format!("{name}.log"))
-    }
-
-    /// `prw sessions start <kind> <flags>` with the program's own logs named after `tag`.
-    fn start(&self, tag: &str, kind: &str, flags: &[&str]) -> Value {
-        let (args, log) = (self.log(&format!("{tag}-args")), self.log(tag));
-        let mut words = vec!["sessions", "start", kind, "--json"];
-        words.extend_from_slice(flags);
-        let run = self.s.prw_with(
-            &[
-                ("FAKE_TTY_ARGS", args.to_str().unwrap()),
-                ("FAKE_TTY_LOG", log.to_str().unwrap()),
-                ("FAKE_DOCKER_HOST", DOCKER),
-            ],
-            "",
-            &words,
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        let answer = run.json();
-        if answer["result"] == "started" {
-            self.started
-                .borrow_mut()
-                .push(answer["id"].as_str().unwrap().into());
-        }
-        answer
-    }
-
-    /// How the program of the session started under `tag` was started.
-    fn launched(&self, tag: &str) -> Value {
-        let file = self.log(&format!("{tag}-args"));
-        assert!(wait(|| file.exists()), "{tag}: the program did not start");
-        let text = std::fs::read_to_string(file).unwrap();
-        serde_json::from_str(text.lines().next().unwrap()).unwrap()
-    }
-
-    fn sessions(&self) -> Vec<Value> {
-        self.s.prw(&["sessions", "--json"]).json()["sessions"]
-            .as_array()
-            .unwrap()
-            .clone()
-    }
-
-    fn session(&self, id: &str) -> Option<Value> {
-        self.sessions().into_iter().find(|one| one["id"] == id)
-    }
-}
-
-fn wait(mut done: impl FnMut() -> bool) -> bool {
-    let ends = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while std::time::Instant::now() < ends {
-        if done() {
-            return true;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    false
-}
-
-fn flag<'a>(args: &'a [Value], name: &str) -> &'a str {
-    let at = args
-        .iter()
-        .position(|arg| arg == name)
-        .unwrap_or_else(|| panic!("no {name}: {args:?}"));
-    args[at + 1].as_str().unwrap()
-}
-
-const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me",
-    "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
 
 #[test]
 fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr() {

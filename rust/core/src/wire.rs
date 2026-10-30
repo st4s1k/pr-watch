@@ -24,7 +24,7 @@ const VALUED: [&str; 13] = [
     "--version",
     "--why",
 ];
-const PLAIN: [&str; 2] = ["--json", "--once"];
+const PLAIN: [&str; 5] = ["--json", "--once", "--all", "--install", "--watched-only"];
 
 /// A call that ends without an answer: the exit code and the one line for stderr.
 #[derive(Debug)]

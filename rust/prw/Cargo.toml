@@ -22,6 +22,8 @@ serde_json.workspace = true
 
 [dev-dependencies]
 portable-pty.workspace = true
+prw-core.workspace = true
+rusqlite.workspace = true
 testkit = { path = "../testkit" }
 serde_json.workspace = true
 vt100.workspace = true

@@ -15,7 +15,7 @@ use prw_core::{home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, guard words, mac-waits";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -70,6 +70,8 @@ fn run(raw: &[String]) -> Reply {
         ["screen", id] => sessions::screen(&state_dir, &args, id),
         ["sessions"] => sessions::list(&state_dir, &args),
         ["sessions", "start", kind] => sessions::start_job(&state_dir, &args, kind),
+        ["event", id, word] => sessions::event(&state_dir, id, word),
+        ["session-start"] => sessions::session_start(&state_dir, &registry(), &args),
         ["sessions", "tell", pr, text @ ..] if !text.is_empty() => {
             sessions::tell(&state_dir, pr, &text.join(" "))
         }

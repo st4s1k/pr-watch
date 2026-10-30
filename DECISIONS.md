@@ -5776,3 +5776,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `<state folder>/logs/<name>.log`, archived to `logs/archive/`, apart from the old app's files in the same folder.
   `prw libfile --find <name>` with no path exits 2 and names the caches (error d48383cbe6ba): the path goes first.
   Why: the item "The Rust ground and the door" (the maintainer, 2026-10-29, "yes to all five and the split").
+- **A session says what it does through its hooks, never by its screen (prw, 2026-10-30).** The launch adds Stop,
+  Notification (permission_prompt, idle_prompt), SessionEnd and PostToolUse; each runs `prw event <session>
+  stop|approval|idle|end|tool` with the hook's JSON on stdin and keeps the latest event, the state and the live line in
+  pr-watch.db. The live line is the Stop hook's `last_assistant_message` and the newest tool call's description: no extra
+  Claude turn. A session's done is a row of `dones` under its own id written since its current host began; a stop after
+  it closes the session (the host ends, Claude's id stays). A SessionEnd with no done starts it again once with
+  `claude --resume`; a stop clears that, a second end is Stopped. A finding, a comment or Open terminal for a PR whose
+  session ended resumes it under the same id, in a new host. Starting lasts 10 minutes and Idle 30 (the table's limits):
+  prw closes a session past them.
+  Why: the maintainer, 2026-10-30, "Sessions in prw" part 4; on 2026-10-29 two plan sessions sat idle 12 h on a Mac that
+  was swapping.

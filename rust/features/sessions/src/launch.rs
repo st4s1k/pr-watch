@@ -2,11 +2,15 @@
 //! gives only its `Options`; the environment, the Docker config, the folder trust, the guard, the attribution off and
 //! the id of Claude's session are the same for all.
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use prw_core::session::{env, start};
+use prw_core::session::{client, env, start};
 use prw_core::{clock, paths, settings, store};
 use serde_json::{json, Value};
 
+use prw_guard::Kind;
+
+use crate::end;
 use crate::options::{self, Job, Options};
 use crate::record::{self, Claim, Record};
 
@@ -23,10 +27,11 @@ pub enum Started {
     },
 }
 
-/// Starts the session of `job`, or says why none started.
+/// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
+/// taken up again with `claude --resume`.
 pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
     let mut conn = store::open(&paths::db(state_dir))?;
-    record::reap(&mut conn, state_dir)?;
+    end::reap(&mut conn, state_dir)?;
     let claude = env::claude()?;
     let wanted = Record {
         id: job.name(),
@@ -34,45 +39,98 @@ pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
         key: job.ticket.into(),
         pr: job.pr_key(),
         job: job.kind.spec().name.into(),
-        host: String::new(),
         claude: env::new_claude_id()?,
         since: clock::now(),
+        began: clock::now(),
         state: "starting".into(),
+        folder: job
+            .folder
+            .as_ref()
+            .map_or_else(String::new, |folder| folder.display().to_string()),
+        ..Record::default()
     };
-    let id = match record::claim(&mut conn, &wanted, settings::session_cap(state_dir))? {
+    let (id, resume) = match record::claim(&mut conn, &wanted, settings::session_cap(state_dir))? {
         Claim::Has(id) => return Ok(Started::Has(id)),
         Claim::Waits { live, cap } => return Ok(Started::Waits { live, cap }),
-        Claim::Placed(id) => id,
+        Claim::Placed(id) => (id, false),
+        Claim::Resumed(id) => (id, true),
     };
-    let options = options::of(job, state_dir, &id);
-    match run(state_dir, job, &wanted, &id, &options, &claude) {
-        Ok(()) => record::set_state(&mut conn, &id, "working")?,
-        Err(why) => {
-            record::set_state(&mut conn, &id, "ended")?;
-            return Err(why);
+    let session = record::get(&conn, &id)?.ok_or_else(|| format!("{id} is not kept"))?;
+    go(&mut conn, state_dir, job, &session, &claude, resume)?;
+    Ok(Started::Started(id))
+}
+
+/// Starts the session again from its record, in a new host with `claude --resume`: a SessionEnd with no done, or the
+/// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
+pub fn resume(state_dir: &Path, id: &str) -> Result<(), String> {
+    let mut conn = store::open(&paths::db(state_dir))?;
+    let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+    let kind = Kind::parse(&session.kind)
+        .ok_or_else(|| format!("{} is no kind of session", session.kind))?;
+    let (repo, pr) = session.pr.split_once('#').unwrap_or((&session.pr, ""));
+    let job = Job {
+        kind,
+        repo,
+        pr,
+        ticket: &session.key,
+        folder: Some(session.folder.clone())
+            .filter(|folder| !folder.is_empty())
+            .map(PathBuf::from),
+        input: "",
+    };
+    let claude = env::claude()?;
+    record::restart(&mut conn, id, clock::now())?;
+    go(&mut conn, state_dir, &job, &session, &claude, true)
+}
+
+/// Runs the claimed session's program in its host; the record is Working once the host answers, ended if it cannot.
+fn go(
+    conn: &mut store::Connection,
+    state_dir: &Path,
+    job: &Job,
+    session: &Record,
+    claude: &Path,
+    resume: bool,
+) -> Result<(), String> {
+    let options = options::of(job, state_dir, &session.id);
+    if resume {
+        // the host it replaces may still be going down
+        end::wait_gone(state_dir, &session.host, Duration::from_secs(5));
+        if client::info(state_dir, &session.host).is_ok() {
+            record::set_state(conn, &session.id, "ended")?;
+            return Err(format!("session {} is still running", session.id));
         }
     }
-    Ok(Started::Started(id))
+    match run(state_dir, job, session, &options, claude, resume) {
+        Ok(()) => record::set_state(conn, &session.id, "working"),
+        Err(why) => {
+            record::set_state(conn, &session.id, "ended")?;
+            Err(why)
+        }
+    }
 }
 
 fn run(
     state_dir: &Path,
     job: &Job,
-    wanted: &Record,
-    id: &str,
+    session: &Record,
     options: &Options,
     claude: &Path,
+    resume: bool,
 ) -> Result<(), String> {
-    let prw = std::env::current_exe().map_err(|why| why.to_string())?;
+    let (id, prw) = (
+        &session.id,
+        std::env::current_exe().map_err(|why| why.to_string())?,
+    );
     std::fs::create_dir_all(&options.folder)
         .map_err(|why| format!("{} cannot be made: {why}", options.folder.display()))?;
     env::trust(&options.folder)?;
     let mut command = vec![
         claude.display().to_string(),
-        "--session-id".into(),
-        wanted.claude.clone(),
+        if resume { "--resume" } else { "--session-id" }.into(),
+        session.claude.clone(),
         "--name".into(),
-        id.into(),
+        id.clone(),
         "--permission-mode".into(),
         "dontAsk".into(),
     ];
@@ -86,9 +144,13 @@ fn run(
     }
     command.extend([
         "--settings".into(),
-        settings_json(&prw, options, job).to_string(),
-        options.prompt.clone(),
+        settings_json(&prw, options, job, id).to_string(),
     ]);
+    // the conversation already has its first prompt: a resumed session hears only what the job brings
+    let prompt = if resume { job.input } else { &options.prompt };
+    if !prompt.is_empty() {
+        command.push(prompt.to_string());
+    }
     let setup = start::Setup {
         dir: Some(options.folder.clone()),
         env: environment(state_dir, &prw, job, id),
@@ -97,7 +159,7 @@ fn run(
     let label = start::Job {
         job: job.kind.spec().name,
         ticket: job.ticket,
-        pr: &wanted.pr,
+        pr: &session.pr,
     };
     start::run(state_dir, id, &label, &setup, &command)
 }
@@ -131,9 +193,10 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
     env
 }
 
-/// The `--settings` of a launch: the guard before every tool call, what the kind's table allows, the attribution off
+/// The `--settings` of a launch: the guard before every tool call, the hooks that tell prw what the session does
+/// (`prw event`), what the kind's table allows, the attribution off
 /// (no "Co-Authored-By" in a commit, no "Generated with" line in a PR) and no suggested prompt.
-fn settings_json(prw: &Path, options: &Options, job: &Job) -> Value {
+fn settings_json(prw: &Path, options: &Options, job: &Job, id: &str) -> Value {
     let limits = json!({
         "kind": options.words.spec().name,
         "folders": [options.folder],
@@ -152,8 +215,18 @@ fn settings_json(prw: &Path, options: &Options, job: &Job) -> Value {
     if options.words.spec().builds {
         allow.push("Bash".into());
     }
+    let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);
     json!({
-        "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": guard}]}]},
+        "hooks": {
+            "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": guard}]}],
+            "Stop": [{"hooks": event("stop")}],
+            "Notification": [
+                {"matcher": "permission_prompt", "hooks": event("approval")},
+                {"matcher": "idle_prompt", "hooks": event("idle")},
+            ],
+            "SessionEnd": [{"hooks": event("end")}],
+            "PostToolUse": [{"matcher": "*", "hooks": event("tool")}],
+        },
         "permissions": {"allow": allow},
         "attribution": {"commit": "", "pr": "", "sessionUrl": false},
         "promptSuggestionEnabled": false,

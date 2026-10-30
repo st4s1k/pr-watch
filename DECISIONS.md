@@ -4562,7 +4562,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `bind()`: "a page's theme and storage belong to its port"). The app's data stays in pr-watch.db, not in the browser.
   Why: the maintainer, 2026-10-30: "how should we store app state between restarts".
   Then (2026-10-30): the page's small memory moves into pr-watch.db ("The page's small memory lives in pr-watch.db, not
-  in the browser"), so the port is kept for the phone's address instead: Tailscale points at that port, and a new port
+  in the browser"), so the port is kept for the phone's address instead (same Wi-Fi, at that port), and a new port
   would break it. The old page, until its cards move to htmx, still files its localStorage per port. Was: the port
   protected the page's localStorage.
 
@@ -4586,7 +4586,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   pr-watch.db, not in the browser's localStorage. An htmx request sets a row (a fold's toggle sends one) and prw renders
   each section already folded or open, so the page paints right on load. Remembering needs no script of ours: htmx is
   the only JavaScript file that touches it. Known trade-off: the phone and the Mac share the same folds. "`prw serve`
-  takes its saved port again" stays, now for the phone's address (Tailscale points at that port) and no longer for
+  takes its saved port again" stays, now for the phone's address (same Wi-Fi, at that port) and no longer for
   localStorage; the old page, until its cards move to htmx, keeps its own state in localStorage. It is built in
   rust-install (dev/specs/rust-migration.md, "The store").
   Why: the maintainer, 2026-10-30, quiz: "In pr-watch.db (Recommended)"; no JavaScript of ours for it and no flicker on

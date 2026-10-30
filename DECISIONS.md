@@ -6081,6 +6081,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (portable-pty, with the page's xterm.js). Why: the maintainer, "maybe we shouldn't use tmux anymore? ... pros, cons",
   quiz "Loops off it with the Rust tools". That night the paused runners kept code from 02:30 in their tmux sessions,
   ignored VIP and pause here, and auto mode refused to end one.
+- **The week chart's hover line (2026-10-31).** While the pointer is over the Usage card's week chart, a dashed line
+  runs across the plot at the hovered hour's Week used % (past now, the dotted week's), in the week line's own colour
+  (grey, amber or red), and that % is written on the axis in the same colour. Why: the maintainer, "I want a
+  horizontal line ... dashed, whole chart width length, showing the hovered vertical percentage value in the week used
+  color in the percentages axis", quiz "Build as drawn" (tools item week-hover-line).
 - **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).

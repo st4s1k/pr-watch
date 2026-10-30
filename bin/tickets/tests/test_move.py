@@ -29,8 +29,23 @@ SUB = dict(parent="ABC-1", subtask=True)
 STORY = row("ABC-1", "In Progress", "indeterminate", parent=None)
 
 
-def answers(key, status=IN_REVIEW, offered=OFFERED):
-    return {move.issue(key): status, move.issue(key) + "/transitions": offered}
+def answers(key, status=IN_REVIEW, offered=OFFERED, comments=()):
+    return {move.issue(key): status, move.issue(key) + "/transitions": offered,
+            move.issue(key) + "/comment": {"total": len(comments), "comments": list(comments)}}
+
+
+def status_comment(can_test=None):
+    """The story's status comment in Jira's format, its For QA part saying "Can QA test it: <can_test>" (None: no For
+    QA part)."""
+    def block(kind, *parts, **attrs):
+        return dict({"type": kind, "content": list(parts)}, **({"attrs": attrs} if attrs else {}))
+    text = [block("heading", {"type": "text", "text": "Summary"}, level=4),
+            block("paragraph", {"type": "text", "text": "Orders keep their notes."})]
+    if can_test:
+        text += [block("heading", {"type": "text", "text": "For QA"}, level=4),
+                 block("paragraph", {"type": "text", "text": "Can QA test it:", "marks": [{"type": "strong"}]},
+                       {"type": "text", "text": f" {can_test}. Only test code changes."})]
+    return {"id": "100", "created": "2026-10-06T09:00:00.000+0000", "body": block("doc", *text, version=1)}
 
 
 class Workflow:
@@ -261,6 +276,48 @@ class Moves(Setup):
         self.assertEqual(move.said(self.state, kit.clock())["ABC-1"],
                          {"text": "its last subtask merged. Move it to Ready to Test?",
                           "ask": {"point": "story"}, "failed": False, "stuck": False, "hover": ""})
+
+    def qa_says(self, can_test, parent=True):
+        """A merge of ABC-8 (a subtask of ABC-1, else a ticket with no parent) whose row says Ready to Test, by itself;
+        the story's status comment says "Can QA test it: <can_test>" (None: no For QA part). The moves made."""
+        story = "ABC-1" if parent else "ABC-8"
+        jira_answers = {**answers("ABC-8"), **answers(story, comments=[status_comment(can_test)])}
+        kit = self.setup([row("ABC-8", "In Review", "indeterminate", **(SUB if parent else {"parent": None}))],
+                         story=STORY if parent else None, jira_answers=jira_answers,
+                         entries=self.opened(merged={"number": 7, "sha": "", "at": "2026-10-06T09:59:00Z"}),
+                         tickets={"jira_moves": {"pr": {"status": "—", "how": "auto"},
+                                                 "merge": {"status": "Ready to Test", "how": "ask"},
+                                                 "story": {"status": "Ready to Test", "how": "auto"}}})
+        move.follow(kit, self.state)
+        return self.posted(), move.said(self.state, kit.clock())["ABC-8"]["text"]
+
+    def test_a_merge_qa_cannot_test_goes_to_closed_whatever_the_merge_row_says(self):
+        self.assertEqual(self.qa_says("No"), ([("ABC-8", "51"), ("ABC-1", "51")], "Closed: QA cannot test it"),
+                         "a subtask, and its story as its last subtask merged")
+        os.remove(move.path(self.state))
+        self.jira.calls.clear()
+        self.assertEqual(self.qa_says("No", parent=False), ([("ABC-8", "51")], "Closed: QA cannot test it"),
+                         "a ticket with no parent, as API-5151")
+
+    def test_a_merge_qa_can_test_or_with_no_for_qa_part_takes_the_merge_row(self):
+        self.assertEqual(self.qa_says("Yes", parent=False), ([("ABC-8", "61")], "Moved to Ready to Test"))
+        os.remove(move.path(self.state))
+        self.jira.calls.clear()
+        self.assertEqual(self.qa_says(None, parent=False), ([("ABC-8", "61")], "Moved to Ready to Test"))
+        os.remove(move.path(self.state))
+        self.assertEqual(self.qa_says("Yes")[1], "its PR merged. Move it to Ready to Test?", "a subtask: asked")
+
+    def test_a_merge_whose_status_comment_cannot_be_read_moves_nothing_and_is_tried_again(self):
+        kit = self.setup([row("ABC-8", "In Review", "indeterminate", parent=None)], story=None,
+                         jira_answers={**answers("ABC-8"), move.issue("ABC-8") + "/comment": jira.Failed(502, "HTTP 502")},
+                         entries=self.opened(merged={"number": 7, "sha": "", "at": "2026-10-06T09:59:00Z"}),
+                         tickets={"jira_moves": {"pr": {"status": "—", "how": "auto"},
+                                                 "story": {"status": "Ready to Test", "how": "auto"}}})
+        move.follow(kit, self.state)
+        self.assertEqual((self.posted(), move.kept(self.state)["ABC-8:story"]["state"]), ([], "failed"))
+        self.jira.answers.update(answers("ABC-8", comments=[status_comment("No")]))
+        move.follow(kit, self.state)
+        self.assertEqual((self.posted(), kit.reported[-1][0]), ([("ABC-8", "51")], "recovered"))
 
     def test_a_story_with_a_subtask_still_open_is_not_asked(self):
         open_one = row("ABC-9", "In Progress", "indeterminate", **SUB)

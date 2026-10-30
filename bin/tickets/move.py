@@ -4,7 +4,8 @@ Tickets › Jira moves maps it to (jiramoves.py): By itself, at the next check, 
 that Move answers (answer()) and Not now drops. A move is the transition Jira offers whose target is that status, by its
 name, else the shortest path of transitions that passes no done, Won't Do, Blocked, Closed or Reopened status but its
 target (jirapath.py); none is no move, and the row's owner line says so: "Jira has no way from Pending to Ready to Test."
-(its hover: "Jira offers Closed, Won't Do, Blocked from Pending."). The start only
+(its hover: "Jira offers Closed, Won't Do, Blocked from Pending."). A merge QA cannot test goes to Closed (qacall.py).
+The start only
 moves a ticket Jira has in To Do, and nothing leaves Jira's done category. What each point did is kept in
 <state_dir>/tickets/moves.json, {"KEY:point": {key, point, status, state, said, why, at}}: "asked", "declined", "done" (it
 moved, or was there) and "unreachable" are final; a failed Jira call is "failed", with its words on the row, in Errors, and is
@@ -21,7 +22,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock, files, jira, log, statemachine  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import failures, fields, flowtables, jirapath, jiramoves, movepoints, read, search, states  # noqa: E402
-from tickets import sprintmove  # noqa: E402
+from tickets import qacall, sprintmove  # noqa: E402
 
 FILE = "moves.json"
 FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, followed by why
@@ -147,7 +148,14 @@ def follow(host: Host, state_dir: str) -> None:
         if before not in (None, "failed"):
             continue
         now = host.clock()
-        if status is None:
+        try:
+            closes = point in qacall.POINTS and qacall.cannot_test(host, site, state_dir, key)
+        except jira.Failed as failure:
+            _failed(host, state_dir, now, (key, point, words), status or qacall.CLOSED, failure)
+            continue
+        if closes:
+            _move(host, site, state_dir, now, (key, point, words), qacall.CLOSED, qacall.SAID)
+        elif status is None:
             if point == "merge":
                 _keep(state_dir, now, key, point, "", "none", "", words)
         elif how == "ask":
@@ -164,26 +172,37 @@ def _sprinted(host: Host, config: dict, state_dir: str, started: list) -> None:
             sprintmove.attempt(host, config, state_dir, row, rows)
 
 
-def _move(host: Host, site: str, state_dir: str, now: datetime, reached: tuple, status: str) -> None:
+def _move(host: Host, site: str, state_dir: str, now: datetime, reached: tuple, status: str,
+          done_said: str = "") -> None:
+    """Moves the ticket of `reached` = (key, point, words) to `status` and keeps what it did; `done_said`: the row's
+    words once it is there, instead of "Moved to <status>"."""
     key, point, words = reached
-    what = FAILED.format(key=key, status=status)
     try:
         said = to_status(host, site, state_dir, key, status, point, words)
     except jira.Failed as failure:
-        failures.failed(host, state_dir, what, failure)
-        _keep(state_dir, now, key, point, status, "failed",
-              f"Move to {status} failed: {log.one_line(failure, 200)}; tried again at the next check", words)
+        _failed(host, state_dir, now, reached, status, failure)
         return
-    failures.worked(host, state_dir, what)
-    _keep(state_dir, now, key, point, status, _final(said), said, words)
+    failures.worked(host, state_dir, FAILED.format(key=key, status=status))
+    state = _final(said)
+    _keep(state_dir, now, key, point, status, state, done_said if done_said and state == "done" else said, words)
+
+
+def _failed(host: Host, state_dir: str, now: datetime, reached: tuple, status: str, failure: jira.Failed) -> None:
+    """A failed Jira call on the way to `status`: one record in Errors and the row's words; tried again at the next
+    check."""
+    key, point, words = reached
+    failures.failed(host, state_dir, FAILED.format(key=key, status=status), failure)
+    _keep(state_dir, now, key, point, status, "failed",
+          f"Move to {status} failed: {log.one_line(failure, 200)}; tried again at the next check", words)
 
 
 def _forget_failures(host: Host, state_dir: str, data: dict, reached: set, wanted: dict) -> None:
     """A failed move that is not tried again (its point is no longer reached, or its row names another status or no
-    move) goes from the Errors panel and from the file."""
+    move) goes from the Errors panel and from the file. A merge's failed move to Closed is still tried (qacall.py)."""
     for slot, record in data.items():
         key, point = record["key"], record["point"]
-        if record["state"] != "failed" or ((key, point) in reached and wanted[point][0] == record["status"]):
+        tried = {wanted[point][0], qacall.CLOSED} if point in qacall.POINTS else {wanted[point][0]}
+        if record["state"] != "failed" or ((key, point) in reached and record["status"] in tried):
             continue
         failures.worked(host, state_dir, FAILED.format(key=key, status=record["status"]))
         with files.locked(path(state_dir)):

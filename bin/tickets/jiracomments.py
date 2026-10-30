@@ -45,14 +45,14 @@ def listed(host: Host, state_dir: str, key: str) -> tuple:
     site, now = read.site_of(config), host.clock()
     try:
         rows = [(stamp(found["created"]), _row(site, one, found, now)) for one in keys_of(read.kept(state_dir), key)
-                for found in _comments(host, site, one)]
+                for found in comments(host, site, one)]
     except (jira.Failed, OSError, KeyError, ValueError, TypeError, AttributeError) as failure:   # an answer of another shape
         return 200, {"ok": False, "message": CANT.format(why=failure)}
     return 200, {"ok": True, "rows": [row for _, row in sorted(rows, key=lambda one: one[0])]}
 
 
-def _comments(host: Host, site: str, key: str):
-    """Every comment on ticket `key`, page by page."""
+def comments(host: Host, site: str, key: str):
+    """Every comment on ticket `key`, newest first, page by page."""
     start = 0
     while True:
         got = host.jira.call(site, f"{move.issue(key)}/comment?startAt={start}&maxResults={PAGE}&orderBy=-created")

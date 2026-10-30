@@ -1,7 +1,7 @@
 // The board's controls, one look per kind (the maintainer, 2026-10-29: "try to be consistent"), each egui's own:
 // an action (egui's button with its icon and words), a quiet icon button (no frame until the pointer is on it), a
-// switch for on and off, a number box (egui's DragValue and two step buttons: gatebox.rs), a dropdown for one of
-// several (never a row of choices: DECISIONS, "No pill rows"), a link.
+// switch for on and off, a number field (egui's DragValue with arrows inside: gaterow.rs), a dropdown for one of
+// several (never a row of choices, except the gate's day: gaterow.rs; DECISIONS, "No pill rows"), a link.
 // Every card draws its controls with these; one that changes something gives its run-queue.sh command (run.rs), which
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;

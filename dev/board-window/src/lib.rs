@@ -23,6 +23,7 @@ mod flight;
 mod fonts;
 mod gate;
 mod gatebox;
+mod gaterow;
 mod gatewords;
 mod header;
 mod hold;

@@ -287,7 +287,7 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
             ui.label(RichText::new(share).color(TEXT2));
         }
     });
-    crate::gatebox::boxes(ui, b, u, &tz);
+    crate::gatebox::grid(ui, b, u, &tz);
     ui.horizontal_wrapped(|ui| {
         for (words, tone) in now_line(&mode, u, &tz) {
             let colour = if tone == Tone::Plain { TEXT3 } else { tone.colour() };

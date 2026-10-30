@@ -23,7 +23,7 @@ pub enum Kind {
 }
 
 /// An action's button: its icon before its words, red for Danger
-fn action_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
+pub(crate) fn action_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
     let colour = match kind {
         Kind::Plain => TEXT,
         Kind::Danger => RED,

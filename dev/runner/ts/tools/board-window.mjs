@@ -1,16 +1,18 @@
 // run-queue.sh board-window: the dev board's window opens (/devboard runs it, with no Claude turn). The window is the
 // Rust crate board-window/ (DECISIONS "The dev board is a window of its own"). One window at a time: its pid file in
 // state/ says it runs. Cargo builds it first (a no-op when nothing changed), then it starts. It runs on its own, apart from the
-// session that opened it; what it says goes to state/board-window.log.
-import { spawn } from 'node:child_process'
+// session that opened it; what it says goes to state/board-window.log. `restart [x,y,w,h]` (the window's own button,
+// "Restart to update"): builds first and starts only after a good build, at the old window's place, though a window runs
+// (the old one closes itself after the answer).
+import { spawn, spawnSync } from 'node:child_process'
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { folders } from '../world.mjs'
 
 export const USAGE = {
-  args: '',
-  help: "the dev board's window opens (/devboard): one at a time, built first (nothing is built when nothing changed).",
+  args: '[restart] [place]',
+  help: "the dev board's window opens (/devboard): one at a time, built first (nothing is built when nothing changed). restart [x,y,w,h]: builds, then opens a new one at that place although one runs (the window's Restart to update).",
 }
 
 const alive = (pid) => {
@@ -52,6 +54,39 @@ export function open(tools, start = spawn, home = process.env.HOME || homedir())
   return 'opening'
 }
 
-export const main = () => {
-  console.log(open(folders().t))
+// The last error line of cargo's words: the last one that starts "error", else the last that says anything
+const lastError = (said) => {
+  const lines = String(said || '').split('\n').map((l) => l.trim()).filter(Boolean)
+  return [...lines].reverse().find((l) => l.startsWith('error')) || lines.at(-1) || 'the build failed'
+}
+
+// Builds, then starts the program apart from this one, at <place> ("x,y,w,h", the old window's) when it is given,
+// whatever the pid file says. A failed build starts nothing. <start>, <build>: spawn's and spawnSync's shapes (a test's stand-ins)
+export function restart(tools, place, start = spawn, build = spawnSync, home = process.env.HOME || homedir()) {
+  const state = join(tools, 'state')
+  const crate = join(tools, 'board-window')
+  const cargo = join(home, '.cargo', 'bin', 'cargo')
+  const built = build(cargo, ['build', '--release', '--manifest-path', join(crate, 'Cargo.toml')], { cwd: tools, encoding: 'utf8' })
+  if (built.status !== 0) return { failed: lastError(built.stderr) }
+  mkdirSync(state, { recursive: true })
+  const log = openSync(join(state, 'board-window.log'), 'a') // the child writes to the log, never to a pipe: the caller does not wait for it
+  const child = start(join(crate, 'target', 'release', 'board-window'), place ? [tools, place] : [tools], { detached: true, stdio: ['ignore', log, log], cwd: tools })
+  if (child.pid) writeFileSync(join(state, 'board-window.pid'), String(child.pid))
+  child.unref()
+  closeSync(log)
+  return 'restarted'
+}
+
+export const main = (args = [], tools = folders().t, start, build) => {
+  if (args[0] !== 'restart') {
+    console.log(open(tools))
+    return 0
+  }
+  const done = restart(tools, args[1], start, build)
+  if (done.failed) {
+    console.error(done.failed)
+    return 1
+  }
+  console.log(done)
+  return 0
 }

@@ -2,12 +2,16 @@
 // `run-queue.sh usage` (every minute, or at once when state/gate.json changes). Neither holds a read, a draw or a
 // button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage call's second line and its
 // series are kept whole in state/.progress-usage and state/.progress-series, where the read takes them
-// (`progress --kept`), and each run asks for a read.
+// (`progress --kept`), and each run asks for a read. After each fetch the clone's main is checked for newer program code
+// (restart.rs: Restart to update).
 use notify::{RecursiveMode, Watcher};
-use std::path::Path;
+use crate::restart;
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// git fetch runs this often
@@ -21,11 +25,12 @@ pub const USAGE_LIMIT: Duration = Duration::from_secs(60);
 /// A burst of gate.json writes runs the usage call once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(150);
 
-/// The three calls, each a command and its arguments
+/// The three calls, each a command and its arguments, and the check for newer program code that follows each fetch
 pub struct Calls {
     pub fetch: Vec<String>,
     pub usage: Vec<String>,
     pub series: Vec<String>,
+    pub newer: fn(&Path) -> bool,
 }
 
 impl Calls {
@@ -38,6 +43,7 @@ impl Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&["bash", &run_queue, "usage"]),
             series: words(&["bash", &run_queue, "usage", "--series"]),
+            newer: restart::newer,
         }
     }
 }
@@ -89,8 +95,8 @@ fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-/// Starts both calls; `wake` is told after each run, for a new read
-pub fn start(tools: &Path, calls: Calls, wake: Sender<()>) -> Slow {
+/// Starts both calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
+pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool>) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
@@ -107,6 +113,7 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>) -> Slow {
     let (fetch_wake, fetch_in) = (wake.clone(), tools.clone());
     std::thread::spawn(move || loop {
         run(&calls.fetch, &fetch_in, FETCH_LIMIT);
+        newer.store((calls.newer)(&fetch_in), Ordering::Relaxed);
         if fetch_wake.send(()).is_err() {
             return; // the board is gone
         }

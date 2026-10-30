@@ -86,6 +86,8 @@ pub enum Then {
     Nothing,
     /// The answer is a suite log (`progress --suite`), shown under the tests card
     Suite,
+    /// The window's own restart: an OK answer closes it
+    Restart,
 }
 
 /// A command that ended: what it was called, and its answer

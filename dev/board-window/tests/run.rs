@@ -420,3 +420,48 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     assert_eq!(h.state().read["done"]["queue"].as_array().unwrap().len(), rows);
     h.get_by_label("Mark all seen failed: it broke");
 }
+
+/// The window with the restart offered
+fn offered(rec: &Recorder) -> common::H {
+    let mut h = running(read(), rec, WIDE);
+    h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
+    settle(&mut h);
+    h
+}
+
+#[test]
+fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
+    // the maintainer, 2026-10-30: pressing it builds, opens the new window and closes the old one
+    let rec = Recorder::new();
+    rec.takes(Duration::from_millis(300));
+    let mut h = offered(&rec);
+    click(&mut h, "Restart to update", 0);
+    assert!(h.query_by_label("Building…").is_some(), "the button does not say it builds");
+    assert!(h.query_by_label("Restart to update").is_none());
+    h.get_by_label("Building…").click(); // a second press runs nothing
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls().len(), 1);
+    assert!(rec.calls()[0].starts_with("board-window restart"), "{:?}", rec.calls());
+    let end = std::time::Instant::now() + Duration::from_secs(3);
+    while !h.state().restart.closed && std::time::Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50)); // the slow answer comes
+        settle(&mut h);
+    }
+    assert!(h.state().restart.closed, "the old window stays open after a good build");
+}
+
+#[test]
+fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
+    let rec = Recorder::new();
+    rec.answers(Err("warning: x\nerror: could not compile"));
+    let mut h = offered(&rec);
+    click(&mut h, "Restart to update", 0);
+    wait_for(&mut h, &rec, 1);
+    assert!(h
+        .state()
+        .failed
+        .contains(&"Restart to update failed: error: could not compile".to_string()));
+    assert!(h.query_by_label("Restart to update").is_some(), "the button does not come back");
+    assert!(!h.state().restart.closed);
+}

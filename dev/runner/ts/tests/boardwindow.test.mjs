@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { open } from '../tools/board-window.mjs'
+import { main, open, restart } from '../tools/board-window.mjs'
 import { tempDir } from './tempdir.mjs'
 
 // A start that only records, and gives a child that can be let go of
@@ -52,4 +52,39 @@ test('the pid is written at the start, so a second /devboard during a build open
   assert.equal(readFileSync(join(tools, 'state', 'board-window.pid'), 'utf8'), String(process.pid))
   assert.equal(open(tools, start, '/home'), 'open already')
   assert.equal(starts.length, 1)
+})
+
+// A build that only records (before any start), and answers with a status and what cargo said
+const builder = (order, status = 0, stderr = '') => (program, argv, how) => (order.push(['build', program, argv, how.cwd]), { status, stderr })
+
+test('restart builds, then starts the program with the old window\'s place, though a live pid file is there', (it) => {
+  const tools = world(it, { pid: process.pid, program: true })
+  const order = []
+  const start = (program, argv, how) => (order.push(['start', program, argv, how]), { pid: 4242, unref() {} })
+  assert.equal(restart(tools, '10,20,1100,900', start, builder(order), '/home/me'), 'restarted')
+  assert.deepEqual(order.map((o) => o[0]), ['build', 'start'])
+  assert.equal(order[0][1], '/home/me/.cargo/bin/cargo')
+  assert.deepEqual(order[0][2], ['build', '--release', '--manifest-path', join(tools, 'board-window', 'Cargo.toml')])
+  assert.ok(order[1][1].endsWith('target/release/board-window'))
+  assert.deepEqual(order[1][2], [tools, '10,20,1100,900'])
+  assert.equal(order[1][3].detached, true)
+  assert.equal(readFileSync(join(tools, 'state', 'board-window.pid'), 'utf8'), '4242')
+})
+
+test('a failed build starts nothing, says its last error line and main returns 1', (it) => {
+  const tools = world(it, { pid: process.pid, program: true })
+  const order = []
+  const start = (program) => (order.push(['start', program]), { pid: 1, unref() {} })
+  const build = builder(order, 101, 'warning: x\nerror: could not compile `board-window`\n\nnote: more\n')
+  assert.deepEqual(restart(tools, '1,2,3,4', start, build, '/home'), { failed: 'error: could not compile `board-window`' })
+  const errors = []
+  const was = console.error
+  console.error = (line) => errors.push(line)
+  try {
+    assert.equal(main(['restart', '1,2,3,4'], tools, start, build), 1)
+  } finally {
+    console.error = was
+  }
+  assert.deepEqual(order.map((o) => o[0]), ['build', 'build'])
+  assert.deepEqual(errors, ['error: could not compile `board-window`'])
 })

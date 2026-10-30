@@ -4,6 +4,7 @@
 // quiet for a moment, and never twice within MIN_GAP (the item: at most every 2 s). Every 30 s it reads anyway, for the
 // clock's words. A read that fails is told as a failure; the board keeps the last good one.
 use eframe::egui::Context;
+use crate::reader::{overlay, Kept};
 use notify::{RecursiveMode, Watcher};
 use serde_json::Value;
 use std::path::Path;
@@ -38,7 +39,7 @@ fn its_own(path: &Path) -> bool {
 }
 
 /// One read now
-pub fn read(tools: &Path) -> Reading {
+pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     let out = Command::new("bash")
         .arg(tools.join("run-queue.sh"))
         .args(["progress", "--peek", "--json", "--kept"])
@@ -49,7 +50,9 @@ pub fn read(tools: &Path) -> Reading {
         let why = String::from_utf8_lossy(&out.stderr);
         return Err(crate::run::failure_line(&why));
     }
-    serde_json::from_slice(&out.stdout).map_err(|e| format!("the read is not JSON: {e}"))
+    let mut read: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("the read is not JSON: {e}"))?;
+    overlay(kept, tools, &mut read); // the fields files alone give, made here (reader/)
+    Ok(read)
 }
 
 /// Starts reading: once now, then at each change and every 30 s. `ctx` is asked to draw again after each reading
@@ -73,6 +76,7 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;
         let mut shown: Option<Reading> = None;
+        let mut kept = Kept::default();
         loop {
             if last.is_some() {
                 match woken.recv_timeout(EVERY) {
@@ -86,7 +90,7 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
-            let reading = read(&tools);
+            let reading = read(&tools, &mut kept);
             last = Some(Instant::now());
             if shown.as_ref() == Some(&reading) {
                 continue; // the same as the last: nothing to draw again

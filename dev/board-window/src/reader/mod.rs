@@ -1,0 +1,61 @@
+// The board window's own read of the dev state (the item "The board window reads the dev state itself in Rust", part 2):
+// the files kept in memory and read again only when they change, and the fields that come from files alone (the pause,
+// each runner's pause and "pause here", the Stop, the settings, the API credit) made here and drawn over node's read.
+// Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
+// one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
+mod holds;
+mod kept;
+mod settings;
+
+pub use kept::Kept;
+use serde_json::{json, Map, Value};
+use std::path::Path;
+
+/// "HH:MM" of a stamp's characters 11 to 16, as JavaScript's slice(11, 16) cuts it
+pub(crate) fn hm_of(stamp: &str) -> String {
+    stamp.chars().skip(11).take(5).collect()
+}
+
+/// A whole number as a JSON integer, else a fraction: the way node prints it
+pub(crate) fn number(n: f64) -> Value {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        json!(n as i64)
+    } else {
+        json!(n)
+    }
+}
+
+/// A plain object, or an empty one for anything else
+pub(crate) fn record(v: Option<&Value>) -> Map<String, Value> {
+    v.and_then(Value::as_object).cloned().unwrap_or_default()
+}
+
+/// The fields of `read` that files alone give, made from the files in `tools`/state
+pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
+    let Some(read) = read.as_object_mut() else {
+        return;
+    };
+    let state = tools.join("state");
+    let h = holds::read(kept, &state);
+    read.insert("pause".into(), holds::pause(kept, &state, &h));
+    read.insert("lane_pauses".into(), holds::lane_pauses(&h));
+    read.insert("pause_at".into(), holds::pause_at(kept, &state));
+    let stop = holds::stop(kept, &state);
+    if !stop.is_null() {
+        holds::quiet(read);
+    }
+    read.insert("stop".into(), stop);
+    read.insert("settings".into(), settings::settings(kept, &state));
+    match settings::credit(kept, &state) {
+        Some(c) => read.insert("credit".into(), c),
+        None => read.remove("credit"),
+    };
+    read.insert(
+        "api_credit".into(),
+        json!(kept.read(&state.join("api-key.on")).is_some()),
+    );
+    read.insert(
+        "cloud_on".into(),
+        json!(kept.read(&state.join("cloud.on")).is_some()),
+    );
+}

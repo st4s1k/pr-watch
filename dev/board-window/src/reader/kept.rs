@@ -1,0 +1,37 @@
+// Files kept in memory: a file is read again only when its size or time changed (a missing file is kept as missing).
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+type Mark = Option<(SystemTime, u64)>;
+
+#[derive(Default)]
+pub struct Kept {
+    files: HashMap<PathBuf, (Mark, Option<String>)>,
+    /// How many times a file was read from the disk, for the tests
+    pub reads: usize,
+}
+
+impl Kept {
+    /// The file's text, None when it is missing or unreadable
+    pub fn read(&mut self, path: &Path) -> Option<String> {
+        let mark = fs::metadata(path)
+            .ok()
+            .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
+        if let Some((was, text)) = self.files.get(path) {
+            if *was == mark {
+                return text.clone();
+            }
+        }
+        let text = mark.and_then(|_| fs::read_to_string(path).ok());
+        self.reads += 1;
+        self.files.insert(path.to_path_buf(), (mark, text.clone()));
+        text
+    }
+
+    /// The file's text as JSON, None when it is missing or no JSON
+    pub fn json(&mut self, path: &Path) -> Option<serde_json::Value> {
+        serde_json::from_str(&self.read(path)?).ok()
+    }
+}

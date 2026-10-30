@@ -33,6 +33,7 @@ mod parts;
 mod paths;
 mod pause;
 mod read;
+pub mod reader;
 mod room;
 mod run;
 mod runners;

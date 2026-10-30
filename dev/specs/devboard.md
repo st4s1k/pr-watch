@@ -81,8 +81,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
   menu first) `endsession <pid> <session id|runner> …`; Watch and Session `session-window <pid> <label>`; model, effort,
   source and workflows `set-setting …`; API credit and cloud `api-credit|cloud on|off`; "Builds may use"
-  `gate-set '{"mode":"…"}'` or one number of the picked choice, `gate-set '{"keep_day":9}'` (a step button, or a typed
-  number kept; `runner/ts/tools/gate-set.mjs`: the gate's file written whole); the tests job's Log
+  `gate-set '{"mode":"…"}'` or one number of the picked choice, `gate-set '{"keep_day":9}'` (a % field: drag, type or its
+  arrows, a drag writes once when let go; the corner's Sharp–Soft slider; a day's toggle; the hour dropdown;
+  `runner/ts/tools/gate-set.mjs`: the gate's file written whole). The picked choice's numbers are a grid under the
+  dropdown: a label left, its control right, a hover text per row; the tests job's Log
   `progress --suite <tag>`, its lines opened under the card. Notifications' Dismiss and Mark all seen are the window's
   memory only. Retry is not in the window: `queuedir retry` takes a queued item, not a parked one.
 - **A runner's state word:** the first that fits: "Not running" (amber); "Paused by you · <time>" (amber; its own

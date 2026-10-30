@@ -15,19 +15,23 @@ fn read_in(mode: &str) -> Value {
     r
 }
 
-/// The numbers in the Usage card's boxes, top to bottom
+/// The numbers in the Usage card's fields and sliders, top to bottom
 fn boxes(h: &H) -> Vec<f64> {
     let usage = card(h, "USAGE").frame;
-    h.query_all(By::new().role(Role::SpinButton))
+    let mut found: Vec<_> = h
+        .query_all(By::new())
+        .filter(|n| [Role::SpinButton, Role::Slider].contains(&n.accesskit_node().role()))
         .filter(|n| usage.contains(n.rect().center()))
-        .map(|n| n.accesskit_node().numeric_value().expect("a number"))
-        .collect()
+        .map(|n| (n.rect().min.y, n.accesskit_node().numeric_value().expect("a number")))
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, v)| v).collect()
 }
 
 #[test]
-fn each_choice_shows_its_boxes_with_the_reads_numbers() {
+fn each_choice_shows_its_controls_with_the_reads_numbers() {
     let want: [(&str, &[f64]); 8] = [
-        ("auto", &[5.0, 20.0, 1.0, 5.0, 17.0]),
+        ("auto", &[5.0, 20.0, 1.0]),
         ("auto-daily", &[]),
         ("whole", &[]),
         ("workdays", &[8.0]),
@@ -38,10 +42,55 @@ fn each_choice_shows_its_boxes_with_the_reads_numbers() {
     ];
     for (mode, numbers) in want {
         let mut h = running(read_in(mode), &Recorder::new(), WIDE);
-        assert_eq!(boxes(&h), numbers, "the boxes of {mode}");
+        assert_eq!(boxes(&h), numbers, "the controls of {mode}");
+        if mode == "auto" {
+            let on: Vec<_> = h
+                .query_all(By::new().role(Role::Button))
+                .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Free from ")))
+                .filter(|n| n.accesskit_node().toggled().is_some_and(|t| t != eframe::egui::accesskit::Toggled::False))
+                .map(|n| n.accesskit_node().label().unwrap_or_default().to_string())
+                .collect();
+            assert_eq!(on, ["Free from Fri"], "the lit day");
+            let hour = h.get_by_label("no limit at");
+            assert_eq!(hour.accesskit_node().value().as_deref(), Some("17:00"), "the hour");
+        }
         if mode == "calendar" {
             let usage = card(&h, "USAGE").frame;
             picture(&mut h, "usage-calendar", Some(usage));
+        }
+    }
+}
+
+#[test]
+fn each_row_has_its_hover_text() {
+    let rows: [(&str, &[(&str, &str)]); 2] = [
+        (
+            "auto",
+            &[
+                ("At first, a day", "How much of the week the builds may use each day at first, before the calendar sets the pace."),
+                ("Under the calendar", "How far under the calendar's line the builds are kept."),
+                ("Corner", "How the curve turns where it meets the calendar: 0 is sharp, 1 is soft."),
+                ("Free from", "Builds are free from this day of the week on."),
+                ("No limit at", "From this hour on that day the builds have no limit."),
+            ],
+        ),
+        (
+            "workdays",
+            &[("Kept for each work day left", "For each work day left, this share of the week stays yours.")],
+        ),
+    ];
+    for (mode, rows) in rows {
+        let mut h = running(read_in(mode), &Recorder::new(), WIDE);
+        for (label, hover) in rows {
+            let at = h.query_all(By::new().label(label).role(Role::Label)).next().expect("the label").rect();
+            h.hover_at(at.center());
+            for _ in 0..8 {
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(60));
+            }
+            assert!(said(&h).iter().any(|w| w == hover), "{mode} {label}: no hover text {hover:?}");
+            h.hover_at(eframe::egui::pos2(1.0, 1.0));
+            settle(&mut h);
         }
     }
 }

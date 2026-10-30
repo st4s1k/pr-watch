@@ -15,7 +15,7 @@ const LANES: [(&str, &str); 5] = [
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];
-const SOURCES: [&str; 3] = ["subscription", "api", "cloud"];
+const SOURCES: [&str; 4] = ["subscription", "api", "cloud", "antigravity"];
 
 /// A /config name: no space, nothing a shell would read
 fn model_ok(m: &str) -> bool {

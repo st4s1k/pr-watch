@@ -90,7 +90,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Remove pause `pause-at <runner>` (Park, VIP and Pause here are a queue row's right-click menu, its tooltip "Right-click: Park, VIP, Pause here"; Remove pause is that menu's third entry on the paused row; none on the row being built; the paused item's row is amber with a pause mark, "Builds stop before this item"; rows under it fade); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
   menu first; End on a runner's row is that row's right-click menu, the other sessions keep the red square) `endsession <pid> <session id|runner> …`; Watch and Session `session-window <pid> <label>`; model, effort,
-  source and workflows `set-setting …`; API credit and cloud `api-credit|cloud on|off`; "Builds may use"
+  source and workflows `set-setting …`; API credit, cloud and Antigravity `api-credit|cloud|antigravity on|off`; "Builds may use"
   `gate-set '{"mode":"…"}'` or one number of the picked choice, `gate-set '{"keep_day":9}'` (a % field: drag, type or its
   arrows, a drag writes once when let go; the corner's Sharp–Soft slider; a day's toggle; the hour dropdown;
   `runner/ts/tools/gate-set.mjs`: the gate's file written whole). The picked choice's numbers are a grid under the
@@ -196,3 +196,7 @@ RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now 
 holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.
+SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at HH:MM". A runner
+picked on Antigravity that cannot run (the switch off, or out of quota) shows Subscription, with a line under its row
+("Antigravity is off for all: back to it when on", "Antigravity is out of quota: back to it at HH:MM"); a runner on
+Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (`turnLists`).

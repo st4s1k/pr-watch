@@ -1,0 +1,15 @@
+[package]
+name = "prw-health"
+description = "Health: PR Watch answers \"am I healthy?\", one line per problem"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-errors.workspace = true
+prw-loop.workspace = true
+prw-sessions.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true

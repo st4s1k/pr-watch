@@ -1,10 +1,13 @@
 [workspace]
 members = [
+    "features/activity",
     "core",
     "host",
     "features/cards",
     "features/check",
+    "features/errors",
     "features/guard",
+    "features/health",
     "features/libfile",
     "features/loop",
     "features/pr",
@@ -47,10 +50,13 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 winresource = "0.1.34"
 zip = { version = "9.1", default-features = false, features = ["deflate"] }
 
+prw-activity = { path = "features/activity" }
 prw-cards = { path = "features/cards" }
 prw-check = { path = "features/check" }
 prw-core = { path = "core" }
+prw-errors = { path = "features/errors" }
 prw-guard = { path = "features/guard" }
+prw-health = { path = "features/health" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }
 prw-pr = { path = "features/pr" }

@@ -1,8 +1,8 @@
 //! Shut down and Power on. Shut down is kept in pr-watch.db, so it holds after a restart until Power on.
 use std::path::Path;
 
-use prw_core::wire::{usage, Failure};
-use prw_core::{keep, paths, store};
+use crate::wire::{usage, Failure};
+use crate::{keep, paths, store};
 
 const KEY: &str = "power";
 const OFF: &str = "off";

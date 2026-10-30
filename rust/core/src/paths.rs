@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 4] = [
+pub const ENTRIES: [Entry; 6] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -23,6 +23,16 @@ pub const ENTRIES: [Entry; 4] = [
         path: "logs/archive/<name>-YYYY-MM-DD.log.gz",
         owner: "prw-core's log",
         lifetime: "Keep logs for N days (7 by default)",
+    },
+    Entry {
+        path: "sessions/<id>.sock",
+        owner: "prw-core's session host",
+        lifetime: "while the session's host runs; a left-behind one is forgotten at the next `prw sessions`",
+    },
+    Entry {
+        path: "hosts/<version>/",
+        owner: "prw-core's session start (Windows only)",
+        lifetime: "one copy of the host per version, so an update never waits for a session",
     },
     Entry {
         path: "config.json",

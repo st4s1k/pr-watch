@@ -6,12 +6,11 @@ use std::collections::HashMap;
 
 use chrono::DateTime;
 use prw_core::store::Connection;
-use prw_core::{clock, jira, keep, settings};
-use prw_pr::engine::PR;
-use prw_pr::picture::Picture;
+use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
-use crate::{moves, read};
+use crate::prs::{self, Pr};
+use crate::{flow, moves, read, stage};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -51,38 +50,6 @@ fn priority(name: &str) -> (String, &'static str) {
         })
 }
 
-/// The row's own PR, the first of the ticket's that is open else the first: (repo, number).
-fn prs_by_ticket(conn: &Connection) -> HashMap<String, (String, String)> {
-    let mut found: HashMap<String, (bool, (String, String))> = HashMap::new();
-    for key in keep::picture_keys(conn, PR).unwrap_or_default() {
-        let Some(picture) = keep::picture(conn, PR, &key)
-            .ok()
-            .flatten()
-            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-        else {
-            continue;
-        };
-        if !picture.mine || picture.ticket.is_empty() {
-            continue;
-        }
-        let (repo, number) = key.split_once('#').unwrap_or((&key, ""));
-        let open = !picture.merged && !picture.closed;
-        let better = found
-            .get(&picture.ticket)
-            .is_none_or(|(was_open, _)| open && !was_open);
-        if better {
-            found.insert(
-                picture.ticket,
-                (open, (repo.to_string(), number.to_string())),
-            );
-        }
-    }
-    found
-        .into_iter()
-        .map(|(ticket, (_, pr))| (ticket, pr))
-        .collect()
-}
-
 fn side(row: &Value) -> Value {
     let parent = row["parent"].as_object().map(|parent| {
         let key = parent["key"].as_str().unwrap_or("");
@@ -106,8 +73,15 @@ fn side(row: &Value) -> Value {
         "assignee": assignee, "parent": parent, "doc": row["descriptionDoc"]})
 }
 
+/// What a row knows beyond the Jira read: its PRs and the kept step.
+struct Kept<'a> {
+    conn: &'a Connection,
+    prs: &'a [Pr],
+    blocker: Option<&'a str>,
+}
+
 /// One row as the tab draws it.
-fn line(row: &Value, said: Option<&Value>, pr: Option<&(String, String)>) -> Value {
+fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let hover = [
         row["parent"]["key"]
             .as_str()
@@ -123,14 +97,22 @@ fn line(row: &Value, said: Option<&Value>, pr: Option<&(String, String)>) -> Val
     .join(" · ");
     let (shown, ptone) = priority(row["priority"].as_str().unwrap_or(""));
     let theirs = row["mine"] != true;
+    let key = row["key"].as_str().unwrap_or("");
+    let stage_line = stage::of(kept.conn, key, kept.blocker);
+    let stage_state = stage_line
+        .as_ref()
+        .and_then(|one| one["state"].as_str().map(String::from));
     let now = if theirs {
         let whose = row["assignee"]
             .as_str()
             .filter(|name| !name.is_empty())
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
-    } else if let Some((repo, number)) = pr.filter(|_| !read::done(row)) {
-        json!({"kind": "pr", "text": format!("PR #{number} · on My PRs"), "href": format!("#my-prs/{repo}/{number}")})
+    } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
+        stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
+            json!({"kind": "pr", "text": format!("PR #{} · on My PRs", shown.number),
+                "href": format!("#my-prs/{}/{}", shown.repo, shown.number)})
+        })
     } else {
         Value::Null
     };
@@ -138,6 +120,7 @@ fn line(row: &Value, said: Option<&Value>, pr: Option<&(String, String)>) -> Val
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
         "button": null, "card": null, "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "stage": stage_line.unwrap_or(Value::Null),
     });
     if theirs {
         drawn["theirs"] = json!(true);
@@ -389,12 +372,18 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let all = read::all(&data);
     let rows = data["rows"].as_array().cloned().unwrap_or_default();
     let said = moves::said(conn, clock::now());
-    let prs = prs_by_ticket(conn);
+    let prs = prs::by_ticket(conn);
+    let steps = flow::steps_of(conn, &all);
     let lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
             let key = row["key"].as_str().unwrap_or("").to_string();
-            (key.clone(), line(row, said.get(&key), prs.get(&key)))
+            let kept = Kept {
+                conn,
+                prs: prs.get(&key).map_or(&[], Vec::as_slice),
+                blocker: flow::blocker(&all, &steps, &key),
+            };
+            (key.clone(), line(row, said.get(&key), &kept))
         })
         .collect();
     let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
@@ -416,6 +405,10 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         })
         .collect();
     let mut shown = groups(&units, &lines, &data);
+    let versions: serde_json::Map<String, Value> = steps
+        .iter()
+        .map(|(key, (_, version))| (key.clone(), json!(version.to_string())))
+        .collect();
     for group in &mut shown {
         let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
         rows.sort_by_key(rank);
@@ -432,7 +425,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     };
     let answer = json!({"login": true, "lastRead": last_read(&data, signed), "note": note,
         "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
-        "points": data["points"] == true, "groups": shown});
+        "points": data["points"] == true, "groups": shown, "versions": versions});
     merged(answer, &base)
 }
 

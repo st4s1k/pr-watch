@@ -5,6 +5,7 @@ use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};
 states!(Step {
     Read,
     Plan,
+    Waits,
     PlanReady,
     Build,
     Test,
@@ -30,6 +31,7 @@ fn def(state: Step) -> StateDef {
     match state {
         Step::Read => waits("read", "Reading", Owner::Session("plan"), Some(60)),
         Step::Plan => waits("plan", "Planning", Owner::Session("plan"), Some(60)),
+        Step::Waits => waits("waits", "Waits for a subtask", Owner::App, None),
         Step::PlanReady => waits("plan_ready", "Plan ready", Owner::You, None),
         Step::Build => waits("build", "Building", Owner::Session("build"), Some(75)),
         Step::Test => waits("test", "Testing", Owner::Session("build"), Some(60)),
@@ -57,12 +59,19 @@ const STOPPERS: &[Who] = &[Who::App, Who::Check, Who::You];
 const RESUMERS: &[Who] = &[Who::App, Who::You];
 const BACK: &[Who] = &[Who::Check, Who::You, Who::Session];
 
-const FIRST: [First<Step>; 2] = [("read", Step::Read, SESSION), ("plan", Step::Plan, SESSION)];
+const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
+
+const FIRST: [First<Step>; 3] = [
+    ("read", Step::Read, SESSION),
+    ("plan", Step::Plan, SESSION),
+    ("wait", Step::Waits, APP_OR_SESSION),
+];
 
 /// The steps a ticket works through, which a reassignment or Stop can interrupt.
-const WORKING: [Step; 6] = [
+const WORKING: [Step; 7] = [
     Step::Read,
     Step::Plan,
+    Step::Waits,
     Step::PlanReady,
     Step::Build,
     Step::Test,
@@ -73,6 +82,7 @@ fn moves() -> Vec<Move<Step>> {
     let mut rows: Vec<Move<Step>> = vec![
         (Step::Read, "plan", Step::Plan, SESSION),
         (Step::Plan, "written", Step::PlanReady, SESSION),
+        (Step::Waits, "sibling_done", Step::Plan, CHECK),
         (Step::PlanReady, "changes", Step::Plan, SESSION),
         (Step::PlanReady, "build_it", Step::Build, YOU_OR_SESSION),
         (Step::Build, "test", Step::Test, SESSION),

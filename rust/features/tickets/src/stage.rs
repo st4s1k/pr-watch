@@ -1,0 +1,77 @@
+//! A row's two grey lines from the kept state: the step's word with whose move it is ("Building · working"), and the
+//! ticket's PR ("#172 open · in review" while any PR is open; "#169 merged · after-merge waits" only once every PR is
+//! merged or closed and the ticket is finishing).
+use prw_core::door;
+use prw_core::store::Connection;
+use prw_core::table::Owner;
+use serde_json::{json, Value};
+
+use crate::moves::lowered;
+use crate::prs::Pr;
+use crate::{remind, step};
+
+/// Whose move it is, as the row says it.
+fn owner_word(owner: Owner) -> &'static str {
+    match owner {
+        Owner::Session(_) => "working",
+        Owner::You => "yours",
+        Owner::App => "PR Watch",
+        Owner::Github => "waits for GitHub",
+        Owner::Nobody => "",
+    }
+}
+
+/// The kept step of `key` as the row shows it: {"state", "word", "version", "text", "reminded"}, none before any.
+/// `blocker`: the sibling a waiting subtask waits for.
+pub fn of(conn: &Connection, key: &str, blocker: Option<&str>) -> Option<Value> {
+    let kept = door::read(conn, "step", key)
+        .ok()
+        .flatten()
+        .filter(|kept| !kept.state.is_empty())?;
+    let table = step::table();
+    let known = table.state(&kept.state)?;
+    let whose = match (kept.state.as_str(), blocker) {
+        ("waits", Some(sibling)) => format!("waits for {sibling}"),
+        _ => owner_word(known.owner).to_string(),
+    };
+    let text = if whose.is_empty() {
+        known.word.to_string()
+    } else {
+        format!("{} · {whose}", known.word)
+    };
+    Some(
+        json!({"state": kept.state, "word": known.word, "version": kept.version.to_string(), "text": text,
+        "reminded": remind::said(conn, "step", key, kept.since)}),
+    )
+}
+
+/// The state word of a PR as the line says it: "in review", "waits for GitHub".
+fn pr_word(conn: &Connection, pr: &Pr) -> String {
+    let table = prw_pr::pr::table();
+    door::read(conn, "pr", &pr.key())
+        .ok()
+        .flatten()
+        .and_then(|kept| table.state(&kept.state).map(|known| lowered(known.word)))
+        .unwrap_or_default()
+}
+
+/// The line of the ticket's PRs, none when they say nothing new: `step` is the ticket's kept step.
+pub fn pr_line(conn: &Connection, prs: &[Pr], step: Option<&str>) -> Option<Value> {
+    let link = |pr: &Pr| format!("#my-prs/{}/{}", pr.repo, pr.number);
+    if let Some(open) = prs.iter().find(|pr| pr.open()) {
+        let word = pr_word(conn, open);
+        let text = if word.is_empty() {
+            format!("#{} open", open.number)
+        } else {
+            format!("#{} open · {word}", open.number)
+        };
+        return Some(json!({"kind": "pr", "text": text, "href": link(open)}));
+    }
+    let merged = prs
+        .iter()
+        .find(|pr| pr.merged)
+        .filter(|_| step == Some("finishing"))?;
+    Some(
+        json!({"kind": "pr", "text": format!("#{} merged · after-merge waits", merged.number), "href": link(merged)}),
+    )
+}

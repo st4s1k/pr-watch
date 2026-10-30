@@ -4,50 +4,12 @@
 mod common;
 use board_window::live::{self, Reading};
 use board_window::Board;
-use common::settle;
+use common::{settle, World};
 use eframe::egui;
 use egui_kittest::Harness;
 use serde_json::json;
 use std::fs;
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-/// A tools folder with the watched folders and a run-queue.sh that prints {"n": <the run's number>}, or fails while a
-/// file called fail is there
-struct World(PathBuf);
-
-impl World {
-    fn new(name: &str) -> World {
-        let dir = std::env::temp_dir().join(format!("board-window-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        for sub in ["state", "queue", "sessions", "inbox"] {
-            fs::create_dir_all(dir.join(sub)).unwrap();
-        }
-        fs::write(
-            dir.join("run-queue.sh"),
-            "#!/bin/bash\ndir=$(cd \"$(dirname \"$0\")\" && pwd)\n\
-             if [ -e \"$dir/fail\" ]; then echo 'read broke' >&2; exit 1; fi\n\
-             n=$(( $(cat \"$dir/count\" 2>/dev/null || echo 0) + 1 ))\n\
-             echo $n > \"$dir/count\"\necho \"{\\\"n\\\": $n}\"\n",
-        )
-        .unwrap();
-        World(dir)
-    }
-
-    fn touch(&self, name: &str) {
-        fs::write(self.0.join("state").join(name), Instant::now().elapsed().as_nanos().to_string()).unwrap();
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for World {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn n(r: Reading) -> i64 {
     r.unwrap()["n"].as_i64().unwrap()

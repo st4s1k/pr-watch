@@ -216,6 +216,15 @@ test("the board fetches pr-watch's main at most once a minute; /progress each ti
   expect(words.files[TOOLS + '/state/.progress-seen']).toBeUndefined()      // --peek: the last look as it was
 })
 
+test("the window's read (kept) runs no usage and no fetch: it takes the kept lines whatever their age", async () => {
+  const kept = STATE + '/.progress-usage'
+  const io = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week', [STATE + '/.progress-fetched']: '' },
+    mtimes: { [kept]: NOW.getTime() - 90000, [STATE + '/.progress-fetched']: NOW.getTime() - 70000 } })
+  const { data } = await read(io, { json: true, peek: true, series: true, kept: true })
+  expect(io.ran.filter((a) => a.includes('fetch') || a.includes(TOOLS + '/run-queue.sh'))).toEqual([])
+  expect(data.usage?.week).toBe(2)
+})
+
 test("Python's round: an exact half to the even one, a near half as binary has it", () => {
   expect([round(2.5), round(3.5), round(0.125, 2), round(2.675, 2), round(1.015, 2), round(9.666, 2)]).toEqual([2, 4, 0.12, 2.67, 1.01, 9.67])
   expect([round(2.5000001), round(17.6250000001, 2)]).toEqual([3, 17.63])   // near a half is no half

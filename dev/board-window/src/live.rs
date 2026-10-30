@@ -1,4 +1,5 @@
-// The board's read, kept up to date: `bash <tools>/run-queue.sh progress --peek --json` on a thread. A watcher on the
+// The board's read, kept up to date: `bash <tools>/run-queue.sh progress --peek --json --kept` on a thread (it takes
+// the usage that slow.rs leaves and runs neither git fetch nor usage). A watcher on the
 // folders the read comes from (state/, queue/, sessions/, inbox/) says "changed"; a change is read once it has been
 // quiet for a moment, and never twice within MIN_GAP (the item: at most every 2 s). Every 30 s it reads anyway, for the
 // clock's words. A read that fails is told as a failure; the board keeps the last good one.
@@ -7,7 +8,7 @@ use notify::{RecursiveMode, Watcher};
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 /// Two reads are at least this far apart
@@ -25,6 +26,8 @@ pub type Reading = Result<Value, String>;
 /// A running reader: its readings arrive on `rx`; it stops when this is dropped
 pub struct Live {
     pub rx: Receiver<Reading>,
+    pub wake: Sender<()>,                 // asks for a read; the slow calls (slow.rs) ask with it
+    pub slow: Option<crate::slow::Slow>, // the slow calls, once main starts them
     _watcher: Option<notify::RecommendedWatcher>,
 }
 
@@ -38,7 +41,7 @@ fn its_own(path: &Path) -> bool {
 pub fn read(tools: &Path) -> Reading {
     let out = Command::new("bash")
         .arg(tools.join("run-queue.sh"))
-        .args(["progress", "--peek", "--json"])
+        .args(["progress", "--peek", "--json", "--kept"])
         .current_dir(tools)
         .output()
         .map_err(|e| e.to_string())?;
@@ -52,7 +55,7 @@ pub fn read(tools: &Path) -> Reading {
 /// Starts reading: once now, then at each change and every 30 s. `ctx` is asked to draw again after each reading
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     let (wake, woken) = channel::<()>();
-    let keep = wake.clone(); // the reader's own, so it goes on every 30 s even with no watcher
+    let keep = wake.clone(); // the Live's own, so the reader goes on every 30 s even with no watcher
     let (send, rx) = channel::<Reading>();
     let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         if event.is_ok_and(|e| !e.paths.iter().all(|p| its_own(p))) {
@@ -68,7 +71,6 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     });
     let tools = tools.to_path_buf();
     std::thread::spawn(move || {
-        let _keep = keep;
         let mut last: Option<Instant> = None;
         loop {
             if last.is_some() {
@@ -95,6 +97,8 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     });
     Live {
         rx,
+        wake: keep,
+        slow: None,
         _watcher: watcher,
     }
 }

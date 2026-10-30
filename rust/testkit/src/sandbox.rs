@@ -180,7 +180,7 @@ impl Sandbox {
     }
 
     /// A fake's file next to prw, built first when it is not there or is older than its source.
-    fn fake(&self, name: &str) -> PathBuf {
+    pub fn fake(&self, name: &str) -> PathBuf {
         let target = self.prw.parent().expect("prw has a folder");
         BUILT.call_once(|| {
             let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
@@ -192,6 +192,8 @@ impl Sandbox {
                     "--quiet",
                     "-p",
                     "testkit",
+                    "-p",
+                    "prw-host",
                     "--bins",
                     "--manifest-path",
                 ])

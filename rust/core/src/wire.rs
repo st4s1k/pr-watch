@@ -9,13 +9,15 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 8] = [
+const VALUED: [&str; 10] = [
     "--by",
     "--job",
     "--keep",
     "--kind",
+    "--pr",
     "--since",
     "--state-dir",
+    "--ticket",
     "--version",
     "--why",
 ];
@@ -68,6 +70,14 @@ pub fn json(fields: Value) -> String {
         body.extend(fields);
     }
     format!("{}\n", Value::Object(body))
+}
+
+/// A call split at its first `--`: the words and flags before it, and the command after it.
+pub fn split_command(raw: &[String]) -> (&[String], &[String]) {
+    match raw.iter().position(|token| token == "--") {
+        Some(at) => (&raw[..at], &raw[at + 1..]),
+        None => (raw, &[]),
+    }
 }
 
 /// The words and the flags of one call, in any order.

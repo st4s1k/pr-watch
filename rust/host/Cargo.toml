@@ -1,0 +1,18 @@
+[package]
+name = "prw-host"
+description = "PR Watch Session: the small program that holds one session's terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "pr-watch-session"
+path = "src/main.rs"
+
+[dependencies]
+prw-core.workspace = true
+
+[build-dependencies]
+winresource.workspace = true

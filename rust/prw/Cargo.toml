@@ -20,8 +20,10 @@ prw-tickets.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+portable-pty.workspace = true
 testkit = { path = "../testkit" }
 serde_json.workspace = true
+vt100.workspace = true
 
 [build-dependencies]
 winresource.workspace = true

@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions in prw, part 1: prw host and prw attach
+
+- **Added** Nothing changes for you yet: the old app does not use them until the switch. `prw host <id> -- <command>` starts a session in a small program of its own, `pr-watch-session`, that keeps running when `prw` ends.
+- **Added** `prw attach <id>` shows the session in your terminal; `Ctrl-]` or closing the window detaches and the program goes on.
+- **Added** `prw send <id> <text>` types a line into the session. `prw screen <id> [--json]` prints its screen, and `prw sessions [--json]` lists the live ones.
+- **Added** The session's socket sits in `sessions/` of the state folder, open to your user only. On Windows it is a named pipe, and the host runs from its own copy in `hosts/<version>/`.
+
 ### prw serve fills the cards the page reads
 
 - **Added** Nothing changes for you yet: `prw serve` is not the app. Its cards now send teammates' comments in groups

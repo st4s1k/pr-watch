@@ -3,17 +3,19 @@
 mod cards;
 mod check;
 mod flowwords;
+mod sessions;
 mod state;
 mod words;
 
 use std::process::ExitCode;
 
 use prw_core::table::Registry;
-use prw_core::wire::{finish, usage, Args, Reply};
+use prw_core::wire::{finish, split_command, usage, Args, Reply};
 use prw_core::{home, log};
 
 const WORDS: &str =
-    "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, cards, libfile";
+    "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, cards, libfile, host, attach, send, \
+     screen, sessions";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -37,6 +39,7 @@ fn registry() -> Registry {
 }
 
 fn run(raw: &[String]) -> Reply {
+    let (raw, command) = split_command(raw);
     let args = Args::parse(raw)?;
     let state_dir = home::state_dir(args.flag("--state-dir")).map_err(usage)?;
     log::init(&state_dir);
@@ -53,6 +56,13 @@ fn run(raw: &[String]) -> Reply {
         ["serve"] => prw_serve::run(&state_dir, &args, registry()),
         ["cards"] => cards::run(&state_dir, &registry(), &args),
         ["quit"] => prw_serve::quit(&state_dir),
+        ["host", id] => sessions::host(&state_dir, &args, id, command),
+        ["attach", id] => sessions::attach(&state_dir, id),
+        ["send", id, text @ ..] if !text.is_empty() => {
+            sessions::send(&state_dir, id, &text.join(" "))
+        }
+        ["screen", id] => sessions::screen(&state_dir, &args, id),
+        ["sessions"] => sessions::list(&state_dir, &args),
         _ => Err(usage(format!(
             "{} is not a word of prw: {WORDS}",
             words.join(" ")

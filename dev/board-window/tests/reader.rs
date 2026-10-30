@@ -267,3 +267,26 @@ fn the_process_table_and_its_trees() {
         Some(("abc1234".into(), 9, "30".into()))
     );
 }
+
+#[test]
+fn what_builds_pushes_and_releases_take() {
+    use board_window::reader::ship::{build_minutes, built_waiting, medians};
+    let log: Vec<String> = [
+        "2026-10-07 14:00  start: a",
+        "2026-10-07 14:10  build session: READY abc1234 Title one · more",
+        "2026-10-07 14:20  abc1234 parses",
+        "2026-10-07 14:23  pushed abc1234 to main",
+        "2026-10-07 14:30  released v1.2.3",
+        "2026-10-07 15:00  start: b",
+        "2026-10-07 15:05  build session: READY def5678 Title two · x",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    assert_eq!(build_minutes(&log), Some(8.0)); // 10 and 5: the middle 7.5, to the even one
+    assert_eq!(medians(&log), (3.0, 7.0));
+    assert_eq!(built_waiting(&log, false, "").as_deref(), Some("Title two"));
+    assert_eq!(built_waiting(&log, true, ""), None);
+    assert_eq!(built_waiting(&log, false, "def5678"), None);
+    assert_eq!(build_minutes(&[]), None);
+}

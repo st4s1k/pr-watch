@@ -99,7 +99,10 @@ const QUEUE: [Col; 4] = [
     col("Kind", Cell::Quiet),
 ];
 
-/// What an open item's row says last when the read has no text for it (`md`); a Done item's text is not read
+/// What a Done row says when its item's file is gone (`md` empty)
+const NO_TEXT: &str = "No text kept for this item.";
+
+/// What an open item's row says last when the read has no text for it (`md`)
 const ITEM_TEXT: &str = "Its text is in the item's file in dev/queue.";
 
 /// What an open queue row says under its whole title: what its build is expected to take, how long it has built
@@ -211,8 +214,8 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
             building: false,
             vip: false,
             under: String::new(),
-            more: vec![ITEM_TEXT.into()],
-            md: String::new(),
+            more: if text(x, "md").is_empty() { vec![NO_TEXT.into()] } else { vec![] },
+            md: text(x, "md").into(),
         })
         .collect();
     let head = Head::new(&key, "Done").facts(vec![fact(

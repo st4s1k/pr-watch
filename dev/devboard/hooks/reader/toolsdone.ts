@@ -9,6 +9,7 @@ import { iso, isoSeconds, mdhm, midnight, when } from './clock.ts'
 import { out, splitLines, type Io } from './io.ts'
 import { laneFile, markIn } from './lanestate.ts'
 import type { Files } from './paths.ts'
+import { withText } from './donetext.ts'
 import { withSonar } from './sonarword.ts'
 import { plain } from './text.ts'
 
@@ -47,7 +48,7 @@ export async function toolsDone(io: Io, f: Files, waits = ''): Promise<DoneRead>
     .filter((x) => !waits || !x.title.startsWith(waits))
   const bare = ({ title, time, day, sha }: Dated): ToolsDone => ({ title, time, day, sha })
   const today = all.find((x) => x.at >= day)
-  const done = await withSonar(io, io.tools, all.filter((x) => x.at >= (pressed || day)).map(bare))
+  const done = await withText(io, f, 'tools', await withSonar(io, io.tools, all.filter((x) => x.at >= (pressed || day)).map(bare)))
   return { done, ...(today ? { last: bare(today) } : {}),
     seen: pressed ? when(pressed, io.now) : '' }
 }

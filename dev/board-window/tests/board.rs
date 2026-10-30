@@ -799,3 +799,22 @@ fn a_column_is_as_wide_as_its_widest_cell() {
         what - when
     );
 }
+
+#[test]
+fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
+    // the maintainer, 2026-10-29, quiz "Done rows show their text"
+    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    read["done"]["queue"] = serde_json::json!([
+        {"day": "10-29 12:00", "title": "Bump the zip crate", "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
+        {"day": "10-29 11:00", "title": "Gone item", "sonar": "clean", "sha": "def5678"},
+    ]);
+    let mut h = common::running(read, &board_window::Recorder::new(), WIDE);
+    tall(&mut h);
+    h.get_by_label_contains("Bump the zip crate").click();
+    settle(&mut h);
+    assert_eq!(h.query_all_by_label_contains("Why: the old zip is slow.").count(), 1);
+    assert_eq!(h.query_all_by_label_contains("text is in the item").count(), 0);
+    h.get_by_label_contains("Gone item").click();
+    settle(&mut h);
+    assert_eq!(h.query_all_by_label_contains("No text kept for this item.").count(), 1);
+}

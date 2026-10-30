@@ -54,12 +54,15 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **Open it:** `/devboard` runs `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
   `state/board-window.pid`, and a second `/devboard` says "open already". The program missing, cargo builds it first
   (`dev/setup.sh` builds it too). It runs apart from the session; its words go to `state/board-window.log`.
-- **It reads** with `run-queue.sh progress --peek --json` (`live.rs`) on a thread: at the start, when a file changes in
-  `state/`, `queue/`, `sessions/` or `inbox/` (the `notify` crate) once it has been quiet for a moment, never twice
-  within 2 s, and every 30 s for the clock. A read that fails keeps the last board; the header says "Read failed".
-  Folds, sorts, the open row and the picks stay across reads.
+- **It reads** with `run-queue.sh progress --peek --json --kept` (`live.rs`) on a thread: at the start, when a file
+  changes in `state/`, `queue/`, `sessions/` or `inbox/` (the `notify` crate) once it has been quiet for a moment,
+  never twice within 2 s, and every 30 s for the clock. A read that fails keeps the last board; the header says "Read
+  failed". Folds, sorts, the open row and the picks stay across reads. `git fetch` (every 5 min) and
+  `run-queue.sh usage` (every minute, or when `gate.json` changes) run on threads of their own (`slow.rs`); the
+  usage line and the week's series are kept in `state/.progress-usage` and `.progress-series`, the read takes them
+  (`--kept`: no fetch, no usage call), and each run asks for a read. A read never waits on them.
 - **It acts** by `run-queue.sh` commands (`run.rs`; `PRW_BY=board`, so queue.log says a press from the board), one
-  after the other on one thread, and never writes a file but its own settings (eframe's: the left column's width). A command that fails is a line in Notifications. A switch or
+  after the other on one thread, and never writes a file but its own settings (eframe's: the left column's width) and the read's kept usage. A command that fails is a line in Notifications. A switch or
   a pick shows what the files say again at the next read. The press and its command: Pause and Resume
   `pause|resume [runner|tests]`; Stop `stop-all now|after` (a menu); Start `start`, `start-<runner>`, `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark

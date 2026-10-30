@@ -1,7 +1,8 @@
 // board-window <tools folder>: the dev board's window (`run-queue.sh board-window` starts it). It reads the board with
-// `run-queue.sh progress --peek --json` (live.rs), runs every button as a run-queue.sh command (run.rs), and keeps its
-// pid in state/board-window.pid while it runs, so a second /devboard knows it is open.
-use board_window::{live, Board, Shell};
+// `run-queue.sh progress --peek --json --kept` (live.rs; git fetch and the usage call run beside it, slow.rs), runs
+// every button as a run-queue.sh command (run.rs), and keeps its pid in state/board-window.pid while it runs, so a
+// second /devboard knows it is open.
+use board_window::{live, slow, Board, Shell};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -26,7 +27,8 @@ fn main() -> eframe::Result {
         "pr-watch dev",
         options,
         Box::new(move |cc| {
-            let live = live::start(&tools, Some(cc.egui_ctx.clone()));
+            let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
+            live.slow = Some(slow::start(&tools, slow::Calls::of(&tools), live.wake.clone()));
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.follow(live);

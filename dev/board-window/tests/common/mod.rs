@@ -4,6 +4,8 @@
 
 use board_window::{drawn, saved, Board, Drawn, Recorder};
 use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use eframe::egui::{self, Rect};
@@ -160,3 +162,39 @@ pub fn first(h: &Value) -> String {
     title(&h["title"]).chars().take(30).collect()
 }
 
+/// A tools folder with the watched folders and a run-queue.sh that prints {"n": <the run's number>}, or fails while a
+/// file called fail is there
+pub struct World(PathBuf);
+
+impl World {
+    pub fn new(name: &str) -> World {
+        let dir = std::env::temp_dir().join(format!("board-window-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        for sub in ["state", "queue", "sessions", "inbox"] {
+            fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        fs::write(
+            dir.join("run-queue.sh"),
+            "#!/bin/bash\ndir=$(cd \"$(dirname \"$0\")\" && pwd)\n\
+             if [ -e \"$dir/fail\" ]; then echo 'read broke' >&2; exit 1; fi\n\
+             n=$(( $(cat \"$dir/count\" 2>/dev/null || echo 0) + 1 ))\n\
+             echo $n > \"$dir/count\"\necho \"{\\\"n\\\": $n}\"\n",
+        )
+        .unwrap();
+        World(dir)
+    }
+
+    pub fn touch(&self, name: &str) {
+        fs::write(self.0.join("state").join(name), Instant::now().elapsed().as_nanos().to_string()).unwrap();
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}

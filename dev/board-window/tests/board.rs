@@ -406,6 +406,39 @@ fn the_pointer_on_a_row_s_words_lights_the_row() {
 }
 
 #[test]
+fn the_strip_between_two_rows_lights_the_row_above_it() {
+    // the maintainer, 2026-10-30: "there's a space between queue lines ... that is not highlighting the row on mouse
+    // hover, even though it looks like there is no gap". The strip under a row (the item spacing) is part of the row
+    let mut h = board(WIDE);
+    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    let title: String = read["queue"]["next"][0]["title"]
+        .as_str()
+        .unwrap()
+        .chars()
+        .take(30)
+        .collect();
+    let at = h.get_by_label_contains(&title).rect();
+    h.hover_at(at.center());
+    settle(&mut h);
+    settle(&mut h);
+    let park = |h: &Harness<'static, Board>| {
+        h.query_all(By::new().label("Park").role(Role::Button))
+            .next()
+            .map(|n| n.rect())
+    };
+    let row = park(&h).expect("no Park on the hovered row");
+    // the row's bottom edge is half a control under the button's centre; the strip starts there
+    let strip = egui::pos2(row.center().x - 60.0, row.center().y + 11.0 + 1.5);
+    h.hover_at(strip);
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        park(&h).is_some_and(|p| (p.center().y - row.center().y).abs() < 1.0),
+        "the strip under the row does not light it"
+    );
+}
+
+#[test]
 fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     // the maintainer, 2026-10-29, on round 3's live window, where a row opened a window over the rows around it: "why
     // not expand the row on click?", then quiz "Expand in place": its whole text under its title, one row open at a

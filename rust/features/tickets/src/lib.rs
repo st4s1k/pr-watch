@@ -17,6 +17,7 @@ mod drafts;
 mod finish;
 mod flow;
 mod instructions;
+mod late;
 mod left;
 mod mine;
 mod moves;
@@ -156,6 +157,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     lines.extend(flow::follow(state_dir, reg, conn, &data, now));
     lines.extend(auto::follow(state_dir, reg, conn, &data, now));
     lines.extend(back::follow(state_dir, conn, &jira, &data));
+    lines.extend(late::run(state_dir, reg, conn, now));
     lines.extend(remind::run(state_dir, reg, conn, now));
     let count = data["rows"].as_array().map_or(0, Vec::len);
     log::action(&format!(

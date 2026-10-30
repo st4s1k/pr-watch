@@ -18,6 +18,20 @@ pub fn finishes(state_dir: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// The number of the ticket's last merged PR, "" when none.
+pub fn merged_number(conn: &Connection, key: &str) -> String {
+    prs::by_ticket(conn)
+        .get(key)
+        .and_then(|found| {
+            found
+                .iter()
+                .rev()
+                .find(|pr| pr.merged)
+                .map(|pr| pr.number.clone())
+        })
+        .unwrap_or_default()
+}
+
 /// What the session is told when its last PR merged.
 fn merged_word(key: &str, number: &str) -> String {
     format!(
@@ -33,16 +47,7 @@ pub fn tell(conn: &Connection, state_dir: &Path, key: &str) -> Option<String> {
         return None;
     }
     let session = last_session(conn, key).filter(|one| one.state == "ended")?;
-    let number = prs::by_ticket(conn)
-        .get(key)
-        .and_then(|found| {
-            found
-                .iter()
-                .rev()
-                .find(|pr| pr.merged)
-                .map(|pr| pr.number.clone())
-        })
-        .unwrap_or_default();
+    let number = merged_number(conn, key);
     Some(
         match launch::resume_with(state_dir, &session.id, &merged_word(key, &number)) {
             Ok(()) => format!("{key}: finishing: session {} told", session.id),

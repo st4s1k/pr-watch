@@ -43,7 +43,7 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
     Ok(())
 }
 
-/// `prw jira`: a comment, or a move with an id, only on the ticket, its story and the story's subtasks; `description
+/// `prw jira`: a comment, the QA note, or a move with an id, only on the ticket, its story and the story's subtasks; `description
 /// put` and `changes --mark` write the ticket or your folders, so no session makes them; the other words only read.
 fn jira(args: &[String], limits: &Limits) -> Result<(), String> {
     let form = args.get(1).map_or("", String::as_str);
@@ -54,7 +54,7 @@ fn jira(args: &[String], limits: &Limits) -> Result<(), String> {
         .collect();
     let key = operands.get(1).copied().unwrap_or("");
     let writes = match form {
-        "comment" => true,
+        "comment" | "qa" => true,
         "transition" => operands.len() > 2,
         "description" if operands.contains(&"put") => {
             return Err(

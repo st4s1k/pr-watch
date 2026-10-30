@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets in prw, part 8: the QA note and a session that did not finish
+
+- **Added** Nothing changes for you yet, the new `prw` is not the app. `prw jira qa <KEY> <file>` puts a ticket's QA note
+  under For QA in its story's one status comment, in place, and leaves every other part as it is.
+- **Changed** The pr-implement skill's "After the merge" writes the note to a file and runs `prw jira qa`, so PR Watch
+  edits the comment itself. A story with no status comment gets nothing.
+- **Added** A session that did not say `step <KEY> done` within 2 hours of the merge is one error in Errors, once per
+  stay at finishing. Its session ends, and the step stays at finishing.
+
 ### Main passes the architecture test again
 
 - **Fixed** Nothing changes for you, only the code's order. The architecture test failed on main since 2026-10-30.

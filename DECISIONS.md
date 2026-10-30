@@ -4178,6 +4178,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   merge is looked for whatever the switch says.
   Was: After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true, the
   QA note in the story's one status comment, and the ticket moved in Jira.
+  Then (2026-10-31, `prw`): the QA note is posted by PR Watch, not the session. The session writes the note to a file
+  and runs `prw jira qa <KEY> <file>`: one edit of the story's status comment, under its For QA heading, every other
+  part kept; none when the story has no status comment. The two hours are PR Watch's too (`late.rs`): one error per stay
+  at finishing, then the session ends.
   Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
   for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
   sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is

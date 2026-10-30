@@ -4494,6 +4494,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   34 M, Python bug fixes 92 M, plan sessions 60 M. The maintainer, 2026-10-30: "3 weeks is too long, I believe you
   can do better with less usage, what are you testing everything?", then quiz: all four cuts, and "make it quick and
   painless like ripping off a bandaid".
+  Then (2026-10-30): one more kind of test. Every irreversible act prw does (a git push with a lease, a rebase's force
+  push, a merge, a GitHub comment or review post, a Jira write) gets its own outside test, on top of the one
+  end-to-end test per item; the unit tests stay for the state machine and the time math only ("Every irreversible act
+  has its own test, and the page's controls are listed before the switch").
   The app's own UI after the switch stays HTML and CSS (htmx cards in a Tauri window), not native egui; with hot
   reloading, its changes are made live on the real page, with no mockups first. The dev board stays an egui window.
   Why: the maintainer, 2026-10-30: "I like native, and I feel icky about desktop apps being web apps", then quiz
@@ -4594,6 +4598,27 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   rust-install (dev/specs/rust-migration.md, "The store").
   Why: the maintainer, 2026-10-30, quiz: "In pr-watch.db (Recommended)"; no JavaScript of ours for it and no flicker on
   load.
+
+- **Every irreversible act has its own test, and the page's controls are listed before the switch (2026-10-30).** Two
+  cheap safety nets for the Rust move. (1) Every irreversible act prw does gets its own outside test, on top of the
+  one end-to-end test per item: a git push with a lease (it refuses when a teammate's commit is on the branch), a
+  rebase's force push, a merge (refused while a required check is red or a review asks for changes), a GitHub comment
+  or review post (never an approval where the rules say comments only) and a Jira write (a comment, a move). Each test
+  sits in the item that does the act (rust-pr-actions, rust-reviews, rust-tickets, and rust-chat for the New ticket
+  chat's Create) and runs `prw` as a program, with real git on temp bare remotes and the fake gh and fake Jira
+  (dev/specs/rust-migration.md, rule 4 and "Tests"). (2) Before the switch, one agent pass lists every control of
+  today's page, card by card (buttons, switches, inputs, menus, links, from dashboard/ and its routes) and checks each
+  one in prw. A control prw lacks becomes a line in rust-switch's checklist and is built before the switch. It is a
+  list read against the code, not a run beside the old app (rust-switch; the spec's "The switch").
+  Why: the maintainer, 2026-10-30, after asking for "good and questionable decisions", answered a quiz, "Which cheap
+  safety nets go into the Rust plan?": "Test each irreversible act (Recommended)" and "Controls list before switch
+  (Recommended)". The list answers a loss found by chance that day: the board's move to the egui window (25eb5cbb0)
+  silently lost the usage number boxes.
+  Skipped: a third proposal, "switch with the writes off, one turned on per day" (Auto-push, Auto-merge and automatic
+  reviews off at the switch), got "Skip it", and so did a smaller version, three switches off for one day. Why: "the one
+  switch per day on is going to impact my work, if the auto-review is off or something, do I have to do it manually? how
+  many swithces and how many days?" The rule stays "The Rust move is ripped off like a bandaid": cheap, fast, fixed
+  forward.
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

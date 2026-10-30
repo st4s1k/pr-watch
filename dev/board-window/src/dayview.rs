@@ -1,5 +1,5 @@
 // The Usage card's Day view (the maintainer, 2026-10-29: "there's no day view, or am I mistaken?"), as the terminal
-// board's DayChart.tsx, DayWho.tsx and daychart.ts draw it from its model's numbers (the read's usage.chart.days): one
+// board's DayChart.tsx, DayWho.tsx and daychart.ts draw it from the window's own numbers (usage.chart.days): one
 // day of the week, the one that holds now or one picked on the week chart, hour by hour from the reset's hour to the
 // same hour next day. Over the chart: "Day", the step to the day before and after, back to the week, and who used how
 // much that day. The chart: the day's use from 0 at its first hour as three bands by who (the builds at the foot, PR

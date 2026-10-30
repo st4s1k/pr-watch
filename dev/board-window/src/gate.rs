@@ -1,10 +1,14 @@
 // What the gate does this week, as the chart's numbers need it: the twin of devboard/hooks/gate.ts (modeNow, keepLine,
-// ownLine and what they use). The gate is "on" wherever the builds have a line of their own, so there is no gateOf here.
+// ownLine and what they use, the resume line and the calendar). The gate is "on" wherever the builds have a line of their
+// own, so there is no gateOf here.
 use crate::clock::{self, iso};
 use crate::curve::{builds_y, free_x, shape_of, Shape, DAY_END, RATE, WEEK_MS};
 use crate::read::list;
 use jiff::tz::TimeZone;
 use serde_json::Value;
+
+pub const FREE_MS: f64 = 12.0 * 3600.0 * 1000.0; // no pause in the week's last 12 h
+const GAP: f64 = 5.0; // the resume line's gap when gate.json says none
 
 /// A point of a path: x in % of the week's time, y in % of the week used
 pub type At = [f64; 2];
@@ -61,10 +65,16 @@ pub fn pace_ms(u: &Value, tz: &TimeZone) -> Option<Pace> {
     (to > from).then_some(Pace { from, to, now })
 }
 
-/// A moment's x, in % of the week's time (the week starts a week before the pace line ends); none with no pace line
+impl Pace {
+    /// A moment's x, in % of the week's time (the week starts a week before the pace line ends)
+    pub fn x(&self, ms: f64) -> f64 {
+        (ms - (self.to as f64 - WEEK_MS)) / WEEK_MS * 100.0
+    }
+}
+
+/// A moment's x, in % of the week's time; none with no pace line
 fn week_x(pace: &Option<Pace>, ms: i64) -> Option<f64> {
-    let p = pace.as_ref()?;
-    Some((ms as f64 - (p.to as f64 - WEEK_MS)) / WEEK_MS * 100.0)
+    Some(pace.as_ref()?.x(ms as f64))
 }
 
 /// A piece's start (an ISO time of the pieces file), x in % of the week's time
@@ -171,4 +181,44 @@ pub fn own_line(u: &Value, tz: &TimeZone) -> Option<OwnLine> {
         per_day * 7.0 / 100.0,
         week_x(&pace, next_day(start, reset, tz)?),
     ))
+}
+
+/// The week used as the gate reads it: with its tenths when the read said them, else the whole %
+pub fn used_of(u: &Value) -> f64 {
+    u["week_used"]
+        .as_f64()
+        .or(u["week"].as_f64())
+        .unwrap_or(0.0)
+}
+
+/// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s
+pub fn own_mode(u: &Value) -> bool {
+    ["budget", "rate", "auto", "auto-daily"].contains(&mode_now(u).as_str())
+}
+
+/// The pause points as set (0 when not said)
+pub fn points_of(u: &Value) -> f64 {
+    u["gate_points"].as_f64().unwrap_or(0.0)
+}
+
+/// The resume line's switch: on unless gate.json says false
+pub fn resume_on(u: &Value) -> bool {
+    u["gate_resume"] != false
+}
+
+/// Where builds go on after a wait, in points: the resume line (the pause line less the gap), or the pause line with
+/// its switch off
+pub fn resume_of(u: &Value) -> f64 {
+    if !resume_on(u) {
+        return points_of(u);
+    }
+    (points_of(u) - u["gate_gap"].as_f64().unwrap_or(GAP).max(0.0)).max(0.0)
+}
+
+/// The calendar now, in % of the week: exact from the pace line when it was read, else the read's whole %
+pub fn calendar_of(u: &Value, tz: &TimeZone) -> Option<f64> {
+    match pace_ms(u, tz) {
+        Some(l) => Some((l.now - l.from) as f64 / (l.to - l.from) as f64 * 100.0),
+        None => u["calendar"].as_f64(),
+    }
 }

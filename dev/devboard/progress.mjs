@@ -1,8 +1,8 @@
 // /progress outside the board: the same read (hooks/reader/), by node, for what is no Claude Code session (the
 // progress skill through run-queue.sh progress, a check by hand):
 //   node progress.mjs [--since ISO|--all] [--peek] [--json] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]
-// Prints /progress's lines, or with --json what the board window draws (the read with usage.chart, the chart's numbers,
-// and sessions.cleanup, the sessions Clean up ends), or with --suite TAG the tests job's log of that release as JSON.
+// Prints /progress's lines, or with --json what the board window draws (the read with sessions.cleanup, the sessions
+// Clean up ends; the window makes the chart's numbers itself), or with --suite TAG the tests job's log of that release as JSON.
 // Remembers the time of this look in
 // state/.progress-seen; --peek leaves it as it was. --tests-job, --log and --gate read other files.
 import { spawnSync } from 'node:child_process'
@@ -10,7 +10,6 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFile
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chartOf } from './hooks/chartdata.ts'
 import { cleanable } from './hooks/cleanup.ts'
 import { memo } from './hooks/reader/io.ts'
 import { read } from './hooks/reader/progress.ts'
@@ -83,7 +82,6 @@ const given = { log: arg('--log'), testsJob: arg('--tests-job'), gate: arg('--ga
 const { data, from } = await read(io, { json: args.includes('--json'), series: args.includes('--json'), peek: args.includes('--peek'), since: arg('--since'),
   all: args.includes('--all'), given })
 if (args.includes('--json')) {
-  if (data.usage?.series) data.usage.chart = chartOf(data)   // none without the week's hours
   if (data.sessions) data.sessions.cleanup = cleanable(data.sessions)
 }
 console.log(args.includes('--json') ? JSON.stringify(data) : text(data, from).join('\n'))

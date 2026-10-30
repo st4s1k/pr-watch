@@ -71,3 +71,16 @@ pub fn keep_steps(u: &Value, tz: &TimeZone) -> Option<Vec<Step>> {
     }
     Some(steps)
 }
+
+/// The steps within `from` to `to` (x, as the week chart), cut to it: the Day view's
+pub fn steps_in(steps: &[Step], from: f64, to: f64) -> Vec<Step> {
+    steps
+        .iter()
+        .filter(|st| st.to > from && st.from < to)
+        .map(|st| Step {
+            from: st.from.max(from),
+            to: st.to.min(to),
+            y: st.y,
+        })
+        .collect()
+}

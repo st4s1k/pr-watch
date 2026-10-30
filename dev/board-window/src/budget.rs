@@ -1,20 +1,18 @@
-// The builds' line on the week chart and the week from now: the twin of devboard/hooks/budget.ts budgetPlan (and
-// zigzag.ts climbRate, dayroom.ts nextOn). The builds wait while their own use is over their line; the week from now is
+// The builds' line on the week chart and the week from now: the twin of devboard/hooks/budget.ts budgetPlan, allowedAt and
+// reachesAt (and zigzag.ts climbRate, dayroom.ts nextOn). The builds wait while their own use is over their line; the week from now is
 // you and PR Watch at this week's pace, the builds along their line (flat while they wait, then on it; under it, at their
 // usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. Same
 // float order as the TypeScript, so the numbers agree.
 use crate::clock::iso;
-use crate::curve::{first_x, WEEK_MS};
-use crate::gate::{builds_of, mode_now, own_line, pace_ms, piece_x, At, OwnLine};
+use crate::curve::{first_x, HOUR, WEEK_MS};
+use crate::gate::{builds_of, mode_now, own_line, pace_ms, piece_x, At, OwnLine, FREE_MS};
 use crate::read::{list, points};
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
-const HOUR: f64 = 100.0 / 168.0; // an hour, in % of the week's time
 const ON: f64 = 1e-6; // this near their line, in % of the week, is on it
 const STEP: f64 = 0.5; // x, in % of the week's time, between the points of a curve drawn
 const IN_USE: f64 = 0.05; // a step that used less, in % of the week an hour, is an idle one
-const FREE_MS: f64 = 12.0 * 3600.0 * 1000.0; // no pause in the week's last 12 h
 
 /// The budget's numbers for the week chart and the card
 pub struct Plan {
@@ -43,7 +41,7 @@ fn median(ns: &[f64]) -> Option<f64> {
 }
 
 /// This week's usual pace: the median of its steps with use (one under half a step left out), in % of the week an hour
-fn climb_rate(points: &[At]) -> Option<f64> {
+pub(crate) fn climb_rate(points: &[At]) -> Option<f64> {
     let gaps: Vec<f64> = points.windows(2).map(|w| w[1][0] - w[0][0]).collect();
     let step = median(&gaps).unwrap_or(0.0);
     let rates: Vec<f64> = points
@@ -259,4 +257,47 @@ pub fn budget_plan(u: &Value, room: &Value, tz: &TimeZone) -> Option<Plan> {
         free,
         others: others * (100.0 / 7.0),
     })
+}
+
+/// Where the builds' line is now, % of the week; none outside the modes with a line of their own or with no calendar
+/// read; a day line's from the read's words when no pace line was read
+fn allowed_of(u: &Value, tz: &TimeZone) -> Option<f64> {
+    let pace = pace_ms(u, tz);
+    let now = match &pace {
+        Some(l) => Some(l.x(l.now as f64)),
+        None => u["calendar"].as_f64(),
+    };
+    if let (Some(line), Some(x)) = (own_line(u, tz), now) {
+        return Some(line.at(x));
+    }
+    let day_line = matches!(mode_now(u).as_str(), "rate" | "auto-daily");
+    if day_line {
+        return Some(u["gate_rate_from"].as_f64()? + u["gate_allowed"].as_f64()?);
+    }
+    None
+}
+
+/// The builds' line `minutes` after the read, % of the week; none from the week's last 12 h on (nothing waits then)
+pub fn allowed_at(u: &Value, minutes: f64, tz: &TimeZone) -> Option<f64> {
+    let (pace, own) = (pace_ms(u, tz), own_line(u, tz));
+    let (Some(l), Some(own)) = (pace, own) else {
+        return allowed_of(u, tz);
+    };
+    let at = l.now as f64 + minutes * 60000.0;
+    (at < l.to as f64 - FREE_MS).then(|| own.at(l.x(at)))
+}
+
+/// When the builds' line reaches `used` %, in ms, not rounded; none when it does not before the week's last 12 h, or with
+/// no pace line read (a rate's, past its day's end: the next day's line starts at their use)
+pub fn reaches_at(u: &Value, used: f64, tz: &TimeZone) -> Option<f64> {
+    let (l, own) = (pace_ms(u, tz)?, own_line(u, tz)?);
+    if own.slope <= 0.0 {
+        return None;
+    }
+    let mut x = own.x0 + (used - own.y0).max(0.0) / own.slope;
+    if own.end.is_some_and(|end| x > end) {
+        x = own.end? + (used - builds_of(u)).max(0.0) / own.slope; // the next day's line climbs what is still needed
+    }
+    let at = l.to as f64 - WEEK_MS + x / 100.0 * WEEK_MS;
+    (at < l.to as f64 - FREE_MS).then_some(at)
 }

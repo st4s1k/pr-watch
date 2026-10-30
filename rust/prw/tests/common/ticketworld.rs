@@ -2,11 +2,13 @@
 //! reads it, GitHub's open and merged PRs of yours, and the kept step and the tab's row of a ticket.
 #![allow(dead_code)]
 use serde_json::{json, Value};
-use testkit::FakeJira;
+use testkit::{FakeJira, Run};
 
 use super::ghworld::{node, open_prs};
+use super::gitworld;
 use super::jiraworld::{base, issue, page, start, SEARCH};
-use super::World;
+use super::server::Server;
+use super::{tag_env, World};
 
 pub const CHECKS: usize = 4;
 pub const T0: &str = "2026-11-02T09:00:00Z";
@@ -102,4 +104,52 @@ pub fn row(w: &World, key: &str) -> Value {
         .find(|one| one["key"] == key)
         .cloned()
         .unwrap_or_else(|| panic!("{key} is on the tab: {tab:#}"))
+}
+
+/// A story of yours that is not started.
+pub fn ticket(key: &str, title: &str) -> Value {
+    issue(key, title, "Story", ("To Do", "new"), Some("active"))
+}
+
+/// A sandbox with two watched repos (only orders has a remote), the tickets read.
+pub fn setup(tickets: &[Value]) -> (World, FakeJira) {
+    let jira = jira_of(tickets);
+    let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
+    let _remote = gitworld::remote(&w.s);
+    check(&w, T0);
+    (w, jira)
+}
+
+/// A server whose sessions log under `tag`.
+pub fn serve(w: &World, tag: &str) -> Server {
+    let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
+    Server::start(&w.s, &tag_env(&args, &log))
+}
+
+pub fn post(server: &Server, path: &str, body: &Value) -> Value {
+    server.api("POST", path, body).json()
+}
+
+/// `prw <words>` as the session `id` runs it, a program it starts logging under `tag`.
+pub fn say(w: &World, (id, tag): (&str, &str), words: &[&str]) -> Run {
+    let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
+    let [a, b, c] = tag_env(&args, &log);
+    w.run(&[("PR_WATCH_BACKGROUND", id), a, b, c], "", words)
+}
+
+pub fn stage(w: &World, key: &str) -> Value {
+    row(w, key)["stage"].clone()
+}
+
+/// The first prompt of the `start`th launch under `tag`.
+pub fn prompt(w: &World, tag: &str, start: usize) -> String {
+    let launched = w.launches(tag, start + 1).remove(start);
+    launched["args"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_string()
 }

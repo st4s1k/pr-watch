@@ -15,7 +15,7 @@ use prw_sessions::{end, launch, record};
 use serde_json::Value;
 
 use crate::prs::{self, Pr};
-use crate::read;
+use crate::{claims, read, work};
 
 pub const TABLE: &str = "step";
 const BY: &str = "check";
@@ -34,6 +34,8 @@ pub struct Facts<'a> {
     pub prs: &'a [Pr],
     /// The sibling a subtask waits for, if one is not done or over yet.
     pub blocker: Option<&'a str>,
+    /// You claimed the ticket or its story: PR Watch takes it on again only when you let go.
+    pub claimed: bool,
 }
 
 /// The move the picture asks of the step table in `step`: (event, why), or none.
@@ -54,8 +56,12 @@ pub fn event(step: &str, facts: &Facts) -> Option<(&'static str, &'static str)> 
         _ if !facts.mine && WORKING.contains(&step) => {
             Some(("reassigned", "it is not yours in Jira any more"))
         }
-        "not_yours" if facts.mine => Some(("back_on_it", "it is yours in Jira again")),
-        "waits" if facts.blocker.is_none() => Some(("sibling_done", "its sibling is done or over")),
+        "not_yours" if facts.mine && !facts.claimed => {
+            Some(("back_on_it", "it is yours in Jira again"))
+        }
+        "waits" if facts.blocker.is_none() && !facts.claimed => {
+            Some(("sibling_done", "its sibling is done or over"))
+        }
         _ => None,
     }
 }
@@ -186,6 +192,7 @@ fn pass(
             done: read::done(row),
             prs: prs.get(key).map_or(&[], Vec::as_slice),
             blocker: blocker(rows, &steps, key),
+            claimed: claims::held(conn, key).is_some(),
         };
         let Some((event, why)) =
             event(step, &facts).filter(|(event, _)| (*event == "sibling_done") == siblings)
@@ -197,8 +204,13 @@ fn pass(
                 let line = format!("{key}: {from} → {to}: {why}");
                 log::action(&line);
                 lines.push(line);
-                if to == "finishing" {
-                    lines.extend(resume_build(conn, state_dir, key));
+                match to.as_str() {
+                    "finishing" => lines.extend(resume_build(conn, state_dir, key)),
+                    "plan" => lines.push(
+                        work::begin_plan(state_dir, conn, row)
+                            .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}")),
+                    ),
+                    _ => {}
                 }
             }
             Ok(Moved::Same { .. }) => {}
@@ -225,6 +237,7 @@ pub fn follow(
         }
     }
     lines.extend(crate::autofix::switches(conn));
+    lines.extend(crate::cleanup::run(conn, state_dir, &rows));
     lines
 }
 
@@ -247,6 +260,7 @@ mod tests {
             done,
             prs,
             blocker: None,
+            claimed: false,
         }
     }
 
@@ -292,6 +306,14 @@ mod tests {
         assert_eq!(event("waits", &waiting).unwrap().0, "sibling_done");
         waiting.blocker = Some("API-2");
         assert_eq!(event("waits", &waiting), None);
+    }
+
+    #[test]
+    fn a_claim_holds_a_ticket_and_its_waiting_subtasks_where_they_are() {
+        let mut claimed = facts(&[], false);
+        claimed.claimed = true;
+        assert_eq!(event("not_yours", &claimed), None);
+        assert_eq!(event("waits", &claimed), None);
     }
 
     #[test]

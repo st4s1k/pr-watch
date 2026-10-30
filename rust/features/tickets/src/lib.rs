@@ -3,6 +3,8 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 mod answer;
 mod autofix;
+mod claims;
+mod cleanup;
 mod click;
 mod comments;
 mod flow;
@@ -34,6 +36,7 @@ use prw_errors::Report;
 use serde_json::Value;
 
 pub use answer::send as send_answer;
+pub use claims::{claim, held, unclaim};
 pub use click::{press, STALE};
 pub use comments::listed as comments;
 pub use instructions::listed as instructions;

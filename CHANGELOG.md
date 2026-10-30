@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets in prw, part 4: claims, the sibling's plan session and checkouts that go
+
+- **Added** `prw claim-ticket <KEY>` and `prw unclaim-ticket <KEY>` in `prw`. A ticket you claim goes to Not yours, its
+  session ends, and its row says "Not yours · you claimed it". A claim on a story reaches your subtasks.
+- **Added** A claimed ticket's session gets exit 3 from `prw step`, `prw ask` and `prw question`. Start refuses it, and
+  the check does not take it back until you let go.
+- **Added** A subtask that goes to plan, because its sibling ended or you let go, gets its plan session at once. The
+  conversation it had goes on, else a new plan session starts in a checkout of its own.
+- **Added** A ticket's checkout is removed once its step is finishing, over or done and every PR is merged or closed.
+  It stays while a session works in it or anything unsaved is in it.
+- **Fixed** A resumed ticket session did not know its repo's host, so `gh` could ask the wrong server. It now reads the
+  repo from its folder.
+
 ### Tickets in prw, part 3: Start, the session's words, Stop, Resume, the answer and Build it
 
 - **Added** Nothing changes for you yet, the old app still runs. `prw` now starts a ticket: `POST /api/tickets/start`

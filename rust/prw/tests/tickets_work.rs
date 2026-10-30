@@ -6,59 +6,11 @@ mod common;
 
 use common::gitworld;
 use common::jiraworld::issue;
-use common::server::Server;
-use common::ticketworld::{check, github, jira_of, kept, row, world_of};
-use common::{flag, tag_env, wait, World};
+use common::ticketworld::{
+    check, github, jira_of, kept, post, prompt, say, serve, setup, stage, sub, ticket, world,
+};
+use common::{flag, tag_env, wait};
 use serde_json::{json, Value};
-use testkit::{FakeJira, Run};
-
-const NOW: &str = "2026-11-02T09:00:00Z";
-
-fn ticket(key: &str, title: &str) -> Value {
-    issue(key, title, "Story", ("To Do", "new"), Some("active"))
-}
-
-/// A sandbox with two watched repos (only orders has a remote), the ticket read, and a server whose sessions log
-/// under `tag`.
-fn setup(tickets: &[Value]) -> (World, FakeJira) {
-    let jira = jira_of(tickets);
-    let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
-    let _remote = gitworld::remote(&w.s);
-    check(&w, NOW);
-    (w, jira)
-}
-
-fn serve(w: &World, tag: &str) -> Server {
-    let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
-    Server::start(&w.s, &tag_env(&args, &log))
-}
-
-fn post(server: &Server, path: &str, body: &Value) -> Value {
-    server.api("POST", path, body).json()
-}
-
-/// `prw <words>` as the session `id` runs it, a program it starts logging under `tag`.
-fn say(w: &World, (id, tag): (&str, &str), words: &[&str]) -> Run {
-    let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
-    let [a, b, c] = tag_env(&args, &log);
-    w.run(&[("PR_WATCH_BACKGROUND", id), a, b, c], "", words)
-}
-
-fn stage(w: &World, key: &str) -> Value {
-    row(w, key)["stage"].clone()
-}
-
-fn prompt(w: &World, tag: &str, start: usize) -> String {
-    let launched = w.launches(tag, start + 1).remove(start);
-    launched["args"]
-        .as_array()
-        .unwrap()
-        .last()
-        .unwrap()
-        .as_str()
-        .unwrap()
-        .to_string()
-}
 
 #[test]
 fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_and_back_from_a_stop(
@@ -344,5 +296,181 @@ fn the_prs_of_a_ticket_pr_watch_started_get_auto_fix_and_auto_push_but_other_tic
         None,
         "a ticket you started yourself"
     );
+    server.stop();
+}
+
+const LATER: &str = "2026-11-02T09:05:00Z";
+
+#[test]
+fn a_claim_stops_the_ticket_and_its_session_is_refused_with_exit_3_until_you_let_go() {
+    let (w, _jira) = setup(&[
+        ticket("API-5121", "Add the void flag to orders"),
+        ticket("API-8", "Fix orders"),
+    ]);
+    let server = serve(&w, "claim");
+    let (args, log) = (w.log("claim-args"), w.log("claim"));
+    let [a, b, c] = tag_env(&args, &log);
+    let ctl =
+        |word: &str, key: &str| w.run(&[("PR_WATCH_BY", "the board"), a, b, c], "", &[word, key]);
+
+    // a claim before any start: Start keeps off it; the first claim stays
+    let claimed = ctl("claim-ticket", "API-8");
+    assert_eq!(claimed.code, 0, "{}", claimed.err);
+    assert!(claimed.out.contains("API-8: claimed."), "{}", claimed.out);
+    assert!(ctl("claim-ticket", "API-8")
+        .out
+        .contains("claimed already, by the board"));
+    let refused = post(&server, "/api/tickets/start", &json!({"key": "API-8"}));
+    assert_eq!(refused["ok"], false);
+    assert!(refused["message"].as_str().unwrap().contains("claimed"));
+    assert!(ctl("unclaim-ticket", "API-8").out.contains("let go"));
+    assert!(ctl("unclaim-ticket", "API-8")
+        .out
+        .contains("nobody claimed it"));
+    assert_eq!(ctl("claim-ticket", "nonsense").code, 2, "no Jira key");
+
+    // a claim on a ticket at work: Not yours, its session ends, its words are refused with exit 3
+    let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let id = ("plan-API-5121-orders", "claim");
+    let claude = w.session(id.0).unwrap()["claude"].clone();
+    w.launches("claim", 1);
+    assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
+    assert_eq!(ctl("claim-ticket", "API-5121").code, 0);
+    assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    assert!(wait(|| w.state_of(id.0) == "ended"));
+    assert_eq!(stage(&w, "API-5121")["text"], "Not yours · you claimed it");
+    for words in [["step", "API-5121", "build"], ["ask", "API-5121", "Which?"]] {
+        let run = say(&w, id, &words);
+        assert_eq!(run.code, 3, "{words:?}: {}", run.err);
+        assert!(run.err.contains("claimed"), "{}", run.err);
+    }
+    check(&w, LATER);
+    assert_eq!(
+        kept(&w, "API-5121")["state"],
+        "not_yours",
+        "it is yours in Jira, but you are on it"
+    );
+
+    // let go: the plan, and the same conversation goes on
+    assert!(ctl("unclaim-ticket", "API-5121").out.contains("let go"));
+    assert_eq!(kept(&w, "API-5121")["state"], "plan");
+    assert!(wait(|| w.state_of(id.0) == "working"));
+    let again = w.launches("claim", 2).remove(1);
+    assert_eq!(
+        flag(again["args"].as_array().unwrap(), "--resume"),
+        claude.as_str().unwrap()
+    );
+    server.stop();
+}
+
+#[test]
+fn a_subtask_that_goes_to_plan_when_its_sibling_ends_starts_its_plan_session_once() {
+    let story = issue(
+        "API-1",
+        "The story",
+        "Story",
+        ("In Progress", "indeterminate"),
+        Some("active"),
+    );
+    let mine = [
+        story,
+        sub("API-2", ("Done", "done"), "API-1"),
+        sub("API-3", ("To Do", "new"), "API-1"),
+    ];
+    let jira = jira_of(&mine);
+    let w = world(&jira);
+    let _remote = gitworld::remote(&w.s);
+    github(&w, &[(167, "API-2", "merged")]);
+    let wait_for = w.run(
+        &[],
+        "",
+        &[
+            "state",
+            "move",
+            "step",
+            "API-3",
+            "wait",
+            "--by",
+            "session:t",
+        ],
+    );
+    assert_eq!(wait_for.code, 0, "{}", wait_for.err);
+
+    check(&w, LATER);
+    assert_eq!(kept(&w, "API-3")["state"], "plan");
+    assert!(wait(|| w.state_of("plan-API-3-orders") == "working"));
+    let session = w.session("plan-API-3-orders").unwrap();
+    assert!(session["folder"].as_str().unwrap().contains("orders-API-3"));
+    check(&w, "2026-11-02T09:06:00Z");
+    let of_it = |w: &common::World| {
+        w.sheet()
+            .into_iter()
+            .filter(|one| one["key"] == "API-3")
+            .count()
+    };
+    assert_eq!(of_it(&w), 1, "once");
+}
+
+/// API-5121 started in orders and walked to a PR that is open: (its session's id, its checkout).
+fn to_pr(
+    w: &common::World,
+    server: &common::server::Server,
+) -> ((&'static str, &'static str), std::path::PathBuf) {
+    let started = post(server, "/api/tickets/start", &json!({"key": "API-5121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let id = ("plan-API-5121-orders", "gone");
+    let folder = std::path::PathBuf::from(w.session(id.0).unwrap()["folder"].as_str().unwrap());
+    assert_eq!(say(w, id, &["step", "API-5121", "plan"]).code, 0);
+    assert_eq!(say(w, id, &["step", "API-5121", "planned"]).code, 0);
+    let version = stage(w, "API-5121")["version"].clone();
+    post(
+        server,
+        "/api/tickets/build",
+        &json!({"key": "API-5121", "version": version}),
+    );
+    assert!(wait(|| w.state_of(id.0) == "working"));
+    assert_eq!(say(w, id, &["step", "API-5121", "test"]).code, 0);
+    assert_eq!(say(w, id, &["step", "API-5121", "pr"]).code, 0);
+    github(w, &[(167, "API-5121", "open")]);
+    check(w, LATER);
+    assert!(wait(|| w.state_of(id.0) == "ended"), "ended at pr");
+    (id, folder)
+}
+
+#[test]
+fn a_tickets_checkout_goes_once_its_prs_closed_and_nothing_unsaved_is_in_it() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "gone");
+    let (_id, folder) = to_pr(&w, &server);
+    assert!(folder.join(".git").exists(), "a PR is open: it stays");
+
+    // closed: the ticket is over, but a change of yours is in the folder: it stays
+    github(&w, &[(167, "API-5121", "closed")]);
+    std::fs::write(folder.join("mine.txt"), "not pushed\n").unwrap();
+    check(&w, "2026-11-02T09:06:00Z");
+    assert_eq!(kept(&w, "API-5121")["state"], "over");
+    check(&w, "2026-11-02T09:07:00Z");
+    assert!(folder.join("mine.txt").is_file(), "a change is in it");
+
+    // clean: it goes, and the ticket keeps its repo
+    std::fs::remove_file(folder.join("mine.txt")).unwrap();
+    check(&w, "2026-11-02T09:08:00Z");
+    assert!(!folder.exists(), "removed");
+    assert_eq!(stage(&w, "API-5121")["repo"], "orders");
+    server.stop();
+}
+
+#[test]
+fn a_tickets_checkout_stays_while_its_resumed_session_works_in_it() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "gone");
+    let (id, folder) = to_pr(&w, &server);
+    github(&w, &[(167, "API-5121", "merged")]);
+    check(&w, "2026-11-02T09:06:00Z");
+    assert_eq!(kept(&w, "API-5121")["state"], "finishing");
+    assert!(wait(|| w.state_of(id.0) == "working"));
+    check(&w, "2026-11-02T09:07:00Z");
+    assert!(folder.join(".git").exists(), "a session runs there");
     server.stop();
 }

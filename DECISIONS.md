@@ -5986,3 +5986,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   said "final status pushed" when GitHub refused it and ran past the 120 s Bash limit. Known gaps: the lock's stepper and
   "What the review checked" fold, approving again after the dismissal dropped an earlier approval, no approval on a PR that
   conflicts with main, and a stacked PR never approved.
+- **A claim on a ticket puts it in Not yours, and a ticket's checkout goes only when nothing is lost.** `prw claim-ticket
+  <KEY>` keeps the claim (the first stays), moves the ticket and a story's subtasks at work to Not yours, ends their
+  sessions and makes the session's `step`, `ask` and `question` exit 3; the check never takes a claimed ticket back and Start
+  refuses it; `prw unclaim-ticket` moves them to plan and their conversation goes on. A subtask that goes to plan gets its
+  plan session at once. A ticket's checkout is removed once its step is finishing, over or done, every PR of it is
+  merged or closed, no session works in the folder and `git status` is clean; the ticket keeps its repo.
+  Why: the item "Tickets in prw" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"): the old claims.json
+  and the checkout sweep lived in two files each; the removal runs `git worktree remove --force`, so unsaved work stops it.

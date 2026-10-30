@@ -1,6 +1,6 @@
 [package]
 name = "prw-reviews"
-description = "The state tables of a review pass"
+description = "A review pass: its state table, when passes start and in what order"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,3 +8,9 @@ publish.workspace = true
 
 [dependencies]
 prw-core.workspace = true
+prw-guard.workspace = true
+prw-pr.workspace = true
+prw-push.workspace = true
+prw-sessions.workspace = true
+serde.workspace = true
+serde_json.workspace = true

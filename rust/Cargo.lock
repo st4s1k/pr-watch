@@ -769,6 +769,7 @@ dependencies = [
  "prw-pr",
  "prw-push",
  "prw-rebase",
+ "prw-reviews",
  "serde_json",
 ]
 
@@ -911,6 +912,12 @@ name = "prw-reviews"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "prw-guard",
+ "prw-pr",
+ "prw-push",
+ "prw-sessions",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -930,6 +937,7 @@ dependencies = [
  "prw-merge",
  "prw-pr",
  "prw-rebase",
+ "prw-reviews",
  "prw-sessions",
  "qrcode",
  "serde_json",

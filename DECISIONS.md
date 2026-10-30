@@ -5617,7 +5617,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   API credit is spent first, since it expires. The dev chat's helpers move to Antigravity as T3 Code threads, each in
   its own worktree, once T3's default permissions are Full access (auto mode refuses to set it); no allow rule for
   `agy` (the maintainer: "why do you need direct access to agy if you have t3 chat"). The runners start `agy`
-  themselves: they run at night and never wait on a window being open. Built in the TypeScript
+  themselves: they run at night and never wait on a window being open. Antigravity never blocks work (the
+  maintainer: "make sure antigravity usage doesn't block work, if exhausted, switch"): a runner's session that is
+  refused, ends with no result or goes silent goes on at once as a Claude session; a helper's T3 thread that does the
+  same is switched at once to Claude in the same thread, its context kept; Antigravity is tried again after the refill. Built in the TypeScript
   runner, although tools are Rust now: small, needed now, carried over in the tools' move to Rust. Why: the
   maintainer, 2026-10-30: "analyze on max how to best delegate and spend usage between existing subscriptions", "I
   don't want any approvals blocking work", "I also don't want to participate in the process of connection", then

@@ -31,7 +31,7 @@ fn setting(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
-/// The ticket key a path names (the last one): capital letters, a dash, digits (`API-5169`).
+/// The ticket key a path names (the last one): capital letters, a dash, digits (`ABC-5169`).
 pub fn key_of(path: &str) -> Option<String> {
     let pieces: Vec<&str> = path
         .split(|c: char| !c.is_ascii_alphanumeric() && c != '-')

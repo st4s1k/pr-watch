@@ -262,9 +262,9 @@ mod tests {
 
     #[test]
     fn a_resumed_ticket_session_knows_its_repo_from_its_folder() {
-        let folder = "/s/checkouts/tickets/orders-API-7";
-        assert_eq!(repo_of_ticket_folder(folder, "API-7"), "orders");
-        assert_eq!(repo_of_ticket_folder("/s/other", "API-7"), "");
-        assert_eq!(repo_of_ticket_folder("", "API-7"), "");
+        let folder = "/s/checkouts/tickets/orders-ABC-7";
+        assert_eq!(repo_of_ticket_folder(folder, "ABC-7"), "orders");
+        assert_eq!(repo_of_ticket_folder("/s/other", "ABC-7"), "");
+        assert_eq!(repo_of_ticket_folder("", "ABC-7"), "");
     }
 }

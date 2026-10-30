@@ -800,14 +800,12 @@ def read_mergeable(repo, number, pr):
 
 
 def end_pass(config, repo, number, session, head, verdict="none", note=None, do_mark=True, conflicts=None):
-    """The end of a pass in one call: the status loop stopped, the finished status pushed, the lock dismissed and
-    kept shown, the verdict, the triage note (the last thing on the PR), the mark, the release (which folds older
-    finished locks away). Each step is tried; the release always comes. Each step that failed is one record in the
-    Errors panel (report_end). Returns the exit code.
-    No new approval (nor "ready for approval") while the branch must be updated first (update_first: conflicts, the
-    pass's own too, or Stale main red): the triage note says it waits for the update, never a change request. Ours
-    from before the pass, which its lock took out of the count, goes back (bin/passapproval.py); while its findings
-    stand it stays gone, and the mark says so: the card offers Approve again."""
+    """The end of a pass in one call: the status loop stopped, the final status pushed, the lock dismissed and kept shown,
+    the verdict, the triage note (last on the PR), the mark, the release (it folds older locks away). Each step is tried;
+    the release always comes; a failed step is one record in the Errors panel (report_end). Returns the exit code. No new
+    approval while the branch must be updated first (update_first: conflicts, the pass's own too, or Stale main red): the
+    note says it waits, never a change request. Ours from before the pass, which its lock took out of the count, goes back
+    (bin/passapproval.py); while its findings stand it stays gone, and the mark says so (the card offers Approve again)."""
     what = f"{repo['name']} PR {number}"
     folder = prwatch.claims_dir(config)
     with locked(folder):
@@ -819,8 +817,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
     status = passes.status_path(config, repo["name"], number)
     saved = load(status + ".pass.json")
     saved = saved if saved.get("session") == session and saved.get("pr") == number else {}
-    refused = verdict_refused(config, repo, number, verdict, note)
-    if refused:
+    if refused := verdict_refused(config, repo, number, verdict, note):
         print(f"refused: --verdict {verdict} on {what}: {refused}. Nothing done")
         return VERDICT_REFUSED
     refused = None if do_mark else passes.no_mark_refused(verdict, note, status if saved else None)
@@ -828,8 +825,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
         print(f"refused: --no-mark on {what}: {refused}. A pass that ran to its end records its mark, also when it "
               "found nothing new; --no-mark is for an early stop only. Nothing done: run it again without --no-mark")
         return VERDICT_REFUSED
-    problems, ready, left, pr = [], False, None, {}      # left: the lock still on the PR, its id if read
-    unposted = False                                     # the verdict or note asked for was not posted: no mark
+    problems, ready, left, pr, unposted = [], False, None, {}, False   # left: the lock on the PR (id); unposted: no mark
     hold = gone = None                                   # hold: the approval waits for the update; gone: ours stays so
     clean = verdict == "approve"                         # nothing outstanding (mark: a rebase after it is a short pass)
     lock_hint, taken = LOCK_LEFT_HINT.format(me=repo["me"]), None
@@ -852,8 +848,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             except Exception as failure:
                 left = {"review": None}
                 failed(f"lock not found: {prwatch.one_line(failure)}", "lock", lock_hint, "critical")
-        stopped = passes.stop_status_loops(status)
-        print("status loop stopped" if stopped else "no status loop was running")
+        print("status loop stopped" if passes.stop_status_loops(status) else "no status loop was running")
         if marker:                                        # end-pass run again: that lock is already off
             try:
                 if prwatch.gh(repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews/{marker}", "--jq",
@@ -903,8 +898,7 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
             print(back)
         if pr["state"] != "OPEN" and (verdict in ("approve", "comment") or note):
             unposted = pr["state"] not in ("MERGED", "CLOSED")
-            failed(f"no verdict and no note: the PR is {pr['state']}",
-                   "verdict" if unposted else None, passverdict.VERDICT_HINT)
+            failed(f"no verdict and no note: the PR is {pr['state']}", "verdict" if unposted else None, passverdict.VERDICT_HINT)
         elif verdict == "approve":
             try:
                 why = passapproval.problem(repo, number, pr, head)

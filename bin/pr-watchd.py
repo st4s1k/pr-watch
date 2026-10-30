@@ -92,10 +92,7 @@ A start that runs step 3 alone writes .pr-watchd.update-step. A failing step: on
 errors.log record (failed(), failure_line(), log_recoveries()); none after an update swapped the code (codeswap).
 Each change on GitHub is one line in actions.log ("api PR 77: released from the update (…): 9").
 """
-import json
-import os
-import sys
-import traceback
+import json, os, sys, traceback  # noqa: E401
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn the_tickets_own_words_win_over_the_parents_prs() {
-        // API-5121: the parent's merged PR is in ops, the ticket's title names orders
+        // ABC-5121: the parent's merged PR is in ops, the ticket's title names orders
         assert_eq!(
             repo(&WATCHED, "Add the void flag to orders", &["ops"]),
             Some("orders")

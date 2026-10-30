@@ -5,12 +5,14 @@
 // log.rs reads queue.log with its archive days (not drawn yet: the later parts use it).
 // procs.rs reads the process table (ps) and tells the trees under a runner's session (part 3, not drawn yet).
 // ship.rs reads queue.log for what builds, pushes and releases take, and the item built and not pushed yet (part 3).
+// runners.rs takes a release being cut, a test rerun and a planned restart from the table (part 3).
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
 // one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
 mod holds;
 mod kept;
-pub mod procs;
 pub mod log;
+pub mod procs;
+pub mod runners;
 mod settings;
 pub mod ship;
 mod usage;

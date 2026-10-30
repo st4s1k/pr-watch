@@ -1,36 +1,29 @@
 #!/usr/bin/python3
-"""Start on My tickets: PR Watch's own Claude session on a ticket, one per story, the steps outside the tickets plugin
-(bin/tickets/start.py keeps the start and calls these through ACTS: launch, tell, ended, prompted; window() is Open
-terminal's on the ticket's card). ACTS' mine is Start in my session's: your own session, not PR Watch's
-(bin/ticketmine.py).
+"""Start on My tickets: PR Watch's own Claude session on a ticket, one per story, the steps outside the tickets plugin (bin/tickets/start.py keeps the
+start and calls these through ACTS: launch, tell, ended, prompted; window() is Open terminal's on the ticket's card). ACTS' mine is Start in my
+session's: your own session, not PR Watch's (bin/ticketmine.py).
 
-The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
-or <repo>-<KEY> for a story's subtask that came after another; never your checkout; a Resume takes up the one there),
-in a window named by its job, key and repo (bin/sessions/: "plan-<KEY>-<repo>", "build-" from Build it, "-2" for a second
-one), by its own ticket's key, a subtask's too: once its PR opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
-It follows PR Watch's skill pr-implement (reads, plans, asks you, waits for Build it), with the model of Settings ›
-Reviews › Model per review's "Planning a ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
-starts again in the same conversation (`--resume`) on that row's, Build it its first message (Acts.switch()); and
-PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
-folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name (a story
-built as itself: also a key of its subtasks, read from Jira at the launch, story_keys()), never merges, and writes to
-Jira only a comment or a move on its ticket, its story and the story's subtasks (family_keys()). Its guard reads the file of what PR Watch gives it after its launch (devhands.grants_path()), which its end
-drops. Your instructions (Settings › Tickets) come on top of the skill: written to the
-ticket's folder as instructions.md at each start, the first prompt names that file; one whose file is gone stops the
-start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its
-end written here (ended(), close()), as no review record holds it. A story's next subtask, once the PR of the one
-before is open (bin/tickets/subtasks.py), gets a new session in a worktree of its own, as the guard's limits name one
-subtask; its first prompt names that PR and its branch: the base when Jira says it needs it, else the session's
-choice (base_said()).
-A session your user named another repo for (`pr-watch-ctl.sh repo`, bin/tickets/repomove.py) moves: its start ends
-the old session, removes its worktree when it holds no work of its own, and starts in the named repo, its first prompt
-a Resume that says why and to read the notes first. A ticket whose plan names another watched repo gets a session
-there too, a part (bin/tickets/parts.py: its record "<STORY>@<repo>"): its worktree <repo>-<STORY>, its name
-"plan-<STORY>-<repo>", its first prompt its change and the story's session, which plans. register(host) gives the watcher's check that turn
-(bin/pr-watchd.py), so it comes without the tab open.
+The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>, or <repo>-<KEY> for a story's
+subtask that came after another; never your checkout; a Resume takes up the one there), in a window named by its job, key and repo (bin/sessions/:
+"plan-<KEY>-<repo>", "build-" from Build it, "-2" for a second one), by its own ticket's key, a subtask's too: once its PR opens, the PR's card finds
+it as the ticket's dev session (bin/ticketsession.py), so no second one starts there. It follows PR Watch's skill pr-implement (reads, plans, asks
+you, waits for Build it), with the model of Settings › Reviews › Model per review's "Planning a ticket" (bin/reviews/models.py); at Build it, when
+"Building a ticket" names another model or effort, its window starts again in the same conversation (`--resume`) on that row's, Build it its first
+message (Acts.switch()); and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's folder (<state_dir>/tickets/<KEY>/) and the
+temp folder, pushes only to a branch with the key in its name (a story built as itself: also a key of its subtasks, read from Jira at the launch,
+story_keys()), never merges, and writes to Jira only a comment or a move on its ticket, its story and the story's subtasks (family_keys()). Its guard
+reads the file of what PR Watch gives it after its launch (devhands.grants_path()), which its end drops. Your instructions (Settings › Tickets) come
+on top of the skill: written to the ticket's folder as instructions.md at each start, the first prompt names that file; one whose file is gone stops
+the start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its end
+written here (ended(), close()), as no review record holds it. A story's next subtask, once the PR of the one before is open
+(bin/tickets/subtasks.py), gets a new session in a worktree of its own, as the guard's limits name one subtask; its first prompt names that PR and its
+branch: the base when Jira says it needs it, else the session's choice (base_said()). A session your user named another repo for (`pr-watch-ctl.sh
+repo`, bin/tickets/repomove.py) moves: its start ends the old session, removes its worktree when it holds no work of its own, and starts in the named
+repo, its first prompt a Resume that says why and to read the notes first. A ticket whose plan names another watched repo gets a session there too, a
+part (bin/tickets/parts.py: its record "<STORY>@<repo>"): its worktree <repo>-<STORY>, its name "plan-<STORY>-<repo>", its first prompt its change and
+the story's session, which plans. register(host) gives the watcher's check that turn (bin/pr-watchd.py), so it comes without the tab open.
 
-    ticketstart.py run <STORY or STORY@repo> <state folder>
-"""
+ticketstart.py run <STORY or STORY@repo> <state folder>"""
 import os
 import sys
 import traceback
@@ -41,24 +34,15 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from core import paneinput, tmux, usagewait  # noqa: E402
 from guard import api as guard  # noqa: E402
-import devhands  # noqa: E402
-import fixsession  # noqa: E402
-import prwatch  # noqa: E402
+import devhands, fixsession, prwatch, ticketfacts  # noqa: E402,E401
 from reviews import api as reviews  # noqa: E402
 from sessions import api as sessions  # noqa: E402
-from tickets.api import ticketauto  # noqa: E402
-import ticketfacts  # noqa: E402
-from tickets.api import ticketflow  # noqa: E402
-import ticketgoon  # noqa: E402
-import ticketmine  # noqa: E402
-import ticketsession  # noqa: E402
+from tickets.api import ticketauto, ticketflow, ticketprompt as _ticketprompt  # noqa: E402
+import ticketgoon, ticketmine, ticketsession  # noqa: E402,E401
 from devsession.api import tiekey  # noqa: E402
-from tickets.api import ticketprompt as _ticketprompt  # noqa: E402
 BUILT, WAIT, base_said, part_said = _ticketprompt.BUILT, _ticketprompt.WAIT, _ticketprompt.base_said, _ticketprompt.part_said
-import sendreport  # noqa: E402
-import storystatus  # noqa: E402
-from tickets import api as tickets  # noqa: E402
-from tickets import startlog  # noqa: E402
+import sendreport, storystatus  # noqa: E402,E401
+from tickets import api as tickets, startlog  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
 SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows

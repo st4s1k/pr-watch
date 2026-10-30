@@ -11,7 +11,8 @@ import subprocess
 SHIPPED = ("bin", "dashboard", "launchd", "skills", "docs", "rust", "app", "install.sh", "uninstall.sh",
            "config.example.json", "README.md", "ARCHITECTURE.md")
 TABLES = ("bin/guard/buildcommands.py", "bin/guard/buildprocs.py", "bin/cards/ticketkey.py",   # ticketkey: words that are no ticket
-          "rust/features/libfile/src/caches.rs")
+          "rust/features/libfile/src/caches.rs", "rust/features/check/src/ticket.rs",
+          "rust/features/guard/src/builds.rs", "rust/core/src/session/env.rs")
 SKIPPED = ("dashboard/vendor/", "skills/writing-std/references/")
 JVM = r"\b(?:java|kotlin|groovy|maven|mvnw?|gradlew?|surefire|junit|kafka)\b|\.(?:java|kt)\b|\bpom\.xml\b"
 FOREIGN = re.compile(JVM + r"|\b(?:npm|yarn|pnpm|node_modules|pytest|tox)\b|\bgo (?:build|test|vet)\b", re.I)

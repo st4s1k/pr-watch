@@ -1260,14 +1260,12 @@ APP_OFF = "notifications for PR Watch are off: turn them on in System Settings â
 
 
 def notify(config, text, url=None, group=None, subtitle=None, card=None):
-    """One macOS notification. In an app install the app posts it in its own name, once macOS asked; else
-    terminal-notifier. A click opens `card`, a PR's card in the dashboard (core/pagelink.py: the app's window there,
-    else the running page), else `url`; a newer one with the same `group` replaces the older; otherwise osascript (a
-    click opens Script Editor). Returns the sender used, or "off": the person turned the app's notifications off, so
-    no other sender shows it either; PR_WATCH_NO_SYSTEM_NOTIFIER=1 never reaches osascript: only a terminal-notifier on PATH shows it."""
+    """One macOS notification: in an app install the app posts it in its own name, once macOS asked; else
+    terminal-notifier. A click opens `card`, a PR's card in the dashboard (core/pagelink.py: the app's window there, else
+    the running page), else `url`; the same `group` replaces the older; else osascript (a click opens Script Editor).
+    Returns the sender used, or "off": notifications are off in macOS; PR_WATCH_NO_SYSTEM_NOTIFIER=1 never reaches osascript."""
     title = config.get("title") or DEFAULTS["title"]
-    log = os.environ.get("PR_WATCH_NOTIFIER_LOG")
-    if log:
+    if log := os.environ.get("PR_WATCH_NOTIFIER_LOG"):
         with open(log, "a") as out:
             out.write(json.dumps({"title": title, "text": text, "url": url, "card": card, "group": group,
                                   "subtitle": subtitle}) + "\n")

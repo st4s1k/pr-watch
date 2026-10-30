@@ -1,24 +1,19 @@
-"""My tickets: your Jira tickets, done or not, read at a check and kept in the state folder, the tab's words, and
-Start and Build it: PR Watch's own session on a ticket, and its card's Send, choice and Stop (README.md beside it: what
-it takes, what it gives, the files it owns). Its Jira writes, the moves Settings › Tickets › Jira moves maps (jiramoves.py),
-are move.py's.
-register(host) reads Jira after each check, in its own process (read.py); routes(host, on, acts) are the tab's
-addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
-(`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
-hooks it): a story's next subtask (subtasks.py), the Jira moves of each point reached (move.follow()),
-then My tickets' flow, Plan and Build by themselves, and Ask for reviewers (flow.py: the switches; `facts`: flow.Facts); step(),
-ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), and question()
-and decided() its questions for others (questions.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push()
-stops it for a ticket that left you (left.py); move_repo() moves it to the repo your user named (repomove.py);
-open_dialog() reads Claude Code's question dialog open in its window from its transcript (dialog.py); claim() and
-unclaim() are yours (claims.py, bin/tickets/ticketclaim.py); taken() says who is on a ticket (who.py). Your instructions,
-Settings › Tickets' list of your own rules and skills (instructions.py), have their own addresses (instructionroutes.py);
-extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
-picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
-not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
-kept start, starts.py, its subtasks from Jira, and which of them are not yours).
-shadow.py logs the state moves (states.py); door.py has the table decide the session's step words, asks and clicks
-(Start, Resume, Stop, Build it), and checks the version a click carries."""
+"""My tickets: your Jira tickets, done or not, read at a check and kept in the state folder, the tab's words, and Start and Build it: PR Watch's own
+session on a ticket, and its card's Send, choice and Stop (README.md beside it: what it takes, what it gives, the files it owns). Its Jira writes, the
+moves Settings › Tickets › Jira moves maps (jiramoves.py), are move.py's. register(host) reads Jira after each check, in its own process (read.py);
+routes(host, on, acts) are the tab's addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
+(`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py hooks it): a story's next subtask
+(subtasks.py), the Jira moves of each point reached (move.follow()), then My tickets' flow, Plan and Build by themselves, and Ask for reviewers
+(flow.py: the switches; `facts`: flow.Facts); step(), ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder
+(work.py), and question() and decided() its questions for others (questions.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops
+it for a ticket that left you (left.py); move_repo() moves it to the repo your user named (repomove.py); open_dialog() reads Claude Code's question
+dialog open in its window from its transcript (dialog.py); claim() and unclaim() are yours (claims.py, bin/tickets/ticketclaim.py); taken() says who
+is on a ticket (who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own addresses
+(instructionroutes.py); extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in my session, a row's
+menu item, opens your own session on the ticket with the skill picked there (mysession.py). folder(), start_record(), started(), settle_start(),
+session_of(), subtasks_of() and not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
+kept start, starts.py, its subtasks from Jira, and which of them are not yours). shadow.py logs the state moves (states.py); door.py has the table
+decide the session's step words, asks and clicks (Start, Resume, Stop, Build it), and checks the version a click carries."""
 from __future__ import annotations
 
 import sys

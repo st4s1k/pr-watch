@@ -3,7 +3,7 @@
 use crate::cards::Head;
 use crate::icons::Icon;
 use crate::parts::fact;
-use crate::read::{count, goes_on, text, Lane};
+use crate::read::{count, gate_wait, text, Lane};
 use crate::theme::Tone;
 
 /// A lane's icon, from the board's own set (Lucide). No colour per lane: colour is for state. The features lane is the
@@ -58,7 +58,7 @@ fn state(l: &Lane) -> (String, Tone, bool) {
     }
     // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
     match count(l.runner, "bugs_wait") {
-        0 if !goes_on(l).is_empty() => ("Waits for room".into(), Tone::Plain, false),
+        0 if gate_wait(l).is_some() => (format!("Paused for usage · {}", gate_wait(l).unwrap_or_default()), Tone::Warn, false),
         0 => ("Idle".into(), Tone::Plain, false),
         _ => ("Waits for Bugs".into(), Tone::Plain, false),
     }

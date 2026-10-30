@@ -133,6 +133,7 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             more: queued(x),
             md: text(x, "md").into(),
             link: named("Its spec", file(text(x, "spec"))),
+            goes_on: on.to_string(),
             pause: if yours == Some(i) {
                 PauseMark::Yours
             } else if i == building && !on.is_empty() {
@@ -188,6 +189,7 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
             building: false,
             vip: false,
             pause: PauseMark::None,
+            goes_on: String::new(),
             under: String::new(),
             more: if text(x, "md").is_empty() { vec![NO_TEXT.into()] } else { vec![] },
             md: text(x, "md").into(),
@@ -250,6 +252,7 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
             building: false,
             vip: false,
             pause: PauseMark::None,
+            goes_on: String::new(),
             under: String::new(),
             more: [vec![text(x, "why").into()], text_line(x)].concat(),
             md: text(x, "md").into(),

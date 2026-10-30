@@ -4,12 +4,12 @@
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
-use crate::gate::{mode_now, own_mode, resume_of};
+use crate::gate::{mode_now, resume_of};
 use crate::gatewords::{note, now_line, MODES};
 use crate::run::cmd;
 use crate::cards::split;
 use crate::parts::{figure, grid};
-use crate::read::{num, points, text};
+use crate::read::{next_build, num, points, text};
 use crate::theme::{regular, Tone, SMALL, TEXT2, TEXT3};
 use crate::week::when;
 use crate::weekchart::runs_out;
@@ -28,7 +28,7 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
         |ui, b| {
             let u = b.read["usage"].clone();
             // three blocks, split by hairlines: the figures, the chart, the gate
-            figures(ui, &u);
+            figures(ui, &u, &next_build(&b.read));
             split(ui);
             let day = b.picks.get("chart").is_some_and(|p| p == "Day");
             if day {
@@ -93,10 +93,14 @@ mod tests {
 
 /// The pills beside the week: how far ahead or behind, then "builds held" in amber while the gate holds the builds,
 /// its hover text saying when they go on (the maintainer, 2026-10-30)
-fn week_pills(u: &Value) -> Vec<(String, Tone, String)> {
+fn week_pills(u: &Value, goes_on: &str) -> Vec<(String, Tone, String)> {
     let mut all = vec![(text(u, "pace").to_string(), tone(u), String::new())];
     if u["gate_held"].as_bool() == Some(true) {
-        let hover = format!("Builds go on when the week is {:.0} points ahead of the calendar or less", resume_of(u));
+        let hover = if goes_on.is_empty() {
+            format!("Builds go on when the week is {:.0} points ahead of the calendar or less", resume_of(u))
+        } else {
+            format!("Builds go on about {goes_on}")
+        };
         all.push(("builds held".into(), Tone::Warn, hover));
     }
     all
@@ -107,7 +111,7 @@ type Figure = (&'static str, String, Tone, Vec<(String, Tone, String)>, String);
 
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
 /// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one
-fn figures(ui: &mut Ui, u: &Value) {
+fn figures(ui: &mut Ui, u: &Value, goes_on: &str) {
     let reset = text(u, "week_resets").replace(" 02", "");
     let (runs, tone) = match runs_out(u) {
         Some(x) => (when(x), Tone::Bad),
@@ -125,7 +129,7 @@ fn figures(ui: &mut Ui, u: &Value) {
             "This week",
             format!("{:.1} %", num(u, "week_used")),
             Tone::Plain,
-            week_pills(u),
+            week_pills(u, goes_on),
             format!("Resets {reset}"),
         ),
         (
@@ -281,10 +285,10 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
             let key = MODES.iter().find(|m| m.1 == picked).map_or("auto", |m| m.0);
             cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
         });
-        // the choices with a line of their own: the builds go on when their share reaches it
-        if own_mode(u) {
-            let share = format!("Builds go on when their share reaches {:.0}\u{a0}%.", num(u, "gate_builds"));
-            ui.label(RichText::new(share).color(TEXT2));
+        // while a lane waits for the gate: when the next build is (the maintainer, 2026-10-30)
+        let next = next_build(&b.read);
+        if !next.is_empty() {
+            ui.label(RichText::new(format!("Next build about {next}.")).color(TEXT2));
         }
     });
     crate::gatebox::grid(ui, b, u, &tz);

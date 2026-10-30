@@ -309,7 +309,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   goes to the Errors panel and is tried again at the next check. A move Jira has no path for is `unreachable`: the
   row's owner line says, amber, "You: Jira has no way from Pending to Ready to Test."; its hover lists what Jira
   offers ("Jira offers Closed, Won't Do from Pending."), the second line of the kept words. A start whose record keeps `moved` (before Jira
-  moves) moved already. Nothing moves under a story that is not yours.
+  moves) moved already. Nothing moves under a story that is not yours. A merge (`merge` or `story`) whose story's
+  status comment says in its For QA part "Can QA test it: No" goes to Closed by itself, whatever its row says, and
+  the row says "Closed: QA cannot test it" (`qacall.py`); a failed read of the comments is a failed move.
 - **Build it** shows on a plan that is ready (`planned`). It tells the session. A message that did not reach the
   session says why on the row. One Claude Code holds for your approval: the row says "You: approve Build it in its
   session." A second press while the first tells is refused.

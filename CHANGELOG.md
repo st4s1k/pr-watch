@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket QA cannot test goes to Closed when its PR merges
+
+- **Fixed** A ticket whose status comment says "Can QA test it: No" now goes to Closed when its PR merges. Before, it
+  went to Ready to Test and QA got a ticket they could not test.
+- **Changed** This holds whatever Settings › Tickets › Jira moves says for the merge. The ticket's row says "Closed: QA
+  cannot test it". With "Yes", or with no For QA part, the merge moves it as before.
+
 ## v1.269.1 · 2026-10-30
 
 ### Fixed the divider between the columns running across the repos' row

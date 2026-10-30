@@ -17,6 +17,8 @@ pub struct Ctx<'a> {
     pub conn: &'a mut Connection,
     pub reg: &'a Registry,
     pub now: i64,
+    /// The global Auto-push switch (`auto_push.on`, on by default); each PR's own switch comes on top.
+    pub auto_push: bool,
 }
 
 /// The job whose owner must start: its kind and its id.
@@ -117,7 +119,10 @@ impl Ctx<'_> {
             },
         };
         picture.change_asked = keep::change_open(self.conn, key)?;
-        picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0;
+        picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
+            || keep::staged(self.conn, key)?.is_some();
+        picture.hold_push =
+            !(self.auto_push && keep::switch(self.conn, key, "auto_push")?.unwrap_or(true));
         Ok(picture)
     }
 

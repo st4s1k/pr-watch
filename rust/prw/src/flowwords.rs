@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_core::door::Moved;
 use prw_core::table::Registry;
 use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, paths, store};
+use prw_core::{clock, paths, settings, store};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
 use prw_pr::{change, done, items, job, pictures};
@@ -26,6 +26,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
         conn: &mut conn,
         reg: registry,
         now: clock::now(),
+        auto_push: settings::auto_push(state_dir),
     };
     match rest {
         ["pictures"] => {

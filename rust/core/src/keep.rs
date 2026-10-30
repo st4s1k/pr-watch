@@ -215,3 +215,154 @@ pub fn serve_put(conn: &mut Connection, name: &str, value: &str) -> Result<(), F
     .map_err(broken)?;
     tx.commit().map_err(broken)
 }
+
+/// Fixes a session staged in `folder`, on a branch whose head its owner read; kept until they are pushed or their
+/// lease is lost.
+pub struct Staged {
+    pub folder: String,
+    pub head: String,
+}
+
+pub fn put_staged(
+    conn: &mut Connection,
+    key: &str,
+    folder: &str,
+    head: &str,
+    now: i64,
+) -> Result<(), Failure> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "INSERT INTO staged (key, folder, head, at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, at = excluded.at",
+        params![key, folder, head, now],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
+pub fn staged(conn: &Connection, key: &str) -> Result<Option<Staged>, Failure> {
+    conn.query_row(
+        "SELECT folder, head FROM staged WHERE key = ?1",
+        [key],
+        |row| {
+            Ok(Staged {
+                folder: row.get(0)?,
+                head: row.get(1)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(broken)
+}
+
+pub fn clear_staged(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    conn.execute("DELETE FROM staged WHERE key = ?1", [key])
+        .map(|_| ())
+        .map_err(broken)
+}
+
+/// A reply a session wrote to a teammate's thread, posted after the push.
+pub struct Reply {
+    pub id: i64,
+    pub thread: String,
+    pub body: String,
+}
+
+pub fn put_reply(
+    conn: &mut Connection,
+    key: &str,
+    thread: &str,
+    body: &str,
+    now: i64,
+) -> Result<(), Failure> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
+        params![key, thread, body, now],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
+/// The replies of a PR written and not yet due: they wait for the push of the fixes they tell about.
+const WRITTEN: i64 = 0;
+const DUE: i64 = 1;
+const POSTED: i64 = 2;
+
+/// The push carried the fixes: every reply written so far is due.
+pub fn replies_due(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    conn.execute(
+        "UPDATE replies SET status = ?2 WHERE key = ?1 AND status = ?3",
+        params![key, DUE, WRITTEN],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+/// The push was lost: the replies written told about fixes that were not pushed.
+pub fn replies_drop(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    conn.execute(
+        "DELETE FROM replies WHERE key = ?1 AND status = ?2",
+        params![key, WRITTEN],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+/// The replies of a PR due and not posted yet, in the order they were written.
+pub fn due_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
+    let mut query = conn
+        .prepare("SELECT id, thread, body FROM replies WHERE key = ?1 AND status = ?2 ORDER BY id")
+        .map_err(broken)?;
+    let rows = query
+        .query_map(params![key, DUE], |row| {
+            Ok(Reply {
+                id: row.get(0)?,
+                thread: row.get(1)?,
+                body: row.get(2)?,
+            })
+        })
+        .map_err(broken)?;
+    rows.collect::<Result<_, _>>().map_err(broken)
+}
+
+pub fn posted_reply(conn: &mut Connection, id: i64) -> Result<(), Failure> {
+    conn.execute(
+        "UPDATE replies SET status = ?2 WHERE id = ?1",
+        params![id, POSTED],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+/// The keys with a reply due.
+pub fn keys_with_due_replies(conn: &Connection) -> Result<Vec<String>, Failure> {
+    let mut query = conn
+        .prepare("SELECT DISTINCT key FROM replies WHERE status = ?1 ORDER BY key")
+        .map_err(broken)?;
+    let rows = query.query_map([DUE], |row| row.get(0)).map_err(broken)?;
+    rows.collect::<Result<_, _>>().map_err(broken)
+}
+
+/// A card's switch: None while its owner never flipped it.
+pub fn switch(conn: &Connection, key: &str, name: &str) -> Result<Option<bool>, Failure> {
+    conn.query_row(
+        "SELECT value FROM switches WHERE key = ?1 AND name = ?2",
+        params![key, name],
+        |row| row.get::<_, i64>(0),
+    )
+    .optional()
+    .map(|found| found.map(|value| value != 0))
+    .map_err(broken)
+}
+
+pub fn put_switch(conn: &mut Connection, key: &str, name: &str, on: bool) -> Result<(), Failure> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "INSERT INTO switches (key, name, value) VALUES (?1, ?2, ?3)
+         ON CONFLICT (key, name) DO UPDATE SET value = excluded.value",
+        params![key, name, on],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}

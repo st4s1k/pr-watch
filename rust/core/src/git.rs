@@ -1,0 +1,56 @@
+//! The git adapter: git is found per system (PATH first, which also knows `.exe` on Windows; then the places
+//! Homebrew and the installers use), and every call has a limit. It never asks a question: a call that wants a
+//! password fails. Its stand-in in tests is real git on temp bare remotes.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+pub use crate::process::Failed;
+
+/// Where git lives when it is not on PATH.
+const PLACES: [&str; 4] = [
+    "/opt/homebrew/bin/git",
+    "/usr/local/bin/git",
+    "/home/linuxbrew/.linuxbrew/bin/git",
+    "C:\\Program Files\\Git\\cmd\\git.exe",
+];
+
+/// A clone or a push over a slow network may take a while; the rest is quick.
+const LIMIT: Duration = Duration::from_secs(300);
+
+pub struct Git {
+    program: PathBuf,
+}
+
+impl Git {
+    pub fn find() -> Result<Git, String> {
+        let program = which::which("git")
+            .ok()
+            .or_else(|| {
+                PLACES
+                    .iter()
+                    .map(PathBuf::from)
+                    .find(|place| place.is_file())
+            })
+            .ok_or("git is not installed: PR Watch pushes through it")?;
+        Ok(Git { program })
+    }
+
+    /// `git <args>` in `dir`: its answer, trimmed.
+    pub fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        let mut command = Command::new(&self.program);
+        command
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0");
+        crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
+    }
+}
+
+/// Git's last words, for a line.
+pub fn said(failed: Failed) -> String {
+    match failed {
+        Failed::TimedOut => "git took too long".into(),
+        Failed::Said(words) => words,
+    }
+}

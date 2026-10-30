@@ -3,6 +3,7 @@
 mod cards;
 mod check;
 mod flowwords;
+mod pushwords;
 mod sessions;
 mod state;
 mod words;
@@ -15,7 +16,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -79,6 +80,14 @@ fn run(raw: &[String]) -> Reply {
             sessions::tell(&state_dir, pr, &text.join(" "))
         }
         ["guard", "words", kind] => prw_guard::kind_words(&args, kind),
+        ["checkout", repo, pr] => pushwords::checkout(&state_dir, &registry(), repo, pr),
+        ["fixes-staged", repo, pr] => {
+            pushwords::fixes_staged(&state_dir, &registry(), &args, repo, pr)
+        }
+        ["reply", repo, pr, thread, text @ ..] if !text.is_empty() => {
+            pushwords::reply(&state_dir, &registry(), repo, pr, thread, &text.join(" "))
+        }
+        ["switch", key, name, value] => pushwords::switch(&state_dir, key, name, value),
         ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
         _ => Err(usage(format!(
             "{} is not a word of prw: {WORDS}",

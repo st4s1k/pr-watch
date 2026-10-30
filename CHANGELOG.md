@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### What prw does to a PR, part 1: the git adapter and Pushing
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now pushes the fixes a session staged.
+- **Added** `prw checkout <repo> <pr>` makes the PR's worktree in `checkouts/<repo>-<pr>` and prints its folder. It is
+  removed once the PR is merged or closed and no session runs there.
+- **Added** `prw fixes-staged <repo> <pr>` ends a fix job. The staged fixes are folded into the PR's one commit, its
+  message kept, and pushed with `--force-with-lease` on the head the session read.
+- **Added** When someone else pushed first, nothing is pushed and the PR goes back to In review. Each reply written with
+  `prw reply` is posted in its thread after the push, as a comment and never as a review.
+- **Added** With Auto-push off for a PR (`prw switch <repo#pr> auto_push off`, or `auto_push.on` in `config.json`) the
+  fixes stay staged and the card says so. Turned on, the next check pushes them.
+
 ### The check loop inside prw serve, part 1: checks, Check now, the power and the events
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw serve` now runs the checks itself, one at a time.

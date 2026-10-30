@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 9] = [
+pub const ENTRIES: [Entry; 11] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -50,6 +50,16 @@ pub const ENTRIES: [Entry; 9] = [
         lifetime: "the folder of a session that has none given",
     },
     Entry {
+        path: "checkouts/.repos/<repo>/",
+        owner: "prw-core's checkouts",
+        lifetime: "one clone per repo PR Watch fixes in; kept",
+    },
+    Entry {
+        path: "checkouts/<repo>-<pr>/",
+        owner: "prw-core's checkouts",
+        lifetime: "a PR's worktree, removed once the PR is merged or closed and no session runs there",
+    },
+    Entry {
         path: "config.json",
         owner: "the maintainer's settings; prw only reads it",
         lifetime: "kept",
@@ -62,6 +72,10 @@ pub fn config(state_dir: &Path) -> PathBuf {
 
 pub fn db(state_dir: &Path) -> PathBuf {
     state_dir.join("pr-watch.db")
+}
+
+pub fn checkouts(state_dir: &Path) -> PathBuf {
+    state_dir.join("checkouts")
 }
 
 pub fn logs(state_dir: &Path) -> PathBuf {

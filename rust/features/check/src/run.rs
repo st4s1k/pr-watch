@@ -100,6 +100,7 @@ pub fn once(
         conn,
         reg: registry,
         now,
+        auto_push: settings::auto_push(state_dir),
     };
     let gh = if repos.is_empty() {
         None
@@ -155,6 +156,7 @@ pub fn once(
         .collect();
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
+    prw_push::act::run(&mut ctx, state_dir);
     let report = Report {
         repos: repos.len(),
         calls: calls.len(),

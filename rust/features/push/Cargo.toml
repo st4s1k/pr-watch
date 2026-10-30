@@ -1,0 +1,13 @@
+[package]
+name = "prw-push"
+description = "Pushing: staged fixes folded into the PR's one commit, pushed with a lease, the replies posted"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-pr.workspace = true
+prw-sessions.workspace = true
+serde_json.workspace = true

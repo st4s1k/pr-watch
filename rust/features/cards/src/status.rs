@@ -60,6 +60,15 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
     })
 }
 
+/// The fixes wait for your push: the card says Auto-push is off.
+fn fix_push(card: &Card) -> Value {
+    if card.state == "staged" {
+        json!({"holding": true, "says": "Fixes staged, waiting for you: Auto-push is off"})
+    } else {
+        Value::Null
+    }
+}
+
 /// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for.
 fn mine(card: &Card, host: &str, repo: &str, steps: Vec<Value>) -> Value {
     let mut card_json = facts(card, host, repo);
@@ -75,7 +84,7 @@ fn mine(card: &Card, host: &str, repo: &str, steps: Vec<Value>) -> Value {
         "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
         "changedSince": null, "startsByItself": false, "ready": ready::ready(card),
         "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": null,
-        "autoFix": null, "fixPush": null, "settle": null, "solve": null, "wait": {"mark": null, "after": null},
+        "autoFix": null, "fixPush": fix_push(card), "settle": null, "solve": null, "wait": {"mark": null, "after": null},
         "fromReviewers": team::from_reviewers(card), "steps": steps,
         "myOpenThreads": card.pic.findings, "mine": true,
     });

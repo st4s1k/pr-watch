@@ -50,6 +50,31 @@ pub fn watched(state_dir: &Path) -> Vec<Repo> {
         .collect()
 }
 
+impl Repo {
+    /// The GitHub host: the repo's own, else github.com.
+    pub fn host_or_default(&self) -> &str {
+        if self.host.is_empty() {
+            "github.com"
+        } else {
+            &self.host
+        }
+    }
+}
+
+/// The global Auto-push switch (`auto_push.on`): on unless the config says off.
+pub fn auto_push(state_dir: &Path) -> bool {
+    config(state_dir)["auto_push"]["on"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
+/// The watched repo whose short name is `name`.
+pub fn repo(state_dir: &Path, name: &str) -> Option<Repo> {
+    watched(state_dir)
+        .into_iter()
+        .find(|repo| repo.name == name)
+}
+
 /// "Keep logs for N days": `keep_logs_days` (1 to 90), 7 when the file or the key is not there or not in range.
 pub fn keep_logs_days(state_dir: &Path) -> u32 {
     fs::read_to_string(paths::config(state_dir))

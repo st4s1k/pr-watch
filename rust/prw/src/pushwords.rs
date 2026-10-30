@@ -1,0 +1,93 @@
+//! The words of what prw does to a PR's branch: `prw checkout`, `prw fixes-staged`, `prw reply`, `prw switch`. They
+//! parse the call and print the answer; what they do is in prw-push.
+use std::path::Path;
+
+use prw_core::table::Registry;
+use prw_core::wire::{self, refused, usage, Args, Reply};
+use prw_core::{clock, keep, paths, settings, store};
+use prw_pr::engine::Ctx;
+use prw_push::{checkout, fixes, number, reply};
+use serde_json::json;
+
+/// The switches a card keeps.
+const SWITCHES: [&str; 1] = ["auto_push"];
+
+fn open(state_dir: &Path) -> Result<store::Connection, wire::Failure> {
+    store::open(&paths::db(state_dir)).map_err(usage)
+}
+
+fn ctx<'a>(state_dir: &Path, conn: &'a mut store::Connection, registry: &'a Registry) -> Ctx<'a> {
+    Ctx {
+        conn,
+        reg: registry,
+        now: clock::now(),
+        auto_push: settings::auto_push(state_dir),
+    }
+}
+
+pub fn checkout(state_dir: &Path, registry: &Registry, repo: &str, pr: &str) -> Reply {
+    let mut conn = open(state_dir)?;
+    let ctx = ctx(state_dir, &mut conn, registry);
+    let folder = checkout::run(&ctx, state_dir, repo, number(pr)?)?;
+    Ok(format!("{}\n", folder.display()))
+}
+
+pub fn fixes_staged(
+    state_dir: &Path,
+    registry: &Registry,
+    args: &Args,
+    repo: &str,
+    pr: &str,
+) -> Reply {
+    let mut conn = open(state_dir)?;
+    let mut ctx = ctx(state_dir, &mut conn, registry);
+    let staged = fixes::run(
+        &mut ctx,
+        state_dir,
+        repo,
+        number(pr)?,
+        args.flag("--folder"),
+    )?;
+    Ok(if args.json() {
+        let mut body = staged.answer.json();
+        body["outcome"] = json!(staged.outcome);
+        wire::json(body)
+    } else {
+        let said = match staged.outcome {
+            "staged" => "fixes staged, Auto-push is off: they wait for you".to_string(),
+            "lease_lost" => "fixes staged, someone pushed meanwhile: nothing pushed".to_string(),
+            _ => "fixes staged and pushed".to_string(),
+        };
+        format!("{}: {said}\n", staged.answer.key)
+    })
+}
+
+pub fn reply(
+    state_dir: &Path,
+    registry: &Registry,
+    repo: &str,
+    pr: &str,
+    thread: &str,
+    text: &str,
+) -> Reply {
+    let mut conn = open(state_dir)?;
+    let mut ctx = ctx(state_dir, &mut conn, registry);
+    reply::write(&mut ctx, repo, number(pr)?, thread, text)
+}
+
+pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
+    if !SWITCHES.contains(&name) {
+        return Err(refused(format!(
+            "{name} is not a switch: {}",
+            SWITCHES.join(", ")
+        )));
+    }
+    let on = match value {
+        "on" => true,
+        "off" => false,
+        _ => return Err(usage("usage: prw switch <repo#pr> auto_push on|off")),
+    };
+    prw_push::key_of_word(key)?;
+    keep::put_switch(&mut open(state_dir)?, key, name, on)?;
+    Ok(format!("{key}: {name} {value}\n"))
+}

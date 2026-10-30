@@ -5805,3 +5805,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   first time is no news. A change is one row of `KINDS` in `features/loop/src/events.rs`.
   Why: the item "The check loop inside prw serve" (the maintainer, 2026-10-30, "No releases, bigger items"): one
   process does what the LaunchAgent, the server and the review timer did.
+- **Pushing is the app's job, and a session only stages (prw, 2026-10-30).** `prw fixes-staged <repo> <pr>` ends the fix
+  job: the fixes staged in the PR's worktree (`checkouts/<repo>-<pr>`, one clone per repo in `checkouts/.repos/`) are
+  folded into the PR's one commit with its message kept (`git commit --amend --no-edit`) and pushed with
+  `--force-with-lease=<branch>:<head>`, the head being the worktree's when the session said so. A refused lease (someone
+  pushed meanwhile) pushes nothing: the staged items are open again, the replies written for the lost fixes are dropped
+  and the PR is In review. Pushed, each reply is posted once in its thread (`addPullRequestReviewThreadReply`, a comment,
+  never a review) and the PR is In review: its findings and teammates' comments are the review's to read again. Auto-push
+  is the global `auto_push.on` (on by default) and each PR's own switch (`prw switch`, kept in pr-watch.db); off, the PR
+  waits in Staged. A failed push (the network) stays in Pushing and runs again at the next check. A worktree goes when its
+  PR is merged or closed and no live session has its folder inside it.
+  Why: the item "What prw does to a PR", part 1 (the maintainer, 2026-10-29, "yes to all five and the split"); on
+  2026-10-27 "Yes, PR Watch pushes", and the job orders#167 lost was this one.

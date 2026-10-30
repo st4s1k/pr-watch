@@ -4550,6 +4550,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `bin/watch-events.sh` goes with no replacement: prw starts every review session itself, in a host, so a session you
   opened has no use for the fallback that followed the events and armed a Monitor. The dev tools' scripts are the next
   plan's. Why: "Rust for everything but UI" (4b132707e) rules out shell and Python, and Windows has neither by default.
+  Then (2026-10-30): writing-std's reference fetcher (the five scripts of its references/) is a dev tool, not a `prw`
+  command: only the maintainer runs it, so it moves with the dev tools (devtools-rust). `prw writing check` stays. Was:
+  the five scripts were `prw writing fetch` in rust-install.
 
 - **`prw serve` takes its saved port again after a restart, a Quit or an update (2026-10-30).** The page keeps its own
   small state in the browser's localStorage (the open tab, folded bands, unsent chat text, the theme's copy, the tour's
@@ -4558,6 +4561,21 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   port still taken after the wait stops it with one line naming the port. Today's app does the same (dashboard/server.py
   `bind()`: "a page's theme and storage belong to its port"). The app's data stays in pr-watch.db, not in the browser.
   Why: the maintainer, 2026-10-30: "how should we store app state between restarts".
+
+- **The pages' templates are minijinja's, read from files while developing and packed into the binary in a release
+  (2026-10-30).** The setup screens, Settings and, after the switch, every htmx card are minijinja templates (Jinja
+  syntax, `.html` files, every value escaped). A debug build reads the files at run time through minijinja-autoreload,
+  builds the environment again when one changes, and tower-livereload reloads the open page by itself, so an HTML change
+  shows on the real page with no rebuild and no restart. A release packs the same files into the binary
+  (minijinja-embed) and watches nothing. Undefined names fail (strict undefined), so the end-to-end test that renders
+  every page catches a typo: the check askama made when the code compiled, moved to a test. The crates, from crates.io
+  that day: minijinja, minijinja-autoreload and minijinja-embed 2.24.0 (the 2.x line since 2024-04-28; 3.0 is three weeks
+  old and its autoreload crate is still an alpha) and tower-livereload 0.10.3 (dev/specs/rust-migration.md, "Crates").
+  It replaces askama 0.16.1 ("The page moves to htmx, card by card"): askama compiles the templates into prw, so each
+  HTML change needs a rebuild and a restart, and "with hot reloading, its changes are made live on the real page" ("The
+  Rust move is ripped off like a bandaid", badade290) would not hold. minijinja reads them at run time, like Thymeleaf.
+  Why: the maintainer, 2026-10-30, quiz on the templates: "minijinja (Recommended)", after "I also like hot reloading,
+  no need for mockups".
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new
@@ -4574,8 +4592,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 
 - **The page moves to htmx, card by card: Rust renders each card's HTML and the page swaps it in (2026-10-29).** As a
   route moves to Rust (`prw`, axum), it returns the HTML of its card or part, rendered from the same state and enums
-  the state machine keeps, with templates checked when the code compiles (askama); the page asks for it and swaps it
-  in with htmx (one file, vendored as Preact is today, so no build step). The Preact part it replaces goes in the same
+  the state machine keeps, with minijinja templates (read from files while developing, packed into the binary in a
+  release); the page asks for it and swaps it in with htmx (one file, vendored as Preact is today, so no build step). The Preact part it replaces goes in the same
   item. Small islands stay JavaScript: the session terminals (xterm.js), charts, drag and drop. Then (2026-10-29): no terminal
   island: the page only watches sessions, as HTML ("Sessions run in `prw host` and open in your own terminal"). The page stays a web
   page, so Tauri shows it on all three systems and the phone keeps working. This replaces "the page in Preact TSX
@@ -4587,6 +4605,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-30): the first pages are the setup screens and Settings, built in rust-install before the switch; their
   old parts (setup.html, the Settings dialog) go at the switch, not in the same item, because the old app still reads
   them ("The first run is one screen, two when something blocks, and Settings holds the rest").
+  Then (2026-10-30): the templates are minijinja's, read from files while developing, not askama's, which compiles them
+  into prw ("The pages' templates are minijinja's, read from files while developing and packed into the binary in a
+  release"). Was: templates checked when the code compiles (askama).
 
 - **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
   (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden

@@ -45,8 +45,10 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
    part in Rust: the queued features are folded into these items or wait for the switch.
 9. **The page and the Swift app stay.** `prw serve` serves the page's files as they are and the JSON their addresses
    read. One exception: the setup screens and Settings are built in rust-install as HTML and CSS with htmx, at /setup
-   and /settings (DECISIONS "The first run is one screen, two when something blocks"); the page itself is not edited
-   until the switch points it at them. The other htmx cards and the Tauri window come after the switch.
+   and /settings, from minijinja templates: a debug build reads them from their files and the open page reloads by
+   itself when one changes, a release packs them into the binary (DECISIONS "The first run is one screen, two when
+   something blocks" and "The pages' templates are minijinja's"); the page itself is not edited until the switch points
+   it at them. The other htmx cards and the Tauri window come after the switch.
 10. **Every outside write goes through an adapter's write side:** a GitHub write, a git push, a Jira write, a session's
     start, a notification, a file outside prw's state folder.
 11. **No script ships.** Shell scripts are not cross-platform, and Windows has no Python by default. What a script did
@@ -144,14 +146,23 @@ the item that needs it.
 | chrono (new) | pinned at its item | local time: the working hours, a reminder's day | rust-check-loop |
 | qrcode (new) | pinned at its item | the phone's QR code | rust-serve |
 | sha2 (new) | pinned at its item | an update's SHA-256 | rust-install |
-| askama | 0.16.1 | the HTML of the setup screens and Settings, templates checked when the code compiles | rust-install |
+| minijinja (feature `loader`) | 2.24.0 | the HTML of the setup screens and Settings: Jinja templates read at run time, every value escaped in `.html`, an undefined name fails (strict undefined) | rust-install |
+| minijinja-autoreload, minijinja-embed | 2.24.0, 2.24.0 | a debug build reads the templates from their files and builds again when one changes; a release packs them into the binary (embed also runs in build.rs) | rust-install |
+| tower-livereload | 0.10.3 | in development the open page reloads by itself when a template or a style file changes; a tower layer, as axum's are | rust-install |
 | htmx (a vendored file) | 2.0.11, 16.9 KB gzip | those pages swap their parts in; no build step | rust-install |
 
 After the switch: tauri 2.12.5 with its autostart, notification, updater, single-instance, opener and positioner
-plugins for the window, and the page's cards on askama and htmx, which rust-install brought in. Not taken:
+plugins for the window, and the page's cards on minijinja and htmx, which rust-install brought in. Not taken:
 hyper-util (no passthrough any more), tracing-appender ("Logs"), clap (the words take few flags; one hand-written
-parser), interprocess (tokio has the sockets and pipes), notify (the stream reads SQLite's data_version, no file is
-watched), Vite and TSX (the page moves to htmx).
+parser), interprocess (tokio has the sockets and pipes), askama (it compiles the templates into prw, so each HTML
+change would need a rebuild and a restart), notify as a crate of ours (the stream reads SQLite's data_version, no file
+is watched; minijinja-autoreload brings its own copy, to watch the templates in development), Vite and TSX (the page
+moves to htmx).
+
+**Why 2.24.0 and not 3.0.5.** minijinja's 2.x line is from 2024-04-28 and 2.24.0 (2026-08-12) is its last release, with
+minijinja-autoreload and minijinja-embed at the same version. 3.0.0 is from 2026-10-08, has had five patch releases
+since, and its autoreload crate is still an alpha; moving to 3 can wait for that crate's stable release.
+tower-livereload 0.10.3 (2026-03-01) needs tower 0.5 and http 1, the same as axum 0.8.9.
 
 ## The state machine in Rust
 
@@ -411,7 +422,10 @@ takes a site any more: it is config.json's jira_site.
 | skills/jira-ticket/jira-attachments.py | rust-tickets | `prw jira attachments <KEY> <dir>` |
 | skills/jira-ticket/jira-render.py | rust-tickets | `prw jira render <file.xml> [--comments] [--no-desc]` |
 | skills/writing-std/check.py | rust-install | `prw writing check <file>...` |
-| skills/writing-std/references/fetch.py, html2md.py, readers.py, sources.py, web.py | rust-install | `prw writing fetch [<source>...]`, a build-time command that refuses in an installed copy, as the script does |
+
+writing-std's reference fetcher (skills/writing-std/references/fetch.py, html2md.py, readers.py, sources.py and
+web.py, about 700 lines that turn the standards' pages into Markdown) is not in this table. Only the maintainer runs
+it, so it is a dev tool: it moves with the dev tools, in the plan of their own (the parked item devtools-rust).
 
 The guard keeps the old rule (bin/guard/jira.py): a session writes to Jira only with `prw jira comment` and `prw jira
 transition <KEY> <id>`, a plan or build session, on its ticket's family; `create`, `description put`, `sync` and
@@ -457,7 +471,7 @@ state machine and rust-* items among them).
 ## After the switch
 
 - The page moves to htmx card by card (the setup screens and Settings came first, in rust-install): each route returns
-  its card's HTML (askama, from the same enums and state), the page swaps it in, and its Preact part goes in the same
+  its card's HTML (minijinja, from the same enums and state), the page swaps it in, and its Preact part goes in the same
   item. The session's screen in the page (look A) is the first of these cards. xterm.js and the page's terminal go;
   Open terminal runs Settings › Terminal's command with `prw attach`.
 - The Tauri window replaces the Swift app; three installers per release from one matrix workflow; Tauri's updater
@@ -525,3 +539,11 @@ The maintainer, 2026-10-30:
   from the pictures in dev/mockups/setup-lighter (branch mockup/setup-lighter, ce87e96c4); no new mockups. Its two old
   bugs (the setup's Extras saying "change later in Settings" about things that are not there, and My tickets' Connect
   Jira landing where there is no token field) wait for it, with no fix in Python.
+- **Templates are minijinja's, not askama's:** quiz, "minijinja (Recommended)", to keep hot reloading ("with hot
+  reloading, its changes are made live on the real page"). askama compiles its templates into prw, so each HTML change
+  would need a rebuild and a restart; minijinja reads them at run time, like Thymeleaf. A debug build reads the template
+  files and the open page reloads by itself when one changes (minijinja-autoreload, tower-livereload); a release packs
+  them into the binary (minijinja-embed). Undefined names fail, so the end-to-end test that renders every page catches a
+  typo. Built in rust-install; the crates are in "Crates".
+- **The reference fetcher is a dev tool:** writing-std's references/fetch.py and its four helpers are run only by the
+  maintainer, so they move with the dev tools (devtools-rust), not into prw. `prw writing check` stays in rust-install.

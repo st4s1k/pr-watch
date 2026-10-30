@@ -82,7 +82,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   carries it as `md`); an open Done row still says where its text is.
 - **Its tests:** `tests/run.rs` presses each card's controls into a recorder, `tests/live.rs` reads with a stand-in
   `run-queue.sh`, `tests/board.rs`, `top.rs`, `usage.rs` and `look.rs` draw the board and press hover, fold, sort and
-  resize with egui_kittest. With `BOARD_PICTURES=$PWD/../mockups/board-window` they also save the pictures, at 144
+  resize with egui_kittest; `tight.rs` holds the dense, flat look (DECISIONS: the board window's look). With `BOARD_PICTURES=$PWD/../mockups/board-window` they also save the pictures, at 144
   dpi. The program itself cannot be tried without a window on the screen: `cargo run --example show` draws the saved
   read.
 

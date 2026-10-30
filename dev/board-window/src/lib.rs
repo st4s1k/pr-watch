@@ -231,9 +231,9 @@ impl Board {
     /// columns, then the rest
     fn cards(&mut self, ui: &mut Ui) {
         egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(20, 16))
+            .inner_margin(egui::Margin::symmetric(cards::SIDE, cards::TOP))
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 10.0;
+                ui.spacing_mut().item_spacing.y = 6.0; // the air over and under a line between sections
                 columns::top(ui, self);
                 notes::notifications(ui, self);
                 notes::errors(ui, self);
@@ -251,15 +251,15 @@ impl Board {
         setup::once(ui.ctx());
         parts::start(ui.ctx());
         egui::Panel::top("header")
+            // the board's surface and no outline: the panel's own line under it is the one between it and the board
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
-                    .inner_margin(egui::Margin::symmetric(16, 10))
-                    .stroke(egui::Stroke::new(1.0, theme::LINE)),
+                    .fill(theme::SURFACE)
+                    .inner_margin(egui::Margin::symmetric(cards::SIDE - 4, 4)),
             )
             .show(ui, |ui| runners::header(ui, self));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BG))
+            .frame(egui::Frame::new().fill(theme::SURFACE))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)

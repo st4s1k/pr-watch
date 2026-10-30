@@ -5,15 +5,15 @@
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;
 use crate::run::Cmd;
-use crate::theme::{ACCENT, BODY, RAISED, RED, TEXT, TEXT2, TEXT3};
+use crate::theme::{ACCENT, BODY, CONTROL_HIGH, RAISED, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, pos2, vec2, Color32, Rect, Response, RichText, Sense, Ui, WidgetInfo,
 };
 use std::f32::consts::FRAC_PI_2;
 
-const ICON: f32 = 14.0;
-const QUIET: f32 = 24.0; // a quiet icon button is as wide as it is tall
+const ICON: f32 = 16.0;
+const QUIET: f32 = CONTROL_HIGH; // a quiet icon button is as wide as it is tall: its 16 pt icon in a 22 pt square
 
 /// How an action looks: most are plain; Stop says what it does in red
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -171,7 +171,7 @@ pub fn quiet_why(
         .image_tint_follows_text_color(true)
         .frame_when_inactive(false)
         .min_size(vec2(QUIET, QUIET));
-    // the padding a button with words has would make it 34 wide
+    // the padding a button with words has would make it 30 wide
     let pad = vec2((QUIET - ICON) / 2.0, (QUIET - ICON) / 2.0);
     let mut res = ui
         .scope(|ui| {
@@ -194,7 +194,7 @@ pub fn quiet_why(
 /// An on/off switch, from egui_demo_lib's demo/toggle_switch.rs (`toggle_ui`, MIT or Apache-2.0, as egui): the
 /// accent when on, the raised surface when off, its knob sliding
 pub fn switch(ui: &mut Ui, on: &mut bool, name: &str) -> Response {
-    let size = vec2(34.0, 20.0);
+    let size = vec2(28.0, 16.0);
     let (rect, mut res) = ui.allocate_exact_size(size, Sense::click());
     if res.clicked() {
         *on = !*on;
@@ -214,7 +214,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str) -> Response {
         p.rect(rect, radius, track, (1.0, edge), egui::StrokeKind::Inside);
         let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), how_on);
         let knob = lerp_colour(TEXT2, Color32::WHITE, how_on);
-        p.circle_filled(pos2(x, rect.center().y), radius - 3.0, knob);
+        p.circle_filled(pos2(x, rect.center().y), radius - 2.0, knob);
     }
     res.on_hover_text(name)
 }
@@ -265,12 +265,24 @@ pub fn dropdown<S: AsRef<str>>(
                 }
             }
         });
+    // the face's width, kept for whoever must know how wide a row of dropdowns is (settings.rs)
+    let width = res.response.rect.width();
+    ui.ctx().data_mut(|d| d.insert_temp(face_id(name), width));
     res.response.widget_info(|| {
         let mut info = WidgetInfo::labeled(Role::ComboBox, true, name);
         info.current_text_value = Some(shown.to_string());
         info
     });
     picked
+}
+
+fn face_id(name: &str) -> egui::Id {
+    egui::Id::unique(("board-window-face", name))
+}
+
+/// How wide the dropdown `name` was drawn last, None before it was drawn
+pub fn face_width(ctx: &egui::Context, name: &str) -> Option<f32> {
+    ctx.data(|d| d.get_temp::<f32>(face_id(name)))
 }
 
 /// A dropdown that keeps and records its pick, and runs its command (from the option picked); `read` on its face until
@@ -305,10 +317,10 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
 
 /// A small status dot: filled for on or done, a ring for off or waiting
 pub fn dot(ui: &mut Ui, colour: Color32, filled: bool) {
-    let (r, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+    let (r, _) = ui.allocate_exact_size(vec2(8.0, 10.0), Sense::hover());
     if filled {
-        ui.painter().circle_filled(r.center(), 3.5, colour);
+        ui.painter().circle_filled(r.center(), 3.0, colour);
     } else {
-        ui.painter().circle_stroke(r.center(), 3.0, (1.2, colour));
+        ui.painter().circle_stroke(r.center(), 2.5, (1.2, colour));
     }
 }

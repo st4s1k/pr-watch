@@ -1,9 +1,12 @@
-// A card's header and its fold, one look each: a section's header (its title, a state pill, its facts, its actions
-// at the right, a click anywhere on it folds it) over its card; a lane's header, larger; a part's header inside a
-// card; the Queues title. Folds animate with egui's own CollapsingState; the board keeps which are open.
+// A card is a flat section of the board, which is one surface (the maintainer, 2026-10-30, on the first tight mock: the
+// cards "look like windows inside some environment"): a title row (its fold arrow, its title, a state pill, its facts,
+// its actions at the right; a click anywhere on it folds it) and its body under it. No frame and no title-bar fill: the
+// row has the fill of the rows under it, the board's own. A thin line across the board separates the sections. A
+// part's title row sits inside a body, a hairline between parts and between the blocks of a body. Folds animate with
+// egui's own CollapsingState; the board keeps which are open.
 use crate::icons::Icon;
-use crate::parts::{card_frame, facts, pill, record, Fact};
-use crate::theme::{semibold, Tone, BODY, LANE, TEXT, TEXT2, TEXT3, TITLE};
+use crate::parts::{facts, pill, record, Fact};
+use crate::theme::{semibold, Tone, LANE, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
     self, collapsing_header::CollapsingState, vec2, Align, Id, Label, Layout, Rect, RichText,
@@ -11,11 +14,20 @@ use eframe::egui::{
 };
 use std::f32::consts::FRAC_PI_2;
 
-/// How big a header is: a section's over its card, a lane's over its card, a part's inside a card
+/// The air at each side between the board's words and the window's edge; a line between sections runs out into it, to
+/// the edge
+pub const SIDE: i8 = 16;
+/// The air over the first section, under the line below the header bar
+pub const TOP: i8 = 8;
+/// Every title row's height: a chevron and a title, with a 22 pt control at its end and 2 pt of air above and below it
+const TITLE_HIGH: f32 = 26.0;
+/// The air a hairline between a card's parts or blocks takes, above and below it together; it is a visible line (LINE)
+const PART_GAP: f32 = 5.0;
+
+/// What a title row is: a section's, or a part's, which sits inside a body
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Level {
     Section,
-    Lane,
     Part,
 }
 
@@ -66,7 +78,7 @@ fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
     res.clicked()
 }
 
-/// A header row, its click anywhere but on its actions folding it; true when it is open
+/// A title row, its click anywhere but on its actions folding it; true when it is open
 fn header(
     ui: &mut Ui,
     b: &mut Board,
@@ -80,11 +92,10 @@ fn header(
     state.set_open(open);
     let openness = state.openness(ui.ctx());
     state.store(ui.ctx());
-    let (high, size, font) = match level {
-        Level::Lane => (34.0, 13.0, semibold(LANE)),
-        Level::Section => (28.0, 12.0, semibold(TITLE)),
-        Level::Part => (24.0, 11.0, semibold(BODY)),
-    };
+    // one height and one type for every title row (a control is 22 pt, so 26 leaves it 2 pt above and below), as the
+    // panels of Blender's properties editor: a section's is told from a part's by its colour and its place. No fill of
+    // its own: it is on the board's surface, as the rows under it are
+    let (high, size, font) = (TITLE_HIGH, 12.0, semibold(TITLE));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
     // registered before what is drawn on it, so its actions keep their own clicks
     let row = ui.interact(rect, Id::unique(("header", head.key)), Sense::click());
@@ -94,7 +105,7 @@ fn header(
             .max_rect(rect)
             .layout(Layout::left_to_right(Align::Center)),
     );
-    inner.spacing_mut().item_spacing.x = 6.0;
+    inner.spacing_mut().item_spacing.x = 4.0;
     flip |= chevron(&mut inner, openness, size, head.title);
     let colour = if level == Level::Part { TEXT2 } else { TEXT };
     let title = inner.add(
@@ -104,17 +115,16 @@ fn header(
     );
     flip |= title.clicked();
     if let Some((words, tone, busy)) = &head.pill {
-        inner.add_space(2.0);
         pill(&mut inner, words, *tone, *busy);
     }
     let after = inner.cursor().min.x;
     inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
         actions(ui, b);
-        ui.add_space(8.0);
-        let room = (ui.cursor().max.x - after - 8.0).max(0.0);
+        ui.add_space(6.0);
+        let room = (ui.cursor().max.x - after - 6.0).max(0.0);
         let facts_rect = Rect::from_min_max(
-            egui::pos2(after + 8.0, rect.top()),
-            egui::pos2(after + 8.0 + room, rect.bottom()),
+            egui::pos2(after + 6.0, rect.top()),
+            egui::pos2(after + 6.0 + room, rect.bottom()),
         );
         let mut row = ui.new_child(
             UiBuilder::new()
@@ -130,58 +140,58 @@ fn header(
     (open, openness, rect)
 }
 
-/// A section: its header over its card; folded, the header alone
+/// A hairline across the board, out to the window's edge on both sides: it separates two sections
+pub fn line(ui: &mut Ui) {
+    ui.add(
+        egui::Separator::default()
+            .spacing(1.0)
+            .grow(f32::from(SIDE)),
+    );
+}
+
+/// A hairline between two parts of a card or two blocks of a body, with a little air about it
+pub fn split(ui: &mut Ui) {
+    ui.add(egui::Separator::default().spacing(PART_GAP));
+}
+
+/// A section: a line over it unless it comes first (`first`: the top of a column, or the lanes under their title), its
+/// title row, its body under it; folded, the title row alone
 pub fn section(
     ui: &mut Ui,
     b: &mut Board,
+    first: bool,
     head: Head,
     actions: impl FnOnce(&mut Ui, &mut Board),
     body: impl FnOnce(&mut Ui, &mut Board),
 ) {
-    framed(ui, b, Level::Section, head, actions, body);
-}
-
-/// A lane: as a section, with a larger header
-pub fn lane(
-    ui: &mut Ui,
-    b: &mut Board,
-    head: Head,
-    actions: impl FnOnce(&mut Ui, &mut Board),
-    body: impl FnOnce(&mut Ui, &mut Board),
-) {
-    framed(ui, b, Level::Lane, head, actions, body);
-}
-
-fn framed(
-    ui: &mut Ui,
-    b: &mut Board,
-    level: Level,
-    head: Head,
-    actions: impl FnOnce(&mut Ui, &mut Board),
-    body: impl FnOnce(&mut Ui, &mut Board),
-) {
-    let (_, openness, top) = header(ui, b, level, &head, actions);
-    let mut frame = top;
+    if !first {
+        line(ui);
+    }
     let mut content = Rect::NOTHING;
-    if openness > 0.0 {
-        let mut state =
-            CollapsingState::load_with_default_open(ui.ctx(), Id::unique(("fold", head.key)), true);
-        state.show_body_unindented(ui, |ui| {
-            let shown = card_frame().show(ui, |ui| {
+    let card = ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let (_, openness, title) = header(ui, b, Level::Section, &head, actions);
+        if openness > 0.0 {
+            let mut state = CollapsingState::load_with_default_open(
+                ui.ctx(),
+                Id::unique(("fold", head.key)),
+                true,
+            );
+            state.show_body_unindented(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
                 ui.set_width(ui.available_width());
                 body(ui, b);
-                ui.min_rect()
+                content = ui.min_rect();
             });
-            frame = frame.union(shown.response.rect);
-            content = shown.inner;
-        });
-    }
+        }
+        title
+    });
     record(
         ui,
         head.key,
-        frame,
+        card.response.rect,
         if content == Rect::NOTHING {
-            top
+            card.inner
         } else {
             content
         },
@@ -189,7 +199,7 @@ fn framed(
 }
 
 /// A part inside a card (In flight, Queue, Done, Parked, Settings): a hairline over it unless it comes first, its
-/// smaller header, its body under it
+/// title row, its body under it
 pub fn part(
     ui: &mut Ui,
     b: &mut Board,
@@ -199,8 +209,7 @@ pub fn part(
     body: impl FnOnce(&mut Ui, &mut Board),
 ) {
     if !first {
-        ui.add_space(4.0);
-        ui.separator();
+        split(ui);
     }
     let top_y = ui.cursor().top();
     let (_, openness, top) = header(ui, b, Level::Part, &head, actions);
@@ -222,11 +231,9 @@ pub fn part(
     record(ui, head.key, frame, content);
 }
 
-/// A section's title with no fold: the QUEUES rule over the lanes
+/// A section's title with no fold: the QUEUES title over the lanes
 pub fn rule(ui: &mut Ui, title: &str) {
-    ui.add_space(10.0);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(title).font(semibold(LANE + 3.0)).color(TEXT));
+        ui.label(RichText::new(title).font(semibold(LANE)).color(TEXT));
     });
-    ui.add_space(2.0);
 }

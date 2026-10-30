@@ -1,10 +1,12 @@
-// The Usage card, the board's one loud part: four big figures (the 5-hour window, the week, the calendar, when the
+// The Usage card: four figures as label and value rows (the 5-hour window, the week, the calendar, when the
 // week runs out), "Week" or "Day" over the chart with what each line is beside it, the week as a chart (weekchart.rs)
 // or one day of it (dayview.rs; the maintainer, 2026-10-29: "there's no day view, or am I mistaken?"), then what the
-// gate lets the builds use. As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
+// gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
+// 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
 use crate::run::cmd;
-use crate::parts::figure;
+use crate::cards::split;
+use crate::parts::{figure, grid};
 use crate::read::{num, points, text};
 use crate::theme::{regular, Tone, SMALL, TEXT2, TEXT3};
 use crate::week::when;
@@ -17,12 +19,14 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
     crate::cards::section(
         ui,
         b,
+        true,
         crate::cards::Head::new("USAGE", "Usage"),
         |_, _| {},
         |ui, b| {
             let u = b.read["usage"].clone();
+            // three blocks, split by hairlines: the figures, the chart, the gate
             figures(ui, &u);
-            ui.add_space(10.0);
+            split(ui);
             let day = b.picks.get("chart").is_some_and(|p| p == "Day");
             if day {
                 crate::dayview::day(ui, b, &u);
@@ -33,7 +37,7 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
                 });
                 crate::weekchart::week(ui, b, &u);
             }
-            ui.add_space(6.0);
+            split(ui);
             gate(ui, b, &u);
         },
     );
@@ -45,7 +49,7 @@ pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
     if b.picks.get("chart").is_some_and(|p| p == "Week") {
         b.day = None;
     }
-    ui.add_space(6.0);
+    ui.add_space(4.0);
 }
 
 /// The week's tone, as the terminal board's weekTone: green while builds wait for the gate, red once ahead of the
@@ -63,75 +67,63 @@ pub fn tone(u: &Value) -> Tone {
     }
 }
 
-/// One big figure, drawn when its column comes
-type Figure<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+/// One figure: its name, value, tone, a pill beside the value, and its note
+type Figure = (&'static str, String, Tone, Option<(String, Tone)>, String);
 
+/// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
+/// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one
 fn figures(ui: &mut Ui, u: &Value) {
-    let window = num(u, "window");
-    let used = num(u, "week_used");
-    let pace = text(u, "pace").to_string();
     let reset = text(u, "week_resets").replace(" 02", "");
-    let across = if ui.available_width() < 700.0 { 2 } else { 4 };
-    let four: [Figure; 4] = [
-        Box::new(|ui: &mut Ui| {
-            figure(
-                ui,
-                "5-hour window",
-                &format!("{window:.0} %"),
-                Tone::Plain,
-                None,
-                |ui| {
-                    small(ui, &format!("Resets {}", text(u, "window_resets")));
-                },
-            )
-        }),
-        Box::new(|ui: &mut Ui| {
-            figure(
-                ui,
-                "This week",
-                &format!("{used:.1} %"),
-                Tone::Plain,
-                Some((&pace, tone(u))),
-                |ui| {
-                    small(ui, &format!("Resets {reset}"));
-                },
-            )
-        }),
-        Box::new(|ui: &mut Ui| {
-            figure(
-                ui,
-                "Calendar",
-                &format!("{:.1} %", num(u, "calendar")),
-                Tone::Plain,
-                None,
-                |ui| {
-                    small(ui, "of the week gone");
-                },
-            )
-        }),
-        Box::new(|ui: &mut Ui| match runs_out(u) {
-            Some(x) => figure(ui, "Runs out", &when(x), Tone::Bad, None, |ui| {
-                small(ui, "at this week's pace")
-            }),
-            None => figure(ui, "Runs out", "Not this week", Tone::Good, None, |ui| {
-                small(ui, "at this week's pace")
-            }),
-        }),
+    let (runs, tone) = match runs_out(u) {
+        Some(x) => (when(x), Tone::Bad),
+        None => ("Not this week".to_string(), Tone::Good),
+    };
+    let all: [Figure; 4] = [
+        (
+            "5-hour window",
+            format!("{:.0} %", num(u, "window")),
+            Tone::Plain,
+            None,
+            format!("Resets {}", text(u, "window_resets")),
+        ),
+        (
+            "This week",
+            format!("{:.1} %", num(u, "week_used")),
+            Tone::Plain,
+            Some((text(u, "pace").to_string(), self::tone(u))),
+            format!("Resets {reset}"),
+        ),
+        (
+            "Calendar",
+            format!("{:.1} %", num(u, "calendar")),
+            Tone::Plain,
+            None,
+            "of the week gone".into(),
+        ),
+        (
+            "Runs out",
+            runs,
+            tone,
+            None,
+            "at this week's pace".into(),
+        ),
     ];
-    let mut all = four.into_iter();
-    for _ in 0..(4 / across) {
-        ui.columns(across, |c| {
-            for ui in c.iter_mut() {
-                if let Some(f) = all.next() {
-                    f(ui);
-                }
+    let rows = |ui: &mut Ui, id: &str, rows: &[Figure]| {
+        grid(ui, id, 3, |ui| {
+            for (name, value, tone, beside, note) in rows {
+                let beside = beside.as_ref().map(|(words, tone)| (words.as_str(), *tone));
+                figure(ui, name, value, *tone, beside, note);
             }
         });
+    };
+    if ui.available_width() < 700.0 {
+        rows(ui, "figures", &all);
+    } else {
+        ui.columns(2, |c| {
+            rows(&mut c[0], "figures left", &all[..2]);
+            rows(&mut c[1], "figures right", &all[2..]);
+        });
     }
-}
-
-fn small(ui: &mut Ui, words: &str) {
-    ui.label(RichText::new(words).font(regular(SMALL)).color(TEXT3));
 }
 
 /// A legend's mark: a line, a dashed line, or a band's square, in its colour, and its name

@@ -1,11 +1,14 @@
 // The small parts every card is made of, one look each: a pill; facts ("17 waiting", the number first); a callout; a
-// status line; a big figure; a quiet line; the card's frame. Headers and folds are in cards.rs. The record of where
-// each card was drawn is for the tests.
+// status line; a figure's row; a quiet line; a striped grid of facts. Title rows, folds and the lines between sections
+// are in cards.rs. The record of where each card was drawn is for the tests.
 use crate::icons::Icon;
 use crate::theme::{
-    semibold, Tone, BODY, CARD_CORNER, LINE, PILL_CORNER, SMALL, SURFACE, TEXT, TEXT2, TEXT3,
+    semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
 };
-use eframe::egui::{self, Color32, Id, Label, Margin, Rect, RichText, Stroke, Ui};
+use eframe::egui::{
+    self, accesskit::Role, pos2, vec2, Color32, Id, Label, Margin, Rect, RichText, Sense, Ui,
+    WidgetInfo,
+};
 
 /// Where one card was drawn: its whole frame, and what its words took
 #[derive(Clone, Debug)]
@@ -60,7 +63,7 @@ pub fn fact(value: impl ToString, what: impl Into<String>, tone: Tone) -> Fact {
 pub fn facts(ui: &mut Ui, all: &[Fact]) {
     for (i, f) in all.iter().enumerate() {
         if i > 0 {
-            ui.add_space(6.0);
+            ui.add_space(4.0);
         }
         let colour = if f.tone == Tone::Plain {
             TEXT
@@ -74,60 +77,44 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
     }
 }
 
-/// A small rounded mark with words in a tone: a lane's state, a size, VIP. A spinner before the words while it runs
+/// A small mark with words in a tone, 17 pt high with a 3 pt corner: a lane's state, a size, VIP. A spinner before the
+/// words while it runs. One allocated box with its fill and words painted in it, so it sits in the middle of a 22 pt
+/// table row; a frame with a row inside would be as high as a control
 pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) {
-    egui::Frame::new()
-        .fill(tone.wash(0.16))
-        .corner_radius(PILL_CORNER)
-        .inner_margin(Margin::symmetric(8, 2))
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing.x = 5.0;
-            ui.horizontal(|ui| {
-                if busy {
-                    crate::spin::spinner(ui, 10.0, tone.colour());
-                }
-                ui.add(
-                    Label::new(
-                        RichText::new(words)
-                            .font(semibold(SMALL))
-                            .color(tone.colour()),
-                    )
-                    .extend(),
-                );
-            });
-        });
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.to_string(), semibold(SMALL), tone.colour());
+    let spin = if busy { SPINNER + 5.0 } else { 0.0 };
+    let size = vec2(galley.size().x + spin + 12.0, galley.size().y + 1.0);
+    let (rect, res) = ui.allocate_exact_size(size, Sense::hover());
+    res.widget_info(|| WidgetInfo::labeled(Role::Label, true, words));
+    ui.painter()
+        .rect_filled(rect, PILL_CORNER, tone.wash(0.14));
+    if busy {
+        let at = Rect::from_center_size(pos2(rect.left() + 6.0 + SPINNER / 2.0, rect.center().y), vec2(SPINNER, SPINNER));
+        crate::spin::paint(ui, at, tone.colour());
+    }
+    let at = pos2(rect.left() + 6.0 + spin, rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, tone.colour());
 }
 
-/// A note that stands out from the card: a wash of its tone, its icon, its title and what explains it
+const SPINNER: f32 = 10.0;
+
+/// A flat line in its tone: its icon, title, what explains it
 pub fn callout(ui: &mut Ui, tone: Tone, icon: Icon, title: &str, detail: &str) {
-    egui::Frame::new()
-        .fill(tone.wash(0.10))
-        .stroke(Stroke::new(1.0, tone.wash(0.30)))
-        .corner_radius(8)
-        .inner_margin(Margin::symmetric(12, 8))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.add(icon.image(15.0, tone.colour()));
-                ui.add(
-                    Label::new(
-                        RichText::new(title)
-                            .font(semibold(BODY))
-                            .color(tone.colour()),
-                    )
-                    .extend(),
-                );
-                if !detail.is_empty() {
-                    ui.add(Label::new(RichText::new(detail).color(TEXT2)).truncate());
-                }
-            });
-        });
+    ui.horizontal(|ui| {
+        ui.add(icon.image(16.0, tone.colour()));
+        ui.add(Label::new(RichText::new(title).font(semibold(BODY)).color(tone.colour())).extend());
+        if !detail.is_empty() {
+            ui.add(Label::new(RichText::new(detail).color(TEXT2)).truncate());
+        }
+    });
 }
 
 /// A line with an icon in its tone: "Nothing stuck", "Watchdog on"
 pub fn status(ui: &mut Ui, icon: Icon, tone: Tone, words: &str, more: &[Fact]) {
     ui.horizontal(|ui| {
-        ui.add(icon.image(14.0, tone.colour()));
+        ui.add(icon.image(16.0, tone.colour()));
         ui.add(Label::new(RichText::new(words).color(TEXT)).extend());
         if !more.is_empty() {
             ui.add_space(4.0);
@@ -136,36 +123,34 @@ pub fn status(ui: &mut Ui, icon: Icon, tone: Tone, words: &str, more: &[Fact]) {
     });
 }
 
-/// A big figure with its name over it, a pill beside it when it has one, and a line under it: the Usage card's
-/// 5-hour window, week, calendar and run-out
+/// One row of the Usage card's figures, as a row of a properties panel: its name in the dim colour, its value in
+/// semibold at the body's size (in its tone), a pill after the value when it has one, and a note in the dimmest colour.
+/// Cells of an `egui::Grid`: the caller's grid lines the names, the values and the notes up
 pub fn figure(
     ui: &mut Ui,
     name: &str,
     value: &str,
     tone: Tone,
     beside: Option<(&str, Tone)>,
-    under: impl FnOnce(&mut Ui),
+    note: &str,
 ) {
-    ui.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 2.0;
-        ui.label(RichText::new(name).color(TEXT2));
-        let colour = if tone == Tone::Plain {
-            TEXT
-        } else {
-            tone.colour()
-        };
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(value)
-                    .font(crate::theme::display(crate::theme::BIG))
-                    .color(colour),
-            );
-            if let Some((words, tone)) = beside {
-                pill(ui, words, tone, false);
-            }
-        });
-        under(ui);
+    ui.label(RichText::new(name).color(TEXT2));
+    let colour = if tone == Tone::Plain {
+        TEXT
+    } else {
+        tone.colour()
+    };
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(value).font(semibold(BODY)).color(colour));
+        if let Some((words, tone)) = beside {
+            pill(ui, words, tone, false);
+        }
     });
+    ui.horizontal(|ui| {
+        fill(ui);
+        ui.label(RichText::new(note).color(TEXT3));
+    });
+    ui.end_row();
 }
 
 /// A line in the second or third text colour, cut with … where it does not fit (whole on hover)
@@ -173,11 +158,37 @@ pub fn quiet(ui: &mut Ui, words: impl Into<String>, colour: Color32) {
     ui.add(Label::new(RichText::new(words.into()).color(colour)).truncate());
 }
 
-/// The card a section's body sits in: the surface and a hairline edge (no shadow: on graphite it does not show)
-pub fn card_frame() -> egui::Frame {
+/// Facts as the egui demo's widget gallery has them: a grid, a name at the left of each row, its value after it, the
+/// rows striped and as high as a control, the last column running to the section's edge so a stripe does. A row is the
+/// cells the caller adds, then `ui.end_row()`; in the last cell, `fill` makes it as wide as what is left
+pub fn grid<R>(ui: &mut Ui, id: &str, columns: usize, rows: impl FnOnce(&mut Ui) -> R) -> R {
+    // egui paints a stripe 2 pt past the grid on each side: inset by that, so a stripe ends where a table's does
     egui::Frame::new()
-        .fill(SURFACE)
-        .stroke(Stroke::new(1.0, LINE))
-        .corner_radius(CARD_CORNER)
-        .inner_margin(Margin::symmetric(16, 12))
+        .inner_margin(Margin::symmetric(2, 0))
+        .show(ui, |ui| {
+            egui::Grid::new(id)
+                .num_columns(columns) // the last one may then take what is left (`fill`)
+                .striped(true)
+                .spacing(vec2(12.0, 0.0))
+                .min_row_height(CONTROL_HIGH)
+                .show(ui, rows)
+                .inner
+        })
+        .inner
+}
+
+/// A row of a facts grid: its name in the dim colour, then its value, a cell as wide as what is left so the stripe
+/// runs to the section's edge
+pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
+    ui.label(RichText::new(name).color(TEXT2));
+    ui.horizontal(|ui| {
+        fill(ui);
+        value(ui);
+    });
+    ui.end_row();
+}
+
+/// The last cell of a grid row: as wide as what is left of the grid, so its stripe runs to the edge
+pub fn fill(ui: &mut Ui) {
+    ui.set_min_width(ui.available_width());
 }

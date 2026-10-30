@@ -4655,6 +4655,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   once the backend's Python and the Swift app are gone; the order is in dev/specs/rust-migration.md.
   Then (2026-10-30): the order after the switch is: first the Rust done right (the best code, fast, no leaks), then
   Windows (the Windows PC runner included). Neither starts now; the Rust lane keeps its bandaid pace until the switch.
+  On the Rust done right's list: how prw reads its words. Until the switch it stays the hand-written parser
+  (`core/src/wire.rs`, 145 lines on 2026-10-30, about 80 flags; the spec's "Not taken: clap"). Then: past about 300
+  lines, or with no `--help`, it moves to clap's derive (help, errors, completions; a longer build and about 0.5 to
+  1 MB more); else lexopt under our own parser (one small crate, no others: `--x=y`, `-abc`, `--`). The maintainer,
+  2026-10-30: "I was about to suggest using clap, but it seems like a heavy library", then "yes, add it".
   Why: the maintainer, 2026-10-30: "let's not rush here with too many goals at once, I want a good rust backend, we
   still need to make sure it's best possible code, most performant and optimized, and leak free", "it was meant for
   later and to be done right", "the rust done right is later as well as windows, but before windows".

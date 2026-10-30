@@ -6,6 +6,8 @@ pub mod gh;
 pub mod home;
 pub mod keep;
 pub mod log;
+pub mod machine;
+pub mod macwait;
 pub mod paths;
 pub mod session;
 pub mod settings;

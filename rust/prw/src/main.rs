@@ -15,7 +15,7 @@ use prw_core::{home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, cards, libfile, host, attach, send, \
-     screen, sessions";
+     screen, sessions, guard words, mac-waits";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -24,6 +24,12 @@ fn main() -> ExitCode {
         .collect();
     match raw.split_first() {
         Some((word, rest)) if word == "libfile" => prw_libfile::run(rest),
+        // the hook answers at once: no state folder, no log, no db
+        Some((word, rest))
+            if word == "guard" && rest.first().is_some_and(|arg| arg.starts_with('{')) =>
+        {
+            prw_guard::hook(&rest[0])
+        }
         _ => finish(run(&raw)),
     }
 }
@@ -63,6 +69,8 @@ fn run(raw: &[String]) -> Reply {
         }
         ["screen", id] => sessions::screen(&state_dir, &args, id),
         ["sessions"] => sessions::list(&state_dir, &args),
+        ["guard", "words", kind] => prw_guard::kind_words(&args, kind),
+        ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
         _ => Err(usage(format!(
             "{} is not a word of prw: {WORDS}",
             words.join(" ")

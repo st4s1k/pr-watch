@@ -652,6 +652,7 @@ dependencies = [
  "prw-cards",
  "prw-check",
  "prw-core",
+ "prw-guard",
  "prw-libfile",
  "prw-pr",
  "prw-reviews",
@@ -689,6 +690,7 @@ dependencies = [
  "crossterm",
  "dirs",
  "flate2",
+ "libc",
  "portable-pty",
  "rusqlite",
  "serde",
@@ -699,6 +701,15 @@ dependencies = [
  "vt100",
  "which",
  "windows-sys",
+]
+
+[[package]]
+name = "prw-guard"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

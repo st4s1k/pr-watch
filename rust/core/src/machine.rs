@@ -1,0 +1,53 @@
+//! The machine: how loaded the computer is and whether a process lives. `PRW_LOAD` stands in for the load in tests.
+
+/// The 1-minute load average; 0 where the system has none (Windows).
+pub fn load() -> f64 {
+    if let Some(fixed) = std::env::var("PRW_LOAD")
+        .ok()
+        .and_then(|text| text.parse().ok())
+    {
+        return fixed;
+    }
+    load_average()
+}
+
+#[cfg(unix)]
+fn load_average() -> f64 {
+    let mut one = [0f64; 1];
+    // SAFETY: getloadavg fills at most the one slot we give it.
+    let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
+    if got < 1 {
+        0.0
+    } else {
+        one[0]
+    }
+}
+
+#[cfg(not(unix))]
+fn load_average() -> f64 {
+    0.0
+}
+
+pub fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
+/// The computer is busy: the load is above twice the cores.
+pub fn loaded() -> bool {
+    load() > 2.0 * cores() as f64
+}
+
+/// True when process `pid` runs (on Windows every mark counts until its limit passes).
+pub fn alive(pid: u32) -> bool {
+    #[cfg(unix)]
+    {
+        // SAFETY: signal 0 only asks whether the process exists.
+        let found = unsafe { libc::kill(pid as libc::pid_t, 0) };
+        found == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        true
+    }
+}

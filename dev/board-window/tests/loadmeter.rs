@@ -39,7 +39,7 @@ fn the_limit_follows_the_setting() {
 fn drawing_it_asks_for_no_frame() {
     let asked = Arc::new(AtomicUsize::new(0));
     let count = asked.clone();
-    let mut h = Harness::builder().allow_missing_glyphs().with_size(vec2(600.0, 40.0)).build_ui(|ui| draw(ui, Some(on_ten(12.0))));
+    let mut h = Harness::builder().allow_missing_glyphs().with_size(vec2(600.0, 40.0)).build_ui(|ui| draw(ui, Some(on_ten(12.0)), true));
     h.ctx.set_request_repaint_callback(move |_| {
         count.fetch_add(1, Ordering::Relaxed);
     });

@@ -245,6 +245,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     closed
                 };
                 let mut took = None;
+                let gap = ctx.global_style().spacing.item_spacing.y;
                 body.row(high, |mut row| {
                     // lit while the pointer is anywhere on the row: egui_extras lights it only while the row
                     // itself is hovered, so a button or a label on it took the light away. An open row stays lit
@@ -274,10 +275,12 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         });
                     }
                     let res = row.response();
+                    // the row and the strip under it, so no point of the body is outside every row
+                    let pitch = res.rect.with_max_y(res.rect.max.y + gap);
                     if res
                         .ctx
                         .pointer_hover_pos()
-                        .is_some_and(|p| res.rect.contains(p))
+                        .is_some_and(|p| pitch.contains(p))
                     {
                         now = Some(i);
                     }

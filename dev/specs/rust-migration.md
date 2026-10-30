@@ -28,10 +28,11 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 3. **Its spec is DECISIONS and the docs.** The Python is only a reference for what a rule means. No matching of the old
    words, log lines, exit codes or JSON, except the JSON the page reads: the page is unchanged until after the switch,
    so each address keeps the fields the page's code reads ("Tests").
-4. **One end-to-end test per item, written first.** Each item writes its test from its spec before its code and sees it
-   fail. It runs `prw` as a program with the fake gh (and the fake Jira where the item has Jira) and imports no PR Watch
-   code. Unit tests only for the state machine tables and the time math. Nothing else. A test that cannot fail first
-   says why in the commit.
+4. **One end-to-end test per item, and one outside test per irreversible act, written first.** Each item writes its
+   test from its spec before its code and sees it fail. It runs `prw` as a program with the fake gh (and the fake Jira
+   where the item has Jira) and imports no PR Watch code. An item that does an irreversible act also writes that act's
+   own test the same way ("Tests"). Unit tests only for the state machine tables and the time math. Nothing else. A
+   test that cannot fail first says why in the commit.
 5. **It ships on this Mac.** An item ships when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
    `cargo test` pass on this Mac. Windows and Linux run once a day on main's head, never before a ship; a red system is
    a line in queue.log and a dev board notification, a silent one a line (the runner's `runner/ts/cargo.ts` and
@@ -108,8 +109,22 @@ rust/
   they run on all three systems: a fake gh that answers from a world file and logs each call, a fake claude that plays
   a script (it runs prw's words and fires the hooks), a fake Jira (an HTTP server inside the test), and git remotes as
   temp bare repos. Nothing reaches GitHub, Jira, Claude, the old app or your own settings.
+- **One outside test per irreversible act**, on top of the item's end-to-end test (the maintainer, 2026-10-30, quiz:
+  "Test each irreversible act (Recommended)"). The acts are the writes of rule 10 that cannot be taken back. Each act has
+  its own test in `rust/prw/tests/`, in the item that does it, written first like the rest. It runs `prw` as a program in
+  the sandbox, with real git on temp bare remotes and the fake gh and fake Jira logging every write. It checks both
+  sides: the act happens once when it is allowed, and when it is refused the outside world stays as it was.
+
+  | Act | The test checks | Item |
+  |---|---|---|
+  | a git push with a lease | the remote's branch holds the pushed commit; a teammate's commit on the branch first refuses the push and stays the remote's head | rust-pr-actions |
+  | a rebase's force push | the same lease; a teammate's push after prw read the head refuses it and leaves the remote as it was | rust-pr-actions |
+  | a merge | no merge call while a required check is red or a review asks for changes; one call when approved and green; GitHub's refusal is shown and the PR is not marked merged | rust-pr-actions |
+  | a GitHub comment or review post | posted once with its one footer; never an approval or a change request where the rules say comments only | rust-reviews; rust-pr-actions (replies) |
+  | a Jira write, a comment or a move | the fake Jira sees only the write asked for; none on `--dry-run`, none from a session outside the guard's table | rust-tickets; rust-chat (Create) |
+
 - **Unit tests** only for the state machine tables (each state is reached, each one but an end has a way out) and the
-  time math (limits, intervals, windows). They run on core's stand-ins, in seconds. Nothing else is tested.
+  time math (limits, intervals, windows). They run on core's stand-ins, in seconds. No other unit tests.
 - **The page's reads:** the serve item's test checks, for each address the page reads, the fields the page's code reads
   (a short fields list per address, written from `dashboard/index.html` and `dashboard/ui/*`). No separate browser run.
 - Time-based rules use the clock (`PRW_NOW`), never long sleeps. Coverage by `cargo llvm-cov` on this Mac (dev only) is
@@ -365,6 +380,15 @@ Each adapter has its stand-in, and every item's tests run on all three systems o
 No run beside the old app comes first. The switch happens when the Rust items are done and their tests pass on this Mac;
 what breaks after it is fixed forward (DECISIONS dd9afdcb1).
 
+**The controls list comes first** (the maintainer, 2026-10-30, quiz: "Controls list before switch (Recommended)"). The
+board's move to the egui window (25eb5cbb0) silently lost the usage number boxes, found by chance. The page must not
+lose a control the same way. Before anything below, one agent pass reads today's page card by card and lists every
+control: each button, switch, input, menu and link, from `dashboard/` and its routes, with the address or action word it
+sends. It checks each one in prw: the route answers, the fields it reads and writes are there, and a test covers it. The
+old Settings dialog's and setup screen's controls are checked against /settings and /setup. A missing control becomes a
+line in rust-switch's checklist and is built before the switch. It is a list read against the code, not a run beside the
+old app.
+
 One release (the only one of the lane), cut on the maintainer's word, at a quiet time: no ticket session working (the
 old Update dialog waits for the running jobs).
 
@@ -474,7 +498,7 @@ state machine and rust-* items among them).
 | 9 | rust-chat: the chat part and its read list; the Ticket chat; the New ticket chat | L | 8 | |
 | 10 | rust-settings: config.json, Undo, presets, rules, switches, refs, `prw config`; Usage | L | 3, 6, 7 | |
 | 11 | rust-install: the lighter first run; Settings' folds; `prw install`, Uninstall; updates; the shipped skills in prw's words, `prw writing` | L | 4, 6, 7, 8, 9, 10 | the switch's install; after the switch prw brings its own next release |
-| 12 | rust-switch: one install makes prw the app | L | 4, 5, 6, 7, 9, 10, 11 | the only release of the lane |
+| 12 | rust-switch: the controls list of today's page, then one install makes prw the app | L | 4, 5, 6, 7, 9, 10, 11 | the only release of the lane |
 
 ## After the switch
 
@@ -562,3 +586,10 @@ The maintainer, 2026-10-30:
   and does not flicker on load. Known trade-off: the phone and the Mac share the same folds. Rule 12 keeps the saved
   port, now for the phone's address (same Wi-Fi, at that port) and no longer for localStorage. Built in
   rust-install ("The store").
+- **Two cheap safety nets:** quiz, "Which cheap safety nets go into the Rust plan?": "Test each irreversible act
+  (Recommended)" and "Controls list before switch (Recommended)". Each irreversible act (a git push with a lease, a
+  rebase's force push, a merge, a GitHub comment or review post, a Jira write) has its own outside test on top of the
+  item's end-to-end test ("Tests"). One agent pass lists every control of today's page, card by card, and checks each one
+  in prw before the switch ("The switch"). Skipped, "Skip it": the switch with the writes off and one turned on per day,
+  and the smaller version, three switches off for one day. The maintainer: "the one switch per day on is going to impact
+  my work, if the auto-review is off or something, do I have to do it manually? how many swithces and how many days?"

@@ -6051,6 +6051,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   keeps the last list and says so. Built in the Rust lane after Tickets in prw (item tickets-last-read-at-once), not in
   the Python app the switch deletes. Why: the maintainer, "I always see this when I open tickets ... a previous state
   view would be nice, that's updated after check", quiz "In the Rust lane".
+- **Antigravity's quota shows behind a Quota link by its switch (2026-10-30).** The devboard reads `agy -p "/usage"`
+  every 5 minutes (it uses no model): the 5-hour and week % left of each family and when each refills. Settings' foot
+  shows only a "Quota" link after the Antigravity switch, amber under 25 % left for the Claude models, red at 0 %; a
+  click opens a popup with the rows and local refill times. Google has no web page to link to. Why: the maintainer,
+  "there's no usage info on antigravity? or link", "kinda verbose, maybe a button to show in a popup?", quiz "A Quota
+  link" (tools item antigravity-quota-popup). That night `/usage` said 23 % of the Claude week left, refilling Fri 6 Nov.
 - **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).

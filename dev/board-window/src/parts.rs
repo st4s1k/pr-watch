@@ -6,7 +6,7 @@ use crate::theme::{
     semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
 };
 use eframe::egui::{
-    self, accesskit::Role, pos2, vec2, Color32, Id, Label, Margin, Rect, RichText, Sense, Ui,
+    self, accesskit::Role, pos2, vec2, Color32, Id, Label, Margin, Rect, Response, RichText, Sense, Ui,
     WidgetInfo,
 };
 
@@ -81,7 +81,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
 /// A small mark with words in a tone, 17 pt high with a 3 pt corner: a lane's state, a size, VIP. A spinner before the
 /// words while it runs. One allocated box with its fill and words painted in it, so it sits in the middle of a 22 pt
 /// table row; a frame with a row inside would be as high as a control
-pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) {
+pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) -> Response {
     let galley = ui
         .painter()
         .layout_no_wrap(words.to_string(), semibold(SMALL), tone.colour());
@@ -97,6 +97,7 @@ pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) {
     }
     let at = pos2(rect.left() + 6.0 + spin, rect.center().y - galley.size().y / 2.0);
     ui.painter().galley(at, galley, tone.colour());
+    res
 }
 
 const SPINNER: f32 = 10.0;
@@ -125,14 +126,14 @@ pub fn status(ui: &mut Ui, icon: Icon, tone: Tone, words: &str, more: &[Fact]) {
 }
 
 /// One row of the Usage card's figures, as a row of a properties panel: its name in the dim colour, its value in
-/// semibold at the body's size (in its tone), a pill after the value when it has one, and a note in the dimmest colour.
+/// semibold at the body's size (in its tone), pills after the value (each with a hover text), and a note in the dimmest colour.
 /// Cells of an `egui::Grid`: the caller's grid lines the names, the values and the notes up
 pub fn figure(
     ui: &mut Ui,
     name: &str,
     value: &str,
     tone: Tone,
-    beside: Option<(&str, Tone)>,
+    beside: &[(String, Tone, String)], // pills after the value: words, tone, hover text (none when empty)
     note: &str,
 ) {
     ui.label(RichText::new(name).color(TEXT2));
@@ -143,13 +144,16 @@ pub fn figure(
     };
     ui.horizontal(|ui| {
         ui.label(RichText::new(value).font(semibold(BODY)).color(colour));
-        if let Some((words, tone)) = beside {
-            pill(ui, words, tone, false);
+        for (words, tone, hover) in beside {
+            let res = pill(ui, words, *tone, false);
+            if !hover.is_empty() {
+                res.on_hover_text(hover);
+            }
         }
     });
     ui.horizontal(|ui| {
         fill(ui);
-        ui.label(RichText::new(note).color(TEXT3));
+        quiet(ui, note, TEXT3); // cut with … where it does not fit, so a second pill never widens the card
     });
     ui.end_row();
 }

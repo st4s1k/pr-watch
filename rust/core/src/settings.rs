@@ -68,6 +68,20 @@ pub fn auto_push(state_dir: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// The global Auto-rebase switch (`auto_rebase.on`): off until the config says on.
+pub fn auto_rebase(state_dir: &Path) -> bool {
+    config(state_dir)["auto_rebase"]["on"]
+        .as_bool()
+        .unwrap_or(false)
+}
+
+/// The global Solve conflicts switch (`solve_conflicts.on`): on unless the config says off.
+pub fn solve_conflicts(state_dir: &Path) -> bool {
+    config(state_dir)["solve_conflicts"]["on"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
 /// The watched repo whose short name is `name`.
 pub fn repo(state_dir: &Path, name: &str) -> Option<Repo> {
     watched(state_dir)

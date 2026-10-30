@@ -1,0 +1,152 @@
+//! Conflicts with main, owned by the conflict session (kind conflict, pr-conflict) when Solve conflicts is on. The
+//! rebase stops in the PR's worktree and the session solves the files there; its words end the job: `prw
+//! conflicts-solved` (the app continues the rebase and pushes with a lease) and `prw conflicts-call` (your call).
+use std::path::{Path, PathBuf};
+
+use prw_core::wire::{refused, usage, Failure};
+use prw_core::{checkouts, keep, log};
+use prw_guard::Kind;
+use prw_pr::done;
+use prw_pr::engine::Ctx;
+use prw_sessions::launch::{self, Started};
+use prw_sessions::options::Job;
+
+use crate::attempt::{self, Attempt};
+use crate::rebase::{self, tools, Ran};
+
+/// The job the conflict session runs on `key` (its id), or why none runs.
+fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let (kept, _) = ctx.row(key)?;
+    if kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-") {
+        Ok(kept.job)
+    } else {
+        Err(refused(format!(
+            "no conflict job runs on {key}: it is {}",
+            ctx.word(&kept.state)
+        )))
+    }
+}
+
+fn place(state_dir: &Path, key: &str, folder: Option<&str>) -> Result<PathBuf, Failure> {
+    let (name, number) = prw_push::split(key)?;
+    Ok(folder.map_or_else(
+        || checkouts::worktree(state_dir, name, number),
+        PathBuf::from,
+    ))
+}
+
+/// The words the session starts from: where the rebase stopped and what to run.
+fn brief(key: &str, base: &str, files: &[String]) -> String {
+    let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+    format!(
+        "PR Watch rebased {key} on {base} and it stopped. These files conflict: {}. Solve each, keeping what both sides \
+         meant, run the tests, `git add` them, then run `prw conflicts-solved {repo} {number}`. If the code does not \
+         say which side wins, run `prw conflicts-call {repo} {number} \"<why>\"`.",
+        files.join(", ")
+    )
+}
+
+/// Start the conflict session of `key`: the rebase is tried in its worktree first (git replays what `rerere` knows,
+/// and a clean one is pushed at once); a stopped one is the session's to solve. Says what it did.
+pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, String> {
+    let job = job_of(ctx, key).map_err(|why| why.line)?;
+    let picture = ctx.picture(key).map_err(|why| why.line)?;
+    let (repo, git, number) = tools(state_dir, key).map_err(|why| why.line)?;
+    let mut folder = checkouts::worktree(state_dir, &repo.name, number);
+    if !git.rebasing(&folder) {
+        folder = checkouts::ensure(
+            &git,
+            state_dir,
+            &repo,
+            number,
+            &picture.branch,
+            &picture.head,
+        )?;
+        checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
+        let upstream = format!("refs/remotes/origin/{}", picture.base);
+        if attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {
+            let ran = rebase::ended(ctx, &git, (&folder, &picture), "conflict", &job);
+            return match ran.map_err(|why| why.line)? {
+                Ran::Done(_, said) => Ok(format!("git replayed the resolution: {said}")),
+                Ran::Waits(why) => Ok(why),
+            };
+        }
+    }
+    let files = attempt::unmerged(&git, &folder)?;
+    let number_text = number.to_string();
+    let text = brief(key, &picture.base, &files);
+    let job = Job {
+        kind: Kind::Conflict,
+        repo: &repo.name,
+        pr: &number_text,
+        ticket: &picture.ticket,
+        folder: Some(folder),
+        input: &text,
+    };
+    match launch::start(state_dir, &job)? {
+        Started::Started(id) => Ok(format!("the conflict session {id} started")),
+        Started::Has(id) => Ok(format!("{id} holds it already")),
+        Started::Waits { live, cap } => Err(format!(
+            "{live} sessions run, the cap is {cap}: it waits its turn"
+        )),
+    }
+}
+
+/// `prw conflicts-solved <repo> <pr>`: the session solved and staged the files. The app continues the rebase and
+/// pushes with a lease. One line: pushed, the files still in conflict, or why nothing was pushed.
+pub fn solved(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (repo, number): (&str, u64),
+    folder: Option<&str>,
+) -> Result<String, Failure> {
+    let key = prw_push::key_of(repo, number);
+    let job = job_of(ctx, &key)?;
+    let folder = place(state_dir, &key, folder)?;
+    let (_, git, _) = tools(state_dir, &key)?;
+    if !git.rebasing(&folder) {
+        return Err(refused(format!(
+            "no rebase is stopped in {}: nothing to continue",
+            folder.display()
+        )));
+    }
+    if let Attempt::Stopped(files) = attempt::carry_on(&git, &folder).map_err(usage)? {
+        return Ok(format!(
+            "conflicts in {}: solve them, `git add` each, then run this again\n",
+            files.join(", ")
+        ));
+    }
+    let picture = ctx.picture(&key)?;
+    let ran = rebase::ended(ctx, &git, (&folder, &picture), "conflict", &job)?;
+    let head = git
+        .run(&folder, &["rev-parse", "--short", "HEAD"])
+        .unwrap_or_default();
+    Ok(match ran {
+        Ran::Done(_, "solved") => format!("pushed {head}: your job is done\n"),
+        Ran::Done(..) | Ran::Waits(_) => {
+            "not pushed: someone pushed to the branch meanwhile, PR Watch asks your user\n".into()
+        }
+    })
+}
+
+/// `prw conflicts-call <repo> <pr> <why>`: not the session's to settle. The stopped rebase is given up and the PR is
+/// your call.
+pub fn call(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (repo, number): (&str, u64),
+    why: &str,
+    folder: Option<&str>,
+) -> Result<String, Failure> {
+    let key = prw_push::key_of(repo, number);
+    let job = job_of(ctx, &key)?;
+    let folder = place(state_dir, &key, folder)?;
+    let (_, git, _) = tools(state_dir, &key)?;
+    if git.rebasing(&folder) {
+        let _ = git.run(&folder, &["rebase", "--abort"]);
+    }
+    keep::note_put(ctx.conn, "call", &key, why)?;
+    log::action(&format!("{key}: conflict: your call: {why}"));
+    done::apply(ctx, &key, "your_call", &job)?;
+    Ok(format!("{key}: your call: {why}\n"))
+}

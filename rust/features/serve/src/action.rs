@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 
 use crate::app::App;
-use crate::{fixpress, logacts, sessions};
+use crate::{fixpress, logacts, rebasepress, sessions};
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -38,6 +38,7 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
         "reveal-log" => logacts::reveal_log(&app, &request),
         "reveal-logs" => logacts::reveal_logs(&app),
         "support-bundle" => logacts::support_bundle(&app),
+        "rebase-now" => rebasepress::run(&app, &request),
         "end-rogue" => sessions::end_rogue(&app, &request).await,
         word => match fixpress::answers(word) {
             Some(press) => fixpress::run(&app, press, &request),

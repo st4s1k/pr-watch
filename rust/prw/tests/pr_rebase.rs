@@ -1,0 +1,269 @@
+//! What prw does to a PR, part 3 end to end: Behind main and conflicts. `prw` runs as a program with real git on a temp
+//! bare remote, the fake gh and the fake claude. Auto-rebase off is the default and the card's switch; Rebase now asks
+//! first and changes nothing, then rebases; a stacked PR is rebased after its base; a rebase waits for staged fixes
+//! and follows their push; a conflict starts the conflict session, whose words finish the rebase or make it your call;
+//! the trial merge finds a conflict GitHub has not seen.
+mod common;
+
+use common::ghworld::{mine, open_prs};
+use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, STACK};
+use common::server::Server;
+use common::{World, PRW};
+use serde_json::{json, Value};
+use testkit::Sandbox;
+
+const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_rebase": {"on": true}}"#;
+const CONFLICT_SESSION: &str = "conflict-ORD-5-orders-167";
+
+fn check(s: &Sandbox) {
+    let run = s.prw(&["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+}
+
+fn state(s: &Sandbox) -> String {
+    kept(s, "orders#167")["state"].as_str().unwrap().to_string()
+}
+
+fn checkout_dir(s: &Sandbox) -> std::path::PathBuf {
+    s.state().join("checkouts").join("orders-167")
+}
+
+fn rebasing(s: &Sandbox) -> bool {
+    let dir = git(
+        s,
+        &checkout_dir(s),
+        &["rev-parse", "--git-path", "rebase-merge"],
+    );
+    checkout_dir(s).join(dir).exists()
+}
+
+/// A line of one word refused: exit 1, one line.
+fn refused(run: &testkit::Run) {
+    assert_eq!(
+        (run.code, run.err.lines().count()),
+        (1, 1),
+        "{} {}",
+        run.out,
+        run.err
+    );
+}
+
+#[test]
+fn behind_main_waits_for_its_switch_and_rebase_now_asks_first() {
+    let s = Sandbox::new(PRW);
+    s.config(OFF);
+    let remote = remote(&s);
+    let main = remote.main_moves(&s, "c.txt", "from main\n");
+    open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+
+    // Auto-rebase is off until it is switched on: the PR is Behind main and nothing is pushed
+    check(&s);
+    assert_eq!(state(&s), "behind_main");
+    assert_eq!(remote.branch_head(&s), remote.head);
+
+    // Rebase now asks first: what it would do, and nothing changes
+    let server = Server::start(&s, &[]);
+    let ask = |prs: Value| {
+        server.api(
+            "POST",
+            "/api/action",
+            &json!({"action": "rebase-now", "prs": prs, "ask": true}),
+        )
+    };
+    let asked = ask(json!(["orders#167"]));
+    assert_eq!(asked.code, 200, "{}", asked.body);
+    let body = asked.json();
+    let one = &body["prs"][0];
+    assert_eq!(one["key"], "orders#167");
+    assert_eq!(one["branch"], BRANCH);
+    assert_eq!(one["head"], remote.head[..7]);
+    assert_eq!(one["base"], "main");
+    assert_eq!(one["main"], main[..7]);
+    assert_eq!(one["behind"], 1);
+    assert_eq!(one["follow"], json!([]));
+    assert_eq!(remote.branch_head(&s), remote.head, "asking pushes nothing");
+    assert_eq!(state(&s), "behind_main");
+    let none = ask(json!(["orders#999"]));
+    assert_eq!(none.code, 400, "{}", none.body);
+    assert!(none.json()["refused"][0]
+        .as_str()
+        .unwrap()
+        .contains("orders #999"));
+
+    // the press rebases whatever the switch says: one commit over the new main, pushed with a lease
+    let go = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "rebase-now", "prs": ["orders#167"]}),
+    );
+    assert_eq!(go.code, 200, "{}", go.body);
+    assert!(go.json()["message"]
+        .as_str()
+        .unwrap()
+        .contains("orders #167"));
+    assert_ne!(remote.branch_head(&s), remote.head);
+    assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
+    assert_eq!(remote.file(&s, "c.txt"), "from main");
+    assert_eq!(remote.file(&s, "b.txt"), "the thing");
+    assert_eq!(remote.head_of(&s, "main"), main, "main is as it was");
+    assert_eq!(state(&s), "in_review");
+    server.stop();
+}
+
+#[test]
+fn a_stacked_pr_is_rebased_after_its_base() {
+    let s = Sandbox::new(PRW);
+    s.config(ON);
+    let remote = remote(&s);
+    let stack = remote.stacked(&s);
+    remote.main_moves(&s, "c.txt", "from main\n");
+    open_prs(
+        &s,
+        &[
+            mine(167, (&remote.head, BRANCH, "main"), "behind"),
+            mine(168, (&stack, STACK, BRANCH), "behind"),
+        ],
+    );
+
+    // the base's own switch is off: the PR built on it waits for it, whatever its own switch says
+    assert_eq!(
+        s.prw(&["switch", "orders#167", "auto_rebase", "off"]).code,
+        0
+    );
+    check(&s);
+    assert_eq!(state(&s), "behind_main");
+    assert_eq!(kept(&s, "orders#168")["state"], "behind_main");
+    assert_eq!(remote.branch_head(&s), remote.head);
+    assert_eq!(remote.head_of(&s, STACK), stack);
+
+    // switched on, the base is rebased first and the PR built on it follows: its own commit only
+    assert_eq!(
+        s.prw(&["switch", "orders#167", "auto_rebase", "on"]).code,
+        0
+    );
+    check(&s);
+    assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
+    assert_eq!(remote.commits_over(&s, BRANCH, STACK), 1);
+    assert_eq!(remote.file_of(&s, STACK, "d.txt"), "the other thing");
+    assert_eq!(remote.file_of(&s, STACK, "c.txt"), "from main");
+    assert_eq!(kept(&s, "orders#168")["state"], "in_review");
+}
+
+#[test]
+fn a_rebase_waits_for_staged_fixes_and_follows_their_push() {
+    let s = Sandbox::new(PRW);
+    s.config(ON);
+    let remote = remote(&s);
+    open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    send(&s, vec![picture(&remote.head, json!({}))]);
+    assert_eq!(state(&s), "fixing");
+    assert_eq!(s.prw(&["switch", "orders#167", "auto_push", "off"]).code, 0);
+    stage(&s, "fix.txt", "the fix\n");
+    let run = s.prw(&["fixes-staged", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(state(&s), "staged");
+
+    // main moved: the fixes are staged, so the push comes first and no rebase starts
+    remote.main_moves(&s, "c.txt", "from main\n");
+    open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+    check(&s);
+    assert_eq!(state(&s), "staged");
+    assert_eq!(remote.branch_head(&s), remote.head);
+    let server = Server::start(&s, &[]);
+    let now = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "rebase-now", "prs": ["orders#167"]}),
+    );
+    assert_eq!(now.code, 400, "{}", now.body);
+    assert!(now.json()["message"].as_str().unwrap().contains("staged"));
+    server.stop();
+
+    // Auto-push on: the push goes first (one commit with the fix), then the rebase of that push onto main
+    assert_eq!(s.prw(&["switch", "orders#167", "auto_push", "on"]).code, 0);
+    check(&s);
+    assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
+    assert_eq!(remote.file(&s, "fix.txt"), "the fix");
+    assert_eq!(remote.file(&s, "c.txt"), "from main");
+    assert_eq!(state(&s), "in_review");
+}
+
+/// Main and the PR's branch both add b.txt: a conflict GitHub reports.
+fn conflicting(w: &World) -> Remote {
+    let remote = remote(&w.s);
+    remote.main_moves(&w.s, "b.txt", "main's version\n");
+    open_prs(
+        &w.s,
+        &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
+    );
+    remote
+}
+
+#[test]
+fn a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase() {
+    let w = World::new(ON);
+    let remote = conflicting(&w);
+    check(&w.s);
+    assert_eq!(state(&w.s), "conflicts_with_main");
+    let session = w.session(CONFLICT_SESSION).expect("the conflict session");
+    assert_eq!(session["pr"], "orders#167");
+    assert!(rebasing(&w.s), "the rebase stopped in the PR's worktree");
+    assert_eq!(remote.branch_head(&w.s), remote.head);
+    let again = w.s.prw(&["check", "--once"]);
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert_eq!(w.sessions().len(), 1, "one conflict session, not two");
+
+    // a file still in conflict: it says which, and the PR stays as it is
+    let early = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    assert_eq!(early.code, 0, "{}", early.err);
+    assert_eq!(early.out.lines().count(), 1, "{}", early.out);
+    assert!(early.out.contains("b.txt"), "{}", early.out);
+    assert_eq!(state(&w.s), "conflicts_with_main");
+
+    // solved and staged: the app continues the rebase and pushes with a lease
+    let folder = checkout_dir(&w.s);
+    std::fs::write(folder.join("b.txt"), "both\n").unwrap();
+    git(&w.s, &folder, &["add", "b.txt"]);
+    let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.out.lines().count(), 1, "{}", run.out);
+    assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
+    assert_eq!(remote.file(&w.s, "b.txt"), "both");
+    assert_eq!(state(&w.s), "in_review");
+    assert!(!rebasing(&w.s));
+    let late = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    refused(&late);
+}
+
+#[test]
+fn a_conflict_can_be_your_call() {
+    let w = World::new(ON);
+    let remote = conflicting(&w);
+    check(&w.s);
+    assert!(rebasing(&w.s));
+    let run =
+        w.s.prw(&["conflicts-call", "orders", "167", "Which side wins?"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.out.lines().count(), 1, "{}", run.out);
+    assert_eq!(state(&w.s), "your_call");
+    assert!(!rebasing(&w.s), "the stopped rebase is given up");
+    assert_eq!(remote.branch_head(&w.s), remote.head);
+}
+
+#[test]
+fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
+    let w = World::new(ON);
+    let remote = remote(&w.s);
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    check(&w.s);
+    assert_eq!(state(&w.s), "waits_for_github");
+    // prw's own clone exists once a worktree was made; main then moves and GitHub has not caught up
+    let run = w.s.prw(&["checkout", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    remote.main_moves(&w.s, "b.txt", "main's version\n");
+    check(&w.s);
+    assert_eq!(state(&w.s), "conflicts_with_main");
+    assert!(w.session(CONFLICT_SESSION).is_some());
+}

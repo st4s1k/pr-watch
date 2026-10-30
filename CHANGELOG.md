@@ -8,6 +8,22 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### What prw does to a PR, part 3: Behind main and conflicts
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now rebases a PR that is behind main.
+- **Added** With Auto-rebase on, a PR behind main is rebased in its worktree and pushed with a lease. Auto-rebase is off
+  until `auto_rebase.on` is set, and each card has a switch (`prw switch <repo#pr> auto_rebase on|off`).
+- **Added** A PR built on another of yours waits for that one, then moves only its own commits.
+- **Added** A rebase waits for staged fixes: the push comes first, then the rebase follows it.
+- **Added** A teammate's push after `prw` read the head refuses the rebase. Nothing is pushed and the PR goes back to In
+  review.
+- **Added** Rebase now (`POST /api/action` with `rebase-now`) rebases the PRs you press it on. With `ask` it only lists
+  what it would do.
+- **Added** A conflict git cannot replay moves the PR to Conflicts with main and starts the conflict session. Its words
+  are `prw conflicts-solved` and `prw conflicts-call`. Solve conflicts is on until `solve_conflicts.on` is off.
+- **Added** Each check trial-merges your open PRs into their base, so "behind main" and "conflicts with main" come from
+  git and not only from GitHub.
+
 ### What prw does to a PR, part 2: Auto-fix and the fix session's words
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw` now starts the fix session by itself.

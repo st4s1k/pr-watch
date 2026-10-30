@@ -187,3 +187,29 @@ fn queue_log_with_its_archive_days() {
     assert_eq!(past_lines(&mut kept, &path, "2026-10-30"), want);
     assert_eq!(kept.reads, first, "nothing changed: nothing read, nothing unzipped");
 }
+
+#[test]
+fn the_usage_fields_files_alone_give() {
+    let w = World::new("reader-usage");
+    put(&w, ".progress-usage", "x\n40 % of this 5 h window (resets 14:00), 62 % of the week (resets Mon 09:00)\n");
+    put(&w, "gate.json", r#"{"points": 12.5, "gap": 3, "resume": false}"#);
+    put(&w, "gate-held.json", r#"{"week_reset": "2999-01-01T00:00:00"}"#);
+    fs::create_dir_all(w.path().join("usage")).unwrap();
+    fs::write(
+        w.path().join("usage/usage-calibration.json"),
+        r#"{"week_per_pct": 2500000, "window_per_pct": 0}"#,
+    )
+    .unwrap();
+    let want = node(&w);
+    assert!(want["usage"].is_object(), "node gave a usage");
+    let mut got = json!({"runner": {"state": "stopped"}, "usage": {"week": 1}});
+    overlay(&mut Kept::default(), w.path(), &mut got);
+    for f in ["gate_points", "gate_gap", "gate_resume", "gate_held", "week_unit", "window_unit"] {
+        assert_eq!(
+            got["usage"].get(f).unwrap_or(&Value::Null),
+            want["usage"].get(f).unwrap_or(&Value::Null),
+            "{f}"
+        );
+    }
+    assert_eq!(got["usage"]["gate_held"], true);
+}

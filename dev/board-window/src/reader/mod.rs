@@ -1,6 +1,7 @@
 // The board window's own read of the dev state (the item "The board window reads the dev state itself in Rust", part 2):
 // the files kept in memory and read again only when they change, and the fields that come from files alone (the pause,
 // each runner's pause and "pause here", the Stop, the settings, the API credit) made here and drawn over node's read.
+// usage.rs makes the usage fields that files alone give (the gate's points, gap, resume and hold, the units).
 // log.rs reads queue.log with its archive days (not drawn yet: the later parts use it).
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
 // one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
@@ -8,6 +9,7 @@ mod holds;
 mod kept;
 pub mod log;
 mod settings;
+mod usage;
 
 pub use kept::Kept;
 use serde_json::{json, Map, Value};
@@ -60,4 +62,7 @@ pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
         "cloud_on".into(),
         json!(kept.read(&state.join("cloud.on")).is_some()),
     );
+    if let Some(u) = read.get_mut("usage") {
+        usage::overlay(kept, tools, u);
+    }
 }

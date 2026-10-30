@@ -7,7 +7,8 @@ use crate::icons::Icon;
 use crate::run::cmd;
 use crate::parts::fact;
 use crate::read::{count, list, text};
-use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
+use crate::links::{named, page};
+use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, TEXT};
 use crate::Board;
 use eframe::egui::{Align, Label, Layout, RichText, Ui};
@@ -160,6 +161,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                     under: decided(x),
                     more: reported(x),
                     md: String::new(),
+                    link: named("Its record", page(text(x, "link"))),
                     building: false,
                     vip: false,
                 })
@@ -167,9 +169,15 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
             let t = Table {
                 key: "ERRORS",
                 columns: &ERRORS,
-                actions: &[],
-                act: &nothing,
-                rule: None,
+                actions: &[(Icon::CleanUp, "Clear")],
+                act: &|_, row| {
+                    if done.contains(&row.title) {
+                        cmd(&["errorwatch", "--clear-shown", &row.title])
+                    } else {
+                        vec![]
+                    }
+                },
+                rules: vec![],
                 first: 6,
             };
             table(ui, b, t, rows);

@@ -605,3 +605,86 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     settle(&mut h);
     assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "a read moved the box back while its command ran");
 }
+
+#[test]
+fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
+    let rec = Recorder::new();
+    let r = read();
+    let queued = &r["tools"]["queue"]["next"][1]; // the first is the one in flight too
+    let mut h = running(r.clone(), &rec, WIDE);
+    fold(&mut h, "Tools");
+    tall(&mut h);
+    // the title is in the In flight card too: the queue's row is the last
+    let at = h.query_all(By::new().label_contains(&first(&r["tools"]["queue"]["next"][0]))).last().unwrap().rect();
+    h.hover_at(at.center());
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.query_all(By::new().label("Pause here").role(Role::Button)).next().is_none(), "the building row has none");
+    hover(&mut h, &first(queued));
+    click_in(&mut h, "TOOLS QUEUE", "Pause here");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("pause-at tools {}", title(&queued["title"]))]);
+
+    let mut r = read();
+    r["pause_at"] = json!({"tools": queued["title"]});
+    let rec = Recorder::new();
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Tools");
+    tall(&mut h);
+    click_in(&mut h, "TOOLS QUEUE", "Remove pause");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["pause-at tools"]);
+}
+
+#[test]
+fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["errors"][0]["done"] = json!(true);
+    r["errors"][1]["done"] = json!(false);
+    let id = title(&r["errors"][0]["id"]);
+    let mut h = running(r.clone(), &rec, WIDE);
+    fold(&mut h, "Errors");
+    tall(&mut h);
+    hover(&mut h, &first(&json!({"title": r["errors"][0]["message"]})));
+    click_in(&mut h, "ERRORS", "Clear");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("errorwatch --clear-shown {id}")]);
+    hover(&mut h, &first(&json!({"title": r["errors"][1]["message"]})));
+    assert!(h.query_all(By::new().label("Clear").role(Role::Button)).next().is_none(), "an unfinished error has none");
+}
+
+/// Opens the row with `row` in its words and presses its link called `link`
+fn open_link(h: &mut common::H, row: &str, link: &str) {
+    h.get_by_label_contains(row).click();
+    settle(h);
+    h.query_all(By::new().label(link).role(Role::Link)).next().unwrap_or_else(|| panic!("no {link} link")).click();
+    h.step();
+}
+
+#[test]
+fn each_link_opens_its_page() {
+    let mut r = read();
+    let web = title(&r["web"]);
+    let sha = title(&r["releases"][0]["sha"]);
+    r["releases"][2]["kind"] = json!(null); // a release of PR Watch: its tag's page
+    r["tools"]["flight"]["pushed"] = json!("abc1234");
+    r["tools"]["flight"]["commit"] = json!("abc1234");
+    r["tools"]["queue"]["next"][1]["spec"] = json!("/x/specs/a b.md");
+    let queued = first(&r["tools"]["queue"]["next"][1]);
+    let mut h = common::drawn_from(board_window::Board::new(r.clone()), WIDE);
+    fold(&mut h, "Tools");
+    fold(&mut h, "Errors");
+    tall(&mut h);
+    open_link(&mut h, &first(&json!({"title": r["releases"][0]["titles"][0]})), "Its commit page");
+    assert_eq!(opened_urls(&h), [format!("{web}/commit/{sha}")]);
+    open_link(&mut h, &first(&json!({"title": r["releases"][2]["titles"][0]})), "Its release page");
+    assert_eq!(opened_urls(&h), [format!("{web}/releases/tag/Dev%20board%201.81.3")]);
+    open_link(&mut h, &queued, "Its spec");
+    assert_eq!(opened_urls(&h), ["file:///x/specs/a%20b.md"]);
+    open_link(&mut h, &first(&json!({"title": r["errors"][0]["message"]})), "Its record");
+    assert_eq!(opened_urls(&h), [title(&r["errors"][0]["link"])]);
+    h.get_by_label("abc1234").click();
+    h.step();
+    assert_eq!(opened_urls(&h), [format!("{web}/commit/abc1234")]);
+}

@@ -62,6 +62,17 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
                 held.remove(lane);
             }
         }
+        "pause-at" if LANES.contains(&lane) => {
+            if !read["pause_at"].is_object() {
+                read["pause_at"] = json!({});
+            }
+            match args.get(2) {
+                Some(title) => read["pause_at"][lane] = json!(title),
+                None => {
+                    read["pause_at"].as_object_mut().map(|held| held.remove(lane));
+                }
+            }
+        }
         "vip" | "unvip" if LANES.contains(&lane) => {
             let on = word(0) == "vip";
             let rows = read.pointer_mut(&queue_of(lane)).and_then(Value::as_array_mut);
@@ -74,6 +85,9 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
             for l in LANES {
                 drop_rows(read, &queue_of(l), |x| x["title"] == title);
             }
+        }
+        "errorwatch" if word(1) == "--clear-shown" => {
+            drop_rows(read, "/errors", |x| args[2..].iter().any(|id| x["id"] == id.as_str()));
         }
         "unpark" => {
             for l in LANES {

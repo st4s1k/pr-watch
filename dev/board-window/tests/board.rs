@@ -10,7 +10,9 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 
 mod common;
-use common::{board, card, fold, picture, settle, tall, READ, WIDE};
+use common::{board, card, click_in, fold, hover, picture, running, settle, tall, wait_for, READ, WIDE};
+use board_window::Recorder;
+use std::time::Duration;
 
 /// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
 /// header, the Tools lane too): Usage before Notifications and Errors, which run full width under the top; a lane's
@@ -826,4 +828,48 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
     h.get_by_label_contains("Gone item").click();
     settle(&mut h);
     assert_eq!(h.query_all_by_label_contains("No text kept for this item.").count(), 1);
+}
+
+#[test]
+fn a_pause_here_stands_right_before_its_item_and_names_its_place() {
+    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    let next = &read["queue"]["next"];
+    let (before, after) = (common::first(&next[1]), common::first(&next[2]));
+    let place = next[2]["n"].as_i64().unwrap();
+    read["pause_at"] = serde_json::json!({"queue": next[2]["title"]});
+    let h = common::drawn_from(Board::new(read), WIDE);
+    let words = format!("Paused here by you: the runner stops before {place}");
+    let at = h.get_by_label_contains(&words).rect();
+    assert!(h.get_by_label_contains(&before).rect().max.y <= at.min.y + 1.0, "after the row before it");
+    assert!(at.max.y <= h.get_by_label_contains(&after).rect().min.y + 1.0, "before its item");
+}
+
+#[test]
+fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
+    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    read["errors"][0]["done"] = serde_json::json!(true);
+    let errors = read["errors"].as_array().unwrap().len();
+    let row = common::first(&read["queue"]["next"][2]);
+    let id = common::title(&read["errors"][0]["message"]).chars().take(30).collect::<String>();
+    let rec = Recorder::new();
+    rec.takes(Duration::from_secs(2));
+    let mut h = running(read.clone(), &rec, WIDE);
+    hover(&mut h, &row);
+    click_in(&mut h, "FEATURES QUEUE", "Pause here");
+    assert!(h.state().read["pause_at"]["queue"].is_string(), "the mark shows before the answer");
+    fold(&mut h, "Errors");
+    tall(&mut h);
+    hover(&mut h, &id);
+    click_in(&mut h, "ERRORS", "Clear");
+    assert_eq!(h.state().read["errors"].as_array().unwrap().len(), errors - 1);
+
+    let rec = Recorder::new();
+    rec.answers(Err("it broke"));
+    let mut h = running(read, &rec, WIDE);
+    fold(&mut h, "Notifications");
+    hover(&mut h, &row);
+    click_in(&mut h, "FEATURES QUEUE", "Pause here");
+    wait_for(&mut h, &rec, 1);
+    assert!(!h.state().read["pause_at"]["queue"].is_string(), "the row is back");
+    assert!(h.state().failed.iter().any(|f| f.starts_with("Pause here") && f.ends_with("failed: it broke")), "{:?}", h.state().failed);
 }

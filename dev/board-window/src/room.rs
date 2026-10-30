@@ -16,7 +16,7 @@ fn truthy(v: &Value) -> bool {
 }
 
 /// A title without its extra spaces and one closing full stop, as the board matches "pause here" to an item
-fn plain(t: &str) -> String {
+pub(crate) fn plain(t: &str) -> String {
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     t.strip_suffix('.').unwrap_or(&t).to_string()
 }

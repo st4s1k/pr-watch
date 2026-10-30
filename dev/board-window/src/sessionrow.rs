@@ -1,9 +1,8 @@
 // A session row of the Sessions card (the maintainer, 2026-10-30, quiz ">_ first, End last (Recommended)"): `>_`, the
-// dot, the name, the state, the path, and End at the row's right end (a runner's row has it in its right-click menu
-// instead). Nothing leaves the card: the path is cut first (in the middle, down to nothing), then the name; the
-// state, `>_` and End always stay.
+// dot, the name, the state, the path, and End in the row's right-click menu. Nothing leaves the card: the path is cut first (in the middle, down to nothing), then the name; the
+// state and `>_` always stay.
 use crate::cells::ROW_HIGH;
-use crate::controls::{dot, end_button, quiet};
+use crate::controls::{dot, quiet};
 use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::theme::{regular, SMALL, TEXT, TEXT3};
@@ -13,11 +12,10 @@ use eframe::egui::{
 };
 use std::cell::RefCell;
 
-/// How a row ends a session: not at all (a session that only opens), a red square that asks first, or the row's
-/// right-click menu (the runners' rows: the maintainer, 2026-10-30, "what if we keep only right click menu?")
+/// How a row ends a session: not at all (a session that only opens), or the row's right-click
+/// menu that asks first (every row: the maintainer, 2026-10-30, "what if we keep only right click menu?")
 pub enum End<'a> {
     No,
-    Square(&'a str, Cmd),
     Menu(&'a str, Cmd),
 }
 
@@ -76,11 +74,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     }
                     wrap
                 },
-                |ui| {
-                    if let End::Square(way, cmd) = &end {
-                        end_button(ui, &mut b.borrow_mut(), way, cmd.clone());
-                    }
-                },
+                |_| {},
             )
             .0;
         if wrap {

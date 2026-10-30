@@ -76,26 +76,6 @@ pub fn menu_action(
     }
 }
 
-/// A session row's End: a filled red square that asks first (the maintainer, 2026-10-30: "the end is filled red square
-/// and before the end is a session button"); `way` is the ask, `cmd` runs when it is picked
-pub fn end_button(ui: &mut Ui, b: &mut Board, way: &str, cmd: Cmd) {
-    let (rect, res) = ui.allocate_exact_size(vec2(QUIET, QUIET), Sense::click());
-    let res = res.on_hover_text("End");
-    res.widget_info(|| WidgetInfo::labeled(Role::Button, true, "End"));
-    if ui.is_rect_visible(rect) {
-        if res.hovered() {
-            ui.painter().rect_filled(rect, 3.0, RAISED);
-        }
-        ui.painter().rect_filled(Rect::from_center_size(rect.center(), vec2(ICON - 4.0, ICON - 4.0)), 2.0, RED);
-    }
-    let picked = egui::Popup::menu(&res)
-        .show(|ui| ui.button(way).clicked().then(|| way.to_string()))
-        .and_then(|r| r.inner);
-    if let Some(way) = picked {
-        b.press(way, cmd);
-    }
-}
-
 /// A row's action that shows while the pointer is on the row: no frame until the pointer is on it
 pub fn row_action(
     ui: &mut Ui,

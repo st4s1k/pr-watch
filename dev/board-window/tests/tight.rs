@@ -8,12 +8,11 @@
 // a 22 pt button has air above and below, and flat sections, not windows: the cards "look like windows inside some
 // environment", so the board is one surface, each card a title row and its body, a thin line between sections.
 mod common;
-use common::{board, card, click_in, drawn_from, first, fold, quiet, settle, WIDE};
+use common::{board, card, click_in, drawn_from, first, fold, painted, quiet, settle, WIDE};
 
 use board_window::{drawn, saved, Board};
-use eframe::egui::{vec2, Pos2, Rect, Shape};
+use eframe::egui::{vec2, Rect};
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
 
 /// A control and a table row, in points (theme.rs CONTROL_HIGH), and the gap a card's body keeps between its rows
 const ROW: f32 = 22.0;
@@ -157,33 +156,13 @@ fn settings_is_one_row_for_each_runner_when_it_fits_and_two_when_it_does_not() {
 /// A section's title row, in points (cards.rs TITLE_HIGH)
 const TITLE: f32 = 26.0;
 
-/// What the last frame painted: each rectangle (its place, whether it is filled, the width of its outline) and each
-/// straight line (its two ends, its width)
-type Painted = (Vec<(Rect, bool, f32)>, Vec<([Pos2; 2], f32)>);
-
-fn painted(h: &Harness<'static, Board>) -> Painted {
-    fn walk(shape: &Shape, out: &mut Painted) {
-        match shape {
-            Shape::Rect(r) => out.0.push((r.rect, r.fill.a() > 0, r.stroke.width)),
-            Shape::LineSegment { points, stroke } => out.1.push((*points, stroke.width)),
-            Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
-            _ => {}
-        }
-    }
-    let mut out = (vec![], vec![]);
-    for clipped in &h.output().shapes {
-        walk(&clipped.shape, &mut out);
-    }
-    out
-}
-
 #[test]
 fn a_title_row_is_26_high_and_its_buttons_have_2_pt_of_air_above_and_below() {
     // the maintainer, 2026-10-30: Pause and Stop sat against the edges of the title bar. They are 22 pt high, the row 26
     let h = board(1400.0);
     let runners = card(&h, "RUNNERS").frame;
     let row = Rect::from_min_size(runners.min, vec2(runners.width(), TITLE));
-    for name in ["Pause", "Stop"] {
+    for name in ["Pause all", "Stop all"] {
         let button = h
             .query_all_by_label(name)
             .map(|n| n.rect())

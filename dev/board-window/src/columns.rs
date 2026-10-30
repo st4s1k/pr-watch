@@ -10,8 +10,8 @@ use eframe::egui::{CursorIcon, Id, Rect, Sense, Stroke, Ui};
 const TWO_COLUMNS: f32 = 1000.0;
 /// The left column at first: as wide as Runners needs (a runner's icons, its name, its state, its share of the week)
 pub const LEFT: f32 = 440.0;
-/// The narrowest it drags: a runner's row is not cut
-const MIN_LEFT: f32 = 400.0;
+/// The narrowest it drags: a runner's row is not cut, even at "Paused by you · 23:59"
+const MIN_LEFT: f32 = 410.0;
 /// Usage stays at least this wide
 const MIN_USAGE: f32 = 420.0;
 /// Between the two columns: with no frame around either, the gap parts them, a line in the middle of it

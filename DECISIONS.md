@@ -4783,6 +4783,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   open: "I thought chart would not be that wide also all that empty space", then quiz "Rest below, width cap".
   Was: the left column also held Notifications and Errors, and Usage took all the width they left.
 
+  A runner's state word on the Runners card puts a pause by you first: "Paused by you · 17:48", amber, even when the
+  runner is also set to stop after its item (the Pause stops its session now). One colour per meaning: green is
+  building, amber is paused or stopping, grey is waiting (the gate's "Waits for room" too). The header's buttons say
+  what they act on: "Pause all", "Resume all" (once every runner is paused by you), "Stop all", "Start all". Why: the
+  maintainer, 2026-10-30, on the live window where a runner paused since 17:48 read "Waiting for an item" and two
+  paused runners read "Stopping" in green; quiz "Queue all three (Recommended)".
+
   The window is built from round 3's mockup (branch tools/board-window-round-3: dev/board-window and the pictures in
   dev/mockups/board-window). When builds go on again is said once, in the builds' callout ("Room about 07:30"); the
   lanes' queues, Usage's text and the chart's ring no longer give that time. The chart's numbers (where builds stop,

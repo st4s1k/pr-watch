@@ -1,0 +1,285 @@
+// A runner's state word and colour (the maintainer, 2026-10-30, quiz "Queue all three (Recommended)"): a runner paused
+// by you says so, in amber, before anything else; one colour per meaning (green builds, amber is paused or stopping,
+// grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
+mod common;
+use board_window::{Board, Recorder};
+use common::*;
+use eframe::egui::{accesskit::Role, Color32, Rect};
+use egui_kittest::kittest::{By, Queryable};
+use serde_json::{json, Value};
+
+const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
+const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
+const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
+
+const NAMES: [&str; 5] = ["Runner", "Bug runner", "Tests runner", "Tools runner", "Rust runner"];
+
+fn read() -> Value {
+    serde_json::from_str(READ).unwrap()
+}
+
+/// What a row paints: its state's words and colour, and its dot's fill
+struct Row {
+    words: String,
+    colour: Color32,
+    dot: Color32,
+    state: Rect,
+}
+
+fn row(h: &H, name: &str) -> Row {
+    let (texts, dots) = texts_and_dots(h);
+    let at = texts.iter().rev().find(|t| t.words == name).unwrap_or_else(|| panic!("no {name} row"));
+    let y = at.rect.center().y;
+    let same = |t: &&Text| (t.rect.center().y - y).abs() < 3.0 && t.rect.min.x > at.rect.max.x;
+    let state = texts
+        .iter()
+        .filter(same)
+        .min_by(|a, b| a.rect.min.x.total_cmp(&b.rect.min.x))
+        .unwrap_or_else(|| panic!("no state for {name}"));
+    let dot = dots
+        .iter()
+        .filter(|(c, r, _)| *r == 3.0 && c.x < at.rect.min.x && (c.y - y).abs() < 3.0)
+        .max_by(|a, b| a.0.x.total_cmp(&b.0.x))
+        .unwrap_or_else(|| panic!("no dot for {name}"));
+    Row { words: state.words.clone(), colour: state.colour, dot: dot.2, state: state.rect }
+}
+
+fn rows(read: Value, width: f32) -> H {
+    drawn_from(Board::new(read), width)
+}
+
+fn says(h: &H, name: &str, words: &str, colour: Color32) {
+    let r = row(h, name);
+    assert_eq!(r.words, words, "{name}'s state");
+    assert_eq!(r.colour, colour, "{name}'s words, {words}");
+    assert_eq!(r.dot, colour, "{name}'s dot, {words}");
+}
+
+#[test]
+fn the_maintainers_case_reads_paused_by_you_in_amber() {
+    let mut r = read();
+    r["lane_pauses"] = json!({"queue": "17:48", "bugs": "00:37", "testfix": "00:37"});
+    for lane in ["bugs", "testfix"] {
+        r[lane]["runner"]["state"] = json!("stopping");
+    }
+    r["runner"]["stopping"] = json!(true);
+    r["runner"]["paused"] = Value::Null;
+    let h = rows(r, WIDE);
+    says(&h, "Runner", "Paused by you · 17:48", AMBER);
+    says(&h, "Bug runner", "Paused by you · 00:37", AMBER);
+    says(&h, "Tests runner", "Paused by you · 00:37", AMBER);
+    assert!(h.query_by_label("Waiting for an item").is_none());
+    assert!(h.query_by_label("Stopping").is_none());
+}
+
+#[test]
+fn without_its_pause_a_stopping_runner_reads_stopping() {
+    let mut r = read();
+    r["bugs"]["runner"]["state"] = json!("stopping");
+    r["runner"]["stopping"] = json!(true);
+    r["runner"]["paused"] = Value::Null;
+    let h = rows(r, WIDE);
+    says(&h, "Bug runner", "Stopping", AMBER);
+    says(&h, "Runner", "Stopping", AMBER);
+}
+
+#[test]
+fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
+    let mut r = read();
+    r["pause"] = json!({"by": "you", "since": "09:00"});
+    r["lane_pauses"] = json!({"tools": "08:15"});
+    let h = rows(r, WIDE);
+    for name in ["Runner", "Bug runner", "Tests runner", "Rust runner"] {
+        says(&h, name, "Paused by you · 09:00", AMBER);
+    }
+    says(&h, "Tools runner", "Paused by you · 08:15", AMBER);
+    let frame = card(&h, "RUNNERS").frame;
+    let count = |label: &str| {
+        h.query_all(By::new().label(label).role(Role::Button))
+            .filter(|n| frame.contains(n.rect().center()))
+            .count()
+    };
+    assert_eq!(count("Resume"), 5, "a Resume on every row");
+    assert_eq!(count("Resume all"), 1);
+}
+
+#[test]
+fn each_state_has_one_colour() {
+    // (what the bug runner's node says, the words, the colour); the pause gate's "until" is cleared unless the case sets it
+    let cases = [
+        ("building", "Building", GREEN),
+        ("shipping", "Shipping", GREEN),
+        ("running", "Running", GREEN),
+        ("waiting", "Waiting", TEXT2),
+        ("stopping", "Stopping", AMBER),
+        ("restarting", "Restarting", AMBER),
+        ("idle", "Idle", TEXT2),
+    ];
+    for (state, words, colour) in cases {
+        let mut r = read();
+        r["bugs"]["runner"]["state"] = json!(state);
+        r["bugs"]["runner"]["paused"] = Value::Null;
+        says(&rows(r, WIDE), "Bug runner", words, colour);
+    }
+    // the usage gate holds: node's word, or its "until" alone
+    let mut r = read();
+    r["bugs"]["runner"]["state"] = json!("paused");
+    says(&rows(r, WIDE), "Bug runner", "Waits for room", TEXT2);
+    let mut r = read();
+    r["bugs"]["runner"]["state"] = json!("waiting");
+    says(&rows(r, WIDE), "Bug runner", "Waits for room", TEXT2);
+    // the main runner has no state word
+    let mut r = read();
+    r["runner"]["paused"] = Value::Null;
+    says(&rows(r, WIDE), "Runner", "Waiting for an item", TEXT2);
+    says(&rows(read(), WIDE), "Runner", "Waits for room", TEXT2);
+    let mut r = read();
+    r["runner"]["paused"] = Value::Null;
+    r["runner"]["restarting"] = json!(true);
+    says(&rows(r, WIDE), "Runner", "Restarting", AMBER);
+    // not running, and paused by you
+    let mut r = read();
+    r["bugs"]["runner"]["running"] = json!(false);
+    says(&rows(r, WIDE), "Bug runner", "Not running", AMBER);
+    let mut r = read();
+    r["lane_pauses"] = json!({"bugs": "10:00"});
+    says(&rows(r, WIDE), "Bug runner", "Paused by you · 10:00", AMBER);
+}
+
+#[test]
+fn the_header_names_what_it_acts_on() {
+    let has = |h: &H, label: &str| h.query_by_label(label).is_some();
+    let h = rows(read(), WIDE);
+    assert!(has(&h, "Pause all") && has(&h, "Stop all"));
+    assert!(!has(&h, "Resume all") && !has(&h, "Start all"));
+
+    let mut r = read();
+    r["lane_pauses"] = json!({"bugs": "10:00"});
+    let h = rows(r, WIDE);
+    assert!(has(&h, "Pause all") && !has(&h, "Resume all"), "one runner paused still gives Pause all");
+
+    let mut r = read();
+    r["lane_pauses"] = json!({"queue": "1", "bugs": "1", "testfix": "1", "tools": "1", "rust": "1"});
+    let h = rows(r, WIDE);
+    assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "all five paused on their own");
+
+    let mut r = read();
+    r["pause"] = json!({"by": "you", "since": "09:00"});
+    let h = rows(r, WIDE);
+    assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "the top pause");
+
+    let mut r = read();
+    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    let h = rows(r, WIDE);
+    assert!(has(&h, "Start all") && !has(&h, "Stop all"));
+}
+
+#[test]
+fn the_header_runs_its_calls() {
+    let press = |r: Value, button: &str, n: usize| -> Vec<String> {
+        let rec = Recorder::new();
+        let mut h = running(r, &rec, WIDE);
+        click(&mut h, button, 0);
+        wait_for(&mut h, &rec, n);
+        rec.calls()
+    };
+    assert_eq!(press(read(), "Pause all", 1), ["pause"]);
+
+    let mut r = read();
+    r["pause"] = json!({"by": "you", "since": "09:00"});
+    assert_eq!(press(r, "Resume all", 1), ["resume"]);
+
+    let mut r = read();
+    r["lane_pauses"] = json!({"queue": "1", "bugs": "1", "testfix": "1", "tools": "1", "rust": "1"});
+    assert_eq!(
+        press(r, "Resume all", 5),
+        ["resume queue", "resume bugs", "resume testfix", "resume tools", "resume rust"]
+    );
+
+    let mut r = read();
+    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    assert_eq!(press(r, "Start all", 1), ["start"]);
+}
+
+#[test]
+fn a_press_shows_its_time() {
+    let minute = || jiff::Zoned::now().strftime("%H:%M").to_string();
+    let rec = Recorder::new();
+    let before = minute();
+    let mut h = running(read(), &rec, WIDE);
+    click(&mut h, "Pause", 2); // the tests runner's row (runner, bugs, tests)
+    wait_for(&mut h, &rec, 1);
+    let after = minute();
+    assert_eq!(rec.calls(), ["pause testfix"]);
+    let words = row(&h, "Tests runner").words;
+    assert!(
+        [before, after].iter().any(|t| words == format!("Paused by you · {t}")),
+        "the row reads {words}"
+    );
+}
+
+#[test]
+fn waits_in_lane_headings_are_grey() {
+    let colour_of = |h: &H, words: &str| {
+        let (texts, _) = texts_and_dots(h);
+        texts.iter().find(|t| t.words == words).unwrap_or_else(|| panic!("no {words}")).colour
+    };
+    let mut r = read();
+    r["bugs"]["runner"]["paused"] = Value::Null;
+    r["testfix"]["runner"]["bugs_wait"] = json!(3);
+    r["testfix"]["flight"] = Value::Null;
+    r["testfix"]["runner"]["state"] = json!("waiting");
+    let h = rows(r, WIDE);
+    assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
+    // the saved read has a lane that goes on when the gate has room
+    let h = rows(read(), WIDE);
+    assert_eq!(colour_of(&h, "Waits for room"), TEXT2);
+}
+
+#[test]
+fn paused_rows_fit_the_least_width() {
+    let mut r = read();
+    r["pause"] = json!({"by": "you", "since": "23:59"});
+    for width in [640.0, 1100.0] {
+        let mut board = Board::new(r.clone());
+        board.left = 0.0; // clamps to the least
+        let h = drawn_from(board, width);
+        let frame = card(&h, "RUNNERS").frame;
+        let (texts, _) = texts_and_dots(&h);
+        for name in NAMES {
+            let s = row(&h, name);
+            assert_eq!(s.words, "Paused by you · 23:59");
+            assert!(
+                s.state.min.x >= frame.min.x - 0.5 && s.state.max.x <= frame.max.x + 0.5 && frame.max.x <= width,
+                "{name}'s state leaves the card at {width}: {:?} not in {frame:?}",
+                s.state
+            );
+            let y = s.state.center().y;
+            let share = texts
+                .iter()
+                .find(|t| t.words.ends_with('%') && (t.rect.center().y - y).abs() < 3.0)
+                .unwrap_or_else(|| panic!("no share words for {name}"));
+            assert!(
+                s.state.max.x < share.rect.min.x && share.rect.max.x <= frame.max.x + 0.5,
+                "{name}'s state {:?} and share {:?} meet at {width}, card {frame:?}",
+                s.state,
+                share.rect
+            );
+        }
+    }
+}
+
+#[test]
+fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
+    let rec = Recorder::new();
+    let mut r = read();
+    r["pause"] = json!({"by": "you", "since": "09:00"});
+    r["lane_pauses"] = json!({"tools": "08:15"});
+    let mut h = running(r, &rec, WIDE);
+    click(&mut h, "Resume", 1); // the bug runner's row
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["resume bugs"]);
+    says(&h, "Bug runner", "Waits for room", TEXT2);
+    says(&h, "Tests runner", "Paused by you · 09:00", AMBER);
+    says(&h, "Tools runner", "Paused by you · 08:15", AMBER);
+}

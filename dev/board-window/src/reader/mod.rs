@@ -11,7 +11,7 @@
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
 // one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
 pub mod doctors;
-mod holds;
+pub(crate) mod holds;
 mod kept;
 pub mod log;
 pub mod procs;

@@ -1,8 +1,8 @@
 // What a press shows at once (the maintainer, 2026-10-29: "shouldn't the queue be loaded in-memory for fast operations?"):
 // the window changes its own copy of the read as the press is made; the next read replaces it with the real state.
+use crate::reader::holds::now_hm;
+use crate::rowstate::{top_paused, LANES};
 use serde_json::{json, Value};
-
-const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "rust"];
 
 /// Drops from the list at `path` (a JSON pointer, when the read has one) the rows that `gone` says
 fn drop_rows(read: &mut Value, path: &str, gone: impl Fn(&Value) -> bool) {
@@ -50,14 +50,28 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
                 *done = json!([]);
             }
         }
-        "pause" if args.len() == 1 => read["pause"] = json!({"by": "you"}),
+        "pause" if args.len() == 1 => read["pause"] = json!({"by": "you", "since": now_hm()}),
         "resume" if args.len() == 1 => read["pause"] = Value::Null,
         "pause" if LANES.contains(&lane) => {
-            if let Some(held) = read["lane_pauses"].as_object_mut() {
-                held.insert(lane.into(), json!("you"));
+            if !read["lane_pauses"].is_object() {
+                read["lane_pauses"] = json!({});
             }
+            read["lane_pauses"][lane] = json!(now_hm());
         }
         "resume" if LANES.contains(&lane) => {
+            // the 2026-10-27 rule: the top Pause ends and the other runners are paused on their own
+            if top_paused(read) {
+                let since = read["pause"]["since"].clone();
+                if !read["lane_pauses"].is_object() {
+                    read["lane_pauses"] = json!({});
+                }
+                for other in LANES.iter().filter(|l| **l != lane) {
+                    if read["lane_pauses"][*other].as_str().unwrap_or("").is_empty() {
+                        read["lane_pauses"][*other] = since.clone(); // its own time wins
+                    }
+                }
+                read["pause"] = Value::Null;
+            }
             if let Some(held) = read["lane_pauses"].as_object_mut() {
                 held.remove(lane);
             }

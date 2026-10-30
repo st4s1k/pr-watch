@@ -72,8 +72,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   replace node's (`tests/reader.rs` holds both to the same data). `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done. `reader/procs.rs` (part 3, begun) reads ps and tells the processes under a runner, under the tests job, the session labels and a running ship; `reader/ship.rs` reads queue.log for what builds, pushes and releases take and the item built and not pushed yet. `reader/runners.rs` takes a release being cut, a test rerun and a planned restart from the table. `reader/watchdog.rs` takes what the watchdog said (last, since the last look) from queue.log. `reader/doctors.rs` takes the doctors each lane used in 12 h from the lanes' files. The runners' other blocks (building, shipping, tests job), the queue, sessions and the rest follow.
 - **It acts** by `run-queue.sh` commands (`run.rs`; `PRW_BY=board`, so queue.log says a press from the board), one
   after the other on one thread, and never writes a file but its own settings (eframe's: what `kept.rs` names) and the read's kept usage. A command that fails is a line in Notifications. A switch or
-  a pick shows what the files say again at the next read. The press and its command: Pause and Resume
-  `pause|resume [runner|tests]`; Stop `stop-all now|after` (a menu); Start `start`, `start-<runner>`, `start-tests`;
+  a pick shows what the files say again at the next read. The press and its command: Runners' Pause all `pause`; Resume all
+  `resume` while the top Pause is on, else `resume <runner>` for each of the five paused on their own; Stop all
+  `stop-all now|after` (a menu); Start all `start`; a row's Pause and Resume `pause|resume <runner>` (Resume on every row
+  under the top Pause), and Pause and Resume on the Tests lane `pause|resume tests`; Start `start-<runner>`, `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
   `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Remove pause `pause-at <runner>` (the amber line stands right before the item, "Paused here by you: the runner stops before <n>"; none on the row being built); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
@@ -83,7 +85,11 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   number kept; `runner/ts/tools/gate-set.mjs`: the gate's file written whole); the tests job's Log
   `progress --suite <tag>`, its lines opened under the card. Notifications' Dismiss and Mark all seen are the window's
   memory only. Retry is not in the window: `queuedir retry` takes a queued item, not a parked one.
-- **Its panels and texts:** the border between the top's two columns drags wider or narrower (Runners 400 pt at least,
+- **A runner's state word:** the first that fits: "Not running" (amber); "Paused by you · <time>" (amber; its own
+  pause, else the top Pause); "Stopping" or "Restarting" (amber); "Building", "Shipping", "Running" (green); "Waits for
+  room" (grey); "Waiting" or, on the main runner, "Waiting for an item" (grey). Any other word is grey. The dot has the
+  word's colour (`rowstate.rs`).
+- **Its panels and texts:** the border between the top's two columns drags wider or narrower (Runners 410 pt at least,
   Usage 420 pt at least). The window keeps for the next start (eframe's storage, `kept.rs`; nothing else of egui's
   memory): that width, the cards you folded or opened (a card never touched is as at first), each list's rows pick,
   and the Week or Day pick with its day. Up and Down scroll the board a row, PageUp and PageDown a window less a row,

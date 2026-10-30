@@ -4653,6 +4653,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   on Windows and Linux), with the page in Preact TSX built by Vite; it replaces the Swift app. Then (2026-10-29): the page moves to htmx
   instead, card by card ("The page moves to htmx, card by card"). Windows and Linux work
   once the backend's Python and the Swift app are gone; the order is in dev/specs/rust-migration.md.
+  Then (2026-10-30): the order after the switch is: first the Rust done right (the best code, fast, no leaks), then
+  Windows (the Windows PC runner included). Neither starts now; the Rust lane keeps its bandaid pace until the switch.
+  Why: the maintainer, 2026-10-30: "let's not rush here with too many goals at once, I want a good rust backend, we
+  still need to make sure it's best possible code, most performant and optimized, and leak free", "it was meant for
+  later and to be done right", "the rust done right is later as well as windows, but before windows".
 
   Why: the maintainer, 2026-10-29: "no not macos only, I want it to work on windows and linux as well, my main machine
   is windows, and rust is cross-platform, so I want to take advantage of that". It replaces "pr-watch is macOS-only"

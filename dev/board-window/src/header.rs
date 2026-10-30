@@ -1,6 +1,7 @@
 // The header bar: the board's name and what it shows, and at the right that it is live, with Restart to update
 // beside it when main has newer program code (restart.rs). Words as the terminal board's (Header.tsx).
 use crate::controls::dot;
+use crate::loadmeter;
 use crate::read::text;
 use crate::restart;
 use crate::theme::{regular, semibold, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
@@ -36,6 +37,7 @@ pub fn header(ui: &mut Ui, b: &mut Board) {
             ui.label(RichText::new(words).color(colour));
             dot(ui, colour, true);
             restart::button(ui, b); // left of Live
+            loadmeter::show(ui); // and left of that: the Mac's load
         });
     });
 }

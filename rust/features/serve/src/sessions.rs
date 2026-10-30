@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::session::client;
 use prw_sessions::{end, record, view};
@@ -22,7 +22,6 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/sessions", get(list))
         .route("/api/runs", get(runs))
-        .route("/api/action", post(action))
 }
 
 fn failed(code: StatusCode, message: &str) -> Response {
@@ -62,10 +61,7 @@ async fn runs(State(app): State<App>, Query(ask): Query<HashMap<String, String>>
 
 /// `POST /api/action {"action": "end-rogue", "id"}`: ends a host no live record knows. A host with a live record is
 /// never called rogue.
-async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response {
-    if request["action"] != "end-rogue" {
-        return crate::routes::not_yet().await;
-    }
+pub async fn end_rogue(app: &App, request: &Value) -> Response {
     let id = request["id"].as_str().unwrap_or_default();
     let sheet = app
         .shared

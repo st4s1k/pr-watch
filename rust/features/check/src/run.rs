@@ -1,7 +1,8 @@
 //! `prw check --once`: the repos of config.json, read in parallel, their pictures sent to `prw state pictures`'
 //! engine in one call, one summary line in actions.log.
+use std::collections::HashMap;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use prw_core::gh::Gh;
 use prw_core::settings::{self, Repo};
@@ -9,7 +10,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
-use prw_pr::engine::{Answer, Ctx};
+use prw_pr::engine::{Answer, Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures;
 use serde_json::{json, Value};
@@ -27,6 +28,12 @@ pub struct Report {
     pub failed: Vec<(String, String)>,
     /// Each PR read: its answer and its ticket.
     pub prs: Vec<(Answer, String)>,
+    /// Every picture this check read, and the picture of each of those PRs kept before it.
+    pub found: Vec<Picture>,
+    pub before: HashMap<String, Picture>,
+    /// Wall seconds of reading GitHub, and of keeping the pictures and settling each PR.
+    pub read_secs: f64,
+    pub write_secs: f64,
 }
 
 impl Report {
@@ -104,6 +111,7 @@ pub fn once(
         .map(|repo| known(&ctx, repo))
         .collect::<Result<_, _>>()?;
     let limit = limit();
+    let read_began = Instant::now();
     let reads: Vec<Result<repo::Read, String>> = thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
@@ -136,6 +144,15 @@ pub fn once(
             }
         }
     }
+    let read_secs = read_began.elapsed().as_secs_f64();
+    let write_began = Instant::now();
+    let before = found
+        .iter()
+        .filter_map(|picture| {
+            let facts = keep::picture(ctx.conn, PR, &picture.key).ok()??;
+            Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
+        })
+        .collect();
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
     let report = Report {
@@ -144,6 +161,8 @@ pub fn once(
         secs: calls.iter().map(Duration::as_secs_f64).sum(),
         names: kept_names,
         failed,
+        read_secs,
+        write_secs: write_began.elapsed().as_secs_f64(),
         prs: answers
             .into_iter()
             .map(|answer| {
@@ -155,6 +174,8 @@ pub fn once(
                 (answer, ticket)
             })
             .collect(),
+        found,
+        before,
     };
     log::action(report.summary().trim_end());
     Ok(report)

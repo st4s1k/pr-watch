@@ -167,7 +167,7 @@ fn measures() {
             .get_all_by_label("Waits for room")
             .next()
             .map(|n| n.rect());
-        let pause = h.get_all_by_label("Pause").nth(1).map(|n| n.rect()); // the first runner's row
+        let pause = h.get_all_by_label("Pause").next().map(|n| n.rect()); // the first runner's row
         if let (Some(s), Some(p)) = (state, pause) {
             println!("A runner's Pause from its state: {}", fitts(s.center(), p));
         }

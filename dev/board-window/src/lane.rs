@@ -87,9 +87,9 @@ fn state(l: &Lane) -> (String, Tone, bool) {
     }
     // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
     match count(l.runner, "bugs_wait") {
-        0 if !goes_on(l).is_empty() => ("Waits for room".into(), Tone::Warn, false),
+        0 if !goes_on(l).is_empty() => ("Waits for room".into(), Tone::Plain, false),
         0 => ("Idle".into(), Tone::Plain, false),
-        _ => ("Waits for Bugs".into(), Tone::Warn, false),
+        _ => ("Waits for Bugs".into(), Tone::Plain, false),
     }
 }
 

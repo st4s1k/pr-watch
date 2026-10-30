@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use eframe::egui::{self, Rect};
+use eframe::egui::{self, Color32, Pos2, Rect, Shape};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use eframe::egui::accesskit::Role;
 use egui_kittest::{Harness, HarnessBuilder};
@@ -206,4 +206,52 @@ impl Drop for World {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// What the last frame painted: each rectangle (its place, whether it is filled, the width of its outline) and each
+/// straight line (its two ends, its width)
+pub type Painted = (Vec<(Rect, bool, f32)>, Vec<([Pos2; 2], f32)>);
+
+pub fn painted(h: &Harness<'static, Board>) -> Painted {
+    fn walk(shape: &Shape, out: &mut Painted) {
+        match shape {
+            Shape::Rect(r) => out.0.push((r.rect, r.fill.a() > 0, r.stroke.width)),
+            Shape::LineSegment { points, stroke } => out.1.push((*points, stroke.width)),
+            Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = (vec![], vec![]);
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, &mut out);
+    }
+    out
+}
+
+/// One painted text: its words, its first colour and its place
+pub struct Text {
+    pub words: String,
+    pub colour: Color32,
+    pub rect: Rect,
+}
+
+/// Each text the last frame painted, and each filled circle (its centre, its radius, its fill)
+pub fn texts_and_dots(h: &Harness<'static, Board>) -> (Vec<Text>, Vec<(Pos2, f32, Color32)>) {
+    fn walk(shape: &Shape, out: &mut (Vec<Text>, Vec<(Pos2, f32, Color32)>)) {
+        match shape {
+            Shape::Text(t) => out.0.push(Text {
+                words: t.galley.text().to_string(),
+                colour: t.galley.job.sections.first().map_or(Color32::PLACEHOLDER, |s| s.format.color),
+                rect: t.galley.rect.translate(t.pos.to_vec2()),
+            }),
+            Shape::Circle(c) => out.1.push((c.center, c.radius, c.fill)),
+            Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = (vec![], vec![]);
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, &mut out);
+    }
+    out
 }

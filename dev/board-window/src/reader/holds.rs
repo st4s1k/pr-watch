@@ -49,7 +49,7 @@ pub fn read(kept: &mut Kept, state: &Path) -> Paused {
 }
 
 /// "HH:MM" of this Mac's time now
-fn now_hm() -> String {
+pub(crate) fn now_hm() -> String {
     jiff::Zoned::now().strftime("%H:%M").to_string()
 }
 

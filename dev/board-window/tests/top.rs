@@ -206,7 +206,7 @@ fn the_border_between_the_columns_drags_and_its_width_survives_a_restart() {
     let least = at(&h, "RUNNERS").width();
     drag_border(&mut h, -300.0);
     assert!(
-        (at(&h, "RUNNERS").width() - least).abs() <= 1.0 && (least - 400.0).abs() <= 1.0,
+        (at(&h, "RUNNERS").width() - least).abs() <= 1.0 && (least - 410.0).abs() <= 1.0,
         "Runners is {least} wide at the narrowest, not a stop"
     );
 

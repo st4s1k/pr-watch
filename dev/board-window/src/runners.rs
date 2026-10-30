@@ -6,6 +6,7 @@
 use crate::cards::{part, section, split, Head};
 use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
+use crate::rowstate;
 use crate::parts::{callout, fact, facts, grid, row, status};
 use crate::read::{count, list, num, runner_session, text};
 use crate::run::cmd;
@@ -36,22 +37,6 @@ fn runner<'a>(r: &'a Value, key: &str) -> &'a Value {
     }
 }
 
-/// A runner's state, its tone, and whether a session of its own runs. The gate's hold reads "Waits for room" on every
-/// runner, as the terminal board's lanes say it (lanes-waiter.ts); the main runner's read has no state word then
-fn state(v: &Value) -> (String, Tone, bool) {
-    let held = !text(&v["paused"], "until").is_empty();
-    match text(v, "state") {
-        _ if v["running"].as_bool() != Some(true) => ("Not running".into(), Tone::Warn, false),
-        "paused" | "" if held => ("Waits for room".into(), Tone::Warn, false),
-        "" => ("Waiting for an item".into(), Tone::Plain, false),
-        s => {
-            let mut words = s.to_string();
-            words[..1].make_ascii_uppercase();
-            (words, Tone::Good, s == "building")
-        }
-    }
-}
-
 pub fn runners(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
@@ -60,24 +45,27 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         Head::new("RUNNERS", "Runners"),
         |ui, b| {
             // Stop asks how, and Start takes its place once stopped; Pause is Resume while every runner is paused by you
-            // (switches.ts)
+            // (switches.ts). The words say "all": the buttons act on every runner
             if b.read["stop"].is_null() {
                 let ways = vec![
                     ("Stop now", cmd(&["stop-all", "now"])),
                     ("After the current items", cmd(&["stop-all", "after"])),
                 ];
-                menu_action(ui, b, Icon::Stop, "Stop", Kind::Danger, ways);
+                menu_action(ui, b, Icon::Stop, "Stop all", Kind::Danger, ways);
             } else {
-                action(ui, b, Icon::Play, "Start", "", Kind::Plain, cmd(&["start"]));
+                action(ui, b, Icon::Play, "Start all", "", Kind::Plain, cmd(&["start"]));
             }
-            let held = text(&b.read["pause"], "by") == "you";
-            let (icon, words) = if held {
-                (Icon::Play, "Resume")
+            if !rowstate::all_paused(&b.read) {
+                action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, cmd(&["pause"]));
             } else {
-                (Icon::Pause, "Pause")
-            };
-            let verb = words.to_lowercase();
-            action(ui, b, icon, words, "", Kind::Plain, cmd(&[&verb]));
+                // under the top Pause one `resume` ends it; else each runner's own pause is ended
+                let calls = if rowstate::top_paused(&b.read) {
+                    cmd(&["resume"])
+                } else {
+                    rowstate::LANES.iter().map(|lane| vec!["resume".to_string(), lane.to_string()]).collect()
+                };
+                action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, calls);
+            }
         },
         |ui, b| {
             now(ui, b);
@@ -105,7 +93,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .map(|(key, name)| {
             let id = if key.is_empty() { "runner" } else { key };
             let (words, share) = share(&r, id);
-            (*key, *name, state(runner(&r, key)), words, share)
+            (*key, *name, rowstate::state(&r, key, runner(&r, key)), words, share)
         })
         .collect();
     let (others, others_share) = share(&r, "others");
@@ -269,7 +257,7 @@ pub fn stuck(ui: &mut Ui, b: &mut Board) {
 
 /// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session
 fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, session: bool, running: bool) {
-    let held = !text(&b.read["lane_pauses"], lane).is_empty();
+    let held = rowstate::paused_by_you(&b.read, lane).is_some();
     if !running {
         quiet(ui, b, Icon::Play, "Start", owner, true, cmd(&[&format!("start-{lane}")]));
     } else if held {

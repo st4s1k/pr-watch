@@ -64,12 +64,13 @@ const SECTIONS: [&str; 12] = [
     "RUST",
 ];
 
-/// Each button's face and how many the board has at least: Pause on Runners, on each runner's row (5), on each open
+/// Each button's face and how many the board has at least: Pause all and Stop all on Runners, Pause on each runner's row (5), on each open
 /// lane's In flight (4, Tools folded) and on the Tests lane's header; Watch on each In flight; a page's arrows under a
 /// long table
-const BUTTONS: [(&str, usize); 8] = [
-    ("Pause", 11),
-    ("Stop", 1),
+const BUTTONS: [(&str, usize); 9] = [
+    ("Pause", 10),
+    ("Pause all", 1),
+    ("Stop all", 1),
     ("Watch", 4),
     ("Log", 2),
     ("Clean up", 1),

@@ -236,7 +236,7 @@ export type ToolsRunner = { running: boolean; state: string; last?: string; stop
   holds?: string }                                  // as the runner's
 // An item that went live: its title, when ("15:30", "yesterday 15:30"), its day and time ("10-24 15:30", a Done row's)
 // and its commit
-export type ToolsDone = { title: string; time: string; sha: string; day?: string; sonar?: string }   // sonar: its commit's "Sonar:" word
+export type ToolsDone = { title: string; time: string; sha: string; day?: string; sonar?: string; md?: string }   // sonar: its commit's "Sonar:" word; md: the item's own text
 // `done`: the items gone live since Mark all seen was last pressed (never: today's), newest first; `last`: the newest
 // today, seen or not; `seen`: when it was pressed ("11:42"), '' never
 export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; runner?: ToolsRunner | null

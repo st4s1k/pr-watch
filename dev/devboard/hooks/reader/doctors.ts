@@ -5,9 +5,11 @@
 import type { BoardData, DoctorLane } from '../model.ts'
 import { planned } from './building.ts'
 import { hm } from './clock.ts'
-import { exists, type Io } from './io.ts'
+import type { Io } from './io.ts'
 import { laneName, markIn } from './lanestate.ts'
-import { LANE_IDS } from './lanetable.ts'
+import { OFF_WHY } from './holds.ts'
+import { readHolds } from './holdsread.ts'
+import { LANE_IDS, laneBy } from './lanetable.ts'
 import { ended, lookOf, lifeFiles, stopIn, stuckIn, type Seen } from './lanehang.ts'
 import type { Files } from './paths.ts'
 import { procs, sessionsIn, treeOf, type Proc } from './procs.ts'
@@ -58,7 +60,7 @@ export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: s
     if (!tree.size) {
       const own = seen.own[l.key] ?? []
       const yours = l.runner && ended(own) && !stopIn(own, 0)   // it ended on your STOP or an empty queue
-      x.down = !yours && !(l.runner && hand) && !(await exists(io, f.at('.off-' + l.tmux)))
+      x.down = !yours && !(l.runner && hand) && (await readHolds(io, f)).holds.waiting[laneBy('tmux', l.tmux)?.id ?? ''] !== OFF_WHY
       continue
     }
     const steps = new Map<string, string>()          // its sessions' steps, as live writes them

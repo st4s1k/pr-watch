@@ -14,7 +14,8 @@
 // the maintainer's own sessions (only a "claude -p" whose pid a runner wrote in sessions/*.pid, and the runners' own
 // tmux sessions). Pure: the runner's world comes in as a StopWorld, the real one from commands.mjs (stopworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, RUST, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
+import { STOPPED } from '../../devboard/hooks/reader/holds.ts'
+import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, RUST, setHold, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
   type ControlWorld } from './control.ts'
 import { keep, STOPPED_BY_YOU, type KeepWorld } from './keep.ts'
 import { stopsNow } from './waits.ts'
@@ -46,14 +47,14 @@ export function stopAll(w: StopWorld, how: string): number {
     w.print('run-queue.sh stop-all now|after')
     return 2
   }
-  if (/^ended /m.test(w.read('STOPPED'))) {
+  if (/^ended /m.test(w.read(STOPPED))) {
     w.print('stopped already: run-queue.sh start starts everything')
     return 0
   }
-  w.write('STOPPED', `${isoSeconds(w.now())} ${how}\n`)
+  w.write(STOPPED, `${isoSeconds(w.now())} ${how}\n`)
   if (how === 'now') w.say('Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends')
   else {
-    for (const r of RUNNERS) w.touch(r.stop)        // each runner ends after its item
+    for (const r of RUNNERS) setHold(w, 'stopped', r.id, { at: isoSeconds(w.now()), why: '' })   // each runner ends after its item
     w.say('Stop pressed (after the current items): each loop finishes its item, then everything ends')
   }
   if (!w.has(STOP)) w.start(STOP, `LANE= ${w.t}/run-queue.sh stop-wait`)
@@ -83,11 +84,11 @@ export function stopWait(w: StopWorld) {
   for (const mark of w.named('.restart-')) w.remove(mark)
   w.remove('.restarting')
   let said = ''
-  while (w.there('STOPPED')) {
-    const what = stopsNow(w.read('STOPPED')) ? underWay(w) : stillOn(w)
+  while (w.there(STOPPED)) {
+    const what = stopsNow(w.read(STOPPED)) ? underWay(w) : stillOn(w)
     if (!what) return endAll(w)
     if (what !== said) {
-      w.append('STOPPED', `waits: ${what}`)
+      w.append(STOPPED, `waits: ${what}`)
       w.say(`waits: ${what}`)
       said = what
     }
@@ -109,7 +110,7 @@ function endSessions(w: StopWorld) {
 // Every loop ends, then what is left of the runners' sessions; the lock on origin is let go; the queue items a killed
 // build had taken and its work are kept; the tests job and the tools' In flight say nothing runs
 export function endAll(w: StopWorld) {
-  w.append('STOPPED', 'ending')
+  w.append(STOPPED, 'ending')
   for (const name of [...LOOPS.map(([n]) => n), HEALTH]) w.kill(name)
   endSessions(w)
   w.freeOrigin()
@@ -118,21 +119,22 @@ export function endAll(w: StopWorld) {
   w.testsOff()
   const flight = w.read('tools-flight.json')
   if (flight.includes('"by": "runner"') && /"stage": "(build|check)"/.test(flight)) w.clearFlight()   // the tools
-  w.append('STOPPED', `ended ${isoSeconds(w.now())}`)   // runner builds it again at Start
+  w.append(STOPPED, `ended ${isoSeconds(w.now())}`)   // runner builds it again at Start
   w.say('everything ended (stopped by you); Start (run-queue.sh start) starts it all again')
 }
 
-// Start: the stop ends. An end that runs finishes first (up to a minute); then STOPPED and the STOP files go; every
+// Start: the stop ends. An end that runs finishes first (up to a minute); then STOPPED and the stops of the runners go; every
 // Pause stays (the header's and each runner's own: only Resume ends it, 2026-10-20: a bug runner paused at night would
 // have gone on after a Stop and Start); run-queue.sh start starts the rest, and each interrupted item is built again
 // from scratch
 export function startAgain(w: StopWorld) {
   for (let n = 0; n < ENDING; n++) {
-    const stopped = w.read('STOPPED')
+    const stopped = w.read(STOPPED)
     if (!/^ending$/m.test(stopped) || /^ended /m.test(stopped)) break
     w.sleep(1)
   }
   w.kill(STOP)
-  for (const name of ['STOPPED', ...RUNNERS.map((r) => r.stop)]) w.remove(name)
+  w.remove(STOPPED)
+  for (const r of RUNNERS) setHold(w, 'stopped', r.id, '')
   w.say('Start pressed: everything starts again')
 }

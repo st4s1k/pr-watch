@@ -1,5 +1,6 @@
 // Where the reader finds what the runners write and the folders of pr-watch's development: the clone is the tools root's parent, the work folders sit
 // together in pr-watch-work beside the clone (or where PR_WATCH_WORK says), as runner/ts/world.mjs's folders() has them.
+import { STOPPED } from './holds.ts'
 import type { Io } from './io.ts'
 
 export type Files = ReturnType<typeof filesOf>
@@ -23,13 +24,7 @@ export function filesOf(io: Io, given: { log?: string; testsJob?: string; gate?:
     flaky: state + '/flaky.log',                    // tests that failed in a run and passed in its rerun
     errors: state + '/errors.json',                 // PR Watch's error records the runner triaged
     sessions: state + '/sessions.json',             // the runners' session settings
-    paused: state + '/PAUSED',                      // the board's Pause
-    stopped: state + '/STOPPED',                    // the board's Stop (runner/ts/stop.ts)
-    stop: state + '/STOP',                          // the feature runner stops after its item
-    stopBugs: state + '/STOP-bugs',
-    stopTestfix: state + '/STOP-testfix',          // the tests runner's
-    stopTools: state + '/STOP-tools',
-    stopRust: state + '/STOP-rust',                 // the Rust runner's
+    stopped: state + '/' + STOPPED,                    // the board's Stop (runner/ts/stop.ts); the other holds: holdsread.ts
     answers: io.tools + '/sessions',                // each session's answer and logs
     inbox: io.tools + '/inbox',
     bugsInbox: io.tools + '/inbox/bugs',            // the bug runner's inbox, its files applied in done/

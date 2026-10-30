@@ -10,7 +10,8 @@ import { hm, iso } from './clock.ts'
 import { asRecord, exists, readJson, str, type Io } from './io.ts'
 import { holds, paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
-import { pauseFile } from './watchlanes.ts'
+import { ALL } from './holds.ts'
+import { heldOf, readHolds } from './holdsread.ts'
 import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
 import { vipTitles, withVips } from './vip.ts'
@@ -112,12 +113,12 @@ export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | 
 }
 
 // The tools runner: building, waiting, paused, stopping, restarting, stopped (a stop with a reason, or gone with no
-// word), off (never started, or stopped by STOP-tools), else running; paused by the gate, when its room comes. <lines>:
+// word), off (never started, or stopped after its item), else running; paused by the gate, when its room comes. <lines>:
 // its own lines, "[tools] " taken off
 async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: Record_ | null): Promise<ToolsRunner> {
   const alive = procs(table, /tools-runner\.sh loop/).length > 0
   const last = lines[lines.length - 1] || ''
-  const stopTools = await exists(io, f.stopTools)
+  const stopTools = (await heldOf(io, f, 'tools')).held === 'stopped'
   const restarting = (await planned(io, 'pr-watch-tools-runner')) && (!alive || stopTools)
   let began = -1
   lines.forEach((l, i) => { if (l.slice(17).startsWith('started:')) began = i })
@@ -139,11 +140,12 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
     paused: gate, holds: holds(lines) }
 }
 
-// When the tools build was paused: the top line's Pause or its own (state/PAUSED, PAUSED-tools), the earlier; null when not
+// When the tools build was paused: the top line's Pause or its own, the earlier; null when not
 async function heldSince(io: Io, f: Files): Promise<Date | null> {
+  const { paused } = (await readHolds(io, f)).holds
   const times = []
-  for (const name of ['PAUSED', pauseFile('tools')]) {
-    const at = iso(((await io.read(f.at(name))) ?? '').trim())
+  for (const name of [ALL, 'tools']) {
+    const at = iso((paused[name] ?? '').trim())
     if (at) times.push(at)
   }
   return times.length ? new Date(Math.min(...times.map((t) => t.getTime()))) : null

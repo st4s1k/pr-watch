@@ -7,7 +7,7 @@ import { test } from './test.ts'
 import { round } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { read } from '../hooks/reader/progress.ts'
-import { held, lanePauses, usage } from '../hooks/reader/usage.ts'
+import { held, lanePauses, pauseAts, usage } from '../hooks/reader/usage.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)
@@ -190,6 +190,16 @@ test('each runner and the tests job paused on its own: state/PAUSED-<lane> and s
     [STATE + '/PAUSED-tests']: '2026-10-07T03:18:00\n' } })
   expect(await lanePauses(io, filesOf(io))).toEqual({ bugs: '11:04', tools: '12:00', tests: '03:18' })   // no time in it: now
   expect(await lanePauses(fakeIo({ now: NOW }), filesOf(fakeIo({ now: NOW })))).toEqual({})
+})
+
+test('holds.json gives the top Pause, each own Pause and each "pause here" mark; the files of before still read', async () => {
+  const holds = JSON.stringify({ paused: { all: '2026-10-27T09:15:00', bugs: '2026-10-27T11:04:00', suite: '' }, waiting: { tools: 'x' } })
+  const io = fakeIo({ now: NOW, files: { [STATE + '/holds.json']: holds, [STATE + '/lane-bugs.json']: '{"pause-here": " a bug "}' } })
+  expect(await held(io, filesOf(io))).toEqual({ by: 'you', since: '09:15', waiting_for: [] })
+  expect(await lanePauses(io, filesOf(io))).toEqual({ bugs: '11:04', tests: '12:00' })   // the tests job: its old name, no time: now
+  expect(await pauseAts(io, filesOf(io))).toEqual({ bugs: 'a bug' })
+  const both = fakeIo({ now: NOW, files: { [STATE + '/holds.json']: holds, [STATE + '/PAUSED-rust']: '2026-10-27T10:00:00\n' } })
+  expect(await lanePauses(both, filesOf(both))).toMatchObject({ bugs: '11:04', rust: '10:00' })
 })
 
 test("the board fetches pr-watch's main at most once a minute; /progress each time", async () => {

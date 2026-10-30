@@ -8,6 +8,8 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { held } from '../../../devboard/hooks/reader/holds.ts'
+import { holdsOf } from '../control.ts'
 import { endAll, startAgain, stopAll, stopWait, underWay } from '../stop.ts'
 import { controlWorld, marks } from './controlkit.mjs'
 
@@ -129,4 +131,16 @@ test('Start lets an end that runs finish first, then the stop and the STOP files
   assert.deepEqual([marks(w), w.there('STOPPED')], [['PAUSED', 'PAUSED-bugs', 'PAUSED-tools'], false])
   assert.deepEqual(w.killed, ['pr-watch-stop'])
   assert.deepEqual(w.said, ['Start pressed: everything starts again'])
+})
+
+test('run-queue.sh stop is Stop after: one state, every runner stopped by you in the holds, Start clears them', () => {
+  const w = stopWorld()
+  stopAll(w, 'after')
+  const { holds, stopped } = holdsOf(w)
+  assert.deepEqual(Object.keys(holds.stopped).sort(), ['app', 'bugs', 'rust', 'tests', 'tools'])
+  assert.deepEqual(['app', 'bugs', 'tests', 'tools', 'rust'].map((id) => held(holds, '', id)), Array(5).fill({ held: 'stopped', by: 'you', why: '' }))
+  assert.deepEqual(held(holds, stopped, 'errors'), { held: 'stopped', by: 'you', why: '' })   // the loops end with it
+  w.append('STOPPED', 'ended 2026-10-07T18:03:00')
+  startAgain(w)
+  assert.deepEqual([holdsOf(w).holds.stopped, w.there('STOPPED')], [{}, false])
 })

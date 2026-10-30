@@ -13,14 +13,15 @@
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
-import { LANE_IDS, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
+import { ALL, OFF_WHY } from '../../devboard/hooks/reader/holds.ts'
+import { idOf, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
-import { RUNNERS, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
+import { holdsOf, keyOf, RUNNERS, setHold, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
 import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
-import { HAND, laneLines, LANES, leftToYou, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import { HAND, laneLines, LANES, leftToYou, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { flowLook, type FlowWorld } from './flowlook.ts'
 import { parkLook, type ParkWorld } from './parkwaits.ts'
 import type { MacWait } from './macwait.ts'
@@ -77,11 +78,11 @@ function startLane(w: WatchWorld, l: Lane, first = '') {
 
 // The lane ended and started again; a runner the maintainer asked to stop after its item still stops after it
 function restartLane(w: WatchWorld, l: Lane, first: string) {
-  const stop = RUNNERS.find((r) => r.name === l.tmux)?.stop ?? ''
-  const kept = !!stop && w.there(stop)
+  const id = RUNNERS.find((r) => r.name === l.tmux)?.id
+  const kept = id ? holdsOf(w).holds.stopped[id] : undefined
   w.kill(l.tmux)
   startLane(w, l, first)
-  if (kept) w.touch(stop)
+  if (id && kept) setHold(w, 'stopped', id, kept)
 }
 
 // What the doctor did, after its words: the lane started again, a release cut again, the lane restarted
@@ -150,7 +151,7 @@ async function down(w: WatchWorld, l: Lane, k: Look, wasUp: boolean): Promise<bo
     return true
   }
   const last = k.lines.at(-1) ?? ''
-  if ((!wasUp && !ALWAYS.includes(l.tmux)) || w.there(`.off-${l.tmux}`) || (l.runner && ended(k.lines))) {
+  if ((!wasUp && !ALWAYS.includes(l.tmux)) || holdsOf(w).holds.waiting[keyOf(l.tmux)] === OFF_WHY || (l.runner && ended(k.lines))) {
     return false                                    // never seen running, turned off by you, or it said why it ended
   }
   const what = `stopped with no word of its own${last ? ` (last: ${said(last).trim()})` : ''}`
@@ -239,8 +240,11 @@ function seeNow(w: WatchWorld) {
     yields: (w.macWaits() ?? []).length > 0 }   // a hold is no hang (macwait.ts)
 }
 
-// A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>); the tests job by its own
-const pausedByYou = (w: WatchWorld, l: Lane) => leftToYou(l, w.there('PAUSED'), (lane) => w.there(pauseFile(lane, w.there(LANE_IDS))))
+// A runner paused by you: the header's Pause or its own; the tests job by its own
+const pausedByYou = (w: WatchWorld, l: Lane) => {
+  const paused = holdsOf(w).holds.paused
+  return leftToYou(l, ALL in paused, (lane) => idOf(lane) in paused)
+}
 
 // What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
 const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>

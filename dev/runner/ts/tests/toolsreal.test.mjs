@@ -109,8 +109,10 @@ describe('the tools runner, for real', { concurrency: 3 }, () => {
     h.plan('build runner/new.ts')
     await h.loop()
     assert.ok(h.tmux().includes(`new-session -d -s pr-watch-restart LANE= ${h.t}/run-queue.sh restart-wait`), h.tmux())
-    assert.ok(h.there('STOP') && h.there('.restart-pr-watch-queue'))
-    assert.ok(!h.there('STOP-bugs') && !h.there('.restart-pr-watch-tools-runner'))   // not running, or stopped: left
+    const { stopped } = JSON.parse(read(h.state('holds.json')))
+    assert.equal(stopped.app.why, 'a restart on new code')   // stopped by a rule
+    assert.ok(h.there('.restart-pr-watch-queue'))
+    assert.ok(!('bugs' in stopped) && !h.there('.restart-pr-watch-tools-runner'))   // not running, or stopped: left
     assert.deepEqual([h.flight().stage, h.flight().note], ['live', "waits for the runners' restart, each after its item"])
     rmSync(h.state('.restart-pr-watch-queue'))        // restarted: live at the next pass (its gate closed here)
     await h.loop({ GATE_RC: '1', GATE_STOP: h.env.STOP_FILE })

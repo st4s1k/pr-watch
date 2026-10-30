@@ -6,6 +6,7 @@
 export type BugsWorld = {
   bugsQueued?(): number                             // the items in the Bugs queue now (not given: none)
   markBugs?(n: number): void                        // the count for the board's heading (state/.queue-bugs-wait; 0 removes it)
+  waiting?(why: string): void                       // the runner's wait by a rule, in the holds ('' ends it)
   say(line: string): void
 }
 
@@ -15,11 +16,14 @@ export const queued = (w: BugsWorld) => w.bugsQueued?.() ?? 0
 // and once when it goes back to none; the board is told the count each look
 export function bugsLook() {
   let waiting = false
+  let was = 0
   return (w: BugsWorld) => {
     const n = queued(w)
     w.markBugs?.(n)
     if (n && !waiting) w.say(`waits: ${n} bugs queued`)
     if (!n && waiting) w.say('goes on: no bugs queued')
+    if (n || was) w.waiting?.(n ? `waits: ${n} bugs queued` : '')   // each look: another wait may have cleared it
+    was = n
     waiting = n > 0
     return n
   }

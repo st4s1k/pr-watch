@@ -1,13 +1,15 @@
-// The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED, state/PAUSED and the runner's own
-// state/PAUSED-<lane> (f.pauses), the health check (the tool health-check), the clock, a loop's STOP file, the usage gate
+// The waits' world (runner/ts/waits.ts and pass.ts), read for real: the holds (state/holds.json and state/STOPPED, by
+// holds.ts) for the runner's lane (f.pauses), the health check (the tool health-check), the clock, a stop, the usage gate
 // and its idle mark, the login wait (loginworld.mjs), the ticket sessions that wait for the Mac (macworld.mjs). Its folders: world.mjs's folders(). The
 // lock's world: lockworld.mjs.
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ALL, held, holdsRead, oldPauseAt, STOPPED } from '../../devboard/hooks/reader/holds.ts'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
-import { LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
-import { BUGS, pauseFile, QUEUE, RUST, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { idOf, LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
+import { BUGS, QUEUE, RUST, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 import { codeStamp } from './codestamp.mjs'
+import { setHold, setWait } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { askRestart } from './restart.ts'
 import { askGate } from './gateask.mjs'
@@ -16,6 +18,7 @@ import { macWaits } from './macworld.mjs'
 import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
+import { laneMark } from './lanestate.mjs'
 import { liveVip, vipDone, vipFile } from './vip.ts'
 import { nap } from './waits.ts'
 import { readText, sayer, tool, toolLogged } from './world.mjs'
@@ -30,6 +33,17 @@ const isFile = (path) => {                          // as bash's [ -f <path> ]
     return false
   }
 }
+
+const maybe = (path) => {                           // a file's text, null when it is not there
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return null
+  }
+}
+
+// The holds as they read now, new file and old ones (holds.ts); the Stop's record too
+export const heldNow = (f) => holdsRead((name) => maybe(join(f.s, name)))
 
 // The lane's VIP marks as they read now ('' none): their text, so a new mark changes what the gate's wait looks at
 const moved = (f) => existsSync(join(f.s, LANE_IDS))   // the state files are named by the ids
@@ -50,9 +64,20 @@ export function vipWorld(f, names, shipping) {
 // (the usage gate, Bugs first); Stop and the health check hold as ever
 export function waitsWorld(f) {
   return {
-    stopped: () => readText(join(f.s, 'STOPPED')),
-    paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses, moved(f))))),
-    came: (file) => file !== '' && isFile(file),
+    stopped: () => readText(join(f.s, STOPPED)),
+    paused: () => {                                 // the top Pause holds every next start; held() answers for the lane
+      const { holds, stopped } = heldNow(f)
+      return ALL in holds.paused || (!!f.pauses && held(holds, stopped, idOf(f.pauses)).held === 'paused')
+    },
+    came: (stop) => {                               // stop: a lane id (stopped by you or a rule), or STOPPED (the board's Stop)
+      if (stop === '') return false
+      if (stop === STOPPED) return isFile(join(f.s, STOPPED))
+      const { holds, stopped } = heldNow(f)
+      return held(holds, stopped, stop).held === 'stopped'
+    },
+    waiting: (why) => {                             // this runner waits by a rule (control.ts's setWait); a loop has no lane
+      if (f.pauses) setWait(controlWorld(f), idOf(f.pauses), why)
+    },
     red: () => {                                    // green when health.json is younger than 90 s, else it checks now
       const ran = tool('health-check', '--cached', '90')
       return ran.ok ? null : ran.out
@@ -64,11 +89,10 @@ export function waitsWorld(f) {
   }
 }
 
-// The LoopWorld of runner/ts/waits.ts: state/STOPPED as bash's [ -f ], Pause, a nap that Stop ends early
+// The LoopWorld of runner/ts/waits.ts: the Stop as bash's [ -f ], Pause, a nap that Stop ends early
 export function loopWorld(f) {
   const waits = waitsWorld(f)
-  const stopped = join(f.s, 'STOPPED')
-  return { stopped: () => waits.came(stopped), paused: waits.paused, nap: (seconds) => nap(waits, seconds, stopped) }
+  return { stopped: () => waits.came(STOPPED), paused: waits.paused, nap: (seconds) => nap(waits, seconds, STOPPED) }
 }
 
 const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS, rust: RUST }   // by lane (world.mjs)
@@ -82,7 +106,7 @@ export function passWorld(f, idle) {
   return {
     ...waits,
     stop: f.stop,
-    unstop: () => rmSync(f.stop, { force: true }),
+    unstop: () => setHold(controlWorld(f), 'stopped', f.stop, ''),
     gate: () => askGate(f, waits, (figures) => {      // the usage tool's errors in queue.log
       asked = statSync(f.log, { throwIfNoEntry: false })?.size ?? 0
       return toolLogged(f.log, 'usage', '--gate', ...figures).ok
@@ -100,8 +124,8 @@ export function passWorld(f, idle) {
     setIdle: (on) => (on ? writeFileSync(mark, '') : rmSync(mark, { force: true })),
     code: () => codeStamp(f.t),
     restartMe: () => askRestart(controlWorld(f), [SESSIONS[f.lane ?? ''] ?? QUEUE]),   // this runner's own session
-    pauseHere: (item) => !!f.pauses && pauseHere({ read: (name) => readText(join(f.s, name)),
-      write: (name, text) => writeFileSync(join(f.s, name), text), remove: (name) => rmSync(join(f.s, name), { force: true }),
-      say: waits.say, now: () => new Date() }, f.pauses, item),
+    pauseHere: (item) => !!f.pauses && pauseHere({ mark: () => (laneMark(f.s, f.pauses, 'pause-here') || readText(join(f.s, oldPauseAt(f.pauses)))).trim(),
+      waiting: () => heldNow(f).holds.waiting[idOf(f.pauses)] ?? '', setWait: (why) => waits.waiting(why), say: waits.say,
+      sleep: waits.sleep }, item),
   }
 }

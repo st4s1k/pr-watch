@@ -29,7 +29,7 @@ export type Lane = {
   name: string                                      // as queue.log names it: "watchdog: the bug runner …"
   tmux: string
   runner: boolean                                   // a runner (it stops with a word of its own), else a loop
-  pause?: PauseLane                                 // a runner or the tests job: the name its own Pause goes by (pauseFile)
+  pause?: PauseLane                                 // a runner or the tests job: the name its own Pause goes by (its state name)
 }
 
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
@@ -40,7 +40,6 @@ export const RUNNER_PAUSES = RUNNERS.map((r) => r.state)
 // I assume it may load the mac"): its suite ends at its Pause; state/PAUSED only holds its next one
 export const PAUSE_LANES = LANE_ROWS.filter((r) => r.kind === 'runner' || r.kind === 'job').map((r) => r.state as PauseLane)
 export type PauseLane = RunnerState | 'tests'
-export const pauseFile = (lane: string, moved = true) => `PAUSED-${moved ? idOf(lane) : lane}`   // in state/: that runner paused by you, since when (moved: the ids are taken, LANE_IDS)
 // That runner paused by you: every runner by the RUNNERS card's Pause (state/PAUSED), or this one by its own
 export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: PauseLane) => d.pause?.by === 'you' || !!d.lane_pauses?.[lane]
 // A lane the watchdog leaves to you: a runner paused by either Pause, the tests job by its own only (under the top

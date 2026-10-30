@@ -214,15 +214,15 @@ const items = (folder) => {                          // the inbox's item files, 
 
 // What each lane (LANE=, its env name in lanetable.ts, which holds the rest of its names) has of its own: its build and fix
 // folders, the lane whose file keeps the last sha it shipped (marks: lanestate.mjs; the tools runner shares the feature
-// runner's), and its STOP file (a loop ends after its item). Its Pause's name and its queue.log tag come from the table.
+// runner's), and its stop (its lane id: a loop ends after its item). Its Pause's name and its queue.log tag come from the table.
 const OWN = {
-  '': { dev: 'dev', fix: 'fix', marks: '', stop: 'STOP' },
-  bugs: { dev: 'bugs', fix: 'bugfix', marks: 'bugs', stop: 'STOP-bugs' },
-  testfix: { dev: 'testfix', fix: 'testfix-fix', marks: 'testfix', stop: 'STOP-testfix' },
-  tools: { dev: 'dev', fix: 'fix', marks: '', stop: 'STOP-tools' },
-  rust: { dev: 'rust', fix: 'rust-fix', marks: 'rust', stop: 'STOP-rust' },
+  '': { dev: 'dev', fix: 'fix', marks: '' },
+  bugs: { dev: 'bugs', fix: 'bugfix', marks: 'bugs' },
+  testfix: { dev: 'testfix', fix: 'testfix-fix', marks: 'testfix' },
+  tools: { dev: 'dev', fix: 'fix', marks: '' },
+  rust: { dev: 'rust', fix: 'rust-fix', marks: 'rust' },
 }
-const LANES = Object.fromEntries(LANE_RUNNERS.map((r) => [r.env, { ...OWN[r.env], pauses: r.state, tag: r.tag }]))
+const LANES = Object.fromEntries(LANE_RUNNERS.map((r) => [r.env, { ...OWN[r.env], pauses: r.state, tag: r.tag, stop: r.id }]))
 
 // The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..: the clone's dev/),
 // its state/ and queue.log, the clone (T's parent, or PR_WATCH_REPO), its work folders (work(name): <w>/<name>, w the
@@ -241,7 +241,7 @@ export function folders(env = process.env) {
   const lane = env.LANE ?? ''
   const own = LANES[lane] ?? LANES['']
   return { t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
-    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: join(s, own.stop), tag: own.tag, lane,
+    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: own.stop, tag: own.tag, lane,
     held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 
@@ -262,7 +262,7 @@ export const fillPrompt = (text, f, stateDir = appStateDir()) => text.replaceAll
 // What the runner takes from its environment (its lane, the lock its caller holds, who it is in a lock, a built commit
 // to ship first), the folders its bash once handed its parts (a runner started before step 8 still has them), and the
 // clone and build folders a test names (a check the runner runs finds its own)
-export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP',
+export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED',
   'PR_WATCH_REPO', 'PR_WATCH_WORK', 'PR_WATCH_TOOLS']
 
 // A command's environment: the runner's own, without what the runner takes from it (a command run under the tools

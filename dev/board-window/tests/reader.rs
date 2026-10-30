@@ -4,7 +4,7 @@
 // changes. No real state, no window.
 mod common;
 use board_window::reader::log::past_lines;
-use board_window::reader::{overlay, Kept};
+use board_window::reader::{overlay, watchdog, Kept};
 use common::World;
 use serde_json::{json, Value};
 use std::fs;
@@ -333,4 +333,28 @@ fn a_release_a_rerun_and_a_planned_restart() {
         now + std::time::Duration::from_secs(4 * 3600)
     ));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn what_the_watchdog_said_agrees_with_node() {
+    let w = World::new("reader-watchdog");
+    let log = [
+        "2026-10-30 04:10 watchdog: old line",
+        "2026-10-30 05:20 start: Some item · XS",
+        "2026-10-30 06:40 watchdog: the bug runner stuck at Check",
+        "2026-10-30 07:05 watchdog: the bug runner unstuck (it ran 5 min)",
+    ];
+    put(&w, "queue.log", &(log.join("\n") + "\n"));
+    put(&w, ".progress-seen", "2026-10-30T06:00:00");
+    let want = node(&w)["watchdog"].clone();
+    let lines: Vec<String> = log.iter().map(|l| l.to_string()).collect();
+    let now = jiff::Zoned::now().datetime();
+    let mut kept = Kept::default();
+    let start = watchdog::start(&mut kept, &w.path().join("state"), now);
+    let got = watchdog::fields(&lines, &start);
+    assert_eq!(got["last"], want["last"]);
+    assert_eq!(got["since"], want["since"]);
+    assert_eq!(got["since"].as_array().unwrap().len(), 2);
+    let none = watchdog::start(&mut kept, &w.path().join("none"), now);
+    assert_eq!(none.len(), 19);
 }

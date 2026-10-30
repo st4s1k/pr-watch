@@ -1,7 +1,7 @@
 // The board window's own read of the dev state (the item "The board window reads the dev state itself in Rust", part 2):
 // the files kept in memory and read again only when they change, and the fields that come from files alone (the pause,
 // each runner's pause and "pause here", the Stop, the settings, the API credit) made here and drawn over node's read.
-// usage.rs makes the usage fields that files alone give (the gate's points, gap, resume and hold, the units).
+// usage.rs makes the usage fields that files alone give (the gate's points, gap, resume and hold, the units); usageline.rs the numbers of usage's kept line.
 // log.rs reads queue.log with its archive days (not drawn yet: the later parts use it).
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
 // one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
@@ -10,6 +10,7 @@ mod kept;
 pub mod log;
 mod settings;
 mod usage;
+mod usageline;
 
 pub use kept::Kept;
 use serde_json::{json, Map, Value};

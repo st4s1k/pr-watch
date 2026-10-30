@@ -71,6 +71,8 @@ Before relaying what a mockup agent says about its picture ("A sits next to the 
 
 My own claims too: a place in a queue, a state, "it's running". 2026-10-27 I said the JSON queue item was "first in tools" from its `Pinned: first` line; the board showed it 11th ("first in tools huh?"): the pin reader had taken an earlier "Pinned:" mention. Read what the board or the order code says, not the item's text, before stating a place.
 
+Reasons too: 2026-10-30 I gave "Tailscale points at that port" as the saved port's reason, but Tailscale had been removed long before (DECISIONS "Phone access is Same Wi-Fi only"). Before giving a reason that names a part of the app, grep DECISIONS for it.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from
@@ -82,3 +84,14 @@ you don't know", with the Console's real "Remaining balance $132.51 of $200.00" 
 
 **How to apply:** numbers on spend come only from what this Mac counted (each session's total_cost_usd) or a screenshot
 or page the maintainer gives, with its time.
+
+## Teach the options before the quiz
+
+When a pick is between tools or terms the maintainer may not know, explain them first, in text above the quiz: what
+each does in plain words, a Java peer they know (Thymeleaf, an annotation processor), each one's plus and minus, why my
+pick, and when the other would win. Then the quiz, one line of gist per option.
+
+**Why:** 2026-10-30, the quiz "minijinja (Recommended) or askama" came back "idk why you recommend 1 and why not, gotta
+educate me". The explanation then settled it at once.
+
+**How to apply:** never send a bare recommendation between names; the maintainer must be able to say why in a meeting.

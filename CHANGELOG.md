@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### `prw open` shows the reply drafted for a teammate's comment
+
+- **Added** `prw open <repo> <pr>` now prints "Your drafted reply: <text>" under a teammate's comment that has a
+  drafted reply. It is cut at 300 characters with "…". A comment with no draft shows no such line.
+- **Changed** After the push posts the reply, the line is gone.
+
 ## v1.268.0 · 2026-10-30
 
 ### Reviews in prw, part 1: When passes start, and the queue

@@ -690,6 +690,7 @@ dependencies = [
  "crossterm",
  "dirs",
  "flate2",
+ "getrandom 0.3.4",
  "libc",
  "portable-pty",
  "rusqlite",
@@ -763,6 +764,9 @@ name = "prw-sessions"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "prw-guard",
+ "rusqlite",
+ "serde_json",
 ]
 
 [[package]]

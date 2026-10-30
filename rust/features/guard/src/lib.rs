@@ -22,6 +22,7 @@ use prw_core::{clock, home, macwait};
 use serde_json::{json, Value};
 
 pub use kinds::Kind;
+pub use words::{block, permissions};
 
 /// The hook: `limits` is the JSON in the settings' command, the call is on stdin.
 pub fn hook(limits: &str) -> ExitCode {

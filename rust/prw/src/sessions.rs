@@ -1,9 +1,15 @@
-//! The words of a session's host and your terminal: `host`, `attach`, `send`, `screen`, `sessions`. The work is
-//! prw-core's session module; this file turns words into calls and answers into text or JSON.
-use std::path::Path;
+//! The words of a session's host and your terminal: `host`, `attach`, `send`, `screen`, `sessions` and the job's
+//! `sessions start` and `sessions tell`. The work is prw-core's session module and prw-sessions; this file turns words
+//! into calls and answers into text or JSON.
+use std::path::{Path, PathBuf};
 
 use prw_core::session::{attach, client, start};
 use prw_core::wire::{json, refused, usage, Args, Reply};
+use prw_core::{paths, store};
+use prw_guard::Kind;
+use prw_sessions::launch::{self, Started};
+use prw_sessions::options::Job;
+use prw_sessions::record;
 use serde_json::{json, Value};
 
 /// `prw host <id> [--job ..] [--ticket ..] [--pr ..] -- <command>`
@@ -13,7 +19,7 @@ pub fn host(state_dir: &Path, args: &Args, id: &str, command: &[String]) -> Repl
         ticket: args.flag("--ticket").unwrap_or_default(),
         pr: args.flag("--pr").unwrap_or_default(),
     };
-    start::run(state_dir, id, &job, command).map_err(usage)?;
+    start::run(state_dir, id, &job, &start::Setup::default(), command).map_err(usage)?;
     Ok(format!("session {id} started\n"))
 }
 
@@ -46,7 +52,22 @@ pub fn screen(state_dir: &Path, args: &Args, id: &str) -> Reply {
 
 /// `prw sessions [--json]`: id, job, ticket, PR, since, attached or not.
 pub fn list(state_dir: &Path, args: &Args) -> Reply {
-    let sessions = client::list(state_dir);
+    let mut sessions = client::list(state_dir);
+    let records =
+        record::live(&store::open(&paths::db(state_dir)).map_err(usage)?).map_err(usage)?;
+    for session in &mut sessions {
+        let mine = records.iter().find(|record| session["id"] == record.host);
+        if let (Some(record), Some(fields)) = (mine, session.as_object_mut()) {
+            for (name, value) in [
+                ("kind", &record.kind),
+                ("key", &record.key),
+                ("claude", &record.claude),
+                ("state", &record.state),
+            ] {
+                fields.insert(name.into(), json!(value));
+            }
+        }
+    }
     if args.json() {
         return Ok(json(json!({ "sessions": sessions })));
     }
@@ -69,4 +90,53 @@ pub fn list(state_dir: &Path, args: &Args) -> Reply {
             )
         })
         .collect())
+}
+
+/// `prw sessions start <kind> [--repo ..] [--pr ..] [--ticket ..] [--folder ..] [--input ..]`: the session of a job.
+pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
+    let kind = Kind::parse(kind)
+        .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", Kind::names())))?;
+    let flag = |name| args.flag(name).unwrap_or_default();
+    let job = Job {
+        kind,
+        repo: flag("--repo"),
+        pr: flag("--pr"),
+        ticket: flag("--ticket"),
+        folder: args.flag("--folder").map(PathBuf::from),
+        input: flag("--input"),
+    };
+    let started = launch::start(state_dir, &job).map_err(usage)?;
+    let (result, id, text) = match &started {
+        Started::Started(id) => ("started", id.as_str(), format!("session {id} started\n")),
+        Started::Has(id) => (
+            "has",
+            id.as_str(),
+            format!("session {id} already holds it\n"),
+        ),
+        Started::Waits { live, cap } => (
+            "waits",
+            "",
+            format!("waits its turn: {live} sessions run, the cap is {cap}\n"),
+        ),
+    };
+    if !args.json() {
+        return Ok(text);
+    }
+    let mut answer = json!({ "result": result, "id": id });
+    if let Started::Waits { live, cap } = started {
+        answer["live"] = json!(live);
+        answer["cap"] = json!(cap);
+    }
+    Ok(json(answer))
+}
+
+/// `prw sessions tell <repo#pr> <text>`: a message for a PR goes to the session whose record holds it.
+pub fn tell(state_dir: &Path, pr: &str, text: &str) -> Reply {
+    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    record::reap(&mut conn, state_dir).map_err(usage)?;
+    let session = record::of_pr(&conn, pr)
+        .map_err(usage)?
+        .ok_or_else(|| refused(format!("no session holds {pr}")))?;
+    client::send(state_dir, &session.host, text).map_err(refused)?;
+    Ok(format!("told {}\n", session.id))
 }

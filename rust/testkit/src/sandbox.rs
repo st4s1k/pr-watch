@@ -93,6 +93,12 @@ impl Sandbox {
             .collect()
     }
 
+    /// The fake `fake` (a testkit program) as `name` on the sandbox's PATH: `claude` is the fake tty, `docker` the
+    /// fake docker.
+    pub fn install(&self, fake: &str, name: &str) {
+        fs::copy(self.fake(fake), self.bin().join(exe(name))).expect("a fake in bin");
+    }
+
     /// The command for `program` with the sandbox's environment and nothing of the real one that matters.
     pub fn command(&self, program: &Path) -> Command {
         let mut command = Command::new(program);

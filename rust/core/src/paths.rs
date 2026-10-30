@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 7] = [
+pub const ENTRIES: [Entry; 9] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -38,6 +38,16 @@ pub const ENTRIES: [Entry; 7] = [
         path: "hosts/<version>/",
         owner: "prw-core's session start (Windows only)",
         lifetime: "one copy of the host per version, so an update never waits for a session",
+    },
+    Entry {
+        path: "docker/config.json",
+        owner: "prw-core's session env",
+        lifetime: "a session's own Docker config, made from yours at each start",
+    },
+    Entry {
+        path: "jobs/<session>/",
+        owner: "prw-sessions' launch",
+        lifetime: "the folder of a session that has none given",
     },
     Entry {
         path: "config.json",

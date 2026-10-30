@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// What a press runs: run-queue.sh calls one after the other (each the words after run-queue.sh), stopped at the first
 /// that fails; none: the press only changes the view. A call of the one word ELSE parts them: the calls after it run only
@@ -133,6 +134,7 @@ pub struct Recorder {
     calls: Arc<Mutex<Vec<Vec<String>>>>,
     answer: Arc<Mutex<Result<String, String>>>,
     refused: Arc<Mutex<Option<String>>>,
+    slow: Arc<Mutex<Duration>>,
 }
 
 impl Recorder {
@@ -141,12 +143,18 @@ impl Recorder {
             calls: Arc::default(),
             answer: Arc::new(Mutex::new(Ok(String::new()))),
             refused: Arc::default(),
+            slow: Arc::default(),
         }
     }
 
     /// What every call answers from now on
     pub fn answers(&self, answer: Result<&str, &str>) {
         *self.answer.lock().unwrap() = answer.map(String::from).map_err(String::from);
+    }
+
+    /// Every call takes this long to answer
+    pub fn takes(&self, time: Duration) {
+        *self.slow.lock().unwrap() = time;
     }
 
     /// A call with this word in it fails (the others answer as told)
@@ -164,6 +172,7 @@ impl Recorder {
 impl Runner for Recorder {
     fn run(&self, args: &[String]) -> Result<String, String> {
         self.calls.lock().unwrap().push(args.to_vec());
+        std::thread::sleep(*self.slow.lock().unwrap());
         if let Some(word) = self.refused.lock().unwrap().as_ref() {
             if args.contains(word) {
                 return Err(format!("{word} refused"));

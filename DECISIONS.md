@@ -14,6 +14,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer (2026-10-03): "no team lead view, it's a tool to help a dev review multiple PRs including his
   own". Then (2026-10-09): "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff,
   not much, enough to fit in a line", and "I want a feature to start implementing it".
+  Then (2026-10-30): its two jobs, in this order: take the review load of teammates' PRs off you (the main reason for
+  the app), and deliver your own tickets from Jira to merged. One Mac and one Claude subscription, paced by the daily
+  gate; not many machines or subscriptions. The chats stay: you talk to the app, a ticket or a PR where you are, with
+  no context switch. T3 Code (a general window for many agents, machines and subscriptions) is never a dependency of
+  PR Watch; at most it is the maintainer's own window on the claude CLI. Why: the maintainer, 2026-10-30: "I actually
+  want to make a clear interface with a limited set of responsibilities, for me personally, I don't have a dozen of
+  machines and tens of thousands of dollars to run multiple subscriptions, this is why auto (daily) exists, and my app
+  does just one thing, delivers tasks, from jira to merged"; of a proposal to cut the chats: "why are you so eager to
+  get rid of chats? user is talking to the app or a ticket or a pr directly, instead of context switching"; of
+  reviewing teammates' PRs: "that was the main reason for the app, to speed up review process and take the load off me
+  for reviewing their PRs"; "I don't want to integrate t3code into my repo as a dependency", "I was considering it as
+  a wrapper for claude CLI".
 - **PR Watch knows only the tools it runs on: Git, GitHub, Jira, Claude Code, tmux and macOS.** Nothing in the app,
   its skills or its docs assumes a repo's language, build tool, framework or test setup. Where it must touch one, it
   goes through a table with a row per tool (bin/guard/buildcommands.py is the model), and the examples come in more than

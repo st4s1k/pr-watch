@@ -13,7 +13,7 @@ export const LANES: readonly Lane[] = RUNNERS.map((r) => r.folder)       // the 
 export type Lane = RunnerFolder
 const turnKey = (lane: Lane) => laneBy('folder', lane)?.state ?? lane     // state/queue-turns.json's keys
 
-export type Found = { item: Item; text: string; md?: string; waits?: string }   // <waits>: "waits for …", an unmet need (needwait.ts)
+export type Found = { id?: string; item: Item; text: string; md?: string; waits?: string; after?: string[] }   // <waits>: "waits for …", <after>: the ids of an unmet need (needwait.ts)
 
 // The items in dev/queue/<sub> (<sub>: tools, parked/bugs, done/tools ...) by name: an .item file as its text, a pair
 // (<id>.json and the .md it names) as the old text (textOf); a faulty pair is skipped (the runner says it in queue.log).
@@ -65,7 +65,7 @@ export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]
     const item = inboxItem(texts[i]!)
     if (!item) continue
     const ids = all ? unmet(texts[i]!, done) : []
-    found.push({ item, text: texts[i]!, ...(files[i]!.md ? { md: files[i]!.md } : {}), ...(ids.length > 0 ? { waits: waitWords(ids, all!) } : {}) })
+    found.push({ id: files[i]!.name, item, text: texts[i]!, ...(files[i]!.md ? { md: files[i]!.md } : {}), ...(ids.length > 0 ? { waits: waitWords(ids, all!), after: ids } : {}) })
   }
   return found
 }

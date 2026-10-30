@@ -3,6 +3,7 @@
 // beside it; fixtures/read.json is the read of 2026-10-29 05:58 the tests draw), with the
 // chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a run-queue.sh command
 // (run.rs) and never edits a file.
+mod after;
 mod app;
 mod area;
 mod budget;
@@ -30,6 +31,7 @@ pub mod icon;
 mod keepsteps;
 mod lane;
 mod lanecmd;
+mod lanehead;
 mod kept;
 mod keys;
 mod later;
@@ -40,6 +42,7 @@ mod now;
 mod pages;
 mod parts;
 mod paths;
+mod pin;
 mod pause;
 mod read;
 pub mod reader;
@@ -57,6 +60,7 @@ pub mod slow;
 pub mod stamp;
 mod tables;
 mod theme;
+mod tree;
 mod usage;
 mod week;
 mod weekchart;
@@ -65,6 +69,7 @@ mod widths;
 mod zigzag;
 
 pub use parts::{drawn, Drawn};
+pub use pin::heads;
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
 
 use eframe::egui::{self, Ui};
@@ -309,6 +314,7 @@ impl Board {
                             ui.vertical(|ui| self.cards(ui)); // the cards line up at the column's left again
                         });
                         keys::scroll(ui); // after the cards: a list inside one (Sessions') would take the keys first
+                        pin::pinned(ui, self); // last, over the cards
                     });
             });
     }

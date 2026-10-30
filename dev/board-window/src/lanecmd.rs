@@ -4,7 +4,7 @@
 use crate::cards::{part, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
-use crate::read::{count, folder, list, text, Lane};
+use crate::read::{count, folder, text, Lane};
 use crate::room::plain;
 use crate::run::{cmd, now_iso, or_else, Cmd, Then};
 use crate::tables::{Row, Rule};
@@ -76,14 +76,14 @@ pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
 }
 
 /// The line for the pause you placed in the lane: right before the queue item it names, with its Remove pause (the
-/// terminal board's "Paused here by you", the maintainer, 2026-10-13); none when the lane has no mark or its item is gone
-pub fn pause_rule(l: &Lane, read: &Value) -> Option<Rule> {
+/// terminal board's "Paused here by you", the maintainer, 2026-10-13); `items` is the queue as shown; none when the lane
+/// has no mark or its item is gone
+pub fn pause_rule(l: &Lane, read: &Value, items: &[&Value]) -> Option<Rule> {
     let title = text(&read["pause_at"], l.key);
-    let items = list(&l.queue["next"]);
     let at = items.iter().position(|x| !title.is_empty() && plain(text(x, "title")) == plain(title))?;
     Some(Rule {
         at,
-        words: format!("Paused here by you: the runner stops before {}", count(&items[at], "n")),
+        words: format!("Paused here by you: the runner stops before {}", count(items[at], "n")),
         remove: cmd(&["pause-at", l.key]),
     })
 }

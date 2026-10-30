@@ -15,6 +15,14 @@ fn width(ctx: &Context, words: &str, font: FontId) -> f32 {
     ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, Color32::WHITE).size().x)
 }
 
+/// The widest cell of column `i` in `font`, `extra` added to each
+fn widest(ctx: &Context, i: usize, rows: &[Row], font: FontId, extra: f32) -> f32 {
+    rows.iter()
+        .filter_map(|r| r.cells.get(i))
+        .map(|w| width(ctx, w, font.clone()) + extra)
+        .fold(0.0, f32::max)
+}
+
 /// The width of column `i`: its widest cell or its name; the title's is not measured (it takes the rest)
 fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
     let (font, extra) = match c.cell {
@@ -22,11 +30,7 @@ fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
         Cell::Hash => (FontId::monospace(12.0), 0.0),
         _ => (regular(BODY), 0.0),
     };
-    let cells = rows
-        .iter()
-        .filter_map(|r| r.cells.get(i))
-        .map(|words| width(ctx, words, font.clone()) + extra)
-        .fold(0.0, f32::max);
+    let cells = widest(ctx, i, rows, font, extra);
     let name = width(ctx, c.name, semibold(SMALL)) + SORT;
     cells.max(name) + SIDES
 }
@@ -38,7 +42,7 @@ pub fn fit_all(ctx: &Context, cols: &[Col], rows: &[Row], room: f32) -> Vec<f32>
         .enumerate()
         .map(|(i, c)| match c.cell {
             Cell::Title => 0.0,
-            Cell::Number => NUMBER,
+            Cell::Number => NUMBER.max(widest(ctx, i, rows, regular(BODY), SIDES)), // a place is a figure; a row that waits says what it is after
             _ => fit(ctx, c, i, rows),
         })
         .collect();

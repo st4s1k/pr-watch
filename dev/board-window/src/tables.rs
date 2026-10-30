@@ -288,6 +288,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     if (took - high).abs() > 0.5 {
                         ctx.data_mut(|d| d.insert_temp(open_id(t.key, &r.title), took));
                         ctx.request_discard("an open row's height");
+                        ctx.request_repaint(); // the discard is dropped when no pass is left: draw again
                     }
                 }
             }

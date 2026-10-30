@@ -4831,6 +4831,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
   pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.
 
+- **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
+  `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at
+  the column's right end: a filled red square that asks first. Was: Session, then End, after a name and a path that
+  never gave way. (2) Nothing leaves the card at any width. The path is cut first, in the middle with "…" (the whole
+  path on hover), down to nothing; then the name, with "…" (whole on hover). The state, `>_` and End never leave. (3)
+  An opened row, in Queue, Done, Parked and Later, shows its whole title wrapped, and so does the In flight item; a
+  closed row's cut title still ends in "…". Why: the maintainer, 2026-10-30, on a live window where long paths pushed
+  the state and both buttons out of the card: quiz ">_ first, End last (Recommended)"; on an opened Done row: "not
+  really adaptive, text doesn't wrap", "in an open item". Not reproduced in the test window: the opened Done row
+  wrapped at every width; the one live-only suspect, a height change dropped when no pass is left, now asks for a
+  repaint. Built as `board-text-in-card`.
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

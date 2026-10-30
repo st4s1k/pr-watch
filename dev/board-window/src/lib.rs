@@ -47,6 +47,7 @@ mod room;
 mod run;
 mod runners;
 mod settings;
+mod sessionrow;
 mod setup;
 mod side;
 mod spin;

@@ -6037,3 +6037,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   night: Tools' Done empty for five days with no error (its test checked for the broken git command itself), the
   Source cells blank on a value they did not know, and the read half moved (the item "The board window reads the dev
   state itself in Rust" done, the window still running node's read under it).
+- **A devboard button whose words do not say what it does has a hover text (2026-10-30).** Clean up, Session, Log,
+  Stop all, Start all, Restart to update, Mark all seen, Clear done, VIP, Pause here, Unpause, Queue it and the API
+  credit switch each say in a hover what they do; words that say it all (Pause, Resume, Start, Park) get none; the
+  texts live with the buttons in one table, so a new button cannot miss its text. In flight's Watch goes: it opened the
+  same window as Session. "Remove pause" is called Unpause (Resume already names the lane's Resume). Why: the
+  maintainer, "I want tooltips on vague buttons, like Pause is not vague, Watch, Clean up, what else is vague?", "can
+  Remove pause be called Unpause or Resume? it's too... verbose", and the quiz "Keep Session, drop Watch" (tools item
+  hover-texts-vague-buttons).
+- **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
+  Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
+  pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).

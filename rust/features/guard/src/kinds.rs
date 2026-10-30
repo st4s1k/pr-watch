@@ -67,6 +67,7 @@ const JIRA: Word = word(
     "jira",
     &[
         "comment",
+        "qa",
         "transition",
         "fetch",
         "root",

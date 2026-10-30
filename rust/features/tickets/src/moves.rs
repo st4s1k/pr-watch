@@ -117,38 +117,12 @@ fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
         .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
 }
 
-/// Every comment on `key`, newest first, a page at a time.
-pub fn comments(jira: &Jira, key: &str) -> Result<Vec<Value>, Fail> {
-    let (mut start, mut found) = (0usize, Vec::new());
-    loop {
-        let got = jira.get(&format!(
-            "{}/comment?startAt={start}&maxResults=100&orderBy=-created",
-            issue(key)
-        ))?;
-        let page = got["comments"].as_array().cloned().unwrap_or_default();
-        start += page.len();
-        found.extend(page.iter().cloned());
-        let more = got["total"]
-            .as_u64()
-            .map_or(page.len() >= 100, |total| (start as u64) < total);
-        if page.is_empty() || !more {
-            return Ok(found);
-        }
-    }
-}
-
 /// Whether the story's status comment says QA cannot test it: its "Can QA test it: No" line, or "For QA: No: why".
 fn qa_cannot(jira: &Jira, story: &str) -> Result<bool, Fail> {
-    for comment in comments(jira, story)? {
-        let text = prw_jira::plain(&comment["body"]).replace('*', "");
-        if !text
-            .trim_start_matches('#')
-            .trim_start()
-            .to_lowercase()
-            .starts_with("status")
-        {
+    for comment in prw_jira::comments(jira, story)? {
+        let Some(text) = prw_jira::status_text(&comment) else {
             continue;
-        }
+        };
         let says_no = |line: &str, label: &str| {
             let line = line.trim().to_lowercase();
             line.strip_prefix(label)

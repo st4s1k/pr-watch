@@ -109,6 +109,48 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
     );
 }
 
+#[test]
+fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
+    let jira = jira_with(&[]);
+    let w = world(&jira);
+    let id = at_pr(&w);
+    github(&w, &[(167, "API-2", "merged")]);
+    check_with(&w, "2026-11-02T09:02:00Z", "late");
+    assert!(common::wait(|| !sent(&w, "late", "merged").is_empty()));
+    assert!(
+        common::wait(|| w.state_of(&id) != "ended"),
+        "told, so it runs"
+    );
+    let errors = |w: &World| w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
+
+    check_with(&w, "2026-11-02T11:01:00Z", "late");
+    assert_eq!(errors(&w).as_array().unwrap().len(), 0, "not yet two hours");
+    assert_ne!(w.state_of(&id), "ended");
+
+    check_with(&w, "2026-11-02T11:03:00Z", "late");
+    let list = errors(&w);
+    let list = list.as_array().unwrap();
+    assert_eq!(list.len(), 1, "{list:?}");
+    let message = list[0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("API-2: its session did not finish the delivery after PR #167 merged"),
+        "{message}"
+    );
+    assert!(
+        common::wait(|| w.state_of(&id) == "ended"),
+        "the session ends"
+    );
+    assert_eq!(kept(&w, "API-2")["state"], "finishing", "the step stays");
+
+    check_with(&w, "2026-11-02T11:04:00Z", "late");
+    assert_eq!(
+        errors(&w).as_array().unwrap().len(),
+        1,
+        "once, not at each check"
+    );
+    assert_eq!(sent(&w, "late", "merged").len(), 1, "no second word");
+}
+
 fn comment(id: &str, who: &str, text: &str) -> Value {
     json!({"id": id, "created": "2026-11-02T09:05:00.000+0000", "author": {"displayName": who},
         "body": {"type": "doc", "version": 1, "content": [{"type": "paragraph",

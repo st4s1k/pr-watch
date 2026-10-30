@@ -5,7 +5,7 @@ use prw_core::jira::Jira;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{moves, read};
+use crate::read;
 
 const CANT: &str = "Can't read Jira comments";
 
@@ -52,7 +52,7 @@ pub fn listed(state_dir: &std::path::Path, conn: &Connection, key: &str) -> (u16
     };
     let mut rows: Vec<(String, Value)> = Vec::new();
     for one in keys_of(&read::kept(conn), key) {
-        match moves::comments(&jira, &one) {
+        match prw_jira::comments(&jira, &one) {
             Ok(found) => {
                 for comment in found {
                     let created = comment["created"].as_str().unwrap_or("").to_string();

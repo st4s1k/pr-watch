@@ -1,0 +1,47 @@
+//! Fixing, owned by the fix session (kind fix, pr-fix): started for a PR's open findings and teammates' comments when
+//! Auto-fix is on, after its owner before it had 10 minutes. Here are its words (`prw reply`, `prw comment` ...), the
+//! card's presses (Send, the Auto-fix switch, Tell, a comment's Mark and Post) and what the app does after each check.
+pub mod act;
+pub mod autofix;
+pub mod claim;
+pub mod comments;
+pub mod hand;
+pub mod items;
+mod message;
+pub mod press;
+pub mod report;
+pub mod tell;
+
+use std::path::Path;
+
+use prw_core::wire::{refused, Failure};
+use prw_pr::engine::Ctx;
+
+/// The job the fix session runs on `key` (its id), or why none runs.
+pub fn fix_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let (kept, _) = ctx.row(key)?;
+    if kept.job.starts_with("fix-") {
+        Ok(kept.job)
+    } else {
+        Err(refused(format!(
+            "no fix job runs on {key}: it is {}",
+            ctx.word(&kept.state)
+        )))
+    }
+}
+
+/// Where a fix is: the folder named, else the folder the word runs in. It must be a worktree.
+pub fn place(folder: Option<&str>) -> Result<String, Failure> {
+    let there = match folder {
+        Some(folder) => Path::new(folder).to_path_buf(),
+        None => std::env::current_dir().unwrap_or_default(),
+    };
+    if there.join(".git").exists() {
+        Ok(there.display().to_string())
+    } else {
+        Err(refused(format!(
+            "say where the fix is: {} is no worktree (--folder <path>)",
+            there.display()
+        )))
+    }
+}

@@ -151,7 +151,7 @@ pub fn flag<'a>(args: &'a [Value], name: &str) -> &'a str {
 pub const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me",
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
 
-fn tag_env<'a>(args: &'a std::path::Path, log: &'a std::path::Path) -> [(&'a str, &'a str); 3] {
+pub fn tag_env<'a>(args: &'a std::path::Path, log: &'a std::path::Path) -> [(&'a str, &'a str); 3] {
     [
         ("FAKE_TTY_ARGS", args.to_str().unwrap()),
         ("FAKE_TTY_LOG", log.to_str().unwrap()),

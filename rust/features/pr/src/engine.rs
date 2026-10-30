@@ -119,6 +119,13 @@ impl Ctx<'_> {
             },
         };
         picture.change_asked = keep::change_open(self.conn, key)?;
+        picture.handed = u32::try_from(
+            crate::items::list(self, key)?
+                .iter()
+                .filter(|row| row.kind == "change" && row.state == "open")
+                .count(),
+        )
+        .unwrap_or(u32::MAX);
         picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
             || keep::staged(self.conn, key)?.is_some();
         picture.hold_push =

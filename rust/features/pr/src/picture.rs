@@ -1,6 +1,6 @@
 //! A PR's whole picture: every fact one check reads, sent as one thing. The latest picture per key is kept, with no
-//! list of past facts. Three more facts are not GitHub's: they are worked out from what prw keeps (`change_asked`,
-//! `staged_fixes`) or from the outcome of the job that just ended (`reviewed_now`).
+//! list of past facts. More facts are not GitHub's: they are worked out from what prw keeps (`change_asked`,
+//! `handed`, `staged_fixes`) or from the outcome of the job that just ended (`reviewed_now`).
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -75,6 +75,9 @@ pub struct Picture {
     /// A change you asked for in a chat is open (kept by prw until its owner's done).
     #[serde(skip)]
     pub change_asked: bool,
+    /// Changes the ticket's session handed the fix session that are not made yet (open items of kind change).
+    #[serde(skip)]
+    pub handed: u32,
     /// Fixes are staged and wait for their push (an item of the PR is staged).
     #[serde(skip)]
     pub staged_fixes: bool,

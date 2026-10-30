@@ -6,6 +6,7 @@ members = [
     "features/cards",
     "features/check",
     "features/errors",
+    "features/fix",
     "features/guard",
     "features/health",
     "features/libfile",
@@ -55,6 +56,7 @@ prw-cards = { path = "features/cards" }
 prw-check = { path = "features/check" }
 prw-core = { path = "core" }
 prw-errors = { path = "features/errors" }
+prw-fix = { path = "features/fix" }
 prw-guard = { path = "features/guard" }
 prw-health = { path = "features/health" }
 prw-libfile = { path = "features/libfile" }

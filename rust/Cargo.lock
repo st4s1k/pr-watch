@@ -719,6 +719,7 @@ dependencies = [
  "prw-check",
  "prw-core",
  "prw-errors",
+ "prw-fix",
  "prw-guard",
  "prw-health",
  "prw-libfile",
@@ -761,6 +762,7 @@ name = "prw-check"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "prw-fix",
  "prw-pr",
  "prw-push",
  "serde_json",
@@ -794,6 +796,18 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "rusqlite",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-fix"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-guard",
+ "prw-pr",
+ "prw-push",
+ "prw-sessions",
  "serde_json",
 ]
 
@@ -882,8 +896,10 @@ dependencies = [
  "prw-cards",
  "prw-core",
  "prw-errors",
+ "prw-fix",
  "prw-health",
  "prw-loop",
+ "prw-pr",
  "prw-sessions",
  "qrcode",
  "serde_json",

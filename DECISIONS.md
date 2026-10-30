@@ -5684,6 +5684,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   ○ API credit ○ cloud", a line under it "API credit is off for all: back to it when on"; the runner's own pick is kept
   and comes back when the master goes on. This replaces "each keeps its pick (shown dim)" of the usage sources
   decision. Why: the maintainer, "it looks like we are using API credit and we're not", then "Dot on what runs".
+  Then (2026-10-31): the line under the row goes, in the wide table and the narrow one; the dropdown still shows what
+  really runs, and a hover on it says the pick and until when ("Your pick is Antigravity. It is out of quota, so this
+  runner runs on the subscription until Fri 6 Nov 18:41.", on today's date "until 18:41"; off for all: "Your pick is
+  Antigravity. It is off for all, so this runner runs on the subscription until you turn it on."). The Settings foot's
+  Antigravity line says the wait once, "Out of quota, back at 18:41", with the day when the time is not today ("back
+  Fri 6 Nov 18:41"); the runner's log line and its message to the dev chat say the day the same way. Why: the
+  maintainer, on dev/mockups/antigravity-note/sheet.png, "looks bad, not neat, out of place, the messages about
+  antigravity, maybe it should be in the antigravity line? given that it is the same message", "so no need for that
+  text", "would be nice to know the date as well", quiz "2 with the hover" (tools item settings-flat-dropdowns).
 - **A teammate's PR row has Stages at the right end of its second line, right under "…" (2026-10-25).** "…" stays at
   the right end of the title line; Stages ends at the same right edge on the byline, on every row of a band; the title
   gets the first line. Replaces the title-line place of "The state map's button is called "Stages" everywhere"'s
@@ -6069,9 +6078,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **The devboard's Settings card as drawn (2026-10-31).** Every dropdown is flat (no fill or border at rest, a faint
   fill on hover), the runner names are semibold, the Workflows switch sits centred in its column, and By size gets a
   heading of its own under the runners table and a small table, S, M, L and XL across, whose efforts the runners use
-  (the mockup dev/mockups/settings-dropdowns/sheet.png, state a). Why: the maintainer, "I wish those dropdowns didn't
-  look like buttons", "'By size' unclear ... configurability", "the first column values need to stand out", "how about
-  a header and a table under it?", quiz "a: sizes across" (tools item settings-flat-dropdowns).
+  (the mockup dev/mockups/settings-dropdowns/sheet.png, state a). It includes the Antigravity note, once on the foot
+  with its day (the Then of 2026-10-31 under "While a source's master switch is off ..."). Why: the maintainer, "I
+  wish those dropdowns didn't look like buttons", "'By size' unclear ... configurability", "the first column values
+  need to stand out", "how about a header and a table under it?", quiz "a: sizes across" (tools item
+  settings-flat-dropdowns).
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
   is) and Read problems; the Watchdog row leaves the Runners card. Why: the maintainer, "maybe a more general name like

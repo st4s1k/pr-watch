@@ -1,6 +1,6 @@
 // The runners' session settings as the settings tool says them (runner/ts/settingsline.ts): the stage and the size
 // pick the line, "by size" resolved to medium for an S item and high for a larger one, "default" said only to a caller
-// that passes none, a lane from before the split read in the new shape; --cloud alone. The read of
+// that passes none, a lane from before the split read in the new shape. The read of
 // each part: devboard/tests/reader-settings.test.ts. Made-up file contents only. Run by node's own test runner
 // (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -39,27 +39,23 @@ test('a lane from before the split: its model for the build, effort by size; "de
 })
 
 test('the source is each runner\'s own: its pick, the subscription while its master switch is off', () => {
-  const picks = { tools: { source: 'cloud' }, bugs: { source: 'api' }, testfix: { source: 'subscription' } }
+  const picks = { tools: { source: 'antigravity' }, bugs: { source: 'api' }, testfix: { source: 'subscription' } }
   const src = (lane, masters) => settingsLine([lane, '--source'], picks, masters)
-  const off = { api: false, cloud: false }
-  const on = { api: true, cloud: true }
-  assert.deepEqual(['bugs', 'tools', 'testfix'].map((l) => src(l, on)), ['api', 'cloud', 'subscription'])
+  const off = { api: false, agy: false }
+  const on = { api: true, agy: true }
+  assert.deepEqual(['bugs', 'tools', 'testfix'].map((l) => src(l, on)), ['api', 'antigravity', 'subscription'])
   assert.deepEqual(['bugs', 'tools', 'testfix'].map((l) => src(l, off)), ['subscription', 'subscription', 'subscription'])
-  assert.equal(src('bugs', { api: true, cloud: false }), 'api')
-  assert.equal(src('tools', { api: true, cloud: false }), 'subscription')
+  assert.equal(src('bugs', { api: true, agy: false }), 'api')
+  assert.equal(src('tools', { api: true, agy: false }), 'subscription')
 })
 
-test('--cloud says on only while the runner picked cloud and the cloud master is on', () => {
-  const picks = { tools: { source: 'cloud' }, bugs: { source: 'api' } }
-  assert.equal(settingsLine(['tools', '--cloud'], undefined), 'off')
-  assert.equal(settingsLine(['tools', '--cloud'], picks, { api: true, cloud: false }), 'off')
-  assert.deepEqual(['tools', 'bugs', ''].map((l) => settingsLine([l, '--cloud'], picks, { api: true, cloud: true })), ['on', 'off', 'off'])
-})
-
-test('a lane from before the sources: cloud true reads as cloud, anything else as the API credit', () => {
+test('the cloud left the sources: a stored cloud, or the old cloud true, reads as the subscription', () => {
+  const on = { api: true, agy: true }
+  const stored = { tools: { source: 'cloud' }, bugs: { source: 'api' } }
+  assert.deepEqual(['tools', 'bugs'].map((l) => settingsLine([l, '--source'], stored, on)), ['subscription', 'api'])
   const old = { tools: { cloud: true }, bugs: { cloud: 'yes' }, testfix: { cloud: false } }
-  const on = { api: true, cloud: true }
-  assert.deepEqual(['tools', 'bugs', 'testfix', ''].map((l) => settingsLine([l, '--source'], old, on)), ['cloud', 'api', 'api', 'api'])
+  assert.deepEqual(['tools', 'bugs', 'testfix', ''].map((l) => settingsLine([l, '--source'], old, on)),
+    ['subscription', 'api', 'api', 'api'])
 })
 
 test('sessions.json is read by the id or the old key; written by the old key until the ids are taken, then by the id', (t) => {

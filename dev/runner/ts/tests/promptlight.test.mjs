@@ -26,7 +26,7 @@ test('the plan, build and tools prompts say items are short and an XL is split',
 })
 
 test('the app builds test only pushes, merges, replies and state; the tools builds where a break stops a runner', () => {
-  for (const f of ['prompt-cloud-app.md', 'prompt-plan.md']) {
+  for (const f of ['prompt-plan.md']) {
     assert.match(read(f), /pushes, merges, replies and state; none for looks/, f)
   }
   assert.match(read('prompt-tools.md'), /break stops a runner or loses work.*none for the board's or the runner's looks/)

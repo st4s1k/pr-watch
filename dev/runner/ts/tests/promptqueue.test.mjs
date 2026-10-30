@@ -16,7 +16,7 @@ const OLD = /one place down|tests-work\.md|\(in order\)|WORK\.md's (Queue|Bugs|D
 const PART = '/s/items/app-x.item'
 
 test('no prompt names the old lists or "one place down"', () => {
-  const texts = ['prompt.md', 'prompt-plan.md', 'prompt-cloud-app.md', 'prompt-tools.md'].map(read)
+  const texts = ['prompt.md', 'prompt-plan.md', 'prompt-tools.md'].map(read)
   for (const lane of ['', 'bugs', 'testfix']) {
     texts.push(buildPrompt('P', 'b', '/w/pr-watch-work/dev', lane, '', 'X.', PART))
     texts.push(planPrompt('P', 'b', '/w/pr-watch-work/dev', lane, '/t/p.md', '', 'X.'))

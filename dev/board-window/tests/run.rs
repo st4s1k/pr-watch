@@ -199,7 +199,7 @@ fn each_session_row_has_session_and_the_pr_watch_ones_no_end() {
 }
 
 #[test]
-fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
+fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Settings");
@@ -207,18 +207,17 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
     choose(&mut h, "tools build effort", "high");
     choose(&mut h, "tools build model", "Fable 5.1");
     choose(&mut h, "tools plan effort", "By size");
-    choose(&mut h, "source tools", "Cloud");
     choose(&mut h, "source tools", "Antigravity");
     h.query_all(By::new().label("workflows tools").role(Role::Switch))
         .next()
         .unwrap()
         .click();
     settle(&mut h);
-    for name in ["API credit", "cloud", "antigravity", "antigravity"] {
+    for name in ["API credit", "antigravity", "antigravity"] {
         h.query_all(By::new().label(name).role(Role::Switch)).next().unwrap().click();
         settle(&mut h);
     }
-    wait_for(&mut h, &rec, 11);
+    wait_for(&mut h, &rec, 9);
     assert_eq!(
         rec.calls(),
         [
@@ -226,15 +225,30 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
             "set-setting tools build.effort high",
             "set-setting tools build.model fable",
             "set-setting tools plan.effort by-size",
-            "set-setting tools source cloud",
             "set-setting tools source antigravity",
             "set-setting tools workflows true",
             "api-credit on",
-            "cloud on",
             "antigravity on",
             "antigravity off",
         ]
     );
+}
+
+#[test]
+fn the_source_list_offers_three_and_the_foot_has_no_cloud() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Settings");
+    h.get_by_label("source tools").click();
+    settle(&mut h);
+    for source in ["Subscription", "API credit", "Antigravity"] {
+        assert!(
+            h.query_all(By::new().label(source)).any(|n| n.accesskit_node().role() != Role::Label),
+            "no {source} in the Source list"
+        );
+    }
+    assert!(h.query_all(By::new().label_contains("Cloud")).next().is_none(), "Cloud is still offered");
+    assert!(h.query_all(By::new().label("cloud").role(Role::Switch)).next().is_none(), "the cloud switch is still there");
 }
 
 /// The time `ahead` seconds from now, as the foot says it
@@ -421,15 +435,12 @@ fn list_names(v: &Value) -> Vec<String> {
 }
 
 #[test]
-fn billing_and_usage_open_their_pages() {
+fn billing_opens_its_page() {
     let mut h = common::board(WIDE);
     fold(&mut h, "Settings");
     h.query_all(By::new().label("Billing").role(Role::Link)).next().expect("a Billing link").click();
     h.step();
     assert_eq!(opened_urls(&h), ["https://platform.claude.com/settings/billing"]);
-    h.query_all(By::new().label("Usage").role(Role::Link)).next().expect("a Usage link").click();
-    h.step();
-    assert_eq!(opened_urls(&h), ["https://claude.ai/settings/usage"]);
 }
 
 #[test]

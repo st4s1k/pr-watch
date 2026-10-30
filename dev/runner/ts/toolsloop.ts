@@ -5,11 +5,9 @@
 // files that came since the last look); then its first file by the queue rule: a fresh
 // worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
-// settings; plan.ts), then toolsland.ts's check, landing or park. With the lane's cloud setting on, a cloud session
-// builds it instead (cloud.ts): its branch taken into the worktree, then the same check, landing or park.
+// settings; plan.ts), then toolsland.ts's check, landing or park.
 // A VIP mark (vip.ts) goes first, past the usage gate (your Pause still holds it). An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
 // ToolsWorld, the real one in toolsworld.mjs.
-import { inCloud, cloudPrompt, parkedSays, type CloudWorld } from './cloud.ts'
 import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, newCode, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
@@ -19,7 +17,9 @@ import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
-export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
+export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & {
+  agyOn(): boolean                                  // the lane runs on Antigravity (settings <lane> --source): the usage
+                                                    // gate is not asked, its builds spend none of the Claude week
   groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (groom.ts)
   turn(item: string): void                          // groom turn: the queue's turn moves on past the item started
   firstItem(): { name: string; title: string; text: string }   // the first file of the queue folder by the queue rule: its
@@ -100,28 +100,6 @@ export function unreadSaid(w: ToolsWorld, heard: string) {
   return line
 }
 
-// The item built in a cloud session, its branch taken into the worktree's <branch>, then checked, landed or parked
-// here: true; false when it builds here (the cloud session did not start, its branch did not come, or git could not
-// take it)
-export async function fromCloud(w: ToolsWorld, item: string, branch: string): Promise<boolean> {
-  const got = inCloud(w, item, (cloud) => cloudPrompt(w.prompt(), w.cloudNote(), cloud, item),
-    (link) => w.flight(['build', '--note', 'building in the cloud', '--link', link]))
-  if (!got) return false
-  if (!w.takeCloud(got.branch, got.sha)) {
-    w.say(`  could not take ${got.branch} into ${branch} (see queue.log): the item builds here`)
-    w.dropCloud(got.branch, got.sha)
-    return false
-  }
-  const parked = parkedSays(w.subject(w.head(w.wt)))
-  if (parked) parkItem(w, item, branch, `the cloud session says: ${parked}`)
-  else {
-    holdWhile(w)                                    // a ticket session waits for the Mac: no check starts
-    await land(w, item, branch)
-  }
-  w.dropCloud(got.branch, got.sha)
-  return true
-}
-
 // One item, from a fresh worktree to merged or parked
 export async function buildItem(w: ToolsWorld, item: string, text = '', name = ''): Promise<Built> {
   const branch = freeBranch(w, item)
@@ -133,10 +111,6 @@ export async function buildItem(w: ToolsWorld, item: string, text = '', name = '
   w.flight(['build', '--item', item, '--branch', branch, '--by', 'runner'])
   w.say(`start: ${item}`)
   w.turn(item)
-  if (w.cloudOn()) {
-    if (await fromCloud(w, item, branch)) return 'built'
-    w.flight(['build', '--note', 'building here'])
-  }
   const end = await planAndBuild(w, {
     slug: slugOf(item), size: sizeOf(text),
     planTask: (file, wrong) => planPrompt(w.planPrompt(), w.wt, branch, w.head(w.wt), file, wrong, item, itemNote(w.t, name)),
@@ -185,7 +159,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     settleLive(w)                                   // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
     const vip = w.vipItem()                         // a VIP mark: past the usage gate (your Pause still holds it)
-    if (!w.cloudOn() && !w.agyOn() && !vip && !w.gate()) {   // a cloud or Antigravity build spends none of the week
+    if (!w.agyOn() && !vip && !w.gate()) {          // an Antigravity build spends none of the week
       gateWait(w)
       continue
     }

@@ -202,9 +202,9 @@ It changes nothing itself: each drift becomes one docs item. Only four dev pages
 ## The API credit (2026-10-21)
 
 Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure
-it works like a radio button"): subscription, API credit, cloud or Antigravity, exactly one, on the board's SETTINGS card
-(`run-queue.sh source`). Three master switches gate the sources for every runner (the maintainer: "Global is a master
-gate", "Separate switches"): `run-queue.sh api-credit`, `run-queue.sh cloud` and `run-queue.sh antigravity` (below). A switch off means no runner uses that
+it works like a radio button"): subscription, API credit or Antigravity, exactly one, on the board's SETTINGS card
+(`run-queue.sh source`). Two master switches gate the sources for every runner (the maintainer: "Global is a master
+gate", "Separate switches"): `run-queue.sh api-credit` and `run-queue.sh antigravity` (below). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
 When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session takes the
@@ -221,7 +221,7 @@ antigravity usage doesn't block work, if exhausted, switch"): its sessions start
 approvals and no input, on the Google AI Pro plan's Claude Sonnet 5.5 or Opus 5.5. None of it counts in the Claude week:
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
-- Three master switches now: `run-queue.sh api-credit`, `cloud` and `antigravity on|off` (state/antigravity.on). On also
+- Two master switches: `run-queue.sh api-credit` and `antigravity on|off` (state/antigravity.on). On also
   takes state/antigravity-until away: pressing it means try now. `run-queue.sh source <runner> antigravity` picks it.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
@@ -292,10 +292,6 @@ development from any github host or machine, so pr-watch-tools has to become par
 folder (the maintainer, 2026-10-21: "queue as a folder, ok"): adding an item commits on `queue` only, so main never
 moves. A change only under `dev/` makes no release. Then the clone takes main by a fast-forward, never over its own
 edits; while it cannot, the item stays Live and the board says why. Runner files the clone took: `run-queue.sh restart`.
-
-Built in the cloud (2026-10-16, the maintainer: "yes" to building in the cloud until the included cloud credit ends;
-`specs/cloud-builds.md`): with a runner's source on cloud and the cloud switch on, `claude --cloud` builds the item on a
-branch `cloud/<slug>`, and the runner goes on as for a local READY. The usage gate does not hold a cloud build.
 
 ## Health, the dev board and the session
 

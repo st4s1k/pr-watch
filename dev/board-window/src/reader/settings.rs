@@ -15,7 +15,7 @@ const LANES: [(&str, &str); 5] = [
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];
-const SOURCES: [&str; 4] = ["subscription", "api", "cloud", "antigravity"];
+const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
 
 /// A /config name: no space, nothing a shell would read
 fn model_ok(m: &str) -> bool {
@@ -42,7 +42,9 @@ fn stage(got: Option<&Value>, model: &str) -> Value {
 fn lane(got: &Map<String, Value>) -> Value {
     let source = match got.get("source").and_then(Value::as_str) {
         Some(s) if SOURCES.contains(&s) => s,
-        _ if got.get("cloud") == Some(&json!(true)) => "cloud",
+        // a stored cloud, or cloud: true from before the sources: the cloud left the sources (2026-10-30)
+        Some("cloud") => "subscription",
+        _ if got.get("cloud") == Some(&json!(true)) => "subscription",
         _ => "api",
     };
     let workflows = got.get("workflows") == Some(&json!(true));

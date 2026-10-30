@@ -160,16 +160,6 @@ test('no worktree: stopping, said', async () => {
   assert.equal(w.said.at(-1), `stopping: no worktree at ${WT} for tools/first-item (see queue.log)`)
 })
 
-test('cloud on: the usage gate does not hold the runner, as the build spends the cloud credit, not the week', async () => {
-  const w = toolsKit()
-  w.cloud = true
-  w.items = ['', '']
-  w.gates = [false, false]
-  assert.equal(await toolsLoop(w), 'stopped')
-  assert.ok(!w.said.some((line) => line.startsWith('paused by the usage gate')))
-  assert.equal(w.slept, 2 * IDLE_WAIT)
-})
-
 test('Antigravity on: the usage gate is not asked, as its builds spend none of the Claude week', async () => {
   const w = toolsKit()
   w.agy = true

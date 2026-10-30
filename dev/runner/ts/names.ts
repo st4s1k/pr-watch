@@ -11,7 +11,7 @@ export const slugOf = (title: string) =>
 export const partFile = (state: string, lane: string, title: string) => `${state}/items/${lane}-${slugOf(title)}.item`
 
 // <prefix>/<slug of title>, or -2, -3 … after it while <taken> says that name is taken (a parked item's branch, an
-// earlier cloud try's)
+// earlier try's)
 export function freeName(prefix: string, title: string, taken: (name: string) => boolean) {
   const name = `${prefix}/${slugOf(title)}`
   let free = name

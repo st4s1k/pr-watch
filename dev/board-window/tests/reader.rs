@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Command;
 
 /// The fields of the read that files alone give
-const FIELDS: [&str; 10] = [
+const FIELDS: [&str; 9] = [
     "pause",
     "lane_pauses",
     "pause_at",
@@ -20,7 +20,6 @@ const FIELDS: [&str; 10] = [
     "settings",
     "credit",
     "api_credit",
-    "cloud_on",
     "antigravity_on",
     "antigravity_until",
 ];
@@ -105,7 +104,6 @@ fn the_network_red_and_marks_waiting() {
         r#"{"pause-here": "Fix the thing", "seen": "x"}"#,
     );
     put(&w, "PAUSE-AT-tools", "Old mark\n");
-    put(&w, "cloud.on", "");
     put(&w, "antigravity.on", "");
     put(&w, "antigravity-until", "1793386606\n");
     put(&w, "api-credit.json", r#"{"spent": 0}"#);
@@ -133,9 +131,11 @@ fn a_paused_runner_and_a_stop_in_the_new_and_the_old_names() {
     put(
         &w,
         "sessions.json",
-        r#"{"bugs": {"model": "default", "effort": "low", "cloud": true}}"#,
+        r#"{"bugs": {"model": "default", "effort": "low", "cloud": true}, "tools": {"source": "cloud"}}"#,
     );
     let said = agree(&w);
+    assert_eq!(said["settings"]["bugs"]["source"], "subscription"); // the old cloud: true, the cloud left the sources
+    assert_eq!(said["settings"]["tools"]["source"], "subscription"); // a stored "cloud" the same
     assert_eq!(said["stop"]["how"], "after");
     assert_eq!(said["lane_pauses"]["testfix"], "05:40");
     put(&w, ".lane-ids", "x");

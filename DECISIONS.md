@@ -4233,6 +4233,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-27): a ticket whose status comment says QA cannot test it ("Can QA test it: No") is moved to Closed
   when its PR merges, never to Ready to Test, whatever the merge row says. The maintainer, of API-5151 (test code only,
   sent to Ready to Test): "a ticket that QA can't test should not go in ready for test", then "closed".
+  Then (2026-10-30): the status comment's State column is filled by prw from GitHub, never typed by a session: each row's
+  PR is read again at every post or `--update` of that comment, "Open", "Merged (`<merge sha>`)" or "Closed" (closed
+  unmerged), every row and not only the subtask that edits it; "Unknown" when GitHub does not answer. The maintainer,
+  of API-5127's comment showing platform #369 and orders #167 "Open" a day after both merged: "isn't \"Open\"
+  incorrect", then "yes" to prw filling it. Built in `prw jira comment` (rust/features/jira/src/states.rs).
   Then (2026-10-09 23:40): the one Jira move that exists first (To Do to In Progress when Build it starts, v1.145.0)
   is confirmed. The maintainer: "it's good to update jira status". Also "ok when ships then we'll integrate":
   ticket-workflow joined Your instructions when part 4 shipped (v1.150.0, v1.151.0); a skill taken as rules only adds

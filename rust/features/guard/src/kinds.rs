@@ -63,8 +63,18 @@ const DECIDED: Word = word("decided", &[""], "record a choice the rules settled"
 const CHANGE: Word = word("change", &[""], "hand a change to the PR's fix session");
 const JIRA: Word = word(
     "jira",
-    &["comment", "transition"],
-    "comment on your ticket or move it",
+    &[
+        "comment",
+        "transition",
+        "fetch",
+        "root",
+        "text",
+        "render",
+        "attachments",
+        "changes",
+        "description",
+    ],
+    "comment on your ticket, move it, or read any ticket",
 );
 
 const REVIEW: Spec = Spec {

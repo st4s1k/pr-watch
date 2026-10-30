@@ -1,0 +1,190 @@
+//! Your Jira tickets, read at each check and kept whole in `pr-watch.db` (`tickets-read`): every issue assigned to you,
+//! done or not, in Jira's rank, then the subtasks of your open tickets whoever's. Each issue is one row of facts; the
+//! tab's words are view.rs's.
+use prw_core::jira::{Fail, Jira};
+use prw_core::store::Connection;
+use prw_core::{clock, keep};
+use serde_json::{json, Value};
+
+pub const KEY: &str = "tickets-read";
+const BASE: [&str; 8] = [
+    "summary",
+    "status",
+    "issuetype",
+    "priority",
+    "parent",
+    "issuelinks",
+    "components",
+    "description",
+];
+const PAGES: usize = 50;
+const CHUNK: usize = 100;
+pub const DONE: &str = "done";
+pub const TODO: &str = "new";
+pub const PROGRESS: &str = "indeterminate";
+
+/// The fields this site names Sprint and story points.
+pub struct Ids {
+    sprint: Option<String>,
+    points: Vec<String>,
+}
+
+fn ids(jira: &Jira) -> Ids {
+    let listed = jira.get("/rest/api/3/field").unwrap_or(Value::Null);
+    let named = |wanted: &[&str]| -> Vec<String> {
+        listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|field| wanted.contains(&field["name"].as_str().unwrap_or("")))
+            .filter_map(|field| field["id"].as_str().map(String::from))
+            .collect()
+    };
+    Ids {
+        sprint: named(&["Sprint"]).into_iter().next(),
+        points: named(&["Story Points", "Story point estimate"]),
+    }
+}
+
+/// Every issue of `jql`, page by page, cut at PAGES pages.
+fn issues(jira: &Jira, jql: &str, ids: &Ids) -> Result<Vec<Value>, Fail> {
+    let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
+    fields.extend(ids.sprint.clone());
+    fields.extend(ids.points.clone());
+    let (mut found, mut token) = (Vec::new(), None::<String>);
+    for _ in 0..PAGES {
+        let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
+        if let Some(token) = &token {
+            body["nextPageToken"] = json!(token);
+        }
+        let page = jira.search(&body)?;
+        found.extend(page["issues"].as_array().cloned().unwrap_or_default());
+        token = page["nextPageToken"].as_str().map(String::from);
+        if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
+            break;
+        }
+    }
+    Ok(found)
+}
+
+fn shaped(sprint: &Value, state: &str) -> Value {
+    let end = if state == "closed" {
+        sprint["completeDate"]
+            .as_str()
+            .or(sprint["endDate"].as_str())
+    } else {
+        sprint["endDate"].as_str()
+    };
+    json!({"id": sprint["id"], "name": sprint["name"].as_str().unwrap_or(""), "state": state,
+        "start": sprint["startDate"], "end": end})
+}
+
+/// The sprint a ticket counts in: an active one (ends first), else the next future one.
+fn sprint(values: &[Value]) -> Option<Value> {
+    for (state, by) in [("active", "endDate"), ("future", "startDate")] {
+        let mut found: Vec<&Value> = values.iter().filter(|one| one["state"] == state).collect();
+        found.sort_by_key(|one| one[by].as_str().unwrap_or("9999").to_string());
+        if let Some(first) = found.first() {
+            return Some(shaped(first, state));
+        }
+    }
+    None
+}
+
+/// The last closed sprint a ticket was in: where its Done shows.
+fn past(values: &[Value]) -> Option<Value> {
+    values
+        .iter()
+        .filter(|one| one["state"] == "closed")
+        .map(|one| shaped(one, "closed"))
+        .max_by_key(|one| one["end"].as_str().unwrap_or("").to_string())
+}
+
+fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
+    let fields = &issue["fields"];
+    let key = issue["key"].as_str().unwrap_or("");
+    let sprints: Vec<Value> = ids
+        .sprint
+        .as_ref()
+        .and_then(|id| fields[id.as_str()].as_array().cloned())
+        .unwrap_or_default();
+    let points = ids
+        .points
+        .iter()
+        .find_map(|id| fields[id.as_str()].as_f64());
+    let parent = fields["parent"]["key"].as_str().map(|parent| {
+        json!({"key": parent, "title": fields["parent"]["fields"]["summary"].as_str().unwrap_or("")})
+    });
+    let assignee = &fields["assignee"];
+    json!({
+        "key": key, "title": fields["summary"].as_str().unwrap_or(""), "url": format!("{site}/browse/{key}"),
+        "status": fields["status"]["name"].as_str().unwrap_or(""),
+        "category": fields["status"]["statusCategory"]["key"].as_str().unwrap_or(""),
+        "type": fields["issuetype"]["name"].as_str().unwrap_or(""),
+        "subtask": fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
+        "priority": fields["priority"]["name"].as_str().unwrap_or(""),
+        "points": points, "parent": parent, "sprint": sprint(&sprints), "past": past(&sprints),
+        "assignee": assignee["displayName"].as_str().unwrap_or(""),
+        "mine": assignee["accountId"].as_str() == Some(me) && !me.is_empty(),
+        "descriptionDoc": fields["description"],
+    })
+}
+
+/// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
+pub fn fetch(jira: &Jira, now: i64) -> Result<Value, Fail> {
+    let me = jira.get("/rest/api/3/myself")?;
+    let me_id = me["accountId"].as_str().unwrap_or("");
+    let ids = ids(jira);
+    let site = jira.site();
+    let mine: Vec<Value> = issues(jira, "assignee = currentUser() ORDER BY Rank ASC", &ids)?
+        .iter()
+        .map(|issue| row(site, issue, &ids, me_id))
+        .collect();
+    let parents: Vec<&str> = mine
+        .iter()
+        .filter(|one| one["category"] != DONE && one["subtask"] == false)
+        .filter_map(|one| one["key"].as_str())
+        .collect();
+    let mut family = Vec::new();
+    for chunk in parents.chunks(CHUNK) {
+        let jql = format!(
+            "parent in ({}) AND issuetype in subTaskIssueTypes() ORDER BY Rank ASC",
+            chunk.join(", ")
+        );
+        for issue in issues(jira, &jql, &ids)? {
+            let one = row(site, &issue, &ids, me_id);
+            if !mine.iter().any(|have| have["key"] == one["key"]) {
+                family.push(one);
+            }
+        }
+    }
+    Ok(
+        json!({"site": site, "at": clock::stamp(now), "me": me["displayName"].as_str().unwrap_or(""),
+        "rows": mine, "family": family, "sprints": ids.sprint.is_some(), "points": !ids.points.is_empty()}),
+    )
+}
+
+/// The kept read, `{}` before the first.
+pub fn kept(conn: &Connection) -> Value {
+    keep::serve_get(conn, KEY)
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+pub fn keep_read(conn: &mut Connection, read: &Value) {
+    let _ = keep::serve_put(conn, KEY, &read.to_string());
+}
+
+/// Every row of the read, yours then the family's.
+pub fn all(read: &Value) -> Vec<&Value> {
+    ["rows", "family"]
+        .iter()
+        .flat_map(|name| read[name].as_array().into_iter().flatten())
+        .collect()
+}
+
+pub fn done(row: &Value) -> bool {
+    row["category"] == DONE
+}

@@ -322,7 +322,7 @@ fn the_ground_and_the_door() {
         "{}",
         played.out
     );
-    let jira = FakeJira::start(&[("/rest/api/2/issue/ABC-1", r#"{"key": "ABC-1"}"#)]);
+    let jira = FakeJira::start(&[("GET /rest/api/2/issue/ABC-1", r#"{"key": "ABC-1"}"#)]);
     let url = jira.url.trim_start_matches("http://").to_string();
     let mut stream = std::net::TcpStream::connect(&url).unwrap();
     std::io::Write::write_all(&mut stream, b"GET /rest/api/2/issue/ABC-1 HTTP/1.1\r\n\r\n")
@@ -330,6 +330,11 @@ fn the_ground_and_the_door() {
     let mut reply = String::new();
     std::io::Read::read_to_string(&mut stream, &mut reply).unwrap();
     assert!(reply.contains("ABC-1"), "{reply}");
-    assert_eq!(jira.requests(), ["GET /rest/api/2/issue/ABC-1 HTTP/1.1"]);
+    let seen = jira.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(
+        (seen[0].method.as_str(), seen[0].path.as_str()),
+        ("GET", "/rest/api/2/issue/ABC-1")
+    );
     assert!(git_remote(&sandbox.home()).join("HEAD").exists());
 }

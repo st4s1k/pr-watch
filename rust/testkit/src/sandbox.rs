@@ -59,6 +59,17 @@ impl Sandbox {
         fs::write(self.state().join("config.json"), json).expect("config.json");
     }
 
+    /// Save a Jira login the way `prw jira login` does, in the sandbox's HOME.
+    pub fn jira_login(&self) {
+        let folder = self.home().join(".config").join("jira");
+        fs::create_dir_all(&folder).expect("the jira folder");
+        fs::write(
+            folder.join("credentials"),
+            "JIRA_EMAIL=me@example.test\nJIRA_TOKEN=secret-token\n",
+        )
+        .expect("credentials");
+    }
+
     pub fn state(&self) -> PathBuf {
         self.root.join("state")
     }

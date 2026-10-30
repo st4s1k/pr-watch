@@ -4,11 +4,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
-/// A fake Jira: an HTTP server on a free local port answering each path with its canned body (404 for any other),
-/// and keeping every request line. Stopped when dropped.
+/// One request the fake Jira got.
+#[derive(Clone, Debug)]
+pub struct Seen {
+    pub method: String,
+    /// The path with its query, as sent.
+    pub path: String,
+    pub body: String,
+}
+
+/// A fake Jira: an HTTP server on a free local port answering each `METHOD /path` with its canned body (404 for any
+/// other), and keeping every request with its body. A route listed again is the next answer for it (the last one
+/// repeats), so a status can change after a move. A body of "" answers 204. Stopped when dropped.
 pub struct FakeJira {
     pub url: String,
-    requests: Arc<Mutex<Vec<String>>>,
+    seen: Arc<Mutex<Vec<Seen>>>,
     stop: Arc<AtomicBool>,
     server: Option<JoinHandle<()>>,
 }
@@ -19,46 +29,120 @@ impl FakeJira {
         let url = format!("http://{}", listener.local_addr().expect("an address"));
         let routes: Vec<(String, String)> = routes
             .iter()
-            .map(|(path, body)| (path.to_string(), body.to_string()))
+            .map(|(key, body)| (key.to_string(), body.to_string()))
             .collect();
-        let requests = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let server = {
-            let (requests, stop) = (requests.clone(), stop.clone());
+            let (seen, stop) = (seen.clone(), stop.clone());
             thread::spawn(move || {
                 for stream in listener.incoming().flatten() {
                     if stop.load(Ordering::SeqCst) {
                         break;
                     }
-                    answer(stream, &routes, &requests);
+                    answer(stream, &routes, &seen);
                 }
             })
         };
         FakeJira {
             url,
-            requests,
+            seen,
             stop,
             server: Some(server),
         }
     }
 
-    /// The request lines so far, like `GET /rest/api/2/issue/ABC-1 HTTP/1.1`.
-    pub fn requests(&self) -> Vec<String> {
-        self.requests.lock().expect("requests").clone()
+    /// Every request so far, in order.
+    pub fn seen(&self) -> Vec<Seen> {
+        self.seen.lock().expect("seen").clone()
+    }
+
+    /// The writes so far: every request that is not a GET (a search is a POST that only reads).
+    pub fn writes(&self) -> Vec<Seen> {
+        self.seen()
+            .into_iter()
+            .filter(|one| one.method != "GET" && !one.path.ends_with("/search/jql"))
+            .collect()
     }
 }
 
-fn answer(mut stream: TcpStream, routes: &[(String, String)], requests: &Mutex<Vec<String>>) {
+fn read_request(stream: &mut TcpStream) -> Option<Seen> {
+    let mut data = Vec::new();
     let mut buffer = [0u8; 4096];
-    let read = stream.read(&mut buffer).unwrap_or(0);
-    let text = String::from_utf8_lossy(&buffer[..read]);
-    let line = text.lines().next().unwrap_or_default().to_string();
-    let path = line.split(' ').nth(1).unwrap_or_default();
-    let found = routes.iter().find(|(route, _)| route == path);
-    let (status, body) = found.map_or(("404 Not Found", "{}"), |(_, body)| {
-        ("200 OK", body.as_str())
-    });
-    requests.lock().expect("requests").push(line);
+    let head_end = loop {
+        let read = stream.read(&mut buffer).ok()?;
+        if read == 0 {
+            return None;
+        }
+        data.extend_from_slice(&buffer[..read]);
+        if let Some(at) = data.windows(4).position(|window| window == b"\r\n\r\n") {
+            break at + 4;
+        }
+    };
+    let head = String::from_utf8_lossy(&data[..head_end]).into_owned();
+    let length: usize = head
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            name.eq_ignore_ascii_case("content-length")
+                .then(|| value.trim().parse().ok())?
+        })
+        .unwrap_or(0);
+    while data.len() < head_end + length {
+        let read = stream.read(&mut buffer).ok()?;
+        if read == 0 {
+            break;
+        }
+        data.extend_from_slice(&buffer[..read]);
+    }
+    let first = head.lines().next().unwrap_or_default();
+    let mut parts = first.split(' ');
+    Some(Seen {
+        method: parts.next().unwrap_or_default().to_string(),
+        path: parts.next().unwrap_or_default().to_string(),
+        body: String::from_utf8_lossy(&data[head_end..]).into_owned(),
+    })
+}
+
+fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<Seen>>) {
+    let Some(request) = read_request(&mut stream) else {
+        return;
+    };
+    let exact = format!("{} {}", request.method, request.path);
+    let bare = format!(
+        "{} {}",
+        request.method,
+        request.path.split('?').next().unwrap_or_default()
+    );
+    let mut log = seen.lock().expect("seen");
+    let key = if routes.iter().any(|(route, _)| *route == exact) {
+        exact
+    } else {
+        bare
+    };
+    let listed: Vec<&String> = routes
+        .iter()
+        .filter(|(route, _)| *route == key)
+        .map(|(_, body)| body)
+        .collect();
+    let earlier = log
+        .iter()
+        .filter(|one| {
+            format!("{} {}", one.method, one.path) == key
+                || format!(
+                    "{} {}",
+                    one.method,
+                    one.path.split('?').next().unwrap_or_default()
+                ) == key
+        })
+        .count();
+    let (status, body) = match listed.get(earlier.min(listed.len().saturating_sub(1))) {
+        Some(body) if body.is_empty() => ("204 No Content", ""),
+        Some(body) => ("200 OK", body.as_str()),
+        None => ("404 Not Found", r#"{"errorMessages":["no such route"]}"#),
+    };
+    log.push(request);
+    drop(log);
     let reply = format!(
         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()

@@ -9,6 +9,7 @@ members = [
     "features/fix",
     "features/guard",
     "features/health",
+    "features/jira",
     "features/libfile",
     "features/loop",
     "features/merge",
@@ -40,6 +41,7 @@ flate2 = { version = "1.1.10", default-features = false, features = ["rust_backe
 getrandom = "0.3.4"
 libc = "0.2.191"
 portable-pty = "0.9.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls"] }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -61,6 +63,7 @@ prw-errors = { path = "features/errors" }
 prw-fix = { path = "features/fix" }
 prw-guard = { path = "features/guard" }
 prw-health = { path = "features/health" }
+prw-jira = { path = "features/jira" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }
 prw-merge = { path = "features/merge" }

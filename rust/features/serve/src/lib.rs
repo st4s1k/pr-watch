@@ -4,6 +4,7 @@ mod action;
 mod address;
 mod app;
 mod cards;
+mod chatroutes;
 mod files;
 mod fixpress;
 mod guard;
@@ -37,8 +38,8 @@ use tokio::sync::{broadcast, watch};
 use app::{App, Shared};
 use prw_loop::Watcher;
 
-pub use quit::press;
 pub use quit::run as quit;
+pub use quit::{get, press};
 
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
 pub fn run(state_dir: &Path, args: &Args, registry: Registry) -> Reply {

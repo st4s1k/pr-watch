@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 16] = [
+pub const ENTRIES: [Entry; 17] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -48,6 +48,11 @@ pub const ENTRIES: [Entry; 16] = [
         path: "jobs/<session>/",
         owner: "prw-sessions' launch",
         lifetime: "the folder of a session that has none given",
+    },
+    Entry {
+        path: "chats/<id>/",
+        owner: "prw-chat's session start",
+        lifetime: "the folder a chat's session works in; its thread is in pr-watch.db",
     },
     Entry {
         path: "checkouts/.repos/<repo>/",
@@ -101,6 +106,11 @@ pub fn db(state_dir: &Path) -> PathBuf {
 
 pub fn checkouts(state_dir: &Path) -> PathBuf {
     state_dir.join("checkouts")
+}
+
+/// The folder a chat's session works in.
+pub fn chat_folder(state_dir: &Path, id: &str) -> PathBuf {
+    state_dir.join("chats").join(id)
 }
 
 pub fn logs(state_dir: &Path) -> PathBuf {

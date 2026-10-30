@@ -33,14 +33,32 @@ fn running(state_dir: &Path) -> Result<Option<Running>, wire::Failure> {
 
 /// A POST with a JSON body to the running prw serve, as the page makes it; its answer's body.
 fn post(serve: &Running, path: &str, body: &str) -> Result<String, wire::Failure> {
+    request(serve, "POST", path, body).map(|(_, body)| body)
+}
+
+/// `GET path` of the running prw serve, as the page makes it: (the status, the body). Why not, when none runs.
+pub fn get(state_dir: &Path, path: &str) -> Result<(u16, String), wire::Failure> {
+    let serve = running(state_dir)?.ok_or_else(|| {
+        refused("prw serve is not running: the page's addresses are read from it")
+    })?;
+    request(&serve, "GET", path, "")
+}
+
+fn request(
+    serve: &Running,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> Result<(u16, String), wire::Failure> {
     let mut stream = TcpStream::connect_timeout(&serve.to, Duration::from_secs(2))
         .map_err(|why| usage(why.to_string()))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(660)))
         .map_err(|why| usage(why.to_string()))?;
     let (port, token) = (serve.port, &serve.token);
+    let join = if path.contains('?') { '&' } else { '?' };
     let text = format!(
-        "POST {path}?t={token} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
+        "{method} {path}{join}t={token} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
@@ -49,9 +67,13 @@ fn post(serve: &Running, path: &str, body: &str) -> Result<String, wire::Failure
         .map_err(|why| usage(why.to_string()))?;
     let mut raw = String::new();
     let _ = stream.read_to_string(&mut raw);
-    Ok(raw
-        .split_once("\r\n\r\n")
-        .map_or(String::new(), |(_, body)| body.to_string()))
+    let (head, body) = raw.split_once("\r\n\r\n").unwrap_or(("", ""));
+    let status = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .unwrap_or(0);
+    Ok((status, body.to_string()))
 }
 
 pub fn run(state_dir: &Path) -> Reply {

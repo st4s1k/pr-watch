@@ -26,9 +26,18 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         .map(String::as_str)
         .filter(|arg| !arg.starts_with('-'))
         .unwrap_or("");
-    // a word with no forms takes its own arguments after it; one with forms takes one of them first
+    if word.name == "sessions" {
+        return sessions(args);
+    }
+    // a word with no forms takes its own arguments after it; one with forms takes one of them first. A form that
+    // ends in `/` stands for every address that starts with it.
     let has_forms = word.forms.iter().any(|form| !form.is_empty());
-    if has_forms && !word.forms.contains(&form) {
+    let fits = word.forms.contains(&form)
+        || word
+            .forms
+            .iter()
+            .any(|one| one.ends_with('/') && form.starts_with(one));
+    if has_forms && !fits {
         let forms: Vec<&str> = word
             .forms
             .iter()
@@ -41,6 +50,18 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         return jira(args, limits);
     }
     Ok(())
+}
+
+/// `prw sessions <chat> list | read <who> | tell <who> "<text>"`: a chat talks to the sessions of its card, never starts or
+/// ends one (PR Watch's own `sessions start` is not a chat's word).
+fn sessions(args: &[String]) -> Result<(), String> {
+    let id = args
+        .get(1)
+        .is_some_and(|id| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()));
+    if id && ["list", "read", "tell"].contains(&args.get(2).map_or("", String::as_str)) {
+        return Ok(());
+    }
+    Err("prw sessions takes <chat> list | read <who> | tell <who> \"<text>\"".into())
 }
 
 /// `prw jira`: a comment, the QA note, or a move with an id, only on the ticket, its story and the story's subtasks; `description

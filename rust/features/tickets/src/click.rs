@@ -58,7 +58,12 @@ pub fn press(
         job_kind: None,
     };
     match door::move_key(conn, reg, &call, now) {
-        Ok(_) => (true, String::new()),
+        Ok(_) => {
+            if event == "build_it" {
+                crate::mirror::built(conn, key, "you", now);
+            }
+            (true, String::new())
+        }
         Err(failure) => (false, failure.line),
     }
 }

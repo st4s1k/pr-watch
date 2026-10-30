@@ -1,0 +1,117 @@
+//! `prw serve`: the page as it is, its token, the event stream and the phone's listener. The addresses of the cards
+//! are in prw-cards; what this crate serves is the page and what the page keeps.
+mod address;
+mod app;
+mod cards;
+mod files;
+mod guard;
+mod page;
+mod phone;
+mod quit;
+mod routes;
+mod stream;
+
+use std::io::Write;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use prw_core::table::Registry;
+use prw_core::wire::{usage, Args, Reply};
+use prw_core::{log, paths, store};
+use tokio::sync::{broadcast, watch};
+
+use app::{App, Shared};
+
+pub use quit::run as quit;
+
+/// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
+pub fn run(state_dir: &Path, args: &Args, registry: Registry) -> Reply {
+    let pages = page::find_dir(args.flag("--page-dir")).map_err(usage)?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|why| usage(format!("no runtime: {why}")))?;
+    runtime.block_on(serve(state_dir, pages, registry))?;
+    runtime.shutdown_timeout(Duration::from_secs(2));
+    Ok(String::new())
+}
+
+async fn serve(
+    state_dir: &Path,
+    pages: std::path::PathBuf,
+    registry: Registry,
+) -> Result<(), prw_core::wire::Failure> {
+    let db = paths::db(state_dir);
+    let mut conn = store::open(&db).map_err(usage)?;
+    let token = address::token(&mut conn)?;
+    let listener = address::bind(&mut conn).await?;
+    let port = listener
+        .local_addr()
+        .map_err(|why| usage(why.to_string()))?
+        .port();
+    std::panic::set_hook(Box::new(|info| {
+        log::action(&format!("serve: a task panicked: {info}"))
+    }));
+    let (hub, _) = broadcast::channel(64);
+    let (quit, mut quit_heard) = watch::channel(false);
+    let shared = Arc::new(Shared {
+        token: token.clone(),
+        state_dir: state_dir.to_path_buf(),
+        pages,
+        db: Mutex::new(conn),
+        hub: hub.clone(),
+        phone: phone::Phone::default(),
+        registry,
+        quit,
+    });
+    let local = App {
+        shared: shared.clone(),
+        lan: false,
+        stop: quit_heard.clone(),
+    };
+    tokio::spawn(stream::watch_db(db, hub, quit_heard.clone()));
+    tokio::spawn(phone::follow(
+        shared.clone(),
+        routes::router,
+        quit_heard.clone(),
+    ));
+    println!("http://127.0.0.1:{port}/?t={token}");
+    let _ = std::io::stdout().flush();
+    let service =
+        routes::router(local).into_make_service_with_connect_info::<std::net::SocketAddr>();
+    let ended = async move {
+        tokio::select! {
+            _ = quit_heard.changed() => {}
+            _ = interrupted() => {}
+        }
+    };
+    let serving = axum::serve(listener, service).with_graceful_shutdown(ended);
+    let quit_again = shared.quit.clone();
+    tokio::select! {
+        done = serving => done.map_err(|why| usage(format!("serve: {why}")))?,
+        _ = interrupted() => { let _ = quit_again.send(true); }
+    }
+    log::action("serve: stopped");
+    Ok(())
+}
+
+/// Ctrl-C, or SIGTERM where there is one.
+async fn interrupted() {
+    #[cfg(unix)]
+    {
+        let Ok(mut term) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        else {
+            return std::future::pending().await;
+        };
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
+}

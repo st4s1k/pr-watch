@@ -38,6 +38,9 @@ pub struct Picture {
     pub draft: bool,
     pub head: String,
     pub base: String,
+    pub title: String,
+    /// The head branch's name.
+    pub branch: String,
     pub behind_main: bool,
     pub conflicts: bool,
     pub checks: Checks,

@@ -1,0 +1,13 @@
+//! The page's cards from the kept states and pictures: a PR's state, owner and facts are read, never worked out again.
+//! `status` is /api/status, `summary` is /api/summary, `map` and `diagram` are the Stages map, `public` is
+//! `prw cards --json`.
+mod diagram;
+mod map;
+mod read;
+mod ready;
+mod status;
+
+pub use diagram::{diagram, Part};
+pub use map::{map, Which};
+pub use read::{all, Card};
+pub use status::{public, status, summary};

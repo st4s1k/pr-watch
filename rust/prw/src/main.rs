@@ -1,5 +1,6 @@
 //! prw: PR Watch's own commands, one word each. This file only wires: the words are in `words` and `state`, the
 //! tables come from the feature crates, and everything that touches the outside is in prw-core.
+mod cards;
 mod check;
 mod flowwords;
 mod state;
@@ -11,7 +12,8 @@ use prw_core::table::Registry;
 use prw_core::wire::{finish, usage, Args, Reply};
 use prw_core::{home, log};
 
-const WORDS: &str = "version, db, paths, tables, state, check, logs rotate, daily, libfile";
+const WORDS: &str =
+    "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, cards, libfile";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -48,6 +50,9 @@ fn run(raw: &[String]) -> Reply {
         ["daily"] => words::daily(&state_dir, &registry()),
         ["state", rest @ ..] => state::run(&state_dir, &registry(), &args, rest),
         ["check"] => check::run(&state_dir, &registry(), &args),
+        ["serve"] => prw_serve::run(&state_dir, &args, registry()),
+        ["cards"] => cards::run(&state_dir, &registry(), &args),
+        ["quit"] => prw_serve::quit(&state_dir),
         _ => Err(usage(format!(
             "{} is not a word of prw: {WORDS}",
             words.join(" ")

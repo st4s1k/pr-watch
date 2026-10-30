@@ -1,0 +1,111 @@
+//! The cards' addresses: /api/status, /api/summary and the Stages map. They read the kept states; none calls GitHub.
+use std::collections::HashMap;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use prw_cards::{Part, Which};
+use prw_core::clock;
+use serde_json::{json, Value};
+
+use crate::app::App;
+
+type Ask = Query<HashMap<String, String>>;
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/api/status", get(status))
+        .route("/api/summary", get(summary))
+        .route(
+            "/api/map",
+            get(|app: State<App>, ask: Ask| map(app, ask, Which::Pr)),
+        )
+        .route(
+            "/api/map/review",
+            get(|app: State<App>, ask: Ask| map(app, ask, Which::Review)),
+        )
+        .route(
+            "/api/map/diagram",
+            get(|app: State<App>| picture(app, Part::Pr)),
+        )
+        .route(
+            "/api/map/review/diagram",
+            get(|app: State<App>| picture(app, Part::Review)),
+        )
+}
+
+fn failed(why: impl std::fmt::Display) -> Response {
+    let said = json!({"error": "failed", "message": why.to_string()});
+    (StatusCode::INTERNAL_SERVER_ERROR, Json(said)).into_response()
+}
+
+fn answered<E: std::fmt::Display>(read: Result<Value, E>) -> Response {
+    read.map_or_else(failed, |value| Json(value).into_response())
+}
+
+async fn status(State(app): State<App>) -> Response {
+    let shared = &app.shared;
+    answered(
+        shared
+            .reader()
+            .map_err(|why| why.to_string())
+            .and_then(|conn| {
+                prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
+                    .map_err(|why| why.line)
+            }),
+    )
+}
+
+async fn summary(State(app): State<App>) -> Response {
+    let shared = &app.shared;
+    answered(
+        shared
+            .reader()
+            .map_err(|why| why.to_string())
+            .and_then(|conn| {
+                prw_cards::summary(&shared.state_dir, &conn, &shared.registry)
+                    .map_err(|why| why.line)
+            }),
+    )
+}
+
+async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
+    let shared = &app.shared;
+    if ask.contains_key("ticket") {
+        let said = json!({"ok": false, "message": "No ticket map is kept yet."});
+        return (StatusCode::NOT_FOUND, Json(said)).into_response();
+    }
+    let key = format!(
+        "{}#{}",
+        ask.get("repo").map_or("", String::as_str),
+        ask.get("number").map_or("", String::as_str)
+    );
+    let read = shared
+        .reader()
+        .map_err(|why| why.to_string())
+        .and_then(|conn| {
+            prw_cards::map(&conn, &shared.registry, &key, &which).map_err(|why| why.line)
+        });
+    match read {
+        Ok(Some(found)) => Json(found).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({"ok": false, "message": "Nothing is kept for this PR."})),
+        )
+            .into_response(),
+        Err(why) => failed(why),
+    }
+}
+
+async fn picture(State(app): State<App>, part: Part) -> Response {
+    match prw_cards::diagram(&app.shared.registry, &part) {
+        Some((svg, css)) => Json(json!({"ok": true, "svg": svg, "css": css})).into_response(),
+        None => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"ok": false, "message": "No such part."})),
+        )
+            .into_response(),
+    }
+}

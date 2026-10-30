@@ -18,9 +18,11 @@ const sideGrip = (() => {
     const max = () => Math.max(MIN, Math.floor(grid.clientWidth / 2));
     const clamp = px => Math.min(max(), Math.max(MIN, Math.round(px)));
 
-    function place() {                                   // in the middle of the gap; none while there is no side column
+    function place() {                                   // in the middle of the gap, from the tabs row down; none while there is no side column
       handle.hidden = !width();
       if (handle.hidden) return;
+      const tabs = grid.querySelector(".tabrow");
+      handle.style.top = (tabs ? tabs.offsetTop : 0) + "px";
       handle.style.left = (grid.clientWidth - width() - gap() / 2 - handle.offsetWidth / 2) + "px";
       handle.setAttribute("aria-valuenow", String(Math.round(width())));
       handle.setAttribute("aria-valuemin", String(MIN)); handle.setAttribute("aria-valuemax", String(max()));

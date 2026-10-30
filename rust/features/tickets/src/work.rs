@@ -16,7 +16,7 @@ use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
-use crate::{click, instructions, pick, prs, read};
+use crate::{claims, click, instructions, pick, prs, read};
 
 const NOTE: &str = "ticket-work";
 
@@ -156,31 +156,9 @@ fn started(started: launch::Started, key: &str) -> Result<String, String> {
     }
 }
 
-/// Start on `key`: its repo picked, a checkout of its own, the step read, the plan session launched. A start that
-/// cannot launch leaves nothing kept. On a stopped ticket Start is Resume.
-pub fn start(
-    state_dir: &Path,
-    reg: &Registry,
-    conn: &mut Connection,
-    key: &str,
-    version: &Value,
-    now: i64,
-) -> Result<String, String> {
-    let pinned = click::pinned(conn, key, version)?;
-    match step_of(conn, key).as_deref() {
-        None => {}
-        Some("stopped") => return resume(state_dir, reg, conn, key, version, now),
-        Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
-    }
-    let data = read::kept(conn);
-    let rows = read::all(&data);
-    let row = rows
-        .iter()
-        .find(|row| row["key"] == key)
-        .ok_or_else(|| format!("{key} is not among your tickets: the check reads Jira"))?;
-    if row["mine"] != true {
-        return Err(format!("{key} is not yours in Jira"));
-    }
+/// The repo and checkout `row`'s plan works in: the repo picked (a lone watched repo is the pick), its folder made.
+fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, String> {
+    let key = row["key"].as_str().unwrap_or("");
     let watched = settings::watched(state_dir);
     let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
     let components: Vec<&str> = row["components"]
@@ -201,22 +179,61 @@ pub fn start(
         .or_else(|| (names.len() == 1).then(|| names[0]))
         .unwrap_or("");
     let folder = checkout(state_dir, picked, key)?;
-    let work = Work {
+    Ok(Work {
         repo: picked.into(),
-        folder: folder.clone().unwrap_or_default(),
-    };
-    move_by_you(conn, reg, (key, "read"), pinned, now)?;
-    keep_work(conn, key, &work)?;
-    let input = brief(row, &work, state_dir);
+        folder: folder.unwrap_or_default(),
+    })
+}
+
+/// The plan session of `row`, launched in `work`'s folder with the ticket and your instructions for that repo.
+fn launch_plan(state_dir: &Path, row: &Value, work: &Work) -> Result<String, String> {
+    let key = row["key"].as_str().unwrap_or("");
+    let input = brief(row, work, state_dir);
     let job = Job {
         kind: Kind::Plan,
-        repo: picked,
+        repo: &work.repo,
         pr: "",
         ticket: key,
-        folder: folder.map(Into::into),
+        folder: Some(work.folder.clone())
+            .filter(|folder| !folder.is_empty())
+            .map(Into::into),
         input: &input,
     };
-    match launch::start(state_dir, &job).and_then(|got| started(got, key)) {
+    launch::start(state_dir, &job).and_then(|got| started(got, key))
+}
+
+/// Start on `key`: its repo picked, a checkout of its own, the step read, the plan session launched. A start that
+/// cannot launch leaves nothing kept. On a stopped ticket Start is Resume.
+pub fn start(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let pinned = click::pinned(conn, key, version)?;
+    match step_of(conn, key).as_deref() {
+        None => {}
+        Some("stopped") => return resume(state_dir, reg, conn, key, version, now),
+        Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
+    }
+    if let Some(line) = claims::held(conn, key) {
+        return Err(line);
+    }
+    let data = read::kept(conn);
+    let rows = read::all(&data);
+    let row = rows
+        .iter()
+        .find(|row| row["key"] == key)
+        .ok_or_else(|| format!("{key} is not among your tickets: the check reads Jira"))?;
+    if row["mine"] != true {
+        return Err(format!("{key} is not yours in Jira"));
+    }
+    let work = prepare(state_dir, conn, row)?;
+    move_by_you(conn, reg, (key, "read"), pinned, now)?;
+    keep_work(conn, key, &work)?;
+    match launch_plan(state_dir, row, &work) {
         Ok(said) => {
             log::action(&format!("tickets: {key} started in {}", work.repo));
             Ok(said)
@@ -226,6 +243,32 @@ pub fn start(
             Err(why)
         }
     }
+}
+
+/// The ticket's step is plan and no session works on it: the conversation it had goes on, or, with none, its plan
+/// session starts. Done for a subtask whose sibling ended and for a ticket you let go.
+pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Result<String, String> {
+    let key = row["key"].as_str().unwrap_or("");
+    if !live_sessions_of(conn, key).is_empty() {
+        return Ok(format!("{key}: a session works on it"));
+    }
+    if let Some(session) = last_session(conn, key) {
+        launch::resume_with(
+            state_dir,
+            &session.id,
+            "Go on with the plan: the ticket is yours to work on again.",
+        )?;
+        return Ok(format!("{key}: session {} goes on", session.id));
+    }
+    let work = match work_of(conn, key) {
+        Some(work) => work,
+        None => {
+            let work = prepare(state_dir, conn, row)?;
+            keep_work(conn, key, &work)?;
+            work
+        }
+    };
+    launch_plan(state_dir, row, &work)
 }
 
 /// Stop on `key`: the step stops, its plan and build sessions end. Its branch, folder and plan stay.

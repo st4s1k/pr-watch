@@ -25,6 +25,7 @@ fn record_id() -> Id {
 /// Forgets the last frame's cards
 pub fn start(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(record_id(), Vec::<Drawn>::new()));
+    crate::pin::start(ctx);
 }
 
 /// The cards of the last frame, in the order drawn

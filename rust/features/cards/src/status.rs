@@ -1,0 +1,222 @@
+//! /api/status (the cards part), /api/summary and `prw cards --json`.
+use std::path::Path;
+
+use prw_core::table::Registry;
+use prw_core::wire::Failure;
+use prw_core::{clock, door, paths, settings};
+use serde_json::{json, Value};
+
+use crate::read::{self, Card};
+use crate::ready;
+
+/// Whose turn a PR of someone else is: `me` (it waits for your review), `author`, or `done` (a draft, held).
+fn turn(card: &Card) -> &'static str {
+    match card.state.as_str() {
+        "in_review" => "me",
+        "draft" | "held" => "done",
+        _ => "author",
+    }
+}
+
+fn reason(card: &Card) -> String {
+    let who = if card.pic.author.is_empty() {
+        "the author"
+    } else {
+        card.pic.author.as_str()
+    };
+    match turn(card) {
+        "me" => format!("Needs your review · {who}"),
+        "done" => card.word.clone(),
+        _ => card.say(),
+    }
+}
+
+fn config(state_dir: &Path) -> Value {
+    std::fs::read_to_string(paths::config(state_dir))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// A card's facts as the cards read them, and the owner's words.
+fn facts(card: &Card, host: &str, repo: &str) -> Value {
+    let pic = &card.pic;
+    let url = format!("https://{host}/{repo}/pull/{}", card.number);
+    let ci = match (pic.checks.failing, pic.checks.pending) {
+        (0, 0) => "success",
+        (0, _) => "pending",
+        _ => "failure",
+    };
+    json!({
+        "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
+        "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": pic.author,
+        "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
+        "ci": {"state": ci, "failing": pic.checks.failing, "pending": pic.checks.pending},
+        "behindMain": (pic.behind_main || pic.conflicts).then(|| json!({"branch": pic.branch, "main": pic.base, "conflicts": pic.conflicts})),
+        "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
+        "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
+        "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
+        "stale": false, "queued": null, "background": null, "claim": null, "past": null, "live": [],
+    })
+}
+
+/// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for.
+fn mine(card: &Card, host: &str, repo: &str) -> Value {
+    let mut card_json = facts(card, host, repo);
+    let findings: Vec<Value> = card
+        .items
+        .iter()
+        .filter(|item| item.kind == "finding")
+        .map(
+            |item| json!({"id": item.id, "title": item.id, "state": item.state, "mark": item.word}),
+        )
+        .collect();
+    let open = |kind: &str| card.items.iter().filter(|item| item.kind == kind).count();
+    let extra = json!({
+        "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
+        "changedSince": null, "startsByItself": false, "ready": ready::ready(card),
+        "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": null,
+        "autoFix": null, "fixPush": null, "settle": null, "solve": null, "wait": {"mark": null, "after": null},
+        "fromReviewers": {"count": card.pic.teammate_comments, "items": open("comment")},
+        "myOpenThreads": card.pic.findings, "mine": true,
+    });
+    card_json
+        .as_object_mut()
+        .into_iter()
+        .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
+    card_json
+}
+
+/// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
+fn to_review(card: &Card, host: &str, repo: &str) -> Value {
+    let mut card_json = facts(card, host, repo);
+    let extra = json!({"turn": turn(card), "reason": reason(card), "waitingForReview": turn(card) == "me", "lock": null, "level": null});
+    card_json
+        .as_object_mut()
+        .into_iter()
+        .for_each(|map| map.extend(extra.as_object().cloned().unwrap_or_default()));
+    card_json
+}
+
+fn host_of(host: &str) -> &str {
+    if host.is_empty() {
+        "github.com"
+    } else {
+        host
+    }
+}
+
+pub fn status(
+    state_dir: &Path,
+    conn: &prw_core::store::Connection,
+    reg: &Registry,
+    now: i64,
+) -> Result<Value, Failure> {
+    let cards = read::all(conn, reg)?;
+    let watched = settings::watched(state_dir);
+    let setup = config(state_dir);
+    let mut repos = Vec::new();
+    let mut mine_cards: Vec<(i64, Value)> = Vec::new();
+    for repo in &watched {
+        let own: Vec<&Card> = cards
+            .iter()
+            .filter(|card| card.repo == repo.name && card.open())
+            .collect();
+        let host = host_of(&repo.host);
+        let read_at = own.iter().map(|card| card.read_at).max();
+        mine_cards.extend(
+            own.iter()
+                .filter(|card| card.pic.mine)
+                .map(|card| (card.since, mine(card, host, &repo.repo))),
+        );
+        let prs: Vec<Value> = own
+            .iter()
+            .filter(|card| !card.pic.mine)
+            .map(|card| to_review(card, host, &repo.repo))
+            .collect();
+        repos.push(json!({
+            "name": repo.name, "host": host, "repo": repo.repo, "branch": "main", "prs": prs, "stale": false,
+            "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
+        }));
+    }
+    mine_cards.sort_by_key(|(since, _)| -since);
+    let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
+    Ok(json!({
+        "configured": paths::config(state_dir).is_file(), "loading": loading,
+        "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
+        "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": [],
+        "timeline": timeline(conn)?, "limits": {"lockSlow": 120, "lockStuck": 300, "ageOld": 86400},
+        "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
+        "mineReview": switch(&setup, "mine_review", true), "autoMerge": switch(&setup, "auto_merge", false),
+    }))
+}
+
+fn switch(setup: &Value, name: &str, default: bool) -> Value {
+    json!({"on": setup[name]["on"].as_bool().unwrap_or(default)})
+}
+
+/// The last check's moves, newest first.
+fn timeline(conn: &prw_core::store::Connection) -> Result<Vec<Value>, Failure> {
+    let moves = door::moves(conn, 0)?;
+    Ok(moves
+        .iter()
+        .rev()
+        .filter(|row| !row.refused)
+        .take(80)
+        .map(|row| {
+            let from = if row.from.is_empty() { "new".to_string() } else { row.from.clone() };
+            json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": row.key.split('#').next()})
+        })
+        .collect())
+}
+
+/// /api/summary: what the menu bar shows, with no GitHub call.
+pub fn summary(
+    state_dir: &Path,
+    conn: &prw_core::store::Connection,
+    reg: &Registry,
+) -> Result<Value, Failure> {
+    let cards = read::all(conn, reg)?;
+    let setup = config(state_dir);
+    let open = cards.iter().filter(|card| card.open());
+    let your_turn = open
+        .clone()
+        .filter(|card| !card.pic.mine && turn(card) == "me")
+        .count();
+    let needs = open
+        .filter(|card| {
+            card.pic.mine && ["your_call", "merge_refused"].contains(&card.state.as_str())
+        })
+        .count();
+    Ok(json!({
+        "configured": paths::config(state_dir).is_file(), "off": false, "paused": false, "since": null,
+        "manual": setup["check_interval"].as_u64() == Some(0), "checking": false, "critical": false,
+        "yourTurn": your_turn, "needsYou": needs, "update": null, "running": [],
+    }))
+}
+
+/// `prw cards --json`: the cards of the PRs prw keeps, versioned, for tools outside PR Watch.
+pub fn public(
+    state_dir: &Path,
+    conn: &prw_core::store::Connection,
+    reg: &Registry,
+) -> Result<Value, Failure> {
+    let watched = settings::watched(state_dir);
+    let cards = read::all(conn, reg)?
+        .iter()
+        .map(|card| {
+            let repo = watched.iter().find(|repo| repo.name == card.repo);
+            let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
+                (host_of(&repo.host), repo.repo.as_str())
+            });
+            let mut one = if card.pic.mine {
+                mine(card, host, name)
+            } else {
+                to_review(card, host, name)
+            };
+            one["key"] = json!(card.key);
+            one
+        })
+        .collect::<Vec<_>>();
+    Ok(json!({"version": 1, "cards": cards}))
+}

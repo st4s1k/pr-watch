@@ -1,0 +1,121 @@
+//! The Stages map's data, GET /api/map?repo=&number=: where a PR stands, what it went through and what is left, from
+//! the moves and states prw keeps. A review's (`/api/map/review`) is the same from its pass.
+use prw_core::door;
+use prw_core::table::{Owner, Registry, TableDef};
+use prw_core::wire::Failure;
+use prw_core::{clock, store::Connection};
+use serde_json::{json, Value};
+
+use crate::read::{self, PR};
+
+pub enum Which {
+    /// A PR of yours: its own states.
+    Pr,
+    /// A teammate's PR you review: its review's pass.
+    Review,
+}
+
+/// The kind of owner a state has, as the diagram colours it.
+pub fn kind(owner: Owner) -> &'static str {
+    match owner {
+        Owner::Session(_) => "session",
+        Owner::App => "app",
+        Owner::You => "you",
+        Owner::Github => "github",
+        Owner::Nobody => "stopped",
+    }
+}
+
+fn word<'a>(table: &'a TableDef, id: &'a str) -> &'a str {
+    table.state(id).map_or(id, |state| state.word)
+}
+
+/// The way from `from` to an end state, one state per step, never through a hold.
+fn way(table: &TableDef, from: &str) -> Vec<String> {
+    let mut seen = vec![from.to_string()];
+    let mut queue = vec![vec![from.to_string()]];
+    while !queue.is_empty() {
+        let path = queue.remove(0);
+        let last = path.last().cloned().unwrap_or_default();
+        if table.state(&last).is_some_and(|state| state.end) && path.len() > 1 {
+            return path;
+        }
+        for row in table.next_from(&last).filter(|row| row.event != "hold") {
+            if !seen.iter().any(|id| id == row.to) {
+                seen.push(row.to.to_string());
+                queue.push([path.clone(), vec![row.to.to_string()]].concat());
+            }
+        }
+    }
+    Vec::new()
+}
+
+pub fn map(
+    conn: &Connection,
+    reg: &Registry,
+    key: &str,
+    which: &Which,
+) -> Result<Option<Value>, Failure> {
+    let (tbl, part) = match which {
+        Which::Pr => (PR, "pr"),
+        Which::Review => ("pass", "review"),
+    };
+    let (Some(table), Some(kept)) = (reg.table(tbl), door::read(conn, tbl, key)?) else {
+        return Ok(None);
+    };
+    let moves: Vec<_> = door::moves(conn, 0)?
+        .into_iter()
+        .filter(|row| row.tbl == tbl && row.key == key && !row.refused)
+        .collect();
+    let mut done = Vec::<Value>::new();
+    let mut ids = Vec::<&str>::new();
+    for row in &moves {
+        if !ids.contains(&row.to.as_str()) {
+            ids.push(&row.to);
+        }
+    }
+    for id in ids.iter().filter(|id| **id != kept.state) {
+        let into: Vec<_> = moves.iter().filter(|row| row.to == **id).collect();
+        let (first, last) = (into.first(), into.last());
+        let owner = table.state(id).map_or(Owner::Nobody, |state| state.owner);
+        done.push(json!({
+            "table": part, "state": word(table, id), "label": word(table, id), "kind": kind(owner),
+            "first": first.map(|row| row.at.clone()), "last": last.map(|row| row.at.clone()), "count": into.len(),
+            "by": last.map(|row| row.by.clone()), "why": last.map(|row| row.why.clone()),
+        }));
+    }
+    let taken: Vec<String> = moves
+        .iter()
+        .filter(|row| !row.from.is_empty())
+        .map(|row| format!("{part}:{}>{}", word(table, &row.from), word(table, &row.to)))
+        .collect();
+    let def = table.state(&kept.state);
+    let owner = def.map_or(Owner::Nobody, |state| state.owner);
+    let ended = def.is_some_and(|state| state.end);
+    let going: Vec<Value> = way(table, &kept.state)
+        .iter()
+        .skip(1)
+        .map(|id| json!({"part": part, "state": word(table, id), "label": word(table, id), "who": ""}))
+        .collect();
+    let cards = read::all(conn, reg)?;
+    let me = cards.iter().find(|card| card.key == key);
+    let ticket = me.map(|card| card.pic.ticket.clone()).unwrap_or_default();
+    let prs: Vec<Value> = cards
+        .iter()
+        .filter(|card| !ticket.is_empty() && card.pic.ticket == ticket)
+        .map(|card| json!({"pr": card.key, "state": card.word, "label": card.say()}))
+        .collect();
+    let started = moves.first().map(|row| row.to.as_str());
+    Ok(Some(json!({
+        "ok": true, "pr": key, "ticket": (!ticket.is_empty()).then_some(ticket), "story": null, "prs": prs,
+        "done": done, "taken": taken, "toGo": going,
+        "now": {
+            "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
+            "since": clock::stamp(kept.since),
+            "words": me.map_or(String::new(), |card| card.say()),
+            "running": !ended && !kept.parked && matches!(owner, Owner::Session(_) | Owner::App),
+        },
+        "keptFrom": moves.first().map(|row| row.at.clone()),
+        "partial": started.is_some_and(|id| !["draft", "in_review"].contains(&id)),
+    })))
+}

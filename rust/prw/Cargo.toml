@@ -9,10 +9,12 @@ build = "build.rs"
 
 [dependencies]
 prw-core.workspace = true
+prw-cards.workspace = true
 prw-check.workspace = true
 prw-libfile.workspace = true
 prw-pr.workspace = true
 prw-reviews.workspace = true
+prw-serve.workspace = true
 prw-sessions.workspace = true
 prw-tickets.workspace = true
 serde_json.workspace = true

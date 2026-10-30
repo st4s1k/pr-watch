@@ -1,0 +1,18 @@
+[package]
+name = "prw-serve"
+description = "prw serve: the page as it is, its token, the event stream and the phone's listener"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-cards.workspace = true
+prw-core.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+qrcode.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true

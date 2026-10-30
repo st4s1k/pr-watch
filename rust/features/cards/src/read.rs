@@ -1,0 +1,110 @@
+//! The kept PRs: each one's state with its owner, its latest picture and its items.
+use prw_core::table::Registry;
+use prw_core::wire::Failure;
+use prw_core::{clock, door, keep};
+use prw_pr::picture::Picture;
+
+pub const PR: &str = "pr";
+const ITEM: &str = "item";
+
+/// One item of a PR: a finding, a comment, a handed change or a failing check.
+pub struct Item {
+    pub id: String,
+    pub kind: String,
+    pub state: String,
+    pub word: String,
+}
+
+pub struct Card {
+    pub key: String,
+    pub repo: String,
+    pub number: u64,
+    pub state: String,
+    pub word: String,
+    /// The owner as the table says it: `you`, `app`, `github`, `fix session`, `nobody`.
+    pub owner: String,
+    pub since: i64,
+    pub read_at: i64,
+    pub parked: bool,
+    pub why: String,
+    pub pic: Picture,
+    pub items: Vec<Item>,
+    pub ended: bool,
+}
+
+impl Card {
+    /// The owner as people read it.
+    pub fn owner_name(&self) -> String {
+        match self.owner.as_str() {
+            "github" => "GitHub".into(),
+            "app" => "PR Watch".into(),
+            "nobody" => String::new(),
+            other => other.into(),
+        }
+    }
+
+    /// The state and its owner as one name: "Conflicts with main · conflict session".
+    pub fn say(&self) -> String {
+        match self.owner_name() {
+            owner if owner.is_empty() => self.word.clone(),
+            owner => format!("{} · {owner}", self.word),
+        }
+    }
+
+    pub fn open(&self) -> bool {
+        !self.ended
+    }
+}
+
+/// Every PR prw keeps, by key.
+pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Card>, Failure> {
+    let table = reg.table(PR);
+    let items = door::list(conn, reg, Some(ITEM))?;
+    let mut cards = Vec::new();
+    for kept in door::list(conn, reg, Some(PR))? {
+        let (repo, number) = kept.key.rsplit_once('#').unwrap_or((&kept.key, "0"));
+        let pic: Picture = keep::picture(conn, PR, &kept.key)?
+            .and_then(|facts| serde_json::from_str(&facts).ok())
+            .unwrap_or_default();
+        let prefix = format!("{}/", kept.key);
+        let kinds = keep::items_of(conn, &kept.key)?;
+        let rows = items.iter().filter_map(|item| {
+            let id = item.key.strip_prefix(&prefix)?;
+            let kind = kinds.iter().find(|(name, _)| name == id)?.1.clone();
+            Some(Item {
+                id: id.into(),
+                kind,
+                state: item.state.clone(),
+                word: item.word.clone(),
+            })
+        });
+        cards.push(Card {
+            repo: repo.into(),
+            number: number.parse().unwrap_or(0),
+            ended: table
+                .and_then(|t| t.state(&kept.state))
+                .is_some_and(|s| s.end),
+            since: clock::parse(&kept.since).unwrap_or(0),
+            read_at: picture_at(conn, &kept.key),
+            key: kept.key,
+            state: kept.state,
+            word: kept.word,
+            owner: kept.owner,
+            parked: kept.parked,
+            why: kept.why,
+            pic,
+            items: rows.collect(),
+        });
+    }
+    Ok(cards)
+}
+
+/// When the picture of `key` was kept.
+fn picture_at(conn: &prw_core::store::Connection, key: &str) -> i64 {
+    conn.query_row(
+        "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
+        [PR, key],
+        |row| row.get(0),
+    )
+    .unwrap_or(0)
+}

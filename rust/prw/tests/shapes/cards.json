@@ -1,0 +1,10 @@
+[
+ "version",
+ "cards[].key",
+ "cards[].repo",
+ "cards[].number",
+ "cards[].state",
+ "cards[].stateWord",
+ "cards[].owner",
+ "cards[].stateName"
+]

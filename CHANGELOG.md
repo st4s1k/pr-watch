@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### prw serve gives the page and its cards
+
+- **Added** Nothing changes for you yet. `prw serve` serves the page as it is, and `prw cards --json` lists the cards,
+  but the Python app still runs until the switch.
+- **Added** `prw serve` keeps its port and token, so the phone's address stays the same after a restart.
+  `prw quit` stops it.
+- **Added** `/api/status`, `/api/summary` and the Stages map are read from the kept states and never call GitHub.
+
 ### prw keeps a PR's state, reads GitHub in batches and keeps its items as rows
 - **Added** Nothing changes for you yet: nothing calls `prw`. `prw state pictures` takes every PR's whole picture in one call and keeps the latest. Each state acts only on its own facts.
 - **Added** `prw state done <key> <outcome> --job <id>` ends a job and starts the next owner once. A conflict, staged fixes, behind main, a change you asked for, a failing check, findings, a review and the merge come in that order.

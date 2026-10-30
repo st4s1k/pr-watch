@@ -1,0 +1,48 @@
+//! What the routes share: the token, the folders, the db, the stream's channel and the phone's listener. Each listener
+//! has its own `App`: the computer's own address, and the phone's.
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use tokio::sync::{broadcast, watch};
+
+use crate::phone::Phone;
+
+pub struct Shared {
+    pub token: String,
+    pub state_dir: PathBuf,
+    pub pages: PathBuf,
+    /// The one connection that writes; readers open their own.
+    pub db: Mutex<Connection>,
+    pub hub: broadcast::Sender<String>,
+    pub phone: Phone,
+    pub registry: Registry,
+    /// Quit: prw serve ends.
+    pub quit: watch::Sender<bool>,
+}
+
+#[derive(Clone)]
+pub struct App {
+    pub shared: Arc<Shared>,
+    /// A request on the phone's listener.
+    pub lan: bool,
+    /// This listener ends (Quit, or phone access off).
+    pub stop: watch::Receiver<bool>,
+}
+
+impl Shared {
+    /// A connection of its own for a read: the writing one is not held while the cards are put together.
+    pub fn reader(&self) -> Result<Connection, String> {
+        prw_core::store::open(&prw_core::paths::db(&self.state_dir))
+    }
+
+    pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {
+        work(
+            &mut self
+                .db
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        )
+    }
+}

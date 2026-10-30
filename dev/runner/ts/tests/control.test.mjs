@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff } from '../control.ts'
+import { holdsOf, pause, pauseAt, resume, RUNNERS, setWait, startAll, startOne, startTests, status, stopAfter, turnOff } from '../control.ts'
 import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
@@ -40,32 +40,34 @@ test('start with the feature runner running says so; a restart that waits keeps 
   assert.deepEqual(marks(w), ['.restarting', 'STOP'])
 })
 
-test('stop, stop-bugs, stop-testfix and stop-tools touch their STOP files; the loops are turned off by name', () => {
+test('stop-bugs, stop-testfix, stop-tools and stop-rust stop their runners in the holds; the loops are turned off by name', () => {
   const w = controlWorld({ alive: ['pr-watch-tests'] })
   stopAfter(w, 'stop-tools')
   assert.deepEqual(marks(w), ['STOP-tools'])
   stopAfter(w, 'stop-testfix')
   assert.deepEqual(marks(w), ['STOP-testfix', 'STOP-tools'])
-  stopAfter(w, 'stop')
-  assert.deepEqual(marks(w), ['STOP', 'STOP-bugs', 'STOP-rust', 'STOP-testfix', 'STOP-tools'])
+  stopAfter(w, 'stop-bugs')
+  stopAfter(w, 'stop-rust')
+  assert.deepEqual(marks(w), ['STOP-bugs', 'STOP-rust', 'STOP-testfix', 'STOP-tools'])
+  assert.equal(w.said.at(-1), 'stop: the Rust runner stops after the item it runs now, by Claude, from the command line')
   turnOff(w, 'stop-tests')
   turnOff(w, 'unwatch')
   assert.deepEqual(w.killed, ['pr-watch-tests', 'pr-watch-watchdog'])
   assert.deepEqual(w.printed.slice(-2), ['the tests job is off (start turns it on)', 'the watchdog is off (start turns it on)'])
-  assert.ok(w.there('.off-pr-watch-tests'))         // the watchdog leaves it off
+  assert.deepEqual(Object.keys(holdsOf(w).holds.waiting).sort(), ['suite', 'watchdog'])   // the watchdog leaves them off
   startAll(w, '')
-  assert.ok(!w.there('.off-pr-watch-tests') && w.has('pr-watch-tests'))   // start turns it on
+  assert.ok(!('suite' in holdsOf(w).holds.waiting) && w.has('pr-watch-tests'))   // start turns it on
 })
 
 test('Pause writes when, ends each runner session by its pid and says so; Resume takes it away', () => {
   const w = controlWorld()
   w.pidsOf = ['701', '702']
   pause(w)
-  assert.equal(w.read('PAUSED'), '2026-10-07T18:02:00\n')
+  assert.equal(holdsOf(w).holds.paused.all, '2026-10-07T18:02:00')
   assert.deepEqual(w.ended, ['701', '702'])
   assert.deepEqual(w.said, ['paused by Claude, from the command line: the Claude sessions stop now and go on at Resume'])
   resume(w)
-  assert.equal(w.there('PAUSED'), false)
+  assert.deepEqual(holdsOf(w).holds.paused, {})
   assert.deepEqual(w.printed, ['paused', 'resumed (each runner goes on once the health check is green)'])
 })
 
@@ -75,7 +77,7 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   w.laneOf = { 701: 'queue', 702: 'bugs', 703: '' }   // 703: a doctor's, no runner's
   assert.equal(pause(w, 'bugs'), 0)
   assert.deepEqual([w.ended, marks(w)], [['702'], ['PAUSED-bugs', 'PAUSED-tools']])
-  assert.equal(w.read('PAUSED-bugs'), '2026-10-07T18:02:00\n')
+  assert.equal(holdsOf(w).holds.paused.bugs, '2026-10-07T18:02:00')
   assert.deepEqual(w.said, ["[bugs] paused by Claude, from the command line: the bug runner's Claude session stops now and goes on at Resume"])
   assert.equal(resume(w, 'bugs'), 0)
   assert.deepEqual(marks(w), ['PAUSED-tools'])
@@ -93,15 +95,14 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
 test('under the top Pause a runner\'s Resume ends it and pauses the others on their own; the top Pause again keeps them', () => {
   const w = controlWorld({ files: { PAUSED: '2026-10-07T17:00:00\n', 'PAUSED-rust': '2026-10-07T17:10:00\n' } })
   assert.equal(resume(w, 'bugs'), 0)
-  assert.deepEqual(marks(w), ['PAUSED-queue', 'PAUSED-rust', 'PAUSED-testfix', 'PAUSED-tools'])   // no PAUSED, no PAUSED-bugs
-  assert.equal(w.read('PAUSED-rust'), '2026-10-07T17:10:00\n')   // paused before: its time kept
-  assert.equal(w.read('PAUSED-queue'), '2026-10-07T18:02:00\n')
+  assert.deepEqual(marks(w), ['PAUSED-app', 'PAUSED-rust', 'PAUSED-tests', 'PAUSED-tools'])   // no PAUSED, no PAUSED-bugs
+  assert.equal(holdsOf(w).holds.paused.rust, '2026-10-07T17:10:00')   // paused before: its time kept
+  assert.equal(holdsOf(w).holds.paused.app, '2026-10-07T18:02:00')
   assert.equal(w.printed.at(-1), "the bug runner resumed (it goes on once the health check is green; the top line's Pause is over, " +
     'the other runners are paused on their own)')
-  const before = [...w.files]
-  pause(w)                                          // the top Pause again: the others' files unchanged
-  assert.deepEqual([...w.files].filter(([n]) => n !== 'PAUSED'), before)
-  assert.ok(w.there('PAUSED'))
+  const { all, ...before } = (pause(w), holdsOf(w).holds.paused)   // the top Pause again: the others unchanged
+  assert.ok(all)
+  assert.deepEqual(before, { app: '2026-10-07T18:02:00', rust: '2026-10-07T17:10:00', tests: '2026-10-07T18:02:00', tools: '2026-10-07T18:02:00' })
 })
 
 test('pause tests: the suite running now ends, the job started again to wait for Resume; resume tests takes it away', () => {
@@ -110,7 +111,7 @@ test('pause tests: the suite running now ends, the job started again to wait for
   w.pidsOf = ['701']
   w.laneOf = { 701: 'queue' }
   assert.equal(pause(w, 'tests'), 0)
-  assert.equal(w.read('PAUSED-tests'), '2026-10-07T18:02:00\n')
+  assert.equal(holdsOf(w).holds.paused.suite, '2026-10-07T18:02:00')
   assert.deepEqual([w.ended, w.killed], [[], ['pr-watch-tests']])   // no runner's session; the suite ends
   assert.deepEqual(w.started, [`pr-watch-tests ${NICE} /t/run-queue.sh tests`])
   assert.deepEqual(w.said, ['tests: paused by Claude, from the command line: the suite running now ends; at Resume the newest release is tested'])
@@ -148,8 +149,25 @@ test("a runner's own Pause finds its sessions by their .how; each runner's lane 
 test('status: what runs, the tests job on one line, the lock on origin, the log', () => {
   const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tests'], files: { 'tests-job.json': '{\n "state": "idle"\n}\n' } })
   status(w)
-  assert.deepEqual(w.printed, ['not running', 'bug runner: running', 'tests runner: not running', 'tools runner: not running',
-    'Rust runner: not running', 'tests job: {"state":"idle"}', 'errors loop: not running', 'lock on origin: none held', 'line one', 'line two'])
+  assert.deepEqual(w.printed, ['the runner: not running', 'the bug runner: running', 'the tests runner: not running',
+    'the tools runner: not running', 'the Rust runner: not running', 'the tests job: {"state":"idle"}', 'the errors loop: not running',
+    'lock on origin: none held', 'line one', 'line two'])
+})
+
+test('status says how a runner is held, by whom and why, never "running" while it is held', () => {
+  const w = controlWorld({ alive: ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-tests'],
+    files: { PAUSED: '2026-10-07T17:00:00\n', 'STOP-tools': '', 'tests-job.json': '{"state": "idle"}' } })
+  setWait(w, 'tests', 'paused: GitHub is not answering')
+  pause(w, 'tests')                                 // the tests job's own Pause
+  w.printed.length = 0
+  status(w)
+  assert.deepEqual(w.printed.slice(0, 7), ['the runner: paused by you', 'the bug runner: paused by you', 'the tests runner: paused by you',
+    'the tools runner: stopped by you', 'the Rust runner: not running, paused by you', 'the tests job: paused by you', 'the errors loop: not running'])
+  assert.ok(!w.printed.some((l) => /running$/.test(l) && /paused|stopped|waiting/.test(l)))
+  w.files.delete('PAUSED')
+  w.printed.length = 0
+  status(w)
+  assert.deepEqual(w.printed.slice(2, 4), ['the tests runner: waiting: paused: GitHub is not answering', 'the tools runner: stopped by you'])
 })
 
 test("status: who holds the lock on origin, this Mac or another, or that the network keeps it", () => {
@@ -263,7 +281,7 @@ test('restart-wait leaves a mark a stop took away after it listed the marks: nev
 test('unwatch forgets what the watchdog saw; a restart leaves a watchdog you turned off', () => {
   const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-watchdog', 'pr-watch-bugs'], files: { '.watchdog-up': '' }, marks: { runner: { seen: '12\n' } } })
   turnOff(w, 'unwatch')
-  assert.deepEqual([w.laneMark('runner', 'seen'), w.there('.off-pr-watch-watchdog')], ['', true])
+  assert.deepEqual([w.laneMark('runner', 'seen'), 'watchdog' in holdsOf(w).holds.waiting], ['', true])
   restart(w)
   w.files.delete('STOP-bugs')                       // the bug runner ended after its item
   w.tmux.delete('pr-watch-bugs')

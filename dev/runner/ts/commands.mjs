@@ -15,6 +15,8 @@ import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
+import { STOPPED } from '../../devboard/hooks/reader/holds.ts'
+import { moveHolds } from './holdmove.mjs'
 import { moveLaneIds } from './laneids.mjs'
 import { setLaneMark } from './lanestate.mjs'
 import * as queuedir from './queuedir.mjs'
@@ -78,20 +80,24 @@ function health() {
 
 const by = (help, run) => ({ args: '', help, run })   // a command with no arguments
 
-// The state files given the lane ids (laneids.mjs), once, while nothing runs; with something running they keep their old
-// names (the mark state/.lane-ids decides), and it is said so
+// The state files given the lane ids (laneids.mjs) and the hold files put in holds.json (holdmove.mjs), once, while
+// nothing runs; with something running they keep their old names (the mark state/.lane-ids decides), and it is said so
 function takeLaneIds() {
   const w = control()
-  if (w.there(LANE_IDS)) return
-  if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) {
-    console.log('the state files keep their old names until everything has stopped')
-    return
+  if (!w.there(LANE_IDS)) {
+    if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) {
+      console.log('the state files keep their old names until everything has stopped')
+      return
+    }
+    const moved = moveLaneIds(f.t)
+    if (moved) {
+      queuedir.dropOldPlans()                          // the plans of no queued item
+      sayer(f)(`state: the lane ids taken, ${moved} files and keys moved`)
+    }
   }
-  const moved = moveLaneIds(f.t)
-  if (moved) {
-    queuedir.dropOldPlans()                          // the plans of no queued item
-    sayer(f)(`state: the lane ids taken, ${moved} files and keys moved`)
-  }
+  if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) return
+  const holds = moveHolds(f.t)
+  if (holds) sayer(f)(`state: ${holds} hold files moved to holds.json`)
 }
 
 export const COMMANDS = {
@@ -99,13 +105,13 @@ export const COMMANDS = {
     help: 'every loop that does not run starts: the watchdog, the health, errors and tests loops, the five runners.\n' +
       'With a sha, the feature runner tests and ships that built commit first.',
     run: ([first = '']) => {
-      if (control().there('STOPPED')) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
+      if (control().there(STOPPED)) startAgain(stopWorld(f))   // the dev board's Start: the stop is over
       takeLaneIds()
       startAll(control(), first)
     } },
   boot: by("at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped them (the board's Stop).",
     () => {
-      if (control().there('STOPPED')) return console.log('stopped by you: nothing started (Start starts it all)')
+      if (control().there(STOPPED)) return console.log('stopped by you: nothing started (Start starts it all)')
       takeLaneIds()
       startAll(control(), '')
     }),
@@ -121,8 +127,8 @@ export const COMMANDS = {
     () => startOne(control(), 'start-rust')),
   'start-tests': by("the tests job runs, whatever turned it off (the board's Start on its card).",
     () => startTests(control())),
-  stop: by('the five runners stop after the item each runs now.',
-    () => stopAfter(control(), 'stop')),
+  stop: by('Stop after the current items: every loop finishes its item, then everything ends (the board\'s Stop after).',
+    () => stopAll(stopWorld(f), 'after')),
   'stop-bugs': by('the bug runner stops after the item it runs now.',
     () => stopAfter(control(), 'stop-bugs')),
   'stop-testfix': by('the tests runner stops after the item it runs now.',

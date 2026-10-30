@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { iso } from '../../devboard/hooks/reader/clock.ts'
+import { heldNow } from './waitsworld.mjs'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES } from '../../devboard/hooks/reader/watchlanes.ts'
 import { WATCHDOG } from './control.ts'
@@ -14,7 +15,6 @@ import { folder } from './queuedir.mjs'
 import { tmuxWorld } from './tmux.mjs'
 import { readJson, readText } from './world.mjs'
 
-const SWITCH = /^(STOPPED|PAUSED(-.+)?|STOP(-.+)?|\.off-.+|\.restart-.+|\.lane-ids)$/   // the files in state/ that stop, pause or turn off, and the mark of their names
 const QUEUE_FOLDERS = RUNNERS.map((r) => r.folder)
 
 // The board's data, else why not (its first line on stderr)
@@ -57,7 +57,7 @@ export function facts(f) {
       return []
     }
   })()
-  return { now: new Date(), watchdogLook: mtime(join(f.s, '.watchdog-up')), up, files: new Set(names.filter((n) => SWITCH.test(n))),
+  return { now: new Date(), watchdogLook: mtime(join(f.s, '.watchdog-up')), up, ...heldNow(f), restarts: new Set(names.filter((n) => n.startsWith('.restart-')).map((n) => n.slice(9))),
     lines: pastLines(f.log), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {},
     folders, board }
 }

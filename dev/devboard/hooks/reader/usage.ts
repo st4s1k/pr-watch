@@ -12,8 +12,11 @@ import type { GatePiece, LanePauses, Pause, PauseAts, Usage, WeekSeries } from '
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
-import { LANE_IDS } from './lanetable.ts'
-import { PAUSE_LANES, pauseFile, RUNNER_PAUSES } from './watchlanes.ts'
+import { ALL, oldPauseAt } from './holds.ts'
+import { readHolds } from './holdsread.ts'
+import { laneFile, markIn } from './lanestate.ts'
+import { idOf, LANE_IDS } from './lanetable.ts'
+import { PAUSE_LANES, RUNNER_PAUSES } from './watchlanes.ts'
 import { DEFAULTS, dayLine, fieldsOf, keptOf, modeOf, numberOf } from './gatemode.ts'
 import { calibrationOf, paceLine, workdayOf } from './weekstart.ts'
 
@@ -21,7 +24,7 @@ const KEEP_MS = 60000
 const SAME_RESET_MS = 3600000                          // the same weekly reset, give or take its seconds (usage/pieces.ts)
 export const GAP = 5                                   // the resume line's gap when gate.json says none (usage.ts's GAP)
 
-// The runners' pause (run-queue.sh ready): by the maintainer (PAUSED, the board's Pause; it waits for Resume) or by
+// The runners' pause (run-queue.sh ready): by the maintainer (the top Pause in the holds; it waits for Resume) or by
 // the health check (health.json: GitHub, Claude's servers or Claude's login not answering; it goes on by itself once
 // green); null when neither. A health.json older than 5 min (the health loop off) says nothing
 export async function held(io: Io, f: Files): Promise<Pause | null> {
@@ -29,27 +32,28 @@ export async function held(io: Io, f: Files): Promise<Pause | null> {
   const at = iso(h.at)
   const fresh = !!at && (io.now.getTime() - at.getTime()) / 1000 < 300
   const red = fresh && !h.green && Array.isArray(h.failing) ? h.failing.map(String) : []
-  const paused = await io.read(f.paused)
-  if (paused !== null) return { by: 'you', since: paused.trim().slice(11, 16) || hm(io.now), waiting_for: red }
+  const paused = (await readHolds(io, f)).holds.paused[ALL]
+  if (paused !== undefined) return { by: 'you', since: paused.slice(11, 16) || hm(io.now), waiting_for: red }
   return red.length ? { by: 'network', since: str(h.red_since).slice(11, 16), waiting_for: red } : null
 }
 
-// Each runner paused by you on its own (state/PAUSED-<lane>, its In flight card's Pause): since when
+// Each runner paused by you on its own (its In flight card's Pause): since when
 export async function lanePauses(io: Io, f: Files): Promise<LanePauses> {
   const paused: LanePauses = {}
-  const moved = (await io.read(f.at(LANE_IDS))) !== null   // the files are named by the ids
+  const { holds } = await readHolds(io, f)
   for (const lane of PAUSE_LANES) {
-    const since = await io.read(f.at(pauseFile(lane, moved)))
-    if (since !== null) paused[lane] = since.trim().slice(11, 16) || hm(io.now)
+    const since = holds.paused[idOf(lane)]
+    if (since !== undefined) paused[lane] = since.slice(11, 16) || hm(io.now)
   }
   return paused
 }
 
-// Each runner's "pause here" (state/PAUSE-AT-<lane>, the board's ‖ on a queue's row): the title it pauses before
+// Each runner's "pause here" (the lane's own mark, the board's ‖ on a queue's row): the title it waits before
 export async function pauseAts(io: Io, f: Files): Promise<PauseAts> {
   const at: PauseAts = {}
+  const moved = (await io.read(f.at(LANE_IDS))) !== null   // the files are named by the ids
   for (const lane of RUNNER_PAUSES) {
-    const title = ((await io.read(f.at('PAUSE-AT-' + lane))) ?? '').trim()
+    const title = (markIn(await io.read(f.at(laneFile(lane, moved))), 'pause-here') || ((await io.read(f.at(oldPauseAt(lane)))) ?? '')).trim()
     if (title) at[lane] = title
   }
   return at

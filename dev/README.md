@@ -152,6 +152,15 @@ parks and the queue goes on. Shipping never waits for the full suite.
   steps go on. Each runner pauses on its own (2026-10-09: "I wish I could choose which runners to leave going
   overnight", "pause not stop"); so does the tests job (2026-10-15: "I want to be able to pause the test job, full
   suite on each release, I assume it may load the mac").
+- Held (2026-10-27, the maintainer: "one writer keeps it all, one reader answers held, by whom, why"): a runner is
+  paused (by you, stops now, goes on at Resume), stopped (by you after its item, or by a rule: a restart on new code)
+  or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
+  switched off). They live in `state/holds.json`, written by `runner/ts/control.ts` only; `held(lane)` in
+  `devboard/hooks/reader/holds.ts` answers "held, by whom, why" for the runners, the watchdog and the board;
+  `run-queue.sh status` prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
+  mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
+  line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are read for one release and moved
+  into holds.json at the next `start`.
 - Login failed (2026-10-22, the maintainer: "yes"; the account lost Claude Code access for 26 min, the health check
   stayed green and every runner stopped): a session that ends on the login's words is a wait, never a failure; a probe
   finds when it works.
@@ -235,7 +244,7 @@ each fix is its own commit, and a commit whose tests still fail goes back to be 
 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 different from pause". The board's Stop (`run-queue.sh stop-all now|after`, `runner/ts/stop.ts`; `specs/stop-start.md`)
-ends every loop and runner session; Start (`run-queue.sh start`) starts everything again, and interrupted items build
+ends every loop and runner session (`run-queue.sh stop` is the same Stop, after the current items); Start (`run-queue.sh start`) starts everything again, and interrupted items build
 again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions.
 
 ## The Rust runner (2026-10-29)

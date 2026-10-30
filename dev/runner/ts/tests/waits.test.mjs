@@ -229,3 +229,19 @@ test('a pause is said first; the hold comes after it, resumed said once', () => 
   assert.deepEqual(w.said, ['paused by you: no Claude session starts until Resume',
     'resumed: nothing paused, the health check is green', '  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])
 })
+
+test('a wait by a rule is given to the runner\'s holds, once, and ends with it; yours are no waits', () => {
+  const w = world({ red: 'red: GitHub not answering since 09:12' }, { macs: [{ pid: 1, since: '2026-10-21T13:17:00Z', key: 'API-4817' }] }, {})
+  w.gave = []
+  w.waiting = (why) => w.gave.push(why)
+  assert.equal(ready(w, '', ''), true)
+  assert.equal(w.gave.length, 3)
+  assert.equal(w.gave[0], 'paused: GitHub not answering since 09:12; goes on by itself when green')
+  assert.match(w.gave[1], /^API-4817 waits for the Mac since \d\d:\d\d$/)   // its time is this Mac's
+  assert.equal(w.gave[2], '')
+  const yours = world({ paused: true }, {})
+  yours.gave = []
+  yours.waiting = (why) => yours.gave.push(why)
+  ready(yours, '', '')
+  assert.deepEqual(yours.gave, ['', ''])           // a Pause of yours ends any wait, and is none
+})

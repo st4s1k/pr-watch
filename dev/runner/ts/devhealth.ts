@@ -4,21 +4,25 @@
 import type { BoardData } from '../../devboard/hooks/model.ts'
 import { hm, iso, plusMinutes, stamp } from '../../devboard/hooks/reader/clock.ts'
 import { MAINTAINERS, said, STOP } from '../../devboard/hooks/reader/lanehang.ts'
-import { LANE_IDS, RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { LANES, laneLines, leftToYou, pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
-import { RUNNERS, WATCHDOG } from './control.ts'
+import { ALL, held, OFF_WHY, WATCHDOG_KEY, type Holds } from '../../devboard/hooks/reader/holds.ts'
+import { idOf, RUNNERS as LANE_RUNNERS, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
+import { LANES, laneLines, leftToYou } from '../../devboard/hooks/reader/watchlanes.ts'
+import { keyOf, WATCHDOG } from './control.ts'
 
 export type Facts = {
   now: Date
   watchdogLook: Date | null                         // state/.watchdog-up's time: the watchdog's last look
   up: Set<string>                                   // the tmux sessions that run
-  files: Set<string>                                // the switches in state/: STOPPED, PAUSED, PAUSED-<lane>, STOP-<lane>, .off-<tmux>, .restart-<tmux>
+  holds: Holds                                      // the holds (state/holds.json, and the old files still there)
+  stopped: string                                   // the board's Stop (state/STOPPED), '' when none
+  restarts: Set<string>                             // the tmux sessions whose restart waits (state/.restart-<tmux>)
   lines: string[]                                   // queue.log
   lastLook: Date | null                             // state/.progress-seen: when the maintainer last saw the board
   health: Record<string, unknown>                   // state/health.json
   folders: Record<string, number>                   // the items waiting in dev/queue/<app|bugs|tests|tools>/
   board: BoardData | string                         // the board's read (progress --peek --json), or why it failed
 }
+const LANE_ID = Object.fromEntries(LANE_RUNNERS.map((r) => [r.tmux, r.id])) as Record<string, LaneId>   // a runner's tmux session → its lane id
 export type Problem = { rule: string; what: string; since: string; owner: string; line: string }
 
 const problem = (rule: string, what: string, owner: string, since = ''): Problem =>
@@ -27,7 +31,7 @@ const minutesSince = (f: Facts, at: Date) => (f.now.getTime() - at.getTime()) / 
 
 // 1. The watchdog looked in the last 10 min (not when the maintainer turned it off or stopped everything)
 export function watchdogLooks(f: Facts): Problem[] {
-  if (f.files.has('STOPPED') || f.files.has(`.off-${WATCHDOG}`)) return []
+  if (f.stopped || f.holds.waiting[WATCHDOG_KEY] === OFF_WHY) return []
   if (!f.up.has(WATCHDOG)) return [problem('watchdog', 'watchdog: its tmux session is gone', 'dev session')]
   if (f.watchdogLook && minutesSince(f, f.watchdogLook) <= 10) return []
   return [problem('watchdog', 'watchdog: no look in 10 min', 'dev session', f.watchdogLook ? hm(f.watchdogLook) : '')]
@@ -35,15 +39,14 @@ export function watchdogLooks(f: Facts): Problem[] {
 
 // 2. Every lane that should run runs: a stop or a pause of the maintainer's is no problem
 export function lanesRun(f: Facts): Problem[] {
-  if (f.files.has('STOPPED')) return []
+  if (f.stopped) return []
   const own = laneLines(f.lines)
   return LANES.flatMap((l) => {
-    const stop = RUNNERS.find((r) => r.name === l.tmux)?.stop
     const mine = own[l.key] ?? []
     const last = mine.at(-1)
     const stopAt = mine.findLastIndex((x) => STOP.test(said(x)))   // its newest stop, though other lines came after it
-    const yours = f.files.has(`.off-${l.tmux}`) || f.files.has(`.restart-${l.tmux}`) || (stop && f.files.has(stop))
-      || leftToYou(l, f.files.has('PAUSED'), (lane) => f.files.has(pauseFile(lane, f.files.has(LANE_IDS))))
+    const yours = f.holds.waiting[keyOf(l.tmux)] === OFF_WHY || f.restarts.has(l.tmux) || (l.runner && held(f.holds, '', LANE_ID[l.tmux]!).held === 'stopped')
+      || leftToYou(l, ALL in f.holds.paused, (lane) => idOf(lane) in f.holds.paused)
       || (l.runner && stopAt >= 0 && MAINTAINERS.test(said(mine[stopAt]!))
         && !mine.slice(stopAt).some((x) => said(x).startsWith('start: ')))   // not started again since
     if (f.up.has(l.tmux) || yours) return []
@@ -95,7 +98,7 @@ export function boardAgrees(f: Facts): Problem[] {
     const there = f.up.has(b.tmux)
     const held = shown.flying && shown.count !== undefined && shown.count + 1 === f.folders[b.folder]   // past its check the board drops it, the folder keeps it until the push
     if (shown.count !== f.folders[b.folder] && !held) wrong.push(`shows ${shown.count} waiting, its folder holds ${f.folders[b.folder]}`)
-    if (!!shown.running !== there && !f.files.has(`.restart-${b.tmux}`)) {   // a restart that waits counts as running
+    if (!!shown.running !== there && !f.restarts.has(b.tmux)) {   // a restart that waits counts as running
       wrong.push(`shows ${shown.running ? 'running' : 'not running'}, its tmux session is ${there ? 'running' : 'not running'}`)
     }
     const start = own[b.key]?.findLast((l) => said(l).startsWith('start: '))
@@ -110,7 +113,7 @@ export function boardAgrees(f: Facts): Problem[] {
 // 5. The runners' health check (state/health.json) is not red over 30 min
 export function healthGreen(f: Facts): Problem[] {
   const h = f.health
-  if (f.files.has('STOPPED')) return []                // the health loop ended with the rest
+  if (f.stopped) return []                            // the health loop ended with the rest
   if (typeof h.at !== 'string' || !h.at) return [problem('health', "runners' health check: health.json unreadable", 'watchdog')]
   const since = iso(h.red_since)
   if (h.green !== false || !since || minutesSince(f, since) <= 30) return []

@@ -85,7 +85,9 @@ test('while stopping now no session and no push starts; Start ends the stop and 
   for (const p of waits) process.kill(-p.pid, 'SIGKILL')
   for (const name of ['STOP', 'STOP-bugs', 'STOP-tools', 'PAUSED', 'PAUSED-bugs']) write(h.state(name), '')
   assert.match((await h.ok(h.runQueue(['start']))).out, /started/)
-  assert.deepEqual(readdirSync(h.state('')).filter((n) => /^(STOP|PAUSED)/.test(n)).sort(), ['PAUSED', 'PAUSED-bugs'])
+  const holds = JSON.parse(read(h.state('holds.json')))   // the old files moved into holds.json (start does it)
+  assert.deepEqual([Object.keys(holds.paused).sort(), holds.stopped ?? {}], [['all', 'bugs'], {}])   // the Pauses kept, every stop gone
+  assert.deepEqual(readdirSync(h.state('')).filter((n) => /^(STOP|PAUSED)/.test(n)).sort(), [])
   assert.ok(h.killed().includes('pr-watch-stop'))   // its end, if it still ran, ends nothing more
   assert.ok(h.log().includes('stop: Start pressed: everything starts again'))
   assert.ok(h.tmux().includes('new-session -d -s pr-watch-queue'))

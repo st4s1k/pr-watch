@@ -1,0 +1,176 @@
+diff --git a/dev/board-window/src/lib.rs b/dev/board-window/src/lib.rs
+index ffa2483da..5c0c16f16 100644
+--- a/dev/board-window/src/lib.rs
++++ b/dev/board-window/src/lib.rs
+@@ -24,6 +24,7 @@ mod gate;
+ mod gatebox;
+ mod gatewords;
+ mod header;
++pub mod loadmock;
+ mod hold;
+ mod icons;
+ mod keepsteps;
+@@ -311,3 +312,5 @@ impl Board {
+             });
+     }
+ }
++
++pub fn theme_for_mock(ctx: &eframe::egui::Context) { theme::style(ctx); fonts::install(ctx); }
+diff --git a/dev/board-window/src/loadmock.rs b/dev/board-window/src/loadmock.rs
+new file mode 100644
+index 000000000..ecea83f7a
+--- /dev/null
++++ b/dev/board-window/src/loadmock.rs
+@@ -0,0 +1,100 @@
++// MOCKUP ONLY (scratch worktree): the header with the Mac's load, three looks. Never merged.
++use crate::controls::dot;
++use crate::read::text;
++use crate::theme::{regular, semibold, AMBER, BODY, GREEN, LINE, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
++use crate::Board;
++use eframe::egui::{self, pos2, text::LayoutJob, vec2, Align, Color32, Label, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, TextFormat, Ui};
++use std::sync::Mutex;
++
++pub const CORES: f32 = 10.0;
++pub static HOVER: Mutex<Vec<Pos2>> = Mutex::new(Vec::new());
++
++fn tone(load: f32) -> Color32 {
++    if load > 2.0 * CORES { RED } else if load > CORES { AMBER } else { TEXT3 }
++}
++
++fn words(load: f32) -> LayoutJob {
++    let mut j = LayoutJob::default();
++    let f = |c| TextFormat { font_id: regular(BODY), color: c, ..Default::default() };
++    let n = TextFormat { font_id: semibold(BODY), color: if load > CORES { tone(load) } else { TEXT2 }, ..Default::default() };
++    j.append("Load ", 0.0, f(TEXT3));
++    j.append(&format!("{load:.1}"), 0.0, n);
++    j.append(&format!(" \u{b7} {} cores", CORES as u32), 0.0, f(TEXT3));
++    j
++}
++
++pub fn tip(load: f32) -> String {
++    format!(
++        "Mac load: the 1-minute load average, now {load:.1}.\nThis Mac has {} cores; one per core is full.\nThe runners hold new work above {} (twice the cores).",
++        CORES as u32, (2.0 * CORES) as u32
++    )
++}
++
++fn ring(ui: &mut Ui, load: f32) {
++    let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
++    let c = r.center();
++    let rad = 5.5;
++    ui.painter().circle_stroke(c, rad, Stroke::new(2.0, RAISED));
++    let f = (load / (2.0 * CORES)).clamp(0.02, 1.0); // a full ring is the runners' limit
++    let n = 40;
++    let pts: Vec<Pos2> = (0..=n)
++        .map(|i| {
++            let a = -std::f32::consts::FRAC_PI_2 + f * std::f32::consts::TAU * i as f32 / n as f32;
++            pos2(c.x + rad * a.cos(), c.y + rad * a.sin())
++        })
++        .collect();
++    ui.painter().add(Shape::line(pts, Stroke::new(2.0, tone(load).linear_multiply(1.0))));
++}
++
++fn bar(ui: &mut Ui, load: f32) {
++    let (r, _) = ui.allocate_exact_size(vec2(10.0 * 4.0 - 1.0, 10.0), Sense::hover());
++    let on = (load.round() as usize).min(CORES as usize);
++    let col = if load > CORES { tone(load) } else { TEXT3 };
++    for i in 0..CORES as usize {
++        let x = r.min.x + i as f32 * 4.0;
++        ui.painter().rect_filled(Rect::from_min_size(pos2(x, r.min.y), vec2(3.0, 10.0)), 1.0, if i < on { col } else { RAISED });
++    }
++}
++
++fn spark(ui: &mut Ui, load: f32, hist: &[f32]) {
++    let (r, _) = ui.allocate_exact_size(vec2(60.0, 14.0), Sense::hover());
++    let top = 3.0 * CORES;
++    let y = |v: f32| r.max.y - (v.min(top) / top) * r.height();
++    ui.painter().line_segment([pos2(r.min.x, y(CORES)), pos2(r.max.x, y(CORES))], Stroke::new(1.0, LINE)); // the cores
++    let n = hist.len() as f32 - 1.0;
++    let pts: Vec<Pos2> = hist.iter().enumerate().map(|(i, v)| pos2(r.min.x + r.width() * i as f32 / n, y(*v))).collect();
++    let col = if load > CORES { tone(load) } else { TEXT3 };
++    ui.painter().add(Shape::line(pts, Stroke::new(1.3, col)));
++}
++
++pub fn strip(ui: &mut Ui, b: &mut Board, variant: u8, load: f32, hist: &[f32], want_hover: bool) {
++    ui.horizontal(|ui| {
++        ui.add_space(4.0);
++        ui.label(RichText::new("pr-watch dev").font(semibold(TITLE)).color(TEXT));
++        ui.add(Label::new(RichText::new("What the development flow runs").color(TEXT3)).truncate());
++        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
++            ui.add_space(4.0);
++            ui.label(RichText::new("follows changes").font(regular(SMALL)).color(TEXT3));
++            ui.label(RichText::new(text(&b.read, "now")).font(semibold(BODY)).color(TEXT2));
++            ui.label(RichText::new("Live").color(GREEN));
++            dot(ui, GREEN, true);
++            ui.add_space(14.0);
++            let r = ui
++                .horizontal(|ui| {
++                    ui.spacing_mut().item_spacing.x = 6.0;
++                    match variant {
++                        0 => ring(ui, load),
++                        1 => bar(ui, load),
++                        _ => spark(ui, load, hist),
++                    }
++                    ui.label(words(load));
++                })
++                .response;
++            if want_hover {
++                HOVER.lock().unwrap().push(r.rect.center());
++            }
++            r.on_hover_text(tip(load));
++        });
++    });
++    let _ = egui::Id::NULL;
++}
+diff --git a/dev/board-window/tests/loadmock.rs b/dev/board-window/tests/loadmock.rs
+new file mode 100644
+index 000000000..dd457e302
+--- /dev/null
++++ b/dev/board-window/tests/loadmock.rs
+@@ -0,0 +1,46 @@
++mod common;
++use board_window::{loadmock, saved, Board};
++use eframe::egui::{self, pos2, vec2, Color32, RichText};
++use egui_kittest::Harness;
++use image::{GenericImage, RgbaImage};
++
++const STATES: [(&str, f32); 3] = [("calm", 3.0), ("busy", 12.0), ("too high", 58.0)];
++
++fn hist(k: usize) -> Vec<f32> {
++    (0..60).map(|i| { let t = i as f32 / 59.0; let w = (i as f32 * 1.7).sin();
++        match k { 0 => 3.0 + 1.2 * w, 1 => 4.0 + 8.0 * t + 1.5 * w, _ => if t < 0.7 { 6.0 + 3.0 * w } else { 6.0 + 52.0 * (t - 0.7) / 0.3 } } }).collect()
++}
++
++#[test]
++fn sheet() {
++    let out = std::env::var("BOARD_PICTURES").unwrap();
++    let names = ["A  ring meter + words", "B  cores bar + words", "C  10-minute sparkline + words"];
++    let mut imgs = vec![];
++    for v in 0..3u8 {
++        let mut h = Harness::builder().with_size(vec2(1100.0, 3.0 * 52.0 + 40.0 + 70.0)).with_pixels_per_point(2.0)
++            .build_ui_state(move |ui, b: &mut Board| {
++                board_window::theme_for_mock(ui.ctx());
++                let r = ui.max_rect();
++                ui.painter().rect_filled(r, 0.0, ui.visuals().panel_fill);
++                ui.add_space(4.0);
++                ui.label(RichText::new(names[v as usize]).strong().color(Color32::WHITE));
++                for (k, (n, l)) in STATES.iter().enumerate() {
++                    ui.label(RichText::new(format!("{n}: load {l} on 10 cores")).small().color(Color32::GRAY));
++                    loadmock::strip(ui, b, v, *l, &hist(k), k == 2);
++                    ui.separator();
++                }
++            }, Board::new(saved()));
++        h.run_steps(4);
++        loadmock::HOVER.lock().unwrap().clear();
++        h.run_steps(2);
++        let p = *loadmock::HOVER.lock().unwrap().last().unwrap();
++        h.hover_at(p);
++        h.run_steps(8);
++        imgs.push(h.render().expect("render"));
++    }
++    let w = imgs[0].width(); let hh: u32 = imgs.iter().map(|i| i.height()).sum();
++    let mut sheet = RgbaImage::new(w, hh);
++    let mut y = 0; for i in &imgs { sheet.copy_from(i, 0, y).unwrap(); y += i.height(); }
++    sheet.save(format!("{out}/load-sheet.png")).unwrap();
++    let _ = (pos2(0.0,0.0), egui::Id::NULL);
++}

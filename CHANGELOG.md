@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions in prw, part 3: sessions by job
+
+- **Added** Nothing changes for you yet: the old app does not use it until the switch. `prw sessions start <kind> --repo <name> --pr <number> --ticket <key>` starts the session of a job, in a host.
+- **Added** Every kind of session starts the same way. It gets its environment, its own Docker config with `DOCKER_HOST` from your current context, a trusted folder, the guard, and Claude Code's attribution off.
+- **Added** A kind adds only its prompt, its model from Settings, its words and its folder.
+- **Added** One record per session in `pr-watch.db` says who owns it. A second job on the same PR starts none, and a subtask's start leaves its story's session as it is. `prw sessions tell <repo#pr> <text>` reaches the session that holds the PR.
+- **Added** At most `max_sessions` sessions run at once, 4 by default. A job over the cap waits its turn until a session ends.
+- **Fixed** A long state folder no longer stops a session from starting. A socket path too long for a Unix socket is cut to the start of the id and a hash.
+
 ### Sessions in prw, part 2: the guard
 
 - **Added** Nothing changes for you yet: the old app does not use it until the switch. `prw guard <limits>` is the hook that checks each tool call of a session before it runs, and answers in a few milliseconds.

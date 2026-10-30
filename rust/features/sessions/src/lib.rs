@@ -1,5 +1,10 @@
-//! The state table of a session: starting, working, waiting for an approval, idle, ended.
+//! Sessions by job: the state table of a session (starting, working, waiting for an approval, idle, ended), its
+//! record in pr-watch.db and its launch.
 #![deny(clippy::wildcard_enum_match_arm)]
+pub mod launch;
+pub mod options;
+pub mod record;
+
 use prw_core::states;
 use prw_core::table::{build, First, Move, Owner, Registry, StateDef, TableDef, Who};
 

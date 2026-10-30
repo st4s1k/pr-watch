@@ -1,10 +1,11 @@
 //! The session adapter: one host process per session holds its hidden terminal, and everything else reaches it over
 //! one local socket (a Unix socket, a named pipe on Windows). `frame` is the protocol, `endpoint` the socket per
 //! system, `host` the process, `client` the one-shot requests, `attach` your terminal in raw mode and `start` the
-//! detached launch.
+//! detached launch, `env` what a program needs from the outside.
 pub mod attach;
 pub mod client;
 mod endpoint;
+pub mod env;
 mod frame;
 pub mod host;
 pub mod start;

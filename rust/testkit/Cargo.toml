@@ -21,3 +21,7 @@ path = "src/bin/fake-tty.rs"
 [[bin]]
 name = "fake-claude"
 path = "src/bin/fake-claude.rs"
+
+[[bin]]
+name = "fake-docker"
+path = "src/bin/fake-docker.rs"

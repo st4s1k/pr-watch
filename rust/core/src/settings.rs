@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::paths;
 
 const KEEP_LOGS_DAYS: u32 = 7;
+const SESSION_CAP: usize = 4;
 
 /// One repo of the config's `repos`: `repo` is `owner/name`, `name` its short name, `host` the GitHub host.
 #[derive(Clone, Debug)]
@@ -58,4 +59,32 @@ pub fn keep_logs_days(state_dir: &Path) -> u32 {
         .and_then(|days| u32::try_from(days).ok())
         .filter(|days| (1..=90).contains(days))
         .unwrap_or(KEEP_LOGS_DAYS)
+}
+
+/// How many sessions may run at once: `max_sessions` (1 to 32), 4 when the file or the key is not there or not in range.
+pub fn session_cap(state_dir: &Path) -> usize {
+    config(state_dir)
+        .get("max_sessions")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|cap| usize::try_from(cap).ok())
+        .filter(|cap| (1..=32).contains(cap))
+        .unwrap_or(SESSION_CAP)
+}
+
+/// Settings › Model per kind: the `model` and the `effort` of the row `auto_review.models.<row>`. "" is Claude Code's
+/// own (the row says "default" or has no value), so the session gets no flag.
+pub fn model_of(state_dir: &Path, row: &str) -> (String, String) {
+    let chosen = &config(state_dir)["auto_review"]["models"][row];
+    let value = |name: &str| match chosen[name].as_str() {
+        Some("default") | None => String::new(),
+        Some(text) => text.to_string(),
+    };
+    (value("model"), value("effort"))
+}
+
+fn config(state_dir: &Path) -> serde_json::Value {
+    fs::read_to_string(paths::config(state_dir))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
 }

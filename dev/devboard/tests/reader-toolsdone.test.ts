@@ -96,3 +96,12 @@ test("a part built lists in Done too, with its sha; the same sha twice shows onc
     expect(read.done.map((x) => [x.time, x.title, x.sha])).toEqual([['19:23', 'A big item, part 2', 'c0ffee1'], ['15:30', 'Twice', 'fabd493']])
   })
 })
+
+test("a done item's text is read from its file in done/<lane>, by its title; none without the file", async () => {
+  const json = JSON.stringify({ id: 'p', title: 'Mark done (by hand) items.', size: 'S', kind: 'behaviour', lane: 'tools', content: ['items/p.md'] })
+  const files = { [TOOLS + '/queue/done/tools/p.json']: json, [TOOLS + '/queue/items/p.md']: 'Why: words.\n' }
+  const io = fakeIo({ now: NOW, runs: (argv) => (isLog(argv) ? LOG : undefined), files })
+  const done = (await toolsDone(io, filesOf(io))).done
+  expect(done.find((x) => x.sha === 'abc1234')?.md).toBe('Why: words.')
+  expect(done.find((x) => x.sha === 'fe251d2')?.md).toBeUndefined()
+})

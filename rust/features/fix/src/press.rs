@@ -77,6 +77,15 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         };
         return (false, format!("{toast}: no Claude session on {on} to tell"));
     };
+    if tell::stopped(ctx.conn, &key, &session.id) {
+        return (
+            false,
+            format!(
+                "{toast}: you stopped telling {}: Tell again first",
+                session.id
+            ),
+        );
+    }
     let text = message::work(
         ctx,
         &key,
@@ -178,10 +187,36 @@ pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
                 ),
             }
         }
-        other => (
-            false,
-            format!("{toast}: {other} is not built in this prw yet"),
-        ),
+        "stop" | "again" => {
+            let id = request["session"].as_str().unwrap_or_default();
+            if id.is_empty() {
+                return (false, format!("{toast}: which session?"));
+            }
+            let name = request["name"]
+                .as_str()
+                .filter(|name| !name.is_empty())
+                .unwrap_or(id);
+            let stop = request["do"] == "stop";
+            let done = if stop {
+                tell::stop(ctx.conn, &key, id)
+            } else {
+                tell::again(ctx.conn, &key, id)
+            };
+            match done {
+                Ok(()) if stop => (
+                    true,
+                    format!(
+                        "{toast}: stopped telling {name}: nothing more about this PR goes to it"
+                    ),
+                ),
+                Ok(()) => (
+                    true,
+                    format!("{toast}: telling {name} again: the open findings go first"),
+                ),
+                Err(why) => (false, format!("{toast}: not kept: {}", why.line)),
+            }
+        }
+        other => (false, format!("{toast}: {other} is not a way to tell")),
     }
 }
 

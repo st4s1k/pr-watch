@@ -70,6 +70,16 @@ fn fix_push(card: &Card) -> Value {
     }
 }
 
+/// One finding as the card lists it: what the private review wrote, and your mark in the box's words.
+fn finding(item: &read::Item) -> Value {
+    let said = |name: &str| item.detail[name].clone();
+    json!({
+        "id": item.id, "title": said("title"), "file": said("file"), "line": said("line"), "where": said("where"),
+        "problem": said("problem"), "fix": said("fix"), "severity": said("severity"), "ac": said("ac"),
+        "state": item.state, "mark": prw_pr::items::mark_of(&item.state), "why": item.said,
+    })
+}
+
 /// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for.
 fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) -> Value {
     let mut card_json = facts(card, host, repo);
@@ -77,9 +87,7 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
         .items
         .iter()
         .filter(|item| item.kind == "finding")
-        .map(
-            |item| json!({"id": item.id, "title": item.id, "state": item.state, "mark": item.word}),
-        )
+        .map(finding)
         .collect();
     let extra = json!({
         "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,

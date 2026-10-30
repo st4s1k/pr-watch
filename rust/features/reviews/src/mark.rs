@@ -1,0 +1,64 @@
+//! Your mark on a finding of your own PR's private review, as the card's box sends it (`POST /api/action
+//! mark-finding`): done, not relevant, left as is, open again, or a pick of whose fix settles a call. Each is one move
+//! of the item by you, through the table; one with no row is refused with its line and nothing changes.
+use std::path::Path;
+
+use prw_core::keep;
+use prw_core::settings;
+use prw_pr::engine::Ctx;
+use prw_pr::items::{self, DETAIL};
+use prw_pr::pr::Pr;
+use prw_push::key_of;
+use serde_json::Value;
+
+use crate::press::{no, said, Said};
+
+/// The item move each mark makes.
+fn event_of(mark: &str) -> Option<&'static str> {
+    match mark {
+        "done" => Some("mark_done"),
+        "not relevant" => Some("not_relevant"),
+        "left as is" => Some("leave"),
+        "" => Some("reopen"),
+        "pick:review" | "pick:session" => Some("pick"),
+        _ => None,
+    }
+}
+
+pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
+    let name = request["repo"].as_str().unwrap_or_default();
+    let number = request["pr"].as_u64().unwrap_or_default();
+    let id = request["id"].as_str().unwrap_or_default();
+    let mark = request["mark"].as_str().unwrap_or_default();
+    if settings::repo(state_dir, name).is_none() || number == 0 {
+        return no("which PR?");
+    }
+    let (key, toast) = (key_of(name, number), format!("{name} #{number}"));
+    let yours = ctx
+        .row(&key)
+        .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
+        && ctx.picture(&key).is_ok_and(|picture| picture.mine);
+    if !yours {
+        return no(format!("{toast} is not one of your open PRs"));
+    }
+    let Some(event) = event_of(mark) else {
+        return no(format!("{toast}: {mark:?} is not a mark"));
+    };
+    if keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}")).is_ok_and(|found| found.is_none()) {
+        return no(format!("{toast}: no finding {id}"));
+    }
+    if let Err(why) = items::mov(ctx, &key, id, event, "you", "", None) {
+        return no(format!("{toast}: {}", why.line));
+    }
+    let why = request["why"].as_str().unwrap_or_default();
+    let kept = match (mark.strip_prefix("pick:"), why) {
+        (Some(side), _) => keep::note_put(ctx.conn, "picked", &format!("{key}/{id}"), side),
+        (None, "") => Ok(()),
+        (None, why) => keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), why),
+    };
+    if let Err(why) = kept {
+        return no(format!("{toast}: {}", why.line));
+    }
+    let word = if mark.is_empty() { "open again" } else { mark };
+    said(true, format!("{toast}: {id} marked {word}"))
+}

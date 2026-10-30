@@ -13,6 +13,8 @@ use crate::pr::{self, Pr};
 use crate::waits;
 
 pub const PR: &str = "pr";
+/// The note of the head the private review of your own PR read last (key: the PR).
+pub const PRIVATE: &str = "privreviewed";
 /// The note of the head a red required check was run again at (key: the PR).
 pub const RERUN: &str = "rerun";
 /// The note that the base branch's own checks are red (key: `<repo>:<base>`).
@@ -138,6 +140,11 @@ impl Ctx<'_> {
                 .count(),
         )
         .unwrap_or(u32::MAX);
+        // a finding of the private review is an item: it holds the PR in Fixing like a thread of yours
+        picture.findings = picture
+            .findings
+            .max(crate::items::open_findings(self, key)?);
+        picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
         picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
             || keep::staged(self.conn, key)?.is_some();
         picture.hold_push =

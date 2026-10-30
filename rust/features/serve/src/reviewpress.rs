@@ -16,7 +16,8 @@ type Press = fn(&mut Ctx, &std::path::Path, &Value) -> Said;
 /// The words of `POST /api/action` this file answers.
 pub fn answers(word: &str) -> Option<Press> {
     match word {
-        "review-now" => Some(press::now),
+        "review-now" | "review-mine" => Some(press::now),
+        "mark-finding" => Some(prw_reviews::mark::finding),
         "review-stop" => Some(press::stop),
         "review-close" => Some(press::close),
         "review-pause" => Some(press::pause),

@@ -11,7 +11,7 @@ use prw_pr::engine::Ctx;
 use prw_push::{key_of, number};
 use prw_reviews::{session, Ask};
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|status> <repo> <pr> ..., prw review tidy";
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|status|self-start|self-end> <repo> <pr> ..., prw review tidy";
 
 pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
@@ -83,6 +83,13 @@ fn on_pr(
         ("post", [file]) => session::post(ctx, repo, pr, id, file),
         ("release", []) => session::release(ctx, repo, pr, id),
         ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
+        ("self-start", []) => prw_reviews::mine::start(ctx, state_dir, &key_of(&repo.name, pr), id),
+        ("self-end", []) => prw_reviews::mine::end(
+            ctx,
+            state_dir,
+            &key_of(&repo.name, pr),
+            (id, args.flag("--file")),
+        ),
         ("finish", []) => prw_reviews::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
         _ => Err(usage(format!(
             "that is not how prw review {word} is written: {USAGE}"

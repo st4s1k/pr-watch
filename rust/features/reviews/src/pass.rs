@@ -9,6 +9,7 @@ pub const PASS: &str = "pass";
 const SESSION: &str = "pass-session";
 const ENDED: &str = "pass-ended";
 const BY_HAND: &str = "pass-asked";
+const READ: &str = "pass-head";
 const RESUME: &str = "pass-resume";
 
 /// The pass's state id, if the PR has one.
@@ -46,6 +47,8 @@ pub fn session(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
 /// The pass runs in session `id`; `by_hand` when you asked for it.
 pub fn started(ctx: &mut Ctx, key: &str, id: &str, by_hand: bool) -> Result<(), Failure> {
     keep::note_put(ctx.conn, SESSION, key, id)?;
+    let head = ctx.picture(key)?.head;
+    keep::note_put(ctx.conn, READ, key, &head)?;
     keep::note_del(ctx.conn, RESUME, key)?;
     if by_hand {
         keep::note_put(ctx.conn, BY_HAND, key, "1")?;
@@ -53,6 +56,11 @@ pub fn started(ctx: &mut Ctx, key: &str, id: &str, by_hand: bool) -> Result<(), 
         keep::note_del(ctx.conn, BY_HAND, key)?;
     }
     Ok(())
+}
+
+/// The head the pass started on: the one it reads, whatever is pushed meanwhile.
+pub fn head_read(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
+    keep::note_get(ctx.conn, READ, key)
 }
 
 pub fn by_hand(ctx: &Ctx, key: &str) -> Result<bool, Failure> {

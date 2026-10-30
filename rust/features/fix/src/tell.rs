@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::keep;
 use prw_core::session::client;
 use prw_core::store::Connection;
+use prw_core::wire::Failure;
 use prw_sessions::record::{self, Record};
 
 /// The live session that holds the PR: the fix session PR Watch started, or any other that took it.
@@ -25,6 +26,25 @@ pub fn yours(conn: &Connection, key: &str, ticket: &str) -> Option<Record> {
     ticket_session.or_else(|| holder(conn, key))
 }
 
+/// The note of the session you stopped telling a PR's work (key: the PR).
+const STOPPED: &str = "tellstopped";
+
+/// Stop telling: nothing more about this PR goes to the session by itself, and Send is refused.
+pub fn stop(conn: &mut Connection, key: &str, session: &str) -> Result<(), Failure> {
+    keep::note_put(conn, STOPPED, key, session)
+}
+
+/// Tell again: the open work goes to the session at the next check, as if it had heard none of it.
+pub fn again(conn: &mut Connection, key: &str, session: &str) -> Result<(), Failure> {
+    keep::note_del(conn, STOPPED, key)?;
+    keep::note_del(conn, "told", &format!("{session}/{key}"))
+}
+
+/// Whether you stopped telling this session the PR's work.
+pub fn stopped(conn: &Connection, key: &str, session: &str) -> bool {
+    keep::note_get(conn, STOPPED, key).is_ok_and(|kept| kept.as_deref() == Some(session))
+}
+
 /// Send `text` to the session.
 pub fn send(state_dir: &Path, session: &Record, text: &str) -> Result<(), String> {
     client::send(state_dir, &session.host, text)
@@ -39,6 +59,9 @@ pub fn once(
     heard: &str,
     text: &str,
 ) -> Result<bool, String> {
+    if stopped(conn, key, &session.id) {
+        return Ok(false);
+    }
     let note = format!("{}/{key}", session.id);
     let known = keep::note_get(conn, "told", &note).map_err(|why| why.line)?;
     if known.as_deref() == Some(heard) {

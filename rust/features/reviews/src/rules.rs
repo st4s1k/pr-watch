@@ -59,6 +59,13 @@ pub fn auto_on(state_dir: &Path, rules: &Rules, repo: &str) -> bool {
     rules.on && own.unwrap_or(true)
 }
 
+/// Private review: your own PRs get a review by themselves (`auto_review.mine.on`, on until it is turned off).
+pub fn mine_on(state_dir: &Path) -> bool {
+    settings::setting(state_dir, "auto_review")["mine"]["on"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
 /// How many passes of `queue` run at once (1 to 8, 1 unless the settings say more).
 pub fn at_once(state_dir: &Path, queue: &str) -> usize {
     let found = settings::setting(state_dir, "auto_review")["at_once"][queue].as_u64();

@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reviews in prw, part 3: The private review of your own PR
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now reviews your own PR in private, and nothing goes to GitHub.
+- **Added** `prw review-mine <repo> <pr>` (the card's Review now) starts the private review at once. With Private review on
+  (`prw mine-review-on`, `mine-review-off` turns it off) a new head starts one by itself. A PR whose state another owner holds waits.
+- **Added** `prw review self-start` prints the head, the earlier findings and the staged fixes the review reads before the push.
+  `prw review self-end` keeps the findings file as findings of the PR, and its done moves the PR on.
+- **Added** Findings show on the card with their place, problem and fix. The box marks them done, not relevant, left as is, open
+  again, or picks whose fix settles a call. Each mark is one move through the table.
+- **Added** `prw reply <repo> <pr> <ids> "<text>" --diff <file>` says where a fix is, as `--folder` does. Many ids take one answer.
+- **Added** Stop telling and Tell again on a card hold back and bring back the work sent to your session.
+- **Fixed** A "fixes staged" word handed after its push no longer asks the review to read them again.
+
 ### Reviews in prw, part 2: The review session's words
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw` now has the words a review session runs.

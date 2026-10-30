@@ -103,15 +103,20 @@ pub struct Picture {
     /// A job just ended and says whether the head is reviewed now.
     #[serde(skip)]
     pub reviewed_now: Option<bool>,
+    /// The head the private review of your own PR read last (nothing of it is on GitHub).
+    #[serde(skip)]
+    pub private_head: String,
 }
 
 impl Picture {
-    /// The head has your review, or the job that just ended says it does.
+    /// The head has your review (on GitHub, or the private one of your own PR), or the job that just ended says it
+    /// does.
     pub fn reviewed(&self) -> bool {
         self.reviewed_now.unwrap_or_else(|| {
             self.reviews
                 .iter()
                 .any(|review| review.mine && review.head == self.head)
+                || (!self.head.is_empty() && self.private_head == self.head)
         })
     }
 

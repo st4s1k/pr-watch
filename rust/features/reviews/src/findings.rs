@@ -1,0 +1,116 @@
+//! The findings of a private review kept as items of the PR (kind finding): the item holds the state, a note beside it
+//! holds what the card shows (where, the point, the problem, the fix, how bad).
+use prw_core::keep;
+use prw_core::wire::{refused, Failure};
+use prw_pr::engine::Ctx;
+use prw_pr::items::{self, mark_of, ItemRow, DETAIL};
+use serde::{Deserialize, Serialize};
+
+/// One finding as the session writes it in its findings file.
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Found {
+    pub file: String,
+    pub line: u32,
+    /// A finding about the PR's description or title has this in place of a file and a line.
+    #[serde(rename = "where")]
+    pub area: String,
+    pub title: String,
+    pub problem: String,
+    pub fix: String,
+    pub severity: String,
+    /// The criterion of the ticket it is about, when it is about one.
+    pub ac: String,
+    /// The id of the earlier finding that is still there.
+    #[serde(skip_serializing)]
+    pub earlier: String,
+}
+
+impl Found {
+    fn place(&self) -> String {
+        if self.file.is_empty() {
+            self.area.clone()
+        } else {
+            format!("{}:{}", self.file, self.line)
+        }
+    }
+}
+
+/// What the card shows of a finding; empty fields while nothing was kept.
+pub fn detail(ctx: &Ctx, key: &str, id: &str) -> Result<Found, Failure> {
+    Ok(keep::note_get(ctx.conn, DETAIL, &format!("{key}/{id}"))?
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default())
+}
+
+/// One line of an earlier finding for the session: its id, place, mark and point.
+pub fn line(ctx: &Ctx, key: &str, row: &ItemRow) -> Result<String, Failure> {
+    let found = detail(ctx, key, &row.item)?;
+    let mark = match mark_of(&row.state) {
+        "" => "open",
+        mark => mark,
+    };
+    Ok(format!(
+        "{} {} {mark} {}",
+        row.item,
+        found.place(),
+        found.title
+    ))
+}
+
+fn check(at: usize, one: &Found) -> Result<(), Failure> {
+    let which = at + 1;
+    if one.title.trim().is_empty() || one.problem.trim().is_empty() {
+        return Err(refused(format!(
+            "finding {which}: it needs a title and a problem"
+        )));
+    }
+    if !["critical", "minor"].contains(&one.severity.as_str()) {
+        return Err(refused(format!(
+            "finding {which}: its severity is critical or minor"
+        )));
+    }
+    Ok(())
+}
+
+/// Keep what a pass found: a new finding is an item, one that is still there stays (its note says it again), one
+/// settled by your mark is never raised again, and one the pass does not name again is fixed.
+pub fn keep_all(ctx: &mut Ctx, key: &str, job: &str, found: &[Found]) -> Result<(), Failure> {
+    for (at, one) in found.iter().enumerate() {
+        check(at, one)?;
+    }
+    let by = format!("session:{job}");
+    let rows: Vec<ItemRow> = items::list(ctx, key)?
+        .into_iter()
+        .filter(|row| row.kind == "finding")
+        .collect();
+    let (mut named, mut count) = (Vec::new(), rows.len());
+    for one in found {
+        let earlier = rows.iter().find(|row| row.item == one.earlier);
+        let id = match earlier {
+            Some(row) if matches!(row.state.as_str(), "done" | "not_relevant" | "left_as_is") => {
+                named.push(row.item.clone());
+                continue;
+            }
+            Some(row) => row.item.clone(),
+            None => {
+                count += 1;
+                let id = format!("{}-f{count}", key.replace('#', "-"));
+                items::mov(ctx, key, &id, "found", &by, job, Some("finding"))?;
+                id
+            }
+        };
+        let text = serde_json::to_string(one).unwrap_or_default();
+        keep::note_put(ctx.conn, DETAIL, &format!("{key}/{id}"), &text)?;
+        named.push(id);
+    }
+    for row in rows.iter().filter(|row| !named.contains(&row.item)) {
+        let event = match row.state.as_str() {
+            "open" | "asked" | "debating" => "not_found",
+            "pushed" => "read",
+            _ => continue,
+        };
+        items::mov(ctx, key, &row.item, event, &by, job, None)?;
+    }
+    Ok(())
+}

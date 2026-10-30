@@ -1,0 +1,468 @@
+diff --git a/dev/board-window/src/lib.rs b/dev/board-window/src/lib.rs
+index f2ae0f34c..e04f1b512 100644
+--- a/dev/board-window/src/lib.rs
++++ b/dev/board-window/src/lib.rs
+@@ -50,13 +50,13 @@ mod run;
+ mod runners;
+ mod settings;
+ mod sessionrow;
+-mod setup;
++pub mod setup;
+ mod side;
+ mod spin;
+ pub mod slow;
+ pub mod stamp;
+ mod tables;
+-mod theme;
++pub mod theme;
+ mod usage;
+ mod week;
+ mod weekchart;
+diff --git a/dev/board-window/tests/sheet.rs b/dev/board-window/tests/sheet.rs
+new file mode 100644
+index 000000000..bff96bec6
+--- /dev/null
++++ b/dev/board-window/tests/sheet.rs
+@@ -0,0 +1,442 @@
++// Scratch: the controls sheet for "Builds may use" (0 today, A, B, C), drawn by egui itself.
++mod common;
++use board_window::setup;
++use board_window::theme::*;
++use common::{running, settle, READ, WIDE};
++use board_window::Recorder;
++use eframe::egui::{
++    self, accesskit::Role, vec2, Align, Color32, ComboBox, CornerRadius, DragValue, Event, Layout, Modifiers, Pos2,
++    PointerButton, Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
++};
++use egui_kittest::kittest::{By, NodeT, Queryable};
++use egui_kittest::Harness;
++use image::{imageops, RgbaImage};
++use serde_json::json;
++use std::collections::HashMap;
++
++const ROW: f32 = 22.0;
++const LABEL: f32 = 168.0;
++const PANEL: f32 = 470.0;
++const NOTES: f32 = 380.0;
++const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
++
++#[derive(Clone, Copy, PartialEq)]
++enum V {
++    A,
++    B,
++    C,
++}
++
++struct St {
++    v: V,
++    rects: HashMap<&'static str, Rect>,
++}
++
++fn named(r: &Response, kind: Role, name: &str) {
++    r.widget_info(|| WidgetInfo::labeled(kind, true, name));
++}
++
++fn chevron(ui: &Ui, r: Rect, up: bool, on: bool) {
++    let c = r.center();
++    let d = if up { -1.0 } else { 1.0 };
++    let col = if on { TEXT } else { TEXT3 };
++    let s = Stroke::new(1.2, col);
++    ui.painter().line_segment([c + vec2(-2.5, -1.0 * d), c + vec2(0.0, 1.0 * d)], s);
++    ui.painter().line_segment([c + vec2(0.0, 1.0 * d), c + vec2(2.5, -1.0 * d)], s);
++}
++
++/// A field: one frame, the DragValue in it, two small arrows inside its right end
++#[allow(clippy::too_many_arguments)]
++fn field(
++    ui: &mut Ui,
++    name: &str,
++    v: &mut f64,
++    (lo, hi, step): (f64, f64, f64),
++    w: f32,
++    fmt: fn(f64) -> String,
++    parse: fn(&str) -> Option<f64>,
++    suffix: &str,
++) -> Response {
++    let (rect, _) = ui.allocate_exact_size(vec2(w, ROW), Sense::hover());
++    let bg = ui.painter().add(Shape::Noop);
++    let arrows = 14.0;
++    let text = Rect::from_min_max(rect.min, rect.max - vec2(arrows, 0.0));
++    let mut child = ui.new_child(UiBuilder::new().max_rect(text).layout(Layout::left_to_right(Align::Center)));
++    {
++        let vis = child.visuals_mut();
++        for w in [&mut vis.widgets.inactive, &mut vis.widgets.hovered, &mut vis.widgets.active] {
++            w.bg_fill = Color32::TRANSPARENT;
++            w.weak_bg_fill = Color32::TRANSPARENT;
++            w.bg_stroke = Stroke::NONE;
++        }
++        child.spacing_mut().interact_size = vec2(0.0, ROW);
++    }
++    let id = child.next_auto_id();
++    let mut dv = DragValue::new(v).range(lo..=hi).speed(step * 0.2).custom_formatter(move |n, _| fmt(n)).custom_parser(parse);
++    if !suffix.is_empty() {
++        dv = dv.suffix(suffix);
++    }
++    let res = child.add_sized(text.size(), dv);
++    named(&res, Role::SpinButton, name);
++    let focus = ui.memory(|m| m.has_focus(id));
++    let hot = res.hovered() || focus;
++    // the arrows
++    let up = Rect::from_min_max(rect.right_top() - vec2(arrows, 0.0), rect.right_center());
++    let down = Rect::from_min_max(rect.right_center() - vec2(arrows, 0.0), rect.right_bottom());
++    let (mut u, mut d) = (false, false);
++    for (r, up_dir, hit) in [(up, true, &mut u), (down, false, &mut d)] {
++        let a = ui.interact(r, ui.id().with((name, up_dir)), Sense::click());
++        named(&a, Role::Button, &format!("{name} {}", if up_dir { "up" } else { "down" }));
++        if a.hovered() {
++            ui.painter().rect_filled(r.shrink(1.0), CornerRadius::same(2), Color32::from_white_alpha(18));
++        }
++        chevron(ui, r, up_dir, true);
++        *hit = a.clicked();
++    }
++    if u {
++        *v = (*v + step).min(hi);
++    }
++    if d {
++        *v = (*v - step).max(lo);
++    }
++    let (fill, edge) = if focus {
++        (SURFACE, ACCENT)
++    } else if hot {
++        (RAISED, Color32::from_rgb(0x5d, 0x66, 0x7a))
++    } else {
++        (RAISED, Color32::from_rgb(0x45, 0x4d, 0x5d))
++    };
++    ui.painter().set(
++        bg,
++        Shape::Rect(egui::epaint::RectShape::new(rect, CornerRadius::same(3), fill, Stroke::new(1.0, edge), StrokeKind::Inside)),
++    );
++    // the divider before the arrows
++    ui.painter().line_segment(
++        [rect.right_top() + vec2(-arrows, 3.0), rect.right_bottom() + vec2(-arrows, -3.0)],
++        Stroke::new(1.0, edge.gamma_multiply(0.6)),
++    );
++    res
++}
++
++fn pct_text(n: f64) -> String {
++    format!("{}", (n * 10.0).round() / 10.0)
++}
++fn one(s: &str) -> Option<f64> {
++    s.trim().parse().ok()
++}
++fn day_text(n: f64) -> String {
++    DAYS[(n as usize).clamp(1, 7) - 1].to_string()
++}
++fn day_of(s: &str) -> Option<f64> {
++    let n = s.trim().get(..3).unwrap_or("");
++    DAYS.iter().position(|d| d.eq_ignore_ascii_case(n)).map(|i| i as f64 + 1.0).or_else(|| s.trim().parse().ok())
++}
++fn time_text(n: f64) -> String {
++    format!("{:02}:{:02}", n as i64 / 60, n as i64 % 60)
++}
++fn time_of(s: &str) -> Option<f64> {
++    let mut p = s.split(':');
++    let h: f64 = p.next()?.trim().parse().ok()?;
++    let m: f64 = p.next().map_or(Some(0.0), |m| m.trim().parse().ok())?;
++    Some(h * 60.0 + m)
++}
++
++/// Joined buttons, `lit` one or more lit; returns the pressed
++fn segments(ui: &mut Ui, name: &str, labels: &[&str], w: f32, lit: &[bool]) -> Option<usize> {
++    let mut hit = None;
++    let old = ui.spacing().item_spacing.x;
++    ui.spacing_mut().item_spacing.x = 0.0;
++    for (i, l) in labels.iter().enumerate() {
++        let (rect, r) = ui.allocate_exact_size(vec2(w, ROW), Sense::click());
++        named(&r, Role::Button, &format!("{name} {l}"));
++        let n = labels.len();
++        let (a, b) = (if i == 0 { 3 } else { 0 }, if i == n - 1 { 3 } else { 0 });
++        let cr = CornerRadius { nw: a, sw: a, ne: b, se: b };
++        let on = lit[i];
++        let (fill, edge, text) = if on {
++            (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT)
++        } else if r.hovered() {
++            (Color32::from_rgb(0x38, 0x3f, 0x4d), Color32::from_rgb(0x5d, 0x66, 0x7a), TEXT)
++        } else {
++            (RAISED, Color32::from_rgb(0x45, 0x4d, 0x5d), TEXT2)
++        };
++        ui.painter().rect_filled(rect, cr, fill);
++        ui.painter().rect_stroke(rect, cr, Stroke::new(1.0, edge), StrokeKind::Inside);
++        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, l, regular(BODY), text);
++        if r.clicked() {
++            hit = Some(i);
++        }
++    }
++    ui.spacing_mut().item_spacing.x = old;
++    hit
++}
++
++fn row(ui: &mut Ui, i: usize, label: &str, hover: &str, f: impl FnOnce(&mut Ui) -> Response) -> Rect {
++    let w = ui.available_width();
++    let rect = Rect::from_min_size(ui.cursor().min, vec2(w, ROW));
++    if i % 2 == 0 {
++        ui.painter().rect_filled(rect, CornerRadius::same(3), STRIPE);
++    }
++    let mut label_rect = rect;
++    ui.allocate_ui_with_layout(vec2(w, ROW), Layout::left_to_right(Align::Center), |ui| {
++        ui.add_space(6.0);
++        let l = ui
++            .allocate_ui_with_layout(vec2(LABEL - 6.0, ROW), Layout::left_to_right(Align::Center), |ui| {
++                ui.set_min_size(vec2(LABEL - 6.0, ROW));
++                ui.add(egui::Label::new(RichText::new(label).color(TEXT2)).sense(Sense::hover()))
++            })
++            .inner;
++        l.clone().on_hover_text(hover);
++        label_rect = l.rect;
++        let c = f(ui);
++        c.on_hover_text(hover);
++    });
++    label_rect
++}
++
++fn slider(ui: &mut Ui, name: &str, v: &mut f64, st: &mut St, tag: Option<&'static str>) -> Response {
++    ui.spacing_mut().slider_width = 92.0;
++    ui.spacing_mut().interact_size = vec2(0.0, ROW);
++    let res = ui.add(
++        Slider::new(v, 0.0..=100.0)
++            .suffix("\u{a0}%")
++            .step_by(1.0)
++            .trailing_fill(true)
++            .custom_formatter(|n, _| pct_text(n)),
++    );
++    named(&res, Role::Slider, name);
++    if let Some(t) = tag {
++        // the number box is at the right end of the slider's row
++        st.rects.insert(t, Rect::from_center_size(Pos2::new(res.rect.right() - 20.0, res.rect.center().y), vec2(30.0, ROW)));
++    }
++    res
++}
++
++fn pct(ui: &mut Ui, st: &mut St, name: &str, v: &mut f64, tag: Option<&'static str>) -> Response {
++    if st.v == V::C {
++        slider(ui, name, v, st, tag)
++    } else {
++        let r = field(ui, name, v, (0.0, 100.0, 1.0), 74.0, pct_text, one, "\u{a0}%");
++        if let Some(t) = tag {
++            st.rects.insert(t, r.rect);
++        }
++        r
++    }
++}
++
++fn panel(ui: &mut Ui, st: &mut St, auto: bool) {
++    egui::Frame::new()
++        .stroke(Stroke::new(1.0, LINE))
++        .corner_radius(4)
++        .inner_margin(egui::Margin::same(8))
++        .show(ui, |ui| {
++            ui.set_width(PANEL - 18.0);
++            ui.set_min_height(206.0);
++            ui.spacing_mut().item_spacing.y = 0.0;
++            ui.horizontal(|ui| {
++                ui.spacing_mut().item_spacing.y = 3.0;
++                ui.label(RichText::new("Builds may use").color(TEXT2));
++                let shown = if auto { "auto" } else { "all but my work days" };
++                let r = ComboBox::from_id_salt(("mode", auto)).selected_text(shown).width(150.0).show_ui(ui, |_| {});
++                named(&r.response, Role::ComboBox, "builds may use");
++            });
++            ui.add_space(6.0);
++            if auto {
++                let (mut start, mut under, mut corner, mut day, mut time) = (5.0, 20.0, 1.0, 5.0, 17.0 * 60.0);
++                row(ui, 0, "At first, a day", "How much of the week the builds may use each day at first, before the calendar sets the pace.", |ui| {
++                    pct(ui, st, "a day at first", &mut start, None)
++                });
++                row(ui, 1, "Under the calendar", "How far under the calendar's line the builds are kept.", |ui| {
++                    pct(ui, st, "under the calendar", &mut under, Some("edit"))
++                });
++                row(ui, 2, "Corner", "How the curve turns where it meets the calendar: 0 is sharp, 1 is soft.", |ui| {
++                    if st.v == V::B {
++                        let lit = [corner < 0.5, corner >= 0.5];
++                        let r = ui.horizontal(|ui| segments(ui, "corner", &["Sharp", "Soft"], 56.0, &lit)).response;
++                        r
++                    } else {
++                        field(ui, "corner", &mut corner, (0.0, 1.0, 0.1), 74.0, pct_text, one, "")
++                    }
++                });
++                row(ui, 3, "Free from", "Builds are free from this day of the week on.", |ui| {
++                    if st.v == V::B {
++                        let lit: Vec<bool> = (1..=7).map(|d| d as f64 == day).collect();
++                        ui.horizontal(|ui| segments(ui, "free from", &DAYS, 33.0, &lit)).response
++                    } else {
++                        field(ui, "free from", &mut day, (1.0, 7.0, 1.0), 74.0, day_text, day_of, "")
++                    }
++                });
++                row(ui, 4, "No limit at", "From this hour on that day the builds have no limit.", |ui| {
++                    if st.v == V::B {
++                        let r = ComboBox::from_id_salt("hour").selected_text(time_text(time)).width(74.0).show_ui(ui, |_| {});
++                        named(&r.response, Role::ComboBox, "no limit at");
++                        r.response
++                    } else {
++                        field(ui, "no limit at", &mut time, (0.0, 1439.0, 30.0), 74.0, time_text, time_of, "")
++                    }
++                });
++                ui.add_space(6.0);
++                ui.label(RichText::new("Builds' line 42.1\u{a0}% now; no limit from Fri\u{a0}17:00.").color(TEXT3));
++            } else {
++                let mut keep = 8.0;
++                let r = row(ui, 0, "Kept for each work day left", "For each work day left, this share of the week stays yours.", |ui| {
++                    pct(ui, st, "for each work day left", &mut keep, None)
++                });
++                st.rects.insert("hover", r);
++                ui.add_space(6.0);
++                ui.label(RichText::new("Fri left: 8\u{a0}% stays yours. Builds stop at 92\u{a0}%.").color(TEXT3));
++            }
++            ui.label(RichText::new("Your sessions 28\u{a0}%, PR Watch 13\u{a0}%: the gate never stops these.").color(TEXT3));
++        });
++}
++
++const HOVERS: [(&str, &str); 6] = [
++    ("At first, a day", "How much of the week the builds may use each day at first, before the calendar sets the pace."),
++    ("Under the calendar", "How far under the calendar's line the builds are kept."),
++    ("Corner", "How the curve turns where it meets the calendar: 0 is sharp, 1 is soft."),
++    ("Free from", "Builds are free from this day of the week on."),
++    ("No limit at", "From this hour on that day the builds have no limit."),
++    ("Kept for each work day left", "For each work day left, this share of the week stays yours."),
++];
++
++fn notes(ui: &mut Ui, v: V) {
++    ui.set_width(NOTES);
++    ui.label(RichText::new("Hover text of each row").color(TEXT));
++    ui.add_space(4.0);
++    for (l, t) in HOVERS {
++        ui.add(egui::Label::new(RichText::new(l).color(TEXT2)).wrap());
++        ui.add(egui::Label::new(RichText::new(t).color(TEXT3)).wrap());
++        ui.add_space(3.0);
++    }
++    let _ = v;
++}
++
++fn heading(ui: &mut Ui, title: &str, line: &str) {
++    ui.horizontal(|ui| {
++        ui.label(RichText::new(title).font(semibold(BODY)).color(TEXT));
++        ui.label(RichText::new(line).color(TEXT3));
++    });
++    ui.add_space(4.0);
++}
++
++fn click(h: &mut Harness<'_, St>, p: Pos2) {
++    h.event(Event::PointerMoved(p));
++    h.run_steps(2);
++    for pressed in [true, false] {
++        h.event(Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
++        h.run_steps(2);
++    }
++}
++
++fn band(v: V, title: &str, line: &str, high: f32) -> RgbaImage {
++    let mut h = Harness::builder()
++        .with_size(vec2(PANEL * 2.0 + NOTES + 48.0, high))
++        .with_pixels_per_point(2.0)
++        .build_ui_state(
++            move |ui, st: &mut St| {
++                setup::once(ui.ctx());
++                egui::CentralPanel::default().frame(egui::Frame::new().fill(SURFACE)).show_inside(ui, |ui| {
++                ui.add_space(8.0);
++                ui.horizontal(|ui| {
++                    ui.add_space(8.0);
++                    ui.vertical(|ui| {
++                        heading(ui, title, line);
++                        ui.horizontal_top(|ui| {
++                            ui.spacing_mut().item_spacing.x = 12.0;
++                            ui.vertical(|ui| panel(ui, st, true));
++                            ui.vertical(|ui| panel(ui, st, false));
++                            ui.vertical(|ui| notes(ui, st.v));
++                        });
++                    });
++                });
++                });
++            },
++            St { v, rects: HashMap::new() },
++        );
++    h.run_steps(4);
++    let edit = h.state().rects["edit"].center();
++    click(&mut h, edit);
++    let hov = h.state().rects["hover"].center();
++    h.event(Event::PointerMoved(hov));
++    for _ in 0..6 {
++        h.run_steps(2);
++        std::thread::sleep(std::time::Duration::from_millis(120));
++    }
++    h.render().expect("render")
++}
++
++fn strip(title: &str, line: &str, high: f32) -> Harness<'static, ()> {
++    let (t, l) = (title.to_string(), line.to_string());
++    let mut h = Harness::builder()
++        .with_size(vec2(PANEL * 2.0 + NOTES + 48.0, high))
++        .with_pixels_per_point(2.0)
++        .build_ui(move |ui| {
++            setup::once(ui.ctx());
++            egui::CentralPanel::default().frame(egui::Frame::new().fill(SURFACE)).show_inside(ui, |ui| {
++            ui.add_space(8.0);
++            ui.horizontal(|ui| {
++                ui.add_space(8.0);
++                heading(ui, &t, &l);
++            });
++            });
++        });
++    h.run_steps(4);
++    h
++}
++
++fn today(mode: &str) -> RgbaImage {
++    let mut r: serde_json::Value = serde_json::from_str(READ).unwrap();
++    r["usage"]["gate_mode"] = json!(mode);
++    let mut h = running(r, &Recorder::new(), WIDE);
++    let top = h.query_all(By::new().label("Builds may use")).next().expect("label").rect();
++    let foot = h
++        .query_all(By::new())
++        .filter(|n| { let a = n.accesskit_node(); a.value().or(a.label()).is_some_and(|l| l.starts_with("Your sessions")) })
++        .map(|n| n.rect().max.y)
++        .fold(0.0, f32::max);
++    eprintln!("today {mode}: top {top:?} foot {foot}");
++    let was = h.ctx.content_rect().size();
++    h.set_size(vec2(was.x, foot + 24.0));
++    settle(&mut h);
++    let img = h.render().expect("render");
++    let (x, y) = (((top.min.x - 8.0) * 2.0) as u32, ((top.min.y - 6.0) * 2.0) as u32);
++    let (w, hh) = ((PANEL * 2.0) as u32, ((foot - top.min.y + 14.0) * 2.0) as u32);
++    imageops::crop_imm(&img, x, y, w.min(img.width() - x), hh.min(img.height() - y)).to_image()
++}
++
++#[test]
++fn sheet() {
++    let out = std::env::var("SHEET").expect("SHEET");
++    let sheet_title = strip("Builds may use: the number controls", "the devboard, 2026-10-30. Left: auto. Middle: all but my work days. One field being edited, one row hovered.", 52.0)
++        .render()
++        .unwrap();
++    // 0: today, from the real devboard
++    let mut zero = strip("0  Today", "a stepper outside the field, the meaning trailing after it", 52.0);
++    let head0 = zero.render().unwrap();
++    let (a, b) = (today("auto"), today("workdays"));
++    let mut band0 = RgbaImage::from_pixel(head0.width(), head0.height() + a.height().max(b.height()) + 16, image::Rgba([0x1b,0x1e,0x25,255]));
++    imageops::overlay(&mut band0, &head0, 0, 0);
++    imageops::overlay(&mut band0, &a, 24, head0.height() as i64);
++    imageops::overlay(&mut band0, &b, 24 + 2 * (PANEL as i64 + 12), head0.height() as i64);
++    let bands = [
++        band(V::A, "A  Properties grid", "label left, field right: drag sideways or type, arrows and % inside, time as hh:mm", 350.0),
++        band(V::B, "B  The right control per kind", "% as a field, corner Sharp | Soft, day as seven toggles, time as a dropdown", 350.0),
++        band(V::C, "C  Sliders for the percentages", "% as a slider with its number at the right end, the rest as in A", 350.0),
++    ];
++    let mut all = vec![sheet_title, band0];
++    all.extend(bands);
++    let (w, h) = (all[0].width(), all.iter().map(|i| i.height()).sum::<u32>());
++    let mut sheet = RgbaImage::from_pixel(w, h, image::Rgba([0x1b,0x1e,0x25,255]));
++    let mut y = 0;
++    for (n, i) in all.iter().enumerate() {
++        imageops::overlay(&mut sheet, i, 0, y as i64);
++        y += i.height();
++        if n > 0 && n < all.len() - 1 {
++            for x in 0..w {
++                sheet.put_pixel(x, y - 1, image::Rgba([0x40, 0x48, 0x57, 255]));
++            }
++        }
++    }
++    sheet.save(out).unwrap();
++    let _ = Role::Button;
++}

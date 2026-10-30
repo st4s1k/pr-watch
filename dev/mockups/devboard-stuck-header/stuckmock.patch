@@ -1,0 +1,192 @@
+diff --git a/dev/board-window/src/lib.rs b/dev/board-window/src/lib.rs
+index ffa2483da..1c2669abe 100644
+--- a/dev/board-window/src/lib.rs
++++ b/dev/board-window/src/lib.rs
+@@ -24,6 +24,8 @@ mod gate;
+ mod gatebox;
+ mod gatewords;
+ mod header;
++pub mod loadmock;
++pub mod stuckmock;
+ mod hold;
+ mod icons;
+ mod keepsteps;
+@@ -311,3 +313,5 @@ impl Board {
+             });
+     }
+ }
++
++pub fn theme_for_mock(ctx: &eframe::egui::Context) { theme::style(ctx); fonts::install(ctx); egui_extras::install_image_loaders(ctx); }
+diff --git a/dev/board-window/src/stuckmock.rs b/dev/board-window/src/stuckmock.rs
+new file mode 100644
+index 000000000..0e5696fa7
+--- /dev/null
++++ b/dev/board-window/src/stuckmock.rs
+@@ -0,0 +1,103 @@
++// MOCKUP ONLY (scratch worktree): the header with stuck state, load and Live. Never merged.
++use crate::controls::dot;
++use crate::icons::Icon;
++use crate::read::text;
++use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
++use crate::Board;
++use eframe::egui::{self, pos2, vec2, Align, Label, Layout, Popup, Rect, RichText, Sense, Stroke, StrokeKind, Ui};
++
++pub static HOVER: std::sync::Mutex<Vec<egui::Pos2>> = std::sync::Mutex::new(Vec::new());
++const CORES: usize = 10;
++
++fn cells(ui: &mut Ui, load: f32) {
++    let (r, _) = ui.allocate_exact_size(vec2(39.0, 10.0), Sense::hover());
++    let on = ((load / 2.0).round() as usize).min(CORES);
++    let col = if load > CORES as f32 { AMBER } else { TEXT3 };
++    for i in 0..CORES {
++        let x = r.min.x + i as f32 * 4.0;
++        let c = if i < on { col } else { RAISED };
++        ui.painter().rect_filled(Rect::from_min_size(pos2(x, r.min.y), vec2(3.0, 10.0)), 1.0, c);
++    }
++}
++
++pub fn strip(ui: &mut Ui, b: &Board, id: u8, stuck: &[&str], load: f32, open: bool) {
++    let w = ui.available_width();
++    ui.allocate_ui_with_layout(vec2(w, 24.0), Layout::left_to_right(Align::Center), |ui| {
++        let right = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
++            ui.add_space(4.0);
++            if w >= 800.0 {
++                ui.label(RichText::new("follows changes").font(regular(SMALL)).color(TEXT3));
++            }
++            if w >= 460.0 {
++                ui.label(RichText::new(text(&b.read, "now")).font(semibold(BODY)).color(TEXT2));
++            }
++            ui.label(RichText::new("Live").color(GREEN));
++            dot(ui, GREEN, true);
++            ui.add_space(12.0);
++            // load
++            let hot = load > CORES as f32;
++            ui.horizontal(|ui| {
++                ui.spacing_mut().item_spacing.x = 6.0;
++                cells(ui, load);
++                let mut j = egui::text::LayoutJob::default();
++                let f = |c| egui::TextFormat { font_id: regular(BODY), color: c, ..Default::default() };
++                let n = egui::TextFormat { font_id: semibold(BODY), color: if hot { AMBER } else { TEXT2 }, ..Default::default() };
++                j.append("Load ", 0.0, f(TEXT3));
++                j.append(&format!("{load:.1}"), 0.0, n);
++                if w >= 560.0 {
++                    j.append(" \u{b7} 10 cores", 0.0, f(TEXT3));
++                }
++                ui.label(j);
++            });
++            ui.add_space(12.0);
++            // stuck
++            if stuck.is_empty() {
++                ui.label(RichText::new("Nothing stuck").color(TEXT));
++                ui.add(Icon::Fine.image(16.0, Tone::Good.colour()));
++            } else {
++                let words = format!("{} stuck", stuck.len());
++                let r = ui
++                    .scope(|ui| {
++                        let v = ui.visuals_mut();
++                        v.widgets.inactive.weak_bg_fill = RAISED;
++                        v.widgets.inactive.corner_radius = 3.into();
++                        ui.spacing_mut().button_padding = vec2(6.0, 2.0);
++                        let (rect, resp) = ui.allocate_exact_size(vec2(ui.fonts_mut(|f| f.layout_no_wrap(words.clone(), semibold(BODY), RED).size().x) + 36.0, 22.0), Sense::click());
++                        ui.painter().rect_filled(rect, 3.0, if resp.hovered() { v_hover() } else { RAISED });
++                        ui.painter().rect_stroke(rect, 3.0, Stroke::new(1.0, RED.linear_multiply(0.5)), StrokeKind::Inside);
++                        let icon = Icon::Alert.image(16.0, RED);
++                        icon.paint_at(ui, Rect::from_min_size(pos2(rect.min.x + 6.0, rect.center().y - 8.0), vec2(16.0, 16.0)));
++                        ui.painter().text(pos2(rect.min.x + 26.0, rect.center().y), egui::Align2::LEFT_CENTER, &words, semibold(BODY), RED);
++                        resp
++                    })
++                    .inner;
++                let r = r.on_hover_text("What is stuck");
++                if id == 9 && open {
++                    HOVER.lock().unwrap().push(r.rect.center());
++                }
++                Popup::from_toggle_button_response(&r).show(|ui| {
++                    ui.set_max_width(430.0);
++                    for s in stuck {
++                        ui.horizontal_top(|ui| {
++                            ui.add(Icon::Alert.image(16.0, RED));
++                            ui.add(Label::new(RichText::new(*s).color(TEXT)).wrap());
++                        });
++                    }
++                });
++            }
++            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
++                ui.add_space(4.0);
++                ui.label(RichText::new("pr-watch dev").font(semibold(TITLE)).color(TEXT));
++                if w >= 640.0 {
++                    ui.add(Label::new(RichText::new("What the development flow runs").color(TEXT3)).truncate());
++                }
++            });
++        });
++        let _ = right;
++    });
++}
++
++fn v_hover() -> egui::Color32 {
++    egui::Color32::from_rgb(0x38, 0x3f, 0x4d)
++}
++
+diff --git a/dev/board-window/tests/stuckmock.rs b/dev/board-window/tests/stuckmock.rs
+new file mode 100644
+index 000000000..4a070737d
+--- /dev/null
++++ b/dev/board-window/tests/stuckmock.rs
+@@ -0,0 +1,58 @@
++mod common;
++use board_window::{saved, stuckmock, Board};
++use eframe::egui::{self, pos2, vec2, Color32, Rect, RichText, Stroke, StrokeKind};
++use egui_kittest::Harness;
++
++const ONE: &[&str] = &["Builds' build is stuck: it runs 43 min awake (usually 12 min)"];
++const THREE: &[&str] = &[
++    "Builds' build is stuck: it runs 43 min awake (usually 12 min)",
++    "Tests' session is stuck: no output for 25 min",
++    "Bugs lane restarted twice in 30 min and still does not move",
++];
++
++#[test]
++fn sheet() {
++    let out = std::env::var("BOARD_PICTURES").unwrap();
++    let mut h = Harness::builder().with_size(vec2(1100.0, 760.0)).with_pixels_per_point(2.0)
++        .build_ui_state(move |ui, b: &mut Board| {
++            board_window::theme_for_mock(ui.ctx());
++            let r = ui.max_rect();
++            ui.painter().rect_filled(r, 0.0, ui.visuals().panel_fill);
++            ui.add_space(4.0);
++            let cap = |ui: &mut egui::Ui, t: &str| { ui.label(RichText::new(t).small().color(Color32::GRAY)); };
++            cap(ui, "1  nothing stuck, load 12.0 (wide window)");
++            stuckmock::strip(ui, b, 1, &[], 12.0, false); ui.separator();
++            cap(ui, "2  one stuck, clicked: what it is (wide window)");
++            stuckmock::strip(ui, b, 9, ONE, 12.0, true);
++            ui.add_space(70.0); ui.separator();
++            cap(ui, "3  three stuck, load 3.0");
++            stuckmock::strip(ui, b, 3, THREE, 3.0, false); ui.separator();
++            cap(ui, "4  narrow, 700 px: \"follows changes\" is gone first");
++            ui.scope(|ui| { ui.set_max_width(700.0); stuckmock::strip(ui, b, 4, THREE, 12.0, false); }); ui.separator();
++            cap(ui, "5  narrow, 520 px: the subtitle goes, then \"10 cores\"");
++            ui.scope(|ui| { ui.set_max_width(520.0); stuckmock::strip(ui, b, 5, THREE, 12.0, false); }); ui.separator();
++            cap(ui, "6  very narrow, 420 px: the time goes too; title, stuck, load and Live stay");
++            ui.scope(|ui| { ui.set_max_width(420.0); stuckmock::strip(ui, b, 6, THREE, 12.0, false); }); ui.separator();
++            cap(ui, "Left column under the runners (the old place)");
++            for (n, s) in [("Builds", "running  ·  4 of 9"), ("Tests", "idle"), ("Bugs", "paused by the usage gate")] {
++                ui.horizontal(|ui| { ui.add_space(8.0); ui.label(RichText::new(n).color(Color32::WHITE)); ui.label(RichText::new(s).color(Color32::GRAY)); });
++            }
++            let (r, _) = ui.allocate_exact_size(vec2(300.0, 22.0), egui::Sense::hover());
++            ui.painter().rect_stroke(r.shrink2(vec2(6.0, 1.0)), 3.0, Stroke::new(1.0, Color32::GRAY), StrokeKind::Inside);
++            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "was here: \"Nothing stuck\" (row gone, 22 px freed)", egui::FontId::proportional(12.0), Color32::GRAY);
++            let _ = (pos2(0.0, 0.0), Rect::NOTHING);
++        }, Board::new(saved()));
++    h.run_steps(4);
++    stuckmock::HOVER.lock().unwrap().clear();
++    h.run_steps(2);
++    let p = *stuckmock::HOVER.lock().unwrap().last().unwrap();
++    h.hover_at(p);
++    h.run_steps(2);
++    for pressed in [true, false] {
++        h.event(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
++        h.run_steps(2);
++    }
++    h.run_steps(8);
++    std::fs::create_dir_all(&out).unwrap();
++    h.render().expect("render").save(format!("{out}/stuck-header.png")).unwrap();
++}

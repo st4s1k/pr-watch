@@ -1,0 +1,162 @@
+//! Real git for the tests of what prw does to a PR: a temp bare remote with `main` and the PR's branch (one commit over
+//! main), a teammate's clone of it, and the sandbox's HOME pointed at it (`url.insteadOf`), so the clone prw makes
+//! from `https://github.com/acme/orders.git` lands on the temp remote.
+#![allow(dead_code)]
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{json, Value};
+use testkit::Sandbox;
+
+pub const BRANCH: &str = "feature/x-167";
+pub const TITLE: &str = "ORD-5 Add the thing";
+
+/// `git <args>` in `dir` with the sandbox's HOME (its identity and url rules); its answer, trimmed.
+pub fn git(s: &Sandbox, dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("HOME", s.home())
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .expect("git runs");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// The temp remote, a teammate's clone of it and the PR branch's head as it was first pushed.
+pub struct Remote {
+    pub dir: PathBuf,
+    pub teammate: PathBuf,
+    pub head: String,
+}
+
+impl Remote {
+    /// The remote branch's head now.
+    pub fn branch_head(&self, s: &Sandbox) -> String {
+        git(
+            s,
+            &self.dir,
+            &["rev-parse", &format!("refs/heads/{BRANCH}")],
+        )
+    }
+
+    /// How many commits the branch has over main, and the subject of its head.
+    pub fn over_main(&self, s: &Sandbox) -> (usize, String) {
+        let range = format!("main..refs/heads/{BRANCH}");
+        let count = git(s, &self.dir, &["rev-list", "--count", &range]);
+        let subject = git(
+            s,
+            &self.dir,
+            &["log", "-1", "--format=%s", &format!("refs/heads/{BRANCH}")],
+        );
+        (count.parse().unwrap(), subject)
+    }
+
+    /// A file of the branch's head.
+    pub fn file(&self, s: &Sandbox, name: &str) -> String {
+        git(
+            s,
+            &self.dir,
+            &["show", &format!("refs/heads/{BRANCH}:{name}")],
+        )
+    }
+
+    /// A teammate pushes one more commit to the PR's branch.
+    pub fn teammate_pushes(&self, s: &Sandbox) -> String {
+        git(s, &self.teammate, &["checkout", "-q", BRANCH]);
+        std::fs::write(self.teammate.join("mate.txt"), "from a teammate\n").unwrap();
+        git(s, &self.teammate, &["add", "mate.txt"]);
+        git(s, &self.teammate, &["commit", "-q", "-m", "teammate's fix"]);
+        git(s, &self.teammate, &["push", "-q", "origin", BRANCH]);
+        self.branch_head(s)
+    }
+}
+
+/// The remote, its two branches and the sandbox's gitconfig.
+pub fn remote(s: &Sandbox) -> Remote {
+    let dir = testkit::git_remote(&s.home());
+    std::fs::write(
+        s.home().join(".gitconfig"),
+        format!(
+            "[user]\n\tname = Me\n\temail = me@example.test\n[init]\n\tdefaultBranch = main\n\
+             [url \"{}\"]\n\tinsteadOf = https://github.com/acme/orders.git\n",
+            dir.display()
+        ),
+    )
+    .unwrap();
+    let teammate = s.home().join("teammate");
+    std::fs::create_dir_all(&teammate).unwrap();
+    git(s, &teammate, &["init", "-q", "-b", "main"]);
+    git(
+        s,
+        &teammate,
+        &["remote", "add", "origin", dir.to_str().unwrap()],
+    );
+    std::fs::write(teammate.join("a.txt"), "one\n").unwrap();
+    git(s, &teammate, &["add", "a.txt"]);
+    git(s, &teammate, &["commit", "-q", "-m", "first"]);
+    git(s, &teammate, &["push", "-q", "origin", "main"]);
+    git(s, &teammate, &["checkout", "-q", "-b", BRANCH]);
+    std::fs::write(teammate.join("b.txt"), "the thing\n").unwrap();
+    git(s, &teammate, &["add", "b.txt"]);
+    git(s, &teammate, &["commit", "-q", "-m", TITLE]);
+    git(s, &teammate, &["push", "-q", "origin", BRANCH]);
+    let head = git(s, &teammate, &["rev-parse", "HEAD"]);
+    Remote {
+        dir,
+        teammate,
+        head,
+    }
+}
+
+/// The picture of orders#167 with open findings, as a check sends it: the head is the remote's.
+pub fn picture(head: &str, extra: Value) -> Value {
+    let mut picture = json!({
+        "key": "orders#167", "mine": true, "head": head, "base": "main", "branch": BRANCH, "title": TITLE,
+        "findings": 1, "reviews": [{"by": "me", "state": "COMMENTED", "head": head, "mine": true}],
+        "threads": [
+            {"id": "t-1", "by": "ann", "name": "Ann", "path": "b.txt", "line": 1, "body": "why?"},
+            {"id": "t-2", "by": "bob", "name": "Bob", "path": "b.txt", "line": 2, "body": "and this?"},
+        ],
+        "teammate_comments": 2,
+    });
+    for (name, value) in extra.as_object().expect("extra") {
+        picture[name] = value.clone();
+    }
+    picture
+}
+
+/// Send pictures to prw; the answers.
+pub fn send(s: &Sandbox, pictures: Vec<Value>) -> Value {
+    let body = json!({"pictures": pictures}).to_string();
+    let run = s.prw_with(&[], &body, &["state", "pictures", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    run.json()
+}
+
+/// The kept row of a PR: its state word and its job.
+pub fn kept(s: &Sandbox, key: &str) -> Value {
+    let list = s.prw(&["state", "list", "pr", "--json"]).json();
+    list["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|k| k["key"] == key)
+        .unwrap_or_else(|| panic!("no {key} kept"))
+        .clone()
+}
+
+/// The PR's worktree as `prw checkout` makes it, with `name` written and staged.
+pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {
+    let run = s.prw(&["checkout", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let folder = PathBuf::from(run.out.trim());
+    std::fs::write(folder.join(name), text).unwrap();
+    git(s, &folder, &["add", name]);
+    folder
+}

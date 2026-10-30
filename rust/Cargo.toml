@@ -8,6 +8,7 @@ members = [
     "features/libfile",
     "features/loop",
     "features/pr",
+    "features/push",
     "features/reviews",
     "features/serve",
     "features/sessions",
@@ -53,6 +54,7 @@ prw-guard = { path = "features/guard" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }
 prw-pr = { path = "features/pr" }
+prw-push = { path = "features/push" }
 prw-reviews = { path = "features/reviews" }
 prw-serve = { path = "features/serve" }
 prw-sessions = { path = "features/sessions" }

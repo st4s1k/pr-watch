@@ -42,7 +42,7 @@ pub fn entering(to: Pr) -> &'static str {
         Pr::Merging => "approved_and_green",
         Pr::WaitsForGitHub => "nothing_open",
         Pr::Draft => "marked_ready",
-        Pr::Staged => "fixes_staged",
+        Pr::Staged => "push_held",
         Pr::YourCall => "your_call",
         Pr::Held => "hold",
         Pr::MergeRefused => "refused",
@@ -52,9 +52,10 @@ pub fn entering(to: Pr) -> &'static str {
 }
 
 /// The states the priority can pick, highest first after merged and closed.
-pub const PICKS: [Pr; 9] = [
+pub const PICKS: [Pr; 10] = [
     Pr::ConflictsWithMain,
     Pr::Pushing,
+    Pr::Staged,
     Pr::BehindMain,
     Pr::Reworking,
     Pr::CheckFailing,
@@ -84,7 +85,11 @@ pub fn pick(picture: &Picture) -> Pr {
     if picture.conflicts {
         Pr::ConflictsWithMain
     } else if picture.staged_fixes {
-        Pr::Pushing
+        if picture.hold_push {
+            Pr::Staged
+        } else {
+            Pr::Pushing
+        }
     } else if picture.behind_main {
         Pr::BehindMain
     } else if picture.change_asked {
@@ -106,7 +111,7 @@ pub fn pick(picture: &Picture) -> Pr {
 pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
     match state {
         Pr::WaitsForGitHub => Some(pick(picture)).filter(|to| *to != state),
-        Pr::Staged => Some(Pr::Pushing),
+        Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
         Pr::Draft
         | Pr::InReview
         | Pr::Fixing
@@ -137,7 +142,10 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
             p.staged_fixes = true;
         }
         Outcome::Pushed => {
+            // The push carried the fixes: the review reads the new head and what is still open.
             p.staged_fixes = false;
+            p.findings = 0;
+            p.teammate_comments = 0;
             p.reviewed_now = Some(false);
         }
         Outcome::LeaseLost => {
@@ -180,6 +188,8 @@ pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
         | Outcome::CheckTold
         | Outcome::BuildYourCall => Pr::YourCall,
         Outcome::RebaseConflict => Pr::ConflictsWithMain,
+        // Someone pushed meanwhile: the head moved, the review reads it again.
+        Outcome::LeaseLost => Pr::InReview,
         Outcome::Merged => Pr::Merged,
         Outcome::MergeRefused => Pr::MergeRefused,
         Outcome::ReviewFindings
@@ -187,7 +197,6 @@ pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
         | Outcome::FixStaged
         | Outcome::FixNothing
         | Outcome::Pushed
-        | Outcome::LeaseLost
         | Outcome::Rebased
         | Outcome::Solved
         | Outcome::CheckFixStaged
@@ -237,6 +246,10 @@ mod tests {
             mine(),
             with(|p| p.conflicts = true),
             with(|p| p.staged_fixes = true),
+            with(|p| {
+                p.staged_fixes = true;
+                p.hold_push = true;
+            }),
             with(|p| p.behind_main = true),
             with(|p| p.change_asked = true),
             with(|p| p.checks.failing = 1),

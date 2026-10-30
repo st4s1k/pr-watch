@@ -40,7 +40,7 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page) {
                 Some(n) => n.to_string(),
                 None => p.count.max(1).to_string(),
             };
-            if let Some(pick) = dropdown(ui, &format!("{key} rows"), &face, &PICKS) {
+            if let Some(pick) = dropdown(ui, &format!("{key} rows"), &face, &PICKS, &[]) {
                 b.presses.push(format!("{key} rows: {pick}"));
                 b.rows
                     .insert(key.into(), pick.parse().unwrap_or(usize::MAX));

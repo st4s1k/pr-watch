@@ -106,10 +106,10 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str, part: &str, what:
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
     if what == "model" {
         let shown = model(r, text(&s[part], "model"));
-        pick(ui, b, &id, &shown, &models(r), |label| run(&model_key(r, label)));
+        pick(ui, b, &id, &shown, &models(r), &[], |label| run(&model_key(r, label)));
     } else {
         let shown = effort(text(&s[part], "effort"));
-        pick(ui, b, &id, &shown, &EFFORTS.map(effort), |label| run(&effort_value(label)));
+        pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], |label| run(&effort_value(label)));
     }
 }
 
@@ -121,7 +121,7 @@ fn source_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str) {
         .find(|(value, _)| *value == text(s, "source"))
         .map_or("", |(_, words)| *words);
     let id = format!("source {}", owner(key));
-    pick(ui, b, &id, read, &SOURCES.map(|(_, words)| words), |label| {
+    pick(ui, b, &id, read, &SOURCES.map(|(_, words)| words), &[], |label| {
         let value = SOURCES.iter().find(|(_, w)| *w == label).map_or("", |s| s.0);
         cmd(&["set-setting", owner(key), "source", value])
     });

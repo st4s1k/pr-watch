@@ -261,7 +261,7 @@ pub fn budget_plan(u: &Value, room: &Value, tz: &TimeZone) -> Option<Plan> {
 
 /// Where the builds' line is now, % of the week; none outside the modes with a line of their own or with no calendar
 /// read; a day line's from the read's words when no pace line was read
-fn allowed_of(u: &Value, tz: &TimeZone) -> Option<f64> {
+pub fn allowed_of(u: &Value, tz: &TimeZone) -> Option<f64> {
     let pace = pace_ms(u, tz);
     let now = match &pace {
         Some(l) => Some(l.x(l.now as f64)),

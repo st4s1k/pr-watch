@@ -16,6 +16,28 @@ fn queue_of(lane: &str) -> String {
     if lane == "queue" { "/queue/next".into() } else { format!("/{lane}/queue/next") }
 }
 
+/// gate-set's keys and the usage fields of the read that show them
+const FIELDS: [(&str, &str); 13] = [
+    ("mode", "gate_mode"),
+    ("keep_day", "gate_keep_day"),
+    ("keep", "gate_keep_set"),
+    ("points", "gate_points"),
+    ("gap", "gate_gap"),
+    ("pause_start", "gate_pause_start"),
+    ("corner", "gate_corner"),
+    ("budget", "gate_budget_set"),
+    ("rate", "gate_rate"),
+    ("start", "gate_start"),
+    ("under", "gate_under"),
+    ("free_day", "gate_free_day"),
+    ("free_hour", "gate_free_hour"),
+];
+
+/// The usage field gate-set's `key` shows in the read
+pub fn field_of(key: &str) -> Option<&'static str> {
+    FIELDS.iter().find(|(k, _)| *k == key).map(|(_, f)| *f)
+}
+
 /// Changes `read` as the run-queue.sh call `args` will; the read before when something changed
 pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
     let before = read.clone();
@@ -61,6 +83,14 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
         "queuedir" if word(1) == "queue-it" => {
             for l in LANES {
                 drop_rows(read, &format!("/later/{l}"), |x| x["id"] == word(3));
+            }
+        }
+        "gate-set" => {
+            let keys: Value = serde_json::from_str(word(1)).unwrap_or_default();
+            for (key, value) in keys.as_object().into_iter().flatten() {
+                if let Some(field) = field_of(key) {
+                    read["usage"][field] = value.clone();
+                }
             }
         }
         _ => {}

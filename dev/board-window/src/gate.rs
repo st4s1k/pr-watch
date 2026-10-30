@@ -8,7 +8,7 @@ use jiff::tz::TimeZone;
 use serde_json::Value;
 
 pub const FREE_MS: f64 = 12.0 * 3600.0 * 1000.0; // no pause in the week's last 12 h
-const GAP: f64 = 5.0; // the resume line's gap when gate.json says none
+pub const GAP: f64 = 5.0; // the resume line's gap when gate.json says none
 
 /// A point of a path: x in % of the week's time, y in % of the week used
 pub type At = [f64; 2];

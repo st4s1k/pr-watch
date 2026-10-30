@@ -29,6 +29,7 @@ the same staircase, builds' line, run-out and days.
 | Act by icon | 24 × 24 pt, the icon set's icon, its name on hover; greyed with its reason when it cannot act | each runner's Pause and Session (Session greyed while nothing builds); Previous page, Next page under a long table; Dismiss on each notification |
 | Step to the next | a frameless button, the chevron on the side it goes and the day's name | the Day view's day before and after |
 | Pick one of several | egui's ComboBox, the icon set's chevron; a face never wraps | Week or Day; Settings' models, efforts and source; Rows (4, 6, 8, 10, all); Builds may use |
+| A number | egui's DragValue and two 22 pt step buttons (the chevron up and down); a click types, Enter keeps, Escape drops | Builds may use's boxes |
 | On or off | egui demo's toggle switch | Settings: workflows per runner, API credit, Cloud |
 | Go elsewhere | egui's link | Billing, Usage, "N other Claude sessions on this Mac", Back to the week |
 | A list with columns | egui_extras' TableBuilder: names sort, the row under the pointer lit, a click opens it in place | Runners, Settings, Errors, Released, each lane's Queue, Done and Parked |

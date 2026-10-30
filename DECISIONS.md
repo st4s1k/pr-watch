@@ -6024,3 +6024,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   skipped, never called a failure. Main is made green first (Rust item architecture-test-green, VIP). Why: main failed
   test_architecture from 12:34 that day, and "fails on main too, not held against it" let new breaks in unseen
   (team ticket keys in Rust code at 22:01); the maintainer's quiz: "Clean main, then hold new breaks".
+- **The devboard's read moves to Rust in parts until the window starts no node: each part typed, wrong values shown in
+  red, tested on real files (2026-10-30).** Three time-tested patterns, one plan. The strangler fig, finished (Martin
+  Fowler): what node's read still gives the window moves to dev/board-window/src/reader/ part by part, each part
+  deleting its TypeScript twin; the last one deletes the reader, its agreement test and the window's node call, and
+  keeps /progress as a Rust command. Parse, don't validate (Alexis King): each part reads into Rust types once; a
+  missing field or an unknown value shows in red where it belongs, counted in the header beside "Nothing stuck",
+  never as a blank, a zero or an empty list. Don't mock what you don't own (Freeman and Pryce): a reader's tests run
+  on a temp git repo and real state files, never a faked git. Part 1 is every lane's Done (tools item
+  done-for-every-lane). Why: the maintainer, "how do we introduce reliability and robustness into the devboard?",
+  "maybe a design pattern, architecture pattern, or something time-tested", then quiz "All three as one plan". That
+  night: Tools' Done empty for five days with no error (its test checked for the broken git command itself), the
+  Source cells blank on a value they did not know, and the read half moved (the item "The board window reads the dev
+  state itself in Rust" done, the window still running node's read under it).

@@ -83,6 +83,7 @@ fn moves() -> Vec<Move<Item>> {
         (Item::Agreed, "mark_done", Item::Done, YOU),
         (Item::FixedLocally, "stage", Item::Staged, SESSION),
         (Item::Staged, "push", Item::Pushed, APP),
+        (Item::Staged, "unstage", Item::Open, APP),
         (Item::Pushed, "read", Item::Done, SESSION_OR_APP),
         (Item::YourCall, "pick", Item::Agreed, YOU),
     ];

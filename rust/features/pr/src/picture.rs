@@ -78,6 +78,9 @@ pub struct Picture {
     /// Fixes are staged and wait for their push (an item of the PR is staged).
     #[serde(skip)]
     pub staged_fixes: bool,
+    /// Auto-push is off for this PR (its card's switch or the global one): staged fixes wait for you.
+    #[serde(skip)]
+    pub hold_push: bool,
     /// A job just ended and says whether the head is reviewed now.
     #[serde(skip)]
     pub reviewed_now: Option<bool>,

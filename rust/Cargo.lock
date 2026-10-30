@@ -721,6 +721,7 @@ dependencies = [
  "prw-guard",
  "prw-libfile",
  "prw-pr",
+ "prw-push",
  "prw-reviews",
  "prw-serve",
  "prw-sessions",
@@ -747,6 +748,7 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "prw-pr",
+ "prw-push",
  "serde_json",
 ]
 
@@ -813,6 +815,16 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-push"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-pr",
+ "prw-sessions",
  "serde_json",
 ]
 

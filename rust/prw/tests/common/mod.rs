@@ -2,6 +2,7 @@
 //! one watched repo, and the sessions it started ended when it is dropped.
 #![allow(dead_code)]
 pub mod ghworld;
+pub mod gitworld;
 pub mod server;
 
 use std::path::PathBuf;

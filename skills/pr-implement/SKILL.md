@@ -318,11 +318,12 @@ done.
 1. **The PR's description made true.** `gh pr edit <n> --body-file <file>`: no line left waiting on something done
    (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
    PRs of the ticket that merged.
-2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so For QA is "No: <why>". Else
+2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so the note is "No: <why>". Else
    numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
-   merge commit passed.
-3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)", and For QA holds the steps
-   or "No: <why>". A subtask's steps go into the story's comment, never a comment of their own.
+   merge commit passed. Write it to `$WORK/qa.md`.
+3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)". Then `prw jira qa $KEY
+   $WORK/qa.md`: PR Watch puts the note under For QA in the story's one status comment and leaves the rest as it is.
+   A subtask's steps go into the story's comment, never a comment of their own.
 4. **No move.** PR Watch moves the ticket itself (Settings › Tickets › Jira moves): you move nothing in Jira.
 5. **A question** someone left in a Jira comment on your ticket: answer it in the thread (rule 6's reply), by the
    writing-std skill.
@@ -377,7 +378,7 @@ Nothing else is written anywhere.
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its files in a package cache (Maven, Gradle, NuGet `~/.nuget/packages`, npm, Python, Go, Cargo) | — | `"$PRW/bin/prw" libfile <path> [<entry>]`; to find it: `libfile <cache> --find <name>` (jar entries too) or `libfile <cache> --grep <text>`; a raw `find` or `grep` there is refused |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr\|done` |
-| The story's status comment | the story's comments | one comment, posted at the first PR, edited in place, never a second; For QA after the merge | `jira-comment.py <jira_site> <story> <file> [--update <id>]` ("The status comment") |
+| The story's status comment | the story's comments | one comment, posted at the first PR, edited in place, never a second; For QA after the merge, by `prw jira qa` | `jira-comment.py <jira_site> <story> <file> [--update <id>]`, then `prw jira qa $KEY <file>` ("The status comment", "After the merge") |
 | The ticket's status after the merge | PR Watch's row | nothing: PR Watch moves it | `$CTL step $KEY done` ("After the merge") |
 | A change in another watched repo | — | one line per repo in `plan.md`; PR Watch starts its session there | `Also in: <repo>: <change>`, `Merges first: <repo>` |
 | A ticket the work needs | PR Watch's line "<NEW> is created" | nothing in Jira; one ask, then you go on | `$CTL ticket-needed $KEY --what "<line>" --why "<line>"` |

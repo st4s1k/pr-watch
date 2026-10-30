@@ -8,7 +8,7 @@ use prw_core::store::Connection;
 use serde_json::Value;
 use std::path::Path;
 
-use crate::{moves, read, work};
+use crate::{read, work};
 
 const NOTE: &str = "ticket-comment-seen";
 /// The steps a teammate's comment is told in.
@@ -48,7 +48,7 @@ pub fn follow(state_dir: &Path, conn: &mut Connection, jira: &Jira, data: &Value
         if !STEPS.contains(&step.as_str()) || work::last_session(conn, &key).is_none() {
             continue;
         }
-        let Ok(mut found) = moves::comments(jira, &key) else {
+        let Ok(mut found) = prw_jira::comments(jira, &key) else {
             continue;
         };
         found.retain(|one| one["author"]["displayName"].as_str() != Some(me));

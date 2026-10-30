@@ -4,6 +4,7 @@
 pub mod ghworld;
 pub mod gitworld;
 pub mod server;
+pub mod shape;
 
 use std::path::PathBuf;
 

@@ -1,0 +1,12 @@
+[package]
+name = "prw-jira"
+description = "The jira-ticket skill's words: prw jira fetch, root, sync, text, comment, create, description, transition, changes, attachments, render and login"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+serde_json.workspace = true
+chrono.workspace = true

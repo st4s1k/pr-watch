@@ -1,0 +1,60 @@
+//! The jira-ticket skill's words as `prw jira <word>`: fetch, root, sync, text, comment, create, description,
+//! transition, changes, attachments, render and login. None takes a site: it is config.json's `jira_site`. With no
+//! login each says to run `prw jira login`. What a session may write is the guard's table (prw-guard).
+mod adf;
+mod attachments;
+mod changes;
+mod comment;
+mod create;
+mod description;
+mod export;
+mod login;
+mod render;
+mod states;
+mod transition;
+mod xml;
+
+use std::path::Path;
+
+use prw_core::jira::{Fail, Jira};
+use prw_core::wire::{refused, usage, Args, Failure, Reply};
+
+pub use adf::plain;
+
+const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
+
+/// A Jira failure as the word's one line: no login and a refused one are refused (exit 1), any other broken (exit 2).
+pub fn failure(fail: Fail) -> Failure {
+    match fail {
+        Fail::NoLogin(line) | Fail::Refused(line) => refused(line),
+        Fail::Failed { line, .. } => usage(line),
+    }
+}
+
+fn open(state_dir: &Path) -> Result<Jira, Failure> {
+    Jira::open(state_dir).map_err(failure)
+}
+
+pub fn run(state_dir: &Path, args: &Args, rest: &[&str]) -> Reply {
+    match rest {
+        ["login"] => login::run(),
+        ["fetch", key] => export::fetch(state_dir, key, None),
+        ["fetch", key, file] => export::fetch(state_dir, key, Some(file)),
+        ["root", keys @ ..] if !keys.is_empty() => export::root(state_dir, keys),
+        ["sync", key] => export::sync(state_dir, key, None),
+        ["sync", key, service] => export::sync(state_dir, key, Some(service)),
+        ["text", keys @ ..] if !keys.is_empty() => export::text(state_dir, keys),
+        ["comment", key, file] => comment::run(state_dir, args, key, file),
+        ["create", body] => create::run(state_dir, args, body),
+        ["description", key, "get", file] => description::get(state_dir, key, file),
+        ["description", key, "put", file] => description::put(state_dir, args, key, file),
+        ["transition", key] => transition::run(state_dir, key, None),
+        ["transition", key, id] => transition::run(state_dir, key, Some(id)),
+        ["changes", keys @ ..] if !keys.is_empty() => changes::run(state_dir, args, keys),
+        ["attachments", key, dir] => attachments::run(state_dir, key, dir),
+        ["render", file] => render::run(args, file),
+        _ => Err(usage(format!(
+            "that is not how prw jira is written: {WORDS}"
+        ))),
+    }
+}

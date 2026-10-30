@@ -5,5 +5,5 @@
 mod jira;
 mod sandbox;
 
-pub use jira::FakeJira;
+pub use jira::{FakeJira, Seen};
 pub use sandbox::{git_remote, Run, Sandbox};

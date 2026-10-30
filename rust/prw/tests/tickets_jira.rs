@@ -1,0 +1,512 @@
+//! My tickets and Jira moves, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh. A
+//! check reads the sprint's tickets and their statuses; Its PR opens moves a ticket by two transitions to Pending; a
+//! status no path reaches moves nothing and the row says why; "Can QA test it: No" moves to Closed at the merge; Ask
+//! me puts a question on the row and Move moves it; a failed move is one line in Errors, tried again at the next
+//! check; and the fake Jira saw no other write.
+mod common;
+
+use common::ghworld::{node, open_prs};
+use common::server::Server;
+use common::shape::reads;
+use common::PRW;
+use serde_json::{json, Value};
+use testkit::{FakeJira, Sandbox};
+
+const SEARCH: &str = "POST /rest/api/3/search/jql";
+
+fn issue(key: &str, title: &str, kind: &str, status: (&str, &str), sprint: Option<&str>) -> Value {
+    let mut fields = json!({"summary": title, "status": {"name": status.0, "statusCategory": {"key": status.1}},
+        "issuetype": {"name": kind, "subtask": kind == "Sub-task"}, "priority": {"name": "High"},
+        "assignee": {"accountId": "me-id", "displayName": "Me"}, "customfield_10016": 3.0});
+    if let Some(state) = sprint {
+        fields["customfield_10020"] = json!([{"id": 42, "name": "Sprint 42", "state": state,
+            "startDate": "2026-10-26T09:00:00.000Z", "endDate": "2026-11-09T09:00:00.000Z"}]);
+    }
+    json!({"key": key, "fields": fields})
+}
+
+fn page(issues: &[Value]) -> String {
+    json!({"issues": issues, "isLast": true}).to_string()
+}
+
+fn transitions(listed: &[(&str, &str, &str, &str)]) -> String {
+    let moves: Vec<Value> = listed
+        .iter()
+        .map(|(id, name, to, category)| json!({"id": id, "name": name, "to": {"name": to, "statusCategory": {"key": category}}}))
+        .collect();
+    json!({"transitions": moves}).to_string()
+}
+
+fn ticket_status(name: &str, category: &str) -> String {
+    json!({"fields": {"status": {"name": name, "statusCategory": {"key": category}},
+        "issuetype": {"name": "Task"}, "project": {"key": "api"}}})
+    .to_string()
+}
+
+fn status_comment(says: &str) -> String {
+    let text = format!("Status\nCan QA test it: {says}. Only code.");
+    json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000", "author": {"displayName": "Me"},
+        "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]}}]})
+    .to_string()
+}
+
+/// The routes every world has: who you are, the field names, the project's statuses, and the sprint's three tickets.
+fn base(mine: &[Value]) -> Vec<(String, String)> {
+    vec![
+        ("GET /rest/api/3/myself".into(), r#"{"accountId": "me-id", "displayName": "Me"}"#.into()),
+        ("GET /rest/api/3/field".into(), r#"[{"id": "customfield_10020", "name": "Sprint"}, {"id": "customfield_10016", "name": "Story Points"}]"#.into()),
+        ("GET /rest/api/3/project/api/statuses".into(), r#"[{"statuses": [{"name": "To Do"}, {"name": "In Progress"}, {"name": "Pending"}, {"name": "Closed"}]}]"#.into()),
+        (SEARCH.into(), page(mine)),
+        (SEARCH.into(), page(&[])),
+    ]
+}
+
+fn start(routes: &[(String, String)]) -> FakeJira {
+    let list: Vec<(&str, &str)> = routes
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    FakeJira::start(&list)
+}
+
+fn sandbox(jira: &FakeJira, moves: Value) -> Sandbox {
+    let s = Sandbox::new(PRW);
+    s.config(
+        &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "tickets": {"jira_moves": moves}})
+        .to_string(),
+    );
+    s.jira_login();
+    s
+}
+
+fn moves(pr: (&str, &str), merge: (&str, &str), story: (&str, &str)) -> Value {
+    let one = |(status, how): (&str, &str)| json!({"status": status, "how": how});
+    json!({"start": {"status": "—", "how": "auto"}, "pr": one(pr), "merge": one(merge), "story": one(story)})
+}
+
+/// GitHub: your PR 167 for API-2, open or merged.
+fn pr(s: &Sandbox, merged: bool) {
+    open_prs(
+        s,
+        &[(
+            167,
+            node(
+                167,
+                "me",
+                "API-2 Add the thing",
+                json!({"merged": merged, "closed": merged}),
+            ),
+        )],
+    );
+}
+
+fn check(s: &Sandbox) -> Value {
+    let run = s.prw(&["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    run.json()
+}
+
+fn sent(jira: &FakeJira) -> Vec<(String, String)> {
+    jira.writes()
+        .iter()
+        .map(|one| {
+            (
+                one.path.clone(),
+                serde_json::from_str::<Value>(&one.body).map_or(String::new(), |b| {
+                    b["transition"]["id"].as_str().unwrap_or("").to_string()
+                }),
+            )
+        })
+        .collect()
+}
+
+fn tab(s: &Sandbox) -> Value {
+    s.prw(&["tickets", "--json"]).json()
+}
+
+fn row<'a>(tab: &'a Value, key: &str) -> &'a Value {
+    tab["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|group| group["rows"].as_array().unwrap())
+        .find(|row| row["key"] == key)
+        .unwrap_or_else(|| panic!("{key} is on the tab: {tab:#}"))
+}
+
+#[test]
+fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions() {
+    let mine = [
+        issue(
+            "API-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        ),
+        issue(
+            "API-2",
+            "Add the thing",
+            "Task",
+            ("To Do", "new"),
+            Some("active"),
+        ),
+        issue(
+            "API-3",
+            "Done thing",
+            "Task",
+            ("Done", "done"),
+            Some("active"),
+        ),
+    ];
+    let mut routes = base(&mine);
+    routes.extend([
+        (
+            SEARCH.into(),
+            page(&[json!({"key": "API-9", "fields": {"status": {"name": "In Progress"}}})]),
+        ),
+        // the next check reads the same two pages again
+        (SEARCH.into(), page(&mine)),
+        (SEARCH.into(), page(&[])),
+        (
+            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            ticket_status("To Do", "new"),
+        ),
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[("11", "Start", "In Progress", "indeterminate")]),
+        ),
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[("21", "Pend", "Pending", "indeterminate")]),
+        ),
+        (
+            "GET /rest/api/3/issue/API-9/transitions".into(),
+            transitions(&[("21", "Pend", "Pending", "indeterminate")]),
+        ),
+        (
+            "POST /rest/api/3/issue/API-2/transitions".into(),
+            String::new(),
+        ),
+    ]);
+    let jira = start(&routes);
+    let s = sandbox(
+        &jira,
+        moves(
+            ("Pending", "auto"),
+            ("Closed", "auto"),
+            ("Ready to Test", "ask"),
+        ),
+    );
+    pr(&s, false);
+
+    let done = check(&s);
+    assert_eq!(done["jira"]["state"], "done", "{done}");
+    // two transitions, one after the other, and no other write
+    assert_eq!(
+        sent(&jira),
+        [
+            (
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "11".to_string()
+            ),
+            (
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                "21".to_string()
+            ),
+        ]
+    );
+    // My tickets lists the sprint's tickets with their statuses
+    let shown = tab(&s);
+    reads(&shown, "tickets");
+    assert_eq!(shown["groups"][0]["title"], "Sprint 42");
+    assert_eq!(row(&shown, "API-1")["status"], "In Progress");
+    assert_eq!(row(&shown, "API-2")["now"]["text"], "PR #167 · on My PRs");
+    assert_eq!(row(&shown, "API-3")["status"], "Done");
+    assert_eq!(row(&shown, "API-2")["points"], "3 pts");
+    // the point is final: the next check moves nothing more
+    check(&s);
+    assert_eq!(jira.writes().len(), 2);
+    // the same through the page's addresses
+    let server = Server::start(&s, &[]);
+    reads(
+        &server.api("GET", "/api/tickets", &json!({})).json(),
+        "tickets",
+    );
+    reads(
+        &server
+            .api("GET", "/api/tickets/groups?keys=API-2,API-7", &json!({}))
+            .json(),
+        "ticketgroups",
+    );
+    let groups = server
+        .api("GET", "/api/tickets/groups?keys=API-2,API-7", &json!({}))
+        .json();
+    assert_eq!(groups["tickets"][0]["listed"], true);
+    assert_eq!(groups["tickets"][1]["listed"], false);
+    reads(
+        &server
+            .api("GET", "/api/tickets/jiramoves", &json!({}))
+            .json(),
+        "jiramoves",
+    );
+    let shown = server
+        .api("POST", "/api/tickets/jiramoves/read", &json!({}))
+        .json();
+    assert_eq!(
+        shown["names"],
+        json!(["To Do", "In Progress", "Pending", "Closed"])
+    );
+    assert_eq!(
+        shown["rows"]["pr"],
+        json!({"status": "Pending", "how": "auto"})
+    );
+    server.stop();
+}
+
+#[test]
+fn a_status_no_path_reaches_moves_nothing_and_the_row_says_why() {
+    let mut routes = base(&[issue(
+        "API-2",
+        "Add the thing",
+        "Task",
+        ("To Do", "new"),
+        Some("active"),
+    )]);
+    routes.extend([
+        (
+            SEARCH.into(),
+            page(&[json!({"key": "API-9", "fields": {"status": {"name": "In Progress"}}})]),
+        ),
+        (
+            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            ticket_status("To Do", "new"),
+        ),
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[("11", "Start", "In Progress", "indeterminate")]),
+        ),
+        (
+            "GET /rest/api/3/issue/API-9/transitions".into(),
+            transitions(&[("12", "Block", "Blocked", "indeterminate")]),
+        ),
+    ]);
+    let jira = start(&routes);
+    let s = sandbox(
+        &jira,
+        moves(
+            ("Pending", "auto"),
+            ("Closed", "auto"),
+            ("Ready to Test", "ask"),
+        ),
+    );
+    pr(&s, false);
+    check(&s);
+    assert!(
+        jira.writes().is_empty(),
+        "no path: no write: {:?}",
+        jira.writes()
+    );
+    let shown = tab(&s);
+    let said = &row(&shown, "API-2")["jira"];
+    assert_eq!(said["stuck"], true, "{shown:#}");
+    assert_eq!(said["text"], "Jira has no way from To Do to Pending.");
+    assert!(said["hover"]
+        .as_str()
+        .unwrap()
+        .contains("Jira offers In Progress from To Do."));
+}
+
+#[test]
+fn can_qa_test_it_no_goes_to_closed_at_the_merge_never_ready_to_test() {
+    for (says, moved) in [("No", "31"), ("Yes", "41")] {
+        let mut routes = base(&[issue(
+            "API-2",
+            "Add the thing",
+            "Task",
+            ("Pending", "indeterminate"),
+            Some("active"),
+        )]);
+        routes.extend([
+            (
+                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                ticket_status("Pending", "indeterminate"),
+            ),
+            (
+                "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    .into(),
+                status_comment(says),
+            ),
+            (
+                "GET /rest/api/3/issue/API-2/transitions".into(),
+                transitions(&[
+                    ("31", "Close", "Closed", "done"),
+                    ("41", "Test", "Ready to Test", "indeterminate"),
+                ]),
+            ),
+            (
+                "POST /rest/api/3/issue/API-2/transitions".into(),
+                String::new(),
+            ),
+        ]);
+        let jira = start(&routes);
+        // the PR opened before: only the story point of its merge is wanted here
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
+        );
+        pr(&s, true);
+        check(&s);
+        assert_eq!(
+            sent(&jira),
+            [(
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                moved.to_string()
+            )],
+            "QA says {says}"
+        );
+    }
+}
+
+#[test]
+fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
+    let build = |routes: &mut Vec<(String, String)>| {
+        routes.extend([
+            (
+                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                ticket_status("To Do", "new"),
+            ),
+            (
+                "GET /rest/api/3/issue/API-2/transitions".into(),
+                transitions(&[("21", "Pend", "Pending", "indeterminate")]),
+            ),
+            (
+                "POST /rest/api/3/issue/API-2/transitions".into(),
+                String::new(),
+            ),
+        ]);
+    };
+    for yes in [false, true] {
+        let mine = [issue(
+            "API-2",
+            "Add the thing",
+            "Task",
+            ("To Do", "new"),
+            Some("active"),
+        )];
+        let mut routes = base(&mine);
+        routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
+        build(&mut routes);
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("Pending", "ask"), ("—", "auto"), ("—", "auto")),
+        );
+        pr(&s, false);
+        check(&s);
+        // Ask me: a question on the row, and nothing sent until you press
+        let shown = tab(&s);
+        let asked = &row(&shown, "API-2")["jira"];
+        assert_eq!(asked["ask"]["point"], "pr", "{shown:#}");
+        assert!(asked["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("Move it to Pending?"));
+        assert!(jira.writes().is_empty());
+        let server = Server::start(&s, &[]);
+        let said = server
+            .api(
+                "POST",
+                "/api/tickets/jiramove",
+                &json!({"key": "API-2", "point": "pr", "yes": yes}),
+            )
+            .json();
+        assert_eq!(said["ok"], true, "{said}");
+        server.stop();
+        if yes {
+            assert_eq!(
+                sent(&jira),
+                [(
+                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "21".to_string()
+                )]
+            );
+        } else {
+            assert!(jira.writes().is_empty(), "Not now sends nothing");
+            check(&s);
+            assert!(jira.writes().is_empty(), "and it is not asked again");
+        }
+    }
+}
+
+#[test]
+fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
+    let mine = [issue(
+        "API-2",
+        "Add the thing",
+        "Task",
+        ("To Do", "new"),
+        Some("active"),
+    )];
+    let mut routes = base(&mine);
+    routes.extend([
+        (SEARCH.into(), page(&mine)),
+        (SEARCH.into(), page(&[])),
+        (
+            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            ticket_status("To Do", "new"),
+        ),
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[("21", "Pend", "Pending", "indeterminate")]),
+        ),
+        // no route for the POST: Jira answers 404
+    ]);
+    let jira = start(&routes);
+    let s = sandbox(
+        &jira,
+        moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
+    );
+    pr(&s, false);
+    check(&s);
+    assert_eq!(jira.writes().len(), 1, "one attempt and no other write");
+    let errors = s.prw(&["errors", "--json"]).json();
+    let list = errors["errors"].as_array().unwrap();
+    assert_eq!(list.len(), 1, "{errors}");
+    assert!(
+        list[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("API-2: its move to Pending in Jira failed"),
+        "{errors}"
+    );
+    check(&s);
+    assert_eq!(
+        jira.writes().len(),
+        2,
+        "tried again at the next check, never kept as done"
+    );
+    assert_eq!(
+        s.prw(&["errors", "--json"]).json()["errors"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1,
+        "still one line"
+    );
+}
+
+#[test]
+fn with_no_login_the_tab_asks_to_connect_jira_and_no_check_reads_jira() {
+    let jira = FakeJira::start(&[]);
+    let s = Sandbox::new(PRW);
+    s.config(&json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string());
+    pr(&s, false);
+    let done = check(&s);
+    assert_eq!(done["jira"]["state"], "skipped");
+    let shown = tab(&s);
+    assert_eq!(shown["login"], false);
+    assert_eq!(shown["note"], "Connect Jira to see your tickets.");
+    assert!(jira.seen().is_empty());
+}

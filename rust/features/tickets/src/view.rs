@@ -1,0 +1,478 @@
+//! My tickets' words: the kept read as the tab draws it. The groups go by where the work is, top to bottom: each active
+//! sprint open (its Done tickets in a fold under it), "Started, outside this sprint", a fold per future sprint,
+//! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
+//! by the story's row. A row that is someone else's is grey and says whose it is.
+use std::collections::HashMap;
+
+use chrono::DateTime;
+use prw_core::store::Connection;
+use prw_core::{clock, jira, keep, settings};
+use prw_pr::engine::PR;
+use prw_pr::picture::Picture;
+use serde_json::{json, Value};
+
+use crate::{moves, read};
+
+const NOBODY: &str = "Nobody";
+const PRIORITIES: [(&str, &str, &str); 5] = [
+    ("highest", "⇈", "highest"),
+    ("high", "↑", "high"),
+    ("medium", "=", "medium"),
+    ("low", "↓", ""),
+    ("lowest", "⇊", ""),
+];
+
+fn tone(row: &Value) -> &'static str {
+    let name = row["status"].as_str().unwrap_or("").to_lowercase();
+    match row["category"].as_str().unwrap_or("") {
+        read::TODO => "todo",
+        read::DONE => "done",
+        read::PROGRESS if name.contains("review") => "rev",
+        read::PROGRESS if name.contains("block") => "block",
+        read::PROGRESS => "prog",
+        _ => "",
+    }
+}
+
+fn points(value: &Value) -> String {
+    match value.as_f64() {
+        Some(one) if (one - 1.0).abs() < f64::EPSILON => "1 pt".into(),
+        Some(many) => format!("{many} pts"),
+        None => String::new(),
+    }
+}
+
+fn priority(name: &str) -> (String, &'static str) {
+    PRIORITIES
+        .iter()
+        .find(|(word, ..)| *word == name.trim().to_lowercase())
+        .map_or((name.to_string(), ""), |(_, arrow, tone)| {
+            (format!("{arrow} {name}"), tone)
+        })
+}
+
+/// The row's own PR, the first of the ticket's that is open else the first: (repo, number).
+fn prs_by_ticket(conn: &Connection) -> HashMap<String, (String, String)> {
+    let mut found: HashMap<String, (bool, (String, String))> = HashMap::new();
+    for key in keep::picture_keys(conn, PR).unwrap_or_default() {
+        let Some(picture) = keep::picture(conn, PR, &key)
+            .ok()
+            .flatten()
+            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
+        else {
+            continue;
+        };
+        if !picture.mine || picture.ticket.is_empty() {
+            continue;
+        }
+        let (repo, number) = key.split_once('#').unwrap_or((&key, ""));
+        let open = !picture.merged && !picture.closed;
+        let better = found
+            .get(&picture.ticket)
+            .is_none_or(|(was_open, _)| open && !was_open);
+        if better {
+            found.insert(
+                picture.ticket,
+                (open, (repo.to_string(), number.to_string())),
+            );
+        }
+    }
+    found
+        .into_iter()
+        .map(|(ticket, (_, pr))| (ticket, pr))
+        .collect()
+}
+
+fn side(row: &Value) -> Value {
+    let parent = row["parent"].as_object().map(|parent| {
+        let key = parent["key"].as_str().unwrap_or("");
+        let base = row["url"]
+            .as_str()
+            .unwrap_or("")
+            .rsplit_once('/')
+            .map_or("", |(base, _)| base);
+        json!({"key": key, "title": parent["title"], "url": format!("{base}/{key}")})
+    });
+    let assignee = if row["mine"] == true {
+        Value::Null
+    } else {
+        json!(row["assignee"]
+            .as_str()
+            .filter(|n| !n.is_empty())
+            .unwrap_or(NOBODY))
+    };
+    json!({"type": row["type"], "sprint": row["sprint"]["name"].as_str().unwrap_or(""),
+        "points": row["points"].as_f64().map_or(String::new(), |one| format!("{one}")),
+        "assignee": assignee, "parent": parent, "doc": row["descriptionDoc"]})
+}
+
+/// One row as the tab draws it.
+fn line(row: &Value, said: Option<&Value>, pr: Option<&(String, String)>) -> Value {
+    let hover = [
+        row["parent"]["key"]
+            .as_str()
+            .map(|key| format!("{key}: {}", row["parent"]["title"].as_str().unwrap_or(""))),
+        row["type"]
+            .as_str()
+            .filter(|kind| !kind.is_empty())
+            .map(String::from),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ");
+    let (shown, ptone) = priority(row["priority"].as_str().unwrap_or(""));
+    let theirs = row["mine"] != true;
+    let now = if theirs {
+        let whose = row["assignee"]
+            .as_str()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(NOBODY);
+        json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
+    } else if let Some((repo, number)) = pr.filter(|_| !read::done(row)) {
+        json!({"kind": "pr", "text": format!("PR #{number} · on My PRs"), "href": format!("#my-prs/{repo}/{number}")})
+    } else {
+        Value::Null
+    };
+    let mut drawn = json!({
+        "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
+        "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
+        "button": null, "card": null, "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+    });
+    if theirs {
+        drawn["theirs"] = json!(true);
+    }
+    drawn
+}
+
+/// Where a ticket shows: (kind, its sprint).
+fn place(row: &Value, began: bool) -> (&'static str, Option<Value>) {
+    let state = row["sprint"]["state"].as_str().unwrap_or("");
+    if state == "active" {
+        ("active", Some(row["sprint"].clone()))
+    } else if read::done(row) && row["past"].is_object() {
+        ("past", Some(row["past"].clone()))
+    } else if read::done(row) {
+        ("done", None)
+    } else if began {
+        ("started", None)
+    } else if state == "future" {
+        ("future", Some(row["sprint"].clone()))
+    } else {
+        ("backlog", None)
+    }
+}
+
+fn day(text: &Value) -> Option<String> {
+    DateTime::parse_from_rfc3339(text.as_str()?)
+        .ok()
+        .map(|when| when.format("%a %-d %b").to_string())
+}
+
+struct Unit<'a> {
+    head: &'a Value,
+    subtasks: Vec<&'a Value>,
+}
+
+fn group(id: &str, title: &str, note: String, rows: Vec<Value>, fold: bool) -> Value {
+    json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold})
+}
+
+fn count(units: &[&Unit], done: bool) -> usize {
+    units
+        .iter()
+        .filter(|unit| read::done(unit.head) == done)
+        .count()
+}
+
+fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<Value> {
+    let began = |unit: &Unit| {
+        std::iter::once(unit.head)
+            .chain(unit.subtasks.iter().copied())
+            .any(|row| row["category"] == read::PROGRESS && row["mine"] == true)
+    };
+    let mut found: Vec<(&str, String, Option<Value>, &Unit)> = Vec::new();
+    for unit in units {
+        let (kind, sprint) = place(unit.head, began(unit));
+        let id = sprint
+            .as_ref()
+            .map(|one| one["id"].to_string() + one["name"].as_str().unwrap_or(""))
+            .unwrap_or_default();
+        found.push((kind, id, sprint, unit));
+    }
+    let drawn = |unit: &Unit| {
+        let mut story = lines[unit.head["key"].as_str().unwrap_or("")].clone();
+        if !unit.subtasks.is_empty() {
+            let subs: Vec<Value> = unit
+                .subtasks
+                .iter()
+                .map(|row| lines[row["key"].as_str().unwrap_or("")].clone())
+                .collect();
+            story["subtasks"] = json!(subs);
+        }
+        story
+    };
+    if read["sprints"] != true {
+        let (left, done): (Vec<&Unit>, Vec<&Unit>) =
+            units.iter().partition(|unit| !read::done(unit.head));
+        let mut out = Vec::new();
+        if !left.is_empty() {
+            out.push(group(
+                "open",
+                "",
+                String::new(),
+                left.iter().map(|u| drawn(u)).collect(),
+                false,
+            ));
+        }
+        if !done.is_empty() {
+            out.push(group(
+                "done",
+                "Done",
+                done.len().to_string(),
+                done.iter().map(|u| drawn(u)).collect(),
+                true,
+            ));
+        }
+        return out;
+    }
+    let mut out = Vec::new();
+    for kind in ["active", "started", "future", "backlog", "past", "done"] {
+        let mut ids: Vec<(String, Option<Value>)> = Vec::new();
+        for (k, id, sprint, _) in &found {
+            if *k == kind && !ids.iter().any(|(seen, _)| seen == id) {
+                ids.push((id.clone(), sprint.clone()));
+            }
+        }
+        ids.sort_by_key(|(_, sprint)| {
+            let by = if kind == "past" { "end" } else { "start" };
+            sprint
+                .as_ref()
+                .and_then(|one| one[by].as_str())
+                .unwrap_or("9999")
+                .to_string()
+        });
+        if kind == "past" {
+            ids.reverse();
+        }
+        for (id, sprint) in ids {
+            let held: Vec<&Unit> = found
+                .iter()
+                .filter(|(k, i, ..)| *k == kind && *i == id)
+                .map(|(.., unit)| *unit)
+                .collect();
+            let name = sprint
+                .as_ref()
+                .and_then(|one| one["name"].as_str())
+                .unwrap_or("");
+            match kind {
+                "active" => {
+                    let (open, done): (Vec<&Unit>, Vec<&Unit>) =
+                        held.iter().partition(|unit| !read::done(unit.head));
+                    let when = sprint
+                        .as_ref()
+                        .and_then(|one| day(&one["end"]))
+                        .map_or(String::new(), |d| format!("ends {d} · "));
+                    out.push(group(
+                        &format!("active:{id}"),
+                        name,
+                        format!("{when}{}", count(&open, false)),
+                        open.iter().map(|u| drawn(u)).collect(),
+                        false,
+                    ));
+                    if !done.is_empty() {
+                        out.push(group(
+                            &format!("done:{id}"),
+                            "Done",
+                            done.len().to_string(),
+                            done.iter().map(|u| drawn(u)).collect(),
+                            true,
+                        ));
+                    }
+                }
+                "future" | "past" => {
+                    let (word, by) = if kind == "future" {
+                        ("starts", "start")
+                    } else {
+                        ("ended", "end")
+                    };
+                    let when = sprint
+                        .as_ref()
+                        .and_then(|one| day(&one[by]))
+                        .map_or(String::new(), |d| format!("{word} {d} · "));
+                    out.push(group(
+                        &format!("{kind}:{id}"),
+                        name,
+                        format!("{when}{}", held.len()),
+                        held.iter().map(|u| drawn(u)).collect(),
+                        true,
+                    ));
+                }
+                _ => {
+                    let (title, fold) = match kind {
+                        "started" => ("Started, outside this sprint", false),
+                        "backlog" => ("Backlog", true),
+                        _ => ("Done, no sprint", true),
+                    };
+                    out.push(group(
+                        kind,
+                        title,
+                        held.len().to_string(),
+                        held.iter().map(|u| drawn(u)).collect(),
+                        fold,
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A rank for the lines of a group: a move asked of you or one Jira has no path for first, then a PR, then the rest.
+fn rank(line: &Value) -> usize {
+    if line["jira"]["ask"].is_object() || line["jira"]["stuck"] == true {
+        0
+    } else if line["now"]["kind"] == "pr" {
+        1
+    } else {
+        2
+    }
+}
+
+fn site_of(state_dir: &std::path::Path) -> String {
+    settings::setting(state_dir, "jira_site")
+        .as_str()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('/')
+        .to_string()
+}
+
+fn last_read(read: &Value, signed: bool) -> String {
+    if !signed || read["refused"] == true {
+        String::new()
+    } else if read["failedAt"].is_string() {
+        "Jira did not answer".into()
+    } else if let Some(at) = read["at"].as_str().and_then(clock::parse) {
+        let minutes = clock::local_minutes(at);
+        format!("read from Jira {:02}:{:02}", minutes / 60, minutes % 60)
+    } else {
+        "Reading Jira…".into()
+    }
+}
+
+/// `answer` with the fields of `more` added.
+fn merged(mut answer: Value, more: &Value) -> Value {
+    if let (Some(all), Some(extra)) = (answer.as_object_mut(), more.as_object()) {
+        all.extend(extra.clone());
+    }
+    answer
+}
+
+/// The tab's answer: {"login", "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
+/// switches, versions and questions the page reads (their owners are the ticket work part).
+pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
+    let site = site_of(state_dir);
+    let signed = !site.is_empty() && jira::saved().is_some();
+    let mut data = read::kept(conn);
+    if data["site"].as_str() != Some(site.as_str()) {
+        data = json!({});
+    }
+    let flow = settings::setting(state_dir, "tickets");
+    let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
+    let base = json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
+    if !signed {
+        let shown = json!({"login": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
+            "refused": false, "count": 0, "points": false, "groups": []});
+        return merged(shown, &base);
+    }
+    let all = read::all(&data);
+    let rows = data["rows"].as_array().cloned().unwrap_or_default();
+    let said = moves::said(conn, clock::now());
+    let prs = prs_by_ticket(conn);
+    let lines: HashMap<String, Value> = all
+        .iter()
+        .map(|row| {
+            let key = row["key"].as_str().unwrap_or("").to_string();
+            (key.clone(), line(row, said.get(&key), prs.get(&key)))
+        })
+        .collect();
+    let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
+    let nested = |row: &Value| {
+        row["parent"]["key"]
+            .as_str()
+            .is_some_and(|parent| keys.contains(&parent))
+    };
+    let units: Vec<Unit> = rows
+        .iter()
+        .filter(|row| !nested(row))
+        .map(|head| Unit {
+            head,
+            subtasks: all
+                .iter()
+                .copied()
+                .filter(|row| row["parent"]["key"] == head["key"])
+                .collect(),
+        })
+        .collect();
+    let mut shown = groups(&units, &lines, &data);
+    for group in &mut shown {
+        let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
+        rows.sort_by_key(rank);
+        group["rows"] = json!(rows);
+    }
+    let open = rows.iter().filter(|row| !read::done(row)).count();
+    let failed = data["failedAt"].is_string();
+    let note = if data["refused"] == true {
+        "Jira refused your login".to_string()
+    } else if data["at"].is_string() && !failed && open == 0 {
+        "No open ticket of yours".to_string()
+    } else {
+        String::new()
+    };
+    let answer = json!({"login": true, "lastRead": last_read(&data, signed), "note": note,
+        "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
+        "points": data["points"] == true, "groups": shown});
+    merged(answer, &base)
+}
+
+/// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, one group per key asked, from the kept read.
+pub fn groups_of(state_dir: &std::path::Path, conn: &Connection, asked: &[&str]) -> Value {
+    let site = site_of(state_dir);
+    let shown = answer(state_dir, conn);
+    let mut rows: HashMap<String, (Value, String)> = HashMap::new();
+    for head in shown["groups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|g| g["rows"].as_array().into_iter().flatten())
+    {
+        let story = head["key"].as_str().unwrap_or("").to_string();
+        rows.insert(story.clone(), (head.clone(), story.clone()));
+        for one in head["subtasks"].as_array().into_iter().flatten() {
+            rows.insert(
+                one["key"].as_str().unwrap_or("").to_string(),
+                (one.clone(), story.clone()),
+            );
+        }
+    }
+    let mut keys: Vec<String> = asked.iter().map(|key| key.to_string()).collect();
+    for key in asked {
+        if let Some((_, story)) = rows.get(*key) {
+            keys.push(story.clone());
+        }
+    }
+    keys.dedup();
+    let mut seen = Vec::new();
+    let tickets: Vec<Value> = keys
+        .iter()
+        .filter(|key| !seen.contains(key) && { seen.push(key); true })
+        .map(|key| {
+            let (head, story) = rows.get(key).cloned().unwrap_or((Value::Null, key.clone()));
+            json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
+                "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
+                "now": head["now"], "card": head["card"], "running": false, "version": "0.0", "listed": rows.contains_key(key)})
+        })
+        .collect();
+    json!({"ok": true, "login": shown["login"], "tickets": tickets})
+}

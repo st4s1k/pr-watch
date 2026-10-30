@@ -17,3 +17,4 @@
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now
 - [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; the only one
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
+- [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch

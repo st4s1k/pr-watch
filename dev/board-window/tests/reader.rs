@@ -290,3 +290,47 @@ fn what_builds_pushes_and_releases_take() {
     assert_eq!(built_waiting(&log, false, "def5678"), None);
     assert_eq!(build_minutes(&[]), None);
 }
+
+#[test]
+fn a_release_a_rerun_and_a_planned_restart() {
+    use board_window::reader::procs::{ps_lines, under};
+    use board_window::reader::runners::{planned, releasing, rerunning};
+    use std::collections::HashSet;
+    let table = ps_lines(
+        "  20     1    10:00 tmux x\n  21    20     3:05 bash bin/release.sh v1.2.3 --go\n  22     1     1:00 bash bin/release.sh v2.0.0\n  23     1     2:10 bash tests/run.sh test_a.B.c test_a.B.d\n  24     1       59 bash tests/run.sh\n",
+    );
+    let tree = under(&table, vec!["20".into()]);
+    let none = HashSet::new();
+    let bug = releasing(&table, &tree, true, &none).unwrap();
+    assert_eq!(
+        (
+            bug["version"].as_str(),
+            bug["minutes"].as_u64(),
+            bug["seconds"].as_u64()
+        ),
+        (Some("v1.2.3"), Some(3), Some(185))
+    );
+    assert_eq!(
+        releasing(&table, &tree, false, &none).unwrap()["version"],
+        "v2.0.0"
+    );
+    assert!(releasing(&table, &tree, true, &tree).is_none());
+    assert_eq!(rerunning(&table).unwrap()["what"], "2 tests");
+    assert_eq!(
+        rerunning(&ps_lines("1 0 5 bash tests/run.sh test_x\n")).unwrap()["what"],
+        "test_x"
+    );
+    assert!(rerunning(&ps_lines("1 0 5 bash tests/run.sh\n")).is_none());
+    let dir = std::env::temp_dir().join(format!("bw-planned-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(".restart-pr-watch-bugs"), "").unwrap();
+    let now = std::time::SystemTime::now();
+    assert!(planned(&dir, "pr-watch-bugs", now));
+    assert!(!planned(&dir, "pr-watch-rust", now));
+    assert!(!planned(
+        &dir,
+        "pr-watch-bugs",
+        now + std::time::Duration::from_secs(4 * 3600)
+    ));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -9,8 +9,9 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 13] = [
+const VALUED: [&str; 14] = [
     "--by",
+    "--detail",
     "--folder",
     "--input",
     "--job",
@@ -24,7 +25,14 @@ const VALUED: [&str; 13] = [
     "--version",
     "--why",
 ];
-const PLAIN: [&str; 5] = ["--json", "--once", "--all", "--install", "--watched-only"];
+const PLAIN: [&str; 6] = [
+    "--json",
+    "--once",
+    "--all",
+    "--install",
+    "--watched-only",
+    "--follow",
+];
 
 /// A call that ends without an answer: the exit code and the one line for stderr.
 #[derive(Debug)]

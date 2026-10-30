@@ -3,15 +3,14 @@
 //! prw-check's.
 mod events;
 mod net;
-mod power;
 mod round;
 mod schedule;
 mod steps;
 mod watcher;
 
-pub use power::is_off;
+pub use prw_core::power::is_off;
 pub use steps::shown as check_steps;
 pub use watcher::Watcher;
 
 /// Apply `shutdown` or `power-on` when no prw serve is running, so the next start honours it.
-pub use power::set as set_power;
+pub use prw_core::power::set as set_power;

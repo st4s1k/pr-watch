@@ -1,0 +1,117 @@
+//! What can be told from the state folder: the config, its size, the last check, the sessions and the open errors.
+use std::fs;
+use std::path::Path;
+
+use prw_core::{paths, store};
+use prw_errors::Record;
+
+use crate::Problem;
+
+/// The state folder's size limit in MB (`state_limit_mb` in the config).
+const LIMIT_MB: u64 = 1024;
+/// What the folder holds that is not PR Watch's to count: the clones.
+const NOT_COUNTED: [&str; 2] = ["checkouts", "hosts"];
+
+/// The config's own line, when it does not read.
+pub fn config(state_dir: &Path) -> Option<Problem> {
+    let file = paths::config(state_dir);
+    let text = match fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(_) => return Some(Problem::new("config", "config.json is not there".into())),
+    };
+    serde_json::from_str::<serde_json::Value>(&text)
+        .err()
+        .map(|why| Problem::new("config", format!("config.json does not parse: {why}")))
+}
+
+fn size(folder: &Path, skip: &[&str]) -> u64 {
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| {
+            let path = entry.path();
+            match entry.metadata() {
+                Ok(meta) if meta.is_dir() => {
+                    if skip.iter().any(|name| entry.file_name() == *name) {
+                        0
+                    } else {
+                        size(&path, &[])
+                    }
+                }
+                Ok(meta) => meta.len(),
+                Err(_) => 0,
+            }
+        })
+        .sum()
+}
+
+pub fn folder(state_dir: &Path) -> Option<Problem> {
+    let limit = prw_core::settings::setting(state_dir, "state_limit_mb")
+        .as_u64()
+        .unwrap_or(LIMIT_MB);
+    let used = size(state_dir, &NOT_COUNTED) / (1024 * 1024);
+    (used > limit).then(|| {
+        Problem::new(
+            "folder",
+            format!("the state folder is {used} MB, over its limit of {limit} MB"),
+        )
+    })
+}
+
+/// A step of the last check that failed.
+pub fn last_check(state_dir: &Path) -> Vec<Problem> {
+    let round = prw_loop::check_steps(state_dir);
+    round["steps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|step| step["state"] == "failed")
+        .map(|step| {
+            let (name, said) = (
+                step["name"].as_str().unwrap_or("a step"),
+                step["summary"].as_str().unwrap_or(""),
+            );
+            Problem::new(
+                &format!("check:{}", step["key"].as_str().unwrap_or("")),
+                format!("the last check failed at {name}: {said}"),
+            )
+        })
+        .collect()
+}
+
+pub fn sessions(state_dir: &Path) -> Vec<Problem> {
+    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+        return Vec::new();
+    };
+    prw_sessions::view::sheet(state_dir, &conn)
+        .unwrap_or_default()
+        .iter()
+        .filter(|one| one["rogue"] == true)
+        .map(|one| {
+            let id = one["id"].as_str().unwrap_or("");
+            Problem::new(
+                &format!("session:{id}"),
+                format!("session {id} runs and nothing of PR Watch owns it"),
+            )
+        })
+        .collect()
+}
+
+/// Each error that needs you: open, and an error or worse.
+pub fn errors(state_dir: &Path) -> Vec<Problem> {
+    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+        return Vec::new();
+    };
+    let records: Vec<Record> = prw_errors::list(&conn, false).unwrap_or_default();
+    records
+        .iter()
+        .filter(|record| matches!(record.severity.as_str(), "error" | "critical"))
+        .map(|record| {
+            Problem::new(
+                &format!("error:{}", record.id),
+                format!("{}: {}", record.source, record.message),
+            )
+        })
+        .collect()
+}

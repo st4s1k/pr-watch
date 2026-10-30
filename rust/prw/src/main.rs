@@ -2,7 +2,9 @@
 //! tables come from the feature crates, and everything that touches the outside is in prw-core.
 mod cards;
 mod check;
+mod errorwords;
 mod flowwords;
+mod follow;
 mod pushwords;
 mod sessions;
 mod state;
@@ -15,7 +17,7 @@ use prw_core::wire::{finish, split_command, usage, Args, Reply};
 use prw_core::{daily, home, log};
 
 const WORDS: &str =
-    "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
+    "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
      screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch";
 
 fn main() -> ExitCode {
@@ -57,6 +59,13 @@ fn run(raw: &[String]) -> Reply {
         ["paths"] => Ok(words::paths(&state_dir, &args)),
         ["tables"] => Ok(words::tables(&state_dir, &registry(), &args)),
         ["logs", "rotate"] => words::rotate(&state_dir),
+        ["logs", "open", name] => follow::open_log(&state_dir, name),
+        ["events"] if args.has("--follow") => follow::events(&state_dir),
+        ["report", text] => errorwords::report(&state_dir, &args, text, None),
+        ["report", text, number] => errorwords::report(&state_dir, &args, text, Some(number)),
+        ["errors"] => errorwords::errors(&state_dir, &args),
+        ["errors-ack", ids @ ..] => errorwords::acknowledge(&state_dir, &args, ids),
+        ["health"] => errorwords::health(&state_dir, &args),
         ["daily"] => daily::run(&state_dir, &registry()),
         ["state", rest @ ..] => state::run(&state_dir, &registry(), &args, rest),
         ["check"] => check::run(&state_dir, &registry(), &args),

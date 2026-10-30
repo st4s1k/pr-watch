@@ -118,3 +118,40 @@ fn config(state_dir: &Path) -> serde_json::Value {
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
+
+/// `working_hours` as minutes of the day, `from` and `to`. None: always working (off, or not set). Off (`on` false) is
+/// always working; hours with no `on` are on.
+pub fn working_hours(state_dir: &Path) -> Option<(u32, u32)> {
+    hours_of(&config(state_dir)["working_hours"])
+}
+
+/// The hours of one `working_hours` setting.
+pub fn hours_of(setting: &serde_json::Value) -> Option<(u32, u32)> {
+    let on = setting["on"]
+        .as_bool()
+        .unwrap_or(setting["from"].is_string());
+    let minutes = |key: &str| {
+        let (hour, minute) = setting[key].as_str()?.split_once(':')?;
+        Some(hour.parse::<u32>().ok()? * 60 + minute.parse::<u32>().ok()?)
+    };
+    on.then(|| Some((minutes("from")?, minutes("to")?)))?
+}
+
+/// True inside `hours` at `minutes` since local midnight; hours that wrap past midnight hold at night.
+pub fn within(hours: Option<(u32, u32)>, minutes: u32) -> bool {
+    match hours {
+        None => true,
+        Some((from, to)) if from == to => true,
+        Some((from, to)) if from < to => (from..to).contains(&minutes),
+        Some((from, to)) => minutes >= from || minutes < to,
+    }
+}
+
+/// The Notifications switch (`notifications.on`, or a plain bool): on unless the settings say off.
+pub fn notifications_on(state_dir: &Path) -> bool {
+    let setting = setting(state_dir, "notifications");
+    setting
+        .as_bool()
+        .or_else(|| setting["on"].as_bool())
+        .unwrap_or(true)
+}

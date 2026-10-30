@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The check loop inside prw serve, part 2: Errors, Health, Activity and Logs
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw serve` now keeps Errors, answers Health and reads the
+  logs for the Activity and Logs sheets.
+- **Added** `prw report "<what went wrong>" [--pr <repo> <pr>] [--detail <text>]` keeps one error from any session or the
+  app. The same cause counts up, tokens are blanked out, and it is announced once. `prw errors [--all]` and
+  `prw errors-ack <id>...|--all` list and acknowledge. An acknowledged error that returns after an hour is back.
+- **Added** `prw health` says `PR Watch: green` or one line per problem, and exits 1 when it is not green. It looks at
+  gh's login per host, each repo, the state folder's size, the config, the last check, the sessions and open errors.
+- **Added** `GET /api/errors`, `POST /api/errors/acknowledge`, `POST /api/page-error`, `GET /api/health`,
+  `GET /api/activity` and `GET /api/logs` give the page what it shows. A check that runs past its limit is stopped and
+  said in Errors.
+- **Added** `POST /api/action` knows `reveal-log`, `reveal-logs` and `support-bundle`. `prw logs open events|actions`
+  opens a log. The bundle is a zip of the logs, the error records and `config.json` with its tokens blanked out.
+- **Added** `prw events --follow` prints each move, error and session event as JSON when it happens.
+
 ## v1.267.0 · 2026-10-30
 
 ### What prw does to a PR, part 1: the git adapter and Pushing

@@ -5817,3 +5817,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   PR is merged or closed and no live session has its folder inside it.
   Why: the item "What prw does to a PR", part 1 (the maintainer, 2026-10-29, "yes to all five and the split"); on
   2026-10-27 "Yes, PR Watch pushes", and the job orders#167 lost was this one.
+- **Errors, Health and the logs are read through prw (prw, 2026-10-30).** An error is one record in pr-watch.db per
+  distinct cause (the source, the repo and the message without its numbers, ids and times). A repeat counts up and keeps
+  the newest words; secrets are blanked out before anything is kept. It is announced when it first happens, again as
+  "still failing" every `errors.still_failing_minutes` (30; 0 never) until acknowledged, and "works again" once it stayed
+  fixed 10 minutes; outside the working hours, or with Notifications off, only a critical one, and none while shut down.
+  An acknowledged error quiet for an hour comes back (`back`) when the same cause happens again. Any session or the app
+  reports with `prw report "<what>" [--pr <repo> <pr>] [--detail <text>]`; the caller is "reported by". `prw health`
+  answers "PR Watch: green" or one line per problem (exit 1); `--json` carries `version`. The Activity and Logs sheets
+  read the logs and the db (`GET /api/activity`, `/api/logs`); `prw events --follow` is the stream tools read, one
+  versioned JSON line per move, error and session event; the support bundle is a zip with the secrets blanked.
+  Why: the item "The check loop inside prw serve" part 2 (the maintainer, 2026-10-30): every part reports into Errors,
+  and the dev tools read these through words, not files (DECISIONS "PR Watch's public interface").

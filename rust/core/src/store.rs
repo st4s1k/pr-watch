@@ -8,7 +8,7 @@ pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
-const STEPS: [&str; 6] = ["
+const STEPS: [&str; 7] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -48,6 +48,15 @@ CREATE TABLE staged (key TEXT PRIMARY KEY, folder TEXT NOT NULL, head TEXT NOT N
 CREATE TABLE replies (id INTEGER PRIMARY KEY, key TEXT NOT NULL, thread TEXT NOT NULL, body TEXT NOT NULL,
     at INTEGER NOT NULL, status INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE switches (key TEXT NOT NULL, name TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (key, name));
+", "
+CREATE TABLE errors (
+    id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, source TEXT NOT NULL, severity TEXT NOT NULL, message TEXT NOT NULL,
+    detail TEXT, fix_hint TEXT, link TEXT, repo TEXT, pr INTEGER, reporter TEXT NOT NULL, count INTEGER NOT NULL,
+    first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, recovered_at INTEGER, acknowledged_at INTEGER,
+    back INTEGER NOT NULL DEFAULT 0, notice TEXT, notice_at INTEGER, failing_since INTEGER);
+CREATE TABLE error_history (
+    id INTEGER PRIMARY KEY, at INTEGER NOT NULL, error_id TEXT NOT NULL, source TEXT NOT NULL, severity TEXT NOT NULL,
+    repo TEXT, message TEXT NOT NULL, detail TEXT);
 "];
 
 /// The schema version this build expects: the number of steps.

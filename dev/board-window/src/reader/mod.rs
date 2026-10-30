@@ -7,8 +7,10 @@
 // ship.rs reads queue.log for what builds, pushes and releases take, and the item built and not pushed yet (part 3).
 // runners.rs takes a release being cut, a test rerun and a planned restart from the table (part 3).
 // watchdog.rs takes what the watchdog said, from queue.log (part 3).
+// doctors.rs takes the doctors the lanes used in 12 h, from the lanes' files (part 3).
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
 // one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
+pub mod doctors;
 mod holds;
 mod kept;
 pub mod log;

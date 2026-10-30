@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.269.0 · 2026-10-30
 
 ### Settings in prw, part 1: config.json read and saved
 - **Added** Nothing changes for you yet: `prw` reads and saves Settings in its own build, and the app still runs on the old code. It keeps the same `config.json` and the same keys.

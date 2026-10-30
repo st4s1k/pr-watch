@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 
 use crate::app::App;
-use crate::sessions;
+use crate::{logacts, sessions};
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -35,6 +35,9 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
             let _ = app.shared.quit.send(true);
             Json(json!({"ok": true})).into_response()
         }
+        "reveal-log" => logacts::reveal_log(&app, &request),
+        "reveal-logs" => logacts::reveal_logs(&app),
+        "support-bundle" => logacts::support_bundle(&app),
         "end-rogue" => sessions::end_rogue(&app, &request).await,
         _ => crate::routes::not_yet().await,
     }

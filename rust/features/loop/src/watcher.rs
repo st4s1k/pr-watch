@@ -6,11 +6,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use prw_core::table::Registry;
-use prw_core::{clock, daily, keep, log, paths, store};
+use prw_core::{clock, daily, keep, log, paths, power, settings, store};
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 
-use crate::power;
 use crate::round::{self, Outcome, PAUSED};
 use crate::schedule::{self, Timing};
 
@@ -125,6 +124,7 @@ impl Watcher {
             Err(_) => {
                 let said = format!("check: stopped after {} s, its limit", limit().as_secs());
                 log::action(&said);
+                round::reported(&self.state_dir, None, &said);
                 Outcome::failed(said)
             }
         };
@@ -162,6 +162,7 @@ impl Watcher {
                 return None;
             }
             daily::run(&state_dir, &registry).ok()?;
+            prw_errors::forget_old(&state_dir, settings::keep_logs_days(&state_dir));
             keep::serve_put(&mut conn, DAILY, &today).ok()
         })
         .await;

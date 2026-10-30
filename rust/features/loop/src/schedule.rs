@@ -43,18 +43,13 @@ impl Timing {
                 number("after_hours_interval", AFTER_HOURS),
                 LEAST_AFTER_HOURS,
             ),
-            hours: hours(&settings::setting(state_dir, "working_hours")),
+            hours: settings::working_hours(state_dir),
         }
     }
 
     /// True inside the working hours at `minutes` since local midnight.
     pub fn working(&self, minutes: u32) -> bool {
-        match self.hours {
-            None => true,
-            Some((from, to)) if from == to => true,
-            Some((from, to)) if from < to => (from..to).contains(&minutes),
-            Some((from, to)) => minutes >= from || minutes < to,
-        }
+        settings::within(self.hours, minutes)
     }
 
     pub fn mode(&self, minutes: u32) -> Mode {
@@ -93,18 +88,6 @@ fn span(secs: u64) -> String {
     }
 }
 
-/// `working_hours` as minutes of the day. Off (`on` false) is always working; hours with no `on` are on.
-fn hours(setting: &serde_json::Value) -> Option<(u32, u32)> {
-    let on = setting["on"]
-        .as_bool()
-        .unwrap_or(setting["from"].is_string());
-    let minutes = |key: &str| {
-        let (hour, minute) = setting[key].as_str()?.split_once(':')?;
-        Some(hour.parse::<u32>().ok()? * 60 + minute.parse::<u32>().ok()?)
-    };
-    on.then(|| Some((minutes("from")?, minutes("to")?)))?
-}
-
 /// Is a check due? `since` is the clock's seconds since the last one ended (None: none yet). A press of Check now is
 /// always due; Manual never is by itself; a pause looks again sooner than the interval.
 pub fn due(mode: Mode, since: Option<f64>, asked: bool, paused: bool) -> bool {
@@ -141,7 +124,7 @@ mod tests {
         Timing {
             interval,
             after_hours,
-            hours: super::hours(&hours),
+            hours: settings::hours_of(&hours),
         }
     }
 

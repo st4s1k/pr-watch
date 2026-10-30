@@ -1,0 +1,160 @@
+//! What the page reads of what PR Watch did and what went wrong: Errors, Health, Activity and the Logs sheet. Each
+//! address answers from the kept records and the logs; only Health calls gh.
+use std::collections::HashMap;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use prw_activity::logs::{self, Ask};
+use prw_core::{clock, paths};
+use prw_errors::{json as record_json, Report};
+use serde_json::{json, Value};
+
+use crate::app::App;
+
+type Query_ = Query<HashMap<String, String>>;
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/api/errors", get(errors))
+        .route("/api/errors/acknowledge", post(acknowledge))
+        .route("/api/page-error", post(page_error))
+        .route("/api/health", get(health))
+        .route("/api/activity", get(activity))
+        .route("/api/logs", get(logs_sheet))
+}
+
+fn failed(why: impl std::fmt::Display) -> Response {
+    let said = json!({"ok": false, "error": "failed", "message": why.to_string()});
+    (StatusCode::INTERNAL_SERVER_ERROR, Json(said)).into_response()
+}
+
+/// The Errors panel: every record newest first with its text for Copy details, the badge's summary.
+fn panel(app: &App, message: Option<&str>) -> Response {
+    let shared = &app.shared;
+    let read = shared
+        .reader()
+        .and_then(|conn| prw_errors::list(&conn, true));
+    match read {
+        Err(why) => failed(why),
+        Ok(records) => {
+            let (open, worst) = prw_errors::summary(&records);
+            Json(json!({
+                "ok": true, "message": message, "summary": {"open": open, "worst": worst},
+                "errors": records.iter().map(record_json::record).collect::<Vec<_>>(),
+                "path": paths::db(&shared.state_dir),
+            }))
+            .into_response()
+        }
+    }
+}
+
+async fn errors(State(app): State<App>) -> Response {
+    panel(&app, None)
+}
+
+async fn acknowledge(State(app): State<App>, Json(request): Json<Value>) -> Response {
+    let ids: Option<Vec<String>> = request["ids"]
+        .as_array()
+        .filter(|ids| ids.iter().all(Value::is_string))
+        .map(|ids| {
+            ids.iter()
+                .filter_map(|id| id.as_str().map(String::from))
+                .collect()
+        });
+    if request["all"] != true && ids.is_none() {
+        let said = json!({"ok": false, "message": "send {\"ids\": [...]} or {\"all\": true}"});
+        return (StatusCode::BAD_REQUEST, Json(said)).into_response();
+    }
+    let done = app.shared.with_db(|db| {
+        let wanted = if request["all"] == true {
+            None
+        } else {
+            ids.as_deref()
+        };
+        prw_errors::acknowledge(db, wanted, clock::now())
+    });
+    match done {
+        Err(why) => failed(why),
+        Ok(0) => panel(&app, Some("Nothing to acknowledge")),
+        Ok(1) => panel(&app, Some("Acknowledged 1 error")),
+        Ok(done) => panel(&app, Some(&format!("Acknowledged {done} errors"))),
+    }
+}
+
+const START_HINT: &str = "Press Reload on its line. If it stays, quit PR Watch and open it again.";
+const LATE_HINT: &str = "Reload the page. If it comes back, the card that broke needs a fix.";
+
+/// A page that could not start (or broke later) leaves one record in Errors.
+async fn page_error(State(app): State<App>, Json(request): Json<Value>) -> Response {
+    let cut = |text: &str, most: usize| {
+        text.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(most)
+            .collect::<String>()
+    };
+    let message = cut(request["message"].as_str().unwrap_or("no message"), 300);
+    let page = if request["page"] == "panel" {
+        "The menu-bar panel"
+    } else {
+        "The page"
+    };
+    let late = request["late"] == true;
+    let mut report = Report::new(
+        "dashboard",
+        "error",
+        &format!(
+            "{page} {}: {message}",
+            if late {
+                "hit an error"
+            } else {
+                "could not start"
+            }
+        ),
+    );
+    report.detail = request["stack"]
+        .as_str()
+        .map(|stack| stack.chars().take(4000).collect())
+        .filter(|s: &String| !s.is_empty());
+    report.fix_hint = Some(if late { LATE_HINT } else { START_HINT }.into());
+    report.reporter = "the page".into();
+    let state_dir = app.shared.state_dir.clone();
+    let _ = tokio::task::spawn_blocking(move || prw_errors::report(&state_dir, &report)).await;
+    Json(json!({"ok": true})).into_response()
+}
+
+async fn health(State(app): State<App>) -> Response {
+    let state_dir = app.shared.state_dir.clone();
+    match tokio::task::spawn_blocking(move || prw_health::check(&state_dir).json()).await {
+        Ok(found) => Json(found).into_response(),
+        Err(why) => failed(why),
+    }
+}
+
+async fn activity(State(app): State<App>, Query(ask): Query_) -> Json<Value> {
+    let get = |name: &str| ask.get(name).map_or("", String::as_str);
+    Json(prw_activity::sheet::answer(
+        &app.shared.state_dir,
+        get("kind"),
+        get("repo"),
+        get("page"),
+        clock::now(),
+    ))
+}
+
+async fn logs_sheet(State(app): State<App>, Query(query): Query_) -> Response {
+    let Some(ask) = Ask::of(&query) else {
+        let said =
+            json!({"error": "which log? name=events or errors, and after or before as a number"});
+        return (StatusCode::BAD_REQUEST, Json(said)).into_response();
+    };
+    let read = app
+        .shared
+        .reader()
+        .and_then(|conn| logs::answer(&app.shared.state_dir, &conn, &ask, clock::now()));
+    read.map_or_else(failed, |found| Json(found).into_response())
+}

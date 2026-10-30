@@ -10,8 +10,11 @@ build = "build.rs"
 [dependencies]
 prw-core.workspace = true
 prw-cards.workspace = true
+prw-errors.workspace = true
+prw-health.workspace = true
 prw-check.workspace = true
 prw-guard.workspace = true
+rusqlite.workspace = true
 prw-libfile.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true
@@ -28,6 +31,7 @@ rusqlite.workspace = true
 testkit = { path = "../testkit" }
 serde_json.workspace = true
 vt100.workspace = true
+zip.workspace = true
 
 [build-dependencies]
 winresource.workspace = true

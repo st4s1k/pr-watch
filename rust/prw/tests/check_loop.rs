@@ -249,9 +249,9 @@ fn github_unreachable() {
     // It answers again: the checks go on by themselves.
     s.world(&world(&[], 0));
     assert!(wait(|| checks(&s) >= 1));
-    assert!(log(&s, "actions")
+    assert!(wait(|| log(&s, "actions")
         .iter()
-        .any(|line| line.ends_with("GitHub answers again")));
+        .any(|line| line.ends_with("GitHub answers again"))));
     assert!(act(&server, "status")["status"]["paused"].is_null());
     server.stop();
 }

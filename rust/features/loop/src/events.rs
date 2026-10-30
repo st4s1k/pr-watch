@@ -105,15 +105,12 @@ pub fn of(report: &Report) -> Vec<Event> {
     found
 }
 
-/// The Notifications switch (`notifications.on`, or a plain bool) and the kind's own (`notifications.<kind>`):
-/// both on unless the settings say off.
+/// The Notifications switch and the kind's own (`notifications.<kind>`): both on unless the settings say off.
 fn wanted(state_dir: &Path, kind: &str) -> bool {
-    let setting = settings::setting(state_dir, "notifications");
-    let on = setting
-        .as_bool()
-        .or_else(|| setting["on"].as_bool())
-        .unwrap_or(true);
-    on && setting[kind].as_bool().unwrap_or(true)
+    settings::notifications_on(state_dir)
+        && settings::setting(state_dir, "notifications")[kind]
+            .as_bool()
+            .unwrap_or(true)
 }
 
 /// Write each event to events.log and send the notifications. Outside the working hours only a critical one is sent,

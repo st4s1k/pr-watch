@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 11] = [
+pub const ENTRIES: [Entry; 12] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -58,6 +58,11 @@ pub const ENTRIES: [Entry; 11] = [
         path: "checkouts/<repo>-<pr>/",
         owner: "prw-core's checkouts",
         lifetime: "a PR's worktree, removed once the PR is merged or closed and no session runs there",
+    },
+    Entry {
+        path: "support/<stamp>.zip",
+        owner: "prw-activity's support bundle",
+        lifetime: "kept until you delete it; the logs, the error records and config.json with its tokens blanked",
     },
     Entry {
         path: "config.json",

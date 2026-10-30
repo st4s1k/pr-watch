@@ -718,7 +718,9 @@ dependencies = [
  "prw-cards",
  "prw-check",
  "prw-core",
+ "prw-errors",
  "prw-guard",
+ "prw-health",
  "prw-libfile",
  "prw-pr",
  "prw-push",
@@ -731,6 +733,18 @@ dependencies = [
  "testkit",
  "vt100",
  "winresource",
+ "zip",
+]
+
+[[package]]
+name = "prw-activity"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "prw-core",
+ "prw-errors",
+ "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -775,11 +789,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-errors"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "prw-guard"
 version = "0.1.0"
 dependencies = [
  "prw-core",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-health"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-errors",
+ "prw-loop",
+ "prw-sessions",
+ "rusqlite",
  "serde_json",
 ]
 
@@ -804,6 +839,7 @@ version = "0.1.0"
 dependencies = [
  "prw-check",
  "prw-core",
+ "prw-errors",
  "prw-pr",
  "serde_json",
  "tokio",
@@ -842,8 +878,11 @@ dependencies = [
  "axum",
  "futures-util",
  "getrandom 0.3.4",
+ "prw-activity",
  "prw-cards",
  "prw-core",
+ "prw-errors",
+ "prw-health",
  "prw-loop",
  "prw-sessions",
  "qrcode",

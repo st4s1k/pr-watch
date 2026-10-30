@@ -1,0 +1,115 @@
+//! `prw report`, `prw errors`, `prw errors-ack` and `prw health`: Errors and Health from the command line. What they do
+//! is in prw-errors and prw-health.
+use std::path::Path;
+
+use prw_core::wire::{self, refused, usage, Args, Reply};
+use prw_core::{clock, paths, store};
+use prw_errors::{json as record_json, Record, Report};
+use serde_json::json;
+
+const REPORT: &str = "usage: prw report \"<what went wrong>\" [--pr <repo> <number> | --pr <repo>#<number>] [--detail <text>] [--json]";
+
+/// `prw report "<what>" [--pr <repo> <pr>] [--detail <text>]`: from any session or the app; the caller is "reported by".
+pub fn report(state_dir: &Path, args: &Args, text: &str, number: Option<&str>) -> Reply {
+    let mut error = Report::new("report", "error", text);
+    error.detail = args.flag("--detail").map(String::from);
+    error.reporter = prw_errors::caller();
+    if let Some(pr) = args.flag("--pr") {
+        let (repo, pr) = match (pr.split_once('#'), number) {
+            (Some((repo, pr)), _) => (repo, pr),
+            (None, Some(pr_number)) => (pr, pr_number),
+            (None, None) => return Err(usage(REPORT)),
+        };
+        error.repo = Some(repo.to_string());
+        error.pr = Some(pr.parse().map_err(|_| usage("the PR is a number"))?);
+    } else if number.is_some() {
+        return Err(usage(REPORT));
+    }
+    let (record, new) = prw_errors::report(state_dir, &error)
+        .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
+    Ok(if args.json() {
+        let mut one = record_json::record(&record);
+        one["new"] = json!(new);
+        wire::json(json!({"error": one}))
+    } else {
+        format!("{}: {}\n", record.id, record.message)
+    })
+}
+
+fn line(record: &Record) -> String {
+    let state = if record.acknowledged() {
+        "acknowledged"
+    } else if record.recovered_at.is_some() {
+        "fixed"
+    } else {
+        "open"
+    };
+    let back = if record.back { ", back" } else { "" };
+    format!(
+        "{} [{}] {}: {} ({} times, last {}, {state}{back})\n",
+        record.id,
+        record.severity,
+        record.source,
+        record.message,
+        record.count,
+        clock::stamp(record.last_seen)
+    )
+}
+
+/// `prw errors [--all] [--json]`: the open ones, or all of them.
+pub fn errors(state_dir: &Path, args: &Args) -> Reply {
+    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let all = prw_errors::list(&conn, true).map_err(usage)?;
+    let (open, worst) = prw_errors::summary(&all);
+    let shown: Vec<&Record> = all
+        .iter()
+        .filter(|r| args.has("--all") || !r.resolved())
+        .collect();
+    if args.json() {
+        let records: Vec<_> = shown.iter().map(|r| record_json::record(r)).collect();
+        return Ok(wire::json(
+            json!({"errors": records, "summary": {"open": open, "worst": worst}}),
+        ));
+    }
+    if shown.is_empty() {
+        return Ok("No errors that need you.\n".into());
+    }
+    Ok(shown.iter().map(|r| line(r)).collect())
+}
+
+/// `prw errors-ack <id>... | --all`: acknowledged, so it leaves the open ones.
+pub fn acknowledge(state_dir: &Path, args: &Args, ids: &[&str]) -> Reply {
+    if ids.is_empty() && !args.has("--all") {
+        return Err(usage("usage: prw errors-ack <id>... | --all"));
+    }
+    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+    let wanted = if args.has("--all") {
+        None
+    } else {
+        Some(ids.as_slice())
+    };
+    let done = prw_errors::acknowledge(&mut conn, wanted, clock::now())
+        .map_err(|why| usage(why.to_string()))?;
+    if done == 0 {
+        return Err(refused("nothing to acknowledge"));
+    }
+    Ok(format!("Acknowledged {done}\n"))
+}
+
+/// `prw health [--json]`: "PR Watch: green" (exit 0), or one line per problem (exit 1).
+pub fn health(state_dir: &Path, args: &Args) -> Reply {
+    let found = prw_health::check(state_dir);
+    let answer = if args.json() {
+        wire::json(found.json())
+    } else {
+        found.text()
+    };
+    if found.green() {
+        Ok(answer)
+    } else {
+        // the verdict is the answer, and the exit says it is not green
+        print!("{answer}");
+        Err(refused(format!("{} problems", found.problems.len())))
+    }
+}

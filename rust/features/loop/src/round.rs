@@ -3,6 +3,7 @@ use std::path::Path;
 
 use prw_core::table::Registry;
 use prw_core::{clock, log, paths, store};
+use prw_errors::Report;
 
 use crate::{events, net, steps};
 
@@ -28,6 +29,14 @@ impl Outcome {
     }
 }
 
+/// A check's failure, one record in Errors (about `repo` when it is one repo's).
+pub fn reported(state_dir: &Path, repo: Option<&str>, why: &str) {
+    let mut error = Report::new("watcher", "error", why);
+    error.repo = repo.map(String::from);
+    error.fix_hint = Some("It is tried again at the next check.".into());
+    prw_errors::report(state_dir, &error);
+}
+
 pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
     if net::unreachable(state_dir) {
         return Outcome {
@@ -46,10 +55,18 @@ pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
     match report {
         Err(why) => {
             log::action(&format!("check: failed: {why}"));
+            reported(state_dir, None, &why);
             steps::failed(state_dir, &why, clock::now());
             Outcome::failed(why)
         }
         Ok(report) => {
+            for (repo, why) in &report.failed {
+                reported(state_dir, Some(repo), why);
+            }
+            if report.failed.is_empty() {
+                prw_errors::recovered(state_dir, "watcher");
+            }
+            prw_errors::announce_recovered(state_dir);
             let found = events::of(&report);
             events::tell(state_dir, &found);
             steps::finish(state_dir, &report, &found, clock::now());

@@ -1,12 +1,17 @@
 //! My tickets: the state tables of a ticket's step and its question, the check's Jira read, Jira moves and the tab's
 //! answer.
 #![deny(clippy::wildcard_enum_match_arm)]
+mod click;
 mod comments;
+mod flow;
 mod moves;
 mod path;
 mod points;
+mod prs;
 mod question;
 mod read;
+mod remind;
+mod stage;
 mod statuses;
 mod step;
 mod view;
@@ -21,6 +26,7 @@ use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::Value;
 
+pub use click::press;
 pub use comments::listed as comments;
 pub use moves::answer as move_answer;
 pub use statuses::shown as jira_moves;
@@ -78,7 +84,7 @@ fn failed_read(
 }
 
 /// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
-pub fn check(state_dir: &Path, conn: &mut Connection, now: i64) -> Step {
+pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Step {
     let began = Instant::now();
     let jira = match Jira::open(state_dir) {
         Ok(jira) => jira,
@@ -97,7 +103,9 @@ pub fn check(state_dir: &Path, conn: &mut Connection, now: i64) -> Step {
     };
     read::keep_read(conn, &data);
     prw_errors::recovered(state_dir, SOURCE);
-    let lines = moves::follow(state_dir, conn, &jira, &data, now);
+    let mut lines = moves::follow(state_dir, conn, &jira, &data, now);
+    lines.extend(flow::follow(state_dir, reg, conn, &data, now));
+    lines.extend(remind::run(state_dir, reg, conn, now));
     let count = data["rows"].as_array().map_or(0, Vec::len);
     log::action(&format!(
         "tickets: {count} tickets read from Jira, {} moves",

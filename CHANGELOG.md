@@ -8,6 +8,22 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Tickets in prw, part 2: a ticket's step kept and moved on events
+
+- **Added** Nothing changes for you yet: this part is built in `prw`, beside the old app, and ships with the switch. Each
+  check sends every ticket its whole picture, and the ticket's step moves from it.
+- **Added** The last PR of a ticket merged moves it to finishing and takes its build session up again with its memory.
+  Every PR closed unmerged makes it over. Jira Done with no PR open makes it done.
+- **Added** A subtask that waits for a sibling is in "Waits for a subtask" and says whose turn it waits for. It goes to
+  plan, once, when that sibling is done or over.
+- **Added** A session of a ticket ends when its PR opens, and a ticket reassigned in Jira is "Not yours" until it is yours again.
+- **Added** Build it, sent to `POST /api/tickets/build` with the version the page showed, moves Plan ready to Building. An old
+  version is refused with "This ticket changed: reload".
+- **Added** A state that waits for you reminds once after `tickets.remind_hours` hours (4 by default, 1 to 168), as a
+  notice. The row says "reminded 17:05" beside the state.
+- **Changed** A ticket's row reads its open PR while any PR is open ("#172 open · in review"). "after-merge waits" shows
+  only once every PR is merged or closed. The grey line is the step's word ("Building · working").
+
 ### Tickets in prw, part 1: Jira's adapter, My tickets' reads and moves, and `prw jira`
 
 - **Added** Nothing changes for you yet: this part is built in `prw`, beside the old app, and ships with the switch. `prw`

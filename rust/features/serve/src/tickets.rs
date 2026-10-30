@@ -37,6 +37,7 @@ pub fn routes() -> Router<App> {
             post(|app: State<App>| work(app, |s| (200, moves(s, true)))),
         )
         .route("/api/tickets/jiramove", post(jiramove))
+        .route("/api/tickets/build", post(build))
 }
 
 /// Run `job` on a thread that may block, and answer with its (status, body).
@@ -116,6 +117,30 @@ async fn jiramove(app: State<App>, Json(request): Json<Value>) -> Response {
             said["message"] = json!(message);
         }
         (200, said)
+    })
+    .await
+}
+
+/// Build it: {"key", "version"}. One move by you, Plan ready to Building, with the version the page showed; a click that
+/// read another version is refused with "This ticket changed: reload".
+async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
+    let registry = app.shared.registry.clone();
+    work(app, move |shared| {
+        let key = request["key"].as_str().unwrap_or("").to_string();
+        let (ok, message) = shared.with_db(|conn| {
+            prw_tickets::press(
+                &registry,
+                conn,
+                (&key, "build_it"),
+                &request["version"],
+                clock::now(),
+            )
+        });
+        let mut said = json!({"ok": ok, "answer": tab(shared, false)});
+        if !message.is_empty() {
+            said["message"] = json!(message);
+        }
+        (if ok { 200 } else { 409 }, said)
     })
     .await
 }

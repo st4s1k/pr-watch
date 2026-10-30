@@ -1,0 +1,305 @@
+//! A ticket's step, moved by the check. Each check sends every ticket its whole picture (its PRs' kept states, Jira's
+//! status, its subtasks), and the step table picks the move: the last PR merged is finishing, every PR closed is over,
+//! Jira Done with no PR open is done, a reassignment is Not yours, and a subtask that waited for a sibling goes to plan
+//! once the sibling is done or over. Moving to pr ends the ticket's session; moving to finishing takes its build
+//! session up again with its memory. Nothing here writes to Jira or GitHub.
+use std::collections::HashMap;
+use std::path::Path;
+
+use prw_core::door::{self, Call, Moved};
+use prw_core::log;
+use prw_core::store::Connection;
+use prw_core::table::{Owner, Registry};
+use prw_sessions::record::Record;
+use prw_sessions::{end, launch, record};
+use serde_json::Value;
+
+use crate::prs::{self, Pr};
+use crate::read;
+
+pub const TABLE: &str = "step";
+const BY: &str = "check";
+/// The steps a reassignment can interrupt.
+const WORKING: [&str; 7] = ["read", "plan", "waits", "plan_ready", "build", "test", "pr"];
+/// The steps after the last PR step, where the PRs decide.
+const AFTER_PR: [&str; 3] = ["pr", "finishing", "over"];
+/// The steps that end a subtask's turn: its sibling may start.
+const ENDED: [&str; 2] = ["done", "over"];
+
+/// What a ticket's picture holds for its step.
+pub struct Facts<'a> {
+    pub mine: bool,
+    /// Jira says Done.
+    pub done: bool,
+    pub prs: &'a [Pr],
+    /// The sibling a subtask waits for, if one is not done or over yet.
+    pub blocker: Option<&'a str>,
+}
+
+/// The move the picture asks of the step table in `step`: (event, why), or none.
+pub fn event(step: &str, facts: &Facts) -> Option<(&'static str, &'static str)> {
+    let ended = !facts.prs.is_empty() && facts.prs.iter().all(|pr| !pr.open());
+    if AFTER_PR.contains(&step) && ended {
+        if facts.done {
+            return Some(("all_merged", "Jira says Done and no PR is open"));
+        }
+        let merged = facts.prs.iter().any(|pr| pr.merged);
+        match (step, merged) {
+            ("pr", true) => return Some(("merged", "its last PR merged")),
+            ("pr", false) => return Some(("pr_closed", "its last PR closed")),
+            _ => {}
+        }
+    }
+    match step {
+        _ if !facts.mine && WORKING.contains(&step) => {
+            Some(("reassigned", "it is not yours in Jira any more"))
+        }
+        "not_yours" if facts.mine => Some(("back_on_it", "it is yours in Jira again")),
+        "waits" if facts.blocker.is_none() => Some(("sibling_done", "its sibling is done or over")),
+        _ => None,
+    }
+}
+
+/// {ticket: (step, version)} for the rows given.
+pub fn steps_of(conn: &Connection, rows: &[&Value]) -> HashMap<String, (String, i64)> {
+    rows.iter()
+        .filter_map(|row| row["key"].as_str())
+        .filter_map(|key| {
+            let kept = door::read(conn, TABLE, key).ok().flatten()?;
+            (!kept.state.is_empty()).then(|| (key.to_string(), (kept.state, kept.version)))
+        })
+        .collect()
+}
+
+/// The key of the sibling `key` waits for: the first before it in Jira's rank, under the same story, yours, that is
+/// neither Done in Jira nor done or over in its step.
+pub fn blocker<'a>(
+    rows: &[&'a Value],
+    steps: &HashMap<String, (String, i64)>,
+    key: &str,
+) -> Option<&'a str> {
+    let parent = rows.iter().find(|row| row["key"] == key)?["parent"]["key"].as_str()?;
+    rows.iter()
+        .take_while(|row| row["key"] != key)
+        .filter(|row| row["parent"]["key"] == parent && row["mine"] == true)
+        .find(|row| {
+            let kept = steps.get(row["key"].as_str().unwrap_or(""));
+            !read::done(row) && !kept.is_some_and(|(step, _)| ENDED.contains(&step.as_str()))
+        })
+        .and_then(|row| row["key"].as_str())
+}
+
+fn live_sessions_of(conn: &Connection, key: &str) -> Vec<Record> {
+    record::live(conn)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|one| one.key == key && (one.kind == "build" || one.kind == "plan"))
+        .collect()
+}
+
+/// The ticket's PR is open: its session's work is done. Ends the plan and build sessions that still run.
+fn end_sessions(conn: &mut Connection, state_dir: &Path, key: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    for session in live_sessions_of(conn, key) {
+        match end::close(conn, state_dir, &session) {
+            Ok(()) => lines.push(format!(
+                "{key}: its PR is open: session {} ended",
+                session.id
+            )),
+            Err(why) => lines.push(format!("{key}: session {} did not end: {why}", session.id)),
+        }
+    }
+    lines
+}
+
+/// The build session of the ticket, taken up again with its memory (`claude --resume`) when it has ended. A ticket
+/// with no build session starts none here: Start does.
+fn resume_build(conn: &Connection, state_dir: &Path, key: &str) -> Option<String> {
+    if !live_sessions_of(conn, key).is_empty() {
+        return None;
+    }
+    let session = record::all(conn)
+        .ok()?
+        .into_iter()
+        .find(|one| one.key == key && one.kind == "build" && one.state == "ended")?;
+    Some(match launch::resume(state_dir, &session.id) {
+        Ok(()) => format!("{key}: finishing: session {} resumed", session.id),
+        Err(why) => format!("{key}: session {} did not resume: {why}", session.id),
+    })
+}
+
+fn move_step(
+    conn: &mut Connection,
+    reg: &Registry,
+    (key, event, why): (&str, &str, &str),
+    now: i64,
+) -> Result<Moved, String> {
+    // the job of the state the event leads to: asked of the table before the move
+    let from = door::read(conn, TABLE, key)
+        .ok()
+        .flatten()
+        .map(|kept| kept.state);
+    let job_kind = reg.table(TABLE).and_then(|table| {
+        let to = table
+            .next_from(from.as_deref()?)
+            .find(|row| row.event == event)?
+            .to;
+        match table.state(to)?.owner {
+            Owner::Session(kind) => Some(kind),
+            Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
+        }
+    });
+    let call = Call {
+        tbl: TABLE,
+        key,
+        event,
+        by: BY,
+        version: None,
+        why: Some(why),
+        job_kind,
+    };
+    door::move_key(conn, reg, &call, now).map_err(|failure| failure.line)
+}
+
+/// One pass over the rows: each ticket with a kept step is sent its picture. `siblings` picks the moves of the
+/// waiting subtasks, which read the steps the first pass left.
+fn pass(
+    conn: &mut Connection,
+    reg: &Registry,
+    state_dir: &Path,
+    rows: &[&Value],
+    siblings: bool,
+    now: i64,
+) -> Vec<String> {
+    let steps = steps_of(conn, rows);
+    let prs = prs::by_ticket(conn);
+    let mut lines = Vec::new();
+    for row in rows {
+        let key = row["key"].as_str().unwrap_or("");
+        let Some((step, _)) = steps.get(key) else {
+            continue;
+        };
+        let facts = Facts {
+            mine: row["mine"] == true,
+            done: read::done(row),
+            prs: prs.get(key).map_or(&[], Vec::as_slice),
+            blocker: blocker(rows, &steps, key),
+        };
+        let Some((event, why)) =
+            event(step, &facts).filter(|(event, _)| (*event == "sibling_done") == siblings)
+        else {
+            continue;
+        };
+        match move_step(conn, reg, (key, event, why), now) {
+            Ok(Moved::Moved { from, to, .. }) => {
+                let line = format!("{key}: {from} → {to}: {why}");
+                log::action(&line);
+                lines.push(line);
+                if to == "finishing" {
+                    lines.extend(resume_build(conn, state_dir, key));
+                }
+            }
+            Ok(Moved::Same { .. }) => {}
+            Err(why) => lines.push(format!("{key}: {why}")),
+        }
+    }
+    lines
+}
+
+/// The check's turn: every ticket of the read is sent its picture, then the sessions of the tickets at pr end.
+pub fn follow(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    data: &Value,
+    now: i64,
+) -> Vec<String> {
+    let rows = read::all(data);
+    let mut lines = pass(conn, reg, state_dir, &rows, false, now);
+    lines.extend(pass(conn, reg, state_dir, &rows, true, now));
+    for (key, (step, _)) in steps_of(conn, &rows) {
+        if step == "pr" {
+            lines.extend(end_sessions(conn, state_dir, &key));
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pr(merged: bool, closed: bool) -> Pr {
+        Pr {
+            repo: "orders".into(),
+            number: "1".into(),
+            merged,
+            closed,
+        }
+    }
+
+    fn facts<'a>(prs: &'a [Pr], done: bool) -> Facts<'a> {
+        Facts {
+            mine: true,
+            done,
+            prs,
+            blocker: None,
+        }
+    }
+
+    #[test]
+    fn the_prs_decide_the_step_after_pr() {
+        let (open, merged, closed) = (pr(false, false), pr(true, true), pr(false, true));
+        assert_eq!(
+            event("pr", &facts(std::slice::from_ref(&merged), false))
+                .unwrap()
+                .0,
+            "merged"
+        );
+        assert_eq!(
+            event("pr", &facts(std::slice::from_ref(&closed), false))
+                .unwrap()
+                .0,
+            "pr_closed"
+        );
+        assert_eq!(
+            event("pr", &facts(&[merged.clone(), open.clone()], false)),
+            None
+        );
+        assert_eq!(
+            event("pr", &facts(&[closed], true)).unwrap().0,
+            "all_merged"
+        );
+        assert_eq!(
+            event("pr", &facts(&[open], true)),
+            None,
+            "an open PR is not over"
+        );
+        assert_eq!(
+            event("finishing", &facts(&[merged], false)),
+            None,
+            "the session finishes it"
+        );
+        assert_eq!(event("pr", &facts(&[], true)), None, "no PR to read");
+    }
+
+    #[test]
+    fn a_waiting_subtask_goes_on_when_nothing_blocks_it() {
+        let mut waiting = facts(&[], false);
+        assert_eq!(event("waits", &waiting).unwrap().0, "sibling_done");
+        waiting.blocker = Some("API-2");
+        assert_eq!(event("waits", &waiting), None);
+    }
+
+    #[test]
+    fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
+        let mut theirs = facts(&[], false);
+        theirs.mine = false;
+        assert_eq!(event("build", &theirs).unwrap().0, "reassigned");
+        assert_eq!(event("done", &theirs), None);
+        assert_eq!(
+            event("not_yours", &facts(&[], false)).unwrap().0,
+            "back_on_it"
+        );
+    }
+}

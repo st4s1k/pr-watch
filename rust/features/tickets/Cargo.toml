@@ -12,4 +12,5 @@ prw-core.workspace = true
 prw-errors.workspace = true
 prw-jira.workspace = true
 prw-pr.workspace = true
+prw-sessions.workspace = true
 serde_json.workspace = true

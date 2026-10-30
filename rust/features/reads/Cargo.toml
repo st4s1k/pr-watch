@@ -1,0 +1,12 @@
+[package]
+name = "prw-reads"
+description = "The read list every chat has: prw read <address>, and GitHub's and Jira's reads (pr, prs, ticket, board, log, code)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-jira.workspace = true
+serde_json.workspace = true

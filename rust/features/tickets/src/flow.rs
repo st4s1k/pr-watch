@@ -150,7 +150,11 @@ pub fn move_step(
         why: Some(why),
         job_kind,
     };
-    door::move_key(conn, reg, &call, now).map_err(|failure| failure.line)
+    let moved = door::move_key(conn, reg, &call, now).map_err(|failure| failure.line)?;
+    if event == "build_it" {
+        crate::mirror::built(conn, key, by, now);
+    }
+    Ok(moved)
 }
 
 /// One pass over the rows: each ticket with a kept step is sent its picture. `siblings` picks the moves of the

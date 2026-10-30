@@ -1630,6 +1630,7 @@ version = "0.1.0"
 dependencies = [
  "portable-pty",
  "prw-cards",
+ "prw-chat",
  "prw-check",
  "prw-core",
  "prw-errors",
@@ -1639,8 +1640,10 @@ dependencies = [
  "prw-jira",
  "prw-libfile",
  "prw-merge",
+ "prw-newticket",
  "prw-pr",
  "prw-push",
+ "prw-reads",
  "prw-rebase",
  "prw-reviews",
  "prw-serve",
@@ -1676,9 +1679,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-chat"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "prw-core",
+ "prw-errors",
+ "prw-guard",
+ "prw-sessions",
+ "prw-usage",
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "prw-check"
 version = "0.1.0"
 dependencies = [
+ "prw-chat",
  "prw-core",
  "prw-fix",
  "prw-merge",
@@ -1805,6 +1823,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-newticket"
+version = "0.1.0"
+dependencies = [
+ "prw-chat",
+ "prw-core",
+ "prw-errors",
+ "prw-jira",
+ "prw-sessions",
+ "prw-tickets",
+ "rusqlite",
+ "serde_json",
+]
+
+[[package]]
 name = "prw-pr"
 version = "0.1.0"
 dependencies = [
@@ -1820,6 +1852,15 @@ dependencies = [
  "prw-core",
  "prw-pr",
  "prw-sessions",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-reads"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-jira",
  "serde_json",
 ]
 
@@ -1858,12 +1899,14 @@ dependencies = [
  "getrandom 0.3.4",
  "prw-activity",
  "prw-cards",
+ "prw-chat",
  "prw-core",
  "prw-errors",
  "prw-fix",
  "prw-health",
  "prw-loop",
  "prw-merge",
+ "prw-newticket",
  "prw-pr",
  "prw-rebase",
  "prw-reviews",
@@ -1902,6 +1945,8 @@ name = "prw-tickets"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "getrandom 0.3.4",
+ "prw-chat",
  "prw-core",
  "prw-errors",
  "prw-guard",
@@ -1909,6 +1954,7 @@ dependencies = [
  "prw-pr",
  "prw-sessions",
  "prw-usage",
+ "rusqlite",
  "serde_json",
 ]
 

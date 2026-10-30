@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 use crate::flow::{move_step, TABLE};
-use crate::{prs, work};
+use crate::{asks, mirror, prs, work};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, &str, &str); 7] = [
@@ -23,7 +23,6 @@ const STEPS: [(&str, &str, &str); 7] = [
 ];
 const ASKED: &str = "ticket-ask";
 const QUESTIONS: &str = "ticket-questions";
-const NEEDED: &str = "ticket-needed";
 
 fn by(session: &str) -> String {
     format!(
@@ -71,6 +70,29 @@ pub fn step(
             _ => line,
         }
     })?;
+    match word {
+        "planned" => {
+            let repo = work::work_of(conn, key)
+                .map_or_else(String::new, |work| format!("Repo: {}", work.repo));
+            mirror::show(
+                conn,
+                key,
+                ("plan", &repo),
+                "session",
+                json!({"label": format!("The plan · {key}")}),
+                now,
+            );
+        }
+        "pr" => mirror::show(
+            conn,
+            key,
+            ("pr-ready", &format!("{key}: the PR is open")),
+            "session",
+            json!({}),
+            now,
+        ),
+        _ => {}
+    }
     Ok(format!("{key}: step {word}"))
 }
 
@@ -121,6 +143,7 @@ pub fn ask(
     }
     question_move(reg, conn, (key, "ask", &by(session)), now)?;
     put(conn, ASKED, key, text.trim())?;
+    mirror::show(conn, key, ("ask", text.trim()), "session", json!({}), now);
     Ok(format!(
         "{key}: asked; wait for the answer, PR Watch brings it"
     ))
@@ -141,6 +164,17 @@ pub fn unask(
         return Err(format!("{key} has no open question"));
     }
     question_move(reg, conn, (key, "answer", &by(session)), now)?;
+    mirror::show(
+        conn,
+        key,
+        (
+            "status",
+            &format!("It took back its question: {}", why.trim()),
+        ),
+        "app",
+        json!({}),
+        now,
+    );
     Ok(format!("{key}: question taken back"))
 }
 
@@ -220,30 +254,87 @@ pub fn decided(
     Ok(format!("{key}: kept what you read of {id}"))
 }
 
-/// `prw ticket-needed <KEY> --what <line> --why <line>`: a new ticket is needed; it shows on the story's row.
+/// `prw ticket-needed <KEY> --what <line> --why <line>`: a new ticket is needed; it shows on the story's row and in the
+/// Ticket chat. The same ask said again counts one more.
 pub fn ticket_needed(
     conn: &mut Connection,
+    session: &str,
     key: &str,
     (what, why): (&str, &str),
+    now: i64,
 ) -> Result<String, String> {
-    if what.trim().is_empty() || why.trim().is_empty() {
-        return Err(
-            "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"".into(),
+    const USAGE: &str = "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"";
+    if !valid_key(key) || what.trim().is_empty() || why.trim().is_empty() {
+        return Err(USAGE.into());
+    }
+    let story = crate::others::story_of(conn, key);
+    let (found, again) = asks::ask(conn, (key, &story), (what, why), session, now)
+        .map_err(|wrong| format!("{wrong}\n{USAGE}"))?;
+    let id = found["id"].as_str().unwrap_or("");
+    if !again {
+        let text = format!(
+            "What: {}\nWhy: {}",
+            found["what"].as_str().unwrap_or(""),
+            found["why"].as_str().unwrap_or("")
+        );
+        mirror::show(
+            conn,
+            key,
+            ("ticket-needed", &text),
+            "session",
+            json!({"label": "A ticket is needed", "id": id}),
+            now,
         );
     }
-    put(
-        conn,
-        NEEDED,
-        key,
-        &json!({"what": what.trim(), "why": why.trim()}).to_string(),
-    )?;
-    Ok(format!("{key}: a ticket is needed; it shows on My tickets. Go on with your own work: PR Watch tells you its key once it is created."))
+    Ok(format!("{key}: a ticket is needed; it shows on My tickets. Go on with your own work: PR Watch tells you its key once it is created. Its id is {id}.{}", if again { " (asked again)" } else { "" }))
 }
 
-/// The ticket-needed ask of `key`, if one is open: its "what".
+/// `prw ticket-needed-done <KEY> <id> --why <line>`: the story's own session takes its ask back, because the work went
+/// into a PR of its own ticket. The ask leaves My tickets at once. An ask of another story is refused and stays.
+pub fn ticket_needed_done(
+    conn: &mut Connection,
+    (session, key, id): (&str, &str, &str),
+    why: &str,
+    now: i64,
+) -> Result<String, String> {
+    const USAGE: &str = "usage: prw ticket-needed-done <KEY> <id> --why \"<one line>\"";
+    if !valid_key(key) || id.is_empty() || why.trim().is_empty() {
+        return Err(USAGE.into());
+    }
+    let story = crate::others::story_of(conn, key);
+    asks::withdraw(conn, (id, &story), (why, session), now)
+        .map_err(|wrong| format!("{wrong}\n{}", asks::waiting(conn, &story)))?;
+    mirror::show(
+        conn,
+        key,
+        (
+            "status",
+            &format!("It took back its ask for a ticket: {}", why.trim()),
+        ),
+        "app",
+        json!({}),
+        now,
+    );
+    Ok(format!("{key}: ask {id} closed; it left My tickets."))
+}
+
+fn valid_key(key: &str) -> bool {
+    key.split_once('-').is_some_and(|(project, number)| {
+        project
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_uppercase())
+            && project
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+            && !number.is_empty()
+            && number.chars().all(|c| c.is_ascii_digit())
+    })
+}
+
+/// The ask for a ticket that waits on `key`: its "what".
 pub fn needed(conn: &Connection, key: &str) -> Option<String> {
-    let kept: Value = serde_json::from_str(&note(conn, NEEDED, key)?).ok()?;
-    kept["what"].as_str().map(String::from)
+    asks::waiting_for(conn, key).and_then(|one| one["what"].as_str().map(String::from))
 }
 
 /// The repo move `name` asks for `key`, checked: the work it moves, or why not. A move needs a watched repo, a

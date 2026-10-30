@@ -2,6 +2,7 @@
 //! answer.
 #![deny(clippy::wildcard_enum_match_arm)]
 mod answer;
+pub mod asks;
 mod auto;
 mod autofix;
 mod back;
@@ -20,6 +21,7 @@ mod instructions;
 mod late;
 mod left;
 mod mine;
+mod mirror;
 mod moves;
 mod others;
 mod path;
@@ -60,10 +62,14 @@ pub use left::stop as left;
 pub use mine::choose as choose_mine;
 pub use moves::answer as move_answer;
 pub use others::{answer as answer_question, decision};
+pub use others::{card, story_of};
 pub use repomove::{move_repo, Restart};
 pub use statuses::shown as jira_moves;
 pub use view::{answer, groups_of};
-pub use words::{ask, decided, question, step as say_step, ticket_needed, unask};
+pub use words::{
+    ask, asked as open_question, decided, question, step as say_step, ticket_needed,
+    ticket_needed_done, unask,
+};
 pub use work::{resume, start, stop};
 
 /// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.

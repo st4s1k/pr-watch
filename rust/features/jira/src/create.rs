@@ -37,7 +37,7 @@ fn block_start(line: &str) -> bool {
 }
 
 /// Soft-wrapped lines joined (a line ending in two spaces keeps its break), `*italic*` made bold.
-fn unwrap(text: &str) -> String {
+pub(crate) fn unwrap(text: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut fence = false;
     for line in text.split('\n') {
@@ -97,7 +97,7 @@ fn bold(text: &str) -> String {
     out
 }
 
-fn create_value(schema: &Value, value: &Value) -> Option<Value> {
+pub fn create_value(schema: &Value, value: &Value) -> Option<Value> {
     let kind = schema["type"].as_str().unwrap_or("");
     let custom = schema["custom"].as_str().unwrap_or("");
     let id = |one: &Value| json!({"id": one["id"]});
@@ -119,7 +119,7 @@ fn create_value(schema: &Value, value: &Value) -> Option<Value> {
 
 /// (the fields to send, the "Name=value" words of those copied, the names left): every field of the create screen the
 /// sibling has set, except the planning fields.
-fn copy_fields(
+pub fn copy_fields(
     meta: &[Value],
     like: &Value,
 ) -> (serde_json::Map<String, Value>, Vec<String>, Vec<String>) {
@@ -147,6 +147,11 @@ fn copy_fields(
         }
     }
     (fields, copied, left)
+}
+
+/// The markdown body as an ADF document: soft-wrapped lines joined, `*italic*` made bold.
+pub fn markdown_to_adf(text: &str) -> Value {
+    adf::to_adf(&unwrap(text))
 }
 
 fn needed(args: &Args, name: &str) -> Result<String, Failure> {

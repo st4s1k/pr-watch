@@ -22,6 +22,7 @@ use prw_core::jira::{Fail, Jira};
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 
 pub use adf::plain;
+pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use status::{comments, status_text};
 
 const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";

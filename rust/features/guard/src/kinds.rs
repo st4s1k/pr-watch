@@ -60,6 +60,7 @@ const QUESTION: Word = word(
     "list the questions waiting for an answer",
 );
 const DECIDED: Word = word("decided", &[""], "record a choice the rules settled");
+const CHANGE: Word = word("change", &[""], "hand a change to the PR's fix session");
 const JIRA: Word = word(
     "jira",
     &["comment", "transition"],
@@ -97,8 +98,9 @@ const FIX: Spec = Spec {
         word("ack", &[""], "mark a finding as read"),
         word("not-mine", &[""], "say a finding is not for this PR"),
         word("open", &[""], "list the open items of the PR"),
-        word("reply", &[""], "write a reply to a teammate's comment"),
-        word("comment", &[""], "write a comment on the PR"),
+        word("reply", &[""], "answer a finding or a teammate's comment"),
+        word("comment", &[""], "give your word on a teammate's comment"),
+        CHANGE,
         word("change-done", &[""], "say a requested change is made"),
         word(
             "fixes-staged",
@@ -214,6 +216,7 @@ const BUILD: Spec = Spec {
         QUESTION,
         DECIDED,
         word("repo", &[""], "name the one repo the ticket belongs to"),
+        CHANGE,
         word(
             "fixes-staged",
             &[""],

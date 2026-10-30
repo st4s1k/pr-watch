@@ -8,6 +8,22 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### What prw does to a PR, part 2: Auto-fix and the fix session's words
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now starts the fix session by itself.
+- **Added** A PR in Fixing with open findings or teammates' comments gets one fix session after 10 minutes. Auto-fix must
+  be on and nobody may hold the PR. Your own session is told first. `prw claim` holds it back, `prw unclaim` gives it back.
+- **Added** Auto-fix has a switch for each card (`prw switch <repo#pr> auto_fix on|off`) and the global `auto_fix.on`. The
+  card shows its switch.
+- **Added** The fix session's words: `prw open`, `prw ack`, `prw not-mine`, `prw reply`, `prw comment`, `prw change`,
+  `prw change-done`, `prw now`, `prw net-failed` and `prw post-replies`. Each prints one line, and a refusal is one line.
+- **Added** `prw comment` gives a teammate's comment a word and drafts its reply. The reply is posted after the push, or at
+  once by the card's Post (`POST /api/teamcomments/post`), and never twice. `POST /api/teamcomments/mark` marks a comment.
+- **Added** The card's Send, Auto-fix switch and Tell reach your session (`POST /api/action` with `thread-send`,
+  `thread-autofix` and `thread-tell`). A teammate's comment after the merge reaches it marked as merged.
+- **Fixed** The guard refused every word of a session that had a PR after it, such as `prw fixes-staged orders 167`.
+  It now lets a word take its own arguments.
+
 ### The check loop inside prw serve, part 2: Errors, Health, Activity and Logs
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw serve` now keeps Errors, answers Health and reads the

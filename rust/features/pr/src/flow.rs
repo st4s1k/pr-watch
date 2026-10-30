@@ -96,7 +96,7 @@ pub fn pick(picture: &Picture) -> Pr {
         Pr::Reworking
     } else if picture.checks.failing > 0 {
         Pr::CheckFailing
-    } else if picture.findings > 0 || picture.teammate_comments > 0 {
+    } else if picture.findings > 0 || picture.teammate_comments > 0 || picture.handed > 0 {
         Pr::Fixing
     } else if !picture.reviewed() {
         Pr::InReview
@@ -146,6 +146,7 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
             p.staged_fixes = false;
             p.findings = 0;
             p.teammate_comments = 0;
+            p.handed = 0;
             p.reviewed_now = Some(false);
         }
         Outcome::LeaseLost => {

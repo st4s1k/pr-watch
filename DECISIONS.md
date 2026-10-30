@@ -5837,3 +5837,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   versioned JSON line per move, error and session event; the support bundle is a zip with the secrets blanked.
   Why: the item "The check loop inside prw serve" part 2 (the maintainer, 2026-10-30): every part reports into Errors,
   and the dev tools read these through words, not files (DECISIONS "PR Watch's public interface").
+- **Auto-fix starts the fix session, and its words are the fix table's (prw, 2026-10-30).** A PR in Fixing with open
+  findings, handed changes or teammates' comments gets its fix session (`prw-fix`, kind fix) after the PR has waited 10
+  minutes (`autofix::WAIT`), when the global `auto_fix.on` (on by default) and the card's own switch (`prw switch
+  <repo#pr> auto_fix on|off`) are on and no session holds the PR; `prw claim` holds it back until the PR leaves Fixing.
+  Your own session, the ticket's plan or build session, is told first, once per set of work, and the session that holds
+  the PR hears only about its own PR. The fix words print one line and refuse with one line: `open`, `ack`, `not-mine`,
+  `reply` (an item: with `--folder` it is fixed locally, without it a dispute; a teammate's thread: the draft posted
+  after the push), `comment` (fixed, your call or not changed, with `--reply` and, for fixed, the folder), `change` and
+  `change-done` (a change handed to the fix session is an item `h<n>`; it holds the merge), `claim`, `unclaim`, `now`,
+  `net-failed`, `post-replies` and `fixes-staged`. A word takes its own arguments after it; the guard checks a form
+  only for the words that have forms. The card's Post posts a draft once, at once; a comment that comes after the PR
+  merged reaches the ticket's session marked as merged, so it asks first.
+  Why: the item "What prw does to a PR" part 2 (the maintainer, 2026-10-30, "No releases, bigger items"): Auto-fix and
+  its words were spread over about 15 files.

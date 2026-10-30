@@ -5,6 +5,7 @@ mod address;
 mod app;
 mod cards;
 mod files;
+mod fixpress;
 mod guard;
 mod logacts;
 mod page;

@@ -84,7 +84,7 @@ fn mine(card: &Card, host: &str, repo: &str, steps: Vec<Value>) -> Value {
         "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
         "changedSince": null, "startsByItself": false, "ready": ready::ready(card),
         "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": null,
-        "autoFix": null, "fixPush": fix_push(card), "settle": null, "solve": null, "wait": {"mark": null, "after": null},
+        "autoFix": json!({"on": card.auto_fix}), "fixPush": fix_push(card), "settle": null, "solve": null, "wait": {"mark": null, "after": null},
         "fromReviewers": team::from_reviewers(card), "steps": steps,
         "myOpenThreads": card.pic.findings, "mine": true,
     });

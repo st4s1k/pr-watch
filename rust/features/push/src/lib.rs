@@ -5,7 +5,7 @@
 pub mod act;
 pub mod checkout;
 pub mod fixes;
-mod post;
+pub mod post;
 mod push;
 pub mod reply;
 

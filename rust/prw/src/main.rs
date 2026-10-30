@@ -3,6 +3,7 @@
 mod cards;
 mod check;
 mod errorwords;
+mod fixwords;
 mod flowwords;
 mod follow;
 mod pushwords;
@@ -18,7 +19,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -93,10 +94,17 @@ fn run(raw: &[String]) -> Reply {
         ["fixes-staged", repo, pr] => {
             pushwords::fixes_staged(&state_dir, &registry(), &args, repo, pr)
         }
-        ["reply", repo, pr, thread, text @ ..] if !text.is_empty() => {
-            pushwords::reply(&state_dir, &registry(), repo, pr, thread, &text.join(" "))
-        }
+        ["reply", repo, pr, id, text @ ..] if !text.is_empty() => pushwords::reply(
+            &state_dir,
+            &registry(),
+            &args,
+            (repo, pr, id),
+            &text.join(" "),
+        ),
         ["switch", key, name, value] => pushwords::switch(&state_dir, key, name, value),
+        [word, rest @ ..] if fixwords::answers(word) => {
+            fixwords::run(&state_dir, &registry(), &args, word, rest)
+        }
         ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
         _ => Err(usage(format!(
             "{} is not a word of prw: {WORDS}",

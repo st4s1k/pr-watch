@@ -38,6 +38,17 @@ pub fn picture(conn: &Connection, tbl: &str, key: &str) -> Result<Option<String>
     .map_err(broken)
 }
 
+/// When the latest picture of `key` was kept.
+pub fn picture_at(conn: &Connection, tbl: &str, key: &str) -> Result<Option<i64>, Failure> {
+    conn.query_row(
+        "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
+        params![tbl, key],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(broken)
+}
+
 /// What a done from a job that did not own the state turned into.
 pub enum Done {
     /// Never seen.
@@ -277,11 +288,33 @@ pub fn put_reply(
 ) -> Result<(), Failure> {
     let tx = store::write(conn).map_err(broken)?;
     tx.execute(
+        "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
+        params![key, thread, POSTED],
+    )
+    .map_err(broken)?;
+    tx.execute(
         "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
         params![key, thread, body, now],
     )
     .map_err(broken)?;
     tx.commit().map_err(broken)
+}
+
+/// The draft of a thread that is not posted yet, written or due.
+pub fn draft_reply(conn: &Connection, key: &str, thread: &str) -> Result<Option<Reply>, Failure> {
+    conn.query_row(
+        "SELECT id, thread, body FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3 ORDER BY id DESC",
+        params![key, thread, POSTED],
+        |row| {
+            Ok(Reply {
+                id: row.get(0)?,
+                thread: row.get(1)?,
+                body: row.get(2)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(broken)
 }
 
 /// The replies of a PR written and not yet due: they wait for the push of the fixes they tell about.
@@ -365,4 +398,43 @@ pub fn put_switch(conn: &mut Connection, key: &str, name: &str, on: bool) -> Res
     )
     .map_err(broken)?;
     tx.commit().map_err(broken)
+}
+
+/// The small notes of a PR's jobs, one value per kind and key: a claim, a read item, a mark, what a session was told,
+/// a step that failed on the network. They live in the table `prw serve` keeps its own in, under `note:<kind>:<key>`.
+fn note_name(kind: &str, key: &str) -> String {
+    format!("note:{kind}:{key}")
+}
+
+pub fn note_put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
+    serve_put(conn, &note_name(kind, key), value)
+}
+
+pub fn note_get(conn: &Connection, kind: &str, key: &str) -> Result<Option<String>, Failure> {
+    serve_get(conn, &note_name(kind, key))
+}
+
+pub fn note_del(conn: &mut Connection, kind: &str, key: &str) -> Result<(), Failure> {
+    conn.execute("DELETE FROM serve WHERE name = ?1", [note_name(kind, key)])
+        .map(|_| ())
+        .map_err(broken)
+}
+
+/// The notes of a kind: (key, value), by key.
+pub fn notes(conn: &Connection, kind: &str) -> Result<Vec<(String, String)>, Failure> {
+    let prefix = note_name(kind, "");
+    let mut query = conn
+        .prepare("SELECT name, value FROM serve WHERE substr(name, 1, ?1) = ?2 ORDER BY name")
+        .map_err(broken)?;
+    let rows = query
+        .query_map(
+            params![i64::try_from(prefix.len()).unwrap_or(0), prefix],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
+        .map_err(broken)?;
+    let found: Vec<(String, String)> = rows.collect::<Result<_, _>>().map_err(broken)?;
+    Ok(found
+        .into_iter()
+        .map(|(name, value)| (name[prefix.len()..].to_string(), value))
+        .collect())
 }

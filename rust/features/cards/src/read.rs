@@ -30,6 +30,8 @@ pub struct Card {
     pub pic: Picture,
     pub items: Vec<Item>,
     pub ended: bool,
+    /// The card's own Auto-fix switch (on until its owner flips it).
+    pub auto_fix: bool,
 }
 
 impl Card {
@@ -66,6 +68,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
         let pic: Picture = keep::picture(conn, PR, &kept.key)?
             .and_then(|facts| serde_json::from_str(&facts).ok())
             .unwrap_or_default();
+        let kept_key = kept.key.clone();
         let prefix = format!("{}/", kept.key);
         let kinds = keep::items_of(conn, &kept.key)?;
         let rows = items.iter().filter_map(|item| {
@@ -94,6 +97,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             why: kept.why,
             pic,
             items: rows.collect(),
+            auto_fix: keep::switch(conn, &kept_key, "auto_fix")?.unwrap_or(true),
         });
     }
     Ok(cards)

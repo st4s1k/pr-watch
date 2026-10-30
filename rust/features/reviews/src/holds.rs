@@ -15,6 +15,9 @@ pub struct Hold {
     pub since: i64,
     /// None: until you say so.
     pub until: Option<i64>,
+    /// The limit of Settings › Usage that holds it (`week budget`), for the reason `usage`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<String>,
 }
 
 pub fn kept(conn: &Connection, key: &str) -> Result<Vec<Hold>, Failure> {
@@ -59,6 +62,7 @@ pub fn latest(holds: &[Hold]) -> Option<&Hold> {
 fn json_of(hold: &Hold) -> Value {
     json!({
         "reason": hold.reason, "since": clock::stamp(hold.since), "until": hold.until.map(clock::stamp),
+        "limit": hold.limit,
     })
 }
 
@@ -79,6 +83,7 @@ mod tests {
             reason: reason.into(),
             since: 0,
             until,
+            limit: None,
         }
     }
 

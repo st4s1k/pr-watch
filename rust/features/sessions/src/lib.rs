@@ -6,6 +6,7 @@ pub mod event;
 pub mod launch;
 pub mod options;
 pub mod record;
+pub mod usage;
 pub mod view;
 pub mod yours;
 

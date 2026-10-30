@@ -31,12 +31,19 @@ pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
 }
 
 /// Why `entry` cannot start now: outside the working hours (a Review now ignores them) and the day's limit.
-pub fn holds_for(ctx: &Ctx, rules: &Rules, entry: &Entry) -> Result<Vec<Hold>, Failure> {
+pub fn holds_for(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    rules: &Rules,
+    entry: &Entry,
+) -> Result<Vec<Hold>, Failure> {
     let mut holds = Vec::new();
+    let now = ctx.now;
     let hold = |reason: &str, until| Hold {
         reason: reason.into(),
-        since: ctx.now,
+        since: now,
         until: Some(until),
+        limit: None,
     };
     if entry.asked.is_none() {
         if let Some(begins) = time::hours_begin(rules.hours, ctx.now) {
@@ -47,6 +54,13 @@ pub fn holds_for(ctx: &Ctx, rules: &Rules, entry: &Entry) -> Result<Vec<Hold>, F
         if limit::today(ctx.conn, ctx.now)? >= max {
             holds.push(hold("limit", time::midnight(ctx.now)));
         }
+    }
+    let passes = prw_sessions::usage::passes(ctx.conn)?;
+    if let Some(held) = prw_usage::hold::check(ctx.conn, state_dir, "review", ctx.now, &passes)? {
+        holds.push(Hold {
+            limit: Some(held.limit.into()),
+            ..hold("usage", held.until)
+        });
     }
     Ok(holds)
 }
@@ -145,7 +159,7 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
             continue;
         };
-        let holds = holds_for(ctx, &rules, entry)?;
+        let holds = holds_for(ctx, state_dir, &rules, entry)?;
         holds::put(ctx.conn, &key, holds.clone())?;
         let workers = free.entry(queue_of(ctx, &key)).or_default();
         if !holds.is_empty() || *workers == 0 {

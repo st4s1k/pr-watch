@@ -5994,3 +5994,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   merged or closed, no session works in the folder and `git status` is clean; the ticket keeps its repo.
   Why: the item "Tickets in prw" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"): the old claims.json
   and the checkout sweep lived in two files each; the removal runs `git worktree remove --force`, so unsaved work stops it.
+- **Settings › Usage in prw keeps its state in pr-watch.db, and a held review names the limit (2026-10-30).** The
+  reading (5 min), the failed read, the units a % costs, the resume hold, what holds each kind and the day told are
+  notes of pr-watch.db (`usage-plan`, `usage-per-point`, `usage-held`, `usage-waits`, `usage-told`), not the files of
+  `<state folder>/usage/`; a learned % costs is learned again from the next reading of 10 % or more. Every session
+  starts through `prw-sessions`' `launch::start`, which refuses with the limit's sentence (your own chat never waits);
+  a queued review keeps a `usage` hold with its `limit` ("week budget") in its held record. `PRW_PLAN_ADDRESS` and
+  `PRW_PLAN_TOKEN` are the tests' stand-in: with them the secret store is never touched. Gaps for later items: the
+  chart, the week's series and `POST /api/usage/mine`.
+  Why: the item "Settings and Usage in prw" part 2 (the maintainer, 2026-10-30, "No releases, bigger items").

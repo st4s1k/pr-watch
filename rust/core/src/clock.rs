@@ -18,13 +18,13 @@ pub fn now() -> i64 {
         })
 }
 
-/// Minutes since midnight in local time at `secs` (the system's zone). `PRW_ZONE_OFFSET_MINUTES` fixes the zone for
+/// Seconds the local zone is ahead of UTC at `secs` (the system's zone). `PRW_ZONE_OFFSET_MINUTES` fixes the zone for
 /// tests, the same on all three systems.
-pub fn local_minutes(secs: i64) -> u32 {
+pub fn local_offset(secs: i64) -> i64 {
     let fixed = std::env::var("PRW_ZONE_OFFSET_MINUTES")
         .ok()
         .and_then(|minutes| minutes.parse::<i64>().ok());
-    let offset = fixed.map_or_else(
+    fixed.map_or_else(
         || {
             Local
                 .timestamp_opt(secs, 0)
@@ -32,8 +32,12 @@ pub fn local_minutes(secs: i64) -> u32 {
                 .map_or(0, |at| i64::from(at.offset().fix().local_minus_utc()))
         },
         |minutes| minutes * 60,
-    );
-    let local = (secs + offset).rem_euclid(DAY);
+    )
+}
+
+/// Minutes since midnight in local time at `secs`.
+pub fn local_minutes(secs: i64) -> u32 {
+    let local = (secs + local_offset(secs)).rem_euclid(DAY);
     u32::try_from(local / 60).unwrap_or(0) % (24 * 60)
 }
 

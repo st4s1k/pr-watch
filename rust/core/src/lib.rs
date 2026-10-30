@@ -16,6 +16,7 @@ pub mod macwait;
 pub mod notify;
 pub mod open;
 pub mod paths;
+pub mod plan;
 pub mod power;
 pub mod process;
 pub mod session;

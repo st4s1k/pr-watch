@@ -4,7 +4,7 @@
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
-use crate::gate::{mode_now, own_mode};
+use crate::gate::{mode_now, own_mode, resume_of};
 use crate::gatewords::{note, now_line, MODES};
 use crate::run::cmd;
 use crate::cards::split;
@@ -55,23 +55,55 @@ pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
     ui.add_space(4.0);
 }
 
-/// The week's tone, as the terminal board's weekTone: green while builds wait for the gate, red once ahead of the
-/// calendar by more than the gate's points, amber when ahead, else green
+/// The week's tone, from the number only (the maintainer, 2026-10-30: green means building on the devboard): red once
+/// ahead of the calendar by more than the gate's points, amber when ahead, grey when not. The gate's hold is not in it
 pub fn tone(u: &Value) -> Tone {
     let ahead = num(u, "week_used") - num(u, "calendar");
-    if u["gate_held"].as_bool() == Some(true) {
-        Tone::Good
-    } else if ahead > num(u, "gate_points") {
+    if ahead > num(u, "gate_points") {
         Tone::Bad
     } else if ahead > 0.0 {
         Tone::Warn
     } else {
-        Tone::Good
+        Tone::Plain
     }
 }
 
-/// One figure: its name, value, tone, a pill beside the value, and its note
-type Figure = (&'static str, String, Tone, Option<(String, Tone)>, String);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_week_takes_its_tone_from_the_number_only() {
+        for held in [false, true] {
+            for (used, want) in [
+                (58.8, Tone::Bad),
+                (55.1, Tone::Bad),
+                (55.0, Tone::Warn), // at the points: not above them
+                (53.0, Tone::Warn),
+                (50.0, Tone::Plain), // level
+                (40.0, Tone::Plain), // behind
+            ] {
+                let u = json!({"week_used": used, "calendar": 50.0, "gate_points": 5, "gate_held": held});
+                assert_eq!(tone(&u), want, "{used} %, held {held}");
+            }
+        }
+    }
+}
+
+/// The pills beside the week: how far ahead or behind, then "builds held" in amber while the gate holds the builds,
+/// its hover text saying when they go on (the maintainer, 2026-10-30)
+fn week_pills(u: &Value) -> Vec<(String, Tone, String)> {
+    let mut all = vec![(text(u, "pace").to_string(), tone(u), String::new())];
+    if u["gate_held"].as_bool() == Some(true) {
+        let hover = format!("Builds go on when the week is {:.0} points ahead of the calendar or less", resume_of(u));
+        all.push(("builds held".into(), Tone::Warn, hover));
+    }
+    all
+}
+
+/// One figure: its name, value, tone, pills beside the value, and its note
+type Figure = (&'static str, String, Tone, Vec<(String, Tone, String)>, String);
 
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
 /// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one
@@ -86,35 +118,34 @@ fn figures(ui: &mut Ui, u: &Value) {
             "5-hour window",
             format!("{:.0} %", num(u, "window")),
             Tone::Plain,
-            None,
+            vec![],
             format!("Resets {}", text(u, "window_resets")),
         ),
         (
             "This week",
             format!("{:.1} %", num(u, "week_used")),
             Tone::Plain,
-            Some((text(u, "pace").to_string(), self::tone(u))),
+            week_pills(u),
             format!("Resets {reset}"),
         ),
         (
             "Calendar",
             format!("{:.1} %", num(u, "calendar")),
             Tone::Plain,
-            None,
+            vec![],
             "of the week gone".into(),
         ),
         (
             "Runs out",
             runs,
             tone,
-            None,
+            vec![],
             "at this week's pace".into(),
         ),
     ];
     let rows = |ui: &mut Ui, id: &str, rows: &[Figure]| {
         grid(ui, id, 3, |ui| {
             for (name, value, tone, beside, note) in rows {
-                let beside = beside.as_ref().map(|(words, tone)| (words.as_str(), *tone));
                 figure(ui, name, value, *tone, beside, note);
             }
         });

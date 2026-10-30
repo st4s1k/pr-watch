@@ -97,6 +97,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   not sort (`pin.rs`). A queue row that waits for another item
   says "after <its id>" where its place is, sorts right after the item it waits for, and its open text says "Waits for
   …"; the read gives each item `id` and `after` (its unmet needs) for it (`after.rs`). The other rows keep their `n`.
+- **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their
+  colour from the number only (the maintainer, 2026-10-30): red when ahead of the calendar by more than the gate's
+  points, amber when ahead, grey when not; never green, which means building. While the gate holds the builds, "builds
+  held" sits beside it in amber, its hover text saying when they go on.
 - **Its panels and texts:** the border between the top's two columns drags wider or narrower (Runners 410 pt at least,
   Usage 420 pt at least). The window keeps for the next start (eframe's storage, `kept.rs`; nothing else of egui's
   memory): that width, the cards you folded or opened (a card never touched is as at first), each list's rows pick,

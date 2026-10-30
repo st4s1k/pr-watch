@@ -3,7 +3,7 @@
 // the day before and back to the week; a day on the week chart shows who used how much of it, and a click opens it.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
-use common::{board, card, picture, settle, WIDE};
+use common::{board, card, drawn_from, picture, settle, WIDE};
 
 use board_window::{saved, Board};
 use eframe::egui::{self, accesskit::Role, PointerButton};
@@ -166,4 +166,15 @@ fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
         shows(&h, "Tue 27 Oct, 07:00 to 07:00"),
         "no Day view of Tuesday after the click"
     );
+}
+
+#[test]
+fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
+    // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour
+    for held in [false, true] {
+        let mut r = saved();
+        r["usage"]["gate_held"] = serde_json::json!(held);
+        let h = drawn_from(Board::new(r), WIDE);
+        assert_eq!(shows(&h, "builds held"), held, "held {held}");
+    }
 }

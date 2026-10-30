@@ -4633,7 +4633,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   item, in the rust lane after rust-switch; its list holds 93 names. Until that update, going back to the previous
   release works: its Install writes its LaunchAgent again and finds its old state where prw left it.
   After it there is nothing to go back to. prw's history starts empty: a fresh `pr-watch.db`, and nothing is read
-  from the old JSON state. The switch release's What's new says that older history stays in the old app's logs until
+  from the old JSON state. Then (2026-10-30): the switch carries over what you set per PR, once, into `pr-watch.db`: wait marks,
+  each PR's Auto-fix and Auto-push, final marks on findings (quiz "Carry them over"); only history starts empty. prw reads
+  presets, looks, the phone setting and Your instructions in place, and keeps the clones at `<state folder>/checkouts/<repo>`.
+  rust-old-files deletes the old files only after that copy. The switch release's What's new says that older history stays in the old app's logs until
   that update. Never deleted: `config.json` and its `.bak`, `pr-watch.db`, the Jira token, your skills and their
   edits, and a worktree that holds work.
   Why: the maintainer, 2026-10-30, quiz "a new update with no perceivable change": "At the next update" and "Start

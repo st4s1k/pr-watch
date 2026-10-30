@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Tickets in prw, part 3: Start, the session's words, Stop, Resume, the answer and Build it
+
+- **Added** Nothing changes for you yet, the old app still runs. `prw` now starts a ticket: `POST /api/tickets/start`
+  picks the repo, makes a checkout of its own and starts the plan session.
+- **Added** The repo is the one the ticket's title, components or `Deployable:` line names. Only without one, a parent's
+  merged PRs that changed code decide.
+- **Added** A ticket's session speaks with `prw step`, `prw ask`, `prw unask`, `prw question`, `prw decided`,
+  `prw repo` and `prw ticket-needed`. A step the table has no row for is refused with one line.
+- **Added** `POST /api/tickets/stop`, `resume`, `answer` and `build` carry the version the page showed. Build it goes on in the
+  plan session's conversation. A reply to "Move to <repo>?" moves only on a yes or a repo's name.
+- **Added** `GET /api/tickets/instructions` lists your instructions, read in place. The start gives the session the ones
+  for its repo.
+- **Added** The PRs of a ticket PR Watch started get Auto-fix and Auto-push once.
+
 ## v1.269.0 · 2026-10-30
 
 ### Settings in prw, part 1: config.json read and saved

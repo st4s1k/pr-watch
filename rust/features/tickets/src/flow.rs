@@ -89,7 +89,7 @@ pub fn blocker<'a>(
         .and_then(|row| row["key"].as_str())
 }
 
-fn live_sessions_of(conn: &Connection, key: &str) -> Vec<Record> {
+pub fn live_sessions_of(conn: &Connection, key: &str) -> Vec<Record> {
     record::live(conn)
         .unwrap_or_default()
         .into_iter()
@@ -128,10 +128,12 @@ fn resume_build(conn: &Connection, state_dir: &Path, key: &str) -> Option<String
     })
 }
 
-fn move_step(
+/// `event` on `key`'s step by `by`, the job of the state it leads to named for the door.
+pub fn move_step(
     conn: &mut Connection,
     reg: &Registry,
     (key, event, why): (&str, &str, &str),
+    by: &str,
     now: i64,
 ) -> Result<Moved, String> {
     // the job of the state the event leads to: asked of the table before the move
@@ -153,7 +155,7 @@ fn move_step(
         tbl: TABLE,
         key,
         event,
-        by: BY,
+        by,
         version: None,
         why: Some(why),
         job_kind,
@@ -190,7 +192,7 @@ fn pass(
         else {
             continue;
         };
-        match move_step(conn, reg, (key, event, why), now) {
+        match move_step(conn, reg, (key, event, why), BY, now) {
             Ok(Moved::Moved { from, to, .. }) => {
                 let line = format!("{key}: {from} → {to}: {why}");
                 log::action(&line);
@@ -222,6 +224,7 @@ pub fn follow(
             lines.extend(end_sessions(conn, state_dir, &key));
         }
     }
+    lines.extend(crate::autofix::switches(conn));
     lines
 }
 

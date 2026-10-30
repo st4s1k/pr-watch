@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
 
+use prw_tickets::STALE;
+
 type Ask = Query<HashMap<String, String>>;
 
 pub fn routes() -> Router<App> {
@@ -38,6 +40,11 @@ pub fn routes() -> Router<App> {
         )
         .route("/api/tickets/jiramove", post(jiramove))
         .route("/api/tickets/build", post(build))
+        .route("/api/tickets/start", post(start))
+        .route("/api/tickets/stop", post(stop))
+        .route("/api/tickets/resume", post(resume))
+        .route("/api/tickets/answer", post(answer))
+        .route("/api/tickets/instructions", get(instructions))
 }
 
 /// Run `job` on a thread that may block, and answer with its (status, body).
@@ -121,26 +128,128 @@ async fn jiramove(app: State<App>, Json(request): Json<Value>) -> Response {
     .await
 }
 
-/// Build it: {"key", "version"}. One move by you, Plan ready to Building, with the version the page showed; a click that
-/// read another version is refused with "This ticket changed: reload".
-async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
+/// A click of the card: `act` on the registry and the kept state; the tab after it, or the one line that refused it
+/// ("This ticket changed: reload" is a 409).
+async fn click(
+    app: State<App>,
+    request: Value,
+    act: impl FnOnce(
+            &Shared,
+            &prw_core::table::Registry,
+            &mut prw_core::store::Connection,
+            &Value,
+        ) -> Result<String, String>
+        + Send
+        + 'static,
+) -> Response {
     let registry = app.shared.registry.clone();
     work(app, move |shared| {
-        let key = request["key"].as_str().unwrap_or("").to_string();
-        let (ok, message) = shared.with_db(|conn| {
-            prw_tickets::press(
-                &registry,
-                conn,
-                (&key, "build_it"),
-                &request["version"],
-                clock::now(),
-            )
-        });
-        let mut said = json!({"ok": ok, "answer": tab(shared, false)});
-        if !message.is_empty() {
-            said["message"] = json!(message);
+        let outcome = shared.with_db(|conn| act(shared, &registry, conn, &request));
+        let mut said = json!({"ok": outcome.is_ok(), "answer": tab(shared, false)});
+        let line = outcome.as_ref().map_or_else(Clone::clone, Clone::clone);
+        if !line.is_empty() {
+            said["message"] = json!(line);
         }
-        (if ok { 200 } else { 409 }, said)
+        let stale = outcome.as_ref().is_err_and(|line| line == STALE);
+        (
+            if outcome.is_ok() {
+                200
+            } else if stale {
+                409
+            } else {
+                400
+            },
+            said,
+        )
+    })
+    .await
+}
+
+fn key_of(request: &Value) -> String {
+    request["key"].as_str().unwrap_or("").to_string()
+}
+
+/// Start: {"key", "version"}: the repo picked, a checkout of its own, the plan session.
+async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        prw_tickets::start(
+            &shared.state_dir,
+            registry,
+            conn,
+            &key_of(request),
+            &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Stop: {"key", "version"}: its sessions end; its branch, folder and plan stay.
+async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        prw_tickets::stop(
+            &shared.state_dir,
+            registry,
+            conn,
+            &key_of(request),
+            &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Resume: {"key", "version"}: a stopped ticket's conversation goes on with its memory.
+async fn resume(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        prw_tickets::resume(
+            &shared.state_dir,
+            registry,
+            conn,
+            &key_of(request),
+            &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Send under a question: {"key", "text", "version"}.
+async fn answer(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        let text = request["text"].as_str().unwrap_or("");
+        prw_tickets::send_answer(
+            &shared.state_dir,
+            registry,
+            conn,
+            (&key_of(request), text),
+            &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Build it: {"key", "version"}. One move by you, Plan ready to Building, with the version the page showed (a click
+/// that read another version is refused with "This ticket changed: reload"), then the plan's conversation builds.
+async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        prw_tickets::build_it(
+            &shared.state_dir,
+            registry,
+            conn,
+            &key_of(request),
+            &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Settings › Tickets' list of your instructions.
+async fn instructions(app: State<App>) -> Response {
+    work(app, |shared| {
+        (200, prw_tickets::instructions(&shared.state_dir))
     })
     .await
 }

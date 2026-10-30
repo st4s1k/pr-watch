@@ -118,14 +118,63 @@ pub fn all(state_dir: &Path) -> Vec<(String, u64, PathBuf)> {
 
 /// Remove the worktree of PR `number` of `repo`.
 pub fn remove(git: &Git, state_dir: &Path, repo: &Repo, number: u64) -> Result<(), String> {
-    let place = worktree(state_dir, &repo.name, number);
+    drop_worktree(
+        git,
+        state_dir,
+        repo,
+        &worktree(state_dir, &repo.name, number),
+    )
+}
+
+/// A ticket's own worktree, `checkouts/tickets/<repo>-<KEY>`: detached at the repo's default branch, made once and
+/// then left as its session has it. The PRs' list (`all`) does not see it.
+pub fn for_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Result<PathBuf, String> {
+    let clone = clone_fetch(git, state_dir, repo, &[])?;
+    let place = ticket_worktree(state_dir, &repo.name, key);
+    if place.join(".git").exists() {
+        return Ok(place);
+    }
+    let broken = |why| format!("{}: {}", repo.name, said(why));
+    let target = git
+        .run(
+            &clone,
+            &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+        )
+        .unwrap_or_else(|_| "origin/main".into());
+    let _ = git.run(&clone, &["worktree", "prune"]);
+    let at = place.to_string_lossy().into_owned();
+    git.run(
+        &clone,
+        &["worktree", "add", "--quiet", "--detach", &at, &target],
+    )
+    .map_err(broken)?;
+    Ok(place)
+}
+
+pub fn ticket_worktree(state_dir: &Path, repo: &str, key: &str) -> PathBuf {
+    paths::checkouts(state_dir)
+        .join("tickets")
+        .join(format!("{repo}-{key}"))
+}
+
+/// Remove a ticket's worktree.
+pub fn remove_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Result<(), String> {
+    drop_worktree(
+        git,
+        state_dir,
+        repo,
+        &ticket_worktree(state_dir, &repo.name, key),
+    )
+}
+
+fn drop_worktree(git: &Git, state_dir: &Path, repo: &Repo, place: &Path) -> Result<(), String> {
     let clone = clone_dir(state_dir, repo);
     let at = place.to_string_lossy().into_owned();
     if git
         .run(&clone, &["worktree", "remove", "--force", &at])
         .is_err()
     {
-        fs::remove_dir_all(&place).map_err(|why| format!("cannot remove {at}: {why}"))?;
+        fs::remove_dir_all(place).map_err(|why| format!("cannot remove {at}: {why}"))?;
         let _ = git.run(&clone, &["worktree", "prune"]);
     }
     Ok(())

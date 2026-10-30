@@ -127,6 +127,7 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
         "assignee": assignee["displayName"].as_str().unwrap_or(""),
         "mine": assignee["accountId"].as_str() == Some(me) && !me.is_empty(),
         "descriptionDoc": fields["description"],
+        "components": fields["components"].as_array().map(|list| list.iter().filter_map(|one| one["name"].as_str()).collect::<Vec<_>>()),
     })
 }
 

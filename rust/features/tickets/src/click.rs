@@ -13,8 +13,30 @@ fn version_of(sent: &serde_json::Value) -> Option<i64> {
     sent.as_i64().or_else(|| sent.as_str()?.trim().parse().ok())
 }
 
-/// `event` on `key`'s step as you: (ok, the line when not). A click with no version moves on whatever is kept (a script
-/// or a test); one with a version that is not the kept one is refused as stale.
+/// The version a click pinned: none when it sent none (a script or a test), the kept one when it matches. A click
+/// that read another version is refused as stale.
+pub fn pinned(
+    conn: &Connection,
+    key: &str,
+    version: &serde_json::Value,
+) -> Result<Option<i64>, String> {
+    if version.is_null() {
+        return Ok(None);
+    }
+    let read = version_of(version).ok_or(STALE)?;
+    let kept = door::read(conn, TABLE, key)
+        .ok()
+        .flatten()
+        .map_or(0, |kept| kept.version);
+    if read == kept {
+        Ok(Some(read))
+    } else {
+        Err(STALE.into())
+    }
+}
+
+/// `event` on `key`'s step as you: (ok, the line when not). A click with no version moves on whatever is kept; one with
+/// a version that is not the kept one is refused as stale.
 pub fn press(
     reg: &Registry,
     conn: &mut Connection,
@@ -22,21 +44,10 @@ pub fn press(
     version: &serde_json::Value,
     now: i64,
 ) -> (bool, String) {
-    let pinned = if version.is_null() {
-        None
-    } else {
-        match version_of(version) {
-            Some(read) => Some(read),
-            None => return (false, STALE.into()),
-        }
+    let pinned = match pinned(conn, key, version) {
+        Ok(pinned) => pinned,
+        Err(line) => return (false, line),
     };
-    let kept = door::read(conn, TABLE, key)
-        .ok()
-        .flatten()
-        .map_or(0, |kept| kept.version);
-    if pinned.is_some_and(|read| read != kept) {
-        return (false, STALE.into());
-    }
     let call = Call {
         tbl: TABLE,
         key,

@@ -6,6 +6,7 @@ pub mod gitworld;
 pub mod jiraworld;
 pub mod server;
 pub mod shape;
+pub mod ticketworld;
 
 use std::path::PathBuf;
 

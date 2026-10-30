@@ -15,6 +15,7 @@ mod sessions;
 mod settingswords;
 mod state;
 mod tickets;
+mod ticketwords;
 mod words;
 
 use std::process::ExitCode;
@@ -25,7 +26,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets, auto-review-on|off, auto-rebase-on|off, auto-fix-on|off, auto-push-on|off, auto-merge-on|off, mine-review-on|off, ticket-plan|build|full-on|off, notify-on|off, notify-test, auto-review-hours, switches, config, rules, read refs";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets, step, ask, unask, question, decided, repo, ticket-needed, auto-review-on|off, auto-rebase-on|off, auto-fix-on|off, auto-push-on|off, auto-merge-on|off, mine-review-on|off, ticket-plan|build|full-on|off, notify-on|off, notify-test, auto-review-hours, switches, config, rules, read refs";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -92,6 +93,9 @@ fn run(raw: &[String]) -> Reply {
         ["sessions", "start", kind] => sessions::start_job(&state_dir, &args, kind),
         ["event", id, word] => sessions::event(&state_dir, id, word),
         ["session-start"] => sessions::session_start(&state_dir, &registry(), &args),
+        ["sessions", "restart", id, text @ ..] => {
+            sessions::restart(&state_dir, id, &text.join(" "))
+        }
         ["sessions", "tell", pr, text @ ..] if !text.is_empty() => {
             sessions::tell(&state_dir, pr, &text.join(" "))
         }
@@ -131,6 +135,9 @@ fn run(raw: &[String]) -> Reply {
             fixwords::run(&state_dir, &registry(), &args, word, rest)
         }
         ["tickets"] => tickets::run(&state_dir, &args),
+        [word, rest @ ..] if ticketwords::answers(word) => {
+            ticketwords::run(&state_dir, &registry(), &args, word, rest)
+        }
         ["jira", rest @ ..] => prw_jira::run(&state_dir, &args, rest),
         ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
         _ => Err(usage(format!(

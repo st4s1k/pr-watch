@@ -138,6 +138,25 @@ pub fn tell(state_dir: &Path, pr: &str, text: &str) -> Reply {
     Ok(format!("told {}\n", session.id))
 }
 
+/// `prw sessions restart <id> <text>`: the session's program is closed and its conversation goes on (`claude --resume`),
+/// hearing `text` first. A session that moves to another repo cannot do it itself: its helper does, after it.
+pub fn restart(state_dir: &Path, id: &str, text: &str) -> Reply {
+    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let session = record::get(&conn, id)
+        .map_err(usage)?
+        .ok_or_else(|| refused(format!("no session {id} is kept")))?;
+    let went = end::close(&mut conn, state_dir, &session)
+        .and_then(|()| launch::resume_with(state_dir, id, text));
+    if let Err(why) = &went {
+        let mut error =
+            prw_errors::Report::new("tickets", "error", "A ticket's session did not start again");
+        error.detail = Some(format!("{id}: {why}"));
+        prw_errors::report(state_dir, &error);
+    }
+    went.map_err(refused)?;
+    Ok(format!("{id} goes on\n"))
+}
+
 /// `prw event <session> stop|approval|idle|end|tool`: the hook of a session, its JSON on stdin.
 pub fn event(state_dir: &Path, id: &str, word: &str) -> Reply {
     event::apply(state_dir, id, word, &hook_input()).map_err(usage)

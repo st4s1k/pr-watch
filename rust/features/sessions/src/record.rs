@@ -252,6 +252,18 @@ pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, String> {
     .map_err(broken)
 }
 
+/// The record's kind (and job) and folder changed, for a session that goes on as another kind or in another folder:
+/// plan to build in one conversation, or the ticket's repo moved. `restarted` is cleared so its end starts it again.
+pub fn retarget(conn: &mut Connection, id: &str, kind: &str, folder: &str) -> Result<(), String> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
+        params![id, kind, folder],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
 /// A session taken up again: a new host begins now.
 pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;

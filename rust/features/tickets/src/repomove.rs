@@ -1,0 +1,74 @@
+//! A ticket's work moved to another watched repo: a checkout there, the work kept, the session's conversation going on in
+//! the new folder. Asked by your yes to "Move to <repo>?" or by the session itself (`prw repo`).
+use std::path::Path;
+
+use prw_core::store::Connection;
+use prw_sessions::{end, launch, record};
+
+use crate::work::{checkout, keep_work, last_session, Work};
+
+/// How a moved session starts again: by this process, or by a helper that outlives the session that called us (the
+/// session cannot end its own host and go on).
+pub enum Restart {
+    Now,
+    Detached,
+}
+
+fn restart(state_dir: &Path, id: &str, text: &str, how: &Restart) -> Result<(), String> {
+    match how {
+        Restart::Now => {
+            let mut conn = prw_core::store::open(&prw_core::paths::db(state_dir))?;
+            let session =
+                record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+            end::close(&mut conn, state_dir, &session)?;
+            launch::resume_with(state_dir, id, text)
+        }
+        Restart::Detached => {
+            let mut command =
+                std::process::Command::new(std::env::current_exe().map_err(|why| why.to_string())?);
+            command
+                .args(["sessions", "restart", id, text])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+            #[cfg(unix)]
+            std::os::unix::process::CommandExt::process_group(&mut command, 0);
+            command
+                .spawn()
+                .map(|_| ())
+                .map_err(|why| format!("the move cannot start: {why}"))
+        }
+    }
+}
+
+/// Moves `key`'s work to the watched repo `name`: a checkout there, the work kept, the session's conversation going on
+/// in the new folder. The old folder stays as it is.
+pub fn move_repo(
+    state_dir: &Path,
+    conn: &mut Connection,
+    key: &str,
+    name: &str,
+    how: &Restart,
+) -> Result<String, String> {
+    crate::words::move_check(state_dir, conn, key, name)?;
+    let session =
+        last_session(conn, key).ok_or_else(|| format!("no session of PR Watch works on {key}"))?;
+    let folder = checkout(state_dir, name, key)?.unwrap_or_default();
+    keep_work(
+        conn,
+        key,
+        &Work {
+            repo: name.into(),
+            folder: folder.clone(),
+        },
+    )?;
+    record::retarget(conn, &session.id, &session.kind, &folder)?;
+    let line = crate::words::moved_line(name);
+    restart(
+        state_dir,
+        &session.id,
+        &format!("{line} Your folder is now {folder}: go on there."),
+        how,
+    )?;
+    Ok(line)
+}

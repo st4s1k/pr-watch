@@ -5,73 +5,11 @@
 //! the kept step and the ticket's open PR, and a click that read an old version is refused.
 mod common;
 
-use common::ghworld::{node, open_prs};
-use common::jiraworld::{base, issue, page, start, SEARCH};
+use common::jiraworld::issue;
 use common::server::Server;
+use common::ticketworld::{check, github, jira_of, kept, row, sub, world};
 use common::World;
 use serde_json::{json, Value};
-use testkit::FakeJira;
-
-const CHECKS: usize = 4;
-const T0: &str = "2026-11-02T09:00:00Z";
-const MOVES: &str = r#"{"start": {"status": "—", "how": "auto"}, "pr": {"status": "—", "how": "auto"},
-    "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "ask"}}"#;
-
-/// A Jira that answers `checks` checks with the same two pages: your tickets, and the family's.
-fn jira_of(mine: &[Value]) -> FakeJira {
-    let mut routes = base(mine);
-    for _ in 0..CHECKS {
-        routes.extend([(SEARCH.into(), page(mine)), (SEARCH.into(), page(&[]))]);
-    }
-    start(&routes)
-}
-
-fn world(jira: &FakeJira) -> World {
-    let moves: Value = serde_json::from_str(MOVES).unwrap();
-    let w = World::new(
-        &json!({"jira_site": jira.url, "me": "me", "check_interval": 0,
-            "repos": [{"repo": "acme/orders", "name": "orders"}], "tickets": {"jira_moves": moves}})
-        .to_string(),
-    );
-    w.s.jira_login();
-    *w.now.borrow_mut() = T0.into();
-    w
-}
-
-fn sub(key: &str, status: (&str, &str), parent: &str) -> Value {
-    let mut one = issue(
-        key,
-        &format!("Part {key}"),
-        "Sub-task",
-        status,
-        Some("active"),
-    );
-    one["fields"]["parent"] = json!({"key": parent, "fields": {"summary": "The story"}});
-    one
-}
-
-/// GitHub's world: these PRs of yours are open or merged, each named for its ticket.
-fn github(w: &World, prs: &[(u32, &str, &str)]) {
-    let nodes: Vec<(u32, Value)> = prs
-        .iter()
-        .map(|(number, ticket, state)| {
-            let ended = *state != "open";
-            let extra = json!({"merged": *state == "merged", "closed": ended});
-            (
-                *number,
-                node(*number, "me", &format!("{ticket} Do the thing"), extra),
-            )
-        })
-        .collect();
-    open_prs(&w.s, &nodes);
-}
-
-fn check(w: &World, now: &str) -> Value {
-    *w.now.borrow_mut() = now.into();
-    let run = w.run(&[], "", &["check", "--once", "--json"]);
-    assert_eq!(run.code, 0, "{}", run.err);
-    run.json()
-}
 
 /// `prw state move step <key> <event>`, by the sender the table lists.
 fn step(w: &World, key: &str, event: &str) {
@@ -91,32 +29,6 @@ fn walk(w: &World, key: &str, events: &[&str]) {
 }
 
 const TO_PR: [&str; 5] = ["plan", "written", "build_it", "test", "pr_opened"];
-
-fn kept(w: &World, key: &str) -> Value {
-    let run = w.run(&[], "", &["state", "list", "step", "--json"]);
-    run.json()["states"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|one| one["key"] == key)
-        .cloned()
-        .unwrap_or(Value::Null)
-}
-
-fn row(w: &World, key: &str) -> Value {
-    let tab = w.run(&[], "", &["tickets", "--json"]).json();
-    tab["groups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|group| group["rows"].as_array().unwrap().iter())
-        .flat_map(|one| {
-            std::iter::once(one).chain(one["subtasks"].as_array().into_iter().flatten())
-        })
-        .find(|one| one["key"] == key)
-        .cloned()
-        .unwrap_or_else(|| panic!("{key} is on the tab: {tab:#}"))
-}
 
 fn one_task(status: (&str, &str)) -> Vec<Value> {
     vec![issue(

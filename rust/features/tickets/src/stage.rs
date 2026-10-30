@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::moves::lowered;
 use crate::prs::Pr;
-use crate::{remind, step};
+use crate::{remind, step, words, work};
 
 /// Whose move it is, as the row says it.
 fn owner_word(owner: Owner) -> &'static str {
@@ -21,7 +21,8 @@ fn owner_word(owner: Owner) -> &'static str {
     }
 }
 
-/// The kept step of `key` as the row shows it: {"state", "word", "version", "text", "reminded"}, none before any.
+/// The kept step of `key` as the row shows it: {"state", "word", "version", "text", "reminded", "asks" (its open
+/// question), "needed" (a ticket it asks for), "repo"}, none before any.
 /// `blocker`: the sibling a waiting subtask waits for.
 pub fn of(conn: &Connection, key: &str, blocker: Option<&str>) -> Option<Value> {
     let kept = door::read(conn, "step", key)
@@ -41,7 +42,8 @@ pub fn of(conn: &Connection, key: &str, blocker: Option<&str>) -> Option<Value> 
     };
     Some(
         json!({"state": kept.state, "word": known.word, "version": kept.version.to_string(), "text": text,
-        "reminded": remind::said(conn, "step", key, kept.since)}),
+        "reminded": remind::said(conn, "step", key, kept.since), "asks": words::asked(conn, key),
+        "needed": words::needed(conn, key), "repo": work::work_of(conn, key).map(|work| work.repo)}),
     )
 }
 

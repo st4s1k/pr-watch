@@ -34,18 +34,34 @@ pub fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
 
 /// GitHub's world for a check: these PRs are open, and each answers with its node.
 pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
+    open_prs_with(s, prs, vec![]);
+}
+
+/// The same, with more answers of the world that come first (a write, a search, a run).
+pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value>) {
     let open: String = prs
         .iter()
         .map(|(number, _)| format!("{number}\n"))
         .collect();
-    s.world(
-        &json!({"answers": [
-            answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open),
-            answer(&["api", "graphql"], &["name=orders"], world_for(prs).to_string()),
-        ]})
-        .to_string(),
-    );
+    let mut answers = more;
+    answers.extend([
+        answer(
+            &["api", "graphql"],
+            &["addPullRequestReviewThreadReply"],
+            "{}".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+            &[],
+            open,
+        ),
+        answer(
+            &["api", "graphql"],
+            &["name=orders"],
+            world_for(prs).to_string(),
+        ),
+    ]);
+    s.world(&json!({ "answers": answers }).to_string());
 }
 
 /// Your PR `number` at `head` on `branch`, built on `base`; `merge` is what GitHub says of it: `clean`, `behind` or

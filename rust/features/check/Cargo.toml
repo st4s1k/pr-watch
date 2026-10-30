@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 prw-core.workspace = true
 prw-fix.workspace = true
+prw-merge.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true
 prw-rebase.workspace = true

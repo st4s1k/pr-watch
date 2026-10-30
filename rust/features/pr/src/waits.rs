@@ -1,0 +1,135 @@
+//! A story, a PR or a PR of its ticket can wait for someone outside GitHub: the mark holds the merge. A mark on a ticket
+//! (`--story`) holds every PR of it, a mark on a PR holds it and the PRs of yours built on it, and a PR may merge only
+//! after another PR of its ticket. Each is a note; a mark goes when it is cleared.
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_core::wire::{usage, Failure};
+use serde::{Deserialize, Serialize};
+
+use crate::engine::PR;
+use crate::picture::Picture;
+
+const MARK: &str = "wait";
+const AFTER: &str = "after";
+/// How far down a stack of PRs a mark on the base reaches.
+const DEPTH: usize = 8;
+
+/// Who or what the merge waits for, as the card says it.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Mark {
+    pub who: String,
+    pub what: String,
+    pub link: String,
+}
+
+/// Why a PR's merge is held: the words of its card, and the mark when it is one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Held {
+    pub text: String,
+    pub mark: Option<Mark>,
+    /// The PR it merges after, when that is why.
+    pub after: Option<String>,
+}
+
+pub fn put(conn: &mut Connection, key: &str, mark: &Mark) -> Result<(), Failure> {
+    let text = serde_json::to_string(mark).map_err(|why| usage(why.to_string()))?;
+    keep::note_put(conn, MARK, key, &text)
+}
+
+/// Take a mark off. True when there was one.
+pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
+    let had = keep::note_get(conn, MARK, key)?.is_some();
+    keep::note_del(conn, MARK, key)?;
+    Ok(had)
+}
+
+fn get(conn: &Connection, key: &str) -> Result<Option<Mark>, Failure> {
+    Ok(keep::note_get(conn, MARK, key)?.and_then(|text| serde_json::from_str(&text).ok()))
+}
+
+pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
+    keep::note_put(conn, AFTER, key, other)
+}
+
+/// Take the "merges after" off. True when there was one.
+pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
+    let had = keep::note_get(conn, AFTER, key)?.is_some();
+    keep::note_del(conn, AFTER, key)?;
+    Ok(had)
+}
+
+fn words(mark: &Mark) -> String {
+    if mark.who == "you" {
+        "held: your go".into()
+    } else {
+        format!("held: waits for {}", mark.who)
+    }
+}
+
+/// The picture kept for a key.
+fn picture_of(conn: &Connection, key: &str) -> Option<Picture> {
+    keep::picture(conn, PR, key)
+        .ok()
+        .flatten()
+        .and_then(|facts| serde_json::from_str(&facts).ok())
+}
+
+/// The mark that holds `picture`: its own, its ticket's, or one on a PR of yours it is built on.
+fn marked(conn: &Connection, picture: &Picture) -> Result<Option<Mark>, Failure> {
+    let mut at = picture.clone();
+    let mut keys = vec![picture.key.clone()];
+    if !picture.ticket.is_empty() {
+        keys.push(picture.ticket.clone());
+    }
+    for _ in 0..DEPTH {
+        for key in &keys {
+            if let Some(mark) = get(conn, key)? {
+                return Ok(Some(mark));
+            }
+        }
+        let prefix = at.key.split('#').next().map(|name| format!("{name}#"));
+        let base = keep::picture_keys(conn, PR)?
+            .into_iter()
+            .filter(|key| {
+                prefix
+                    .as_ref()
+                    .is_some_and(|prefix| key.starts_with(prefix))
+            })
+            .filter_map(|key| picture_of(conn, &key))
+            .find(|other| !other.branch.is_empty() && other.branch == at.base);
+        match base {
+            Some(base) => {
+                keys = vec![base.key.clone()];
+                at = base;
+            }
+            None => break,
+        }
+    }
+    Ok(None)
+}
+
+/// Why `picture`'s merge is held by a wait, or None.
+pub fn held(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
+    if let Some(mark) = marked(conn, picture)? {
+        return Ok(Some(Held {
+            text: words(&mark),
+            mark: Some(mark),
+            after: None,
+        }));
+    }
+    let Some(other) = keep::note_get(conn, AFTER, &picture.key)? else {
+        return Ok(None);
+    };
+    let name = other.replacen('#', " #", 1);
+    let text = match picture_of(conn, &other) {
+        Some(theirs) if theirs.merged => return Ok(None),
+        Some(theirs) if theirs.closed => format!("held: {name} closed unmerged"),
+        Some(_) | None => format!("held: waits for {name} to merge"),
+    };
+    Ok(Some(Held {
+        text,
+        mark: None,
+        after: Some(other),
+    }))
+}

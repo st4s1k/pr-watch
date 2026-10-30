@@ -75,6 +75,22 @@ pub fn auto_rebase(state_dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// The global Auto-merge switch (`auto_merge.on`): off until the config says on.
+pub fn auto_merge(state_dir: &Path) -> bool {
+    config(state_dir)["auto_merge"]["on"]
+        .as_bool()
+        .unwrap_or(false)
+}
+
+/// How Auto-merge merges (`auto_merge.method`): squash unless the config says merge or rebase.
+pub fn merge_method(state_dir: &Path) -> &'static str {
+    match config(state_dir)["auto_merge"]["method"].as_str() {
+        Some("merge") => "merge",
+        Some("rebase") => "rebase",
+        _ => "squash",
+    }
+}
+
 /// The global Solve conflicts switch (`solve_conflicts.on`): on unless the config says off.
 pub fn solve_conflicts(state_dir: &Path) -> bool {
     config(state_dir)["solve_conflicts"]["on"]

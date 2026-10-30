@@ -26,6 +26,7 @@ pub fn run(
         reg: registry,
         now: clock::now(),
         auto_push: settings::auto_push(state_dir),
+        auto_merge: settings::auto_merge(state_dir),
     };
     let folder = args.flag("--folder");
     match (word, words) {

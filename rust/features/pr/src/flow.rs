@@ -94,13 +94,13 @@ pub fn pick(picture: &Picture) -> Pr {
         Pr::BehindMain
     } else if picture.change_asked {
         Pr::Reworking
-    } else if picture.checks.failing > 0 {
+    } else if picture.checks.failing > 0 && !picture.rerun_due && !picture.main_red {
         Pr::CheckFailing
     } else if picture.findings > 0 || picture.teammate_comments > 0 || picture.handed > 0 {
         Pr::Fixing
     } else if !picture.reviewed() {
         Pr::InReview
-    } else if picture.ready_to_merge() {
+    } else if picture.ready_to_merge() && !picture.hold_merge {
         Pr::Merging
     } else {
         Pr::WaitsForGitHub

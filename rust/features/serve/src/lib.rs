@@ -8,6 +8,7 @@ mod files;
 mod fixpress;
 mod guard;
 mod logacts;
+mod mergepress;
 mod page;
 mod phone;
 mod quit;

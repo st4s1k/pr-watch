@@ -1,0 +1,76 @@
+//! What a PR needs to merge, on the page: the wait marks (`POST /api/waits/set`, `/clear`, `/after/clear`) and the
+//! merged lines (`POST /api/merged/remove`, `/branch`, `/clear`, `/branches`). Each answers `{"ok", "message"}`; the
+//! code is the press's own (400 a wrong request, 404 not a merged PR, 409 GitHub would close a PR, 502 GitHub said no).
+use std::path::Path;
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Json, Router};
+use prw_core::{clock, settings};
+use prw_merge::{branch, waits};
+use prw_pr::engine::Ctx;
+use serde_json::Value;
+
+use crate::app::App;
+
+type Press = fn(&mut Ctx, &Path, &Value) -> (u16, Value);
+
+/// The presses: an address and the function that answers it.
+const PRESSES: [(&str, Press); 7] = [
+    ("/api/waits/set", |ctx, _, request| {
+        waits::press_set(ctx, request)
+    }),
+    ("/api/waits/clear", |ctx, _, request| {
+        waits::press_clear(ctx, request)
+    }),
+    ("/api/waits/after/clear", |ctx, _, request| {
+        waits::press_after_clear(ctx, request)
+    }),
+    ("/api/merged/remove", |ctx, _, request| {
+        branch::remove(ctx, request)
+    }),
+    ("/api/merged/branch", |ctx, dir, request| {
+        branch::branch(ctx, dir, request)
+    }),
+    ("/api/merged/clear", |ctx, _, request| {
+        branch::clear(ctx, request)
+    }),
+    ("/api/merged/branches", |ctx, dir, request| {
+        branch::branches(ctx, dir, request)
+    }),
+];
+
+pub fn routes() -> Router<App> {
+    PRESSES.iter().fold(Router::new(), |router, (path, press)| {
+        let press = *press;
+        router.route(
+            path,
+            post(
+                move |State(app): State<App>, Json(request): Json<Value>| async move {
+                    run(&app, press, &request)
+                },
+            ),
+        )
+    })
+}
+
+fn run(app: &App, press: Press, request: &Value) -> Response {
+    let shared = &app.shared;
+    let (code, body) = shared.with_db(|conn| {
+        let mut ctx = Ctx {
+            conn,
+            reg: &shared.registry,
+            now: clock::now(),
+            auto_push: settings::auto_push(&shared.state_dir),
+            auto_merge: settings::auto_merge(&shared.state_dir),
+        };
+        press(&mut ctx, &shared.state_dir, request)
+    });
+    (
+        StatusCode::from_u16(code).unwrap_or(StatusCode::OK),
+        Json(body),
+    )
+        .into_response()
+}

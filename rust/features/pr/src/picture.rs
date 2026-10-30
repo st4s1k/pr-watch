@@ -35,6 +35,8 @@ pub struct Thread {
     pub body: String,
     pub url: String,
     pub at: String,
+    /// The last comment of the thread is yours: the teammate's comment is answered.
+    pub answered: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -67,6 +69,8 @@ pub struct Picture {
     /// Those open comments, one thread each.
     pub threads: Vec<Thread>,
     pub approvals: u32,
+    /// The people and teams GitHub asked to review (a bot is nobody).
+    pub requested: Vec<String>,
     /// Why the merge waits, one word each (a review requested, a ticket not ready).
     pub waits: Vec<String>,
     pub ticket: String,
@@ -84,6 +88,18 @@ pub struct Picture {
     /// Auto-push is off for this PR (its card's switch or the global one): staged fixes wait for you.
     #[serde(skip)]
     pub hold_push: bool,
+    /// A required check is red and has not been run again at this head yet.
+    #[serde(skip)]
+    pub rerun_due: bool,
+    /// The base branch's own checks are red: the PR is not blamed for its red check.
+    #[serde(skip)]
+    pub main_red: bool,
+    /// Auto-merge is off for this PR (its card's switch, the global one, or it is built on another open PR).
+    #[serde(skip)]
+    pub hold_merge: bool,
+    /// Its story or another PR of its ticket waits for someone: why the merge is held, in the card's words.
+    #[serde(skip)]
+    pub held: Option<String>,
     /// A job just ended and says whether the head is reviewed now.
     #[serde(skip)]
     pub reviewed_now: Option<bool>,
@@ -105,6 +121,7 @@ impl Picture {
             && self.checks.failing == 0
             && self.checks.pending == 0
             && self.waits.is_empty()
+            && self.held.is_none()
             && !self.change_asked
     }
 }

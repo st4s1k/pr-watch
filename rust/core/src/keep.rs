@@ -39,6 +39,15 @@ pub fn picture(conn: &Connection, tbl: &str, key: &str) -> Result<Option<String>
 }
 
 /// When the latest picture of `key` was kept.
+/// The keys that have a picture in `tbl`.
+pub fn picture_keys(conn: &Connection, tbl: &str) -> Result<Vec<String>, Failure> {
+    let mut query = conn
+        .prepare("SELECT key FROM pictures WHERE tbl = ?1 ORDER BY key")
+        .map_err(broken)?;
+    let rows = query.query_map([tbl], |row| row.get(0)).map_err(broken)?;
+    rows.collect::<Result<_, _>>().map_err(broken)
+}
+
 pub fn picture_at(conn: &Connection, tbl: &str, key: &str) -> Result<Option<i64>, Failure> {
     conn.query_row(
         "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",

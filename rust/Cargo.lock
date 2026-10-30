@@ -723,6 +723,7 @@ dependencies = [
  "prw-guard",
  "prw-health",
  "prw-libfile",
+ "prw-merge",
  "prw-pr",
  "prw-push",
  "prw-rebase",
@@ -764,6 +765,7 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "prw-fix",
+ "prw-merge",
  "prw-pr",
  "prw-push",
  "prw-rebase",
@@ -862,6 +864,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-merge"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-guard",
+ "prw-pr",
+ "prw-push",
+ "prw-sessions",
+ "serde_json",
+]
+
+[[package]]
 name = "prw-pr"
 version = "0.1.0"
 dependencies = [
@@ -913,6 +927,7 @@ dependencies = [
  "prw-fix",
  "prw-health",
  "prw-loop",
+ "prw-merge",
  "prw-pr",
  "prw-rebase",
  "prw-sessions",

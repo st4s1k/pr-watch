@@ -1,0 +1,166 @@
+//! The wait marks' words and presses. A mark says who or what a story or a PR waits for outside GitHub, and the merge
+//! holds until it is cleared; `prw wait <repo> <pr> <who> <what> [--link <url>] [--story]` sets it (`--story`: every
+//! PR of the ticket, else this PR and the ones built on it), `prw wait <repo> <pr> --after <pr>` makes a PR merge
+//! after another of its ticket, `prw unwait <repo> <pr>` takes them off. POST /api/waits/set, /clear and /after/clear
+//! are the card's.
+use prw_core::log;
+use prw_core::wire::{refused, usage, Failure};
+use prw_pr::engine::Ctx;
+use prw_pr::waits::{self, Mark};
+use serde_json::{json, Value};
+
+/// The key a mark is kept under: the ticket for a whole story, else the PR.
+fn place(ctx: &Ctx, key: &str, story: bool) -> Result<String, Failure> {
+    if !story {
+        return Ok(key.to_string());
+    }
+    let ticket = ctx.picture(key)?.ticket;
+    if ticket.is_empty() {
+        return Err(refused(format!(
+            "{key} has no ticket: a mark on its story has nowhere to go"
+        )));
+    }
+    Ok(ticket)
+}
+
+/// `repo#pr`, or the number of a PR of the same repo.
+fn other(repo: &str, word: &str) -> Result<String, Failure> {
+    if word.contains('#') {
+        prw_push::key_of_word(word)?;
+        return Ok(word.to_string());
+    }
+    Ok(prw_push::key_of(repo, prw_push::number(word)?))
+}
+
+pub fn set(ctx: &mut Ctx, key: &str, mark: Mark, story: bool) -> Result<String, Failure> {
+    let at = place(ctx, key, story)?;
+    waits::put(ctx.conn, &at, &mark)?;
+    log::action(&format!("{key}: waits for {}: {}", mark.who, mark.what));
+    Ok(if story {
+        format!(
+            "{at} waits for {}: Merge holds its PRs until you clear it\n",
+            mark.who
+        )
+    } else {
+        format!(
+            "{key} and the PRs on it wait for {}: Merge holds them until you clear it\n",
+            mark.who
+        )
+    })
+}
+
+/// `prw wait <repo> <pr> ...`: a mark, or `--after <pr>`.
+pub fn word(
+    ctx: &mut Ctx,
+    (repo, number): (&str, u64),
+    said: &[&str],
+    (link, story, after): (Option<&str>, bool, Option<&str>),
+) -> Result<String, Failure> {
+    let key = prw_push::key_of(repo, number);
+    if let Some(after) = after {
+        let then = other(repo, after)?;
+        waits::put_after(ctx.conn, &key, &then)?;
+        log::action(&format!("{key}: merges after {then}"));
+        return Ok(format!("{key} merges after {then}\n"));
+    }
+    let [who, what] = said else {
+        return Err(usage(
+            "usage: prw wait <repo> <pr> <who> <what> [--link <url>] [--story] | --after <pr>",
+        ));
+    };
+    let mark = Mark {
+        who: (*who).into(),
+        what: (*what).into(),
+        link: link.unwrap_or_default().into(),
+    };
+    set(ctx, &key, mark, story)
+}
+
+/// Take every wait of the PR and of its story off. Says what it did.
+pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> {
+    let mut had = waits::clear(ctx.conn, key)?;
+    if !ticket.is_empty() {
+        had |= waits::clear(ctx.conn, ticket)?;
+    }
+    had |= waits::clear_after(ctx.conn, key)?;
+    if had {
+        log::action(&format!("{key}: waits for nobody now"));
+    }
+    Ok(if had {
+        format!("{key} waits for nobody now")
+    } else {
+        format!("{key} had no wait mark")
+    })
+}
+
+pub fn unwait(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
+    let key = prw_push::key_of(repo, number);
+    let ticket = ctx
+        .picture(&key)
+        .map(|picture| picture.ticket)
+        .unwrap_or_default();
+    Ok(format!("{}\n", clear(ctx, &key, &ticket)?))
+}
+
+fn asked(request: &Value) -> Option<(String, u64)> {
+    Some((
+        request["repo"].as_str()?.to_string(),
+        request["pr"].as_u64()?,
+    ))
+}
+
+fn wrong(what: &str) -> (u16, Value) {
+    (400, json!({"ok": false, "message": format!("send {what}")}))
+}
+
+/// POST /api/waits/set {"ticket", "repo", "pr", "who", "what", "link", "story"}.
+pub fn press_set(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
+    let (Some((repo, number)), Some(who)) = (
+        asked(request),
+        request["who"].as_str().filter(|who| !who.is_empty()),
+    ) else {
+        return wrong("{\"repo\": <name>, \"pr\": <number>, \"who\": <who>, \"what\": <what>}");
+    };
+    let mark = Mark {
+        who: who.into(),
+        what: request["what"].as_str().unwrap_or_default().into(),
+        link: request["link"].as_str().unwrap_or_default().into(),
+    };
+    let key = prw_push::key_of(&repo, number);
+    match set(ctx, &key, mark, request["story"].as_bool().unwrap_or(false)) {
+        Ok(said) => (200, json!({"ok": true, "message": said.trim_end()})),
+        Err(why) => (400, json!({"ok": false, "message": why.line})),
+    }
+}
+
+/// POST /api/waits/clear {"ticket", "repo", "pr"}.
+pub fn press_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
+    let Some((repo, number)) = asked(request) else {
+        return wrong("{\"ticket\": <its ticket>, \"repo\": <name>, \"pr\": <number>}");
+    };
+    let key = prw_push::key_of(&repo, number);
+    let ticket = request["ticket"].as_str().unwrap_or_default();
+    match clear(ctx, &key, ticket) {
+        Ok(said) => (200, json!({"ok": true, "message": said})),
+        Err(why) => (400, json!({"ok": false, "message": why.line})),
+    }
+}
+
+/// POST /api/waits/after/clear {"repo", "pr"}.
+pub fn press_after_clear(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
+    let Some((repo, number)) = asked(request) else {
+        return wrong("{\"repo\": <name>, \"pr\": <number>}");
+    };
+    let key = prw_push::key_of(&repo, number);
+    match waits::clear_after(ctx.conn, &key) {
+        Ok(true) => (
+            200,
+            json!({"ok": true, "message": format!("{key} waits for no other PR now")}),
+        ),
+        Ok(false) => (
+            200,
+            json!({"ok": true, "message": format!("{key} waited for no other PR")}),
+        ),
+        Err(why) => (400, json!({"ok": false, "message": why.line})),
+    }
+}

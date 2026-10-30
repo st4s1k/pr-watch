@@ -11,8 +11,12 @@ use prw_pr::items;
 
 use crate::push;
 
-/// The jobs whose done is "fixes staged".
-const STAGERS: [&str; 2] = ["fix", "build"];
+/// The jobs whose done is "fixes staged", and the word each one ends with.
+const STAGERS: [(&str, &str); 3] = [
+    ("fix", "fixes_staged"),
+    ("build", "fixes_staged"),
+    ("check", "fix_staged"),
+];
 
 pub struct Staged {
     pub answer: Answer,
@@ -30,15 +34,15 @@ pub fn run(
     let key = crate::key_of(repo, number);
     let (kept, _) = ctx.row(&key)?;
     let job = kept.job.clone();
-    if !STAGERS
+    let Some((_, word)) = STAGERS
         .iter()
-        .any(|kind| job.starts_with(&format!("{kind}-")))
-    {
+        .find(|(kind, _)| job.starts_with(&format!("{kind}-")))
+    else {
         return Err(refused(format!(
             "no fix job runs on {key}: it is {}",
             ctx.word(&kept.state)
         )));
-    }
+    };
     let folder: PathBuf = folder.map_or_else(
         || checkouts::worktree(state_dir, repo, number),
         PathBuf::from,
@@ -47,7 +51,7 @@ pub fn run(
     let head = head_of(&git, &folder)?;
     keep::put_staged(ctx.conn, &key, &folder.to_string_lossy(), &head, ctx.now)?;
     stage_items(ctx, &key, &job)?;
-    let answer = done::apply(ctx, &key, "fixes_staged", &job)?;
+    let answer = done::apply(ctx, &key, word, &job)?;
     let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
         return Ok(Staged {
             answer,

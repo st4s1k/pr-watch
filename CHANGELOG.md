@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### What prw does to a PR, part 4: What a PR needs to merge
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now asks for reviewers, runs red checks again and merges.
+- **Added** A PR of yours that `prw` sees with nobody asked gets one reviewer, in turn, once. A teammate whose review a
+  push left behind is asked again, once per push, when their comments are answered.
+- **Added** A red required check runs again once. If it is still red, the check session starts. Its words are `prw
+  check-staged` and `prw check-call`. If main's own checks are red, nothing runs again and no session starts.
+- **Added** `prw wait` holds the merge of a PR, or of its whole ticket with `--story`, until `prw unwait` or Clear on the card.
+  A PR can also merge only after another PR (`--after`).
+- **Added** Auto-merge is off until `auto_merge.on` is set, and each card has a switch (`prw switch <repo#pr> auto_merge
+  on|off`). A PR that is approved and green is merged with the head `prw` read. A merge GitHub refuses shows GitHub's words.
+- **Added** The page's Merged list works: × and Clear all take PRs off the page, and Delete branch removes the branch on GitHub.
+
 ### What prw does to a PR, part 3: Behind main and conflicts
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw` now rebases a PR that is behind main.

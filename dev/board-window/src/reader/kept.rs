@@ -16,6 +16,11 @@ pub struct Kept {
 impl Kept {
     /// The file's text, None when it is missing or unreadable
     pub fn read(&mut self, path: &Path) -> Option<String> {
+        self.load(path, |p| fs::read_to_string(p).ok())
+    }
+
+    /// The text `get` makes of the file, kept as `read` keeps a file (a zipped day is unzipped once)
+    pub fn load(&mut self, path: &Path, get: impl FnOnce(&Path) -> Option<String>) -> Option<String> {
         let mark = fs::metadata(path)
             .ok()
             .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()));
@@ -24,7 +29,7 @@ impl Kept {
                 return text.clone();
             }
         }
-        let text = mark.and_then(|_| fs::read_to_string(path).ok());
+        let text = mark.and_then(|_| get(path));
         self.reads += 1;
         self.files.insert(path.to_path_buf(), (mark, text.clone()));
         text

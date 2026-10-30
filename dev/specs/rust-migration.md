@@ -55,8 +55,8 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 11. **No script ships.** Shell scripts are not cross-platform, and Windows has no Python by default. What a script did
     is a `prw` command, and a skill that called a script calls the command ("The shell scripts"), the skills' Python
     helpers included. The dev tools' scripts are the next plan's.
-12. **prw serve takes its saved port again** after a restart, a Quit or an update: the phone's address (Tailscale points
-    at that port) must not change. The htmx pages keep their small memory in pr-watch.db ("The store": `memory`), not in
+12. **prw serve takes its saved port again** after a restart, a Quit or an update: the phone's address (same Wi-Fi, at
+    that port) must not change. The htmx pages keep their small memory in pr-watch.db ("The store": `memory`), not in
     the browser's localStorage, so the port no longer protects it. The old page, which stays until its cards move to
     htmx, still keeps its own in localStorage, which the browser files per address, port included (`dashboard/server.py`,
     `bind()`: "a page's theme and storage belong to its port"). App data stays in pr-watch.db.
@@ -560,5 +560,5 @@ The maintainer, 2026-10-30:
   sections (Settings' Advanced folds included), the open tab and unsent chat text are rows of one small table,
   `memory`; htmx requests set them and prw renders a section already folded, so the page needs no script of ours for it
   and does not flicker on load. Known trade-off: the phone and the Mac share the same folds. Rule 12 keeps the saved
-  port, now for the phone's address (Tailscale points at that port) and no longer for localStorage. Built in
+  port, now for the phone's address (same Wi-Fi, at that port) and no longer for localStorage. Built in
   rust-install ("The store").

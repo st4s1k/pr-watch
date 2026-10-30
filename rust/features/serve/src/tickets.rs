@@ -45,6 +45,7 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/resume", post(resume))
         .route("/api/tickets/answer", post(answer))
         .route("/api/tickets/auto", post(auto))
+        .route("/api/tickets/choose", post(choose))
         .route("/api/tickets/question", post(question))
         .route("/api/tickets/decision", post(decision))
 }
@@ -196,6 +197,14 @@ async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
 async fn auto(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, request, |_, _, conn, request| {
         prw_tickets::fully_automatic(conn, &key_of(request), request["on"] == true)
+    })
+    .await
+}
+
+/// A choice of the dialog open in the session's window: {"key", "id", "question", "choice"}.
+async fn choose(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, _, conn, request| {
+        prw_tickets::choose_in_window(&shared.state_dir, conn, &key_of(request), request)
     })
     .await
 }

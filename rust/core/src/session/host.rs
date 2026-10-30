@@ -226,6 +226,10 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
                 message(&terminal, &request.body).await;
                 reply(&json!({"sent": true}))
             }
+            Kind::Press => {
+                lock(&terminal).type_in(&request.body);
+                reply(&json!({"pressed": true}))
+            }
             Kind::End => {
                 let _ = lock(&terminal).killer.kill();
                 reply(&json!({"ended": true}))

@@ -175,7 +175,7 @@ const TOUR = (() => {
           else questionsUi.draw(box, {questions: questionsUi.states["blocks, open"].questions});   // both rows, closed
           return box;
         }}},
-      {at: "#prs .tkrow", title: "A ticket.", text: "Click it to open its card. The key opens Jira.",
+      {at: "#prs .tkrow", title: "A ticket.", text: "Click to open its card. Grey line: its step.",
         example: {say: "a ticket on My tickets.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
       {at: "#ticketSide", title: "The ticket.", text: "Open a row to see its ticket, decisions and comments here, as in Jira."},
       {at: "#prs .tkown", title: "Who acts.", text: "You, in amber, when it waits for you. Else nothing for you now.",

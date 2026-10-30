@@ -10,7 +10,7 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
-use crate::{flow, moves, others, read, stage};
+use crate::{card, flow, moves, others, read, stage};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -75,6 +75,7 @@ fn side(row: &Value) -> Value {
 
 /// What a row knows beyond the Jira read: its PRs and the kept step.
 struct Kept<'a> {
+    state_dir: &'a std::path::Path,
     conn: &'a Connection,
     prs: &'a [Pr],
     blocker: Option<&'a str>,
@@ -119,7 +120,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": null, "card": null, "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "button": null, "card": card::of(kept.state_dir, kept.conn, key), "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
         "stage": stage_line.unwrap_or(Value::Null),
     });
     if theirs {
@@ -379,6 +380,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         .map(|row| {
             let key = row["key"].as_str().unwrap_or("").to_string();
             let kept = Kept {
+                state_dir,
                 conn,
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),
                 blocker: flow::blocker(&all, &steps, &key),

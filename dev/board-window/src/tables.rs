@@ -62,18 +62,28 @@ pub struct Row {
     pub under: String,
     pub more: Vec<String>,
     pub md: String, // the item's own text as Markdown, shown formatted under `more`; empty: the read has none
+    pub link: Option<(String, String)>, // a link in the open row: its words and its page
     pub building: bool,
     pub vip: bool,
 }
 
+/// A line over the row at `at` (its place in the whole list): its words in amber, and the command of its Remove
+/// pause (none: no action on it); the rows under it fade
+pub struct Rule {
+    pub at: usize,
+    pub words: String,
+    pub remove: Cmd,
+}
+
 /// A table: its key, its columns, the actions its hovered row shows and the command each runs (from the action's words
-/// and the row), and "builds pause here" over the row at `rule`
+/// and the row; an action with no command for a row is not shown on it), and its `rules` ("builds pause here", a
+/// pause you placed)
 pub struct Table<'a> {
     pub key: &'a str,
     pub columns: &'a [Col<'a>],
     pub actions: &'a [(Icon, &'a str)],
     pub act: &'a dyn Fn(&str, &Row) -> Cmd,
-    pub rule: Option<(usize, String)>,
+    pub rules: Vec<Rule>,
     pub first: usize,
 }
 
@@ -157,11 +167,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         .skip(from)
         .take(n)
         .collect();
-    let rule = if sorted_now || page > 0 {
-        None
-    } else {
-        t.rule.clone().filter(|(at, _)| *at < rows.len())
-    };
+    let rules: &[Rule] = if sorted_now { &[] } else { &t.rules };
     let ctx = ui.ctx().clone();
     let was = ctx.data(|d| d.get_temp::<usize>(hovered_id(t.key)));
     let mut now = None;
@@ -210,10 +216,15 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             }
         })
         .body(|mut body| {
-            let mut faded = false;
+            let mut faded = rules.iter().any(|r| r.at < from);
             for (i, r) in rows.iter().enumerate() {
-                if let Some((_, words)) = rule.as_ref().filter(|(at, _)| *at == i) {
-                    pause_row(&mut body, t.columns, words);
+                for rule in rules.iter().filter(|rule| rule.at == from + i) {
+                    let mut remove = |ui: &mut Ui| {
+                        row_action(ui, b, Icon::Close, "Remove pause", t.key, rule.remove.clone());
+                    };
+                    let last: Option<&mut dyn FnMut(&mut Ui)> =
+                        (!rule.remove.is_empty()).then_some(&mut remove);
+                    pause_row(&mut body, t.columns, &rule.words, last);
                     faded = true;
                 }
                 let open = b
@@ -238,8 +249,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     row.set_hovered(open || was == Some(i));
                     for (c, cell) in r.cells.iter().enumerate() {
                         let kind = t.columns[c].cell;
-                        let acts =
-                            c == last && was == Some(i) && !t.actions.is_empty() && !r.building;
+                        let acts = c == last && was == Some(i) && has_action(&t, r);
                         row.col(|ui| {
                             if open && kind == Cell::Title {
                                 took = Some(open_title(ui, cell, r, faded, &mut b.marks));
@@ -302,15 +312,19 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     }
 }
 
+/// Whether the hovered row has an action to show: not the row being built, and one with a command
+fn has_action(t: &Table, r: &Row) -> bool {
+    !r.building && t.actions.iter().any(|(_, w)| !(t.act)(w, r).is_empty())
+}
+
 /// The hovered row's actions; a VIP row's VIP takes it back, in the terminal board's word (the maintainer,
 /// 2026-10-27; 2026-10-29: "VIP item has a VIP button?")
 fn actions(ui: &mut Ui, b: &mut Board, t: &Table, r: &Row) {
-    for &(icon, orig) in t.actions {
-        let words = orig;
-        let (icon, words) = if r.vip && words == "VIP" {
+    for &(icon, orig) in t.actions.iter().filter(|(_, w)| !(t.act)(w, r).is_empty()) {
+        let (icon, words) = if r.vip && orig == "VIP" {
             (Icon::Unvip, "un-VIP")
         } else {
-            (icon, words)
+            (icon, orig)
         };
         row_action(ui, b, icon, words, &r.title, (t.act)(orig, r));
     }

@@ -7,6 +7,7 @@ use crate::run::cmd;
 use crate::icons::Icon;
 use crate::parts::{fact, fill, grid};
 use crate::read::{count, list, num, text};
+use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
@@ -227,6 +228,8 @@ const RELEASED: [Col; 3] = [
 
 pub fn released(ui: &mut Ui, b: &mut Board) {
     let all = list(&b.read["releases"]).to_vec();
+    let web = text(&b.read, "web").to_string();
+    let web = web.as_str();
     let rows: Vec<Row> = all
         .iter()
         .map(|x| {
@@ -235,10 +238,17 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 .filter_map(|t| t.as_str().map(String::from))
                 .collect();
             let title = titles.first().cloned().unwrap_or_default();
-            // open, the rest of what it released, and its commit
-            let sha: String = text(x, "sha").chars().take(9).collect();
+            // open, the rest of what it released, and its page: the commit's for the board's and the tools' own
+            // releases (`kind` set), else the release's
             let mut more: Vec<String> = titles.into_iter().skip(1).collect();
-            more.push(format!("Commit {sha}"));
+            let link = if text(x, "kind").is_empty() {
+                named("Its release page", release(web, text(x, "tag")))
+            } else {
+                named("Its commit page", commit(web, text(x, "sha")))
+            };
+            if link.is_none() && !text(x, "sha").is_empty() {
+                more.push(format!("Commit {}", text(x, "sha").chars().take(9).collect::<String>()));
+            }
             Row {
                 cells: vec![text(x, "tag").into(), text(x, "when").into(), title.clone()],
                 title,
@@ -247,6 +257,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 under: String::new(),
                 more,
                 md: String::new(),
+                link,
             }
         })
         .collect();
@@ -263,7 +274,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 columns: &RELEASED,
                 actions: &[],
                 act: &nothing,
-                rule: None,
+                rules: vec![],
                 first: 3,
             };
             table(ui, b, t, rows);

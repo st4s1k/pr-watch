@@ -151,6 +151,9 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool, cache: &mut Co
             for line in &r.more {
                 ui.add(Label::new(RichText::new(line).color(fade(TEXT2, faded))).wrap());
             }
+            if let Some((words, url)) = &r.link {
+                crate::controls::web_link(ui, words, url);
+            }
             if !r.md.is_empty() {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap); // the table's cell truncates
                 CommonMarkViewer::new().show(ui, cache, &line_breaks(&r.md));
@@ -161,11 +164,18 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool, cache: &mut Co
     all.response.rect.height()
 }
 
-/// "Builds pause here": a slim row, its words in the title's column and egui's separator after them, in amber
-pub fn pause_row(body: &mut egui_extras::TableBody<'_>, columns: &[Col], words: &str) {
-    body.row(20.0, |mut row| {
+/// A pause line: a slim row, its words in the title's column and egui's separator after them, in amber. With a `last`
+/// (a Remove pause) the row is a control's height and `last` draws in the last column
+pub fn pause_row(
+    body: &mut egui_extras::TableBody<'_>,
+    columns: &[Col],
+    words: &str,
+    mut last: Option<&mut dyn FnMut(&mut Ui)>,
+) {
+    let high = if last.is_some() { ROW_HIGH } else { 20.0 };
+    body.row(high, |mut row| {
         row.set_hovered(false);
-        for c in columns {
+        for (i, c) in columns.iter().enumerate() {
             row.col(|ui| {
                 if c.cell == Cell::Title {
                     ui.add(Icon::Pause.image(14.0, AMBER));
@@ -173,6 +183,8 @@ pub fn pause_row(body: &mut egui_extras::TableBody<'_>, columns: &[Col], words: 
                     ui.visuals_mut().widgets.noninteractive.bg_stroke =
                         Stroke::new(1.0, AMBER.gamma_multiply(0.6));
                     ui.add(egui::Separator::default().horizontal().shrink(0.0));
+                } else if let (true, Some(draw)) = (i + 1 == columns.len(), last.as_mut()) {
+                    draw(ui);
                 }
             });
         }

@@ -5637,6 +5637,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   quiz: "Queue it, all runners", "I'll add the rule", and T3 "Keep it". That week: the runners 30 % of the Claude
   week, the dev chat about 20 %, PR Watch 13.5 %; Antigravity offers Claude Sonnet 5.5 and Opus 5.5 beside Gemini,
   each family with its own 5-hour refill and weekly cap, numbers unpublished.
+  Then (2026-10-30, 23:20): Cloud leaves the sources. Cloud credit cannot be bought: the one-time launch credit ran
+  out on 2026-10-17, cloud sessions now spend the same Claude week as the subscription, and paid extra usage is billed
+  at API prices for local sessions too, which API credit already covers. Source offers Subscription, API credit and
+  Antigravity; the cloud switch and the runner's cloud path go (tools item drop-cloud-source). The same evening every
+  runner's source became Antigravity and its switch went on. Why: the maintainer, "is cloud a viable source? ... can
+  it be purchased I mean, if not, I don't think we need that choice anymore", then quiz: "Drop it" and "On for all
+  five now".
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they
@@ -6003,3 +6010,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `PRW_PLAN_TOKEN` are the tests' stand-in: with them the secret store is never touched. Gaps for later items: the
   chart, the week's series and `POST /api/usage/mine`.
   Why: the item "Settings and Usage in prw" part 2 (the maintainer, 2026-10-30, "No releases, bigger items").
+- **Every lane's Done holds what it finished until Mark all seen, and nothing else clears it (2026-10-30).** Features,
+  Bugs, Tests, Tools and Rust show the same sections from the same code: the item in flight, Queue, Done, Parked and
+  Later, each shown only while it has something. Done lists every item and part the lane finished since its last Mark
+  all seen (every one when never pressed), read one way for all five: no cut at midnight, none for the log's size. An
+  app lane's item shows once a release carried it live. Why: the maintainer, "am I mistaken or there's no done section
+  in tools queue? make sure all queues have all sections, and share some kind of common component to avoid code
+  duplication ... done is never cleared automatically". Tools' Done had been empty since 10-25: its read named the
+  branch as a pattern git takes for `queue/*` (tools item done-for-every-lane).
+- **A test that fails on main too still holds an item that adds a failure of its own (2026-10-30).** The runner
+  compares the failure lines of the item's run and main's (each failing test and subtest, each entry an assertion
+  lists); a line only the item has holds it and is named. The same lines do not hold it. No test to run is said and
+  skipped, never called a failure. Main is made green first (Rust item architecture-test-green, VIP). Why: main failed
+  test_architecture from 12:34 that day, and "fails on main too, not held against it" let new breaks in unseen
+  (team ticket keys in Rust code at 22:01); the maintainer's quiz: "Clean main, then hold new breaks".

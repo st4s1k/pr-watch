@@ -194,3 +194,24 @@ pub fn put_names(
     tx.commit().map_err(broken)?;
     Ok(usize::try_from(kept).unwrap_or(0))
 }
+
+/// What `prw serve` keeps to start the same next time: its port and token, whether the phone's listener is on and the
+/// network it was turned on in, the look the pages keep (the theme).
+pub fn serve_get(conn: &Connection, name: &str) -> Result<Option<String>, Failure> {
+    conn.query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
+        row.get(0)
+    })
+    .optional()
+    .map_err(broken)
+}
+
+pub fn serve_put(conn: &mut Connection, name: &str, value: &str) -> Result<(), Failure> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "INSERT INTO serve (name, value) VALUES (?1, ?2)
+         ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+        params![name, value],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}

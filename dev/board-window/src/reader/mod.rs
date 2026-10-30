@@ -3,10 +3,12 @@
 // each runner's pause and "pause here", the Stop, the settings, the API credit) made here and drawn over node's read.
 // usage.rs makes the usage fields that files alone give (the gate's points, gap, resume and hold, the units); usageline.rs the numbers of usage's kept line.
 // log.rs reads queue.log with its archive days (not drawn yet: the later parts use it).
+// procs.rs reads the process table (ps) and tells the trees under a runner's session (part 3, not drawn yet).
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
 // one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
 mod holds;
 mod kept;
+pub mod procs;
 pub mod log;
 mod settings;
 mod usage;

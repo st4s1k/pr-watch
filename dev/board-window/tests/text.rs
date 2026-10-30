@@ -115,11 +115,9 @@ fn session_first_end_last_at_one_edge() {
                 && (o.center().x < mid) == (e.center().x < mid)
                 && o.min.x < s.min.x), "a button before Session at {width}");
         }
-        // only the other Claude sessions have an End button: the runners' End is their row's right-click menu
-        let edges: Vec<f32> = ends.iter().map(|e| e.max.x).collect();
-        assert!(!edges.is_empty() && ends.iter().all(|e| e.center().x > mid), "End on a runner row at {width}");
-        assert!(edges.iter().all(|x| (x - edges[0]).abs() <= 1.0), "End edges differ at {width}: {edges:?}");
-        // in the other Claude sessions' rows the name, then the state, sit between `>_` and End
+        // no row draws an End button: End is every row's right-click menu
+        assert!(ends.is_empty(), "an End button is drawn at {width}");
+        // in the other Claude sessions' rows the name, then the state, follow `>_`
         let read = world();
         for x in read["sessions"]["away"].as_array().unwrap() {
             let name = rect_of(&h, x["name"].as_str().unwrap());
@@ -128,10 +126,9 @@ fn session_first_end_last_at_one_edge() {
                 .iter()
                 .find(|s| (s.center().y - name.center().y).abs() < 3.0)
                 .expect("the row's state");
-            let session = sessions.iter().find(|s| (s.center().y - name.center().y).abs() < 3.0 && s.center().x > mid).unwrap();
-            let end = ends.iter().find(|e| (e.center().y - name.center().y).abs() < 3.0 && e.center().x > mid).unwrap();
-            assert!(session.max.x <= name.min.x + 0.5 && name.max.x <= state.min.x + 0.5 && state.max.x <= end.min.x + 0.5,
-                "row out of order at {width}: {session:?} {name:?} {state:?} {end:?}");
+            let session = sessions.iter().find(|s| (s.center().y - name.center().y).abs() < 3.0).unwrap();
+            assert!(session.max.x <= name.min.x + 0.5 && name.max.x <= state.min.x + 0.5,
+                "row out of order at {width}: {session:?} {name:?} {state:?}");
         }
     }
 }
@@ -167,7 +164,7 @@ fn a_runner_row_keeps_pid_on_its_line_when_it_fits() {
 
 #[test]
 fn a_long_path_is_cut_in_the_middle() {
-    let mut h = sessions_open(world(), 1400.0);
+    let mut h = sessions_open(world(), 800.0);
     let cut = h
         .query_all(By::new().label_contains("…"))
         .map(|n| n.accesskit_node().value().unwrap_or_default().to_string())

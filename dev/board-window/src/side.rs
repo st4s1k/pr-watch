@@ -109,51 +109,49 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             }
         },
         |ui, b| {
-            ui.columns(2, |c| {
-                c[0].label(RichText::new("Runners").font(semibold(BODY)).color(TEXT2));
-                for x in &runner {
-                    let name = format!("{} {}", text(x, "lane"), text(x, "label"));
-                    let end = cmd(&["endsession", text(x, "pid"), "runner"]);
-                    let way = format!("End the {} session", text(x, "label"));
-                    session_row(
-                        &mut c[0],
-                        b,
-                        SessionRow {
-                            dot: Some((crate::theme::GREEN, true)),
-                            name: &name,
-                            owner: text(x, "label"),
-                            state: format!("busy {} min", count(x, "minutes")),
-                            more: format!("pid {}, {:.2} M units so far", text(x, "pid"), num(x, "cost")),
-                            path: "",
-                            open: cmd(&["session-window", text(x, "pid"), text(x, "label")]),
-                            end: End::Menu(way.as_str(), end),
-                        },
-                    );
-                }
-                c[1].label(
-                    RichText::new("Your pr-watch sessions")
-                        .font(semibold(BODY))
-                        .color(TEXT2),
+            ui.label(RichText::new("Runners").font(semibold(BODY)).color(TEXT2));
+            for x in &runner {
+                let name = format!("{} {}", text(x, "lane"), text(x, "label"));
+                let end = cmd(&["endsession", text(x, "pid"), "runner"]);
+                let way = format!("End the {} session", text(x, "label"));
+                session_row(
+                    ui,
+                    b,
+                    SessionRow {
+                        dot: Some((crate::theme::GREEN, true)),
+                        name: &name,
+                        owner: text(x, "label"),
+                        state: format!("busy {} min", count(x, "minutes")),
+                        more: format!("pid {}, {:.2} M units so far", text(x, "pid"), num(x, "cost")),
+                        path: "",
+                        open: cmd(&["session-window", text(x, "pid"), text(x, "label")]),
+                        end: End::Menu(way.as_str(), end),
+                    },
                 );
-                for x in &other {
-                    let state = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
-                    session_row(
-                        &mut c[1],
-                        b,
-                        SessionRow {
-                            dot: Some((crate::theme::ACCENT, text(x, "state") == "busy")),
-                            name: text(x, "name"),
-                            owner: text(x, "name"),
-                            state,
-                            more: String::new(),
-                            path: "",
-                            open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
-                            end: End::No,
-                        },
-                    );
-                }
-                away_sessions(&mut c[1], b, &away);
-            });
+            }
+            ui.label(
+                RichText::new("Your pr-watch sessions")
+                    .font(semibold(BODY))
+                    .color(TEXT2),
+            );
+            for x in &other {
+                let state = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
+                session_row(
+                    ui,
+                    b,
+                    SessionRow {
+                        dot: Some((crate::theme::ACCENT, text(x, "state") == "busy")),
+                        name: text(x, "name"),
+                        owner: text(x, "name"),
+                        state,
+                        more: String::new(),
+                        path: "",
+                        open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
+                        end: End::No,
+                    },
+                );
+            }
+            away_sessions(ui, b, &away);
         },
     );
     if b.log {
@@ -182,7 +180,8 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
 /// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first;
 /// six rows show, the rest scroll
 fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
-    let words = format!("{} other Claude sessions on this Mac", away.len());
+    let n = away.len();
+    let words = format!("{n} other Claude session{} on this Mac", if n == 1 { "" } else { "s" });
     egui::CollapsingHeader::new(RichText::new(words).font(regular(BODY)))
         .id_salt("away")
         .show(ui, |ui| {
@@ -205,7 +204,7 @@ fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
                                 more: String::new(),
                                 path: text(x, "folder"),
                                 open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
-                                end: End::Square(way.as_str(), end),
+                                end: End::Menu(way.as_str(), end),
                             },
                         );
                     }

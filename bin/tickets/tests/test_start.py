@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, git  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, branches, claims, clonefiles, pick, read, search, start, starts, work  # noqa: E402
+from tickets import api, branches, claims, clonefiles, pick, read, repoclues, search, start, starts, work  # noqa: E402
 from tickets.tests.startfixtures import (  # noqa: E402
     SITE, REPOS, NO_CLONE, COMMIT, row, clone, refs, Setup)
 
@@ -255,6 +255,32 @@ class Pick(unittest.TestCase):
         self.assertEqual(pick.pick(["billing", "orders"], ticket, [], {}, NO_CLONE, holds=lambda names: None),
                          ("billing", pick.FIRST), "a search that fails is no clue")
         self.assertEqual(pick.pick(["orders"], ticket, [], {}, NO_CLONE, holds=holds), ("orders", pick.ONLY), "one repo: no search")
+
+    def test_a_title_starting_with_a_service_or_a_deployable_in_the_text_beats_the_parents_merged_prs(self):
+        merged = lambda keys: {"ops": ["ABC-1"]}                                    # the sweep's PRs, in ops
+        watched = ["ops", "orders", "trading"]
+        ticket = dict(row("ABC-9", parent="ABC-1"), title="Orders log lines are only partly correlated", description="")
+        self.assertEqual(pick.pick(watched, ticket, [], {}, NO_CLONE, merged=merged),
+                         ("orders", "the title names orders"))
+        text = dict(ticket, title="Log lines have no trace", description="Fix the listener in orders-orders.")
+        self.assertEqual(pick.pick(watched, text, [], {}, NO_CLONE, merged=merged),
+                         ("orders", "its text names orders"))
+        plain = dict(ticket, title="Log lines have no trace")
+        self.assertEqual(pick.pick(watched, plain, [], {}, NO_CLONE, merged=merged),
+                         ("ops", "ABC-1 merged in ops"), "no title clue: the parent's PRs still pick")
+
+    def test_a_merged_pr_that_only_adds_results_or_docs_is_no_clue_but_a_code_one_is(self):
+        files = {1: ["observability/signal-coverage/results/team-repo.md"], 2: ["src/A.java", "README.md"]}
+
+        class Github:
+            def gh(self, host, *args, timeout=0):
+                if args[:2] == ("search", "prs"):
+                    return [{"number": 1}] if "--repo" in args and args[args.index("--repo") + 1] == "o/ops" \
+                        else [{"number": 2}]
+                return {"files": [{"path": path} for path in files[int(args[2])]]}
+        host = type("Host", (), {"github": Github()})()
+        config = {"repos": [{"name": "ops", "repo": "o/ops", "host": "h"}, {"name": "orders", "repo": "o/orders", "host": "h"}]}
+        self.assertEqual(repoclues.merged(host, config)(["ABC-1"]), {"orders": ["ABC-1"]})
 
     def test_the_one_clone_that_holds_a_file_the_title_names_picks_its_repo(self):
         ticket = dict(row("ABC-9", parent=None), title="[BE] OrderPlacedPublishingIntegrationTest waits for the "

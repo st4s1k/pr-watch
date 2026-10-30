@@ -1,5 +1,7 @@
 // The stuck state in the header bar, left of the load (the maintainer, 2026-10-30: "this could be in the top thingy
 // where Live is"): a check and "Nothing stuck", or a red-outlined "N stuck" button that opens the list, one line each.
+// Left of it, in red, "N not read" when a read of the reader's failed (the lane's Done, the Sonar words): its hover
+// lists each reason (the item "The devboard reads every lane's Done itself in Rust").
 use crate::controls::{action_button, Kind};
 use crate::icons::Icon;
 use crate::read::{list, text};
@@ -16,23 +18,43 @@ pub fn sentences(read: &Value) -> Vec<String> {
     list(&read["stuck"]).iter().map(|x| x.as_str().unwrap_or(text(x, "title")).to_string()).collect()
 }
 
+/// What the reader could not read, one line each: the reason
+pub fn unread(read: &Value) -> Vec<String> {
+    list(&read["unread"]).iter().filter_map(|x| x.as_str().map(String::from)).collect()
+}
+
+fn unread_words(n: usize) -> String {
+    format!("{n} not read")
+}
+
 fn words(n: usize) -> String {
     if n == 0 { "Nothing stuck".into() } else { format!("{n} stuck") }
 }
 
-/// How wide the part is drawn, from its words: the header's fit counts on it
-pub fn width(ui: &Ui, n: usize) -> f32 {
-    let words = widths::width(ui.ctx(), &words(n), regular(BODY));
+/// How wide the part is drawn, from its words (`stuck` lines, `unread` lines): the header's fit counts on it
+pub fn width(ui: &Ui, stuck: usize, unread: usize) -> f32 {
+    let words_wide = |w: String| widths::width(ui.ctx(), &w, regular(BODY));
     let s = ui.spacing();
-    if n == 0 {
-        words + ICON + s.item_spacing.x
-    } else {
-        words + ICON + s.icon_spacing + 2.0 * s.button_padding.x
+    let part = match stuck {
+        0 => words_wide(words(0)) + ICON + s.item_spacing.x,
+        n => words_wide(words(n)) + ICON + s.icon_spacing + 2.0 * s.button_padding.x,
+    };
+    match unread {
+        0 => part,
+        n => part + words_wide(unread_words(n)) + s.item_spacing.x,
     }
 }
 
-/// The part, drawn inside the header's right-to-left layout
+/// The parts, drawn inside the header's right-to-left layout: what is stuck, and left of it what could not be read
 pub fn show(ui: &mut Ui, b: &Board) {
+    stuck_part(ui, b);
+    let lines = unread(&b.read);
+    if !lines.is_empty() {
+        ui.label(RichText::new(unread_words(lines.len())).color(RED)).on_hover_text(lines.join("\n"));
+    }
+}
+
+fn stuck_part(ui: &mut Ui, b: &Board) {
     let all = sentences(&b.read);
     if all.is_empty() {
         ui.label(RichText::new(words(0)).color(TEXT));

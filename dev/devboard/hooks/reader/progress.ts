@@ -24,7 +24,6 @@ import { ownCosts } from './owncost.ts'
 import { asRecord, exists, out, pastLogLines, readJson, type Io } from './io.ts'
 import { modeOf } from './gatemode.ts'
 import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
-import { laneDone } from './lanedone.ts'
 import { laneLater, lanePark } from './lanepark.ts'
 import { lockWait } from './lockwait.ts'
 import { readCredit } from './apicredit.ts'
@@ -158,10 +157,6 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     data.releases = [...app, ...(await boardReleases(io))].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 10)   // newest first
     data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
     data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
-    const done = await laneDone(io, f, { queue: items, bugs: bugLines, testfix: testLines, rust: rustLines })   // each app lane's Done
-    data.done = done.done
-    data.done_seen = done.seen
-    data.done_release = done.release
   }
   ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress too: one that came back
   data.tools = await tools(io, f, log, table)               // the tools' own queue (dev/queue/tools/), its item in flight, its runner

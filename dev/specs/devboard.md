@@ -159,15 +159,18 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3 (built): Parked
   in every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
 - Done, in every lane (part 2; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ DONE  4 since you last
-  marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's; never pressed: "4
-  today"); a row each, "10-24 15:30  <title>  <commit>", newest first, kept until Mark all seen is pressed, never by
-  the day; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the time is
-  kept in the lane's `state/lane-<lane>.json` (queue, bugs or testfix), with the newest release the board
-  showed: a release made before the press and pushed after it still counts as new (`board-window/src/lane.rs`). An empty
-  Done is not drawn. Features, Bugs and Tests read the commits their lane's "pushed <sha> to main" lines in queue.log
-  name, each live at the next release commit on main (tagged v…), so a tests fix that a features release cut counts
-  under Tests; one git log for the three, from an hour before the earliest press or midnight
-  (`hooks/reader/lanedone.ts`). A hand commit is in no lane.
+  marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's); a row each,
+  "10-24 15:30  <title>  <Sonar>  <commit>", newest first, kept until Mark all seen is pressed, never by the day or the
+  size of a log; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the
+  time alone is kept in the lane's `state/lane-<lane>.json` (`doneSeen`); nothing else empties it
+  (`board-window/src/lane.rs`). An empty Done is not drawn. One read for all five lanes, in
+  `board-window/src/reader/done.rs` (its git calls in `donegit.rs`): the queue branch's "done: <title> (<sha>)" and
+  "part: <title> (<sha>)" commits for the lane, since its last press; never pressed: every one. An app lane's item
+  shows once a release carried it live (the next commit on main tagged v…; its commit found by the sha the item names, else by its title, as a push may rebase it), so a tests fix that a features release cut
+  counts under Tests; one that waits for a release is not shown yet. The tools lane's item in flight at Live is left
+  out (In flight shows it). The rows are a Rust type, drawn with no lookup by name. A read that fails (git, or a mark
+  that is no time) shows its reason in red where Done would be, with no Mark all seen, and the header counts it as
+  "N not read" left of "Nothing stuck". A hand commit is in no lane.
 - Parked, in every lane (part 3; the mockup dev/mockups/board-lane-sections/mock.txt): "▾ PARKED  3", a row each,
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
   says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`), the why as the runner

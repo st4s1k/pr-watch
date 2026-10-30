@@ -2,7 +2,7 @@
 // visually"), its state as a pill, its counts as facts. The same row is drawn again, pinned (pin.rs).
 use crate::cards::Head;
 use crate::icons::Icon;
-use crate::parts::fact;
+use crate::parts::{fact, Fact};
 use crate::read::{count, gate_wait, text, Lane};
 use crate::theme::Tone;
 
@@ -18,21 +18,22 @@ pub fn icon(lane: &str) -> Icon {
     }
 }
 
+/// The done count: green while some are new, a red "?" when the lane's Done could not be read
+fn done_fact(l: &Lane) -> Fact {
+    match &l.done {
+        Ok(rows) if rows.is_empty() => fact(0, "done", Tone::Plain),
+        Ok(rows) => fact(rows.len(), "done", Tone::Good),
+        Err(_) => fact("?", "done", Tone::Bad),
+    }
+}
+
 pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
     let (words, tone, busy) = state(l);
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
         .facts(vec![
             fact(count(l.queue, "count"), "waiting", Tone::Plain),
-            fact(
-                l.done.len(),
-                "done",
-                if l.done.is_empty() {
-                    Tone::Plain
-                } else {
-                    Tone::Good
-                },
-            ),
+            done_fact(l),
             fact(
                 l.parked.len(),
                 "parked",

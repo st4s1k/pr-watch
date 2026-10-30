@@ -236,3 +236,28 @@ fn a_need_in_another_lane_does_not_move_the_row() {
     assert_eq!(place(&h, "Title of rust-a"), "after x");
     assert_eq!(place(&h, "Title of rust-b"), "after rust-a");
 }
+
+#[test]
+fn all_five_lanes_show_the_same_four_headings() {
+    // the maintainer, 2026-10-30: "make sure all queues have all sections"
+    let mut r = saved();
+    for (key, part) in [("queue", ""), ("bugs", "bugs"), ("testfix", "testfix"), ("tools", "tools"), ("rust", "rust")] {
+        let queue = json!({"count": 1, "next": [item(&format!("{key}-one"), 1, &[])]});
+        if part.is_empty() {
+            r["queue"] = queue;
+        } else {
+            r[part]["queue"] = queue;
+        }
+        r["done"][key] = json!({"Ok": [{"day": "10-30 12:00", "title": format!("{key} done"), "sha": "abc1234"}]});
+        r["parked"][key] = json!([{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]);
+        r["later"][key] = json!([{"id": "l", "day": "10-30 00:32", "title": format!("{key} later"), "valuable": "kept"}]);
+    }
+    let mut b = Board::new(r);
+    b.folded.remove("TOOLS"); // folded at first
+    let h = common::drawn_from(b, common::WIDE);
+    for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "RUST"] {
+        for part in ["QUEUE", "DONE", "PARKED", "LATER"] {
+            common::card(&h, &format!("{lane} {part}"));
+        }
+    }
+}

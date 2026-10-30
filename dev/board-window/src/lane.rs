@@ -14,10 +14,10 @@ use crate::parts::fact;
 use crate::read::{count, goes_on, lanes, list, num, text, Lane};
 use crate::links::{file, named};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
-use crate::theme::Tone;
+use crate::theme::{Tone, RED};
 use crate::tree::LANE_GAP;
 use crate::Board;
-use eframe::egui::Ui;
+use eframe::egui::{Label, RichText, Ui};
 use serde_json::Value;
 
 pub fn all(ui: &mut Ui, b: &mut Board) {
@@ -171,36 +171,28 @@ const DONE: [Col; 4] = [
 ];
 
 fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
-    if l.done.is_empty() {
-        return;
-    }
     let key = format!("{} DONE", l.title);
-    let rows = l
-        .done
+    let all = match &l.done {
+        Ok(all) if all.is_empty() => return,
+        Ok(all) => all,
+        Err(why) => return unread_done(ui, b, &key, why),
+    };
+    let rows = all
         .iter()
         .map(|x| Row {
-            cells: vec![
-                text(x, "day").into(),
-                text(x, "title").into(),
-                text(x, "sonar").into(),
-                text(x, "sha").into(),
-            ],
-            title: text(x, "title").into(),
+            cells: vec![x.day.clone(), x.title.clone(), x.sonar.clone(), x.sha.clone()],
+            title: x.title.clone(),
             building: false,
             vip: false,
             pause: PauseMark::None,
             goes_on: String::new(),
             under: String::new(),
-            more: if text(x, "md").is_empty() { vec![NO_TEXT.into()] } else { vec![] },
-            md: text(x, "md").into(),
+            more: if x.md.is_empty() { vec![NO_TEXT.into()] } else { vec![] },
+            md: x.md.clone(),
             link: None,
         })
         .collect();
-    let head = Head::new(&key, "Done").facts(vec![fact(
-        l.done.len(),
-        "since you last marked",
-        Tone::Good,
-    )]);
+    let head = Head::new(&key, "Done").facts(vec![fact(all.len(), "since you last marked", Tone::Good)]);
     let owner = l.name.to_lowercase();
     part(
         ui,
@@ -210,7 +202,7 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
         |ui, b| {
             // its command is made on the press: it asks the clock
             if action(ui, b, Icon::AllSeen, "Mark all seen", &owner, Kind::Plain, vec![]) {
-                let command = mark_seen(l, &b.read);
+                let command = mark_seen(l);
                 b.run("Mark all seen", command, Then::Nothing);
             }
         },
@@ -226,6 +218,14 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
             table(ui, b, t, rows);
         },
     );
+}
+
+/// A Done that could not be read: its reason in red where the rows would be, and no Mark all seen (honest state)
+fn unread_done(ui: &mut Ui, b: &mut Board, key: &str, why: &str) {
+    let head = Head::new(key, "Done").facts(vec![fact("not read", "", Tone::Bad)]);
+    part(ui, b, false, head, |_, _| {}, |ui, _| {
+        ui.add(Label::new(RichText::new(why).color(RED)).wrap());
+    });
 }
 
 const PARKED: [Col; 3] = [

@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A chat message's line breaks show as breaks
+
+- **Fixed** A session's chat message now shows its paragraphs as paragraphs. Before, a message sent with `\n\n`
+  between paragraphs showed the characters `\n\n` on the page, as in the New ticket chat.
+- **Fixed** Text inside backticks keeps a written `\n`, so code still shows as it was typed.
+
 ### Tickets in prw, part 7: the step line, the dialog on the card and drafts under a question
 - **Added** Each row on My tickets gets a grey line with its step and whose move it is, for example "Building · working".
   A wait for you that ran long adds "reminded 17:05" in amber.

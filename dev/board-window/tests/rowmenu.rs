@@ -66,7 +66,11 @@ fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     let mut h = running(r.clone(), &rec, WIDE);
     let queue = common::card(&h, "FEATURES QUEUE").frame;
     // the features runner is paused too: its own mark stands on the first waiting row, yours on the third
-    let marks: Vec<_> = h.query_all_by_label(STOPS).filter(|n| queue.contains(n.rect().center())).collect();
+    let marks: Vec<_> = h
+        .query_all_by_label(STOPS)
+        .chain(h.query_all_by_label_contains("Builds go on about"))
+        .filter(|n| queue.contains(n.rect().center()))
+        .collect();
     assert_eq!(marks.len(), 2, "one mark for the paused runner, one for yours");
     let row = h.get_by_label_contains(&first(&r["queue"]["next"][2])).rect().center().y;
     assert!(marks.iter().any(|m| (m.rect().center().y - row).abs() < 3.0), "no mark on the paused row");

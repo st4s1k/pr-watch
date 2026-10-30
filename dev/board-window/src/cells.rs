@@ -40,8 +40,12 @@ fn fade(colour: Color32, faded: bool) -> Color32 {
 /// The pause mark, VIP and Building, before a title
 fn marks(ui: &mut Ui, r: &Row) {
     if r.pause != PauseMark::None {
-        let mark = ui.add(Icon::Pause.image(14.0, AMBER)).on_hover_text(STOPS);
-        mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, STOPS));
+        let hover = match r.pause {
+            PauseMark::Builds => format!("Builds go on about {}", r.goes_on),
+            _ => STOPS.to_string(),
+        };
+        let mark = ui.add(Icon::Pause.image(14.0, AMBER)).on_hover_text(&hover);
+        mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
     }
     if r.vip {
         pill(ui, "VIP", Tone::Vip, false);

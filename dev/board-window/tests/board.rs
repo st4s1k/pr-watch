@@ -158,7 +158,7 @@ fn every_card_is_drawn_in_reading_order() {
     assert!(h.query_by_label("Nothing stuck").is_some(), "no Stuck line");
     assert!(h.query_by_label("Queues").is_some(), "no Queues title");
     assert!(
-        h.query_all_by_label("Builds stop before this item").count() > 0,
+        h.query_all_by_label_contains("Builds go on about").count() > 0,
         "no pause mark in a queue"
     );
     picture(&mut h, "board", None);

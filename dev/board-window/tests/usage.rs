@@ -63,12 +63,12 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
 }
 
 #[test]
-fn builds_go_on_time_is_said_once_in_the_callout() {
-    // DECISIONS "The dev board is a window of its own": the lanes' queues and Usage's text give no time
+fn builds_go_on_time_is_said_in_the_callout_and_the_usage_card() {
+    // the maintainer, 2026-10-30, "yes": the lanes and Usage say when builds go on (goeson.rs has the rest)
     let h = board(WIDE);
     assert!(shows(&h, "Room about"), "the callout has no go-on time");
-    assert!(shows(&h, "Builds go on when their share reaches"), "Usage lost its share");
-    assert!(!shows(&h, "go on about"), "a queue or Usage still gives a time");
+    assert!(shows(&h, "Next build about"), "Usage has no next build time");
+    assert!(!shows(&h, "their share reaches"), "Usage still gives the share");
 }
 
 #[test]

@@ -165,6 +165,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                     building: false,
                     vip: false,
                     pause: PauseMark::None,
+                    goes_on: String::new(),
                 })
                 .collect();
             let t = Table {

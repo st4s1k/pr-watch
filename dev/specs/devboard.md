@@ -111,7 +111,9 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   …"; the read gives each item `id` and `after` (its unmet needs) for it (`after.rs`). The other rows keep their `n`.
 - **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause
   here line". A queue row draws no buttons; a right-click opens Park, VIP and Pause here (`rowmenu.rs`). The paused item
-  is tinted amber with a pause mark and the "Builds pause here" line is gone. A runner's End is its row's right-click
+  is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the amber pill "Paused for usage · goes on 18:12" ("looks again 18:07" when
+  the gate names no time); its next item's mark says "Builds go on about 18:12", the Usage card says "Next build about
+  18:12." (no line otherwise) and the "builds held" hover names the same time (`goeson.rs`). A runner's End is its row's right-click
   menu, and its pid and units sit on the state's line; they wrap under it only when the measured room is too small.
 - **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their
   colour from the number only (the maintainer, 2026-10-30): red when ahead of the calendar by more than the gate's

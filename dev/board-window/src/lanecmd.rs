@@ -94,12 +94,7 @@ pub fn unpark_command(l: &Lane, row: &Row) -> Cmd {
     }
 }
 
-/// Mark all seen: the lane keeps the time now (and the release the board shows, but the tools lane's), `lane-mark`
-/// (presses.ts doneSeen)
-pub fn mark_seen(l: &Lane, read: &Value) -> Cmd {
-    let kept = match l.key {
-        "tools" => now_iso(),
-        _ => format!("{} {}", now_iso(), text(read, "done_release")),
-    };
-    cmd(&["lane-mark", l.key, "doneSeen", kept.trim()])
+/// Mark all seen: the lane keeps the time now, `lane-mark` (presses.ts doneSeen); only this empties its Done
+pub fn mark_seen(l: &Lane) -> Cmd {
+    cmd(&["lane-mark", l.key, "doneSeen", &now_iso()])
 }

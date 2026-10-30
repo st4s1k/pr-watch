@@ -8,7 +8,7 @@ use std::path::Path;
 
 const ALL: &str = "all";
 /// The runners and the tests job: (id, state name); the runners come first
-const PAUSE_ROWS: [(&str, &str); 6] = [
+pub(crate) const PAUSE_ROWS: [(&str, &str); 6] = [
     ("app", "queue"),
     ("bugs", "bugs"),
     ("tests", "testfix"),
@@ -16,7 +16,7 @@ const PAUSE_ROWS: [(&str, &str); 6] = [
     ("rust", "rust"),
     ("suite", "tests"),
 ];
-const RUNNERS: usize = 5;
+pub(crate) const RUNNERS: usize = 5;
 /// The runners' keys in the read, whose stop the board's Stop makes quiet
 const RUNNER_KEYS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "rust"];
 
@@ -60,7 +60,7 @@ fn since(stamp: &str) -> String {
 }
 
 /// A time as the runners write it ("2026-10-30T06:18:44", with a zone or without), None when it is none
-fn iso(text: &str) -> Option<jiff::Timestamp> {
+pub(crate) fn iso(text: &str) -> Option<jiff::Timestamp> {
     let s = text.trim().replace(' ', "T");
     if let Ok(t) = s.parse::<jiff::Timestamp>() {
         return Some(t);

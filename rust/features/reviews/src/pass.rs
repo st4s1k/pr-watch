@@ -1,0 +1,101 @@
+//! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
+use prw_core::door::{self, Call, Moved};
+use prw_core::keep;
+use prw_core::table::Who;
+use prw_core::wire::Failure;
+use prw_pr::engine::Ctx;
+
+pub const PASS: &str = "pass";
+const SESSION: &str = "pass-session";
+const ENDED: &str = "pass-ended";
+const BY_HAND: &str = "pass-asked";
+const RESUME: &str = "pass-resume";
+
+/// The pass's state id, if the PR has one.
+pub fn state(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
+    Ok(door::read(ctx.conn, PASS, key)?.map(|kept| kept.state))
+}
+
+/// One move of the pass through the door.
+pub fn go(ctx: &mut Ctx, key: &str, event: &str, by: &str) -> Result<Moved, Failure> {
+    let call = Call {
+        tbl: PASS,
+        key,
+        event,
+        by,
+        version: None,
+        why: Some(event),
+        job_kind: (event == "start").then_some("review"),
+    };
+    door::move_key(ctx.conn, ctx.reg, &call, ctx.now)
+}
+
+/// A pass for a head again: what was kept of the one before goes, the pass is queued.
+pub fn queue(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    door::forget(ctx.conn, PASS, key)?;
+    for kind in [SESSION, BY_HAND, RESUME] {
+        keep::note_del(ctx.conn, kind, key)?;
+    }
+    go(ctx, key, "queue", Who::App.word()).map(|_| ())
+}
+
+pub fn session(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
+    keep::note_get(ctx.conn, SESSION, key)
+}
+
+/// The pass runs in session `id`; `by_hand` when you asked for it.
+pub fn started(ctx: &mut Ctx, key: &str, id: &str, by_hand: bool) -> Result<(), Failure> {
+    keep::note_put(ctx.conn, SESSION, key, id)?;
+    keep::note_del(ctx.conn, RESUME, key)?;
+    if by_hand {
+        keep::note_put(ctx.conn, BY_HAND, key, "1")?;
+    } else {
+        keep::note_del(ctx.conn, BY_HAND, key)?;
+    }
+    Ok(())
+}
+
+pub fn by_hand(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+    Ok(keep::note_get(ctx.conn, BY_HAND, key)?.is_some())
+}
+
+/// The pass ended on `head`: it does not start again by itself for that head.
+pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
+    keep::note_put(ctx.conn, ENDED, key, head)?;
+    keep::note_del(ctx.conn, RESUME, key)
+}
+
+pub fn ended_head(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
+    keep::note_get(ctx.conn, ENDED, key)
+}
+
+/// A paused pass goes on first at the next free worker, once `after` (the PR that took its worker) has started; ""
+/// waits for no one. None: it waits for you.
+pub fn resume_next(ctx: &mut Ctx, key: &str, after: Option<&str>) -> Result<(), Failure> {
+    match after {
+        Some(after) => keep::note_put(ctx.conn, RESUME, key, after),
+        None => keep::note_del(ctx.conn, RESUME, key),
+    }
+}
+
+/// The paused pass goes on at the next free worker: it was told so, and what took its worker has started.
+pub fn resumes_next(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+    let Some(after) = keep::note_get(ctx.conn, RESUME, key)? else {
+        return Ok(false);
+    };
+    Ok(after.is_empty() || !keys_in(ctx, "queued")?.contains(&after))
+}
+
+/// The paused pass is told to go on at the next free worker (shown on its card).
+pub fn goes_on_next(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+    Ok(keep::note_get(ctx.conn, RESUME, key)?.is_some())
+}
+
+/// The keys of the passes in `state`.
+pub fn keys_in(ctx: &Ctx, state: &str) -> Result<Vec<String>, Failure> {
+    Ok(door::list(ctx.conn, ctx.reg, Some(PASS))?
+        .into_iter()
+        .filter(|kept| kept.state == state)
+        .map(|kept| kept.key)
+        .collect())
+}

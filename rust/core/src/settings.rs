@@ -1,4 +1,5 @@
-//! The settings prw reads from `config.json` (the same file and keys the page saves). It never writes them.
+//! The settings prw reads from `config.json` (the same file and keys the page saves). It writes only the key a press
+//! on the page changes (`put`).
 use std::fs;
 use std::path::Path;
 
@@ -184,4 +185,29 @@ pub fn notifications_on(state_dir: &Path) -> bool {
         .as_bool()
         .or_else(|| setting["on"].as_bool())
         .unwrap_or(true)
+}
+
+/// Save one key of `config.json` (`path` names it, `["auto_review", "at_once", "prs"]`), keeping every other key as it
+/// is: written whole to a temp file and renamed over the config.
+pub fn put(state_dir: &Path, path: &[&str], value: serde_json::Value) -> Result<(), String> {
+    let (file, Some((last, parents))) = (paths::config(state_dir), path.split_last()) else {
+        return Err("which setting?".into());
+    };
+    let mut config = config(state_dir);
+    if !config.is_object() {
+        config = serde_json::json!({});
+    }
+    let mut at = &mut config;
+    for name in parents {
+        if !at[*name].is_object() {
+            at[*name] = serde_json::json!({});
+        }
+        at = &mut at[*name];
+    }
+    at[*last] = value;
+    let text = serde_json::to_string_pretty(&config).map_err(|why| why.to_string())?;
+    let temp = file.with_extension("json.tmp");
+    fs::write(&temp, format!("{text}\n"))
+        .and_then(|()| fs::rename(&temp, &file))
+        .map_err(|why| format!("{} is not saved: {why}", file.display()))
 }

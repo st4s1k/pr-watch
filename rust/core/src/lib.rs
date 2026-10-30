@@ -4,6 +4,7 @@ pub mod checkouts;
 pub mod clock;
 pub mod daily;
 pub mod door;
+pub mod footer;
 pub mod gh;
 pub mod git;
 pub mod home;

@@ -1,6 +1,7 @@
 //! The replies due of a PR, each posted once in its thread as a comment: never a review, never a verdict.
 use std::time::Duration;
 
+use prw_core::footer;
 use prw_core::gh::Gh;
 use prw_core::keep::{self, Reply};
 use prw_core::log;
@@ -21,7 +22,7 @@ pub fn one(ctx: &mut Ctx, repo: &Repo, reply: &Reply) -> Result<(), String> {
         "-f".to_string(),
         format!("thread={}", reply.thread),
         "-f".to_string(),
-        format!("body={}", reply.body),
+        format!("body={}", footer::add(&reply.body, footer::SHORT)),
     ];
     gh.call(&repo.host, &args, LIMIT)
         .map_err(|why| format!("{why:?}"))?;

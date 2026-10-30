@@ -56,6 +56,13 @@ fn each_reply_is_posted_once_in_its_thread_after_the_push_as_a_comment() {
     assert_eq!(posted.len(), 2, "{posted:?}");
     assert!(posted[0].contains("t-1") && posted[0].contains("Fixed: renamed it."));
     assert!(posted[1].contains("t-2") && posted[1].contains("Left as it is"));
+    for call in &posted {
+        assert_eq!(
+            call.matches("🤖 Written by AI. It can be wrong.").count(),
+            1,
+            "{call}"
+        );
+    }
     let calls: Vec<String> = s.gh_calls().iter().map(|c| c.join(" ")).collect();
     assert!(
         calls

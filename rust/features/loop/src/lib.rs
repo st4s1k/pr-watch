@@ -9,6 +9,7 @@ mod steps;
 mod watcher;
 
 pub use prw_core::power::is_off;
+pub use steps::running as check_running;
 pub use steps::shown as check_steps;
 pub use watcher::Watcher;
 

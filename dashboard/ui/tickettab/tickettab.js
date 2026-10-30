@@ -1,8 +1,9 @@
 // ---------- My tickets' tab: its key and address, and its part, fetched the first time the tab opens ----------
 // The tab after My PRs (never in the menu-bar panel) shows your Jira tickets by sprint (bin/tickets/), with the list and its side column (ui/ticketside/): a ticket's line needs the room. Its part (ui/mytickets/) is not in the page, so the page
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
-// and adds them, as a terminal adds xterm.js. Each open asks for the tickets and reads Jira when its read is a check
-// old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
+// and adds them, as a terminal adds xterm.js. Each open draws the kept list at once (GET /api/tickets: "as of HH:MM",
+// "checking now"; only a tab that never had a read says "Reading your tickets…"), then reads Jira when its read is a
+// check old (POST /api/tickets/read) and draws the list again in place; while the tab shows, the kept read again at most every minute (GET
 // /api/tickets). A press posts to /api/tickets/<act> with the version of the ticket's states the page showed
 // (answer.versions: Start, Build it, Send and Stop are refused when it moved since); the answer it gives is drawn,
 // a refused press's too (the reload). A switch of the flow turns at
@@ -114,15 +115,24 @@ const ticketTab = (() => {
     return got;
   }
 
+  async function readJira(sent) {                       // the tab opened: the kept list is drawn at once, "checking now", while Jira is read behind it
+    const [, kept] = await Promise.all([load(), api.get("/api/tickets")]);
+    if (sent > actedAt && kept && Array.isArray(kept.groups) && (kept.kept || !kept.login)) { answer = Object.assign({}, kept, {checking: true}); draw(); }   // no read ever kept: the note stays until Jira answers
+    return api.post("/api/tickets/read");
+  }
+
   async function ask(fresh) {                           // fresh: the tab opened, Jira read first when it is due
     if (asking) { again = true; return; }                // a read on its way: one more after it (a switch turned)
     asking = true; const sent = askedAt = Date.now();
     try {
-      const [, got] = await Promise.all([load(), fresh ? api.post("/api/tickets/read") : api.get("/api/tickets"), readNeeded()]);
+      const [, got] = await Promise.all([load(), fresh ? readJira(sent) : api.get("/api/tickets"), readNeeded()]);
       if (!got || !Array.isArray(got.groups)) throw new Error((got && got.message) || "no answer");
       if (sent > actedAt) answer = got;                  // else a press's newer answer stays
       failed = false;
-    } catch (e) { failed = !answer; }                    // the last answer stays; none yet: says so, and asks again
+    } catch (e) {                                        // the last answer stays; none yet: says so, and asks again
+      failed = !answer;
+      if (answer && answer.checking) answer = Object.assign({}, answer, {checking: false});
+    }
     asking = false; draw();
     if (again) { again = false; void ask(false); }
   }

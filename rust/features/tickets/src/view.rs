@@ -332,16 +332,22 @@ fn site_of(state_dir: &std::path::Path) -> String {
         .to_string()
 }
 
+/// The band's words for a read: "as of HH:MM" for the kept list, and after a failed check "Jira did not answer HH:MM"
+/// with the list's own time behind it.
 fn last_read(read: &Value, signed: bool) -> String {
-    if !signed || read["refused"] == true {
-        String::new()
-    } else if read["failedAt"].is_string() {
-        "Jira did not answer".into()
-    } else if let Some(at) = read["at"].as_str().and_then(clock::parse) {
-        let minutes = clock::local_minutes(at);
-        format!("read from Jira {:02}:{:02}", minutes / 60, minutes % 60)
-    } else {
-        "Reading Jira…".into()
+    let time = |text: &Value| {
+        text.as_str().and_then(clock::parse).map(|at| {
+            let minutes = clock::local_minutes(at);
+            format!("{:02}:{:02}", minutes / 60, minutes % 60)
+        })
+    };
+    let (list, failed) = (time(&read["at"]), time(&read["failedAt"]));
+    match (signed && read["refused"] != true, failed, list) {
+        (false, ..) => String::new(),
+        (true, Some(failed), Some(list)) => format!("Jira did not answer {failed} · as of {list}"),
+        (true, Some(failed), None) => format!("Jira did not answer {failed}"),
+        (true, None, Some(list)) => format!("as of {list}"),
+        (true, None, None) => "Reading Jira…".into(),
     }
 }
 
@@ -353,7 +359,7 @@ fn merged(mut answer: Value, more: &Value) -> Value {
     answer
 }
 
-/// The tab's answer: {"login", "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
+/// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
 /// switches, versions and questions the page reads (their owners are the ticket work part).
 pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let site = site_of(state_dir);
@@ -366,7 +372,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let flow = json!({"plan": flow["auto_plan"] == true, "build": flow["auto_build"] == true, "full": flow["auto_full"] == true});
     let base = json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
     if !signed {
-        let shown = json!({"login": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
+        let shown = json!({"login": false, "kept": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
             "refused": false, "count": 0, "points": false, "groups": []});
         return merged(shown, &base);
     }
@@ -426,7 +432,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         String::new()
     };
     let (questions, decisions) = others::tab(conn, &keys);
-    let answer = json!({"login": true, "lastRead": last_read(&data, signed), "note": note,
+    let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
         "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
         "points": data["points"] == true, "groups": shown, "versions": versions,
         "questions": questions, "decisions": decisions});

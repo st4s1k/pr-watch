@@ -4716,18 +4716,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The window looks like a technical instrument, as Blender and IntelliJ do: dense rows, small flat buttons, a small
   corner radius, figures at text size. Its sizes come with the mockup's yes. Why: the maintainer, 2026-10-29: "this
   devboard is not web UI where we need big buttons and very round corners, it is a technical instrument".
-  Then (2026-10-30), its sizes, from the mock (branch tools/board-window-tighter-mock). One type size, 13 pt; titles
-  semibold; no display figures (Usage's figures are label and value rows in a striped grid). Controls and table rows
-  22 pt; buttons 7 pt side padding; corners 3 pt; icon buttons 16 pt in a 22 pt square; pills 17 pt high; a card's body
-  8 pt padding, 6 pt between cards. Notifications is not drawn with nothing new. The runners' share bar fills its card.
-  Settings is one row for each runner when its card is wide enough (measured), two when it is not. Three fixes: (1) no
-  framed box inside a card's body: on Usage the figures, the chart and the "Builds may use" lines, and the Runners
-  card's Watchdog row, sit straight in it, split by hairlines; (2) the title row is 26 pt, so the 22 pt Pause and Stop
-  get 2 pt above and below; (3) flat sections: the board is one surface, each card a section whose title row has the
-  same fill as its rows, with no title-bar fill and no frame around it, a hairline between sections, side-by-side
-  columns split by the gap (one hairline if the gap blurs). Why: the maintainer, 2026-10-30, quiz on the mock's
-  pictures: "Yes, with two fixes"; then, as the cards "look like windows inside some environment": "Flat sections";
-  then "New picture first": nothing is built until the maintainer says yes to the redrawn sheets.
+  Then (2026-10-30), its sizes, from the mock (branch tools/board-window-tighter-mock, commit 670f4fa42). One type
+  size, 13 pt; titles semibold; no display figures (Usage's figures are label and value rows in a striped grid).
+  Controls and table rows 22 pt; buttons 7 pt side padding; corners 3 pt; icon buttons 16 pt in a 22 pt square; pills
+  17 pt high; a card's body 8 pt padding, 6 pt between cards. Notifications is not drawn with nothing new. The runners'
+  share bar fills its card. Settings is one row for each runner when its card is wide enough (measured), two when it
+  is not. Three fixes: (1) no framed box inside a card's body: Usage's figures, chart and "Builds may use" lines, the
+  Runners card's Watchdog row, Waiting on the side, In flight and Settings' credit rows sit straight in it, split by
+  hairlines; (2) the title row is 26 pt, so the 22 pt Pause and Stop get 2 pt above and below; (3) flat sections: the
+  board is one surface, the window taking the card body's graphite (no darker window colour); a card is a section
+  whose title row has the same fill as its rows, with no title-bar fill and no frame; a hairline between sections;
+  the header bar has no outline; side-by-side columns are parted by a 24 pt gap with one hairline in it (with the gap
+  alone, Stop and "Usage" ran together). Two leftovers, fixed in the build: the amber "Builds wait for room" callout
+  loses its box and is a flat amber line; a lane's title row gets a little space above its In flight row. Why: the
+  maintainer, 2026-10-30, quiz on the mock's pictures: "Yes, with two fixes"; then, as the cards "look like windows
+  inside some environment": "Flat sections"; then "New picture first"; then, on the redrawn sheets (670f4fa42): "Yes,
+  fix the two leftovers".
 
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs

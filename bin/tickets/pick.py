@@ -20,11 +20,13 @@ FROM_PARENT, ONLY, FIRST = "from the parent's PRs", "the only repo PR Watch watc
     "no clue in the ticket: the first repo PR Watch watches; it checks and asks you"
 NAMES_ONE, NAMES_MANY = "the ticket names {repo}", "two repos named: {repos}; it checks and asks you"
 MERGED_IN, CODE_IN = "{keys} merged in {repo}", "{repo} holds {names}"
-TITLE, COMPONENT, HOLDS = "the title names {repo}", "its Jira component names {repo}", "{repo} holds {file}"
+TITLE, COMPONENT, HOLDS, TEXT = "the title names {repo}", "its Jira component names {repo}", "{repo} holds {file}", "its text names {repo}"
 LEADING = re.compile(r"^\s*(?:\[[^\]]*\]\s*)+")        # the title's leading tags: "[BE] [Trading] "
 BARRED = re.compile(r"^\s*([^|\[\]]{1,40}?)\s*\|")      # a leading "Name |" counts like a [Name]
 STORY = "its story's {why}"
 TAG = re.compile(r"\[([^\]]*)\]")
+LEAD = re.compile(r"^\s*(\w+)\b")                    # a title starting with the service: "Orders log lines …"
+DEPLOYABLE = re.compile(r"\b[\w]+-svc-([\w]+)\b")   # a deployable: orders-orders names orders
 NAMED = re.compile(r"\b[A-Z][A-Z0-9]*[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*\b")   # a CamelCase name: a class, a test
 SHAPES = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|(?<!\w)/[\w-]+(?:/[\w{}-]+)+|" + NAMED.pattern)   # snake_case, a path, CamelCase
 NAMES_MAX = 12                                         # code names looked up at most: gh's search is rate limited
@@ -57,9 +59,13 @@ def tags(title: str) -> list:
 
 
 def by_name(watched: list, row: dict) -> tuple | None:
-    """The watched repo the title's leading [tag] names, else one the ticket's Jira component names, case ignored."""
+    """The watched repo the title's leading [tag] or first word names, else one the ticket's Jira component names,
+    else a deployable ("orders-orders") its text names, case ignored."""
     lower = {name.lower(): name for name in watched}
-    for words, why in ((tags(row.get("title") or ""), TITLE), (row.get("components") or [], COMPONENT)):
+    title, lead = row.get("title") or "", LEAD.match(row.get("title") or "")
+    deployed = DEPLOYABLE.findall(f"{title} {row.get('description') or ''}")
+    for words, why in ((tags(title) + ([lead.group(1)] if lead else []), TITLE), (row.get("components") or [], COMPONENT),
+                       (deployed, TEXT)):
         named = next((lower[word.strip().lower()] for word in words if word.strip().lower() in lower), None)
         if named:
             return named, why.format(repo=named)

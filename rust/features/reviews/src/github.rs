@@ -1,0 +1,234 @@
+//! What a review pass writes on GitHub and reads from it, through gh. Every comment goes out through `footer`, once.
+//! Each call answers its text or one line saying why GitHub did not take it.
+use std::time::Duration;
+
+use prw_core::footer;
+use prw_core::gh::{Failed, Gh};
+use prw_core::settings::Repo;
+use serde_json::Value;
+
+const LIMIT: Duration = Duration::from_secs(60);
+
+/// A PR as GitHub says it is now.
+pub struct Facts {
+    pub open: bool,
+    pub head: String,
+    pub author: String,
+    pub base: String,
+}
+
+/// An inline comment of a review: where, and its text.
+pub struct Inline {
+    pub path: String,
+    pub line: u64,
+    pub body: String,
+}
+
+/// One thread of the PR, as the review lists it.
+pub struct Thread {
+    pub id: String,
+    pub resolved_by: Option<String>,
+    pub outdated: bool,
+    pub place: String,
+    pub first: String,
+}
+
+fn say(failed: Failed) -> String {
+    match failed {
+        Failed::TimedOut => "GitHub did not answer in time".into(),
+        Failed::Said(line) => line,
+    }
+}
+
+fn call(repo: &Repo, args: &[&str]) -> Result<String, String> {
+    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+    Gh::find()?
+        .call(&repo.host, &args, LIMIT)
+        .map(|reply| reply.out)
+        .map_err(say)
+}
+
+fn field(name: &str, value: &str) -> String {
+    format!("{name}={value}")
+}
+
+pub fn facts(repo: &Repo, number: u64) -> Result<Facts, String> {
+    let path = format!("repos/{}/pulls/{number}", repo.repo);
+    let jq = "[.state,.head.sha,.user.login,.base.ref]|@tsv";
+    let out = call(repo, &["api", &path, "--jq", jq])?;
+    let mut parts = out.trim().split('\t').map(str::to_string);
+    let mut next = || parts.next().unwrap_or_default();
+    Ok(Facts {
+        open: next() == "open",
+        head: next(),
+        author: next(),
+        base: next(),
+    })
+}
+
+/// A review: `event` (REQUEST_CHANGES, COMMENT or APPROVE) with a body and inline comments; the id GitHub gave it.
+pub fn review(
+    repo: &Repo,
+    number: u64,
+    event: &str,
+    head: &str,
+    body: &str,
+    inline: &[Inline],
+) -> Result<String, String> {
+    let path = format!("repos/{}/pulls/{number}/reviews", repo.repo);
+    let mut args = vec![
+        "api".to_string(),
+        path,
+        "--jq".into(),
+        ".id".into(),
+        "-f".into(),
+        field("event", event),
+    ];
+    if !head.is_empty() {
+        args.extend(["-f".into(), field("commit_id", head)]);
+    }
+    for one in inline {
+        args.extend([
+            "-f".into(),
+            field("comments[][path]", &one.path),
+            "-F".into(),
+            field("comments[][line]", &one.line.to_string()),
+            "-f".into(),
+            field("comments[][side]", "RIGHT"),
+            "-f".into(),
+            field("comments[][body]", &footer::add(&one.body, footer::INLINE)),
+        ]);
+    }
+    if !body.is_empty() {
+        args.extend([
+            "-f".into(),
+            field("body", &footer::add(body, footer::SHORT)),
+        ]);
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    call(repo, &args).map(|out| out.trim().to_string())
+}
+
+/// The body of a review of ours, replaced.
+pub fn edit(repo: &Repo, number: u64, id: &str, body: &str) -> Result<(), String> {
+    let path = format!("repos/{}/pulls/{number}/reviews/{id}", repo.repo);
+    let body = field("body", &footer::add(body, footer::SHORT));
+    call(repo, &["api", &path, "-X", "PUT", "-f", &body]).map(|_| ())
+}
+
+pub fn dismiss(repo: &Repo, number: u64, id: &str, message: &str) -> Result<(), String> {
+    let path = format!("repos/{}/pulls/{number}/reviews/{id}/dismissals", repo.repo);
+    let message = field("message", message);
+    call(
+        repo,
+        &[
+            "api",
+            &path,
+            "-X",
+            "PUT",
+            "-f",
+            "event=DISMISS",
+            "-f",
+            &message,
+        ],
+    )
+    .map(|_| ())
+}
+
+/// A comment on the PR itself; its id.
+pub fn note(repo: &Repo, number: u64, body: &str) -> Result<String, String> {
+    let path = format!("repos/{}/issues/{number}/comments", repo.repo);
+    let body = field("body", &footer::add(body, footer::SHORT));
+    call(repo, &["api", &path, "--jq", ".id", "-f", &body]).map(|out| out.trim().to_string())
+}
+
+pub fn delete_comment(repo: &Repo, id: &str) -> Result<(), String> {
+    let path = format!("repos/{}/issues/comments/{id}", repo.repo);
+    call(repo, &["api", &path, "-X", "DELETE"]).map(|_| ())
+}
+
+const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 1) { nodes { author { login } body } } } } } } }";
+const RESOLVE: &str =
+    "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }";
+const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
+
+pub fn threads(repo: &Repo, number: u64) -> Result<Vec<Thread>, String> {
+    let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
+    let out = call(
+        repo,
+        &[
+            "api",
+            "graphql",
+            "-f",
+            &field("query", THREADS),
+            "-f",
+            &field("owner", owner),
+            "-f",
+            &field("name", name),
+            "-F",
+            &field("number", &number.to_string()),
+        ],
+    )?;
+    let data: Value =
+        serde_json::from_str(&out).map_err(|why| format!("GitHub's threads: {why}"))?;
+    let nodes = data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"].as_array();
+    Ok(nodes
+        .into_iter()
+        .flatten()
+        .map(|node| Thread {
+            id: node["id"].as_str().unwrap_or_default().into(),
+            resolved_by: node["isResolved"].as_bool().unwrap_or(false).then(|| {
+                node["resolvedBy"]["login"]
+                    .as_str()
+                    .unwrap_or("someone")
+                    .into()
+            }),
+            outdated: node["isOutdated"].as_bool().unwrap_or(false),
+            place: format!(
+                "{}:{}",
+                node["path"].as_str().unwrap_or_default(),
+                node["line"].as_u64().unwrap_or(0)
+            ),
+            first: node["comments"]["nodes"][0]["body"]
+                .as_str()
+                .unwrap_or_default()
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .into(),
+        })
+        .collect())
+}
+
+pub fn resolve(repo: &Repo, thread: &str) -> Result<(), String> {
+    call(
+        repo,
+        &[
+            "api",
+            "graphql",
+            "-f",
+            &field("query", RESOLVE),
+            "-f",
+            &field("id", thread),
+        ],
+    )
+    .map(|_| ())
+}
+
+/// Fold a review of ours away (GitHub's "outdated" fold), by its REST id.
+pub fn hide(repo: &Repo, number: u64, review: &str) -> Result<(), String> {
+    let path = format!("repos/{}/pulls/{number}/reviews/{review}", repo.repo);
+    let node = call(repo, &["api", &path, "--jq", ".node_id"])?;
+    call(
+        repo,
+        &[
+            "api",
+            "graphql",
+            "-f",
+            &field("query", MINIMIZE),
+            "-f",
+            &field("id", node.trim()),
+        ],
+    )
+    .map(|_| ())
+}

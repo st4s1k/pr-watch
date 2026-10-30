@@ -5952,3 +5952,24 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `bin/reviews/` is 7,472 lines and why a pass waits was kept in five files. Known gaps: the usage and network holds
   (prw does not read the plan's usage yet; the check loop pauses whole when GitHub is gone), the quiet time of a raise
   and of an author at work, and the My PRs queue (part 3).
+- **The review session's words are prw's: `prw review ...`, one lock, one footer (prw, 2026-10-30).** A pass runs
+  `prw review start-pass <repo> <pr>` (the claim, then one lock: a change request whose body is "Reviewing · step N of 6"
+  with "How this review works" as its own closed fold, from step 1), `heartbeat` (the step and detail; the check also
+  refreshes a live lock after a minute), `post <file>` (the findings, one COMMENT review, never a change request or an
+  approval), `threads`, `resolve`, `hide`, and `end-pass --head <sha> --verdict approve|request|comment|none [--note
+  <file>]`. End-pass gives the lock its final body, dismisses it, posts the verdict and the triage note (the note before
+  is deleted), marks the head reviewed only when both went up, and always frees the claim. It starts the posting as a
+  program of its own and answers within 30 s; past that it says the posting goes on. A post GitHub refuses or does not
+  answer in time is exit 1 and one line, marks nothing and frees the claim; a lock left on comes off with its final body
+  at the next check (`prw review tidy`). What a pass may end with follows the PR's rule (most specific wins: a repo and a
+  login, a repo and a group, a login, a group, a repo, the repo's own entry, then Everyone's `review_level`): Comments
+  only, also when no rule answers, refuses an approval and a change request with nothing posted; Full review with
+  `auto_approve` off refuses an approval and offers the head instead, and Approve on the card (`POST /api/approve`)
+  posts it once, at that head. Every comment prw posts on GitHub ends with `<sub>🤖 Written by AI. It can be wrong.</sub>`
+  (inline comments of a review: `<sub>🤖 Written by AI. If this comment is wrong or you disagree with it, resolve the
+  thread.</sub>`); `prw_core::footer` adds it, once, and an edit keeps one.
+  Why: the item "Reviews in prw" part 2 (the maintainer, 2026-10-27: "a footer note on each github comment ... generated
+  by AI"; 2026-10-30, "No releases, bigger items"): on 2026-10-28 end-pass marked PRs reviewed with no verdict posted,
+  said "final status pushed" when GitHub refused it and ran past the 120 s Bash limit. Known gaps: the lock's stepper and
+  "What the review checked" fold, approving again after the dismissal dropped an earlier approval, no approval on a PR that
+  conflicts with main, and a stacked PR never approved.

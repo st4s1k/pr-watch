@@ -18,7 +18,10 @@ use crate::app::App;
 type Press = fn(&mut Ctx, &Path, &Value) -> (u16, Value);
 
 /// The presses: an address and the function that answers it.
-const PRESSES: [(&str, Press); 7] = [
+const PRESSES: [(&str, Press); 8] = [
+    ("/api/approve", |ctx, dir, request| {
+        prw_reviews::approve::press(ctx, dir, request)
+    }),
     ("/api/waits/set", |ctx, _, request| {
         waits::press_set(ctx, request)
     }),

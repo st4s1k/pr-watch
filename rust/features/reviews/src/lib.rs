@@ -2,12 +2,19 @@
 //! presses (`press`) are the page's Review now, Stop, Pause and the rest; `act` is what the app does after each check.
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod act;
+pub mod approve;
+mod claim;
+mod endpass;
+mod github;
 mod holds;
+mod level;
 mod limit;
+mod lock;
 mod pass;
 pub mod press;
 mod queue;
 mod rules;
+pub mod session;
 mod start;
 mod time;
 mod view;
@@ -63,6 +70,8 @@ const MOVES: [Move<Pass>; 9] = [
     (Pass::Paused, "drop", Pass::Ended, APP),
     (Pass::Ended, "again", Pass::Running, APP_OR_SESSION),
 ];
+
+pub use endpass::{finish, run as end_pass, Ask};
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());

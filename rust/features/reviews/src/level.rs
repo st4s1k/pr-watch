@@ -1,0 +1,141 @@
+//! What a review of a PR may do: its level (Full review, Comments only, Only when you ask, Not reviewed) and whether it
+//! approves by itself. The most specific rule that sets a key wins (a repo and a login, a repo and a group, a login, a
+//! group, a repo), then the repo's own entry, then Everyone's setting; the later of two of a rank wins. Nothing set:
+//! Comments only and no approval, so an approval needs a rule someone wrote.
+use std::path::Path;
+
+use serde_json::Value;
+
+pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
+
+pub struct Level {
+    pub level: &'static str,
+    pub auto_approve: bool,
+}
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().trim().to_lowercase()
+}
+
+/// How specific a rule is: a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a login 5; 0 applies to no one.
+fn rank(rule: &Value) -> u32 {
+    let who = if !text(&rule["group"]).is_empty() {
+        2
+    } else if !text(&rule["author"]).is_empty() {
+        3
+    } else {
+        0
+    };
+    let on_repo = !text(&rule["repo"]).is_empty();
+    who + if on_repo && who > 0 {
+        2
+    } else {
+        u32::from(on_repo)
+    }
+}
+
+fn in_group(config: &Value, group: &str, login: &str) -> bool {
+    config["groups"][group]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|member| text(member) == login)
+}
+
+fn applies(config: &Value, rule: &Value, repo: &str, login: &str) -> bool {
+    let (given, group, author) = (
+        text(&rule["repo"]),
+        text(&rule["group"]),
+        text(&rule["author"]),
+    );
+    let repo_ok = given.is_empty()
+        || given == repo.to_lowercase()
+        || given.rsplit('/').next() == Some(&repo.to_lowercase());
+    let who_ok = if !group.is_empty() {
+        in_group(config, &group, login)
+    } else {
+        author.is_empty() || author == login
+    };
+    rank(rule) > 0 && repo_ok && who_ok
+}
+
+pub fn of(state_dir: &Path, repo: &str, author: &str) -> Level {
+    let config: Value = std::fs::read_to_string(prw_core::paths::config(state_dir))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
+    let mut rules: Vec<(u32, usize, &Value)> = config["rules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, rule)| applies(&config, rule, &repo_key, &login))
+        .map(|(at, rule)| (rank(rule), at, rule))
+        .collect();
+    rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
+    let own = config["repos"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| {
+            text(&entry["name"]) == repo_key
+                || text(&entry["repo"]).rsplit('/').next() == Some(&repo_key)
+        });
+    let sources: Vec<&Value> = rules
+        .iter()
+        .map(|(_, _, rule)| *rule)
+        .chain(own)
+        .chain(std::iter::once(&config))
+        .collect();
+    let level = sources
+        .iter()
+        .find_map(|source| {
+            LEVELS
+                .iter()
+                .find(|name| source["review_level"].as_str() == Some(name))
+        })
+        .copied()
+        .unwrap_or("comments");
+    let auto_approve = sources
+        .iter()
+        .find_map(|source| source["auto_approve"].as_bool())
+        .unwrap_or(false);
+    Level {
+        level,
+        auto_approve,
+    }
+}
+
+impl Level {
+    pub fn comments_only(&self) -> bool {
+        matches!(self.level, "comments" | "none")
+    }
+
+    /// What `start-pass` tells the session a pass at this level may end with.
+    pub fn verdict_line(&self) -> &'static str {
+        if self.comments_only() {
+            "Comments only: end with end-pass --verdict comment; never an approval or a change request"
+        } else if self.auto_approve {
+            "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request"
+        } else {
+            "Approve by itself is off: nothing outstanding: end-pass --verdict comment (ready for approval); findings stand: --verdict request"
+        }
+    }
+
+    /// Whether end-pass may end with `verdict`; else why not, in one line.
+    pub fn refuses(&self, verdict: &str) -> Option<String> {
+        match verdict {
+            "comment" | "none" => None,
+            "approve" | "request" if self.comments_only() => Some(format!(
+                "this PR is reviewed at Comments only: --verdict {verdict} is refused, end with --verdict comment"
+            )),
+            "approve" if !self.auto_approve => Some(
+                "Approve by itself is off for this PR: end with --verdict comment, you approve from the card"
+                    .into(),
+            ),
+            "approve" | "request" => None,
+            other => Some(format!("{other} is not a verdict: approve, request, comment or none")),
+        }
+    }
+}

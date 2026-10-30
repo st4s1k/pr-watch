@@ -70,7 +70,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   the board's read (`specs/devboard.md`); `hooks/reader/` is the read, shared with the runner's state files
   (`hooks/statefiles.ts`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check,
   the Python left and its tests, the runner's tests, the window's tests, the strings.
-- `board-window/`: the dev board's window, a Rust crate (egui), never shipped; `mockups/board-window/` has its pictures.
+- `board-window/`: the dev board's window, a Rust crate (egui), never shipped; `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`.
 - `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use.
 - `hooks/`: the dev session's hooks (`session-size-reminder` on each prompt, `resume-after-clear` after /clear).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files

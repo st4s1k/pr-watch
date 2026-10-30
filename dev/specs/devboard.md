@@ -13,7 +13,7 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 ## What it is
 
 A window of its own, drawn with egui: the Rust program in `board-window/` (DECISIONS "The dev board is a window of
-its own, drawn with egui, not a Claude Code plugin", 2026-10-29). `/devboard` opens it. The terminal board it replaces
+its own, drawn with egui, not a Claude Code plugin", 2026-10-29). `/devboard` opens it. The terminal board it replaces Its Dock, app switcher and Cmd+Tab icon is the PR mark with an amber "</>" badge on a violet squircle (`board-window/assets/devboard-icon.png`, `src/icon.rs`; the maintainer, 2026-10-30, variant B).
 ran inside the Claude session (17 to 90 % CPU and about 1 GB with it open) and drew its charts as pictures Claude Code
 placed and deleted itself (the leftover chart lines). The layout and every look are in `mockups/board-window/`
 (pictures and `ux-check.md`); how it opens, reads and acts is below ("The window").

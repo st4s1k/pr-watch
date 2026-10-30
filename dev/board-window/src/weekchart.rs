@@ -1,6 +1,6 @@
 // The Usage card's week as a chart (egui_plot), Monday to Monday: what is used so far as a line and the area under it
 // in the week's tone, the builds' own use and PR Watch's, the calendar's diagonal. The gate as the terminal board's
-// weekchart.ts draws it in auto (daily), from its model's numbers (the read's usage.chart): where builds stop for the
+// weekchart.ts draws it in auto (daily), from the window's own numbers (usage.chart): where builds stop for the
 // share you keep, a red staircase that steps up at each work day's end; the builds' line in its daily pieces, blue and
 // dashed; the week from now (you and PR Watch at this week's pace, the builds along their line) dotted to the red mark
 // where it runs out; while builds wait, a thin amber line from their dot to the green ring where they go on. The

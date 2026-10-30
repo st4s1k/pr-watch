@@ -4,7 +4,6 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -27,13 +26,6 @@ test('--json carries what the board window draws: the sessions Clean up ends and
   assert.ok(Array.isArray(read.sessions.cleanup))
   if (read.usage) assert.ok(read.usage.series.points.length > 0, 'the week hour by hour, for the window\'s chart')
   assert.deepEqual(Object.keys(read.later), ['queue', 'bugs', 'testfix', 'tools', 'rust'])
-})
-
-test('--json gives usage.chart as the terminal board\'s model makes it from the same read', async () => {
-  const { chartOf } = await import('../../../devboard/hooks/chartdata.ts')
-  const saved = new URL('../../../board-window/fixtures/', import.meta.url)
-  const read = JSON.parse(readFileSync(new URL('read.json', saved), 'utf8'))
-  assert.deepEqual(chartOf(read), JSON.parse(readFileSync(new URL('chart.json', saved), 'utf8')))
 })
 
 test('--suite TAG prints that release\'s suite log as JSON, for the window\'s Log', () => {

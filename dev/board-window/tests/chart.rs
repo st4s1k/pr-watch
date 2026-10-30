@@ -1,5 +1,5 @@
-// The chart's numbers the window makes (src/chart.rs) agree with the terminal board's model (keepsteps.ts, budget.ts):
-// eight saved reads, made by `fixtures/agree.mjs`, within 0.1 %.
+// The chart's numbers the window makes (src/chart.rs) agree with the terminal board's model (dayroom.ts, keepsteps.ts,
+// budget.ts, dayview.ts): nine saved reads, made by `fixtures/agree.mjs`, within a billionth.
 use board_window::chart::fill_in;
 use jiff::tz::TimeZone;
 use serde_json::Value;
@@ -9,7 +9,7 @@ fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
     match (got, want) {
         (Value::Number(a), Value::Number(b)) => {
             let (a, b) = (a.as_f64()?, b.as_f64()?);
-            ((a - b).abs() > 1e-3 * b.abs().max(1.0)).then(|| format!("{path}: {a} is not {b}"))
+            ((a - b).abs() > 1e-9 * b.abs().max(1.0)).then(|| format!("{path}: {a} is not {b}"))
         }
         (Value::Array(a), Value::Array(b)) => {
             if a.len() != b.len() {
@@ -36,7 +36,7 @@ fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
 #[test]
 fn the_chart_s_numbers_agree_with_the_typescript_model() {
     let cases: Vec<Value> = serde_json::from_str(include_str!("../fixtures/agree.json")).unwrap();
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 9);
     let tz = TimeZone::get("Europe/Chisinau").expect("the zone");
     for case in cases {
         let name = case["name"].as_str().unwrap();
@@ -44,10 +44,9 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
         for (k, v) in case["usage"].as_object().unwrap() {
             read["usage"][k] = v.clone();
         }
-        read["usage"]["chart"] = serde_json::json!({ "room": case["room"] });
         fill_in(&mut read, &tz);
         let chart = &read["usage"]["chart"];
-        for key in ["steps", "plan"] {
+        for key in ["room", "steps", "plan", "days"] {
             if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &case[key]) {
                 panic!("{why}");
             }

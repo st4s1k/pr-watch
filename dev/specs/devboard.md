@@ -24,9 +24,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   No opens nothing). `/progress` is the progress skill, which runs `run-queue.sh progress`.
 - **One reader** (`hooks/reader/`, TypeScript): it reads the runners' files and processes and gives every number the
   board shows, typed (`hooks/model.ts`). `devboard/progress.mjs --json` is the window's read: the same read, plus
-  `usage.chart` (the gate's room and each day, `hooks/chartdata.ts`; where builds stop and the builds' line the window
-  computes itself, `board-window/src/chart.rs`), `sessions.cleanup` (the sessions Clean up ends) and `later`
-  (each lane's later items). `--suite TAG` gives a release's suite log. The runner's state files as it writes them are
+  `sessions.cleanup` (the sessions Clean up ends) and `later` (each lane's later items). The window computes all of
+  `usage.chart` itself (the gate's room, where builds stop, the builds' line and each day; `board-window/src/chart.rs`). `--suite TAG` gives a release's suite log. The runner's state files as it writes them are
   described once, `hooks/statefiles.ts`, shared with the runner's parts in TypeScript (`runner/ts/`,
   specs/runner-typescript.md).
 - **Only where it belongs:** `/devboard` exists only in an interactive session whose folder is a pr-watch clone or a

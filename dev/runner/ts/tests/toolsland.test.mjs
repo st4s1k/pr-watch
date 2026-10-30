@@ -266,7 +266,7 @@ test('words only: work.md, specs/, notes/, mockups/, memory/ and runner/charter.
 
 test("the runner's own TypeScript in the board (its reader, the state files) restarts the runners; the rest of the board does not", async () => {
   for (const [file, restarts] of [['devboard/hooks/reader/queue.ts', true], ['devboard/hooks/statefiles.ts', true],
-    ['devboard/hooks/chartdata.ts', false]]) {
+    ['devboard/hooks/dayview.ts', false]]) {
     const w = toolsKit()
     w.changed = [file]
     await land(w, ITEM, BRANCH)

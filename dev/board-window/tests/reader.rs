@@ -4,7 +4,7 @@
 // changes. No real state, no window.
 mod common;
 use board_window::reader::log::past_lines;
-use board_window::reader::{overlay, watchdog, Kept};
+use board_window::reader::{doctors, overlay, watchdog, Kept};
 use common::World;
 use serde_json::{json, Value};
 use std::fs;
@@ -357,4 +357,24 @@ fn what_the_watchdog_said_agrees_with_node() {
     assert_eq!(got["since"].as_array().unwrap().len(), 2);
     let none = watchdog::start(&mut kept, &w.path().join("none"), now);
     assert_eq!(none.len(), 19);
+}
+
+#[test]
+fn the_doctors_agree_with_node() {
+    let w = World::new("reader-doctors");
+    let now = jiff::Timestamp::now().as_second();
+    let tries = |ago: &[i64]| {
+        let t: Vec<String> = ago.iter().map(|a| (now - a).to_string()).collect();
+        json!({ "tries": t.join("\n") }).to_string()
+    };
+    put(&w, "lane-bugs.json", &tries(&[3600, 7200, 10800, 50000])); // 3 recent: used all
+    put(&w, "lane-queue.json", &tries(&[600])); // 1
+    put(&w, "lane-tests.json", &tries(&[100, 200, 300])); // the tests job, old names
+    put(&w, "lane-odd.json", "not json");
+    let want = node(&w)["watchdog"].clone();
+    let mut kept = Kept::default();
+    let (most, full) = doctors::read(&mut kept, &w.path().join("state"), now);
+    assert_eq!(most as u64, want["doctors"].as_u64().unwrap());
+    assert_eq!(json!(full), want["full"]);
+    assert_eq!(full.len(), 2);
 }

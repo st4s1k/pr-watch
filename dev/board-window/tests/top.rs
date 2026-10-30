@@ -134,11 +134,13 @@ fn a_wide_window_keeps_the_cards_within_1400_and_in_the_middle_with_notification
         (left - right).abs() <= 0.5,
         "the cards are not in the middle: {left} left of them, {right} right"
     );
-    // its drawing area: the percent labels at its left make the plot 46 pt more, near 850
+    // its drawing area: the percent labels at its left make the plot 46 pt more. The margins and the cards' padding got
+    // tighter (the maintainer, 2026-10-29: "padding around and inside cards", 8 pt, 6 between): the plot has the 40 pt
+    // they gave back, about 850 now, and with its labels about 895
     let chart = at(&h, "WEEK CHART").width();
     assert!(
-        (780.0..=830.0).contains(&chart),
-        "the week chart is {chart} wide, not near 850 with its labels"
+        (820.0..=880.0).contains(&chart),
+        "the week chart is {chart} wide, not near 850"
     );
     let every = h.get_by_label("follows changes").rect(); // the header bar's last words
     assert!(

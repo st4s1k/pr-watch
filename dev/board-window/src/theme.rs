@@ -2,22 +2,27 @@
 // as possible, and use existing components for consistency and a natural feel"): graphite surfaces, the system's
 // own type (fonts.rs), and colour kept for state. Every part takes its look from here (parts.rs, controls.rs,
 // tables.rs); none sets its own colours or sizes.
-use crate::fonts::{DISPLAY, SEMIBOLD};
+use crate::fonts::SEMIBOLD;
 use eframe::egui::{
     self, Color32, Context, CornerRadius, FontFamily, FontId, Shadow, Stroke, TextStyle, Theme,
 };
 
-// Surfaces, from the window up
-pub const BG: Color32 = Color32::from_rgb(0x15, 0x17, 0x1c);
-pub const SURFACE: Color32 = Color32::from_rgb(0x1c, 0x1f, 0x26);
-pub const RAISED: Color32 = Color32::from_rgb(0x26, 0x2a, 0x33);
-pub const LINE: Color32 = Color32::from_rgb(0x2b, 0x30, 0x3b);
+// Surfaces: the board is one surface, the window and every section on it the same colour (the maintainer, 2026-10-30,
+// on the first tight mock: the cards "look like windows inside some environment"). A table's column names and its
+// stripes sit a step above it, a control above them (each a step apart, so the structure shows without a shadow), and
+// the hairlines between the sections. The same graphite hue as before, stepped further apart (the maintainer,
+// 2026-10-29: "things are not clearly separated, blend together")
+pub const SURFACE: Color32 = Color32::from_rgb(0x1b, 0x1e, 0x25);
+pub const COLUMNS: Color32 = Color32::from_rgb(0x24, 0x29, 0x33);
+pub const STRIPE: Color32 = Color32::from_rgb(0x21, 0x25, 0x2e);
+pub const RAISED: Color32 = Color32::from_rgb(0x2f, 0x35, 0x41);
+pub const LINE: Color32 = Color32::from_rgb(0x40, 0x48, 0x57);
 
-// Text: the words, what explains them, what only places them. On a card they read at 13.6, 7 and 4.5 to 1, the third
-// the least small text may have (WCAG AA)
+// Text: the words, what explains them, what only places them. On the board's surface they read at 13.7, 7.1 and 5.8
+// to 1, more than the least small text may have (4.5 to 1, WCAG AA)
 pub const TEXT: Color32 = Color32::from_rgb(0xe7, 0xe9, 0xee);
 pub const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
-pub const TEXT3: Color32 = Color32::from_rgb(0x7f, 0x86, 0x96);
+pub const TEXT3: Color32 = Color32::from_rgb(0x92, 0x99, 0xa9);
 
 // State, the terminal board's hues (devboard/hooks/palette.ts) set to one lightness
 pub const ACCENT: Color32 = Color32::from_rgb(0x93, 0xa5, 0xff); // what you can act on, and what runs
@@ -58,12 +63,15 @@ impl Tone {
     }
 }
 
-// The type scale (points): small words, the body, a section's title, a lane's, a big number
-pub const SMALL: f32 = 11.5;
+// The type scale (points): one size, as IntelliJ and Blender set theirs (the maintainer, 2026-10-29: "this devboard is
+// not web UI ... it is a technical instrument"). A note is the body's size in a dimmer colour, a title the body's size
+// in semibold, a figure the same: no extra-small text, no display sizes. The names stay so a call says what its words are.
 pub const BODY: f32 = 13.0;
-pub const TITLE: f32 = 14.0;
-pub const LANE: f32 = 17.0;
-pub const BIG: f32 = 24.0;
+pub const SMALL: f32 = BODY;
+pub const TITLE: f32 = BODY;
+pub const LANE: f32 = BODY;
+/// A heading in an item's Markdown (a card's title is `TITLE`): one step over the body so a heading still reads as one
+pub const HEADING: f32 = 15.0;
 
 /// A font of the scale, regular
 pub fn regular(size: f32) -> FontId {
@@ -75,15 +83,14 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(SEMIBOLD.into()))
 }
 
-/// A big number: semibold, drawn at its display size
-pub fn display(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name(DISPLAY.into()))
-}
+// Corners, by how big a thing is: a callout or a popup, a control, a mark. Small and square-ish, as an instrument's
+// panels. A section has none: it has no frame
+pub const CARD_CORNER: u8 = 4;
+pub const CONTROL_CORNER: u8 = 3;
+pub const PILL_CORNER: u8 = 3;
 
-// Corners, by how big a thing is: a card, a control, a mark
-pub const CARD_CORNER: u8 = 10;
-pub const CONTROL_CORNER: u8 = 6;
-pub const PILL_CORNER: u8 = 9;
+/// The height of every control and of a table row, the width of a quiet icon button (a 16 pt icon in it)
+pub const CONTROL_HIGH: f32 = 22.0;
 
 /// The window's style: dark always, one height for every control, no bounce past the edge, floating scroll bars, and
 /// every widget's look in each of its states
@@ -95,7 +102,7 @@ pub fn style(ctx: &Context) {
             (TextStyle::Body, regular(BODY)),
             (TextStyle::Button, regular(BODY)),
             (TextStyle::Monospace, FontId::monospace(12.0)),
-            (TextStyle::Heading, semibold(LANE)),
+            (TextStyle::Heading, semibold(HEADING)),
         ]
         .into();
         s.animation_time = 0.14;
@@ -104,41 +111,41 @@ pub fn style(ctx: &Context) {
         s.interaction.selectable_labels = false;
 
         let sp = &mut s.spacing;
-        sp.item_spacing = egui::vec2(8.0, 6.0);
-        sp.button_padding = egui::vec2(10.0, 3.0);
-        sp.interact_size = egui::vec2(28.0, 24.0);
-        sp.indent = 18.0;
+        sp.item_spacing = egui::vec2(6.0, 3.0);
+        sp.button_padding = egui::vec2(7.0, 2.0);
+        sp.interact_size = egui::vec2(CONTROL_HIGH, CONTROL_HIGH);
+        sp.indent = 14.0;
         sp.icon_width = 14.0;
         sp.icon_width_inner = 8.0;
-        sp.icon_spacing = 6.0;
+        sp.icon_spacing = 5.0;
         sp.combo_height = 280.0;
-        sp.menu_margin = egui::Margin::same(6);
-        sp.window_margin = egui::Margin::same(14);
+        sp.menu_margin = egui::Margin::same(4);
+        sp.window_margin = egui::Margin::same(8);
         sp.tooltip_width = 460.0;
         sp.scroll = egui::style::ScrollStyle::floating();
         sp.scroll.kinetic.rubber_band = false; // the first live window: "overscroll has this weird effect"
 
         let v = &mut s.visuals;
         *v = egui::Visuals::dark();
-        v.panel_fill = BG;
+        v.panel_fill = SURFACE;
         v.window_fill = RAISED;
         v.extreme_bg_color = RAISED; // a progress bar's track
-        v.faint_bg_color = Color32::from_rgb(0x20, 0x23, 0x2b);
+        v.faint_bg_color = STRIPE; // a striped row of a table or a grid
         v.code_bg_color = RAISED;
-        v.window_stroke = Stroke::new(1.0, Color32::from_rgb(0x34, 0x3a, 0x47));
+        v.window_stroke = Stroke::new(1.0, Color32::from_rgb(0x4d, 0x56, 0x68));
         v.window_corner_radius = CornerRadius::same(CARD_CORNER);
-        v.menu_corner_radius = CornerRadius::same(8);
+        v.menu_corner_radius = CornerRadius::same(CONTROL_CORNER);
         v.window_shadow = Shadow {
-            offset: [0, 10],
-            blur: 28,
-            spread: 0,
-            color: Color32::from_black_alpha(150),
-        };
-        v.popup_shadow = Shadow {
-            offset: [0, 6],
-            blur: 18,
+            offset: [0, 4],
+            blur: 12,
             spread: 0,
             color: Color32::from_black_alpha(130),
+        };
+        v.popup_shadow = Shadow {
+            offset: [0, 2],
+            blur: 8,
+            spread: 0,
+            color: Color32::from_black_alpha(110),
         };
         v.hyperlink_color = ACCENT;
         v.warn_fg_color = AMBER;
@@ -162,18 +169,19 @@ pub fn style(ctx: &Context) {
             };
         let w = &mut v.widgets;
         w.noninteractive = state(SURFACE, SURFACE, LINE, TEXT);
-        w.inactive = state(RAISED, RAISED, Color32::TRANSPARENT, TEXT);
+        // a button has a hairline edge, as IntelliJ's; a quiet icon button has no frame until the pointer is on it
+        w.inactive = state(RAISED, RAISED, Color32::from_rgb(0x45, 0x4d, 0x5d), TEXT);
         // a table row under the pointer takes `bg_fill`: a step above the card, no more
         w.hovered = state(
-            Color32::from_rgb(0x23, 0x27, 0x30),
-            Color32::from_rgb(0x30, 0x35, 0x41),
-            Color32::from_rgb(0x3b, 0x42, 0x51),
+            Color32::from_rgb(0x30, 0x37, 0x47),
+            Color32::from_rgb(0x3a, 0x41, 0x50),
+            Color32::from_rgb(0x4d, 0x56, 0x68),
             TEXT,
         );
         w.active = state(
-            Color32::from_rgb(0x2a, 0x2f, 0x3a),
-            Color32::from_rgb(0x38, 0x3e, 0x4b),
-            Color32::from_rgb(0x48, 0x50, 0x62),
+            Color32::from_rgb(0x38, 0x40, 0x52),
+            Color32::from_rgb(0x44, 0x4c, 0x5e),
+            Color32::from_rgb(0x58, 0x62, 0x78),
             Color32::WHITE,
         );
         w.open = state(RAISED, RAISED, LINE, TEXT);

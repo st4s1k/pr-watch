@@ -54,8 +54,13 @@ fn notes(b: &Board) -> Vec<(String, Tone)> {
     all
 }
 
+/// Drawn only while there is something new: with nothing to show the card is not there (the maintainer, 2026-10-29: "I
+/// think notifications should hide if empty"), and it comes back with the next note
 pub fn notifications(ui: &mut Ui, b: &mut Board) {
     let all = notes(b);
+    if all.is_empty() {
+        return;
+    }
     let open = !b.folded.contains("NOTIFICATIONS");
     let seen: Vec<String> = all.iter().map(|(words, _)| words.clone()).collect();
     let head = Head::new("NOTIFICATIONS", "Notifications").facts(vec![fact(
@@ -66,6 +71,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
+        false,
         head,
         |ui, b| {
             // the window's memory only: no command (the item, 2026-10-29)
@@ -130,6 +136,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
+        false,
         head,
         |ui, b| {
             if open {

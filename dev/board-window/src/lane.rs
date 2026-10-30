@@ -1,7 +1,7 @@
 // The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Rust: its state as a
 // pill, its counts as facts): In flight (flight.rs), then its Queue, Done and Parked tables; an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
-use crate::cards::{part, rule, Head};
+use crate::cards::{line, part, rule, section, Head};
 use crate::controls::{action, Kind};
 use crate::run::Then;
 use crate::lanecmd::{mark_seen, queue_command, suite_log, tests_job, unpark_command};
@@ -17,17 +17,15 @@ use eframe::egui::Ui;
 use serde_json::Value;
 
 pub fn all(ui: &mut Ui, b: &mut Board) {
+    line(ui);
     rule(ui, "Queues");
     let r = b.read.clone();
     for (i, l) in lanes(&r).iter().enumerate() {
-        if i > 0 {
-            ui.add_space(14.0);
-        }
-        lane(ui, b, l);
+        lane(ui, b, l, i == 0); // the first lane comes right under the title: no line between them
     }
 }
 
-fn lane(ui: &mut Ui, b: &mut Board, l: &Lane) {
+fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool) {
     let (words, tone, busy) = state(l);
     let n = count(l.queue, "count");
     let head = Head::new(l.title, l.name)
@@ -53,9 +51,10 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 },
             ),
         ]);
-    crate::cards::lane(
+    section(
         ui,
         b,
+        first,
         head,
         |ui, b| {
             if l.key == "testfix" {
@@ -63,6 +62,7 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane) {
             }
         },
         |ui, b| {
+            ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l);
             if l.key == "testfix" {
                 suite_log(ui, b);

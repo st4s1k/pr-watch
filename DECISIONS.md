@@ -15,8 +15,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   own". Then (2026-10-09): "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff,
   not much, enough to fit in a line", and "I want a feature to start implementing it".
   Then (2026-10-30): its two jobs, in this order: take the review load of teammates' PRs off you (the main reason for
-  the app), and deliver your own tickets from Jira to merged. One Mac and one Claude subscription, paced by the daily
-  gate; not many machines or subscriptions. The chats stay: you talk to the app, a ticket or a PR where you are, with
+  the app), and deliver your own tickets from Jira to merged. One Mac, and the AI subscriptions and API keys you
+  already have, paced by the daily gate; never many machines or extra subscriptions (more than one provider comes after
+  the switch, "PR Watch runs on Windows, Linux and macOS"; was: one Claude subscription). The chats stay: you talk to the app, a ticket or a PR where you are, with
   no context switch. T3 Code (a general window for many agents, machines and subscriptions) is never a dependency of
   PR Watch; at most it is the maintainer's own window on the claude CLI. Why: the maintainer, 2026-10-30: "I actually
   want to make a clear interface with a limited set of responsibilities, for me personally, I don't have a dozen of
@@ -4672,6 +4673,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   lines, or with no `--help`, it moves to clap's derive (help, errors, completions; a longer build and about 0.5 to
   1 MB more); else lexopt under our own parser (one small crate, no others: `--x=y`, `-abc`, `--`). The maintainer,
   2026-10-30: "I was about to suggest using clap, but it seems like a heavy library", then "yes, add it".
+  Between the Rust done right and Windows: PR Watch runs more than one AI coding provider, each by its subscription or
+  an API key, through ACP (Agent Client Protocol, the open standard T3 Code and Zed use): Claude through
+  claude-agent-acp, Antigravity through Google's own ACP agent, and Codex, Gemini CLI or others from the ACP Registry.
+  prw becomes the ACP client: sessions run headless, so `prw attach` and the session's screen show its messages
+  instead of a terminal; the guard answers each tool's permission request by the job's rules, the same for every
+  provider; the skills go with the task as text or through AGENTS.md; each provider has its own usage limit, in a
+  fallback order (Claude, then Antigravity, then an API key with a spending cap). It replaces the session layer
+  rust-sessions built (prw host and attach on a terminal). Nothing of it starts before the switch. The maintainer,
+  2026-10-30: "would be nice to have pr watch support multiple ai coding providers subscription and api", then
+  "agreed" to after the Rust done right and before Windows.
   Why: the maintainer, 2026-10-30: "let's not rush here with too many goals at once, I want a good rust backend, we
   still need to make sure it's best possible code, most performant and optimized, and leak free", "it was meant for
   later and to be done right", "the rust done right is later as well as windows, but before windows".

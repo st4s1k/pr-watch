@@ -129,6 +129,12 @@ test('an item whose need is queued in another lane says "waits for <its title>"'
   expect(q.next.map((i) => [i.title, i.waits])).toEqual([['Second one', 'waits for First one.']])
 })
 
+test('a queue item has its id, and the ids of its unmet needs for the devboard', async () => {
+  const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('bugs', 'a', 'First one.'))
+  const q = await queue(io, filesOf(io), null, null)
+  expect(q.next.map((i) => [i.id, i.after])).toEqual([['b', ['a']]])
+})
+
 test('a need in later/ or in no folder says "waits for <name>: not in the queue"', async () => {
   const io = world(pair('app', 'b', 'Second one.', { needs: ['a', 'nowhere'] }), pair('bugs', 'a', 'Parked later.', {}, 'later/'))
   const q = await queue(io, filesOf(io), null, null)

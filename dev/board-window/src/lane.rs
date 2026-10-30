@@ -1,6 +1,7 @@
 // The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Rust: its state as a
 // pill, its counts as facts): In flight (flight.rs), then its Queue, Done and Parked tables; an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
+use crate::after::{by_needs, place};
 use crate::cards::{line, part, rule, section, Head};
 use crate::controls::{action, Kind};
 use crate::run::Then;
@@ -8,11 +9,13 @@ use crate::lanecmd::{mark_seen, pause_rule, queue_command, suite_log, tests_job,
 use crate::later::later;
 use crate::flight::flight;
 use crate::icons::Icon;
+use crate::lanehead::lane_head;
 use crate::parts::fact;
 use crate::read::{count, goes_on, lanes, list, num, text, Lane};
 use crate::links::{file, named};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Rule, Table};
 use crate::theme::Tone;
+use crate::tree::LANE_GAP;
 use crate::Board;
 use eframe::egui::Ui;
 use serde_json::Value;
@@ -22,41 +25,19 @@ pub fn all(ui: &mut Ui, b: &mut Board) {
     rule(ui, "Queues");
     let r = b.read.clone();
     for (i, l) in lanes(&r).iter().enumerate() {
+        if i > 0 {
+            ui.add_space(LANE_GAP);
+        }
         lane(ui, b, l, i == 0); // the first lane comes right under the title: no line between them
     }
 }
 
 fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool) {
-    let (words, tone, busy) = state(l);
-    let n = count(l.queue, "count");
-    let head = Head::new(l.title, l.name)
-        .pill(words, tone, busy)
-        .facts(vec![
-            fact(n, "waiting", Tone::Plain),
-            fact(
-                l.done.len(),
-                "done",
-                if l.done.is_empty() {
-                    Tone::Plain
-                } else {
-                    Tone::Good
-                },
-            ),
-            fact(
-                l.parked.len(),
-                "parked",
-                if l.parked.is_empty() {
-                    Tone::Plain
-                } else {
-                    Tone::Warn
-                },
-            ),
-        ]);
     section(
         ui,
         b,
         first,
-        head,
+        lane_head(l),
         |ui, b| {
             if l.key == "testfix" {
                 tests_job(ui, b);
@@ -74,23 +55,6 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool) {
             later(ui, b, l);
         },
     );
-}
-
-/// The header's state: building (and since when), what it waits for, or idle; and whether it builds
-fn state(l: &Lane) -> (String, Tone, bool) {
-    let since = text(l.flight, "since");
-    if !since.is_empty() {
-        return (format!("Building since {since}"), Tone::Good, true);
-    }
-    if !l.flight.is_null() || text(l.runner, "state") == "building" {
-        return ("Building".into(), Tone::Good, true);
-    }
-    // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
-    match count(l.runner, "bugs_wait") {
-        0 if !goes_on(l).is_empty() => ("Waits for room".into(), Tone::Plain, false),
-        0 => ("Idle".into(), Tone::Plain, false),
-        _ => ("Waits for Bugs".into(), Tone::Plain, false),
-    }
 }
 
 const QUEUE: [Col; 4] = [
@@ -114,10 +78,15 @@ fn queued(x: &Value) -> Vec<String> {
     } else {
         format!("about {pct:.1}\u{a0}%")
     };
-    let mut more = vec![format!(
+    let mut more = vec![];
+    if let Some(first) = text(x, "waits").chars().next() {
+        let waits = text(x, "waits"); // "waits for <title>.", from the reader (needwait.ts)
+        more.push(first.to_uppercase().chain(waits.chars().skip(1)).collect());
+    }
+    more.push(format!(
         "Its build takes about {}\u{a0}min and {share} of the 5-hour window.",
         count(x, "minutes")
-    )];
+    ));
     if x["building"].as_bool() == Some(true) {
         more.push(format!("Building for {}\u{a0}min so far.", count(x, "ran")));
     }
@@ -136,7 +105,7 @@ pub fn text_line(x: &Value) -> Vec<String> {
 
 fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let key = format!("{} QUEUE", l.title);
-    let next = list(&l.queue["next"]);
+    let next = by_needs(list(&l.queue["next"]).iter().collect());
     let building = next
         .iter()
         .filter(|x| x["building"].as_bool() == Some(true))
@@ -151,11 +120,7 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .iter()
         .map(|x| Row {
             cells: vec![
-                if x["building"].as_bool() == Some(true) {
-                    String::new()
-                } else {
-                    count(x, "n").to_string()
-                },
+                place(x, &next),
                 text(x, "title").into(),
                 text(x, "size").into(),
                 text(x, "kind").into(),
@@ -173,7 +138,7 @@ fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     if !on.is_empty() {
         rules.push(Rule { at: building, words: "Builds pause here".into(), remove: vec![] });
     }
-    rules.extend(pause_rule(l, &b.read));
+    rules.extend(pause_rule(l, &b.read, &next));
     part(
         ui,
         b,

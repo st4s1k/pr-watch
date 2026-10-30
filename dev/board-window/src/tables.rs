@@ -180,6 +180,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         .cell_layout(Layout::left_to_right(Align::Center))
         .sense(Sense::click());
     let widths = fit_all(&ctx, t.columns, &rows, ui_room);
+    let mut names = vec![]; // where each column name stands, for the pinned copy (pin.rs)
     for (i, c) in t.columns.iter().enumerate() {
         builder = builder.column(column(c, widths[i], i == last, t.actions.len()));
     }
@@ -201,8 +202,9 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         RichText::new(c.name).font(regular(SMALL)).color(colour),
                     )
                     .frame(false);
-                    if ui
-                        .add(name)
+                    let name = ui.add(name);
+                    names.push((c.name.to_string(), name.rect));
+                    if name
                         .on_hover_text(format!("Sort by {}", c.name.to_lowercase()))
                         .clicked()
                     {
@@ -293,6 +295,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 }
             }
         });
+    crate::pin::note_columns(&ctx, t.key, names);
     ctx.data_mut(|d| match now {
         Some(i) => {
             d.insert_temp(hovered_id(t.key), i);

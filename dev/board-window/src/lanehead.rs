@@ -1,0 +1,65 @@
+// A lane's header row: its icon and name (the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly
+// visually"), its state as a pill, its counts as facts. The same row is drawn again, pinned (pin.rs).
+use crate::cards::Head;
+use crate::icons::Icon;
+use crate::parts::fact;
+use crate::read::{count, goes_on, text, Lane};
+use crate::theme::Tone;
+
+/// A lane's icon, from the board's own set (Lucide). No colour per lane: colour is for state. The features lane is the
+/// app's, so a window
+pub fn icon(lane: &str) -> Icon {
+    match lane {
+        "queue" => Icon::AppWindow,
+        "bugs" => Icon::Bug,
+        "testfix" => Icon::Flask,
+        "tools" => Icon::Wrench,
+        _ => Icon::Cog,
+    }
+}
+
+pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
+    let (words, tone, busy) = state(l);
+    Head::new(l.title, l.name)
+        .pill(words, tone, busy)
+        .facts(vec![
+            fact(count(l.queue, "count"), "waiting", Tone::Plain),
+            fact(
+                l.done.len(),
+                "done",
+                if l.done.is_empty() {
+                    Tone::Plain
+                } else {
+                    Tone::Good
+                },
+            ),
+            fact(
+                l.parked.len(),
+                "parked",
+                if l.parked.is_empty() {
+                    Tone::Plain
+                } else {
+                    Tone::Warn
+                },
+            ),
+        ])
+        .icon(Some(icon(l.key)))
+        .tree(true)
+}
+
+/// The header's state: building (and since when), what it waits for, or idle; and whether it builds
+fn state(l: &Lane) -> (String, Tone, bool) {
+    let since = text(l.flight, "since");
+    if !since.is_empty() {
+        return (format!("Building since {since}"), Tone::Good, true);
+    }
+    if !l.flight.is_null() || text(l.runner, "state") == "building" {
+        return ("Building".into(), Tone::Good, true);
+    }
+    // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
+    match count(l.runner, "bugs_wait") {
+        0 if !goes_on(l).is_empty() => ("Waits for room".into(), Tone::Plain, false),
+        0 => ("Idle".into(), Tone::Plain, false),
+        _ => ("Waits for Bugs".into(), Tone::Plain, false),
+    }
+}

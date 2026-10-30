@@ -89,6 +89,14 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   pause, else the top Pause); "Stopping" or "Restarting" (amber); "Building", "Shipping", "Running" (green); "Waits for
   room" (grey); "Waiting" or, on the main runner, "Waiting for an item" (grey). Any other word is grey. The dot has the
   word's colour (`rowstate.rs`).
+- **The lanes' look (2026-10-30, "Queue C2"):** a lane's parts sit one step (20 pt) in under its header, a 1 pt guide line
+  down from the header's fold arrow (`tree.rs`), 10 pt more between lanes. A 16 pt icon before each lane's name: Features
+  a window, Bugs a bug, Tests a flask, Tools a wrench, Rust a cog; no colour per lane (`lanehead.rs`). While you scroll in
+  a lane its header stays at the top, then the part you are in, then the table's column names over their columns; each
+  is pushed up by its own end, and the header still folds its lane; a pinned row has no buttons and its column names do
+  not sort (`pin.rs`). A queue row that waits for another item
+  says "after <its id>" where its place is, sorts right after the item it waits for, and its open text says "Waits for
+  …"; the read gives each item `id` and `after` (its unmet needs) for it (`after.rs`). The other rows keep their `n`.
 - **Its panels and texts:** the border between the top's two columns drags wider or narrower (Runners 410 pt at least,
   Usage 420 pt at least). The window keeps for the next start (eframe's storage, `kept.rs`; nothing else of egui's
   memory): that width, the cards you folded or opened (a card never touched is as at first), each list's rows pick,

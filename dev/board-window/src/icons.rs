@@ -32,6 +32,12 @@ pub enum Icon {
     Restart,
     Up,
     Down,
+    // a lane's own mark (lanehead.rs)
+    AppWindow,
+    Bug,
+    Flask,
+    Wrench,
+    Cog,
 }
 
 impl Icon {
@@ -63,6 +69,11 @@ impl Icon {
             Icon::Failed => include_image!("../assets/icons/circle-alert.svg"),
             Icon::Restart => include_image!("../assets/icons/rotate-cw.svg"),
             Icon::Up | Icon::Down => include_image!("../assets/icons/chevron-right.svg"), // turned by image()
+            Icon::AppWindow => include_image!("../assets/icons/app-window.svg"),
+            Icon::Bug => include_image!("../assets/icons/bug.svg"),
+            Icon::Flask => include_image!("../assets/icons/flask-conical.svg"),
+            Icon::Wrench => include_image!("../assets/icons/wrench.svg"),
+            Icon::Cog => include_image!("../assets/icons/cog.svg"),
         }
     }
 

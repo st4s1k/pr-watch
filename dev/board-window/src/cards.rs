@@ -20,7 +20,7 @@ pub const SIDE: i8 = 16;
 /// The air over the first section, under the line below the header bar
 pub const TOP: i8 = 8;
 /// Every title row's height: a chevron and a title, with a 22 pt control at its end and 2 pt of air above and below it
-const TITLE_HIGH: f32 = 26.0;
+pub(crate) const TITLE_HIGH: f32 = 26.0;
 /// The air a hairline between a card's parts or blocks takes, above and below it together; it is a visible line (LINE)
 const PART_GAP: f32 = 5.0;
 
@@ -37,6 +37,9 @@ pub struct Head<'a> {
     pub title: &'a str,
     pub pill: Option<(String, Tone, bool)>,
     pub facts: Vec<Fact>,
+    pub icon: Option<Icon>, // a mark before the title (a lane's)
+    pub tree: bool,         // the body sits one step in, a guide line down its left (a lane's)
+    pub pinned: bool,       // this row is the copy kept at the top of the window, not the header itself
 }
 
 impl<'a> Head<'a> {
@@ -46,7 +49,25 @@ impl<'a> Head<'a> {
             title,
             pill: None,
             facts: vec![],
+            icon: None,
+            tree: false,
+            pinned: false,
         }
+    }
+
+    pub fn icon(mut self, icon: Option<Icon>) -> Self {
+        self.icon = icon;
+        self
+    }
+
+    pub fn tree(mut self, on: bool) -> Self {
+        self.tree = on;
+        self
+    }
+
+    pub fn pinned(mut self) -> Self {
+        self.pinned = true;
+        self
     }
 
     pub fn pill(mut self, words: impl Into<String>, tone: Tone, busy: bool) -> Self {
@@ -79,7 +100,7 @@ fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
 }
 
 /// A title row, its click anywhere but on its actions folding it; true when it is open
-fn header(
+pub(crate) fn header(
     ui: &mut Ui,
     b: &mut Board,
     level: Level,
@@ -98,7 +119,7 @@ fn header(
     let (high, size, font) = (TITLE_HIGH, 12.0, semibold(TITLE));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
     // registered before what is drawn on it, so its actions keep their own clicks
-    let row = ui.interact(rect, Id::unique(("header", head.key)), Sense::click());
+    let row = ui.interact(rect, Id::unique(("header", head.key, head.pinned)), Sense::click());
     let mut flip = row.clicked();
     let mut inner = ui.new_child(
         UiBuilder::new()
@@ -108,6 +129,9 @@ fn header(
     inner.spacing_mut().item_spacing.x = 4.0;
     flip |= chevron(&mut inner, openness, size, head.title);
     let colour = if level == Level::Part { TEXT2 } else { TEXT };
+    if let Some(icon) = head.icon {
+        inner.add(icon.image(16.0, colour));
+    }
     let title = inner.add(
         Label::new(RichText::new(head.title).font(font).color(colour))
             .sense(Sense::click())
@@ -180,7 +204,11 @@ pub fn section(
             state.show_body_unindented(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
                 ui.set_width(ui.available_width());
-                body(ui, b);
+                if head.tree {
+                    crate::tree::tree(ui, b, title, body);
+                } else {
+                    body(ui, b);
+                }
                 content = ui.min_rect();
             });
         }
@@ -213,6 +241,7 @@ pub fn part(
     }
     let top_y = ui.cursor().top();
     let (_, openness, top) = header(ui, b, Level::Part, &head, actions);
+    crate::pin::note_part(ui.ctx(), &head);
     let mut content = top;
     if openness > 0.0 {
         let mut state =

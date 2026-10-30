@@ -1,4 +1,4 @@
-// The board's top and how wide the board gets: two columns from 1,000 pt (Runners, the builds' callout and Stuck on the
+// The board's top and how wide the board gets: two columns from 1,000 pt (Runners and the builds' callout on the
 // left, Usage on the right), Notifications, Errors and every card after them full width under both; one column under
 // 1,000 pt, in the same order; and from 1,400 pt the cards stop growing and stay in the middle of the window, the rest
 // margins on both sides, the header bar full width.
@@ -28,10 +28,7 @@ fn the_top_is_two_columns_on_a_wide_window_and_one_on_a_narrow_one() {
     let mut h = board(WIDE);
     let (runners, usage) = (at(&h, "RUNNERS"), at(&h, "USAGE"));
     let (notes, errors) = (at(&h, "NOTIFICATIONS"), at(&h, "ERRORS"));
-    let (callout, stuck) = (
-        h.get_by_label("Builds wait for room").rect(),
-        h.get_by_label("Nothing stuck").rect(),
-    );
+    let callout = h.get_by_label("Builds wait for room").rect();
     assert!(
         (usage.min.y - runners.min.y).abs() <= 0.5,
         "Usage does not start beside Runners"
@@ -43,11 +40,11 @@ fn the_top_is_two_columns_on_a_wide_window_and_one_on_a_narrow_one() {
         runners.width()
     );
     assert!(
-        callout.max.x <= usage.min.x && stuck.max.x <= usage.min.x,
-        "the builds' callout and Stuck are not in the left column"
+        callout.max.x <= usage.min.x,
+        "the builds' callout is not in the left column"
     );
     assert!(
-        notes.min.y >= stuck.max.y.max(usage.max.y),
+        notes.min.y >= callout.max.y.max(usage.max.y),
         "Notifications starts before both columns end"
     );
     assert!(
@@ -76,13 +73,13 @@ fn the_top_is_two_columns_on_a_wide_window_and_one_on_a_narrow_one() {
         "the left column grows with the window"
     );
 
-    // under 1,000 pt: one column, Runners, the callout, Stuck, Usage, Notifications, Errors, each as wide as the rest
+    // under 1,000 pt: one column, Runners, the callout, Usage, Notifications, Errors, each as wide as the rest
     let narrow = board(900.0);
-    let stuck = narrow.get_by_label("Nothing stuck").rect();
+    let callout = narrow.get_by_label("Builds wait for room").rect();
     let column = ["RUNNERS", "USAGE", "NOTIFICATIONS", "ERRORS", "WAITING"].map(|k| at(&narrow, k));
     assert!(
-        column[1].min.y >= stuck.max.y && stuck.min.y >= column[0].max.y,
-        "under 1,000 pt Usage does not come after Runners and Stuck"
+        column[1].min.y >= callout.max.y && callout.min.y >= column[0].max.y,
+        "under 1,000 pt Usage does not come after Runners and the callout"
     );
     for pair in column.windows(2) {
         assert!(

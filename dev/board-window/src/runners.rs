@@ -1,14 +1,14 @@
 // The board's top: the Runners card (each runner's state, its share of the week and its actions in one table, the
-// watchdog, then Settings: settings.rs), the callout that says builds wait, and the Stuck line. A runner's Pause and
+// watchdog, then Settings: settings.rs), and the callout that says builds wait. A runner's Pause and
 // Session are icons at its row's start, Session greyed while nothing builds (the maintainer, 2026-10-29, quiz "Two
 // columns": the row is short enough for Usage beside it). Words as the terminal board's (Runners.tsx, Now.tsx,
-// Banner.tsx, Stuck.tsx). The header bar is header.rs.
+// Banner.tsx). The header bar is header.rs.
 use crate::cards::{part, section, split, Head};
 use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::rowstate;
-use crate::parts::{callout, fact, facts, grid, row, status};
-use crate::read::{count, list, num, runner_session, text};
+use crate::parts::{callout, fact, facts, grid, row};
+use crate::read::{count, num, runner_session, text};
 use crate::run::cmd;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
@@ -242,17 +242,6 @@ pub fn band(ui: &mut Ui, b: &mut Board) {
         text(p, "next_look")
     );
     callout(ui, Tone::Warn, Icon::Pause, "Builds wait for room", &detail);
-}
-
-pub fn stuck(ui: &mut Ui, b: &mut Board) {
-    let all = list(&b.read["stuck"]).to_vec();
-    if all.is_empty() {
-        status(ui, Icon::Fine, Tone::Good, "Nothing stuck", &[]);
-    }
-    for x in all {
-        let words = x.as_str().unwrap_or(text(&x, "title")).to_string();
-        status(ui, Icon::Alert, Tone::Bad, &words, &[]);
-    }
 }
 
 /// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session

@@ -113,18 +113,6 @@ pub fn callout(ui: &mut Ui, tone: Tone, icon: Icon, title: &str, detail: &str) {
     });
 }
 
-/// A line with an icon in its tone: "Nothing stuck", "Watchdog on"
-pub fn status(ui: &mut Ui, icon: Icon, tone: Tone, words: &str, more: &[Fact]) {
-    ui.horizontal(|ui| {
-        ui.add(icon.image(16.0, tone.colour()));
-        ui.add(Label::new(RichText::new(words).color(TEXT)).extend());
-        if !more.is_empty() {
-            ui.add_space(4.0);
-            facts(ui, more);
-        }
-    });
-}
-
 /// One row of the Usage card's figures, as a row of a properties panel: its name in the dim colour, its value in
 /// semibold at the body's size (in its tone), pills after the value (each with a hover text), and a note in the dimmest colour.
 /// Cells of an `egui::Grid`: the caller's grid lines the names, the values and the notes up

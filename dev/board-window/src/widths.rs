@@ -11,7 +11,8 @@ const SIDES: f32 = 10.0; // the room a cell keeps on both sides of its words
 const PILL: f32 = 16.0; // a pill's own side margins
 const SORT: f32 = 20.0; // a sorted name's arrow and its gap, and the name button's padding
 
-fn width(ctx: &Context, words: &str, font: FontId) -> f32 {
+/// The width of `words` in `font`, with the window's fonts
+pub fn width(ctx: &Context, words: &str, font: FontId) -> f32 {
     ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font, Color32::WHITE).size().x)
 }
 

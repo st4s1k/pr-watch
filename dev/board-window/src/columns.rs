@@ -1,4 +1,4 @@
-// The board's top: Runners, the builds' callout and Stuck, then Usage; on a window from TWO_COLUMNS wide, Usage
+// The board's top: Runners and the builds' callout, then Usage; on a window from TWO_COLUMNS wide, Usage
 // beside them, taking all the width they leave, so a wider window grows its chart (the maintainer, 2026-10-29,
 // quiz "Two columns", then "maybe adaptive?"; Notifications and Errors leave it: quiz "Rest below, width cap").
 // The border between the two columns drags: the left column's width is the board's `left` and survives a restart
@@ -20,7 +20,6 @@ const GAP: f32 = 24.0;
 fn left_column(ui: &mut Ui, b: &mut Board) {
     runners::runners(ui, b);
     runners::band(ui, b);
-    runners::stuck(ui, b);
 }
 
 pub fn top(ui: &mut Ui, b: &mut Board) {

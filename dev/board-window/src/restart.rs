@@ -7,6 +7,8 @@ use crate::controls::{action_button, Kind};
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
 use crate::stamp;
+use crate::theme::{regular, BODY};
+use crate::widths;
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Pos2, Ui, Vec2, ViewportCommand};
 use std::path::Path;
@@ -43,6 +45,19 @@ pub fn button(ui: &mut Ui, b: &mut Board) {
         b.run("Restart to update", cmd(&words), Then::Restart);
         b.presses.push("Restart to update".into());
     }
+}
+
+/// How wide the button is drawn now: none while it does not show (the header's fit counts on it)
+pub fn width(ctx: &egui::Context, b: &Board) -> f32 {
+    let words = if b.restart.building {
+        "Building…"
+    } else if b.restart.newer.load(Ordering::Relaxed) {
+        "Restart to update"
+    } else {
+        return 0.0;
+    };
+    let s = ctx.global_style().spacing.clone();
+    widths::width(ctx, words, regular(BODY)) + 16.0 + s.icon_spacing + 2.0 * s.button_padding.x
 }
 
 /// This window's place and size as "x,y,w,h", rounded; none while egui does not know them

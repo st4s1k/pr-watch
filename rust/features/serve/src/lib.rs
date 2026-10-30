@@ -14,6 +14,7 @@ mod phone;
 mod quit;
 mod rebasepress;
 mod reports;
+mod reviewpress;
 mod routes;
 mod sessions;
 mod stream;

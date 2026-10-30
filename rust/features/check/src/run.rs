@@ -162,6 +162,7 @@ pub fn once(
     prw_push::act::run(&mut ctx, state_dir);
     prw_rebase::act::run(&mut ctx, state_dir);
     prw_fix::act::run(&mut ctx, state_dir);
+    prw_reviews::act::run(&mut ctx, state_dir);
     prw_merge::act::run(&mut ctx, state_dir);
     let report = Report {
         repos: repos.len(),

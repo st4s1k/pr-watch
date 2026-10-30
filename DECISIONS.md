@@ -5903,3 +5903,24 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the item "What prw does to a PR" part 4 (the maintainer, 2026-10-30, "No releases, bigger items"): on 2026-10-29
   orders #170 waited with nobody asked, and the old merge's parts were spread over `bin/reviewask/`, `failingchecks/`,
   `checksession/`, `mainred/`, `waits/`, `automerge/` and `merged/`. Known gap: a push that only rebased also asks again.
+- **When review passes start, and the queue, is prw's, in `prw-reviews` (prw, 2026-10-30).** A PR of someone else that
+  is In review (its head not reviewed) gets a pass by itself when the Automatic review switch and its repo's are on
+  (`auto_review.on`, the repo's `auto_review`), it is no draft, it is within `auto_review.max_lines`, and a worker of
+  the queue is free; it waits outside the working hours and past `auto_review.max_per_day` (counted on the local day,
+  at each start). Over the size it starts no pass and the card says why (`notStarted`). One pass per head: a pass that
+  was stopped or whose session ended is no try, and starts again by itself only for a new head. Review now (also
+  `prw review-now <repo> <pr>` and Go first) queues that PR at the front in press order, out of your order, at any
+  hour and also with nothing new, but within the size and daily limits: over one it refuses with the reason. Order:
+  asked first, then yours (`prw queue-order <repo#pr> ...`, `--auto` to forget it), then the ones that waited
+  `auto_review.max_wait` (900 s), then the smallest. `auto_review.at_once.prs` workers run at once (1 to 8, 1 unless
+  set); a raise answers `ask` and saves only with `ack`. A PR sent to the front of a full queue answers `busy`; its
+  answer (`review-busy`: pause, add or wait; `always` keeps it as `auto_review.when_busy`) pauses the review that
+  started by itself last, adds a worker, or waits; the paused one goes on first once that PR started. Pause, Resume,
+  Stop and Close are the page's presses (`POST /api/action review-pause | review-resume | review-stop | review-close |
+  review-busy | queue-order | at-once | review-now`). One held record per pass: each reason (hours, limit, pause) with
+  its since and until, the one that ends last is named on the card (`queued.held`, all in `queued.holds`); a Pause has
+  no end and wins. The pass table has `stop` (you) from Running and Paused, and `pause`/`resume` by you.
+  Why: the item "Reviews in prw" part 1 (the maintainer, 2026-10-30, "No releases, bigger items"): the old
+  `bin/reviews/` is 7,472 lines and why a pass waits was kept in five files. Known gaps: the usage and network holds
+  (prw does not read the plan's usage yet; the check loop pauses whole when GitHub is gone), the quiet time of a raise
+  and of an author at work, and the My PRs queue (part 3).

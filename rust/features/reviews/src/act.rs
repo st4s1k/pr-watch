@@ -1,0 +1,126 @@
+//! What the app does to review passes after each check: ends the passes whose session is gone, queues the PRs that need
+//! a pass and drops the ones that do not, gives each free worker its next pass, and writes what the cards say.
+use std::path::Path;
+
+use prw_core::wire::Failure;
+use prw_core::{keep, log};
+use prw_pr::engine::Ctx;
+use prw_pr::pictures::open_keys;
+use prw_pr::pr::Pr;
+use prw_sessions::{end, record};
+
+use crate::queue::{self, Entry};
+use crate::rules::{self, Rules};
+use crate::{holds, pass, start, view};
+
+/// The note of why a PR gets no pass by itself (its size).
+pub const NOT_STARTED: &str = "notstarted";
+
+pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+    let done = settle(ctx, state_dir)
+        .and_then(|()| discover(ctx, state_dir))
+        .and_then(|()| start::next(ctx, state_dir))
+        .and_then(|()| view::write(ctx, state_dir));
+    if let Err(why) = done {
+        log::action(&format!("review: {}", why.line));
+    }
+}
+
+/// A pass whose session ended is over; it does not start again by itself for that head.
+fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    let _ = end::reap(ctx.conn, state_dir);
+    for state in ["running", "paused"] {
+        for key in pass::keys_in(ctx, state)? {
+            let id = pass::session(ctx, &key)?.unwrap_or_default();
+            let live = record::get(ctx.conn, &id)
+                .ok()
+                .flatten()
+                .is_some_and(|session| session.state != "ended");
+            if !live {
+                let (event, by) = if state == "running" {
+                    ("done", format!("session:{id}"))
+                } else {
+                    ("drop", "app".into())
+                };
+                pass::go(ctx, &key, event, &by)?;
+                holds::clear(ctx.conn, &key)?;
+                let head = ctx.picture(&key)?.head;
+                pass::ended_on(ctx, &key, &head)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the PR is still one to review: open, not a draft, not yours.
+pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
+    ctx.row(key)
+        .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
+        && ctx.picture(key).is_ok_and(|p| !p.mine && !p.draft)
+}
+
+fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    let rules = rules::read(state_dir);
+    let open = open_keys(ctx)?;
+    for key in pass::keys_in(ctx, "queued")? {
+        let asked = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
+        let repo = key.split('#').next().unwrap_or_default();
+        let wanted = reviewable(ctx, &key) && (asked || rules::auto_on(state_dir, &rules, repo));
+        if !wanted {
+            pass::go(ctx, &key, "drop", "app")?;
+            queue::del(ctx.conn, &key)?;
+            holds::clear(ctx.conn, &key)?;
+        }
+    }
+    for (key, _) in keep::notes(ctx.conn, NOT_STARTED)? {
+        if !reviewable(ctx, &key) {
+            keep::note_del(ctx.conn, NOT_STARTED, &key)?;
+        }
+    }
+    for key in open {
+        if !reviewable(ctx, &key) {
+            continue;
+        }
+        let (kept, state) = ctx.row(&key)?;
+        if state != Pr::InReview || !kept.job.starts_with("review-") {
+            continue;
+        }
+        queue_if_needed(ctx, state_dir, &rules, &key)?;
+    }
+    Ok(())
+}
+
+/// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size
+/// limit; one that was stopped or ended on this head waits for a new head.
+fn queue_if_needed(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    rules: &Rules,
+    key: &str,
+) -> Result<(), Failure> {
+    if matches!(
+        pass::state(ctx, key)?.as_deref(),
+        Some("queued" | "running" | "paused")
+    ) {
+        return Ok(());
+    }
+    let picture = ctx.picture(key)?;
+    if pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
+        return Ok(());
+    }
+    let repo = key.split('#').next().unwrap_or_default();
+    if !rules::auto_on(state_dir, rules, repo) {
+        return Ok(());
+    }
+    if let Some(why) = rules.too_big(picture.size) {
+        return keep::note_put(ctx.conn, NOT_STARTED, key, &why);
+    }
+    keep::note_del(ctx.conn, NOT_STARTED, key)?;
+    pass::queue(ctx, key)?;
+    let entry = Entry {
+        at: ctx.now,
+        lines: picture.size,
+        ..Entry::default()
+    };
+    queue::put(ctx.conn, key, &entry)
+}

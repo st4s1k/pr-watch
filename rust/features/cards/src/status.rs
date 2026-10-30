@@ -56,7 +56,8 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
         "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
-        "stale": false, "queued": null, "background": null, "claim": null, "past": null, "live": [],
+        "stale": false, "queued": card.review["queued"], "background": card.review["background"], "notStarted": card.review["notStarted"],
+        "claim": null, "past": null, "live": [],
     })
 }
 

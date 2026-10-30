@@ -8,6 +8,20 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reviews in prw, part 1: When passes start, and the queue
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now decides when a review of someone else's PR
+  starts and in what order.
+- **Added** A PR with a head not reviewed starts one pass inside the working hours when Auto review is on for its repo.
+  A PR over `auto_review.max_lines` starts none, and its card says why. `auto_review.max_per_day` holds the rest until midnight.
+- **Added** `auto_review.at_once.prs` passes run at once. The others wait in the queue: smallest first, yours first with
+  `prw queue-order <repo#pr> ...` (`--auto` forgets it), and a PR that waited `auto_review.max_wait` before the smaller ones.
+- **Added** `prw review-now <repo> <pr>` starts a full review at any hour, also with nothing new. It stays within the size
+  and daily limits, and says which one stops it. `prw review-stop <repo> <pr>` ends the pass and does not start it again for that head.
+- **Added** The page's Review now, Stop, Close, Pause, Resume, the busy question, your order and the workers' number work.
+  A higher number of workers asks first. A full queue asks how: pause the last review, add a worker, or wait.
+- **Added** A waiting pass keeps one record of what holds it, each reason with its end. The card names the one that ends last.
+
 ### What prw does to a PR, part 4: What a PR needs to merge
 
 - **Added** Nothing changes for you yet: `prw` is not released. `prw` now asks for reviewers, runs red checks again and merges.

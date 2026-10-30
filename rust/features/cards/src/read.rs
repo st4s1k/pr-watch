@@ -6,6 +6,8 @@ use prw_pr::picture::Picture;
 
 pub const PR: &str = "pr";
 const ITEM: &str = "item";
+/// The note the passes' owner writes for a card (key: the PR).
+const REVIEW: &str = "reviewcard";
 
 /// One item of a PR: a finding, a comment, a handed change or a failing check.
 pub struct Item {
@@ -41,6 +43,8 @@ pub struct Card {
     /// A merged PR: taken off the page, and its branch deleted.
     pub gone: bool,
     pub branch_deleted: bool,
+    /// What its review says (Queued, Reviewing, Paused, not started), written by the passes' owner.
+    pub review: serde_json::Value,
 }
 
 impl Card {
@@ -113,6 +117,9 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             refused: keep::note_get(conn, "refused", &kept_key)?.unwrap_or_default(),
             gone: keep::note_get(conn, "merged-gone", &kept_key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", &kept_key)?.is_some(),
+            review: keep::note_get(conn, REVIEW, &kept_key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
         });
     }
     Ok(cards)

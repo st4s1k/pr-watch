@@ -30,7 +30,8 @@ const VALUED: [&str; 19] = [
     "--waits",
     "--why",
 ];
-const PLAIN: [&str; 8] = [
+const PLAIN: [&str; 9] = [
+    "--auto",
     "--clear",
     "--story",
     "--json",

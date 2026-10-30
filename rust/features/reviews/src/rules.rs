@@ -1,0 +1,89 @@
+//! What config.json says about reviews: the Automatic review switch and each repo's own, the limits, how many passes
+//! run at once per queue and what the busy question does. Read only, as the page saved them.
+use std::path::Path;
+
+use prw_core::settings;
+
+/// The queues of passes, each with its own workers: `prs` is other people's PRs.
+pub const QUEUES: [(&str, &str); 2] = [("prs", "PR-review"), ("mine", "My PRs")];
+const AT_ONCE_MOST: u64 = 8;
+const MAX_WAIT: i64 = 900;
+
+pub struct Rules {
+    pub on: bool,
+    pub max_lines: Option<u32>,
+    pub max_per_day: Option<u32>,
+    /// Seconds a PR may wait behind smaller ones before it goes ahead of them; 0: smallest first only.
+    pub max_wait: i64,
+    pub hours: Option<(u32, u32)>,
+}
+
+fn number(setting: &serde_json::Value, key: &str) -> Option<u64> {
+    setting[key].as_u64().filter(|n| *n > 0)
+}
+
+pub fn read(state_dir: &Path) -> Rules {
+    let review = settings::setting(state_dir, "auto_review");
+    Rules {
+        on: review["on"].as_bool().unwrap_or(true),
+        max_lines: number(&review, "max_lines").and_then(|n| u32::try_from(n).ok()),
+        max_per_day: number(&review, "max_per_day").and_then(|n| u32::try_from(n).ok()),
+        max_wait: review["max_wait"].as_i64().unwrap_or(MAX_WAIT).max(0),
+        hours: settings::working_hours(state_dir),
+    }
+}
+
+impl Rules {
+    /// Why a PR of `lines` lines does not get a pass, if it is over the size limit.
+    pub fn too_big(&self, lines: u32) -> Option<String> {
+        self.max_lines
+            .filter(|max| lines > *max)
+            .map(|max| format!("{lines} lines is over the limit of {max} lines"))
+    }
+}
+
+/// Automatic review takes the PRs of `repo` by itself: the global switch and the repo's own (on until it is turned off).
+pub fn auto_on(state_dir: &Path, rules: &Rules, repo: &str) -> bool {
+    let entry = settings::setting(state_dir, "repos");
+    let own = entry
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|one| {
+            one["name"].as_str() == Some(repo)
+                || one["repo"]
+                    .as_str()
+                    .is_some_and(|full| full.rsplit('/').next() == Some(repo))
+        })
+        .and_then(|one| one["auto_review"].as_bool());
+    rules.on && own.unwrap_or(true)
+}
+
+/// How many passes of `queue` run at once (1 to 8, 1 unless the settings say more).
+pub fn at_once(state_dir: &Path, queue: &str) -> usize {
+    let found = settings::setting(state_dir, "auto_review")["at_once"][queue].as_u64();
+    usize::try_from(
+        found
+            .filter(|n| (1..=AT_ONCE_MOST).contains(n))
+            .unwrap_or(1),
+    )
+    .unwrap_or(1)
+}
+
+/// What a PR sent to the front of a full queue does: `ask`, `pause`, `add` or `wait`.
+pub fn when_busy(state_dir: &Path) -> String {
+    match settings::setting(state_dir, "auto_review")["when_busy"].as_str() {
+        Some(how @ ("pause" | "add" | "wait")) => how.into(),
+        _ => "ask".into(),
+    }
+}
+
+/// The queue's name in words, and whether it is one.
+pub fn worker(queue: &str) -> Option<&'static str> {
+    QUEUES
+        .iter()
+        .find(|(name, _)| *name == queue)
+        .map(|(_, worker)| *worker)
+}
+
+pub const MOST: u64 = AT_ONCE_MOST;

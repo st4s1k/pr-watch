@@ -1,5 +1,17 @@
-//! The state table of a review pass: queued, running, paused, ended.
+//! A review pass: its state table (queued, running, paused, ended), when passes start and in what order. The queue's
+//! presses (`press`) are the page's Review now, Stop, Pause and the rest; `act` is what the app does after each check.
 #![deny(clippy::wildcard_enum_match_arm)]
+pub mod act;
+mod holds;
+mod limit;
+mod pass;
+pub mod press;
+mod queue;
+mod rules;
+mod start;
+mod time;
+mod view;
+
 use prw_core::states;
 use prw_core::table::{build, First, Move, Owner, Registry, StateDef, TableDef, Who};
 
@@ -35,15 +47,19 @@ fn def(state: Pass) -> StateDef {
 const APP: &[Who] = &[Who::App];
 const SESSION: &[Who] = &[Who::Session];
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
+const APP_OR_YOU: &[Who] = &[Who::App, Who::You];
+const YOU: &[Who] = &[Who::You];
 
 const FIRST: [First<Pass>; 1] = [("queue", Pass::Queued, APP)];
 
-const MOVES: [Move<Pass>; 7] = [
+const MOVES: [Move<Pass>; 9] = [
     (Pass::Queued, "start", Pass::Running, APP),
     (Pass::Queued, "drop", Pass::Ended, APP),
     (Pass::Running, "done", Pass::Ended, SESSION),
-    (Pass::Running, "pause", Pass::Paused, APP),
-    (Pass::Paused, "resume", Pass::Running, APP),
+    (Pass::Running, "stop", Pass::Ended, YOU),
+    (Pass::Running, "pause", Pass::Paused, APP_OR_YOU),
+    (Pass::Paused, "resume", Pass::Running, APP_OR_YOU),
+    (Pass::Paused, "stop", Pass::Ended, YOU),
     (Pass::Paused, "drop", Pass::Ended, APP),
     (Pass::Ended, "again", Pass::Running, APP_OR_SESSION),
 ];

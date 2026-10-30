@@ -316,5 +316,5 @@ The dev board is a window of its own, the Rust crate `board-window/` drawn with 
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
 this laggy devboard plugin/mod"). Open it: `/devboard` in a session in the clone. When main has newer window code, a
 "Restart to update" button shows beside Live: it builds, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
-the runners' limit of 20).
+the runners' limit of 20), and left of that the stuck state ("Nothing stuck", or a red "N stuck" that opens the list).
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

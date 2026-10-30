@@ -1,43 +1,86 @@
-// The header bar: the board's name and what it shows, and at the right that it is live, with Restart to update
-// beside it when main has newer program code (restart.rs). Words as the terminal board's (Header.tsx).
+// The header bar: the board's name and what it shows, and at the right, from the right: that it is live, Restart to
+// update beside it when main has newer program code (restart.rs), the Mac's load (loadmeter.rs) and what is stuck
+// (stuck.rs). Words as the terminal board's (Header.tsx). A narrow window drops, by measured room, "follows changes",
+// the subtitle, the load's cores and the time, in that order (the maintainer, 2026-10-30: "this could be in the top
+// thingy where Live is").
 use crate::controls::dot;
 use crate::loadmeter;
 use crate::read::text;
 use crate::restart;
+use crate::stuck;
 use crate::theme::{regular, semibold, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
+use crate::widths::width;
 use crate::Board;
 use eframe::egui::{Align, Label, Layout, RichText, Ui};
 
+const FOLLOWS: &str = "follows changes";
+const SUBTITLE: &str = "What the development flow runs";
+const GAP: f32 = 8.0; // the room one part keeps beside the next
+const SIDES: f32 = 40.0; // the bar's edges, the spacer between the load and the stuck state, the fixed gaps
+
+/// Which of the four droppable parts show, in the order they are kept (time, cores, subtitle, follows changes), from
+/// their widths: the last goes first, until the rest and the fixed parts fit in `room`
+pub fn fit(room: f32, fixed: f32, parts: [f32; 4]) -> [bool; 4] {
+    let mut kept = [false; 4];
+    let mut used = fixed;
+    for (i, w) in parts.iter().enumerate() {
+        used += w + GAP;
+        if used > room {
+            break;
+        }
+        kept[i] = true;
+    }
+    kept
+}
+
 /// The header bar: the board's name and what it shows, and at the right that it is live
 pub fn header(ui: &mut Ui, b: &mut Board) {
-    ui.horizontal(|ui| {
+    let ctx = ui.ctx().clone();
+    let now = text(&b.read, "now").to_string();
+    let n = stuck::sentences(&b.read).len();
+    let fixed = width(&ctx, "pr-watch dev", semibold(TITLE))
+        + width(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
+        + 8.0 // the dot
+        + restart::width(&ctx, b)
+        + loadmeter::width(&ctx)
+        + stuck::width(ui, n)
+        + SIDES;
+    let parts = [
+        width(&ctx, &now, semibold(BODY)),
+        loadmeter::cores_width(&ctx),
+        width(&ctx, SUBTITLE, regular(BODY)),
+        width(&ctx, FOLLOWS, regular(SMALL)),
+    ];
+    let [time, cores, subtitle, follows] = fit(ui.available_width(), fixed, parts);
+    ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.add_space(4.0);
-        ui.label(
-            RichText::new("pr-watch dev")
-                .font(semibold(TITLE))
-                .color(TEXT),
-        );
-        ui.add(Label::new(RichText::new("What the development flow runs").color(TEXT3)).truncate());
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        if follows {
+            ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
+        }
+        if time {
+            ui.label(RichText::new(&now).font(semibold(BODY)).color(TEXT2));
+        }
+        // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
+        let (words, colour) = if b.read_failed {
+            ("Read failed", RED)
+        } else if b.read.is_null() {
+            ("Reading", TEXT3)
+        } else {
+            ("Live", GREEN)
+        };
+        ui.label(RichText::new(words).color(colour));
+        dot(ui, colour, true);
+        restart::button(ui, b); // left of Live
+        loadmeter::show(ui, cores); // and left of that: the Mac's load
+        ui.add_space(12.0);
+        stuck::show(ui, b); // and left of that: what is stuck
+        // the title takes what is left
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add_space(4.0);
-            ui.label(RichText::new("follows changes").font(regular(SMALL)).color(TEXT3));
-            ui.label(
-                RichText::new(text(&b.read, "now"))
-                    .font(semibold(BODY))
-                    .color(TEXT2),
-            );
-            // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
-            let (words, colour) = if b.read_failed {
-                ("Read failed", RED)
-            } else if b.read.is_null() {
-                ("Reading", TEXT3)
-            } else {
-                ("Live", GREEN)
-            };
-            ui.label(RichText::new(words).color(colour));
-            dot(ui, colour, true);
-            restart::button(ui, b); // left of Live
-            loadmeter::show(ui); // and left of that: the Mac's load
+            ui.add(Label::new(RichText::new("pr-watch dev").font(semibold(TITLE)).color(TEXT)).truncate());
+            if subtitle {
+                ui.add(Label::new(RichText::new(SUBTITLE).color(TEXT3)).truncate());
+            }
         });
-    });
+    }));
 }

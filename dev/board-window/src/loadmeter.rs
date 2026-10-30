@@ -1,16 +1,16 @@
 // The Mac's load in the header bar, left of Live (the maintainer, 2026-10-30: "I wanna see mac load here", "I want some
 // text + visuals", "B, cells up to 20"): "Load 12.0 · 10 cores" and 10 cells that fill up to the runners' limit. The
 // runners hold new work above that limit: twice the cores, or the setting `testfix.load` in the config when it is set.
-// It reads the system at most every 5 s while the header is drawn and never asks for a frame of its own.
+// The cores go when the header says so (header.rs: it measures its room). It reads the system at most every 5 s while the header is drawn and never asks for a frame of its own.
 use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
-use eframe::egui::{pos2, vec2, Color32, Id, Rect, Response, RichText, Sense, Ui};
+use crate::widths;
+use eframe::egui::{pos2, vec2, Color32, Context, Id, Rect, Response, RichText, Sense, Ui};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const CELLS: usize = 10;
 const EVERY: Duration = Duration::from_secs(5);
-const CORES_FROM: f32 = 460.0; // below this much room left, the cores go before the cells do
 
 /// The 1-minute load, the cores, and the load the runners hold above
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -74,7 +74,7 @@ fn read() -> Option<Meter> {
 }
 
 /// The meter in the header: read again when the last reading is 5 s old
-pub fn show(ui: &mut Ui) {
+pub fn show(ui: &mut Ui, cores: bool) {
     let id = Id::unique("load-meter");
     let kept: Option<(Instant, Option<Meter>)> = ui.data(|d| d.get_temp(id));
     let meter = match kept {
@@ -85,12 +85,27 @@ pub fn show(ui: &mut Ui) {
             m
         }
     };
-    draw(ui, meter);
+    draw(ui, meter, cores);
+}
+
+/// How wide the meter is drawn without its cores: "Load", a figure of up to five characters and the cells
+pub fn width(ctx: &Context) -> f32 {
+    let spacing = ctx.global_style().spacing.item_spacing.x;
+    widths::width(ctx, "Load", regular(BODY)) + widths::width(ctx, "888.8", semibold(BODY)) + CELLS as f32 * 4.0 - 1.0 + 2.0 * spacing
+}
+
+/// How wide " · N cores" is drawn, with the gap before it; none when the cores cannot be read
+pub fn cores_width(ctx: &Context) -> f32 {
+    let Ok(n) = std::thread::available_parallelism() else { return 0.0 };
+    widths::width(ctx, &cores_words(n.get()), regular(BODY)) + ctx.global_style().spacing.item_spacing.x
+}
+
+fn cores_words(cores: usize) -> String {
+    format!("\u{b7} {cores} cores")
 }
 
 /// The words and the cells; "Load -" with no cells and no colour when there is no reading. The hover sits on each part.
-pub fn draw(ui: &mut Ui, meter: Option<Meter>) {
-    let wide = ui.available_width() > CORES_FROM;
+pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let Some(m) = meter.filter(|m| m.cores > 0) else {
@@ -102,8 +117,8 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>) {
         ui.label(text("Load".into(), regular(BODY), TEXT3)).on_hover_text(&tip);
         let number = if m.load > m.cores as f32 { m.colour() } else { TEXT2 };
         ui.label(text(format!("{:.1}", m.load), semibold(BODY), number)).on_hover_text(&tip);
-        if wide {
-            ui.label(text(format!("\u{b7} {} cores", m.cores), regular(BODY), TEXT3)).on_hover_text(&tip);
+        if cores {
+            ui.label(text(cores_words(m.cores), regular(BODY), TEXT3)).on_hover_text(&tip);
         }
         cells(ui, &m).on_hover_text(&tip);
     });

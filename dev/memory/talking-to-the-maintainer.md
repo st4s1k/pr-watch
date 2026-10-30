@@ -59,7 +59,8 @@ me links always".
 
 **How to apply:** with every SendUserFile (and every mention of a picture), put the absolute paths in the text too.
 And open each new mockup on screen yourself (`open <png>`) when you present it: 2026-10-27, "you didn't open the
-mockup".
+mockup". Again 2026-10-31, after a quiz that gave only a path: "you didn't show me what's drawn". So: `open` it and
+SendUserFile it (display render) BEFORE the quiz that asks about it, every time.
 
 ## Check an agent's claim before relaying it
 

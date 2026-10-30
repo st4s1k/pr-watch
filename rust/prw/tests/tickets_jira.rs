@@ -6,28 +6,12 @@
 mod common;
 
 use common::ghworld::{node, open_prs};
+use common::jiraworld::{base, check, issue, page, sandbox, start, SEARCH};
 use common::server::Server;
 use common::shape::reads;
 use common::PRW;
 use serde_json::{json, Value};
 use testkit::{FakeJira, Sandbox};
-
-const SEARCH: &str = "POST /rest/api/3/search/jql";
-
-fn issue(key: &str, title: &str, kind: &str, status: (&str, &str), sprint: Option<&str>) -> Value {
-    let mut fields = json!({"summary": title, "status": {"name": status.0, "statusCategory": {"key": status.1}},
-        "issuetype": {"name": kind, "subtask": kind == "Sub-task"}, "priority": {"name": "High"},
-        "assignee": {"accountId": "me-id", "displayName": "Me"}, "customfield_10016": 3.0});
-    if let Some(state) = sprint {
-        fields["customfield_10020"] = json!([{"id": 42, "name": "Sprint 42", "state": state,
-            "startDate": "2026-10-26T09:00:00.000Z", "endDate": "2026-11-09T09:00:00.000Z"}]);
-    }
-    json!({"key": key, "fields": fields})
-}
-
-fn page(issues: &[Value]) -> String {
-    json!({"issues": issues, "isLast": true}).to_string()
-}
 
 fn transitions(listed: &[(&str, &str, &str, &str)]) -> String {
     let moves: Vec<Value> = listed
@@ -50,36 +34,6 @@ fn status_comment(says: &str) -> String {
     .to_string()
 }
 
-/// The routes every world has: who you are, the field names, the project's statuses, and the sprint's three tickets.
-fn base(mine: &[Value]) -> Vec<(String, String)> {
-    vec![
-        ("GET /rest/api/3/myself".into(), r#"{"accountId": "me-id", "displayName": "Me"}"#.into()),
-        ("GET /rest/api/3/field".into(), r#"[{"id": "customfield_10020", "name": "Sprint"}, {"id": "customfield_10016", "name": "Story Points"}]"#.into()),
-        ("GET /rest/api/3/project/api/statuses".into(), r#"[{"statuses": [{"name": "To Do"}, {"name": "In Progress"}, {"name": "Pending"}, {"name": "Closed"}]}]"#.into()),
-        (SEARCH.into(), page(mine)),
-        (SEARCH.into(), page(&[])),
-    ]
-}
-
-fn start(routes: &[(String, String)]) -> FakeJira {
-    let list: Vec<(&str, &str)> = routes
-        .iter()
-        .map(|(k, v)| (k.as_str(), v.as_str()))
-        .collect();
-    FakeJira::start(&list)
-}
-
-fn sandbox(jira: &FakeJira, moves: Value) -> Sandbox {
-    let s = Sandbox::new(PRW);
-    s.config(
-        &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
-            "tickets": {"jira_moves": moves}})
-        .to_string(),
-    );
-    s.jira_login();
-    s
-}
-
 fn moves(pr: (&str, &str), merge: (&str, &str), story: (&str, &str)) -> Value {
     let one = |(status, how): (&str, &str)| json!({"status": status, "how": how});
     json!({"start": {"status": "—", "how": "auto"}, "pr": one(pr), "merge": one(merge), "story": one(story)})
@@ -99,12 +53,6 @@ fn pr(s: &Sandbox, merged: bool) {
             ),
         )],
     );
-}
-
-fn check(s: &Sandbox) -> Value {
-    let run = s.prw(&["check", "--once", "--json"]);
-    assert_eq!(run.code, 0, "{}", run.err);
-    run.json()
 }
 
 fn sent(jira: &FakeJira) -> Vec<(String, String)> {
@@ -222,7 +170,10 @@ fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions
     reads(&shown, "tickets");
     assert_eq!(shown["groups"][0]["title"], "Sprint 42");
     assert_eq!(row(&shown, "API-1")["status"], "In Progress");
-    assert_eq!(row(&shown, "API-2")["now"]["text"], "PR #167 · on My PRs");
+    assert_eq!(
+        row(&shown, "API-2")["now"]["text"],
+        "#167 open · waits for GitHub"
+    );
     assert_eq!(row(&shown, "API-3")["status"], "Done");
     assert_eq!(row(&shown, "API-2")["points"], "3 pts");
     // the point is final: the next check moves nothing more

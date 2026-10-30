@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 pub mod ghworld;
 pub mod gitworld;
+pub mod jiraworld;
 pub mod server;
 pub mod shape;
 

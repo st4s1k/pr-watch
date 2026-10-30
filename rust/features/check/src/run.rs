@@ -168,7 +168,7 @@ pub fn once(
     prw_fix::act::run(&mut ctx, state_dir);
     prw_reviews::act::run(&mut ctx, state_dir);
     prw_merge::act::run(&mut ctx, state_dir);
-    let jira = prw_tickets::check(state_dir, ctx.conn, now);
+    let jira = prw_tickets::check(state_dir, ctx.reg, ctx.conn, now);
     let report = Report {
         repos: repos.len(),
         calls: calls.len(),

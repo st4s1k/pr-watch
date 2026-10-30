@@ -59,7 +59,7 @@ pub fn rows(state_dir: &std::path::Path) -> Vec<(&'static str, Row)> {
         .collect()
 }
 
-fn lowered(text: &str) -> String {
+pub(crate) fn lowered(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or(String::new(), |first| {
         first.to_lowercase().chain(chars).collect()

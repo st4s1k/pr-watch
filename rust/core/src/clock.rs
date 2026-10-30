@@ -1,6 +1,8 @@
 //! Now and stamps. `PRW_NOW` fixes the time for tests: `YYYY-MM-DDTHH:MM:SSZ` or `YYYY-MM-DD` (midnight).
 //! All stamps are UTC seconds since 1970; a day is a `YYYY-MM-DD` string.
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use chrono::{Local, Offset, TimeZone};
 
 pub const DAY: i64 = 86_400;
 
@@ -14,6 +16,44 @@ pub fn now() -> i64 {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
         })
+}
+
+/// Minutes since midnight in local time at `secs` (the system's zone). `PRW_ZONE_OFFSET_MINUTES` fixes the zone for
+/// tests, the same on all three systems.
+pub fn local_minutes(secs: i64) -> u32 {
+    let fixed = std::env::var("PRW_ZONE_OFFSET_MINUTES")
+        .ok()
+        .and_then(|minutes| minutes.parse::<i64>().ok());
+    let offset = fixed.map_or_else(
+        || {
+            Local
+                .timestamp_opt(secs, 0)
+                .single()
+                .map_or(0, |at| i64::from(at.offset().fix().local_minus_utc()))
+        },
+        |minutes| minutes * 60,
+    );
+    let local = (secs + offset).rem_euclid(DAY);
+    u32::try_from(local / 60).unwrap_or(0) % (24 * 60)
+}
+
+/// The real time that `secs` of the clock's time take: `PRW_TIME_SCALE=120` makes a minute half a second, so a test
+/// of intervals needs no long sleep.
+pub fn real(secs: f64) -> Duration {
+    Duration::from_secs_f64(secs / scale())
+}
+
+/// The clock's seconds since `since` (real time times `PRW_TIME_SCALE`).
+pub fn elapsed(since: Instant) -> f64 {
+    since.elapsed().as_secs_f64() * scale()
+}
+
+fn scale() -> f64 {
+    std::env::var("PRW_TIME_SCALE")
+        .ok()
+        .and_then(|scale| scale.parse::<f64>().ok())
+        .filter(|scale| *scale >= 1.0)
+        .unwrap_or(1.0)
 }
 
 /// `2026-10-31T09:30:00Z` for `secs`.
@@ -81,6 +121,16 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_minutes_follow_the_zone() {
+        let noon = parse("2026-11-02T12:30:00Z").unwrap();
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "-90");
+        assert_eq!(local_minutes(noon), 11 * 60);
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "720");
+        assert_eq!(local_minutes(noon), 30);
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    }
 
     #[test]
     fn stamps_and_days_round_trip() {

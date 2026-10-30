@@ -5794,3 +5794,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   prw closes a session past them.
   Why: the maintainer, 2026-10-30, "Sessions in prw" part 4; on 2026-10-29 two plan sessions sat idle 12 h on a Mac that
   was swapping.
+- **The check loop runs inside `prw serve`, one check at a time (prw, 2026-10-30).** A check starts at once, then
+  `check_interval` seconds after the last one ended (60 by default, 30 at least); outside the working hours it waits
+  `after_hours_interval` (3600, 60 at least); 0 is Manual in both, and then only Check now checks. The hours are read in
+  local time. Check now pressed during a check waits for the next one. Shut down is kept in pr-watch.db and holds after a
+  restart until Power on; Power on checks at once, except in Manual. While GitHub cannot be reached nothing is checked:
+  one line, `paused: can't reach GitHub`, and one look every 30 s until it answers. A change on a PR you are in (a new
+  comment, an approval, a merge, a close, a required check turning red) is one line in `events.log` and one
+  notification by `notifications.on` and the kind's own switch, none outside the working hours; a PR prw sees for the
+  first time is no news. A change is one row of `KINDS` in `features/loop/src/events.rs`.
+  Why: the item "The check loop inside prw serve" (the maintainer, 2026-10-30, "No releases, bigger items"): one
+  process does what the LaunchAgent, the server and the review timer did.

@@ -1,5 +1,5 @@
 //! Logs: one line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. An
-//! event's target names its log (`state-machine`); any other goes to `actions`. The file is opened for each line, in
+//! event's target names its log (`state-machine`, `events`); any other goes to `actions`. The file is opened for each line, in
 //! append mode: it follows the daily step's rename on all three systems, and one line is one write, so the lines of
 //! many processes never mix. Logs hold only today: `rotate` moves each log of an earlier day to
 //! `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep logs for N days".
@@ -18,6 +18,7 @@ use tracing_subscriber::Layer;
 use crate::{clock, paths};
 
 pub const ACTIONS: &str = "actions";
+pub const EVENTS: &str = "events";
 pub const STATE_MACHINE: &str = "state-machine";
 const LONGEST: usize = 1000;
 
@@ -43,11 +44,10 @@ impl<S: Subscriber> Layer<S> for Lines {
         let mut line = Line::default();
         event.record(&mut line);
         let target = event.metadata().target();
-        let name = if target == STATE_MACHINE {
-            STATE_MACHINE
-        } else {
-            ACTIONS
-        };
+        let name = [STATE_MACHINE, EVENTS]
+            .into_iter()
+            .find(|name| *name == target)
+            .unwrap_or(ACTIONS);
         append(&self.state_dir, name, &line.0);
     }
 }
@@ -63,6 +63,11 @@ pub fn init(state_dir: &Path) {
 /// One line in the actions log.
 pub fn action(line: &str) {
     tracing::info!("{line}");
+}
+
+/// One line in the events log: what changed on a PR since the last check.
+pub fn event(line: &str) {
+    tracing::info!(target: "events", "{line}");
 }
 
 /// One line at the end of log `name`. A log that cannot be written never stops the work.

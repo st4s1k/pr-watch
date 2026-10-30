@@ -11,10 +11,10 @@ use std::process::ExitCode;
 
 use prw_core::table::Registry;
 use prw_core::wire::{finish, split_command, usage, Args, Reply};
-use prw_core::{home, log};
+use prw_core::{daily, home, log};
 
 const WORDS: &str =
-    "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, cards, libfile, host, attach, send, \
+    "version, db, paths, tables, state, check, logs rotate, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
      screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits";
 
 fn main() -> ExitCode {
@@ -56,12 +56,15 @@ fn run(raw: &[String]) -> Reply {
         ["paths"] => Ok(words::paths(&state_dir, &args)),
         ["tables"] => Ok(words::tables(&state_dir, &registry(), &args)),
         ["logs", "rotate"] => words::rotate(&state_dir),
-        ["daily"] => words::daily(&state_dir, &registry()),
+        ["daily"] => daily::run(&state_dir, &registry()),
         ["state", rest @ ..] => state::run(&state_dir, &registry(), &args, rest),
         ["check"] => check::run(&state_dir, &registry(), &args),
         ["serve"] => prw_serve::run(&state_dir, &args, registry()),
         ["cards"] => cards::run(&state_dir, &registry(), &args),
         ["quit"] => prw_serve::quit(&state_dir),
+        [word @ ("status" | "run" | "shutdown" | "power-on" | "reopen")] => {
+            prw_serve::press(&state_dir, word, args.json())
+        }
         ["host", id] => sessions::host(&state_dir, &args, id, command),
         ["attach", id] => sessions::attach(&state_dir, id),
         ["send", id, text @ ..] if !text.is_empty() => {

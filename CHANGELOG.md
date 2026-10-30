@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The check loop inside prw serve, part 1: checks, Check now, the power and the events
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw serve` now runs the checks itself, one at a time.
+- **Added** A check starts at once, then `check_interval` seconds after the last one ended. Outside the working hours it
+  waits `after_hours_interval`. In Manual (`0`) only Check now checks.
+- **Added** `prw status`, `prw run`, `prw shutdown`, `prw power-on` and `prw reopen` press the page's buttons. The same
+  words work in `POST /api/action`. Shut down holds after a restart until Power on.
+- **Added** When GitHub cannot be reached, nothing is checked and the actions log says `paused: can't reach GitHub`
+  once. The checks go on by themselves when it answers.
+- **Added** `GET /api/check-steps` gives the four steps of the last check with their seconds and lines. A new comment,
+  an approval, a merge, a close or a red check is one line in `events.log` and one notification.
+- **Added** Once a day the logs move to the archive and the old rows go, as `prw daily` does.
+
 ### Sessions in prw, part 4: hooks, the page's terminal and the hook for your own sessions
 
 - **Added** Nothing changes for you yet: `prw` is not released. Its sessions now tell it what they do through Claude's

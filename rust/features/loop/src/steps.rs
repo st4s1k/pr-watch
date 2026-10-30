@@ -26,6 +26,21 @@ pub fn shown(state_dir: &Path) -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
+/// A check that began and did not end, and began less than `SINCE` ago (one that died is not running for ever).
+pub fn running(state_dir: &Path, now: i64) -> bool {
+    on(&shown(state_dir), now)
+}
+
+const SINCE: i64 = 15 * 60;
+
+fn on(round: &Value, now: i64) -> bool {
+    round["endedAt"].is_null()
+        && round["startedAt"]
+            .as_str()
+            .and_then(clock::parse)
+            .is_some_and(|began| (0..SINCE).contains(&(now - began)))
+}
+
 fn save(state_dir: &Path, round: &Value) {
     if let Ok(mut conn) = store::open(&paths::db(state_dir)) {
         let _ = keep::serve_put(&mut conn, KEY, &round.to_string());
@@ -187,4 +202,19 @@ pub fn failed(state_dir: &Path, why: &str, ended: i64) {
     }
     round["endedAt"] = json!(clock::stamp(ended));
     save(state_dir, &round);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_check_runs_from_its_start_to_its_end_or_a_quarter_hour() {
+        let began = clock::parse("2026-10-30T08:00:00Z").unwrap();
+        let round = |ended: Value| json!({"startedAt": clock::stamp(began), "endedAt": ended});
+        assert!(on(&round(Value::Null), began + 60));
+        assert!(!on(&round(json!(clock::stamp(began + 30))), began + 60));
+        assert!(!on(&round(Value::Null), began + SINCE));
+        assert!(!on(&json!({}), began));
+    }
 }

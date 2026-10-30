@@ -1,7 +1,7 @@
 // ---------- My tickets: your Jira tickets, one line each, grouped by where the work is ----------
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
-// tab opens. The band: "My tickets 12 · read from Jira 14:41" ("· Jira did not answer 14:46" amber, the last read
-// greyed), a line under it only with a button or as the answer ("Connect Jira to see your tickets." with a button to
+// tab opens. The band: "My tickets 12 · as of 14:41", "· checking now" behind it while a check runs ("· Jira did not answer 14:46 · as
+// of 14:41" amber, the last list kept), a line under it only with a button or as the answer ("Connect Jira to see your tickets." with a button to
 // Settings › Jira; "No open ticket of yours, from Jira at 14:41"), with a Jira
 // login the flow (ui/mineflow/'s stepper: Plan, Build, "then My PRs: Review, Fix, Push, Merge"), then the
 // groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, outside this sprint"), or a fold,
@@ -176,7 +176,7 @@ const myTickets = (() => {
     const cls = "band tickets" + (a.stale ? " stale" : "");
     return html`<section class=${cls} aria-label="My tickets" ref=${ref}>
       <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}${
-        a.lastRead && html` <span class="mtread">· ${a.lastRead}</span>`}</span>${
+        a.lastRead && html` <span class="mtread">· ${a.lastRead}${a.checking ? " · checking now" : ""}</span>`}</span>${
         a.login && html`<${newTicket.Button} on=${ticketSide.asked()} onClick=${() => ticketSide.ask(!ticketSide.asked())}/>`}</h2>
       ${a.note && html`<p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>`}

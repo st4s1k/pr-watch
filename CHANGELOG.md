@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets opens on the last list
+
+- **Changed** My tickets now shows the last list at once when you open it, with its time ("as of 14:41"). While Jira is read again it says "checking now" and updates the list in place.
+- **Changed** "Reading your tickets…" shows only before the first read was ever kept.
+- **Fixed** After a failed read the last list stays. The title says "Jira did not answer 14:46 · as of 14:41".
+
+### My tickets opens on the last list
+
+- **Changed** My tickets now shows the last list at once when you open it, with its time ("as of 14:41"). While Jira is read again it says "checking now" and updates the list in place.
+- **Changed** "Reading your tickets…" shows only before the first read was ever kept.
+- **Fixed** After a failed read the last list stays. The title says "Jira did not answer 14:46 · as of 14:41".
+
 ### Chats in prw: the chat part, the read list, the Ticket chat and the New ticket chat
 
 - **Added** Nothing changes for you until the switch. `prw` now runs every chat: each has its own session, started when it opens and ended after 30 idle minutes. Its thread stays after a restart.

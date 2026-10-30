@@ -9,8 +9,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { agyReady, missed, noMiss, rest, setAntigravity } from '../antigravity.mjs'
 import { creditUsedUp } from '../apikey.mjs'
-import { setCloud, setSource } from '../sources.mjs'
-import { settingsAt } from '../tools/settings.mjs'
+import { setSource } from '../sources.mjs'
+import { agyOnAt, settingsAt } from '../tools/settings.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const root = (it) => {
@@ -24,10 +24,10 @@ const picks = (t) => JSON.parse(readFileSync(join(t, 'state', 'sessions.json'), 
 test('setSource keeps each runner\'s pick and leaves the other lanes alone', (it) => {
   const t = root(it)
   setSource(t, 'bugs', 'api')
-  setSource(t, 'tools', 'cloud')
-  assert.deepEqual(['', 'bugs', 'testfix', 'tools'].map((l) => picks(t)[l].source), ['api', 'api', 'api', 'cloud'])
+  setSource(t, 'tools', 'antigravity')
+  assert.deepEqual(['', 'bugs', 'testfix', 'tools'].map((l) => picks(t)[l].source), ['api', 'api', 'api', 'antigravity'])
   setSource(t, '', 'subscription')
-  assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['subscription', 'api', 'cloud'])
+  assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['subscription', 'api', 'antigravity'])
 })
 
 test('with api-key.on a runner on the API credit says api, one on the subscription says subscription', (it) => {
@@ -49,15 +49,6 @@ test('the credit running out turns the API runner\'s source to the subscription'
   assert.equal(picks(t).bugs.source, 'api')                  // the pick stays
 })
 
-test('setCloud on puts cloud.on, off takes it away', (it) => {
-  const t = root(it)
-  const flag = join(t, 'state', 'cloud.on')
-  setCloud(join(t, 'state'), true)
-  assert.ok(existsSync(flag))
-  setCloud(join(t, 'state'), false)
-  assert.equal(existsSync(flag), false)
-})
-
 test('Antigravity: every runner can pick it; it runs with antigravity.on and no wait ahead, else the subscription', (it) => {
   const t = root(it)
   const state = join(t, 'state')
@@ -72,6 +63,18 @@ test('Antigravity: every runner can pick it; it runs with antigravity.on and no 
   writeFileSync(join(state, 'antigravity-until'), `${Math.round(Date.now() / 1000) - 60}\n`)   // the wait passed
   assert.equal(source(t, 'tools'), 'antigravity')
   assert.ok(agyReady(state, new Date()))
+})
+
+test('agyOnAt: on only while the lane picked Antigravity, the switch is on and no refusal wait runs', (it) => {
+  const t = root(it)
+  const state = join(t, 'state')
+  setSource(t, 'tools', 'antigravity')
+  setSource(t, 'bugs', 'api')
+  assert.equal(agyOnAt(t, 'tools'), false)                     // the switch is off
+  setAntigravity(state, true)
+  assert.deepEqual([agyOnAt(t, 'tools'), agyOnAt(t, 'bugs')], [true, false])
+  rest(state, Date.now() / 1000 + 600)                         // a refusal wait runs
+  assert.equal(agyOnAt(t, 'tools'), false)
 })
 
 test('rest says whether it began a wait; pressing on clears the wait and the misses', (it) => {
@@ -90,7 +93,7 @@ test('rest says whether it began a wait; pressing on clears the wait and the mis
   assert.equal(existsSync(join(state, 'antigravity.on')), false)
 })
 
-test('run-queue.sh source and cloud: "runner" is the feature runner\'s lane; a wrong word writes nothing', async (it) => {
+test('run-queue.sh source: "runner" is the feature runner\'s lane; a wrong word writes nothing', async (it) => {
   const t = root(it)
   const run = async (tool, args) => {
     const before = process.env.PR_WATCH_TOOLS
@@ -102,10 +105,8 @@ test('run-queue.sh source and cloud: "runner" is the feature runner\'s lane; a w
       else process.env.PR_WATCH_TOOLS = before
     }
   }
-  await run('source', ['runner', 'cloud'])
-  assert.equal(picks(t)[''].source, 'cloud')
-  await run('cloud', ['on'])
-  assert.ok(existsSync(join(t, 'state', 'cloud.on')))
+  await run('source', ['runner', 'api'])
+  assert.equal(picks(t)[''].source, 'api')
   await run('source', ['tools', 'antigravity'])
   await run('antigravity', ['on'])
   assert.ok(existsSync(join(t, 'state', 'antigravity.on')))
@@ -113,8 +114,8 @@ test('run-queue.sh source and cloud: "runner" is the feature runner\'s lane; a w
   await assert.rejects(() => run('antigravity', ['maybe']), /usage/)
   await run('source', ['tools', 'api'])
   for (const bad of [['x', 'api'], ['bugs', 'x'], ['bugs'], []]) await assert.rejects(() => run('source', bad), /usage/)
-  await assert.rejects(() => run('cloud', ['maybe']), /usage/)
-  assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['cloud', 'api', 'api'])   // nothing else written
+  await assert.rejects(() => run('source', ['runner', 'cloud']), /usage/)       // the cloud left the sources
+  assert.deepEqual(['', 'bugs', 'tools'].map((l) => picks(t)[l].source), ['api', 'api', 'api'])   // nothing else written
 })
 
 // setSetting in a node of its own (a second writer, as the board's presses and the runner are)
@@ -138,9 +139,9 @@ test('a write while another holds the lock waits, then applies on the newest fil
   const file = join(t, 'state', 'sessions.json')
   mkdirSync(file + '.lock')                                 // another writer holds it
   setTimeout(() => {
-    writeFileSync(file, JSON.stringify({ tools: { source: 'cloud' } }))   // that writer's result, then it lets go
+    writeFileSync(file, JSON.stringify({ tools: { source: 'antigravity' } }))   // that writer's result, then it lets go
     rmSync(file + '.lock', { recursive: true })
   }, 300)
   await writer(t, 'bugs', 'workflows', 'true')
-  assert.deepEqual([picks(t).bugs.workflows, picks(t).tools.source], [true, 'cloud'])   // the newest file, plus the change
+  assert.deepEqual([picks(t).bugs.workflows, picks(t).tools.source], [true, 'antigravity'])   // the newest file, plus the change
 })

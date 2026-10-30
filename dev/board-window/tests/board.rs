@@ -546,20 +546,20 @@ fn settings_show_the_read_s_source() {
     );
     h.get_by_label("source tools").click();
     settle(&mut h);
-    h.query_all(By::new().label("Cloud"))
-        .find(|n| n.accesskit_node().role() != Role::Label) // the dropdown's, not the cloud switch's name
-        .expect("Cloud in the Source dropdown")
+    h.query_all(By::new().label("Subscription"))
+        .find(|n| n.accesskit_node().role() != Role::Label)
+        .expect("Subscription in the Source dropdown")
         .click();
     settle(&mut h);
     assert!(
-        h.state().presses.iter().any(|p| p == "source tools: Cloud"),
+        h.state().presses.iter().any(|p| p == "source tools: Subscription"),
         "the pick was not recorded: {:?}",
         h.state().presses
     );
     assert_eq!(
         sources(&h)[3],
-        "Cloud",
-        "the tools runner's Source does not show Cloud"
+        "Subscription",
+        "the tools runner's Source does not show Subscription"
     );
     let settings = card(&h, "SETTINGS").frame;
     h.set_size(egui::vec2(WIDE, settings.max.y + 32.0)); // the whole board open is past what one texture holds

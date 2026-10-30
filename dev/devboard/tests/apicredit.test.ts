@@ -1,6 +1,6 @@
 // The SETTINGS card's two master switches (the maintainer, 2026-10-24 and 2026-10-25): "API credit ● on  $3.40 spent ·
-// Billing ↗" and "cloud ○ off  Usage ↗", no balance, no "of $200", no end date; each switch pressed runs run-queue.sh
-// api-credit|cloud on|off, a read of state/api-credit.json says the dollars, the fallback's "used up" shows the switch off
+// Billing ↗" and "Antigravity ○ off  Usage ↗", no balance, no "of $200", no end date; each switch pressed runs run-queue.sh
+// api-credit|antigravity on|off, a read of state/api-credit.json says the dollars, the fallback's "used up" shows the switch off
 // with its time, and NOW's title says "on the API credit" only while every running runner is on it.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'

@@ -14,7 +14,7 @@
 // Without --item the stage moves on for the item already there. --by says who builds it, the board's "built by the tools
 // runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at
 // that stage now (the tools runner's "done" once its restart is over). --link: a web page for the stage, as the note,
-// kept only by the call that names it (a cloud session's, while it builds the item: runner/ts/cloud.ts). --failed: the
+// kept only by the call that names it. --failed: the
 // check failed on WHAT ("tests", "type check") and a fix session is on it; the record keeps the failure's time
 // (failed.at) for the board, and only the call that names it (the next check call, or another stage, drops it). Writes
 // state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it

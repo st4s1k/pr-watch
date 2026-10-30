@@ -73,10 +73,6 @@ pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
         json!(kept.read(&state.join("api-key.on")).is_some()),
     );
     read.insert(
-        "cloud_on".into(),
-        json!(kept.read(&state.join("cloud.on")).is_some()),
-    );
-    read.insert(
         "antigravity_on".into(),
         json!(kept.read(&state.join("antigravity.on")).is_some()),
     );

@@ -1,6 +1,6 @@
 // The runners' session settings: a block each under the board's top, a plan line and a build line, each with the model
 // and the effort dropdowns (/model's five rows with version and line; default, by size, low to max), the build line's workflows a button,
-// a source radio per runner (subscription, API credit or cloud),
+// a source radio per runner (subscription, API credit or Antigravity),
 // "default" saying which; a pick shows at once and is written to state/sessions.json, the latest last; Watch says what
 // a running session runs on.
 import { expect } from 'claude-code/testing'
@@ -42,9 +42,10 @@ test('the effort options: default, by size, low to max, the one set kept; a pick
   expect(changed(s, 'build.model', 'opus').build.model).toBe('opus')
   expect(changed(s, 'plan.effort', 'low').plan.effort).toBe('low')
   expect(changed(s, 'workflows').workflows).toBe(true)
-  expect(changed(s, 'source', 'cloud')).toEqual({ ...s, source: 'cloud' })                           // the source alone
+  expect(changed(s, 'source', 'antigravity')).toEqual({ ...s, source: 'antigravity' })                      // the source alone
   expect(changed(s, 'source', 'x')).toEqual(s)                                                       // not one of the sources: nothing
-  expect([inEffect('api', false, true), inEffect('cloud', true, false), inEffect('cloud', false, true), inEffect('subscription', false, false)])
-    .toEqual(['subscription', 'subscription', 'cloud', 'subscription'])                              // a pick counts while its master is on
-  expect([inEffect('antigravity', false, false), inEffect('antigravity', false, false, true)]).toEqual(['subscription', 'antigravity'])
+  expect([inEffect('api', false), inEffect('api', true), inEffect('subscription', false)])
+    .toEqual(['subscription', 'api', 'subscription'])                                                // a pick counts while its master is on
+  expect([inEffect('antigravity', false, false), inEffect('antigravity', false, true)]).toEqual(['subscription', 'antigravity'])
+  expect(changed(s, 'source', 'cloud')).toEqual(s)                                                   // the cloud left the sources
 })

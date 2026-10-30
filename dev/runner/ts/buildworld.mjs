@@ -2,7 +2,7 @@
 // build folder; the queue folder (dev/queue/<lane>/, queuedir.mjs) with the tools inbox-take and groom; the usage
 // tool's gate; the daily groom (groomworld.mjs) and docs sweep (docsweepworld.mjs); a build session in ../pr-watch; the ship
 // beside the next build, in a node of its own; the replay and the park (shipworld.mjs); what the build folder has
-// uncommitted kept on a branch before each build (keepwork.mjs); a cloud build (cloudworld.mjs). Its folders and its
+// uncommitted kept on a branch before each build (keepwork.mjs). Its folders and its
 // STOP file: world.mjs's folders(); what else the lane has of its own (its list and queue folder) from LANE.
 import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,6 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { keyed, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
-import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
 import { groomOn } from './groom.ts'
@@ -32,6 +31,7 @@ import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
+import { agyOnAt } from './tools/settings.mjs'
 import { testsSection } from './testrules.ts'
 import { passWorld, vipWorld } from './waitsworld.mjs'
 import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readText, runTests, sayer, tool, toolLogged }
@@ -118,7 +118,7 @@ export function buildWorld(f, shipHow = undefined) {
     ...bugsWorld(f),
     ...saveWorld(f),
     ...planWorld(f),
-    ...cloudWorld(f, f.repo, f.dev),
+    agyOn: () => agyOnAt(f.t, f.lane),             // the lane runs on Antigravity: no usage gate
     lane: f.lane,
     dev: f.dev,
     list: lane.list,

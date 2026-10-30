@@ -2,7 +2,7 @@
 // "one row if it fits, two rows if doesnt"): a card wide enough for it has one row for each runner, named by its lane,
 // then its plan model and effort, build model and effort, source (dropdowns, one of several) and workflows (a
 // switch); a narrower one, as the top's left column (quiz "Two columns"), two rows, a model over its effort. Then the
-// API credit, the cloud and Antigravity, as a grid of facts (sources.rs). Words as the terminal board's SessionSettings.tsx.
+// API credit and Antigravity, as a grid of facts (sources.rs). Words as the terminal board's SessionSettings.tsx.
 use crate::controls::{face_width, flip, pick};
 use crate::read::text;
 use crate::run::cmd;

@@ -2,28 +2,21 @@
 // "one row if it fits, two rows if doesnt"): a card wide enough for it has one row for each runner, named by its lane,
 // then its plan model and effort, build model and effort, source (dropdowns, one of several) and workflows (a
 // switch); a narrower one, as the top's left column (quiz "Two columns"), two rows, a model over its effort. Then the
-// API credit and the cloud, as a grid of facts. Words as the terminal board's SessionSettings.tsx.
-use crate::cards::split;
-use crate::controls::{face_width, flip, pick, web_link};
+// API credit, the cloud and Antigravity, as a grid of facts (sources.rs). Words as the terminal board's SessionSettings.tsx.
+use crate::controls::{face_width, flip, pick};
 use crate::read::text;
-use crate::run::{cmd, Cmd};
+use crate::run::cmd;
 use crate::runners::RUNNERS;
-use crate::parts::{fill, grid};
+use crate::sources::{self, paint_line, source_line, source_pick, top, LINE_HIGH};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::theme::{regular, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, BODY, CONTROL_HIGH, TEXT, TEXT3};
 use crate::Board;
-use eframe::egui::{self, Align, Layout, RichText, Ui};
+use eframe::egui::{self, pos2, vec2, Align, Align2, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use serde_json::Value;
 
 /// Each runner's row named by the lane it builds, in RUNNERS' order
 const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Rust"];
-
-const SOURCES: [(&str, &str); 3] = [
-    ("subscription", "Subscription"),
-    ("api", "API credit"),
-    ("cloud", "Cloud"),
-];
 
 /// The table's inset on each side (tables.rs `inset`), taken off the card's width before the row is measured
 const INSET: f32 = 6.0;
@@ -46,27 +39,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 }
             })
         });
-    // each switch in a row of its own, in a grid with its name before it and its link after: a wrapped row parted
-    // Cloud from its Usage link. A hairline splits it from the table over it
-    split(ui);
-    grid(ui, "credit and cloud", 3, |ui| {
-        ui.label(RichText::new("API credit").color(TEXT2));
-        flip(ui, b, "API credit", r["api_credit"].as_bool() == Some(true), |on| on_off("api-credit", on));
-        ui.horizontal(|ui| {
-            fill(ui);
-            let used_up = text(&r["credit"], "used_up");
-            ui.label(RichText::new(format!("Used up at {used_up}")).color(TEXT3));
-            web_link(ui, "Billing", "https://platform.claude.com/settings/billing");
-        });
-        ui.end_row();
-        ui.label(RichText::new("Cloud").color(TEXT2));
-        flip(ui, b, "cloud", r["cloud_on"].as_bool() == Some(true), |on| on_off("cloud", on));
-        ui.horizontal(|ui| {
-            fill(ui);
-            web_link(ui, "Usage", "https://claude.ai/settings/usage");
-        });
-        ui.end_row();
-    });
+    sources::foot(ui, b, &r);
 }
 
 /// The widths the one-row layout needs, side by side: each column as wide as its widest cell (a dropdown's face as it
@@ -113,20 +86,6 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str, part: &str, what:
     }
 }
 
-/// A runner's source dropdown
-fn source_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str) {
-    let s = &r["settings"][key];
-    let read = SOURCES
-        .iter()
-        .find(|(value, _)| *value == text(s, "source"))
-        .map_or("", |(_, words)| *words);
-    let id = format!("source {}", owner(key));
-    pick(ui, b, &id, read, &SOURCES.map(|(_, words)| words), &[], |label| {
-        let value = SOURCES.iter().find(|(_, w)| *w == label).map_or("", |s| s.0);
-        cmd(&["set-setting", owner(key), "source", value])
-    });
-}
-
 /// A runner's workflows switch
 fn workflows_switch(ui: &mut Ui, b: &mut Board, r: &Value, key: &str) {
     let on = r["settings"][key]["workflows"].as_bool() == Some(true);
@@ -164,9 +123,13 @@ fn one_row(ui: &mut Ui, b: &mut Board, r: &Value) {
         })
         .body(|mut body| {
             for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
-                body.row(CONTROL_HIGH, |mut row| {
+                let line = source_line(r, key);
+                let tall = line.is_some();
+                body.row(CONTROL_HIGH + if tall { LINE_HIGH } else { 0.0 }, |mut row| {
                     row.col(|ui| {
-                        ui.label(RichText::new(lane).color(TEXT));
+                        top(ui, tall, CONTROL_HIGH, |ui| {
+                            ui.label(RichText::new(lane).color(TEXT));
+                        })
                     });
                     for (part, what) in [
                         ("plan", "model"),
@@ -174,10 +137,16 @@ fn one_row(ui: &mut Ui, b: &mut Board, r: &Value) {
                         ("build", "model"),
                         ("build", "effort"),
                     ] {
-                        row.col(|ui| plan_pick(ui, b, r, key, part, what));
+                        row.col(|ui| top(ui, tall, CONTROL_HIGH, |ui| plan_pick(ui, b, r, key, part, what)));
                     }
-                    row.col(|ui| source_pick(ui, b, r, key));
-                    row.col(|ui| workflows_switch(ui, b, r, key));
+                    row.col(|ui| {
+                        if let Some(line) = &line {
+                            let at = ui.max_rect().left_top() + vec2(0.0, CONTROL_HIGH + 1.0);
+                            paint_line(ui, line, at, Align2::LEFT_TOP);
+                        }
+                        top(ui, tall, CONTROL_HIGH, |ui| source_pick(ui, b, r, key))
+                    });
+                    row.col(|ui| top(ui, tall, CONTROL_HIGH, |ui| workflows_switch(ui, b, r, key)));
                 });
             }
         });
@@ -204,39 +173,49 @@ fn two_rows(ui: &mut Ui, b: &mut Board, r: &Value) {
         })
         .body(|mut body| {
             for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
+                let line = source_line(r, key);
+                let tall = line.is_some();
                 // two controls and the air around them
-                body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
+                let high = 2.0 * CONTROL_HIGH + 8.0;
+                body.row(high + if tall { LINE_HIGH } else { 0.0 }, |mut row| {
                     row.col(|ui| {
-                        ui.label(RichText::new(lane).color(TEXT));
+                        top(ui, tall, high, |ui| {
+                            ui.label(RichText::new(lane).color(TEXT));
+                        })
                     });
                     for part in ["plan", "build"] {
                         row.col(|ui| {
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 4.0;
-                                plan_pick(ui, b, r, key, part, "model");
-                                plan_pick(ui, b, r, key, part, "effort");
-                            });
+                            top(ui, tall, high, |ui| {
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 4.0;
+                                    plan_pick(ui, b, r, key, part, "model");
+                                    plan_pick(ui, b, r, key, part, "effort");
+                                });
+                            })
                         });
                     }
                     // the source over the workflows' switch, as a model over its effort
                     row.col(|ui| {
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 4.0;
-                            source_pick(ui, b, r, key);
-                            ui.horizontal(|ui| {
-                                workflows_switch(ui, b, r, key);
-                                ui.label(RichText::new("Workflows").color(TEXT3));
+                        // the line's end is the column's: it sits under the runner's controls, as far left as it needs
+                        if let Some(line) = &line {
+                            let cell = ui.max_rect();
+                            let at = pos2(cell.right() - 6.0, cell.top() + high);
+                            paint_line(ui, line, at, Align2::RIGHT_TOP);
+                        }
+                        top(ui, tall, high, |ui| {
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
+                                source_pick(ui, b, r, key);
+                                ui.horizontal(|ui| {
+                                    workflows_switch(ui, b, r, key);
+                                    ui.label(RichText::new("Workflows").color(TEXT3));
+                                });
                             });
-                        });
+                        })
                     });
                 });
             }
         });
-}
-
-/// `api-credit on|off`, `cloud on|off`
-fn on_off(what: &str, on: bool) -> Cmd {
-    cmd(&[what, if on { "on" } else { "off" }])
 }
 
 /// The model the dropdown's words name: its key in the read (the words show its version)
@@ -257,7 +236,7 @@ fn effort_value(label: &str) -> String {
 }
 
 /// A runner's name in a press: its key, "runner" for the queue runner's
-fn owner(key: &str) -> &str {
+pub(crate) fn owner(key: &str) -> &str {
     if key.is_empty() {
         "runner"
     } else {

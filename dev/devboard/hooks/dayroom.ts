@@ -7,10 +7,9 @@
 // line: their own use, the builds running and the next one's cost under it, and the week under 100 %. Pure, no $.
 import { allowedAt, reachesAt } from './budget.ts'
 import { buildsOf, calendarOf, FREE_MS, gateOf, ownMode, paceMs, pauseAt, resumeOn, roomAt, usedOf } from './gate.ts'
-import { fits, inFlight } from './gateroom.ts'
+import { fits, inFlight, spending } from './gateroom.ts'
 import { QUEUES, turnLists, type QueueKey } from './lists.ts'
 import type { BoardData, QueueItem, Usage } from './model.ts'
-import { queuesOf } from './reader/expected.ts'
 
 // running: what the builds in flight still spend; cost: the next build's, both in % of the week; minutes: how long it
 // is expected to take (null when not known); fits: the week used and both at or under the pause line now; at: when its
@@ -36,7 +35,7 @@ export function roomOf(d: BoardData | null): Room | null {
   if (d && u && unit && next && ownMode(u)) return budgetRoom(d, u, unit, next)
   const pause = u ? pauseAt(u, 0) : null
   if (!d || !u || !unit || !next || pause == null || resumeOn(u) || !gateOf({ ...u, calendar: calendarOf(u) }).pauses) return null
-  const [running, cost] = [inFlight(queuesOf(d)) / unit, (next.cost || 0) / unit]
+  const [running, cost] = [inFlight(spending(d)) / unit, (next.cost || 0) / unit]
   const used = u.series?.points[u.series.points.length - 1]?.[1] ?? usedOf(u)
   const room = fits(used + running, cost, pause)
   return { running, cost, minutes: next.minutes ?? null, fits: room, at: room ? null : roomAt(u, used + running + cost), opens: u.gate_opens || '' }
@@ -47,7 +46,7 @@ export function roomOf(d: BoardData | null): Room | null {
 function budgetRoom(d: BoardData, u: NonNullable<BoardData['usage']>, unit: number, next: QueueItem): Room | null {
   const allowed = allowedAt(u, 0)
   if (allowed == null || !gateOf(u).on || u.gate_free) return null
-  const [running, cost] = [inFlight(queuesOf(d)) / unit, (next.cost || 0) / unit]
+  const [running, cost] = [inFlight(spending(d)) / unit, (next.cost || 0) / unit]
   const [own, used] = [buildsOf(u), u.series?.points[u.series.points.length - 1]?.[1] ?? usedOf(u)]
   const room = own + running + cost <= allowed && used + running + cost <= 100
   return { running, cost, minutes: next.minutes ?? null, fits: room, at: room ? null : reachesAt(u, own + running + cost),

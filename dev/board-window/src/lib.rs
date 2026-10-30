@@ -54,6 +54,7 @@ mod rowstate;
 mod run;
 mod runners;
 mod settings;
+mod sources;
 mod sessionrow;
 mod setup;
 mod side;

@@ -5,7 +5,7 @@ import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import type { ParkedRow } from './reader/lanepark.ts'
 import { laneBy, RUNNERS } from './reader/lanetable.ts'
-import { inEffect, shown, type Lane } from './settings.ts'
+import { agyRuns, inEffect, onAgy, shown, type Lane } from './settings.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
 export type DoneKey = 'queueDone' | 'bugsDone' | 'testfixDone' | 'rustDone' | 'done'   // each lane's Done; 'done' the tools'
@@ -102,10 +102,14 @@ const placeOf = (d: BoardData | null, key: QueueKey, title?: string) =>
 // The runner of queue <key>: the feature runner's block sits at the top of the data, the others' in their own
 export const runnerOf = (d: BoardData | null | undefined, key: QueueKey) => (key === 'queue' ? d?.runner : d?.[key]?.runner)
 
-// Each queue's items its runner takes in turn: none for a runner stopped, off or paused by you, and none from its pause
-// here on (the maintainer, 2026-10-14: "manual pauses should affect that estimate"): the other queues get the room
-export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
-  const takes = (k: QueueKey) => !!d && !!runnerOf(d, k)?.running && !heldByYou(d, k)
+// The runner's key in the settings of queue <key>
+const lane = (key: QueueKey) => laneBy('state', key)!.env as Lane
+
+// Each queue's items its runner takes in turn: none for a runner stopped, off, paused by you or on Antigravity (it spends
+// none of the week), and none from its pause here on (the maintainer, 2026-10-14: "manual pauses should affect that
+// estimate"): the other queues get the room
+export function turnLists(d: BoardData | null, now = new Date()): Record<QueueKey, QueueItem[]> {
+  const takes = (k: QueueKey) => !!d && !!runnerOf(d, k)?.running && !heldByYou(d, k) && !onAgy(d, lane(k), now)
   const upTo = (k: QueueKey) => {
     const at = placeOf(d, k, d?.pause_at?.[k])
     return at < 0 ? LISTS[k].items(d) : LISTS[k].items(d).slice(0, at)
@@ -114,10 +118,10 @@ export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
 }
 
 // The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped,
-// off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
-// runners, there should be more faded in one runner")
-export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts =>
-  underVips(withPauses(withHeld(onSubscription(cuts(turnLists(d), d?.usage), d), d), d, previews), d)
+// off, paused by you or on Antigravity takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on
+// two runners, there should be more faded in one runner")
+export const queueCuts = (d: BoardData | null, previews: Previews = {}, now = new Date()): Cuts =>
+  underVips(withPauses(withHeld(onSubscription(cuts(turnLists(d, now), d?.usage), d, now), d), d, previews), d)
 
 // VIP items (reader/vip.ts) build past the gate, the window and the week: the lines that stood over or among them stand just
 // under the last one (the maintainer, 2026-10-27: "above the builds pause here line")
@@ -131,11 +135,10 @@ function underVips(all: Cuts, d: BoardData | null): Cuts {
 
 // The week's and the window's lines belong to the subscription: a runner on the API credit or the cloud is not held by
 // them (the maintainer, 2026-10-25: "don't show these on non subscription modes"); its pause lines stay
-function onSubscription(all: Cuts, d: BoardData | null): Cuts {
-  const lane = (key: QueueKey) => laneBy('state', key)!.env as Lane
+function onSubscription(all: Cuts, d: BoardData | null, now: Date): Cuts {
   const s = shown(d)
   for (const key of QUEUES) {
-    if (inEffect(s[lane(key)].source, !!d?.api_credit, !!d?.cloud_on) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
+    if (inEffect(s[lane(key)].source, !!d?.api_credit, !!d?.cloud_on, agyRuns(d, now)) !== 'subscription') all[key] = all[key].filter((c) => c.gate)
   }
   return all
 }

@@ -17,13 +17,13 @@ fn read() -> Value {
 fn the_runners_card_stops_pauses_and_resumes() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
-    click(&mut h, "Pause", 0); // the card's own, before any runner's
+    click(&mut h, "Pause all", 0);
     wait_for(&mut h, &rec, 1);
-    click(&mut h, "Stop", 0);
+    click(&mut h, "Stop all", 0);
     h.get_by_label("Stop now").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 2);
-    click(&mut h, "Stop", 0);
+    click(&mut h, "Stop all", 0);
     h.get_by_label("After the current items").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 3);
@@ -37,8 +37,8 @@ fn the_card_resumes_what_you_paused_and_starts_what_you_stopped() {
     r["pause"] = json!({"by": "you", "since": "09:00", "waiting_for": []});
     r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
     let mut h = running(r, &rec, WIDE);
-    click(&mut h, "Resume", 0);
-    click(&mut h, "Start", 0);
+    click(&mut h, "Resume all", 0);
+    click(&mut h, "Start all", 0);
     wait_for(&mut h, &rec, 2);
     assert_eq!(rec.calls(), ["resume", "start"]);
 }
@@ -50,8 +50,8 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     r["lane_pauses"] = json!({"bugs": "09:00"});
     r["bugs"]["runner"]["running"] = json!(false);
     let mut h = running(r, &rec, WIDE);
-    // the card's Pause is the first; then the rows: runner, bugs, tests, tools, rust
-    click(&mut h, "Pause", 2); // the tests runner (a row's is called Pause, Resume or Start)
+    // the rows: runner, bugs, tests, tools, rust
+    click(&mut h, "Pause", 1); // the tests runner (a row's is called Pause, Resume or Start)
     click(&mut h, "Start", 0); // the bug runner does not run
     click(&mut h, "Session", 3); // the tools runner's: its session runs
     wait_for(&mut h, &rec, 3);
@@ -290,11 +290,11 @@ fn a_failed_press_is_a_line_in_notifications_until_dismissed() {
     rec.answers(Err("boom\nit broke"));
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Notifications");
-    click(&mut h, "Pause", 0);
+    click(&mut h, "Pause all", 0);
     wait_for(&mut h, &rec, 1);
-    h.get_by_label("Pause failed: it broke");
+    h.get_by_label("Pause all failed: it broke");
     click(&mut h, "Dismiss", 0);
-    assert!(h.query_by_label("Pause failed: it broke").is_none());
+    assert!(h.query_by_label("Pause all failed: it broke").is_none());
 }
 
 #[test]

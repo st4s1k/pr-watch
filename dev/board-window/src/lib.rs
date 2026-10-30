@@ -44,6 +44,7 @@ mod read;
 pub mod reader;
 pub mod restart;
 mod room;
+mod rowstate;
 mod run;
 mod runners;
 mod settings;

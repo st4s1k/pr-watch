@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start picks the repo the ticket names over a parent's sweep results
+
+- **Changed** A ticket whose title starts with a service, or whose text names its deployable such as `orders-orders`, now starts in that service's repo. Before, a parent's merged PRs could win.
+- **Fixed** A merged PR that only adds results or docs files, such as a sweep's `results/*.md`, no longer counts as a repo clue. A story a sweep raised started in ops.
+
 ## v1.269.3 · 2026-10-31
 
 ### A chat message's line breaks show as breaks

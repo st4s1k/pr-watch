@@ -408,8 +408,9 @@ old Update dialog waits for the running jobs).
    - the old app's tmux server and its sessions end, once none of them works;
    - the skills: skills-prw/ (rust-install) becomes the installed skills, merged with your edits as an update does;
    - Claude Code's settings: the SessionStart hook (session_list) and the permission rules name prw's words;
-   - a fresh pr-watch.db in ~/.pr-watch; the old JSON state, logs and records stay where they are (an item after the
-     switch deletes them).
+   - a fresh pr-watch.db in ~/.pr-watch, empty: nothing is imported from the old JSON state. It records the release
+     version that ran the switch. The old app's files stay where they are, and the first update after the switch
+     deletes them ("The old app's files", below).
 3. **The page** opens the new screens. Its ⚙ Settings button, its links to #settings, Re-run setup, My tickets' Connect
    Jira and the tour's Settings chapter open /settings and /setup (rust-install) at the same section; the old Settings
    dialog's parts and dashboard/setup.html go (the parts other tabs share stay), and the tour's Settings stops follow
@@ -418,8 +419,30 @@ old Update dialog waits for the running jobs).
    does not review them again, and you review one by hand if you want it. A ticket with no PR whose session ran in the
    old app starts again from Start.
 5. **The dev tools** move onto prw's public words in one tools item, queued at the switch.
-6. **Back out:** the previous release; its Install writes its LaunchAgent again, and its old state is where prw left
-   it.
+6. **Back out:** going back to the previous release works until the first update after the switch. Its Install writes
+   its LaunchAgent again, and its old state is where prw left it. That update deletes the old files, so after it there
+   is nothing to go back to.
+
+**The old app's files** (the maintainer, 2026-10-30, quiz "a new update with no perceivable change": "At the next
+update" and "Start empty"). The switch release deletes none of them, so going back works. The first update after it
+deletes them, once. It runs on the first start of a prw newer than the one that did the switch. So it works whichever
+release first carries the code. The switch release's notes say that older history stays in the old app's logs until
+then. The item rust-old-files (rust lane, after rust-switch) holds the full list: 93 names with the code that wrote
+each, and the rules below. By kind:
+
+| Kind | Names | Fate |
+|---|---|---|
+| logs and their archives (`actions.log`, `errors.log`, `archive/` ...) | 11 | deleted |
+| program output (`dashboard.out`, `pr-watchd.out`, `watcher-stuck-*.txt`) | 3 | deleted |
+| JSON state files (`talk.json`, `waits.json` ...) | 38 | deleted |
+| record folders (`states/`, `review/`, `background/`, `chats/`, `app-old/` ...) | 31 | deleted |
+| marks and locks (`*.lock`, `.pr-watchd.*` ...) | 10 | deleted |
+| ticket and pass worktrees (`checkouts/.dev/`, `.passes/`, `.private/`) | | deleted when they hold no work |
+| old copies of Claude's settings (`backups/`) | | deleted when older than the switch |
+| the LaunchAgent, the old tmux server, the old hook and rules in Claude's settings | | gone at the switch; again if a back-out brought them back |
+| the skills' `.sh` and `.py` helpers | | the switch's merge removes those you did not edit |
+| `config.json` and its `.bak`, `pr-watch.db`, `logs/`, `hosts/` | | stay |
+| your skills and their edits, instructions, presets, looks, phone setting, exports, support bundles, the clones in `checkouts/`, the Jira token | | stay |
 
 ## The shell scripts
 
@@ -509,8 +532,10 @@ state machine and rust-* items among them).
   tab, unsent chat text) goes to pr-watch.db with them ("The store": `memory`), so the page has no localStorage.
 - The Tauri window replaces the Swift app; three installers per release from one matrix workflow; Tauri's updater
   replaces the app swap. Then Windows and Linux work end to end.
-- The Python goes: bin/, dashboard/*.py, the Python tests, the old app's state files in ~/.pr-watch. The shell scripts
-  the app shipped go with it ("The shell scripts").
+- The old app's files in ~/.pr-watch go at the first update after the switch: the item rust-old-files, in the rust lane
+  after rust-switch ("The switch").
+- The Python goes: bin/, dashboard/*.py, the Python tests. The shell scripts the app shipped go with it ("The shell
+  scripts").
 - The dev tools read only prw's public words. Their own scripts move to Rust in a plan of their own, right after the
   switch.
 - The features that waited for the switch (the sort of 2026-10-29), each built on prw.
@@ -593,3 +618,9 @@ The maintainer, 2026-10-30:
   in prw before the switch ("The switch"). Skipped, "Skip it": the switch with the writes off and one turned on per day,
   and the smaller version, three switches off for one day. The maintainer: "the one switch per day on is going to impact
   my work, if the auto-review is off or something, do I have to do it manually? how many swithces and how many days?"
+- **The old app's files and prw's history:** quiz "a new update with no perceivable change": "At the next update" and
+  "Start empty". The switch release leaves the old app's files where they are, so going back to the previous release
+  works. The first update after the switch deletes them (rust-old-files). prw's history starts empty: a fresh
+  pr-watch.db, nothing imported from the old JSON state. The switch release's What's new says that older history stays
+  in the old app's logs until that update ("The switch"; DECISIONS "The old app's files stay until the first update
+  after the switch, and prw's history starts empty").

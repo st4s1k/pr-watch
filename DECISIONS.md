@@ -3264,6 +3264,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Spacing too (2026-10-27, "Freeze now, clean later"): the same test counts the raw px in padding, margin and gap per
   style sheet (`raw_spacing`); more fails and names the lines, fewer lowers the kept number. The full clean waits for
   the ux-sweep.
+  Then (2026-10-30): the ux-sweep is dropped, so the full clean no longer waits for it. Looks are fixed live on the real
+  page after the switch ("The Rust move is ripped off like a bandaid"). Why: the maintainer, 2026-10-30, quiz: "Drop it
+  (Recommended)".
   Then (2026-10-25) corners, tints and row states too: tokens by role (--radius-l/m/s, --tint-hover, --tint-picked,
   --tint-lit), one shared row-state style for hover, picked, lit and open that every list uses, one small-button size;
   the same test refuses a raw border-radius or tint outside tokens.css and a row :hover / .lit / picked rule outside the
@@ -4998,6 +5001,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `/api/map?ticket=`), `statelayout.TICKET` and `ALONE` (its own place set, `?part=step`), `ui/statemap/mapticket.js`
   (the ticket's and the story's panel), `maplist.js` (the list both maps share), `mapLit.place` (a story's keys on the
   boxes).
+- **A story's Stages map keeps every box readable and highlights the boxes that hold a subtask (2026-10-30).** In the
+  htmx move, a story's map shows every box readable, with nothing faint. The boxes that hold a subtask are highlighted,
+  with their keys under them. The story map's legend drops "✓ done" and "faint: not on its way", which do not apply
+  there, and says that a key under a box means that subtask is there now. A PR's map keeps its done, now and to-go
+  marks. Today's page is not changed: the old page goes at the switch, so this look is built in the htmx card after the
+  switch ("The page moves to htmx, card by card") and fixed live on the real page ("The Rust move is ripped off like a
+  bandaid"). Today `mapLit.place` (`dashboard/ui/statemap/maplit.js`) lights nothing on a story's map and fades every
+  box without a subtask. Why: the maintainer, 2026-10-30: "we could highlight one stage but not fade out the others, so
+  that the user can clearly read what the steps are", then quiz "In the htmx move (Recommended)".
 - **A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours.** Queued is its own
   band: the PR has an entry in the review queue (Auto review took it, or a Review now waits for a worker), from any
   band. Your turn holds what only you move on (Review now, or Auto review back on). A Comments-only review that leaves

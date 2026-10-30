@@ -54,9 +54,10 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 11. **No script ships.** Shell scripts are not cross-platform, and Windows has no Python by default. What a script did
     is a `prw` command, and a skill that called a script calls the command ("The shell scripts"), the skills' Python
     helpers included. The dev tools' scripts are the next plan's.
-12. **prw serve takes its saved port again** after a restart, a Quit or an update. The page keeps its own small state in
-    the browser's localStorage (the open tab, folded bands, unsent chat text, the theme's copy, the tour's place), and
-    the browser files that per address, port included; today's app does it for this reason (`dashboard/server.py`,
+12. **prw serve takes its saved port again** after a restart, a Quit or an update: the phone's address (Tailscale points
+    at that port) must not change. The htmx pages keep their small memory in pr-watch.db ("The store": `memory`), not in
+    the browser's localStorage, so the port no longer protects it. The old page, which stays until its cards move to
+    htmx, still keeps its own in localStorage, which the browser files per address, port included (`dashboard/server.py`,
     `bind()`: "a page's theme and storage belong to its port"). App data stays in pr-watch.db.
 13. **No plan session and no review session.** Each item names the spec sections it builds, and the build reads the spec
     directly.
@@ -149,7 +150,7 @@ the item that needs it.
 | minijinja (feature `loader`) | 2.24.0 | the HTML of the setup screens and Settings: Jinja templates read at run time, every value escaped in `.html`, an undefined name fails (strict undefined) | rust-install |
 | minijinja-autoreload, minijinja-embed | 2.24.0, 2.24.0 | a debug build reads the templates from their files and builds again when one changes; a release packs them into the binary (embed also runs in build.rs) | rust-install |
 | tower-livereload | 0.10.3 | in development the open page reloads by itself when a template or a style file changes; a tower layer, as axum's are | rust-install |
-| htmx (a vendored file) | 2.0.11, 16.9 KB gzip | those pages swap their parts in; no build step | rust-install |
+| htmx (a vendored file) | 2.0.11, 16.9 KB gzip | those pages swap their parts in and set the page's small memory (a fold's toggle) with their requests; no build step | rust-install |
 
 After the switch: tauri 2.12.5 with its autostart, notification, updater, single-instance, opener and positioner
 plugins for the window, and the page's cards on minijinja and htmx, which rust-install brought in. Not taken:
@@ -219,7 +220,13 @@ moves     (id, tbl, key, frm, to, by, at, why, version, refused)          each k
 pictures  (tbl, key, at, facts)                                            the latest picture, replaced
 items     (pr, item, kind, state, version, since)                         rust-pr-flow
 sessions  (id, kind, key, pr, job, host, claude_id, since, last_event)    rust-sessions
+memory    (key, value, at)                                                 the page's small memory, rust-install
 ```
+
+**The page's small memory** is the table `memory`: which folds are open (Settings' Advanced folds included), the open
+tab and unsent chat text, never the browser's localStorage. An htmx request sets a row (a fold's toggle sends one) and
+prw renders each fold already open or closed, so the page paints right on load, with no flicker and no script of ours
+for it. The phone and the Mac share one memory: a fold opened on one is open on the other.
 
 Each feature adds its own tables (errors, holds, chats, the settings' undo). A key's rows go N days after its end
 state ("Keep logs for N days"), in the daily step: a delete.
@@ -473,7 +480,8 @@ state machine and rust-* items among them).
 - The page moves to htmx card by card (the setup screens and Settings came first, in rust-install): each route returns
   its card's HTML (minijinja, from the same enums and state), the page swaps it in, and its Preact part goes in the same
   item. The session's screen in the page (look A) is the first of these cards. xterm.js and the page's terminal go;
-  Open terminal runs Settings › Terminal's command with `prw attach`.
+  Open terminal runs Settings › Terminal's command with `prw attach`. The page's small memory (folded bands, the open
+  tab, unsent chat text) goes to pr-watch.db with them ("The store": `memory`), so the page has no localStorage.
 - The Tauri window replaces the Swift app; three installers per release from one matrix workflow; Tauri's updater
   replaces the app swap. Then Windows and Linux work end to end.
 - The Python goes: bin/, dashboard/*.py, the Python tests, the old app's state files in ~/.pr-watch. The shell scripts
@@ -547,3 +555,9 @@ The maintainer, 2026-10-30:
   typo. Built in rust-install; the crates are in "Crates".
 - **The reference fetcher is a dev tool:** writing-std's references/fetch.py and its four helpers are run only by the
   maintainer, so they move with the dev tools (devtools-rust), not into prw. `prw writing check` stays in rust-install.
+- **The page's small memory is in pr-watch.db, not in the browser:** quiz, "In pr-watch.db (Recommended)". Folded
+  sections (Settings' Advanced folds included), the open tab and unsent chat text are rows of one small table,
+  `memory`; htmx requests set them and prw renders a section already folded, so the page needs no script of ours for it
+  and does not flicker on load. Known trade-off: the phone and the Mac share the same folds. Rule 12 keeps the saved
+  port, now for the phone's address (Tailscale points at that port) and no longer for localStorage. Built in
+  rust-install ("The store").

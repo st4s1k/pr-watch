@@ -76,9 +76,27 @@ pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
     ]
 }
 
-/// When a paused lane's builds go on ("07:26"), or "" while it is not paused
+/// When a paused lane's builds go on ("07:26"), else when the gate looks again; "" while it is not paused
 pub fn goes_on<'a>(lane: &Lane<'a>) -> &'a str {
-    text(&lane.runner["paused"], "until")
+    let p = &lane.runner["paused"];
+    Some(text(p, "until")).filter(|t| !t.is_empty()).unwrap_or(text(p, "next_look"))
+}
+
+/// What a lane the usage gate pauses waits for: "goes on 07:26", else "looks again 06:20" when the gate names no time
+pub fn gate_wait(lane: &Lane) -> Option<String> {
+    let p = &lane.runner["paused"];
+    match (text(p, "until"), text(p, "next_look")) {
+        ("", "") => None,
+        ("", look) => Some(format!("looks again {look}")),
+        (until, _) => Some(format!("goes on {until}")),
+    }
+}
+
+/// When the builds go on, while a lane waits for the gate: the first lane's time ("" when none waits)
+pub fn next_build(r: &Value) -> String {
+    let all = lanes(r);
+    let at = |key| all.iter().map(|l| text(&l.runner["paused"], key)).find(|t| !t.is_empty());
+    at("until").or_else(|| at("next_look")).unwrap_or("").to_string()
 }
 
 /// A runner's Claude session, its pid and label, when one runs: the one whose lane is the runner's (the features

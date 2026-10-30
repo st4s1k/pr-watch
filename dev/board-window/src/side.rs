@@ -256,6 +256,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 building: false,
                 vip: false,
                 pause: PauseMark::None,
+                goes_on: String::new(),
                 under: String::new(),
                 more,
                 md: String::new(),

@@ -43,6 +43,7 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
             building: false,
             vip: false,
             pause: PauseMark::None,
+            goes_on: String::new(),
             under: String::new(),
             more: [vec![text(x, "valuable").into()], text_line(x)].concat(),
             md: text(x, "md").into(),

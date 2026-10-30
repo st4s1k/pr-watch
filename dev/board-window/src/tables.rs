@@ -68,6 +68,7 @@ pub struct Row {
     pub building: bool,
     pub vip: bool,
     pub pause: PauseMark,
+    pub goes_on: String, // with PauseMark::Builds: when the builds go on ("07:26"); the mark's hover says it
 }
 
 /// Whether builds stop before a row: the runner is paused and they stop before this one, or your Pause here is on it

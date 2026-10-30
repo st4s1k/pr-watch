@@ -1,0 +1,149 @@
+// The processes (part 3 of the item): ps's lines as a table, the processes under a runner's tmux session, the ones under
+// the tests job, each runner session's label and a ship that runs. Twin of devboard/hooks/reader/procs.ts.
+use std::collections::{HashMap, HashSet};
+use std::process::Command;
+
+/// ps's command: pid, parent, how long it runs, the command
+const PS: [&str; 3] = ["-ax", "-o", "pid=,ppid=,etime=,command="];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Proc {
+    pub pid: String,
+    pub ppid: String,
+    pub secs: u64,
+    pub command: String,
+}
+
+/// ps's etime, [[dd-]hh:mm:]ss, in seconds
+pub fn etime_secs(etime: &str) -> u64 {
+    let (days, rest) = etime.split_once('-').unwrap_or(("", etime));
+    let mut parts = [0u64; 3];
+    let given: Vec<u64> = rest.split(':').map(|n| n.parse().unwrap_or(0)).collect();
+    for (i, n) in given.iter().rev().take(3).enumerate() {
+        parts[2 - i] = *n;
+    }
+    days.parse::<u64>().unwrap_or(0) * 86400 + parts[0] * 3600 + parts[1] * 60 + parts[2]
+}
+
+/// ps's lines as processes
+pub fn ps_lines(text: &str) -> Vec<Proc> {
+    let mut found = Vec::new();
+    for line in text.lines() {
+        let mut rest = line.trim_start();
+        let mut word = || {
+            let (w, r) = rest.split_once(char::is_whitespace)?;
+            rest = r.trim_start();
+            Some(w)
+        };
+        let (Some(pid), Some(ppid), Some(etime)) = (word(), word(), word()) else {
+            continue;
+        };
+        let command = rest;
+        found.push(Proc {
+            pid: pid.into(),
+            ppid: ppid.into(),
+            secs: etime_secs(etime),
+            command: command.into(),
+        });
+    }
+    found
+}
+
+/// Every process now
+pub fn ps() -> Vec<Proc> {
+    let out = Command::new("/bin/ps").args(PS).output();
+    out.map(|o| ps_lines(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_default()
+}
+
+/// The processes a runner started: its tmux session's panes and all under them
+pub fn tree_of(table: &[Proc], session: &str) -> HashSet<String> {
+    let panes = Command::new("tmux")
+        .args(["list-panes", "-t", session, "-F", "#{pane_pid}"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    under(table, panes.split_whitespace().map(String::from).collect())
+}
+
+/// `roots` and every process under them
+pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
+    let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
+    for p in table {
+        children.entry(&p.ppid).or_default().push(&p.pid);
+    }
+    let mut found = HashSet::new();
+    let mut todo = roots;
+    while let Some(pid) = todo.pop() {
+        if !found.insert(pid.clone()) {
+            continue;
+        }
+        todo.extend(
+            children
+                .get(pid.as_str())
+                .into_iter()
+                .flatten()
+                .map(|s| s.to_string()),
+        );
+    }
+    found
+}
+
+/// Whether `pid` runs under the tests job (run-queue.sh tests), not under an item's own check
+pub fn under_job(pid: &str, table: &[Proc]) -> bool {
+    let parent: HashMap<&str, &Proc> = table.iter().map(|p| (p.pid.as_str(), p)).collect();
+    let mut at = pid;
+    for _ in 0..10 {
+        let Some(up) = parent.get(at).map(|p| p.ppid.as_str()) else {
+            return false;
+        };
+        if up == "0" || up == "1" {
+            return false;
+        }
+        if parent
+            .get(up)
+            .is_some_and(|p| p.command.contains("run-queue.sh tests"))
+        {
+            return true;
+        }
+        at = up;
+    }
+    false
+}
+
+/// The two words after `cli.mjs live` at the end of a command: the answer file and the label
+fn live_of(command: &str) -> Option<(&str, &str)> {
+    let (_, tail) = command.rsplit_once("cli.mjs live ")?;
+    let mut w = tail.split(' ');
+    match (w.next(), w.next(), w.next()) {
+        (Some(a), Some(l), None) if !a.is_empty() && !l.is_empty() => Some((a, l)),
+        _ => None,
+    }
+}
+
+/// Each runner session's label (build, fix, doctor, triage), by the pid of its parent: live beside claude names it
+pub fn labels(table: &[Proc]) -> HashMap<String, String> {
+    let mut named = HashMap::new();
+    for p in table {
+        if let Some((_, label)) = live_of(&p.command) {
+            named.insert(p.ppid.clone(), label.to_string());
+        }
+    }
+    named
+}
+
+/// A ship that runs (node cli.mjs ship <sha>) among `pids`: its commit, how long it runs, its pid
+pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, String)> {
+    for p in table.iter().filter(|p| pids.contains(&p.pid)) {
+        let Some((_, tail)) = p.command.split_once("cli.mjs ship ") else {
+            continue;
+        };
+        let sha: String = tail.chars().take_while(char::is_ascii_hexdigit).collect();
+        if (7..=40).contains(&sha.len())
+            && !tail[sha.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_')
+        {
+            return Some((sha, p.secs, p.pid.clone()));
+        }
+    }
+    None
+}

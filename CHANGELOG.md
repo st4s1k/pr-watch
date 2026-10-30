@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### prw serve fills the cards the page reads
+
+- **Added** Nothing changes for you yet: `prw serve` is not the app. Its cards now send teammates' comments in groups
+  per author, a ticket's steps, and the merged PRs of the last day.
+- **Added** `GET /api/map?ticket=<KEY>` gives a ticket's map from its kept step, with the PRs it has. A ticket with no
+  kept step answers 404.
+- **Changed** The check now keeps each teammate's open thread (author, file, line, first comment) in the PR's picture.
+
 ### prw serve gives the page and its cards
 
 - **Added** Nothing changes for you yet. `prw serve` serves the page as it is, and `prw cards --json` lists the cards,

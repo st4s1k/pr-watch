@@ -7,7 +7,7 @@ use prw_core::{clock, door, paths, settings};
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
-use crate::ready;
+use crate::{merged, ready, steps, team};
 
 /// Whose turn a PR of someone else is: `me` (it waits for your review), `author`, or `done` (a draft, held).
 fn turn(card: &Card) -> &'static str {
@@ -61,7 +61,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
 }
 
 /// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for.
-fn mine(card: &Card, host: &str, repo: &str) -> Value {
+fn mine(card: &Card, host: &str, repo: &str, steps: Vec<Value>) -> Value {
     let mut card_json = facts(card, host, repo);
     let findings: Vec<Value> = card
         .items
@@ -71,13 +71,12 @@ fn mine(card: &Card, host: &str, repo: &str) -> Value {
             |item| json!({"id": item.id, "title": item.id, "state": item.state, "mark": item.word}),
         )
         .collect();
-    let open = |kind: &str| card.items.iter().filter(|item| item.kind == kind).count();
     let extra = json!({
         "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
         "changedSince": null, "startsByItself": false, "ready": ready::ready(card),
         "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": null,
         "autoFix": null, "fixPush": null, "settle": null, "solve": null, "wait": {"mark": null, "after": null},
-        "fromReviewers": {"count": card.pic.teammate_comments, "items": open("comment")},
+        "fromReviewers": team::from_reviewers(card), "steps": steps,
         "myOpenThreads": card.pic.findings, "mine": true,
     });
     card_json
@@ -124,11 +123,10 @@ pub fn status(
             .collect();
         let host = host_of(&repo.host);
         let read_at = own.iter().map(|card| card.read_at).max();
-        mine_cards.extend(
-            own.iter()
-                .filter(|card| card.pic.mine)
-                .map(|card| (card.since, mine(card, host, &repo.repo))),
-        );
+        for card in own.iter().filter(|card| card.pic.mine) {
+            let steps = steps::of(conn, reg, &card.pic.ticket)?;
+            mine_cards.push((card.since, mine(card, host, &repo.repo, steps)));
+        }
         let prs: Vec<Value> = own
             .iter()
             .filter(|card| !card.pic.mine)
@@ -140,11 +138,18 @@ pub fn status(
         }));
     }
     mine_cards.sort_by_key(|(since, _)| -since);
+    let merged_prs = merged::list(&cards, now, |card| {
+        let repo = watched.iter().find(|repo| repo.name == card.repo);
+        let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
+            (host_of(&repo.host), repo.repo.as_str())
+        });
+        format!("https://{host}/{name}/pull/{}", card.number)
+    });
     let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
     Ok(json!({
         "configured": paths::config(state_dir).is_file(), "loading": loading,
         "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-        "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": [],
+        "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
         "timeline": timeline(conn)?, "limits": {"lockSlow": 120, "lockStuck": 300, "ageOld": 86400},
         "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
         "mineReview": switch(&setup, "mine_review", true), "autoMerge": switch(&setup, "auto_merge", false),
@@ -204,19 +209,19 @@ pub fn public(
     let watched = settings::watched(state_dir);
     let cards = read::all(conn, reg)?
         .iter()
-        .map(|card| {
+        .map(|card| -> Result<Value, Failure> {
             let repo = watched.iter().find(|repo| repo.name == card.repo);
             let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
                 (host_of(&repo.host), repo.repo.as_str())
             });
             let mut one = if card.pic.mine {
-                mine(card, host, name)
+                mine(card, host, name, steps::of(conn, reg, &card.pic.ticket)?)
             } else {
                 to_review(card, host, name)
             };
             one["key"] = json!(card.key);
-            one
+            Ok(one)
         })
-        .collect::<Vec<_>>();
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(json!({"version": 1, "cards": cards}))
 }

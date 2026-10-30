@@ -25,7 +25,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
 - Rebases on main, re-runs failed checks, and hands conflicts to a session.
 
 **My tickets**
-- Lists your Jira tickets by sprint.
+- Lists your Jira tickets by sprint, the last list at once.
 - **Start** opens a session that plans one test per acceptance criterion and asks only what blocks it. On
   **Build it** it writes the code and opens the PR.
 

@@ -72,7 +72,11 @@ fn tab(shared: &Shared, fresh: bool) -> Value {
         shared.with_db(|conn| prw_tickets::opened(&shared.state_dir, conn, clock::now()));
     }
     match shared.reader() {
-        Ok(conn) => prw_tickets::answer(&shared.state_dir, &conn),
+        Ok(conn) => {
+            let mut answer = prw_tickets::answer(&shared.state_dir, &conn);
+            answer["checking"] = json!(prw_loop::check_running(&shared.state_dir, clock::now()));
+            answer
+        }
         Err(why) => json!({"ok": false, "message": why}),
     }
 }

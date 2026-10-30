@@ -4,6 +4,7 @@
 mod diagram;
 mod map;
 mod merged;
+mod mergeline;
 mod read;
 mod ready;
 mod status;

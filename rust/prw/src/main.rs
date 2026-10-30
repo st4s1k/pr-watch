@@ -6,6 +6,7 @@ mod errorwords;
 mod fixwords;
 mod flowwords;
 mod follow;
+mod mergewords;
 mod pushwords;
 mod rebasewords;
 mod sessions;
@@ -20,7 +21,7 @@ use prw_core::{daily, home, log};
 
 const WORDS: &str =
     "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies";
+     screen, sessions, sessions start, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, wait, unwait, check-staged, check-call";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -92,7 +93,7 @@ fn run(raw: &[String]) -> Reply {
         }
         ["guard", "words", kind] => prw_guard::kind_words(&args, kind),
         ["checkout", repo, pr] => pushwords::checkout(&state_dir, &registry(), repo, pr),
-        ["fixes-staged", repo, pr] => {
+        ["fixes-staged" | "check-staged", repo, pr] => {
             pushwords::fixes_staged(&state_dir, &registry(), &args, repo, pr)
         }
         ["reply", repo, pr, id, text @ ..] if !text.is_empty() => pushwords::reply(
@@ -105,6 +106,9 @@ fn run(raw: &[String]) -> Reply {
         ["switch", key, name, value] => pushwords::switch(&state_dir, key, name, value),
         [word @ ("conflicts-solved" | "conflicts-call"), rest @ ..] => {
             rebasewords::run(&state_dir, &registry(), &args, word, rest)
+        }
+        [word @ ("wait" | "unwait" | "check-call"), rest @ ..] => {
+            mergewords::run(&state_dir, &registry(), &args, word, rest)
         }
         [word, rest @ ..] if fixwords::answers(word) => {
             fixwords::run(&state_dir, &registry(), &args, word, rest)

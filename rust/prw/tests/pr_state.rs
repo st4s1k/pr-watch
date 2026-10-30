@@ -112,6 +112,8 @@ fn a_prs_state_is_kept_and_owned() {
 
 fn the_door() {
     let s = Sandbox::new(PRW);
+    // Auto-merge is off until the config says on: a PR approved and green is Merging only with it on
+    s.config(r#"{"auto_merge": {"on": true}}"#);
 
     // orders#170: the first sight (your own PR, never reviewed by you: counted reviewed) waits for GitHub, the
     // findings are for a fix session; the same picture twice changes nothing.
@@ -395,10 +397,12 @@ fn read_only(s: &Sandbox) {
     }
 }
 
+/// The batches that read PRs (a search for a reviewer to ask is another call).
 fn graphql_calls(s: &Sandbox) -> usize {
     s.gh_calls()
         .iter()
         .filter(|c| c.get(1).map(String::as_str) == Some("graphql"))
+        .filter(|c| c.iter().any(|arg| arg.contains("pullRequest(number")))
         .count()
 }
 

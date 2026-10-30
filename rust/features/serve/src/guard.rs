@@ -10,9 +10,9 @@ use axum::response::{IntoResponse, Response};
 use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
-/// Never from the phone: the setup, the update, Undo, the terminal and the gallery. A Settings save of a risky key is
+/// Never from the phone: the setup, the update, Undo, the terminal, the gallery and a merged branch's deletion. A Settings save of a risky key is
 /// in rust-settings (it checks `RISKY` there).
-const LOCAL_ONLY: [&str; 8] = [
+const LOCAL_ONLY: [&str; 9] = [
     "/setup",
     "/api/setup/",
     "/api/update",
@@ -21,6 +21,7 @@ const LOCAL_ONLY: [&str; 8] = [
     "/api/config/undo",
     "/gallery",
     "/api/quit",
+    "/api/merged/branch",
 ];
 const COOKIE: &str = "pr-watch-token";
 pub const FONTS: [&str; 4] = [

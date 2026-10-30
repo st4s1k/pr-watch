@@ -1,0 +1,72 @@
+//! A card's way to the merge, in its words: the one line the page's Merge step shows (`merge`: `{kind, text}`), and the
+//! wait that holds it (`wait`: `{mark, after}`). Read from the kept state, picture and notes, never worked out again.
+use serde_json::{json, Value};
+
+use crate::read::Card;
+
+fn plural(count: u32, one: &str) -> String {
+    format!("{count} {one}{}", if count == 1 { "" } else { "s" })
+}
+
+/// What the PR waits for before it may merge, first thing first, or None when nothing holds it.
+fn waits(card: &Card) -> Option<String> {
+    let pic = &card.pic;
+    let rows = [
+        (pic.draft, "waits: it is a draft".to_string()),
+        (!pic.reviewed(), "waits for its private review".to_string()),
+        (
+            pic.findings > 0,
+            format!("waits for {}", plural(pic.findings, "open finding")),
+        ),
+        (
+            pic.teammate_comments > 0,
+            format!(
+                "waits for {}",
+                plural(pic.teammate_comments, "open comment")
+            ),
+        ),
+        (
+            pic.waits.iter().any(|wait| wait == "changes requested"),
+            "waits: changes requested".to_string(),
+        ),
+        (pic.approvals == 0, "waits for an approval".to_string()),
+        (pic.conflicts, "waits: it conflicts with main".to_string()),
+        (pic.behind_main, "waits: behind main".to_string()),
+        (pic.checks.failing > 0, "waits: a check failed".to_string()),
+        (pic.checks.pending > 0, "waits for checks".to_string()),
+    ];
+    rows.into_iter()
+        .find(|(holds, _)| *holds)
+        .map(|(_, text)| text)
+}
+
+/// `{kind, text}`: merged, refused (with GitHub's why), held, waits, or ready. `auto` is the global Auto-merge switch.
+pub fn line(card: &Card, auto: bool) -> Value {
+    if card.state == "merged" {
+        return json!({"kind": "merged", "text": "merged"});
+    }
+    if card.state == "merge_refused" {
+        return json!({"kind": "refused", "text": format!("not merged: {}", card.refused)});
+    }
+    if let Some(held) = &card.held {
+        return json!({"kind": "held", "text": held.text});
+    }
+    match waits(card) {
+        Some(text) => json!({"kind": "waits", "text": text}),
+        None if !(auto && card.auto_merge) => {
+            json!({"kind": "waits", "text": "waits: Auto-merge is off"})
+        }
+        None => json!({"kind": "ready", "text": "merges when approved and green"}),
+    }
+}
+
+/// `{mark, after}`: who the story waits for, or the PR it merges after.
+pub fn wait(card: &Card) -> Value {
+    match &card.held {
+        Some(held) => json!({
+            "mark": held.mark.as_ref().map(|mark| json!({"who": mark.who, "what": mark.what, "link": mark.link})),
+            "after": held.after.as_ref().map(|pr| json!({"pr": pr.replacen('#', " #", 1)})),
+        }),
+        None => json!({"mark": null, "after": null}),
+    }
+}

@@ -7,7 +7,7 @@ fn part(number: u64) -> String {
         "pr{number}: pullRequest(number: {number}) {{ number title headRefName baseRefName headRefOid isDraft merged \
          closed mergeable mergeStateStatus additions deletions \
          author {{ login ... on User {{ name }} }} \
-         reviewRequests(first: 20) {{ nodes {{ requestedReviewer {{ ... on User {{ login }} }} }} }} \
+         reviewRequests(first: 20) {{ nodes {{ requestedReviewer {{ ... on User {{ login }} ... on Team {{ slug }} }} }} }} \
          reviews(last: 100) {{ nodes {{ author {{ login }} state commit {{ oid }} }} }} \
          reviewThreads(first: 100) {{ nodes {{ id isResolved isOutdated path line comments(first: 1) {{ nodes {{ \
          author {{ login ... on User {{ name }} }} body url createdAt }} }} }} }} \

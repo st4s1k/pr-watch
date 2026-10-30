@@ -13,6 +13,9 @@ const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
 /// The states a finding can be closed from as not this PR's.
 const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
 
+/// How many characters of a drafted reply `prw open` shows.
+const DRAFT_SHOWN: usize = 300;
+
 fn item(ctx: &Ctx, key: &str, id: &str) -> Result<Option<ItemRow>, Failure> {
     Ok(items::list(ctx, key)?
         .into_iter()
@@ -21,6 +24,15 @@ fn item(ctx: &Ctx, key: &str, id: &str) -> Result<Option<ItemRow>, Failure> {
 
 fn by(job: &str) -> String {
     format!("session:{job}")
+}
+
+/// A drafted reply as one line, cut at 300 characters.
+fn cut(text: &str) -> String {
+    let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match one.char_indices().nth(DRAFT_SHOWN) {
+        Some((end, _)) => format!("{}…", &one[..end]),
+        None => one,
+    }
 }
 
 /// `prw open`: the open items of the PR and the open comments of teammates, one line each.
@@ -42,6 +54,9 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
             thread.line,
             thread.body.split_whitespace().collect::<Vec<_>>().join(" ")
         ));
+        if let Some(draft) = keep::draft_reply(ctx.conn, key, &thread.id)? {
+            lines.push_str(&format!("  Your drafted reply: {}\n", cut(&draft.body)));
+        }
     }
     if lines.is_empty() {
         lines = format!("{key}: nothing open ({})\n", ctx.word(&kept.state));

@@ -15,7 +15,7 @@ import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
 import { ALL, OFF_WHY } from '../../devboard/hooks/reader/holds.ts'
 import { idOf, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
-import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
+import { labels, under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
 import { holdsOf, keyOf, RUNNERS, setHold, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
 import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
@@ -184,6 +184,14 @@ async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise
   const s = stuckIn(l, k)
   const key = s && `${l.key} ${s.stage} ${s.id}`
   if (!s || !key || w.read(SEEN_STUCK).split('\n').includes(key)) return false
+  const named = labels(k.table)                     // the session's own agy (live beside it), not a review it started
+  const agy = s.stage === 'Build' || s.stage === 'triage'
+    ? k.table.find((p) => k.tree.has(p.pid) && named.has(p.ppid) && /(?:^|\/)agy -p /.test(p.command)) : undefined
+  if (agy) {                                        // an Antigravity session: no doctor, the runner goes on as Claude
+    w.end(agy.pid)                                  // (session.ts: it ended with no result line)
+    w.say(`watchdog: ${l.name} ${s.stage} Antigravity session stuck: ended, it goes on as Claude`)
+    return true
+  }
   const quiet = lifeOf(s, k)
   if (claudeSilent(w, key, quiet && quiet > s.since ? quiet : s.since, `${l.name} ${s.stage}`)) return false
   w.write(SEEN_STUCK, [...w.read(SEEN_STUCK).split('\n').filter(Boolean).slice(-20), key].join('\n') + '\n')

@@ -15,7 +15,7 @@ function stage(got: unknown, name: RunStage): StageSetting {
     effort: typeof one.effort === 'string' && EFFORTS.includes(one.effort) ? one.effort : DEFAULT_STAGE[name].effort }
 }
 
-// A lane's source: its own when it is one of the three; from before the sources, cloud true is the cloud and anything
+// A lane's source: its own when it is one of SOURCES; from before the sources, cloud true is the cloud and anything
 // else the API credit (the one source the runners had)
 const sourceOf = (got: Record<string, unknown>): Source =>
   SOURCES.includes(got.source as Source) ? got.source as Source : got.cloud === true ? 'cloud' : 'api'

@@ -1,0 +1,58 @@
+// Antigravity's pure part (runner/ts/agy.ts): the model id, the arguments, the refusal and its time, the session line's
+// tokens. The refusal's words are a real one (2026-10-30, tests/fixtures/agy-refused-stderr.txt).
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { AGY_GOES_ON, agyArgs, agyModel, refusalLine, refusalUntil, refused, tokensLine } from '../agy.ts'
+import { RETRY } from '../session.ts'
+
+const NOW = new Date(Date.UTC(2026, 9, 30, 18, 0, 0))
+const at = (s) => Math.round(NOW.getTime() / 1000) + s
+const real = readFileSync(new URL('./fixtures/agy-refused-stderr.txt', import.meta.url), 'utf8')
+
+test('the model id: opus is Opus, any other Sonnet; the effort in the id, nothing above high', () => {
+  for (const [model, family] of [['opus', 'opus'], ['sonnet', 'sonnet'], ['haiku', 'sonnet'], ['', 'sonnet']]) {
+    for (const [effort, id] of [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['xhigh', 'high'], ['max', 'high'], ['', 'high']]) {
+      assert.equal(agyModel({ model, effort, flows: '' }), `claude-${family}-5-5-${id}`)
+    }
+  }
+  assert.equal(agyModel(RETRY), 'claude-opus-5-5-high')
+})
+
+test('the arguments: no approvals, no slash commands, the stream; a go on adds the conversation', () => {
+  const s = { model: 'sonnet', effort: 'low', flows: '' }
+  const first = ['-p', 'Do it.', '--dangerously-skip-permissions', '--disable-slash-commands', '--output-format', 'stream-json',
+    '--model', 'claude-sonnet-5-5-low']
+  assert.deepEqual(agyArgs('Do it.', '', s), first)
+  assert.deepEqual(agyArgs('Go on.', 'c-1', s), ['-p', 'Go on.', '--conversation', 'c-1', ...first.slice(2)])
+})
+
+test('a refusal is an AGY_ERROR line or a sign-in line; a network error, a Claude limit or a READY is none', () => {
+  assert.ok(refused(real))
+  assert.ok(refused('some noise\nAGY_ERROR: {"status":"UNAVAILABLE"}\n'))
+  assert.ok(refused('Please sign in to Antigravity first\n'))
+  assert.ok(!refused('getaddrinfo ENOTFOUND api.example.com\n'))
+  assert.ok(!refused("You've hit your usage limit · resets 9pm\n"))
+  assert.ok(!refused('READY abc1234 build\n'))
+  assert.ok(!refused('redesigning the cache\nauthentication cached\nblog in progress\n'))   // words that only contain one
+  assert.ok(!refused('AGY_ERROR: {"x":1}\n' + 'a\nb\nc\nd\ne\n'))             // not among the last 5 lines
+  assert.equal(refusalLine(real).startsWith('AGY_ERROR:'), true)
+})
+
+test('the time of a refusal: the wait it names, a clock time, else 5 hours', () => {
+  assert.equal(refusalUntil('Individual quota reached. Resets in 2h49m28s.', NOW), at(2 * 3600 + 49 * 60 + 28))
+  assert.equal(refusalUntil('quota reached, retry in 2h 30m', NOW), at(2.5 * 3600))
+  assert.equal(refusalUntil('try again after 3h58m', NOW), at(3 * 3600 + 58 * 60))
+  const clock = new Date(refusalUntil('quota reached, resets 21:40', NOW) * 1000)       // the next 21:40 on this Mac's clock
+  assert.deepEqual([clock.getHours(), clock.getMinutes()], [21, 40])
+  assert.ok(clock > NOW && clock - NOW <= 24 * 3600 * 1000)
+  assert.equal(refusalUntil('AGY_ERROR: {"status":"UNKNOWN"}', NOW), at(5 * 3600))
+  assert.equal(refusalUntil('retry in 500ms', NOW), at(5 * 3600))             // milliseconds are no minutes
+  assert.equal(refusalUntil(refusalLine(real), NOW), at(2 * 3600 + 49 * 60 + 28))
+})
+
+test('the words of a session that stopped partway, the tokens of its line', () => {
+  assert.match(AGY_GOES_ON, /^A first session stopped partway: look at the folder's state, then go on\.$/)
+  assert.equal(tokensLine(8562), 'Antigravity 8.6k tokens')
+  assert.equal(tokensLine(950), 'Antigravity 950 tokens')
+})

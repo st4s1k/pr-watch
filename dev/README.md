@@ -202,9 +202,9 @@ It changes nothing itself: each drift becomes one docs item. Only four dev pages
 ## The API credit (2026-10-21)
 
 Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure
-it works like a radio button"): subscription, API credit or cloud, exactly one, on the board's SETTINGS card
-(`run-queue.sh source`). Two master switches gate the sources for every runner (the maintainer: "Global is a master
-gate", "Separate switches"): `run-queue.sh api-credit` and `run-queue.sh cloud`. A switch off means no runner uses that
+it works like a radio button"): subscription, API credit, cloud or Antigravity, exactly one, on the board's SETTINGS card
+(`run-queue.sh source`). Three master switches gate the sources for every runner (the maintainer: "Global is a master
+gate", "Separate switches"): `run-queue.sh api-credit`, `run-queue.sh cloud` and `run-queue.sh antigravity` (below). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
 When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session takes the
@@ -213,6 +213,34 @@ what keyed sessions cost since the switch went on: no balance, no "of $200" (the
 of 200, how do you know that it's 200?": nothing here can read a balance). The real balances are on the pages the links
 open. The Usage card draws the credit per hour (2026-10-24: "gotta visualize cloud or api usage in chart somehow",
 mockup B); % and $ are never on one axis.
+
+## Antigravity (2026-10-30)
+
+A runner can pick Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work", "make sure
+antigravity usage doesn't block work, if exhausted, switch"): its sessions start `agy -p` in the same folder, with no
+approvals and no input, on the Google AI Pro plan's Claude Sonnet 5.5 or Opus 5.5. None of it counts in the Claude week:
+the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
+
+- Three master switches now: `run-queue.sh api-credit`, `cloud` and `antigravity on|off` (state/antigravity.on). On also
+  takes state/antigravity-until away: pressing it means try now. `run-queue.sh source <runner> antigravity` picks it.
+- A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
+  names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
+  refused: <its words> · back at HH:MM" and the dev chat is told once. The same task goes on at once as a Claude session
+  ("A first session stopped partway: look at the folder's state, then go on."): no cut counted, no wait. A session that
+  ends with no result and no refusal, or that the watchdog finds stuck (it ends the `agy -p` process first), goes on the
+  same way; two such ends in a row count as a refusal. Pause and a dropped network go on in the same conversation
+  (`--conversation`).
+- A real refusal (2026-10-30): "Individual quota reached. Please upgrade your subscription to increase your limits.
+  Resets in 2h49m28s." (stderr: `error: ...` and `AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429)...`; exit 3;
+  the stream's result has status ERROR and an empty response). Saved in runner/ts/tests/fixtures/agy-refused*.
+- No screen guard: agy has no `--settings` flag (it has `hooks.json`), so the screen rule stays in the prompt only
+  (runner/prompt-agy.md says it). A hook is a later item.
+- Its steps show in In flight and Watch (tools/live.mjs reads agy's `init`, `step_update` and `result` events), the
+  session line says "Antigravity 8.6k tokens", the Session window says it keeps no transcript.
+- `agy -p "/config"` (2026-10-30): `useG1Credits` false, so a refusal stays a refusal and no Google credit is spent.
+  `artifactReviewPolicy` is `asks-for-review`: no run has waited on it, but watch the first real build. Nothing in agy's
+  settings was changed.
+- The devboard side (the Source list, the foot's switch and its note) is the item's second part.
 
 ## The feature runner waits for Bugs (2026-10-26)
 

@@ -66,6 +66,13 @@ test('a READY build whose logs are not found, or not read whole, is no build to 
   expect(JSON.parse(io.files[KEPT]!)).toEqual({ '20261007-1000-build.txt': { units: null }, '20261007-1100-build.txt': { units: null } })
 })
 
+test('an Antigravity build (a conversation id, its tokens, no Claude log) is no build to go by: it spent none of the Claude week', async () => {
+  const files = { ...build('20261030-2000-build.txt', 'READY ddd4444 Built on Antigravity.', 'tools', 'conv-1'),
+    [ANSWERS + '/20261030-2000-build.txt.tokens']: '28638\n' }
+  const io = fakeIo({ files, runs: () => '' })
+  expect(await builds(io, filesOf(io))).toEqual([])
+})
+
 test('how long a build took: its name to its READY, to the second; one kept before minutes were gets them once', async () => {
   const io = world({ ...build('20261007-091530-build.txt', 'READY aaa1111 Timed.', 'runner', 's1', [100000]),
     ...build('20261007-0800-build.txt', 'READY bbb2222 Kept.', 'bugs', 's2'), ...build('20261007-0700-build.txt', '', 'bugs', 's3'),

@@ -1,14 +1,14 @@
-// run-queue.sh live <answer file> [<label>]: a headless Claude session's stream, read from stdin, as one line per step
-// on the screen, in state/live.log and in <answer file>.live; its session id in <answer file>.sid, the model, effort
-// and key source of its init event in .model, .effort and .apikeysource, and its final answer in <answer file>
-// (runner/ts/live.ts says each). runner/ts/sessionworld.mjs runs it beside claude as node cli.mjs live <answer>
+// run-queue.sh live <answer file> [<label>]: a headless Claude or Antigravity session's stream, read from stdin, as one
+// line per step on the screen, in state/live.log and in <answer file>.live; its session id (conversation id) in <answer
+// file>.sid, the model, effort and key source of Claude's init event in .model, .effort and .apikeysource, Antigravity's
+// total tokens in .tokens, and its final answer in <answer file> (runner/ts/live.ts says each). runner/ts/sessionworld.mjs runs it beside claude as node cli.mjs live <answer>
 // <label>, the command line the board and the watchdog find a runner session by (devboard reader/procs.ts)
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { spend } from '../apicredit.mjs'
 import { hm } from '../../../devboard/hooks/reader/clock.ts'
-import { lastLine, stepLine, stepsOf } from '../live.ts'
+import { agyStep, isAgy, lastLine, stepLine, stepsOf } from '../live.ts'
 import { pyStr } from '../pyform.ts'
 import { folders } from '../world.mjs'
 
@@ -39,6 +39,18 @@ export async function follow(lines, answerFile, label, { live, parent, print = c
       continue
     }
     if (!event || typeof event !== 'object' || Array.isArray(event)) continue
+    if (isAgy(event)) {                                   // Antigravity's: its conversation id goes in .sid too
+      const got = event.event === 'result' ? event.result : event.event === 'init' ? event : event.step_update
+      const id = got?.conversation_id
+      if (id && id !== sid) writeFileSync(answerFile + '.sid', (sid = id) + '\n')
+      const step = event.event === 'step_update' ? agyStep(event, parent) : null
+      if (step) say(...step)
+      if (event.event === 'result') {
+        answer = got.response ? pyStr(got.response) : ''
+        writeFileSync(answerFile + '.tokens', `${got.usage?.total_tokens ?? 0}\n`)
+      }
+      continue
+    }
     if (event.session_id && event.session_id !== sid) {   // <answer file>.sid: run-queue.sh resumes a session the
       sid = event.session_id                              // network or a pause cut off
       writeFileSync(answerFile + '.sid', sid + '\n')

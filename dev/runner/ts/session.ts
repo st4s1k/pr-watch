@@ -11,6 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { AGY_GOES_ON, agyArgs, refusalLine, refused, refusalUntil, tokensLine } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -36,8 +37,14 @@ export type SessionWorld = WaitsWorld & {
   started(answer: string): void                     // names the session in its caller's end file (the ship beside)
   write(path: string, text: string): void
   read(path: string): string                        // '' when none
-  claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
-  // its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
+  claude(answer: string, label: string, args: string[], bin?: string): Promise<void>   // claude <args> (bin: agy) in its
+  // folder, until it ends; its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid, a
+  // conversation id for agy), its pid in <answer>.pid
+  source(): string                                  // what this lane's sessions run on now (settings --source), read each run
+  agyNote: string                                   // runner/prompt-agy.md: what an Antigravity session is told more
+  agyRefused(words: string, until: number): void    // Antigravity refused: it rests until then (seconds since 1970), said once
+  agyMissed(): number                               // a session on it ended with no result and no refusal: how many in a row
+  agyOk(): void                                     // a session on it answered
   creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
   commitOf(sha: string): string                     // the full sha of that commit in the session's folder: itself when it
   // is one, the folder's HEAD when only that starts with it, '' when it is no commit
@@ -135,10 +142,10 @@ const GOES_ON = {
 }
 
 // Which of those (claude -p's own words before a guess from the network's), null when it ended for another reason
-function goesOn(w: SessionWorld, answer: string) {
+function goesOn(w: SessionWorld, answer: string, onAgy: boolean) {
   const err = w.read(answer + '.err')
   if (w.paused()) return GOES_ON.paused
-  if (backgroundStopped(err)) return GOES_ON.background
+  if (!onAgy && backgroundStopped(err)) return GOES_ON.background
   return offline(w.read(answer), err) ? GOES_ON.offline : null
 }
 
@@ -207,52 +214,82 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   const how = `${stage} · ${ran}`                   // the .how file; queue.log's line has the stage when label is not it
   const costs = opts.plans?.length || opts.before?.length   // the dev board adds these sessions to this one's cost
     ? `${(opts.plans ?? []).join(' ')}\n${(opts.before ?? []).join(' ')}\n` : ''
-  let prompt = [w.charter.trim(), task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : []),
+  const base = [w.charter.trim(), task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : []),
     ...(label === 'build' || label === 'fix' ? [modelNote(s)] : [])]
     .filter(Boolean).join('\n\n')
-  let sid = ''
-  const sids: string[] = []                         // every session id of this one (a cut one goes on as another)
+  let prompt = base
+  let sid = ''                                      // the session (Claude) or conversation (agy) to go on in
+  let sidAgy = false                                // whether that is agy's
+  const sids: string[] = []                         // every Claude session id of this one (a cut one goes on as another)
   let answer = ''
   let result = ''
   let onCredit = true                               // the one go on after the API credit ran out
-  for (let cuts = 0; ; cuts++) {
+  let agyOk = true                                  // Antigravity is tried until one of its sessions fails: Claude then
+  let cuts = 0
+  let onAgy = false
+  const goOnAtOnce = (next: string, nextSid: string) => {   // the credit's end and Antigravity's: no cut counted, no wait
+    prompt = next
+    sid = nextSid
+    sidAgy = false                                  // both go on as Claude
+  }
+  for (;;) {
     if (!ready(w, opts.ends ?? '', w.held, true)) {  // a STOP while paused: what the item left stays
       w.say(`  ${label} session: not started again, the runner's STOP came while it waited`)
       return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
+    }
+    onAgy = agyOk && w.source() === 'antigravity'
+    if (sid && sidAgy !== onAgy) {                  // the other source cannot go on in that one: the task again
+      sid = ''
+      prompt = AGY_GOES_ON + '\n\n' + base
     }
     answer = w.answerFile(label)
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
-    await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label), w.mcp))
+    if (onAgy) await w.claude(answer, label, agyArgs(sid ? prompt : prompt + '\n\n' + w.agyNote, sid, s), 'agy')
+    else await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label), w.mcp))
     const sidText = w.read(answer + '.sid')
     const own = sidText.split('\n')[0] ?? ''
-    if (own && !sids.includes(own)) sids.push(own)
+    if (own && !onAgy && !sids.includes(own)) sids.push(own)
     result = sureOf(w, resultOf(w.read(answer)), label)
-    if (result) break
-    if (onCredit && creditGone(w.read(answer), w.read(answer + '.err'))) {   // on the subscription from now: the same
+    if (result) {
+      if (onAgy) w.agyOk()
+      break
+    }
+    if (!onAgy && onCredit && creditGone(w.read(answer), w.read(answer + '.err'))) {   // on the subscription from now: the same
       onCredit = false                              // session goes on at once (a new one when none started), no cut
       w.creditUsedUp()
       w.say(`  ${label} session: the API credit ran out: it goes on at once on the subscription`)
-      if (sidText) {
-        sid = own
-        prompt = cutOffPrompt(false)
-      }
-      cuts--
+      goOnAtOnce(sidText ? cutOffPrompt(false) : prompt, sidText ? own : sid)
       continue
     }
-    if (loginEnd(w.read(answer), w.read(answer + '.err'))) {   // the login is gone: the lanes wait for it, nothing is resumed
+    if (!onAgy && loginEnd(w.read(answer), w.read(answer + '.err'))) {   // the login is gone: the lanes wait for it, nothing is resumed
       if (w.login) loginFailed(w.login)
       break
     }
-    const on = goesOn(w, answer)
-    if (!on || cuts >= MOST_CUTS || !sidText) break
-    sid = own
-    w.say(`  ${label} session ${on.said}: it goes on in the same session when it is green`)
-    prompt = on.prompt
-    if (on.wait) w.sleep(on.wait)                   // the API dropped with the network up: not at once
+    const on = goesOn(w, answer, onAgy)
+    if (on && cuts < MOST_CUTS && sidText) {
+      sid = own
+      sidAgy = onAgy
+      cuts++
+      w.say(`  ${label} session ${on.said}: it goes on in the same session when it is green`)
+      prompt = on.prompt
+      if (on.wait) w.sleep(on.wait)                 // the API dropped with the network up: not at once
+      continue
+    }
+    if (!onAgy) break
+    const err = w.read(answer + '.err')             // Antigravity ended with no result: Claude takes the task at once
+    if (refused(err) || w.agyMissed() >= 2) {       // a refusal, or two ends in a row with none: it rests
+      const line = refusalLine(err) || 'two sessions in a row ended with no result'
+      w.agyRefused(line, refusalUntil(line, w.now()))
+    }
+    w.say(`  ${label} session: Antigravity stopped partway: it goes on at once as a Claude session`)
+    agyOk = false
+    goOnAtOnce(AGY_GOES_ON + '\n\n' + base, '')
+    cuts = 0                                        // Claude's cut-offs are counted from none
   }
-  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(sids)} · ${stage === label ? ran : how}`)
+  const used = onAgy ? tokensLine(Number(w.read(answer + '.tokens')) || 0) : w.usage(sids)
+  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? ran : how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),
     credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),

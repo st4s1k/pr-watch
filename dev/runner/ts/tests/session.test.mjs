@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { AGY_GOES_ON } from '../agy.ts'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
@@ -27,23 +28,29 @@ const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as c
 // A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
 // Pause and the health check at each look
 function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', pauses = 'queue',
-  paused = () => false, charter = '' } = {}) {
+  paused = () => false, charter = '', source = 'subscription', misses = 0 } = {}) {
   const files = new Map()
   const w = {
-    charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [],
+    charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [], refusals: [], oks: 0,
+    source: () => source,
+    agyNote: 'AGY NOTE',
+    agyRefused: (words, until) => w.refusals.push([words, until]),
+    agyMissed: () => ++misses,
+    agyOk: () => w.oks++,
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
     settings: () => settingsOf(said),
     answerFile: (label) => ANSWER.replace('build', label),
     started: (answer) => w.begun.push(answer),
     write: (path, text) => files.set(path, text),
     read: (path) => files.get(path) ?? '',
-    claude: async (answer, label, args) => {
-      w.calls.push({ label, args })
+    claude: async (answer, label, args, bin = 'claude') => {
+      w.calls.push({ label, args, bin })
       const run = runs.shift() ?? {}
       files.set(answer, run.answer ?? '')
       files.set(answer + '.err', run.err ?? '')
       files.set(answer + '.sid', run.sid ?? '')
       if (run.model) files.set(answer + '.model', run.model + '\n')     // live: the model Claude Code started on
+      if (run.tokens) files.set(answer + '.tokens', run.tokens + '\n')   // live: an agy session's total tokens
     },
     creditUsedUp: () => w.said.push('credit flag off'),
     commitOf: (sha) => sha,
@@ -438,4 +445,71 @@ test('a READY word or path (plan, groom, triage) is not checked as a sha', async
     w.commitOf = () => ''
     assert.equal((await session(w, 'Do it.', label)).result, answer)
   }
+})
+
+// Antigravity (runner/ts/agy.ts): its runs start agy, a refusal or a silent end goes on at once as Claude
+const QUOTA = 'error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s."}\n'
+const NOW_S = Math.round(Date.UTC(2026, 9, 7, 10, 41, 0, 250) / 1000)
+
+test('a session on Antigravity starts agy with its prompt and the agy note, a result tells it answered', async () => {
+  const w = world({ source: 'antigravity', runs: [{ answer: 'READY abc1234 build\n', sid: 'conv-1\n', tokens: 8562 }] })
+  await session(w, 'Do the task.', 'build')
+  assert.equal(w.calls[0].bin, 'agy')
+  assert.equal(w.calls[0].args[1], `${ruled('Do the task.')}\n\nAGY NOTE`)
+  assert.ok(!w.calls[0].args.includes('--settings'))
+  assert.equal(w.oks, 1)
+  assert.deepEqual(w.said, ['  build session: READY abc1234 build · Antigravity 8.6k tokens · opus · max · workflows off'])
+  const claude = world()
+  await session(claude, 'Do the task.', 'build')
+  assert.deepEqual([claude.calls[0].bin, claude.calls[0].args[1]], ['claude', ruled('Do the task.')])   // no agy note, no ok
+  assert.equal(claude.oks, 0)
+})
+
+test('Antigravity refused: the wait is written once, the task goes on at once as Claude, no cut, no sleep', async () => {
+  const w = world({ source: 'antigravity', runs: [{ answer: '', err: QUOTA, sid: 'conv-1\n' }, { answer: 'READY abc1234 build\n', sid: 's2\n' }] })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.equal(end.result, 'READY abc1234 build')
+  assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'claude'])             // agy is not tried again in this session
+  assert.ok(!w.calls[1].args.includes('--resume'))
+  assert.equal(w.calls[1].args[1], `${AGY_GOES_ON}\n\n${ruled('Do the task.')}`)
+  assert.equal(w.refusals.length, 1)
+  assert.equal(w.refusals[0][1], NOW_S + 2 * 3600 + 49 * 60 + 28)
+  assert.match(w.refusals[0][0], /^AGY_ERROR: .*Resets in 2h49m28s/)
+  assert.deepEqual(w.slept, [])
+  assert.equal(w.oks, 0)
+})
+
+test('Antigravity ending with no result and no refusal goes on as Claude at once, with no wait written', async () => {
+  const w = world({ source: 'antigravity', runs: [{ answer: 'I did some work\n', sid: 'conv-1\n' }, { answer: 'READY abc1234 build\n' }] })
+  const end = await session(w, 'Do the task.', 'build')
+  assert.deepEqual([end.result, w.calls.map((c) => c.bin), w.refusals, w.slept], ['READY abc1234 build', ['agy', 'claude'], [], []])
+  const none = world({ source: 'antigravity', runs: [{ answer: '' }, { answer: 'READY abc1234 build\n' }] })   // no conversation either
+  await session(none, 'Do the task.', 'build')
+  assert.deepEqual(none.calls.map((c) => c.bin), ['agy', 'claude'])
+})
+
+test('two Antigravity ends with no result in a row count as a refusal: five hours of rest', async () => {
+  const w = world({ source: 'antigravity', misses: 1, runs: [{ answer: 'half\n' }, { answer: 'READY abc1234 build\n' }] })
+  await session(w, 'Do the task.', 'build')
+  assert.deepEqual(w.refusals, [['two sessions in a row ended with no result', NOW_S + 5 * 3600]])
+})
+
+test('a Pause or a dropped network cuts an Antigravity session: it goes on in the same conversation', async () => {
+  const looks = [false, true, false]
+  const w = world({ source: 'antigravity', runs: [{ answer: '', sid: 'conv-1\n' }, { answer: 'READY abc1234 build\n' }],
+    paused: () => looks.shift() ?? false })
+  await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'agy'])
+  assert.equal(w.calls[1].args[w.calls[1].args.indexOf('--conversation') + 1], 'conv-1')
+  assert.equal(w.calls[1].args[1], cutOffPrompt(true))                         // the conversation has the note already
+  const net = world({ source: 'antigravity', runs: [{ answer: '', err: 'getaddrinfo ENOTFOUND x\n', sid: 'c2\n' }, { answer: 'READY abc1234 build\n' }] })
+  await session(net, 'Do it.', 'build')
+  assert.deepEqual([net.calls.map((c) => c.bin), net.refusals, net.slept], [['agy', 'agy'], [], [60]])
+})
+
+test("Claude's own end words are not read from an Antigravity run: its credit or login words go on as Claude", async () => {
+  const w = world({ source: 'antigravity', runs: [{ answer: 'Credit balance is too low\n', sid: 'c\n' }, { answer: 'READY abc1234 build\n' }] })
+  await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.said.filter((l) => l === 'credit flag off'), [])
+  assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'claude'])
 })

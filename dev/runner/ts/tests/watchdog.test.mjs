@@ -384,6 +384,18 @@ test("a build whose session's steps go on is no hang, though its lane wrote no l
     assert.ok(hung.prompts[0].includes("the runner's Build is stuck: it runs 18 min awake (usually 6 min), no new line or step from it"))
   })
 
+test('an Antigravity session whose steps stopped is ended, with no doctor: its runner goes on as Claude', async () => {
+  const w = watchWorld({ alive: ['pr-watch-queue'], panes: { 'pr-watch-queue': ['100'] },
+    procs: [proc('100', '1', 600, 'bash /t/run-queue.sh loop'), proc('101', '100', 600, 'node /t/runner/ts/cli.mjs loop'),
+      proc('102', '101', 18, 'node --no-warnings /t/runner/ts/cli.mjs live /t/sessions/1-build.txt build'),
+      proc('103', '101', 18, 'agy -p # Who does what')],
+    lines: [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(18, 'start: B.')],
+    steps: { '/t/sessions/1-build.txt': `${step(18, 'start  build session')}\n${step(18, 'run    tests')}\n` } })
+  assert.equal(await lookOnce(w), true)
+  assert.deepEqual([w.tasks, w.ended], [[], ['103']])
+  assert.deepEqual(w.said, ["watchdog: the runner Build Antigravity session stuck: ended, it goes on as Claude"])
+})
+
 test('a build whose steps went on after its doctor gets a doctor again when they stop again; never a restart', async () => {
   const building = { alive: ['pr-watch-queue'], panes: { 'pr-watch-queue': ['100'] },
     procs: [proc('100', '1', 600, 'bash /t/run-queue.sh loop'), proc('101', '100', 600, 'node /t/runner/ts/cli.mjs loop'),

@@ -1,0 +1,9 @@
+//! The outside tests' kit. A sandbox (a temp state folder, a config.json, a temp HOME, a PATH whose first folder holds
+//! the fake gh) and the fakes, small Rust programs so they run on all three systems: `fake-gh` answers from a world
+//! file and logs each call, `fake-claude` plays a script of prw words and hooks, `FakeJira` is an HTTP server inside
+//! the test, and `git_remote` makes a bare repo. It depends on no prw crate: a test drives `prw` from outside.
+mod jira;
+mod sandbox;
+
+pub use jira::FakeJira;
+pub use sandbox::{git_remote, Run, Sandbox};

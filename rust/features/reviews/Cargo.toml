@@ -1,0 +1,10 @@
+[package]
+name = "prw-reviews"
+description = "The state tables of a review pass"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true

@@ -1,6 +1,6 @@
 //! `prw libfile [<cache, folder or jar>] --find <name>` and `<path> --grep <text> [--include <glob>]`: which package,
 //! file or jar entry in a cache holds a name or a text. The read forms need the exact path; these find it. Same
-//! caches, same checks. `--find` with no path looks in every known cache.
+//! caches, same checks.
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Read;
@@ -43,31 +43,6 @@ pub fn parse(flags: &[String]) -> Result<Query, Failure> {
         }),
         _ => Err(usage()),
     }
-}
-
-/// `--find` with no path: each known cache that is there, in caches.rs's order, its hits as absolute paths.
-pub fn run_default(caches: &Caches, query: &Query) -> Reply {
-    let Query::Find(name) = query else {
-        return Err(fail(2, USAGE.into()));
-    };
-    let mut out = String::new();
-    for root in caches.roots() {
-        let mut hits = Hits::default();
-        if let Ok(names) = found(caches, &root, name, &mut hits) {
-            let base = root.to_string_lossy();
-            hits.names = names.iter().map(|hit| format!("{base}/{hit}")).collect();
-        }
-        if let Ok(shown) = hits.said(&root.to_string_lossy(), query) {
-            out.push_str(&shown);
-        }
-    }
-    if out.is_empty() {
-        return Err(fail(
-            1,
-            format!("no folder, file or entry holds {name} in any known cache"),
-        ));
-    }
-    Ok(out)
 }
 
 pub fn run(caches: &Caches, real: &Path, shown: &str, query: &Query) -> Reply {

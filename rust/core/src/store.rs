@@ -1,0 +1,81 @@
+//! `pr-watch.db`: only prw opens it. WAL, a busy timeout of 5 s, the schema's version in SQLite's own
+//! `PRAGMA user_version`, one numbered step per change. Every write is one `BEGIN IMMEDIATE` transaction.
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+use rusqlite::{Connection, TransactionBehavior};
+
+/// The steps of the schema: step N takes the db from version N-1 to N.
+const STEPS: [&str; 1] = ["
+CREATE TABLE states (
+    tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
+    \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (tbl, key));
+CREATE TABLE moves (
+    id INTEGER PRIMARY KEY, tbl TEXT NOT NULL, key TEXT NOT NULL, event TEXT NOT NULL, frm TEXT NOT NULL,
+    \"to\" TEXT NOT NULL, \"by\" TEXT NOT NULL, at INTEGER NOT NULL, why TEXT NOT NULL, version INTEGER NOT NULL,
+    refused INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX moves_at ON moves (at);
+CREATE INDEX moves_key ON moves (tbl, key);
+CREATE TABLE pictures (tbl TEXT NOT NULL, key TEXT NOT NULL, at INTEGER NOT NULL, facts TEXT NOT NULL,
+    PRIMARY KEY (tbl, key));
+"];
+
+/// The schema version this build expects: the number of steps.
+pub const SCHEMA: u32 = STEPS.len() as u32;
+
+/// What `prw db` says about the file.
+pub struct Info {
+    pub journal_mode: String,
+    pub schema: u32,
+    pub size: u64,
+}
+
+/// The db at `path` (its folder made), in WAL and migrated to the latest step.
+pub fn open(path: &Path) -> Result<Connection, String> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)
+            .map_err(|why| format!("cannot make {}: {why}", folder.display()))?;
+    }
+    let broken = |why: rusqlite::Error| format!("{} cannot be opened: {why}", path.display());
+    let mut conn = Connection::open(path).map_err(broken)?;
+    conn.busy_timeout(Duration::from_secs(5)).map_err(broken)?;
+    conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
+        .map_err(broken)?;
+    migrate(&mut conn).map_err(broken)?;
+    Ok(conn)
+}
+
+/// A write: a transaction that takes the write lock at once, so two processes never read, then both write.
+pub fn write(conn: &mut Connection) -> rusqlite::Result<rusqlite::Transaction<'_>> {
+    conn.transaction_with_behavior(TransactionBehavior::Immediate)
+}
+
+fn schema(conn: &Connection) -> rusqlite::Result<u32> {
+    conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+}
+
+fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    if schema(conn)? as usize >= STEPS.len() {
+        return Ok(());
+    }
+    let tx = write(conn)?;
+    let done = schema(&tx)? as usize;
+    for (number, step) in STEPS.iter().enumerate().skip(done) {
+        tx.execute_batch(step)?;
+        tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
+    }
+    tx.commit()
+}
+
+pub fn info(conn: &Connection, path: &Path) -> Result<Info, String> {
+    let broken = |why: rusqlite::Error| format!("{} cannot be read: {why}", path.display());
+    Ok(Info {
+        journal_mode: conn
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .map_err(broken)?,
+        schema: schema(conn).map_err(broken)?,
+        size: fs::metadata(path).map_or(0, |meta| meta.len()),
+    })
+}

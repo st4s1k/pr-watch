@@ -98,9 +98,15 @@ impl Caches {
         }
     }
 
-    /// The real roots of the caches that are there, Maven's first: where a search with no path looks.
-    pub fn roots(&self) -> Vec<PathBuf> {
-        ROWS.iter().filter_map(|row| self.root(row)).collect()
+    /// The failure for a flag where the path goes: exit 2, saying a path goes first and which caches there are.
+    pub fn path_first(&self, flag: &str) -> Failure {
+        fail(
+            2,
+            format!(
+                "{flag} comes after the path: prw libfile <cache, folder or jar> {flag} <text>; the caches: {}",
+                self.said()
+            ),
+        )
     }
 
     /// Ok when `real` is a cache's root, a folder in one, or a file in one (a jar, in a jar cache): what a search

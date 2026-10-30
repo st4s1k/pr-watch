@@ -1,0 +1,36 @@
+//! The fake gh: answers from the world file `FAKE_GH_WORLD` names, `{"answers": [{"args": [...], "stdout": "...",
+//! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. Every call is one
+//! JSON line (its args) at the end of `FAKE_GH_LOG`. A call with no answer exits 1 and says so.
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::process::ExitCode;
+
+use serde_json::Value;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(log) = std::env::var_os("FAKE_GH_LOG") {
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
+            let _ = writeln!(file, "{}", Value::from(args.clone()));
+        }
+    }
+    let world: Value = std::env::var_os("FAKE_GH_WORLD")
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(Value::Null);
+    let answers = world["answers"].as_array().cloned().unwrap_or_default();
+    let found = answers.iter().find(|answer| {
+        let wanted: Vec<&str> = answer["args"]
+            .as_array()
+            .map(|list| list.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        args.len() >= wanted.len() && wanted.iter().zip(&args).all(|(want, got)| want == got)
+    });
+    let Some(answer) = found else {
+        eprintln!("fake gh: no answer in the world for: {}", args.join(" "));
+        return ExitCode::from(1);
+    };
+    print!("{}", answer["stdout"].as_str().unwrap_or_default());
+    eprint!("{}", answer["stderr"].as_str().unwrap_or_default());
+    ExitCode::from(u8::try_from(answer["code"].as_u64().unwrap_or(0)).unwrap_or(1))
+}

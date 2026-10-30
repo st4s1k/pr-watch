@@ -1,12 +1,14 @@
 // Every list with columns is one of these egui_extras tables: a lane's Queue, Done and Parked, Released, Errors; its
 // column names are on a fill of their own over a hairline, its rows striped. A
 // click on a column's name sorts by it (again: the other way); the row under the pointer takes egui's hover fill and
-// shows its actions in the last column (Park and VIP, Unpark). A click on a row opens it in place, its whole text
+// shows its actions in the last column (Unpark, Clear). A queue row has no buttons: its Park, VIP and Pause here are
+// its right-click menu (rowmenu.rs). A click on a row opens it in place, its whole text
 // under its title, one row open on the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand
-// in place": no window over the board). "Builds pause here" is a row with egui_extras' own line over it, in amber, and
-// the rows under it fade, as the terminal board fades what waits. Under a long list: its pages (pages.rs).
-use crate::cells::{first_line, open_title, pause_row, show_cell, ROW_HIGH, TWO_HIGH};
-use crate::controls::row_action;
+// in place": no window over the board). The row where builds pause is amber with a pause mark, and it and the rows
+// under it fade, as the terminal board fades what waits. Under a long list: its pages (pages.rs).
+use crate::cells::{first_line, open_title, show_cell, ROW_HIGH, TWO_HIGH};
+use crate::tablesort::{sort_by, sorted};
+use crate::rowmenu::{actions, has_action, menu, tint};
 use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
@@ -65,25 +67,27 @@ pub struct Row {
     pub link: Option<(String, String)>, // a link in the open row: its words and its page
     pub building: bool,
     pub vip: bool,
+    pub pause: PauseMark,
 }
 
-/// A line over the row at `at` (its place in the whole list): its words in amber, and the command of its Remove
-/// pause (none: no action on it); the rows under it fade
-pub struct Rule {
-    pub at: usize,
-    pub words: String,
-    pub remove: Cmd,
+/// Whether builds stop before a row: the runner is paused and they stop before this one, or your Pause here is on it
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum PauseMark {
+    #[default]
+    None,
+    Builds,
+    Yours,
 }
 
 /// A table: its key, its columns, the actions its hovered row shows and the command each runs (from the action's words
-/// and the row; an action with no command for a row is not shown on it), and its `rules` ("builds pause here", a
-/// pause you placed)
+/// and the row; an action with no command for a row is not shown on it), and the `menu` its right-click opens (the
+/// same kind of entries; none: no menu)
 pub struct Table<'a> {
     pub key: &'a str,
     pub columns: &'a [Col<'a>],
     pub actions: &'a [(Icon, &'a str)],
+    pub menu: &'a [(Icon, &'a str)],
     pub act: &'a dyn Fn(&str, &Row) -> Cmd,
-    pub rules: Vec<Rule>,
     pub first: usize,
 }
 
@@ -92,33 +96,13 @@ pub fn shown(b: &Board, key: &str, first: usize) -> usize {
     b.rows.get(key).copied().unwrap_or(first)
 }
 
-/// The rows in the table's sort, or as given when it is not sorted
-fn sorted(b: &Board, key: &str, mut rows: Vec<Row>) -> Vec<Row> {
-    if let Some(&(col, up)) = b.sorts.get(key) {
-        let cell = |r: &Row| r.cells.get(col).cloned().unwrap_or_default();
-        rows.sort_by(|a, b| {
-            let (x, y) = (cell(a), cell(b));
-            let by = match (x.trim().parse::<f64>(), y.trim().parse::<f64>()) {
-                (Ok(p), Ok(q)) => p.total_cmp(&q),
-                _ => x.cmp(&y),
-            };
-            if up {
-                by
-            } else {
-                by.reverse()
-            }
-        });
-    }
-    rows
-}
-
-fn sort_by(b: &mut Board, key: &str, col: usize) {
-    let up = !matches!(b.sorts.get(key), Some(&(c, true)) if c == col);
-    b.sorts.insert(key.into(), (col, up));
-}
-
 fn hovered_id(key: &str) -> Id {
     Id::unique(("board-window-hovered", key))
+}
+
+/// The row of the table `key` the pointer is on (its place on the page), as the last frame found it
+pub fn hovered_row(ctx: &egui::Context, key: &str) -> Option<usize> {
+    ctx.data(|d| d.get_temp::<usize>(hovered_id(key)))
 }
 
 /// The open row's height, as its last frame measured it
@@ -127,7 +111,7 @@ fn open_id(key: &str, title: &str) -> Id {
 }
 
 /// A column's width: the title's takes what is left, the rest fit their widest cell (widths.rs); the last one keeps
-/// room for the row's actions
+/// room for the row's hover actions
 fn column(c: &Col, fitted: f32, last: bool, actions: usize) -> Column {
     match c.cell {
         Cell::Title => Column::remainder().clip(true),
@@ -160,16 +144,14 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let total = rows.len();
     let pages = total.div_ceil(n.max(1));
     let page = b.pages.get(t.key).copied().unwrap_or(0).min(pages - 1);
-    let sorted_now = b.sorts.contains_key(t.key);
-    let from = page * n;
-    let rows: Vec<Row> = sorted(b, t.key, rows)
-        .into_iter()
-        .skip(from)
-        .take(n)
-        .collect();
-    let rules: &[Rule] = if sorted_now { &[] } else { &t.rules };
+    let (sorted_now, from) = (b.sorts.contains_key(t.key), page * n);
+    let all = sorted(b, t.key, rows);
+    // fade from the paused row on, unless the list is sorted: then its order is no queue
+    let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
+    let mut faded = all.iter().take(from).any(paused);
+    let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
     let ctx = ui.ctx().clone();
-    let was = ctx.data(|d| d.get_temp::<usize>(hovered_id(t.key)));
+    let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
     let ui_room = ui.available_width();
@@ -218,17 +200,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             }
         })
         .body(|mut body| {
-            let mut faded = rules.iter().any(|r| r.at < from);
             for (i, r) in rows.iter().enumerate() {
-                for rule in rules.iter().filter(|rule| rule.at == from + i) {
-                    let mut remove = |ui: &mut Ui| {
-                        row_action(ui, b, Icon::Close, "Remove pause", t.key, rule.remove.clone());
-                    };
-                    let last: Option<&mut dyn FnMut(&mut Ui)> =
-                        (!rule.remove.is_empty()).then_some(&mut remove);
-                    pause_row(&mut body, t.columns, &rule.words, last);
-                    faded = true;
-                }
+                faded |= paused(r);
                 let open = b
                     .opened
                     .as_ref()
@@ -252,15 +225,16 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     row.set_hovered(open || was == Some(i));
                     for (c, cell) in r.cells.iter().enumerate() {
                         let kind = t.columns[c].cell;
-                        let acts = c == last && was == Some(i) && has_action(&t, r);
+                        let acts = c == last && was == Some(i) && has_action(t.actions, t.act, r);
                         row.col(|ui| {
+                            tint(ui, r);
                             if open && kind == Cell::Title {
                                 took = Some(open_title(ui, cell, r, faded, &mut b.marks));
                                 return;
                             }
                             let mut draw = |ui: &mut Ui| {
                                 if acts {
-                                    actions(ui, b, &t, r);
+                                    actions(ui, b, t.actions, t.act, r);
                                 } else if kind == Cell::Number && r.building {
                                     crate::spin::spinner(ui, 12.0, GREEN);
                                 } else {
@@ -275,6 +249,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         });
                     }
                     let res = row.response();
+                    menu(res.clone(), b, &t, r);
                     // the row and the strip under it, so no point of the body is outside every row
                     let pitch = res.rect.with_max_y(res.rect.max.y + gap);
                     if res
@@ -316,24 +291,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             pages,
         };
         footer(ui, b, t.key, p);
-    }
-}
-
-/// Whether the hovered row has an action to show: not the row being built, and one with a command
-fn has_action(t: &Table, r: &Row) -> bool {
-    !r.building && t.actions.iter().any(|(_, w)| !(t.act)(w, r).is_empty())
-}
-
-/// The hovered row's actions; a VIP row's VIP takes it back, in the terminal board's word (the maintainer,
-/// 2026-10-27; 2026-10-29: "VIP item has a VIP button?")
-fn actions(ui: &mut Ui, b: &mut Board, t: &Table, r: &Row) {
-    for &(icon, orig) in t.actions.iter().filter(|(_, w)| !(t.act)(w, r).is_empty()) {
-        let (icon, words) = if r.vip && orig == "VIP" {
-            (Icon::Unvip, "un-VIP")
-        } else {
-            (icon, orig)
-        };
-        row_action(ui, b, icon, words, &r.title, (t.act)(orig, r));
     }
 }
 

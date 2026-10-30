@@ -1,13 +1,13 @@
 // What the lanes' buttons run (the maintainer, 2026-10-29: every button runs a run-queue.sh command): a queue row's
-// Park and VIP, a parked row's Unpark, a Done card's Mark all seen, and the tests job's Start, Pause, Resume and Log
-// with the suite log opened under its card.
+// Park, VIP and Pause here (its right-click menu), a parked row's Unpark, a Done card's Mark all seen, and the tests
+// job's Start, Pause, Resume and Log with the suite log opened under its card.
 use crate::cards::{part, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
-use crate::read::{count, folder, text, Lane};
+use crate::read::{folder, text, Lane};
 use crate::room::plain;
 use crate::run::{cmd, now_iso, or_else, Cmd, Then};
-use crate::tables::{Row, Rule};
+use crate::tables::{PauseMark, Row};
 use crate::theme::{regular, SMALL, TEXT3};
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
@@ -58,7 +58,7 @@ pub fn suite_log(ui: &mut Ui, b: &mut Board) {
 
 const BY_YOU: &str = "parked by you";
 
-/// What a queue row's Park, VIP and Pause here run (Pause here marks the item the runner stops before): Park puts the item in parked/ (the tools lane's by queuedir, the others by the
+/// What a queue row's Park, VIP and Pause here run (Pause here marks the item the runner stops before; on the paused row it takes the mark away): Park puts the item in parked/ (the tools lane's by queuedir, the others by the
 /// inbox and `park`, parkio.ts); VIP marks it, un-VIP takes the mark off
 pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
     let title = row.title.as_str();
@@ -69,23 +69,19 @@ pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
             cmd(&["queuedir", "parkinbox", title, BY_YOU]),
             &["park", "-", BY_YOU, title, folder(lane)],
         ),
+        "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]), // Remove pause
         "Pause here" => cmd(&["pause-at", lane, title]),
         "VIP" => cmd(&[if row.vip { "unvip" } else { "vip" }, lane, title]),
         _ => vec![],
     }
 }
 
-/// The line for the pause you placed in the lane: right before the queue item it names, with its Remove pause (the
-/// terminal board's "Paused here by you", the maintainer, 2026-10-13); `items` is the queue as shown; none when the lane
-/// has no mark or its item is gone
-pub fn pause_rule(l: &Lane, read: &Value, items: &[&Value]) -> Option<Rule> {
+/// Where the pause you placed in the lane stands: the index of the queue item it names (the terminal board's "Paused
+/// here by you", the maintainer, 2026-10-13); `items` is the queue as shown; none when the lane has no mark or its
+/// item is gone
+pub fn pause_at(l: &Lane, read: &Value, items: &[&Value]) -> Option<usize> {
     let title = text(&read["pause_at"], l.key);
-    let at = items.iter().position(|x| !title.is_empty() && plain(text(x, "title")) == plain(title))?;
-    Some(Rule {
-        at,
-        words: format!("Paused here by you: the runner stops before {}", count(items[at], "n")),
-        remove: cmd(&["pause-at", l.key]),
-    })
+    items.iter().position(|x| !title.is_empty() && plain(text(x, "title")) == plain(title))
 }
 
 /// Unpark: the item back in its queue; an app item by its file, the tools lane's by its title alone (parkio.ts)

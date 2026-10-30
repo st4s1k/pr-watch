@@ -6,7 +6,7 @@ use crate::lane::text_line;
 use crate::parts::fact;
 use crate::read::{folder, list, text, Lane};
 use crate::run::cmd;
-use crate::tables::{col, table, Cell, Col, Row, Table};
+use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
@@ -42,6 +42,7 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
             title: text(x, "title").into(),
             building: false,
             vip: false,
+            pause: PauseMark::None,
             under: String::new(),
             more: [vec![text(x, "valuable").into()], text_line(x)].concat(),
             md: text(x, "md").into(),
@@ -67,7 +68,7 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
                     Some(id) => cmd(&["queuedir", "queue-it", folder(l.key), &id]),
                     None => vec![],
                 },
-                rules: vec![],
+                menu: &[],
                 first: 4,
             };
             table(ui, b, t, rows);

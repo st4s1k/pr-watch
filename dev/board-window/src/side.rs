@@ -4,12 +4,12 @@
 use crate::cards::{section, Head};
 use crate::controls::{action, menu_action, Kind};
 use crate::run::cmd;
-use crate::sessionrow::{session_row, SessionRow};
+use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
 use crate::parts::{fact, fill, grid};
 use crate::read::{count, list, num, text};
 use crate::links::{commit, named, release};
-use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
+use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
@@ -123,20 +123,12 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                             name: &name,
                             owner: text(x, "label"),
                             state: format!("busy {} min", count(x, "minutes")),
+                            more: format!("pid {}, {:.2} M units so far", text(x, "pid"), num(x, "cost")),
                             path: "",
                             open: cmd(&["session-window", text(x, "pid"), text(x, "label")]),
-                            end: Some((way.as_str(), end)),
+                            end: End::Menu(way.as_str(), end),
                         },
                     );
-                    let cost = format!(
-                        "pid {}, {:.2} M units so far",
-                        text(x, "pid"),
-                        num(x, "cost")
-                    );
-                    c[0].horizontal(|ui| {
-                        ui.add_space(18.0);
-                        ui.label(RichText::new(cost).font(regular(SMALL)).color(TEXT3));
-                    });
                 }
                 c[1].label(
                     RichText::new("Your pr-watch sessions")
@@ -153,9 +145,10 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                             name: text(x, "name"),
                             owner: text(x, "name"),
                             state,
+                            more: String::new(),
                             path: "",
                             open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
-                            end: None,
+                            end: End::No,
                         },
                     );
                 }
@@ -209,9 +202,10 @@ fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
                                 name: text(x, "name"),
                                 owner: text(x, "name"),
                                 state: format!("{}, {}", text(x, "state"), age(count(x, "minutes"))),
+                                more: String::new(),
                                 path: text(x, "folder"),
                                 open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
-                                end: Some((way.as_str(), end)),
+                                end: End::Square(way.as_str(), end),
                             },
                         );
                     }
@@ -261,6 +255,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 title,
                 building: false,
                 vip: false,
+                pause: PauseMark::None,
                 under: String::new(),
                 more,
                 md: String::new(),
@@ -281,7 +276,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 columns: &RELEASED,
                 actions: &[],
                 act: &nothing,
-                rules: vec![],
+                menu: &[],
                 first: 3,
             };
             table(ui, b, t, rows);

@@ -10,7 +10,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 
 mod common;
-use common::{board, card, click_in, fold, hover, picture, running, settle, tall, wait_for, READ, WIDE};
+use common::{board, card, click, click_in, fold, hover, picture, running, settle, tall, wait_for, READ, WIDE};
 use board_window::Recorder;
 use std::time::Duration;
 
@@ -158,8 +158,8 @@ fn every_card_is_drawn_in_reading_order() {
     assert!(h.query_by_label("Nothing stuck").is_some(), "no Stuck line");
     assert!(h.query_by_label("Queues").is_some(), "no Queues title");
     assert!(
-        h.query_all_by_label_contains("Builds pause here").count() > 0,
-        "no pause row in a queue"
+        h.query_all_by_label("Builds stop before this item").count() > 0,
+        "no pause mark in a queue"
     );
     picture(&mut h, "board", None);
     // a folded card shows none of its actions, open it does (each lane's Done has a Mark all seen of its own)
@@ -333,46 +333,6 @@ fn a_queue_sorts_by_a_column() {
 }
 
 #[test]
-fn the_hovered_queue_row_shows_park_and_vip() {
-    let mut h = board(WIDE);
-    assert!(h.query_by_label("Park").is_none());
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let first: String = read["queue"]["next"][0]["title"]
-        .as_str()
-        .unwrap()
-        .chars()
-        .take(30)
-        .collect();
-    let at = h.get_by_label_contains(&first).rect();
-    h.hover_at(at.center());
-    settle(&mut h);
-    settle(&mut h);
-    let button = |h: &Harness<'static, Board>, name: &str| {
-        h.query_all(By::new().label(name).role(Role::Button))
-            .next()
-            .map(|n| n.rect())
-    };
-    let park = button(&h, "Park").expect("no Park on the hovered row");
-    let vip = button(&h, "VIP").expect("no VIP on the hovered row");
-    assert!(
-        (park.center().y - vip.center().y).abs() < 1.0,
-        "Park and VIP are not on one row"
-    );
-    assert!(
-        vip.max.x <= card(&h, "FEATURES QUEUE").frame.max.x,
-        "VIP runs past its card"
-    );
-    h.get_by_label("Park").click();
-    settle(&mut h);
-    assert!(
-        h.state().presses.iter().any(|p| p.starts_with("Park ")),
-        "Park did not record its press"
-    );
-    let queue = card(&h, "FEATURES QUEUE").frame;
-    picture(&mut h, "row-hovered", Some(queue));
-}
-
-#[test]
 fn the_pointer_on_a_row_s_words_lights_the_row() {
     // the maintainer, 2026-10-29, on the first round-3 window: "when I hover on an item in the list, on text
     // specifically, it shows the text selection cursor and doesn't trigger the hover highlight". A label that can be
@@ -417,23 +377,15 @@ fn the_strip_between_two_rows_lights_the_row_above_it() {
         .chars()
         .take(30)
         .collect();
-    let at = h.get_by_label_contains(&title).rect();
-    h.hover_at(at.center());
-    settle(&mut h);
-    settle(&mut h);
-    let park = |h: &Harness<'static, Board>| {
-        h.query_all(By::new().label("Park").role(Role::Button))
-            .next()
-            .map(|n| n.rect())
-    };
-    let row = park(&h).expect("no Park on the hovered row");
-    // the row's bottom edge is half a control under the button's centre; the strip starts there
-    let strip = egui::pos2(row.center().x - 60.0, row.center().y + 11.0 + 1.5);
+    let row = h.get_by_label_contains(&title).rect();
+    // the row's bottom edge is half a control under its title's centre; the strip starts there
+    let strip = egui::pos2(row.center().x, row.center().y + 11.0 + 1.5);
     h.hover_at(strip);
     settle(&mut h);
     settle(&mut h);
-    assert!(
-        park(&h).is_some_and(|p| (p.center().y - row.center().y).abs() < 1.0),
+    assert_eq!(
+        board_window::hovered_row(&h.ctx, "FEATURES QUEUE"),
+        Some(0),
         "the strip under the row does not light it"
     );
 }
@@ -518,8 +470,7 @@ fn a_vip_row_offers_un_vip() {
     let mut h = board(WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    let at = h.get_all_by_label_contains(&title).next().unwrap().rect();
-    h.hover_at(at.center());
+    h.get_all_by_label_contains(&title).next().unwrap().click_secondary();
     settle(&mut h);
     settle(&mut h);
     let buttons = |h: &Harness<'static, Board>, name: &str| {
@@ -866,20 +817,6 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
 }
 
 #[test]
-fn a_pause_here_stands_right_before_its_item_and_names_its_place() {
-    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let next = &read["queue"]["next"];
-    let (before, after) = (common::first(&next[1]), common::first(&next[2]));
-    let place = next[2]["n"].as_i64().unwrap();
-    read["pause_at"] = serde_json::json!({"queue": next[2]["title"]});
-    let h = common::drawn_from(Board::new(read), WIDE);
-    let words = format!("Paused here by you: the runner stops before {place}");
-    let at = h.get_by_label_contains(&words).rect();
-    assert!(h.get_by_label_contains(&before).rect().max.y <= at.min.y + 1.0, "after the row before it");
-    assert!(at.max.y <= h.get_by_label_contains(&after).rect().min.y + 1.0, "before its item");
-}
-
-#[test]
 fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
     read["errors"][0]["done"] = serde_json::json!(true);
@@ -889,8 +826,8 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));
     let mut h = running(read.clone(), &rec, WIDE);
-    hover(&mut h, &row);
-    click_in(&mut h, "FEATURES QUEUE", "Pause here");
+    common::right_click(&mut h, &row);
+    click(&mut h, "Pause here", 0);
     assert!(h.state().read["pause_at"]["queue"].is_string(), "the mark shows before the answer");
     fold(&mut h, "Errors");
     tall(&mut h);
@@ -902,8 +839,8 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     rec.answers(Err("it broke"));
     let mut h = running(read, &rec, WIDE);
     fold(&mut h, "Notifications");
-    hover(&mut h, &row);
-    click_in(&mut h, "FEATURES QUEUE", "Pause here");
+    common::right_click(&mut h, &row);
+    click(&mut h, "Pause here", 0);
     wait_for(&mut h, &rec, 1);
     assert!(!h.state().read["pause_at"]["queue"].is_string(), "the row is back");
     assert!(h.state().failed.iter().any(|f| f.starts_with("Pause here") && f.ends_with("failed: it broke")), "{:?}", h.state().failed);

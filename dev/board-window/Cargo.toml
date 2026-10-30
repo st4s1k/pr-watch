@@ -15,7 +15,7 @@ serde_json = "1"
 notify = "8"
 jiff = "0.2"
 fontique = { version = "0.11.1", features = ["system"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
-image = { version = "0.25", default-features = false, features = ["png"] }

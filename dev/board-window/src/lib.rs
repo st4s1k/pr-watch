@@ -26,6 +26,7 @@ mod gatewords;
 mod header;
 mod hold;
 mod icons;
+pub mod icon;
 mod keepsteps;
 mod lane;
 mod lanecmd;

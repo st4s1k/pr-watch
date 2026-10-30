@@ -18,9 +18,7 @@ fn main() -> eframe::Result {
     let _ = std::fs::create_dir_all(tools.join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("pr-watch dev")
-            .with_inner_size([1100.0, 900.0]),
+        viewport: board_window::icon::viewport(), // title, size and icon (icon.rs)
         ..Default::default()
     };
     let shell = Arc::new(Shell {

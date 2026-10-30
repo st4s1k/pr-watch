@@ -6045,6 +6045,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, "I want tooltips on vague buttons, like Pause is not vague, Watch, Clean up, what else is vague?", "can
   Remove pause be called Unpause or Resume? it's too... verbose", and the quiz "Keep Session, drop Watch" (tools item
   hover-texts-vague-buttons).
+- **My tickets shows the last list at once, with its time, and updates it in place after the check (2026-10-30).**
+  Stale-while-revalidate (RFC 5861): prw keeps the last read with its time; the page shows it at once with "as of
+  HH:MM" and "checking now" while a check runs; "Reading your tickets…" only when no read was ever kept; a failed check
+  keeps the last list and says so. Built in the Rust lane after Tickets in prw (item tickets-last-read-at-once), not in
+  the Python app the switch deletes. Why: the maintainer, "I always see this when I open tickets ... a previous state
+  view would be nice, that's updated after check", quiz "In the Rust lane".
 - **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).

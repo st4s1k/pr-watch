@@ -22,8 +22,8 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
 1. **Beside, not inside.** prw is a program of its own. No Python caller switches to it, no Python fallback, no
    passthrough: no `prw serve` handing an address to Python, no `prw ctl` handing a word to a script. The old app runs
    as today until the switch.
-2. **Its own state.** prw keeps its state in its own `pr-watch.db`, empty at its first start. Nothing is imported: the
-   old JSON state, logs and records stay behind. It reads `config.json` as it is, the settings you keep: the same file,
+2. **Its own state.** prw keeps its state in its own `pr-watch.db`, empty at its first start. No history is imported: the
+   old JSON state, logs and records stay behind; only what you set per PR is copied once at the switch ("The switch"). It reads `config.json` as it is, the settings you keep: the same file,
    the same keys the page saves.
 3. **Its spec is DECISIONS and the docs.** The Python is only a reference for what a rule means. No matching of the old
    words, log lines, exit codes or JSON, except the JSON the page reads: the page is unchanged until after the switch,
@@ -408,20 +408,29 @@ old Update dialog waits for the running jobs).
    - the old app's tmux server and its sessions end, once none of them works;
    - the skills: skills-prw/ (rust-install) becomes the installed skills, merged with your edits as an update does;
    - Claude Code's settings: the SessionStart hook (session_list) and the permission rules name prw's words;
-   - a fresh pr-watch.db in ~/.pr-watch, empty: nothing is imported from the old JSON state. It records the release
+   - a fresh pr-watch.db in ~/.pr-watch that takes in what you set per PR, once (below), and no history. It records the release
      version that ran the switch. The old app's files stay where they are, and the first update after the switch
      deletes them ("The old app's files", below).
 3. **The page** opens the new screens. Its ⚙ Settings button, its links to #settings, Re-run setup, My tickets' Connect
    Jira and the tour's Settings chapter open /settings and /setup (rust-install) at the same section; the old Settings
    dialog's parts and dashboard/setup.html go (the parts other tabs share stay), and the tour's Settings stops follow
    the new Settings' parts. Until now dashboard/ was not edited: the old app read it.
-4. **First sight** (above): no burst of reviews. Your open PRs' heads count as reviewed: prw starts with its empty db and
+4. **First sight** (above): no burst of reviews. Your open PRs' heads count as reviewed: prw starts with its db (no history) and
    does not review them again, and you review one by hand if you want it. A ticket with no PR whose session ran in the
    old app starts again from Start.
 5. **The dev tools** move onto prw's public words in one tools item, queued at the switch.
 6. **Back out:** going back to the previous release works until the first update after the switch. Its Install writes
    its LaunchAgent again, and its old state is where prw left it. That update deletes the old files, so after it there
    is nothing to go back to.
+
+**What you set per PR carries over** (the maintainer, 2026-10-30, quiz "Carry them over"). `prw install --switch` copies it once from the
+old state into pr-watch.db: wait marks (waits.json, after.json), each PR's Auto-fix (autofix.json) and Auto-push (fixpush.json),
+and final marks on findings (settle.json). Only history starts empty. Not carried: branchhold.json (a lock, lapses in 60
+minutes), claimwait.json (a 10-minute timer), macwait/ and machold/ (marks of sessions waiting for the Mac). Tests: a held PR
+stays held and does not merge; a PR with Auto-push off is not pushed; a final mark stays final. Owner: rust-switch;
+rust-old-files deletes the files only after. prw reads presets, looks, the phone setting and Your instructions in place
+(presets.json, ui.json, config.json's phone_access with phone.json, instructions/), and keeps the clones at
+`<state folder>/checkouts/<repo>`.
 
 **The old app's files** (the maintainer, 2026-10-30, quiz "a new update with no perceivable change": "At the next
 update" and "Start empty"). The switch release deletes none of them, so going back works. The first update after it

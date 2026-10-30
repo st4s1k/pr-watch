@@ -1,4 +1,5 @@
-// Every list with columns is one of these egui_extras tables: a lane's Queue, Done and Parked, Released, Errors. A
+// Every list with columns is one of these egui_extras tables: a lane's Queue, Done and Parked, Released, Errors; its
+// column names are on a fill of their own over a hairline, its rows striped. A
 // click on a column's name sorts by it (again: the other way); the row under the pointer takes egui's hover fill and
 // shows its actions in the last column (Park and VIP, Unpark). A click on a row opens it in place, its whole text
 // under its title, one row open on the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand
@@ -10,12 +11,26 @@ use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::widths::fit_all;
-use crate::theme::{semibold, GREEN, SMALL, TEXT2, TEXT3};
+use crate::theme::{regular, COLUMNS, GREEN, LINE, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Align, Id, Layout, RichText, Sense, Ui};
 use egui_extras::{Column, TableBuilder};
 
-const HEAD_HIGH: f32 = 24.0;
+/// A table's column names: as high as a cell's text with a line of air, dim, over a hairline
+pub const HEAD_HIGH: f32 = 20.0;
+
+/// A column name's cell: the names' row has a fill of its own (COLUMNS) and a hairline under it, each cell painting its
+/// part, wider by half the gap to its neighbours as a striped row is (egui_extras), so the parts meet in one strip
+pub fn head_cell(ui: &Ui) {
+    let r = ui.max_rect();
+    let half = ui.spacing().item_spacing.x / 2.0;
+    let strip = r.expand2(egui::vec2(half, 0.0));
+    // a cell's clip is its own rect, which would cut the half-gap it paints into its neighbour's
+    let mut p = ui.painter().clone();
+    p.set_clip_rect(ui.clip_rect().expand2(egui::vec2(half, 1.0)));
+    p.rect_filled(strip, 0.0, COLUMNS);
+    p.hline(strip.x_range(), strip.bottom() - 0.5, egui::Stroke::new(1.0, LINE));
+}
 
 /// How a cell shows its words
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -113,7 +128,20 @@ fn column(c: &Col, fitted: f32, last: bool, actions: usize) -> Column {
     }
 }
 
+/// A table's inset: the half-gap a striped row and the column names' strip run past the cells, so they end where the
+/// section's words end instead of past them
+pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(3, 0))
+        .show(ui, add)
+        .inner
+}
+
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
+    inset(ui, |ui| table_in(ui, b, t, rows));
+}
+
+fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     if rows.is_empty() {
         ui.label(RichText::new("Nothing queued.").color(TEXT3));
         return;
@@ -142,7 +170,7 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let mut builder = TableBuilder::new(ui)
         .id_salt(t.key)
         .vscroll(false)
-        .striped(false)
+        .striped(true)
         .cell_layout(Layout::left_to_right(Align::Center))
         .sense(Sense::click());
     let widths = fit_all(&ctx, t.columns, &rows, ui_room);
@@ -153,6 +181,7 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         .header(HEAD_HIGH, |mut h| {
             for (i, c) in t.columns.iter().enumerate() {
                 h.col(|ui| {
+                    head_cell(ui);
                     if c.cell == Cell::Number {
                         return;
                     }
@@ -163,7 +192,7 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         .map(|(_, up)| *up);
                     let colour = if sorted_here.is_some() { TEXT2 } else { TEXT3 };
                     let name = egui::Button::new(
-                        RichText::new(c.name).font(semibold(SMALL)).color(colour),
+                        RichText::new(c.name).font(regular(SMALL)).color(colour),
                     )
                     .frame(false);
                     if ui

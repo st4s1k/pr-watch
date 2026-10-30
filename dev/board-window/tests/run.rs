@@ -362,7 +362,7 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     let seen = (0..10)
         .filter(|i| {
             let n = h.get_by_label(&format!("away-{i}")).rect();
-            n.top() - first.top() < 6.0 * 22.0 + 1.0
+            n.top() - first.top() < 6.0 * 22.0 - 1.0 // the 7th row's top is 6 rows down
         })
         .count();
     assert_eq!(seen, 6, "six rows show; the rest scroll");

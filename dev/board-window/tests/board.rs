@@ -522,12 +522,12 @@ fn one_look_per_kind() {
         let r = n.rect();
         let name = n.accesskit_node().label().unwrap_or_default().to_string();
         assert!(
-            (r.height() - 24.0).abs() <= 0.5,
-            "{name} is {} tall, not 24",
+            (r.height() - 22.0).abs() <= 0.5,
+            "{name} is {} tall, not 22",
             r.height()
         );
         if ["Previous page", "Next page", "Dismiss"].contains(&name.as_str()) {
-            assert!((r.width() - 24.0).abs() <= 0.5, "{name} is not 24 wide");
+            assert!((r.width() - 22.0).abs() <= 0.5, "{name} is not 22 wide");
         }
     }
 }
@@ -655,7 +655,7 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
     );
     for (r, _) in pauses.iter().chain(&sessions) {
         assert!(
-            (r.width() - 24.0).abs() <= 0.5 && (r.height() - 24.0).abs() <= 0.5,
+            (r.width() - 22.0).abs() <= 0.5 && (r.height() - 22.0).abs() <= 0.5,
             "a runner's icon is {r:?}"
         );
     }

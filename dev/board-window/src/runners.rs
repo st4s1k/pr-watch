@@ -3,14 +3,17 @@
 // says builds wait, and the Stuck line. A runner's Pause and Session are icons at its row's start, Session greyed
 // while nothing builds (the maintainer, 2026-10-29, quiz "Two columns": the row is short enough for Usage beside it). Words as the terminal board's (Header.tsx, Runners.tsx, Now.tsx, Banner.tsx,
 // Stuck.tsx).
-use crate::cards::{part, section, Head};
+use crate::cards::{part, section, split, Head};
 use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
-use crate::parts::{callout, fact, status};
+use crate::parts::{callout, fact, facts, grid, row, status};
 use crate::read::{count, list, num, runner_session, text};
 use crate::run::cmd;
 use crate::settings::settings;
-use crate::theme::{regular, semibold, Tone, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
+use crate::tables::{head_cell, inset, HEAD_HIGH};
+use crate::theme::{
+    regular, semibold, Tone, BODY, CONTROL_HIGH, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE,
+};
 use crate::Board;
 use eframe::egui::{self, Align, Label, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -31,7 +34,7 @@ pub fn header(ui: &mut Ui, b: &mut Board) {
         ui.add_space(4.0);
         ui.label(
             RichText::new("pr-watch dev")
-                .font(semibold(TITLE + 1.0))
+                .font(semibold(TITLE))
                 .color(TEXT),
         );
         ui.add(Label::new(RichText::new("What the development flow runs").color(TEXT3)).truncate());
@@ -85,6 +88,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
+        true,
         Head::new("RUNNERS", "Runners"),
         |ui, b| {
             // Stop asks how, and Start takes its place once stopped; Pause is Resume while every runner is paused by you
@@ -109,7 +113,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         },
         |ui, b| {
             now(ui, b);
-            ui.add_space(4.0);
+            split(ui);
             watchdog(ui, b);
             part(
                 ui,
@@ -142,28 +146,45 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .map(|x| x.4)
         .fold(others_share, f32::max)
         .max(1.0);
+    // the share column takes what is left of the card: a scroll area has no end, so the table is told where the card's is
+    let label_w = rows
+        .iter()
+        .map(|x| x.3.as_str())
+        .chain([others.as_str()])
+        .map(|w| {
+            ui.painter()
+                .layout_no_wrap(w.to_string(), regular(BODY), TEXT2)
+                .size()
+                .x
+        })
+        .fold(0.0, f32::max);
+    let room = ui.available_width();
     egui::ScrollArea::horizontal()
         .id_salt("now scroll")
         .show(ui, |ui| {
-            TableBuilder::new(ui)
+            ui.set_max_width(room);
+            // inside the scroll area, so the stripes' half-gap past the cells is not cut off by its edge
+            inset(ui, |ui| TableBuilder::new(ui)
                 .id_salt("now")
                 .vscroll(false)
+                .striped(true)
                 .cell_layout(Layout::left_to_right(Align::Center))
-                .column(Column::exact(52.0))
+                .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
                 .column(Column::auto().at_least(100.0))
                 .column(Column::auto().at_least(110.0))
-                .column(Column::remainder().at_least(100.0))
-                .header(24.0, |mut h| {
+                .column(Column::remainder().at_least(100.0).clip(true)) // clipped: its bar must not widen it
+                .header(HEAD_HIGH, |mut h| {
                     for name in ["", "Runner", "State", "Share of the week"] {
                         h.col(|ui| {
-                            ui.label(RichText::new(name).font(semibold(SMALL)).color(TEXT3));
+                            head_cell(ui);
+                            ui.label(RichText::new(name).color(TEXT3));
                         });
                     }
                 })
                 .body(|mut body| {
                     for (key, name, (words, tone, session), share_words, share) in rows {
                         let running = runner(&r, key)["running"].as_bool() == Some(true);
-                        body.row(30.0, |mut row| {
+                        body.row(CONTROL_HIGH, |mut row| {
                             row.col(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
                                 let owner = if key.is_empty() { "runner" } else { key };
@@ -177,35 +198,46 @@ fn now(ui: &mut Ui, b: &mut Board) {
                             row.col(|ui| {
                                 ui.label(RichText::new(&words).color(tone.colour()));
                             });
-                            row.col(|ui| share_bar(ui, share / most, &share_words));
+                            row.col(|ui| share_bar(ui, share / most, &share_words, label_w));
                         });
                     }
-                    body.row(30.0, |mut row| {
+                    body.row(CONTROL_HIGH, |mut row| {
                         row.col(|_| {});
                         row.col(|ui| {
-                            ui.add_space(18.0);
+                            ui.add_space(14.0); // a dot and the gap after it
                             ui.label(RichText::new("Others").color(TEXT2));
                         });
                         row.col(|_| {});
-                        row.col(|ui| share_bar(ui, others_share / most, &others));
+                        row.col(|ui| share_bar(ui, others_share / most, &others, label_w));
                     });
-                });
+                }));
         });
 }
 
-/// A runner's share of the week as a thin bar, the largest share filling it, and its words. No track behind the bar:
-/// a track reads as a scale to 100 %, and these only compare the runners
-fn share_bar(ui: &mut Ui, of_most: f32, words: &str) {
+/// A runner's share of the week as a thin bar, the largest share filling it, and its words at the bar's right end,
+/// the numbers lined up there. The bar is as long as the column leaves, so a wide card has a long bar (the same
+/// length for every row: the words' slot is as wide as the widest). No track behind the bar: a track reads as a
+/// scale to 100 %, and these only compare the runners
+fn share_bar(ui: &mut Ui, of_most: f32, words: &str, label_w: f32) {
+    let label_w = label_w + 4.0; // a point or two of air at the right edge, which would cut the % sign
+    let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(24.0);
     ui.scope(|ui| {
         ui.visuals_mut().extreme_bg_color = egui::Color32::TRANSPARENT;
         ui.add(
             egui::ProgressBar::new(of_most.clamp(0.0, 1.0))
-                .desired_width(60.0)
+                .desired_width(room)
                 .desired_height(4.0)
                 .fill(crate::theme::ACCENT),
         );
     });
-    ui.label(RichText::new(words).color(TEXT2));
+    ui.allocate_ui_with_layout(
+        egui::vec2(label_w, ui.spacing().interact_size.y),
+        Layout::right_to_left(Align::Center),
+        |ui| {
+            ui.add_space(4.0);
+            ui.label(RichText::new(words).color(TEXT2));
+        },
+    );
 }
 
 /// What a runner's own sessions used of the week: its units over the week's unit (the Usage card's way)
@@ -229,11 +261,17 @@ fn watchdog(ui: &mut Ui, b: &mut Board) {
         Tone::Plain,
     );
     let (icon, tone, words) = if on {
-        (Icon::Fine, Tone::Good, "Watchdog on")
+        (Icon::Fine, Tone::Good, "On")
     } else {
-        (Icon::Alert, Tone::Bad, "Watchdog off")
+        (Icon::Alert, Tone::Bad, "Off")
     };
-    status(ui, icon, tone, words, &[doctors]);
+    grid(ui, "watchdog", 2, |ui| {
+        row(ui, "Watchdog", |ui| {
+            ui.add(icon.image(16.0, tone.colour()));
+            ui.label(RichText::new(words).color(tone.colour()));
+            facts(ui, &[doctors]);
+        });
+    });
 }
 
 /// While the gate holds the builds: "Builds wait for room", when, and when it looks again

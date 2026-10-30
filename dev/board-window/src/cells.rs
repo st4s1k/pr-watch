@@ -5,14 +5,15 @@
 use crate::icons::Icon;
 use crate::parts::pill;
 use crate::tables::{Cell, Col, Row};
-use crate::theme::{regular, semibold, Tone, AMBER, BODY, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
     self, vec2, Align, Color32, Label, Layout, Rect, RichText, Stroke, Ui, UiBuilder,
 };
 
-pub const ROW_HIGH: f32 = 30.0;
-pub const TWO_HIGH: f32 = 46.0; // a row with a line under its title
+/// A table row is as high as a control, so a row's button fills it and its words sit in the middle
+pub const ROW_HIGH: f32 = CONTROL_HIGH;
+pub const TWO_HIGH: f32 = 34.0; // a row with a line under its title: two lines of text and a point of air
 
 /// A pill's tone by its words: a large size, a warning or a parked item amber; an error or a fix that came back red;
 /// clean and fixed green
@@ -162,12 +163,12 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool, cache: &mut Co
 
 /// "Builds pause here": a slim row, its words in the title's column and egui's separator after them, in amber
 pub fn pause_row(body: &mut egui_extras::TableBody<'_>, columns: &[Col], words: &str) {
-    body.row(24.0, |mut row| {
+    body.row(20.0, |mut row| {
         row.set_hovered(false);
         for c in columns {
             row.col(|ui| {
                 if c.cell == Cell::Title {
-                    ui.add(Icon::Pause.image(12.0, AMBER));
+                    ui.add(Icon::Pause.image(14.0, AMBER));
                     ui.label(RichText::new(words).font(semibold(SMALL)).color(AMBER));
                     ui.visuals_mut().widgets.noninteractive.bg_stroke =
                         Stroke::new(1.0, AMBER.gamma_multiply(0.6));

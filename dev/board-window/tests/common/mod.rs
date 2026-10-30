@@ -68,6 +68,15 @@ pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
     settle(h);
 }
 
+/// The saved read with nothing new for Notifications to say: the tests job passed, no error came back, nothing released
+pub fn quiet() -> Value {
+    let mut r = saved();
+    r["tests_job"]["result"] = serde_json::json!("passed");
+    r["errors_counts"]["came_back"] = serde_json::json!(0);
+    r["releases"] = serde_json::json!([]);
+    r
+}
+
 /// The window as tall as its cards, so a picture holds the whole board
 pub fn tall(h: &mut Harness<'static, Board>) {
     let foot = drawn(&h.ctx)

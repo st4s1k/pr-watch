@@ -1,11 +1,12 @@
-// A lane's In flight part: the item, its title, its facts, how far it is (a progress bar) and its stages side by side,
-// each with its mark (done, running, to come); with nothing in flight, the last release or "Nothing builds or ships
-// now." As the terminal board's Flight.tsx. The gate's hold is said once for all lanes (the callout over the board),
-// and in each lane by its header's pill and its Queue's pause row, not again here.
-use crate::cards::{part, Head};
+// A lane's In flight part: the item, its title, its facts in a striped grid, how far it is (a progress bar) and its
+// stages side by side, each with its mark (done, running, to come), straight in the part, no box around it; with
+// nothing in flight, the last release (a grid row) or "Nothing builds or ships now." As the terminal board's Flight.tsx.
+// The gate's hold is said once for all lanes (the callout over the board), and in each lane by its header's pill and
+// its Queue's pause row, not again here.
+use crate::cards::{part, split, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
-use crate::parts::{pill, quiet};
+use crate::parts::{grid, pill, quiet, row};
 use crate::read::{list, num, runner_session, text, Lane};
 use crate::run::cmd;
 use crate::theme::{regular, semibold, Tone, BODY, GREEN, SMALL, TEXT, TEXT2, TEXT3};
@@ -62,21 +63,23 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
                         x["queued"].as_bool() == Some(true) || x["already"].as_bool() == Some(true)
                     })
                     .count();
-                ui.horizontal(|ui| {
-                    ui.add(Icon::Failed.image(14.0, Tone::Warn.colour()));
-                    ui.label(
-                        RichText::new(format!(
-                            "Last run {}: {} failing, {queued} queued",
-                            text(t, "tag"),
-                            failed.len()
-                        ))
-                        .color(Tone::Warn.colour()),
-                    );
+                grid(ui, &format!("{} tests job", l.key), 2, |ui| {
+                    row(ui, "Last run", |ui| {
+                        ui.label(RichText::new(text(t, "tag")).font(semibold(BODY)).color(TEXT));
+                        ui.add(Icon::Failed.image(16.0, Tone::Warn.colour()));
+                        ui.label(
+                            RichText::new(format!("{} failing, {queued} queued", failed.len()))
+                                .color(Tone::Warn.colour()),
+                        );
+                    });
+                    row(ui, "SonarQube", |ui| {
+                        ui.label(RichText::new(text(t, "sonar")).color(TEXT3));
+                    });
                 });
-                quiet(ui, format!("SonarQube: {}", text(t, "sonar")), TEXT3);
+                split(ui);
             }
             if !l.flight.is_null() {
-                item(ui, l.flight, num(&r["usage"], "week_unit"));
+                item(ui, l.key, l.flight, num(&r["usage"], "week_unit"));
             } else if text(l.ship, "release") == "done" {
                 let v = text(l.ship, "version");
                 let when = list(&r["releases"])
@@ -84,13 +87,14 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
                     .find(|x| text(x, "tag") == v)
                     .map(|x| text(x, "when"))
                     .unwrap_or("");
-                ui.horizontal(|ui| {
-                    ui.add(Icon::Release.image(14.0, TEXT3));
-                    ui.label(RichText::new("Last release").color(TEXT3));
-                    ui.label(RichText::new(v).font(semibold(BODY)).color(TEXT2));
-                    if !when.is_empty() {
-                        ui.label(RichText::new(format!("at {when}")).color(TEXT3));
-                    }
+                grid(ui, &format!("{} last release", l.key), 2, |ui| {
+                    row(ui, "Last release", |ui| {
+                        ui.add(Icon::Release.image(16.0, TEXT3));
+                        ui.label(RichText::new(v).font(semibold(BODY)).color(TEXT));
+                        if !when.is_empty() {
+                            ui.label(RichText::new(format!("at {when}")).color(TEXT3));
+                        }
+                    });
                 });
             } else {
                 quiet(ui, "Nothing builds or ships now.", TEXT3);
@@ -99,12 +103,12 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
     );
 }
 
-/// The item in flight: its title, its facts, the progress bar, then its stages side by side
-fn item(ui: &mut Ui, f: &Value, unit: f64) {
+/// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side
+fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64) {
     ui.add(
         Label::new(
             RichText::new(text(f, "item"))
-                .font(semibold(BODY + 1.0))
+                .font(semibold(BODY))
                 .color(TEXT),
         )
         .truncate(),
@@ -113,31 +117,28 @@ fn item(ui: &mut Ui, f: &Value, unit: f64) {
         x if x < 0.1 => "under 0.1 %".to_string(),
         x => format!("about {x:.1} %"),
     };
-    ui.horizontal(|ui| {
-        pill(ui, text(f, "size"), Tone::Plain, false);
-        ui.label(RichText::new(text(f, "kind")).color(TEXT2));
-        ui.add_space(6.0);
-        ui.add(Icon::Commit.image(14.0, TEXT3));
-        ui.label(RichText::new(text(f, "commit")).monospace().color(TEXT3));
-        ui.add_space(6.0);
-        ui.label(
-            RichText::new(format!(
-                "This build {}, usually {}",
-                cost("units"),
-                cost("usual")
-            ))
-            .font(regular(SMALL))
-            .color(TEXT3),
-        );
+    grid(ui, &format!("{key} item facts"), 2, |ui| {
+        row(ui, "Size", |ui| {
+            pill(ui, text(f, "size"), Tone::Plain, false);
+            ui.label(RichText::new(text(f, "kind")).color(TEXT2));
+        });
+        row(ui, "Commit", |ui| {
+            ui.add(Icon::Commit.image(16.0, TEXT3));
+            ui.label(RichText::new(text(f, "commit")).monospace().color(TEXT3));
+        });
+        row(ui, "This build", |ui| {
+            ui.label(
+                RichText::new(format!("{}, usually {}", cost("units"), cost("usual")))
+                    .color(TEXT3),
+            );
+        });
     });
     let stages = list(&f["stages"]);
-    ui.add_space(4.0);
     ui.add(
         egui::ProgressBar::new(progress(stages))
             .desired_height(4.0)
             .fill(GREEN),
     );
-    ui.add_space(2.0);
     if stages.is_empty() {
         return;
     }
@@ -151,7 +152,7 @@ fn item(ui: &mut Ui, f: &Value, unit: f64) {
             ui.horizontal(|ui| {
                 match mark {
                     Some(icon) => {
-                        ui.add(icon.image(14.0, colour));
+                        ui.add(icon.image(16.0, colour));
                     }
                     None => {
                         crate::spin::spinner(ui, 13.0, colour);

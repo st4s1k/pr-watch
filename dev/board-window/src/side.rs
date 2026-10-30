@@ -5,7 +5,7 @@ use crate::cards::{section, Head};
 use crate::controls::{action, dot, menu_action, session_buttons, Kind};
 use crate::run::cmd;
 use crate::icons::Icon;
-use crate::parts::fact;
+use crate::parts::{fact, fill, grid};
 use crate::read::{count, list, num, text};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, SMALL, TEXT, TEXT2, TEXT3};
@@ -49,20 +49,21 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
+        false,
         Head::new("WAITING", "Waiting on the side"),
         |_, _| {},
         |ui, _| {
-            egui::Grid::new("waiting")
-                .num_columns(3)
-                .spacing([18.0, 8.0])
-                .show(ui, |ui| {
-                    for (name, n, words) in rows {
-                        ui.label(RichText::new(name).color(TEXT2));
-                        ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
+            grid(ui, "waiting", 3, |ui| {
+                for (name, n, words) in rows {
+                    ui.label(RichText::new(name).color(TEXT2));
+                    ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
+                    ui.horizontal(|ui| {
+                        fill(ui);
                         ui.add(Label::new(RichText::new(words).color(TEXT3)).truncate());
-                        ui.end_row();
-                    }
-                });
+                    });
+                    ui.end_row();
+                }
+            });
         },
     );
 }
@@ -81,6 +82,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
+        false,
         head,
         |ui, b| {
             let words = if b.log { "Close log" } else { "Log" };
@@ -162,6 +164,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
         section(
             ui,
             b,
+            false,
             Head::new("LOG", "Log"),
             |_, _| {},
             |ui, b| {
@@ -251,6 +254,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
+        false,
         head,
         |_, _| {},
         |ui, b| {

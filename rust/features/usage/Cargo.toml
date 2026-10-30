@@ -1,0 +1,13 @@
+[package]
+name = "prw-usage"
+description = "Settings › Usage: your plan's usage read, PR Watch's share of it and the limits that hold its passes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+prw-core.workspace = true
+prw-errors.workspace = true
+serde_json.workspace = true

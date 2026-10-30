@@ -63,6 +63,25 @@ fn phone_errors(state_dir: &Path, clean: &Value) -> Map<String, Value> {
     errors
 }
 
+/// The limits the first read starts with: week 20 %, no 5 h cap, both stops 90 %.
+const READ_STARTS_WITH: [(&str, i64); 3] = [("week", 20), ("stop_week", 90), ("stop_window", 90)];
+
+/// Turning the read on with no limit set picks the limits it starts with (a save that sets one keeps its own).
+fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {
+    let was_on = saved.is_some_and(|saved| saved["usage"]["read"] == json!(true));
+    let none_set = ["week", "window", "stop_week", "stop_window"]
+        .iter()
+        .all(|key| {
+            matches!(&clean["usage"][*key], Value::Null) || clean["usage"][*key] == json!("")
+        });
+    if was_on || clean["usage"]["read"] != json!(true) || !none_set {
+        return;
+    }
+    for (key, value) in READ_STARTS_WITH {
+        clean["usage"][key] = json!(value);
+    }
+}
+
 /// The answer of a save: `{"ok", "errors", "config", "applied"}`.
 pub fn apply(
     state_dir: &Path,
@@ -81,10 +100,11 @@ pub fn apply(
     if !errors.is_empty() || check_only {
         return json!({"ok": errors.is_empty(), "errors": errors, "config": clean});
     }
-    let phone_on = read_raw(state_dir)
-        .ok()
-        .flatten()
+    let saved = read_raw(state_dir).ok().flatten();
+    let phone_on = saved
+        .as_ref()
         .is_some_and(|saved| saved["phone_access"] == json!(true));
+    read_turned_on(saved.as_ref(), &mut clean);
     clean["phone_access"] = json!(phone_on);
     let existed = prw_core::paths::config(state_dir).exists();
     let who = by.unwrap_or(if remote {

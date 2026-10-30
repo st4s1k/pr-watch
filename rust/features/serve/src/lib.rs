@@ -21,6 +21,7 @@ mod settingspress;
 mod stream;
 mod terminal;
 mod tickets;
+mod usagepress;
 
 use std::io::Write;
 use std::path::Path;

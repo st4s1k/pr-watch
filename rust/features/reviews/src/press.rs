@@ -237,6 +237,7 @@ fn pause_it(
             reason: "pause".into(),
             since: ctx.now,
             until: None,
+            limit: None,
         }],
     )?;
     start::tell(ctx, state_dir, key, "\u{1b}");

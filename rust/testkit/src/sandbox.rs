@@ -126,6 +126,8 @@ impl Sandbox {
             .env("FAKE_GH_WORLD", self.world_file())
             .env("FAKE_GH_LOG", self.gh_log())
             .env("PRW_BIN", &self.prw)
+            .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
+            .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
         command
     }

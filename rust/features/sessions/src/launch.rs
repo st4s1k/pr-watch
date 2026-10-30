@@ -32,6 +32,9 @@ pub enum Started {
 pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
     let mut conn = store::open(&paths::db(state_dir))?;
     end::reap(&mut conn, state_dir)?;
+    if let Some(why) = crate::usage::held(&mut conn, state_dir, job.kind, clock::now())? {
+        return Err(why);
+    }
     let claude = env::claude()?;
     let wanted = Record {
         id: job.name(),

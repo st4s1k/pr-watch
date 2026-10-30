@@ -12,6 +12,7 @@ crossterm.workspace = true
 dirs.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
+keyring.workspace = true
 portable-pty.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true

@@ -12,5 +12,6 @@ prw-guard.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true
 prw-sessions.workspace = true
+prw-usage.workspace = true
 serde.workspace = true
 serde_json.workspace = true

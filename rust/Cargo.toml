@@ -21,6 +21,7 @@ members = [
     "features/settings",
     "features/sessions",
     "features/tickets",
+    "features/usage",
     "prw",
     "testkit",
 ]
@@ -40,6 +41,7 @@ dirs = "7.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 getrandom = "0.3.4"
+keyring = "4.2.0"
 libc = "0.2.191"
 portable-pty = "0.9.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls"] }
@@ -76,6 +78,7 @@ prw-serve = { path = "features/serve" }
 prw-settings = { path = "features/settings" }
 prw-sessions = { path = "features/sessions" }
 prw-tickets = { path = "features/tickets" }
+prw-usage = { path = "features/usage" }
 
 [profile.release]
 lto = true

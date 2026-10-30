@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings and Usage in prw, part 2: Settings › Usage
+- **Added** Nothing changes for you yet: `prw` now reads your plan's usage and holds its passes, but the old app still runs until the switch. With `usage.read` on, `prw` asks the usage address for your plan's week and 5-hour window. It keeps the reading 5 minutes. `GET /api/usage` gives the tab its lines and rows.
+- **Added** PR Watch's share is its sessions' units since the plan's reset over the units one % costs, learned from readings of 10 % or more. A reply counts once.
+- **Added** The week budget, the 5-hour window and both stops hold a session of any kind before it starts. A queued review keeps its place and its card says "Waits: week budget"; one notification a day says PR Watch waits.
+- **Added** A failed read is tried again after 5 minutes and counted as estimated for an hour. After that the tab says "Can't read your plan since 14:20: <why>" and Errors gets one record. The token is never written.
+- **Changed** Turning the read on with no limit set picks week 20 %, no 5-hour cap and both stops at 90 %. Not built yet: the chart and `POST /api/usage/mine`.
+
 ### Tickets in prw, part 4: claims, the sibling's plan session and checkouts that go
 
 - **Added** `prw claim-ticket <KEY>` and `prw unclaim-ticket <KEY>` in `prw`. A ticket you claim goes to Not yours, its

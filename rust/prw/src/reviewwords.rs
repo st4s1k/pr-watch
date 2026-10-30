@@ -11,15 +11,7 @@ use prw_reviews::press::{self, Said};
 use serde_json::{json, Value};
 
 pub fn answers(word: &str) -> bool {
-    [
-        "review-now",
-        "review-mine",
-        "mine-review-on",
-        "mine-review-off",
-        "review-stop",
-        "queue-order",
-    ]
-    .contains(&word)
+    ["review-now", "review-mine", "review-stop", "queue-order"].contains(&word)
 }
 
 fn line(said: Said) -> Reply {
@@ -45,11 +37,6 @@ pub fn run(state_dir: &Path, registry: &Registry, word: &str, args: &Args, rest:
     match (word, rest) {
         ("review-now" | "review-mine", [repo, pr]) => {
             line(press::now(&mut ctx, state_dir, &on(pr, repo)?))
-        }
-        ("mine-review-on" | "mine-review-off", []) => {
-            let on = word == "mine-review-on";
-            settings::put(state_dir, &["auto_review", "mine", "on"], json!(on)).map_err(usage)?;
-            Ok(format!("Private review is {}\n", if on { "on" } else { "off" }))
         }
         ("review-stop", [repo, pr]) => line(press::stop(&mut ctx, state_dir, &on(pr, repo)?)),
         ("queue-order", []) if args.has("--auto") => {

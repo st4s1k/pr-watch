@@ -1,0 +1,276 @@
+//! `prw read refs sync|status|ls|show|grep|diff|permalink`: what a pass reads of the reference repos, each at the commit
+//! the last sync recorded, never from the folder's own files. A read notes on stderr when the repo was never fetched
+//! here, its last sync failed, or is over an hour old.
+use std::path::Path;
+
+use prw_core::clock;
+use prw_core::git::{said, Git};
+use serde_json::Value;
+
+use crate::refs::{commit_read, find, folders, line, status, sync};
+
+const OLD: i64 = 3600;
+/// grep options whose value may be the next word (`-A 3`); `-e` takes the pattern the same way.
+const VALUED: [&str; 8] = [
+    "-A",
+    "-B",
+    "-C",
+    "-m",
+    "--after-context",
+    "--before-context",
+    "--context",
+    "--max-count",
+];
+
+/// What a word prints, and its exit code: 0, or 1 for "no match" and a refusal.
+pub type Said = Result<String, (u8, String)>;
+
+fn fail(why: impl Into<String>) -> (u8, String) {
+    (1, why.into())
+}
+
+fn read(path: &str, args: &[&str], also: &[i32]) -> Result<(i32, String), (u8, String)> {
+    Git::find()
+        .map_err(fail)?
+        .read(Path::new(path), args, also)
+        .map_err(|failed| fail(said(failed)))
+}
+
+/// The folder, record and commit of one repo, with the note on stderr when it is due.
+fn reading(state_dir: &Path, key: &str) -> Result<(String, Value, String), (u8, String)> {
+    let (path, name) = find(state_dir, key).map_err(fail)?;
+    let (record, commit) = commit_read(state_dir, &path, &name).map_err(fail)?;
+    let (shown, now) = (&commit[..7.min(commit.len())], clock::now());
+    let reading = format!(
+        "reading {} at {shown}",
+        record["branch"].as_str().unwrap_or("")
+    );
+    let who = record["name"].as_str().unwrap_or("");
+    if let Some(error) = record["error"].as_str() {
+        eprintln!("note: {who}: {error}; {reading}");
+    } else if record["fetchedAt"].is_null() {
+        eprintln!("note: {who}: never fetched here; {reading} as the folder has it (prw read refs sync fetches it)");
+    } else if record["fetchedAt"]
+        .as_str()
+        .and_then(clock::parse)
+        .is_some_and(|then| now - then > OLD)
+    {
+        eprintln!(
+            "note: {who}: {}; prw read refs sync reads the latest main",
+            line(&record, now)
+        );
+    }
+    Ok((path, record, commit))
+}
+
+fn told(action: &str, records: &[Value], now: i64) -> String {
+    if records.is_empty() {
+        return "no reference repos (Settings → Reference repos, or reference_repos in config.json)\n".into();
+    }
+    records
+        .iter()
+        .map(|record| {
+            let who = record["name"].as_str().unwrap_or("");
+            match (action, record["error"].is_null()) {
+                ("sync", true) => format!(
+                    "{who}: {} at {}\n",
+                    record["branch"].as_str().unwrap_or(""),
+                    &record["sha"].as_str().unwrap_or("")
+                        [..7.min(record["sha"].as_str().unwrap_or("").len())]
+                ),
+                ("status", _) => format!(
+                    "{who}: {}  ({})\n",
+                    line(record, now),
+                    record["path"].as_str().unwrap_or("")
+                ),
+                _ => format!("{who}: {}\n", line(record, now)),
+            }
+        })
+        .collect()
+}
+
+/// `prw read refs <rest>`; `json` for status and sync.
+pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
+    let now = clock::now();
+    match rest {
+        [action @ ("sync" | "status")] => {
+            let records = if *action == "sync" { sync(state_dir) } else { status(state_dir) };
+            let failed = *action == "sync" && records.iter().any(|r| !r["error"].is_null());
+            let out = if json { prw_core::wire::json(serde_json::json!({"repos": records})) } else { told(action, &records, now) };
+            if failed { Err((1, out.trim_end().to_string())) } else { Ok(out) }
+        }
+        ["show", key, target] => {
+            let (path, _, commit) = reading(state_dir, key)?;
+            read(&path, &["show", &format!("{commit}:{}", target.trim_matches('/'))], &[]).map(|(_, out)| out)
+        }
+        ["ls", key] | ["ls", key, _] => {
+            let folder = rest.get(2).map_or("", |f| f.trim_matches('/'));
+            let (path, _, commit) = reading(state_dir, key)?;
+            let tree = if folder.is_empty() { commit } else { format!("{commit}:{folder}") };
+            let (_, out) = read(&path, &["ls-tree", "-z", &tree], &[])?;
+            Ok(out.split('\0').filter(|entry| !entry.is_empty()).filter_map(|entry| entry.split_once('\t').map(|(info, name)| format!("{name}{}\n", if info.split(' ').nth(1) == Some("tree") { "/" } else { "" }))).collect())
+        }
+        ["diff", key, since, tail @ ..] if tail.is_empty() || tail[0] == "--" => {
+            let (path, _, commit) = reading(state_dir, key)?;
+            let paths: Vec<&str> = tail.iter().skip(1).copied().collect();
+            if read(&path, &["cat-file", "-e", &format!("{since}^{{commit}}")], &[]).is_err() {
+                eprintln!("note: {} is not in the folder (main was rewritten): the files whole at {}", &since[..7.min(since.len())], &commit[..7]);
+                let mut out = String::new();
+                for one in paths {
+                    let shown = read(&path, &["show", &format!("{commit}:{}", one.trim_matches('/'))], &[128]).map(|(_, text)| text).unwrap_or_default();
+                    out.push_str(&format!("== {one}\n{shown}"));
+                }
+                return Ok(out);
+            }
+            let mut args = vec!["diff", since, &commit, "--"];
+            args.extend(paths);
+            read(&path, &args, &[]).map(|(_, out)| out)
+        }
+        ["permalink", key, target] | ["permalink", key, target, _] => permalink(state_dir, key, target, rest.get(3).copied()),
+        ["grep", args @ ..] => grep(state_dir, args),
+        _ => Err((2, "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]".into())),
+    }
+}
+
+fn grep(state_dir: &Path, args: &[&str]) -> Said {
+    let (mut args, paths) = match args.iter().position(|a| *a == "--") {
+        Some(at) => (args[..at].to_vec(), args[at + 1..].to_vec()),
+        None => (args.to_vec(), Vec::new()),
+    };
+    let (mut options, mut patterns): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    while args.first().is_some_and(|a| a.starts_with('-')) {
+        let option = args.remove(0);
+        if (option == "-e" || VALUED.contains(&option)) && !args.is_empty() {
+            let target = if option == "-e" {
+                &mut patterns
+            } else {
+                &mut options
+            };
+            target.extend([option.to_string(), args.remove(0).to_string()]);
+        } else {
+            options.push(option.to_string());
+        }
+    }
+    if patterns.is_empty() && !args.is_empty() {
+        patterns = vec!["-e".into(), args.remove(0).into()];
+    }
+    if patterns.is_empty() || args.len() > 1 {
+        return Err((
+            2,
+            "grep [<option>...] <pattern> [<repo>] [-- <path>...]".into(),
+        ));
+    }
+    let keys: Vec<String> = if args.is_empty() {
+        folders(state_dir)
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect()
+    } else {
+        args.iter().map(|a| a.to_string()).collect()
+    };
+    let (mut out, mut matched) = (String::new(), false);
+    for key in &keys {
+        let (path, record, commit) = match reading(state_dir, key) {
+            Ok(found) => found,
+            Err(why) if args.is_empty() => {
+                eprintln!("prw: {}", why.1);
+                continue;
+            }
+            Err(why) => return Err(why),
+        };
+        let mut git: Vec<&str> = vec!["grep", "-n", "-I"];
+        git.extend(
+            options
+                .iter()
+                .map(String::as_str)
+                .chain(patterns.iter().map(String::as_str)),
+        );
+        git.extend([commit.as_str(), "--"]);
+        git.extend(paths.iter().copied());
+        let (code, found) = read(&path, &git, &[1])?;
+        for row in found.lines() {
+            match row.strip_prefix(&format!("{commit}:")) {
+                Some(rest) => out.push_str(&format!(
+                    "{}:{rest}\n",
+                    record["name"].as_str().unwrap_or("")
+                )),
+                None => out.push_str(&format!("{row}\n")),
+            }
+        }
+        matched |= code == 0;
+    }
+    if matched {
+        Ok(out)
+    } else {
+        Err((1, String::new()))
+    }
+}
+
+/// https://<host>/<owner>/<repo> for a GitHub remote URL (https, ssh or user@host:owner/repo), else None.
+fn web_url(remote: &str) -> Option<String> {
+    let url = remote.trim().trim_end_matches('/').trim_end_matches(".git");
+    let (host, repo) = if let Some((_, rest)) = url.split_once("://") {
+        let rest = rest.rsplit_once('@').map_or(rest, |(_, after)| after);
+        let (host, repo) = rest.split_once('/')?;
+        (host.split(':').next()?.to_string(), repo.to_string())
+    } else {
+        let rest = url.rsplit_once('@').map_or(url, |(_, after)| after);
+        let (host, repo) = rest.split_once(':')?;
+        (host.to_string(), repo.to_string())
+    };
+    (repo.split('/').count() == 2
+        && !host.is_empty()
+        && !host.contains('/')
+        && !repo.starts_with('/'))
+    .then(|| format!("https://{host}/{repo}"))
+}
+
+fn permalink(state_dir: &Path, key: &str, target: &str, lines: Option<&str>) -> Said {
+    let (path, record, commit) = reading(state_dir, key)?;
+    let (_, remote) = read(&path, &["config", "--get", "remote.origin.url"], &[1])?;
+    let who = record["name"].as_str().unwrap_or("");
+    let base = web_url(&remote).ok_or_else(|| {
+        fail(format!(
+            "{who}: origin ({}) is not a GitHub URL",
+            if remote.trim().is_empty() {
+                "none"
+            } else {
+                remote.trim()
+            }
+        ))
+    })?;
+    let target = target.trim_matches('/');
+    let kind = if target.is_empty() {
+        "tree".to_string()
+    } else {
+        read(
+            &path,
+            &["cat-file", "-t", &format!("{commit}:{target}")],
+            &[],
+        )?
+        .1
+        .trim()
+        .to_string()
+    };
+    let mut url = format!(
+        "{base}/{}/{commit}/{target}",
+        if kind == "tree" { "tree" } else { "blob" }
+    );
+    if let Some(lines) = lines {
+        let text = lines.trim_start_matches('L');
+        let (first, last) = text
+            .split_once('-')
+            .map_or((text, None), |(a, b)| (a, Some(b.trim_start_matches('L'))));
+        if first.is_empty()
+            || !first.chars().all(|c| c.is_ascii_digit())
+            || last.is_some_and(|l| l.is_empty() || !l.chars().all(|c| c.is_ascii_digit()))
+        {
+            return Err(fail(format!("not a line or a range of lines: {lines}")));
+        }
+        url.push_str(&format!(
+            "#L{first}{}",
+            last.map_or(String::new(), |l| format!("-L{l}"))
+        ));
+    }
+    Ok(format!("{url}\n"))
+}

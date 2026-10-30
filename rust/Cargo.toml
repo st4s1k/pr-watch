@@ -18,6 +18,7 @@ members = [
     "features/rebase",
     "features/reviews",
     "features/serve",
+    "features/settings",
     "features/sessions",
     "features/tickets",
     "prw",
@@ -72,6 +73,7 @@ prw-push = { path = "features/push" }
 prw-rebase = { path = "features/rebase" }
 prw-reviews = { path = "features/reviews" }
 prw-serve = { path = "features/serve" }
+prw-settings = { path = "features/settings" }
 prw-sessions = { path = "features/sessions" }
 prw-tickets = { path = "features/tickets" }
 

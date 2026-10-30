@@ -1,0 +1,11 @@
+[package]
+name = "prw-settings"
+description = "Settings: config.json read and saved with its checks and defaults, Undo, presets, switches, rules and reference repos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+serde_json.workspace = true

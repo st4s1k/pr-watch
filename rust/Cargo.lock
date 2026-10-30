@@ -1094,6 +1094,7 @@ dependencies = [
  "prw-reviews",
  "prw-serve",
  "prw-sessions",
+ "prw-settings",
  "prw-tickets",
  "rusqlite",
  "serde_json",
@@ -1314,6 +1315,7 @@ dependencies = [
  "prw-rebase",
  "prw-reviews",
  "prw-sessions",
+ "prw-settings",
  "prw-tickets",
  "qrcode",
  "serde_json",
@@ -1329,6 +1331,14 @@ dependencies = [
  "prw-core",
  "prw-guard",
  "rusqlite",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-settings"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
  "serde_json",
 ]
 

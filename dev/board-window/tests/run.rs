@@ -5,7 +5,7 @@ mod common;
 use board_window::Recorder;
 use common::{choose, click, click_in, first, fold, hover, running, settle, tall, title, wait_for, READ, WIDE};
 use eframe::egui::accesskit::Role;
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -508,38 +508,147 @@ fn type_in(h: &mut common::H, text: &str, then: eframe::egui::Key) {
 
 #[test]
 fn a_step_writes_its_one_key() {
-    let (up, down) = ("Up", "Down");
-    let cases: [(&str, Value, &str, usize, &str); 6] = [
-        ("workdays", json!({}), up, 0, r#"gate-set {"keep_day":9}"#),
-        ("share", json!({}), up, 0, r#"gate-set {"keep":2}"#),
-        ("calendar", json!({}), down, 3, r#"gate-set {"corner":0.9}"#),
-        ("auto", json!({}), down, 3, r#"gate-set {"free_day":4}"#),
-        ("budget", json!({}), up, 0, r#"gate-set {"budget":41}"#),
-        ("rate", json!({}), down, 0, r#"gate-set {"rate":9}"#),
+    let cases: [(&str, &str, &str); 4] = [
+        ("workdays", "Kept for each work day left up", r#"gate-set {"keep_day":9}"#),
+        ("share", "Kept for your own work up", r#"gate-set {"keep":2}"#),
+        ("budget", "Budget up", r#"gate-set {"budget":41}"#),
+        ("rate", "A day down", r#"gate-set {"rate":9}"#),
     ];
-    for (mode, fields, button, nth, call) in cases {
+    for (mode, button, call) in cases {
         let rec = Recorder::new();
-        let mut h = running(gate_read(mode, fields), &rec, WIDE);
-        step(&mut h, button, nth);
+        let mut h = running(gate_read(mode, json!({})), &rec, WIDE);
+        step(&mut h, button, 0);
         wait_for(&mut h, &rec, 1);
-        assert_eq!(rec.calls(), [call], "{mode} {button} {nth}");
+        assert_eq!(rec.calls(), [call], "{mode} {button}");
     }
 }
 
 #[test]
 fn a_step_stops_at_the_end_of_its_range() {
-    let cases: [(&str, Value, &str, usize); 3] = [
-        ("auto", json!({"gate_corner": 1}), "Up", 2),
-        ("calendar", json!({"gate_gap": 5}), "Up", 1),
-        ("auto", json!({"gate_free_day": 1}), "Down", 3),
+    let cases: [(&str, Value, &str); 2] = [
+        ("calendar", json!({"gate_gap": 5}), "Lower to go on up"),
+        ("workdays", json!({"gate_keep_day": 20}), "Kept for each work day left up"),
     ];
-    for (mode, fields, button, nth) in cases {
+    for (mode, fields, button) in cases {
         let rec = Recorder::new();
         let mut h = running(gate_read(mode, fields), &rec, WIDE);
-        step(&mut h, button, nth);
+        step(&mut h, button, 0);
         std::thread::sleep(Duration::from_millis(100));
-        assert!(rec.calls().is_empty(), "{mode} {button} {nth} went past its end: {:?}", rec.calls());
+        assert!(rec.calls().is_empty(), "{mode} {button} went past its end: {:?}", rec.calls());
     }
+}
+
+#[test]
+fn a_drag_writes_once_when_let_go() {
+    use eframe::egui::{Event, Modifiers, PointerButton};
+    let rec = Recorder::new();
+    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    let frame = common::card(&h, "USAGE").frame;
+    let at = h
+        .query_all(By::new().role(Role::SpinButton))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("the field")
+        .rect()
+        .left_center()
+        + eframe::egui::vec2(12.0, 0.0);
+    h.hover_at(at);
+    settle(&mut h);
+    let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    h.event(button(at, true));
+    h.step();
+    for i in 1..=5 {
+        h.event(Event::PointerMoved(at + eframe::egui::vec2(6.0 * i as f32, 0.0)));
+        h.step();
+        assert!(rec.calls().is_empty(), "the drag wrote before it was let go: {:?}", rec.calls());
+    }
+    h.event(button(at + eframe::egui::vec2(30.0, 0.0), false));
+    h.step();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    std::thread::sleep(Duration::from_millis(100));
+    let calls = rec.calls();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    let n: i64 = calls[0].strip_prefix(r#"gate-set {"keep_day":"#).and_then(|t| t.strip_suffix('}')).expect("keep_day").parse().unwrap();
+    assert!(n > 8 && n <= 20, "the drag gave {n}");
+}
+
+#[test]
+fn the_corner_slider_snaps_to_a_tenth() {
+    let rec = Recorder::new();
+    let mut h = running(gate_read("auto", json!({"gate_corner": 1})), &rec, WIDE);
+    let frame = common::card(&h, "USAGE").frame;
+    let r = h
+        .query_all(By::new().role(Role::Slider))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("the slider")
+        .rect();
+    let at = eframe::egui::pos2(r.left() + r.width() * 0.4, r.center().y);
+    h.hover_at(at);
+    settle(&mut h);
+    for pressed in [true, false] {
+        h.event(eframe::egui::Event::PointerButton {
+            pos: at,
+            button: eframe::egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        });
+        h.step();
+    }
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [r#"gate-set {"corner":0.4}"#]);
+}
+
+#[test]
+fn the_corner_slider_writes_once_when_slid_and_let_go() {
+    use eframe::egui::{pos2, Event, PointerButton};
+    let rec = Recorder::new();
+    let mut h = running(gate_read("auto", json!({"gate_corner": 1})), &rec, WIDE);
+    let frame = common::card(&h, "USAGE").frame;
+    let r = h.query_all(By::new().role(Role::Slider)).find(|n| frame.contains(n.rect().center())).expect("slider").rect();
+    let at = |f: f32| pos2(r.left() + r.width() * f, r.center().y);
+    let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+    h.hover_at(at(0.9));
+    settle(&mut h);
+    h.event(button(at(0.9), true));
+    h.step();
+    for f in [0.8, 0.7, 0.6, 0.5, 0.4] {
+        h.event(Event::PointerMoved(at(f)));
+        h.step();
+        assert!(rec.calls().is_empty(), "the slide wrote before it was let go: {:?}", rec.calls());
+    }
+    h.event(Event::PointerMoved(at(0.3)));
+    h.event(button(at(0.3), false));
+    h.step();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(rec.calls().len(), 1, "{:?}", rec.calls());
+}
+
+#[test]
+fn a_day_click_lights_that_day_only() {
+    let rec = Recorder::new();
+    let mut h = running(gate_read("auto", json!({})), &rec, WIDE);
+    step(&mut h, "Free from Wed", 0);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [r#"gate-set {"free_day":3}"#]);
+    let lit: Vec<_> = h
+        .query_all(By::new().role(Role::Button))
+        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Free from ")))
+        .filter(|n| n.accesskit_node().toggled().is_some_and(|t| t != eframe::egui::accesskit::Toggled::False))
+        .map(|n| n.accesskit_node().label().unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(lit, ["Free from Wed"]);
+}
+
+#[test]
+fn picking_an_hour_saves_it() {
+    let rec = Recorder::new();
+    let mut h = running(gate_read("auto", json!({})), &rec, WIDE);
+    common::choose(&mut h, "no limit at", "09:00");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [r#"gate-set {"free_hour":9}"#]);
 }
 
 #[test]
@@ -564,7 +673,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     rec.takes(Duration::from_millis(300));
     rec.answers(Err("it broke"));
     let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
-    step(&mut h, "Up", 0);
+    step(&mut h, "Kept for each work day left up", 0);
     assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "the press is not shown at once");
     wait_for(&mut h, &rec, 1);
     std::thread::sleep(Duration::from_millis(400));
@@ -578,7 +687,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
 fn a_read_within_the_hold_does_not_move_the_box_back() {
     let rec = Recorder::new();
     let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
-    step(&mut h, "Up", 0);
+    step(&mut h, "Kept for each work day left up", 0);
     h.state_mut().reading(Ok(read())); // a read that began before the press
     settle(&mut h);
     assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "the read moved the box back");
@@ -599,7 +708,7 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     let rec = Recorder::new();
     rec.takes(Duration::from_millis(1800));
     let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
-    step(&mut h, "Up", 0);
+    step(&mut h, "Kept for each work day left up", 0);
     std::thread::sleep(Duration::from_millis(1700)); // longer than the hold, the command still runs
     h.state_mut().reading(Ok(read()));
     settle(&mut h);

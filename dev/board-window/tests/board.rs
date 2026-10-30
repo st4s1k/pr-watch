@@ -565,12 +565,13 @@ fn one_look_per_kind() {
         for n in buttons {
             let r = n.rect();
             let name = n.accesskit_node().label().unwrap_or_default().to_string();
+            let inner_arrow = name.ends_with(" up") || name.ends_with(" down"); // a field's arrows are 11 tall by design
             assert!(
-                (r.height() - 22.0).abs() <= 0.5,
+                inner_arrow || (r.height() - 22.0).abs() <= 0.5,
                 "{name} is {} tall, not 22 ({mode})",
                 r.height()
             );
-            if ["Previous page", "Next page", "Dismiss", "Up", "Down"].contains(&name.as_str()) {
+            if ["Previous page", "Next page", "Dismiss"].contains(&name.as_str()) {
                 assert!((r.width() - 22.0).abs() <= 0.5, "{name} is not 22 wide ({mode})");
             }
         }

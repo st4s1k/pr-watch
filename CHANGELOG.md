@@ -8,6 +8,23 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reviews in prw, part 2: The review session's words
+
+- **Added** Nothing changes for you yet: `prw` is not released. `prw` now has the words a review session runs.
+- **Added** `prw review start-pass <repo> <pr>` claims the PR and puts up one lock, a change request that says
+  "Reviewing · step N of 6", with "How this review works" in a closed fold. `prw review heartbeat` refreshes it, about
+  every minute.
+- **Added** `prw review end-pass` gives the lock its final body, dismisses it, and posts the verdict and the triage note.
+  The note before is deleted. The head is marked reviewed only when both went up, and the claim is always freed.
+- **Added** `end-pass` answers within 30 s and the posting goes on. A post GitHub refuses is exit 1 with one line, never
+  "pushed". A lock left on while GitHub was down comes off at the next check, or with `prw review tidy`.
+- **Added** `prw review claim | release | threads | resolve | hide | post | status` are the rest of the pass.
+  At Comments only (also when no rule answers) `end-pass` refuses an approval or a change request and posts nothing.
+- **Added** Every comment `prw` posts ends with `<sub>🤖 Written by AI. It can be wrong.</sub>`. A full review's inline
+  comments end with a longer line that tells the author to resolve the thread. An edit keeps one line, and replies carry it.
+- **Added** Approve and Approve again (`POST /api/approve`) post your approval once, at the head the last pass offered.
+  With Approve by itself off, a pass only offers it.
+
 ### `prw open` shows the reply drafted for a teammate's comment
 
 - **Added** `prw open <repo> <pr>` now prints "Your drafted reply: <text>" under a teammate's comment that has a

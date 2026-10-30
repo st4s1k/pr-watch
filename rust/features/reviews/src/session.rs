@@ -1,0 +1,260 @@
+//! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
+//! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
+use std::path::Path;
+
+use prw_core::settings::{self, Repo};
+use prw_core::wire::{refused, usage, Failure};
+use prw_pr::engine::Ctx;
+use prw_push::key_of;
+use serde_json::Value;
+
+use crate::claim::{self, Claim};
+use crate::github::{self, Inline};
+use crate::{endpass, level, lock};
+
+type Said = Result<String, Failure>;
+
+fn gh(result: Result<String, String>) -> Said {
+    result.map_err(refused)
+}
+
+/// The session this call runs in.
+fn held(ctx: &Ctx, key: &str, session: &str) -> Result<Claim, Failure> {
+    claim::held(ctx.conn, key, ctx.now)?
+        .filter(|claim| claim.session == session)
+        .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))
+}
+
+/// The PR as GitHub says it, if a pass may review it: open, not yours, not a Not-reviewed one unless asked.
+fn reviewable(
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    full: bool,
+) -> Result<github::Facts, Failure> {
+    let key = key_of(&repo.name, number);
+    let facts = github::facts(repo, number).map_err(refused)?;
+    if !facts.open {
+        return Err(refused(format!("{key} is not open")));
+    }
+    if !repo.me.is_empty() && facts.author.eq_ignore_ascii_case(&repo.me) {
+        return Err(refused(format!(
+            "{key} is your own PR: its review is private"
+        )));
+    }
+    if level::of(state_dir, &repo.name, &facts.author).level == "none" && !full {
+        return Err(refused(format!(
+            "{key} is not reviewed: only Review now reviews it"
+        )));
+    }
+    Ok(facts)
+}
+
+pub fn claim_pr(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    (session, head, full): (&str, Option<&str>, bool),
+) -> Said {
+    let key = key_of(&repo.name, number);
+    let facts = reviewable(state_dir, repo, number, full)?;
+    let head = head.unwrap_or(&facts.head);
+    claim::take(
+        ctx.conn,
+        &key,
+        Claim::new(session, head, &facts.author, ctx.now),
+        full,
+    )?;
+    Ok(format!("{key}: claimed at {head}\n"))
+}
+
+/// The claim, the lock and what the pass needs: the head, the lock's id, the level and what it may end with.
+pub fn start_pass(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    (session, full): (&str, bool),
+) -> Said {
+    let key = key_of(&repo.name, number);
+    let facts = reviewable(state_dir, repo, number, full)?;
+    claim::take(
+        ctx.conn,
+        &key,
+        Claim::new(session, &facts.head, &facts.author, ctx.now),
+        full,
+    )?;
+    let level = level::of(state_dir, &repo.name, &facts.author);
+    let lock = match lock::put_up(
+        ctx.conn,
+        (repo, number, &key),
+        session,
+        &facts.head,
+        ctx.now,
+    ) {
+        Ok(lock) => lock,
+        Err(line) => {
+            claim::release(ctx.conn, &key, session)?;
+            return Err(refused(format!("{key}: the lock did not go up: {line}")));
+        }
+    };
+    Ok(format!(
+        "head: {}\nbase: {}\nauthor: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",
+        facts.head,
+        facts.base,
+        facts.author,
+        lock.id,
+        level.level,
+        level.verdict_line(),
+        if full { "a full review" } else { "a review" },
+    ))
+}
+
+pub fn heartbeat(
+    ctx: &mut Ctx,
+    repo: &Repo,
+    number: u64,
+    (session, step, detail): (&str, Option<&str>, Option<&str>),
+) -> Said {
+    let key = key_of(&repo.name, number);
+    held(ctx, &key, session)?;
+    let mut lock = claim::lock(ctx.conn, &key)?
+        .filter(|lock| lock.session == session)
+        .ok_or_else(|| refused(format!("{key} has no lock of session {session}")))?;
+    if let Some(step) = step {
+        lock.step = step
+            .parse()
+            .map_err(|_| usage(format!("{step} is not a step (1 to 6)")))?;
+    }
+    lock.detail = detail.map_or(lock.detail.clone(), str::to_string);
+    lock::refresh(ctx.conn, (repo, number, &key), &mut lock, ctx.now).map_err(refused)?;
+    Ok(format!(
+        "{key}: lock at step {} of 6\n",
+        lock.step.clamp(1, 6)
+    ))
+}
+
+pub fn threads(repo: &Repo, number: u64) -> Said {
+    let mut out = String::new();
+    for thread in gh_threads(repo, number)? {
+        let state = thread
+            .resolved_by
+            .map_or("open".to_string(), |by| format!("resolved by {by}"));
+        let outdated = if thread.outdated { " outdated" } else { "" };
+        out.push_str(&format!(
+            "{} {state}{outdated} {} {}\n",
+            thread.id, thread.place, thread.first
+        ));
+    }
+    Ok(out)
+}
+
+fn gh_threads(repo: &Repo, number: u64) -> Result<Vec<github::Thread>, Failure> {
+    github::threads(repo, number).map_err(refused)
+}
+
+pub fn resolve(repo: &Repo, thread: &str) -> Said {
+    gh(github::resolve(repo, thread).map(|()| format!("{thread}: resolved\n")))
+}
+
+pub fn hide(repo: &Repo, number: u64, review: &str) -> Said {
+    gh(github::hide(repo, number, review).map(|()| format!("review {review}: folded away\n")))
+}
+
+/// The findings of the pass, one comments review: never a change request, never an approval.
+pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) -> Said {
+    let key = key_of(&repo.name, number);
+    let claim = held(ctx, &key, session)?;
+    let text = std::fs::read_to_string(file)
+        .map_err(|why| usage(format!("{file} cannot be read: {why}")))?;
+    let review: Value =
+        serde_json::from_str(&text).map_err(|why| usage(format!("{file} is not JSON: {why}")))?;
+    let inline: Vec<Inline> = review["comments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| Inline {
+            path: one["path"].as_str().unwrap_or_default().into(),
+            line: one["line"].as_u64().unwrap_or(0),
+            body: one["body"].as_str().unwrap_or_default().into(),
+        })
+        .collect();
+    let body = review["body"].as_str().unwrap_or_default();
+    let id =
+        github::review(repo, number, "COMMENT", &claim.head, body, &inline).map_err(refused)?;
+    Ok(format!(
+        "{key}: {} comments posted in review {id}\n",
+        inline.len()
+    ))
+}
+
+/// The pass ends early: its lock comes off, its claim is free, its worker too.
+pub fn release(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str) -> Said {
+    let key = key_of(&repo.name, number);
+    let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
+    let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
+        Some(lock) => lock::take_off(ctx.conn, (repo, number, &key), &lock, ctx.now),
+        None => Ok(()),
+    };
+    claim::release(ctx.conn, &key, session)?;
+    if let Some(held) = held {
+        endpass::settle(ctx, &key, session, &held.head)?;
+    }
+    off.map_err(refused)?;
+    Ok(format!("{key}: released\n"))
+}
+
+pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let mut parts = Vec::new();
+    if let Some(head) = claim::reviewed(ctx.conn, key)? {
+        parts.push(format!("reviewed {head}"));
+    }
+    if let Some(claim) = claim::held(ctx.conn, key, ctx.now)? {
+        parts.push(format!("claimed by {} at {}", claim.session, claim.head));
+    }
+    Ok(format!(
+        "{}\n",
+        if parts.is_empty() {
+            "free".to_string()
+        } else {
+            parts.join(" · ")
+        }
+    ))
+}
+
+/// Every lock: one whose pass is gone comes off with its final body; one that runs is refreshed once a minute.
+/// Then the postings nobody finished are done. How many locks came off.
+pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
+    let mut off = 0;
+    for (key, lock) in claim::locks(ctx.conn).unwrap_or_default() {
+        let Some((repo, number)) = prw_push::split(&key)
+            .ok()
+            .and_then(|(name, number)| Some((settings::repo(state_dir, name)?, number)))
+        else {
+            continue;
+        };
+        let live = claim::held(ctx.conn, &key, ctx.now)
+            .ok()
+            .flatten()
+            .is_some_and(|claim| claim.session == lock.session);
+        if live && !endpass::pending(ctx, &key) {
+            let mut lock = lock;
+            if ctx.now - lock.at >= lock::REFRESH {
+                let _ = lock::refresh(ctx.conn, (&repo, number, &key), &mut lock, ctx.now);
+            }
+        } else if !live && lock::take_off(ctx.conn, (&repo, number, &key), &lock, ctx.now).is_ok() {
+            off += 1;
+        }
+    }
+    endpass::resume(ctx, state_dir);
+    off
+}
+
+pub fn tidy(ctx: &mut Ctx, state_dir: &Path) -> String {
+    match sweep(ctx, state_dir) {
+        0 => "tidy: nothing to do\n".into(),
+        1 => "tidy: 1 lock taken off\n".into(),
+        many => format!("tidy: {many} locks taken off\n"),
+    }
+}

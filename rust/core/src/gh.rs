@@ -33,8 +33,12 @@ impl Gh {
         Ok(Gh { program })
     }
 
-    /// `gh <args>` for `host` (github.com when empty), killed after `limit`.
+    /// `gh <args>` for `host` (github.com when empty), killed after `limit` (`PRW_GH_LIMIT_MS` shortens it for tests).
     pub fn call(&self, host: &str, args: &[String], limit: Duration) -> Result<Reply, Failed> {
+        let limit = std::env::var("PRW_GH_LIMIT_MS")
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .map_or(limit, Duration::from_millis);
         let mut command = Command::new(&self.program);
         command.args(args);
         if !host.is_empty() && host != "github.com" {

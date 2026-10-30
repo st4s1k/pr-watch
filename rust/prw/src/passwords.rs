@@ -1,0 +1,133 @@
+//! The words of a review session: `prw review claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|
+//! status|tidy`. They say what the pass does on GitHub, in the lines the pr-review skill reads; the doing is in
+//! prw-reviews.
+use std::path::Path;
+
+use prw_core::settings::{self, Repo};
+use prw_core::table::Registry;
+use prw_core::wire::{refused, usage, Args, Reply};
+use prw_core::{clock, paths, store};
+use prw_pr::engine::Ctx;
+use prw_push::{key_of, number};
+use prw_reviews::{session, Ask};
+
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|status> <repo> <pr> ..., prw review tidy";
+
+pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
+    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        reg: registry,
+        now: clock::now(),
+        auto_push: settings::auto_push(state_dir),
+        auto_merge: settings::auto_merge(state_dir),
+    };
+    let session_id = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default();
+    let in_session = || {
+        Some(session_id.as_str())
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| {
+                usage("this word runs inside a review session (PR_WATCH_BACKGROUND names it)")
+            })
+    };
+    let repo_of = |name: &str| {
+        settings::repo(state_dir, name)
+            .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
+    };
+    match rest {
+        ["tidy"] => Ok(session::tidy(&mut ctx, state_dir)),
+        ["status", repo, pr] => session::status(&ctx, &key_of(&repo_of(repo)?.name, number(pr)?)),
+        ["resolve", repo, thread] => session::resolve(&repo_of(repo)?, thread),
+        [word, repo, pr, more @ ..] => {
+            let (repo, pr): (Repo, u64) = (repo_of(repo)?, number(pr)?);
+            on_pr(
+                &mut ctx,
+                state_dir,
+                args,
+                (word, &repo, pr),
+                (more, in_session()?),
+            )
+        }
+        _ => Err(usage(format!(
+            "that is not how prw review is written: {USAGE}"
+        ))),
+    }
+}
+
+fn on_pr(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    args: &Args,
+    (word, repo, pr): (&str, &Repo, u64),
+    (more, id): (&[&str], &str),
+) -> Reply {
+    match (word, more) {
+        ("claim", []) => session::claim_pr(
+            ctx,
+            state_dir,
+            repo,
+            pr,
+            (id, args.flag("--head"), args.has("--full")),
+        ),
+        ("start-pass", []) => {
+            session::start_pass(ctx, state_dir, repo, pr, (id, args.has("--full")))
+        }
+        ("heartbeat", []) => session::heartbeat(
+            ctx,
+            repo,
+            pr,
+            (id, args.flag("--step"), args.flag("--detail")),
+        ),
+        ("threads", []) => session::threads(repo, pr),
+        ("hide", [review]) => session::hide(repo, pr, review),
+        ("post", [file]) => session::post(ctx, repo, pr, id, file),
+        ("release", []) => session::release(ctx, repo, pr, id),
+        ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
+        ("finish", []) => prw_reviews::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
+        _ => Err(usage(format!(
+            "that is not how prw review {word} is written: {USAGE}"
+        ))),
+    }
+}
+
+fn end_pass(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    args: &Args,
+    (repo, pr): (&Repo, u64),
+    id: &str,
+) -> Reply {
+    let no_mark = args.has("--no-mark");
+    let verdict = match (args.flag("--verdict"), no_mark) {
+        (Some(verdict), _) => verdict,
+        (None, true) => "none",
+        (None, false) => {
+            return Err(usage(
+                "end-pass needs --verdict approve|request|comment|none, or --no-mark",
+            ))
+        }
+    };
+    let note = args
+        .flag("--note")
+        .map(|file| {
+            std::fs::read_to_string(file)
+                .map_err(|why| usage(format!("{file} cannot be read: {why}")))
+        })
+        .transpose()?;
+    let head = args
+        .flag("--head")
+        .ok_or_else(|| usage("end-pass needs --head, the head you read"))?;
+    prw_reviews::end_pass(
+        ctx,
+        state_dir,
+        repo,
+        pr,
+        &Ask {
+            session: id,
+            head,
+            verdict,
+            note,
+            no_mark,
+        },
+    )
+}

@@ -1,0 +1,273 @@
+//! The end of a pass: the lock gets its final body and comes off, the verdict and the triage note go up, the head is
+//! marked reviewed only when both were posted, and the claim is always released. `run` writes what is to be posted,
+//! starts the posting as a program of its own and answers within `ANSWER` (its limit, `PRW_ANSWER_MS` for tests):
+//! a slow GitHub does not hold the session, the posting goes on. A failed post is one line and marks nothing.
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use prw_core::settings::Repo;
+use prw_core::wire::{refused, usage, Failure};
+use prw_core::{keep, log};
+use prw_pr::engine::Ctx;
+use prw_push::key_of;
+use serde::{Deserialize, Serialize};
+
+use crate::claim;
+use crate::level::{self, Level};
+use crate::{github, lock, pass};
+
+const END: &str = "review-end";
+const ANSWER: Duration = Duration::from_secs(25);
+/// A posting nobody finished (its program died) is taken up again by the next check after this long.
+const ABANDONED: i64 = 120;
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
+struct End {
+    session: String,
+    head: String,
+    verdict: String,
+    note: Option<String>,
+    no_mark: bool,
+    author: String,
+    at: i64,
+    /// pending, ok or failed
+    state: String,
+    line: String,
+}
+
+/// What a session asked end-pass for.
+pub struct Ask<'a> {
+    pub session: &'a str,
+    pub head: &'a str,
+    /// approve, request, comment or none
+    pub verdict: &'a str,
+    pub note: Option<String>,
+    pub no_mark: bool,
+}
+
+fn get(ctx: &Ctx, key: &str) -> Result<Option<End>, Failure> {
+    keep::note_get(ctx.conn, END, key)?
+        .map(|text| {
+            serde_json::from_str(&text).map_err(|why| usage(format!("{END} of {key}: {why}")))
+        })
+        .transpose()
+}
+
+fn put(ctx: &mut Ctx, key: &str, end: &End) -> Result<(), Failure> {
+    let text = serde_json::to_string(end).map_err(|why| usage(format!("{END}: {why}")))?;
+    keep::note_put(ctx.conn, END, key, &text)
+}
+
+fn answer_within() -> Duration {
+    std::env::var("PRW_ANSWER_MS")
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+        .map_or(ANSWER, Duration::from_millis)
+}
+
+/// Check the ask, keep what is to be posted, start the posting and wait for it, the answer's limit at most.
+pub fn run(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    ask: &Ask,
+) -> Result<String, Failure> {
+    let key = key_of(&repo.name, number);
+    let claim = claim::held(ctx.conn, &key, ctx.now)?
+        .filter(|claim| claim.session == ask.session)
+        .ok_or_else(|| refused(format!("session {} holds no claim on {key}", ask.session)))?;
+    if ask.no_mark && (ask.verdict != "none" || ask.note.is_some()) {
+        return Err(refused(
+            "--no-mark ends a pass early: it takes no verdict and no note",
+        ));
+    }
+    if !ask.no_mark {
+        if let Some(why) = level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict) {
+            return Err(refused(why));
+        }
+    }
+    let end = End {
+        session: ask.session.into(),
+        head: ask.head.into(),
+        verdict: ask.verdict.into(),
+        note: ask.note.clone(),
+        no_mark: ask.no_mark,
+        author: claim.author,
+        at: ctx.now,
+        state: "pending".into(),
+        line: String::new(),
+    };
+    put(ctx, &key, &end)?;
+    start(state_dir, &repo.name, number)?;
+    let ends = Instant::now() + answer_within();
+    loop {
+        let now = get(ctx, &key)?.unwrap_or_default();
+        match now.state.as_str() {
+            "ok" => {
+                return Ok(format!(
+                    "{key}: pass ended at {}, verdict {}\n",
+                    ask.head, ask.verdict
+                ))
+            }
+            "failed" => return Err(refused(now.line)),
+            _ if Instant::now() >= ends => {
+                return Ok(format!(
+                    "{key}: the posting goes on, the head is marked when it is done\n"
+                ))
+            }
+            _ => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
+/// `prw review finish <repo> <pr>` as a program of its own, so it outlives the session's call.
+fn start(state_dir: &Path, repo: &str, number: u64) -> Result<(), Failure> {
+    let program =
+        std::env::current_exe().map_err(|why| usage(format!("prw cannot find itself: {why}")))?;
+    let mut command = Command::new(program);
+    command
+        .args(["review", "finish", repo, &number.to_string(), "--state-dir"])
+        .arg(state_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|why| usage(format!("the posting cannot start: {why}")))
+}
+
+/// Do the posting of `key`'s pending end. The claim is released whatever happens.
+pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, number: u64) -> Result<(), Failure> {
+    let key = key_of(&repo.name, number);
+    let Some(mut end) = get(ctx, &key)?.filter(|end| end.state == "pending") else {
+        return Ok(());
+    };
+    let outcome = post_all(ctx, state_dir, repo, number, &end);
+    claim::release(ctx.conn, &key, &end.session)?;
+    match outcome {
+        Ok(()) => end.state = "ok".into(),
+        Err(line) => {
+            log::action(&format!("{key}: the pass did not end: {line}"));
+            end.state = "failed".into();
+            end.line = line;
+        }
+    }
+    put(ctx, &key, &end)
+}
+
+/// A posting for `key` is on its way.
+pub fn pending(ctx: &Ctx, key: &str) -> bool {
+    get(ctx, key)
+        .ok()
+        .flatten()
+        .is_some_and(|end| end.state == "pending")
+}
+
+/// Pending posts nobody is doing any more, done by the check.
+pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
+    let Ok(ends) = keep::notes(ctx.conn, END) else {
+        return;
+    };
+    for (key, text) in ends {
+        let stuck = serde_json::from_str::<End>(&text)
+            .is_ok_and(|end| end.state == "pending" && end.at + ABANDONED < ctx.now);
+        let Ok((name, number)) = prw_push::split(&key) else {
+            continue;
+        };
+        if let (true, Some(repo)) = (stuck, prw_core::settings::repo(state_dir, name)) {
+            let _ = finish(ctx, state_dir, &repo, number);
+        }
+    }
+}
+
+fn post_all(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    end: &End,
+) -> Result<(), String> {
+    let key = key_of(&repo.name, number);
+    let at = (repo, number, key.as_str());
+    let held = claim::lock(ctx.conn, &key).map_err(|why| why.line)?;
+    if let Some(held) = held.filter(|held| held.session == end.session) {
+        lock::take_off(ctx.conn, at, &held, ctx.now)?;
+    }
+    let facts = github::facts(repo, number)?;
+    if facts.open {
+        let level = level::of(state_dir, &repo.name, &end.author);
+        if facts.head == end.head {
+            verdict(ctx, at, &level, end)?;
+        } else {
+            log::action(&format!(
+                "{key}: the head moved to {}: no verdict for {}",
+                facts.head, end.head
+            ));
+        }
+        if let Some(text) = &end.note {
+            triage_note(ctx, at, text)?;
+        }
+    }
+    if !end.no_mark {
+        claim::mark(ctx.conn, &key, &end.head).map_err(|why| why.line)?;
+        settle(ctx, &key, &end.session, &end.head).map_err(|why| why.line)?;
+    }
+    Ok(())
+}
+
+fn verdict(
+    ctx: &mut Ctx,
+    (repo, number, key): (&Repo, u64, &str),
+    level: &Level,
+    end: &End,
+) -> Result<(), String> {
+    let head = end.head.as_str();
+    let (event, body) = match end.verdict.as_str() {
+        "comment" if level.comments_only() => ("COMMENT", "Reviewed: nothing blocking from me."),
+        "comment" => (
+            "COMMENT",
+            "Reviewed: nothing outstanding, ready for approval.",
+        ),
+        "approve" => ("APPROVE", ""),
+        "request" => (
+            "REQUEST_CHANGES",
+            "Reviewed: the comments above need an answer.",
+        ),
+        _ => return Ok(()),
+    };
+    github::review(repo, number, event, head, body, &[])?;
+    let offer = (end.verdict == "comment" && !level.comments_only()).then_some(head);
+    claim::offer(ctx.conn, key, offer).map_err(|why| why.line)
+}
+
+/// The triage note is the last thing on the PR; the one before it is deleted.
+fn triage_note(
+    ctx: &mut Ctx,
+    (repo, number, key): (&Repo, u64, &str),
+    text: &str,
+) -> Result<(), String> {
+    let old = claim::note(ctx.conn, key).map_err(|why| why.line)?;
+    let id = github::note(repo, number, text)?;
+    claim::put_note(ctx.conn, key, &id).map_err(|why| why.line)?;
+    if let Some(old) = old.filter(|old| *old != id) {
+        github::delete_comment(repo, &old)?;
+    }
+    Ok(())
+}
+
+/// The pass is over: its worker is free and it does not start again for this head.
+pub(crate) fn settle(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Result<(), Failure> {
+    if pass::state(ctx, key)?.as_deref() == Some("running") {
+        pass::go(ctx, key, "done", &format!("session:{session}"))?;
+        pass::ended_on(ctx, key, head)?;
+    }
+    Ok(())
+}

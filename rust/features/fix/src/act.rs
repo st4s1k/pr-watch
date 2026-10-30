@@ -1,0 +1,163 @@
+//! What Auto-fix does after each check: tells the sessions about the work of a PR in Fixing, starts the fix session
+//! once the PR has waited its 10 minutes with nobody on it, tells a session about a comment that came after the merge,
+//! and tells it that GitHub answers again after a step failed on the network.
+use std::path::Path;
+
+use prw_core::door::{self, Kept};
+use prw_core::wire::{usage, Failure};
+use prw_core::{keep, log};
+use prw_guard::Kind;
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::picture::Picture;
+use prw_pr::pictures::open_keys;
+use prw_sessions::launch::{self, Started};
+use prw_sessions::options::Job;
+use prw_sessions::{end, record::Record};
+
+use crate::message::{self, Open};
+use crate::{autofix, claim, tell};
+
+pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+    let done = fixing(ctx, state_dir)
+        .and_then(|()| merged(ctx, state_dir))
+        .and_then(|()| network(ctx, state_dir));
+    if let Err(why) = done {
+        log::action(&format!("fix: {}", why.line));
+    }
+}
+
+fn fix_job(kept: &Kept) -> bool {
+    kept.state == "fixing" && kept.job.starts_with("fix-")
+}
+
+/// The PRs in Fixing, with their rows.
+fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
+    let mut found = Vec::new();
+    for key in open_keys(ctx)? {
+        if let Some(kept) = door::read(ctx.conn, PR, &key)?.filter(fix_job) {
+            found.push((key, kept));
+        }
+    }
+    Ok(found)
+}
+
+fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    let _ = end::reap(ctx.conn, state_dir);
+    let fixing = in_fixing(ctx)?;
+    let keys: Vec<String> = fixing.iter().map(|(key, _)| key.clone()).collect();
+    claim::clear_left(ctx, &keys)?;
+    for (key, kept) in fixing {
+        if !autofix::on(ctx.conn, state_dir, &key)? {
+            continue;
+        }
+        let picture = ctx.picture(&key)?;
+        let open = Open::read(ctx, &key, &picture)?;
+        if open.is_empty() {
+            continue;
+        }
+        for session in hearers(ctx, &key, &picture) {
+            let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
+            let text = message::work(ctx, &key, &picture, &open, folder);
+            let told = tell::once(ctx.conn, state_dir, &session, &key, &open.ids(), &text);
+            if let Err(why) = told {
+                log::action(&format!("{key}: {} was not told: {why}", session.id));
+            }
+        }
+        let taken = tell::holder(ctx.conn, &key).is_some();
+        if !taken && autofix::waited(kept.since, ctx.now) && claim::held(ctx.conn, &key)?.is_none()
+        {
+            match start(ctx, state_dir, &key, &picture, &open) {
+                Ok(said) => log::action(&format!("{key}: {said}")),
+                Err(why) => log::action(&format!("{key}: the fix session did not start: {why}")),
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The sessions that hear about the work: your own (the ticket's), and the one that holds the PR.
+fn hearers(ctx: &Ctx, key: &str, picture: &Picture) -> Vec<Record> {
+    let mut sessions: Vec<Record> = tell::yours(ctx.conn, key, &picture.ticket)
+        .into_iter()
+        .collect();
+    if let Some(holder) = tell::holder(ctx.conn, key) {
+        if !sessions.iter().any(|session| session.id == holder.id) {
+            sessions.push(holder);
+        }
+    }
+    sessions
+}
+
+/// Start the fix session on `key` in the PR's worktree, with the work as its first words. Its id, or why not.
+pub fn start(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    picture: &Picture,
+    open: &Open,
+) -> Result<String, String> {
+    let (repo, number) = prw_push::split(key).map_err(|why| why.line)?;
+    let folder = prw_push::checkout::run(ctx, state_dir, repo, number).map_err(|why| why.line)?;
+    let text = message::work(ctx, key, picture, open, Some(&folder.display().to_string()));
+    let number = number.to_string();
+    let job = Job {
+        kind: Kind::Fix,
+        repo,
+        pr: &number,
+        ticket: &picture.ticket,
+        folder: Some(folder),
+        input: &text,
+    };
+    match launch::start(state_dir, &job)? {
+        Started::Started(id) => {
+            keep::note_put(ctx.conn, "told", &format!("{id}/{key}"), &open.ids())
+                .map_err(|why| why.line)?;
+            Ok(format!("the fix session {id} started"))
+        }
+        Started::Has(id) => Ok(format!("{id} holds it already")),
+        Started::Waits { live, cap } => Err(format!(
+            "{live} sessions run, the cap is {cap}: it waits its turn"
+        )),
+    }
+}
+
+/// A comment that came after the PR merged goes to your session, once, marked as merged.
+fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    for kept in door::list(ctx.conn, ctx.reg, Some(PR))? {
+        if kept.state != "merged" {
+            continue;
+        }
+        let picture = ctx.picture(&kept.key)?;
+        let open = Open {
+            items: Vec::new(),
+            threads: picture.threads.clone(),
+        };
+        let Some(session) =
+            tell::yours(ctx.conn, &kept.key, &picture.ticket).filter(|_| !open.is_empty())
+        else {
+            continue;
+        };
+        let text = message::merged(&kept.key, &picture);
+        tell::once(ctx.conn, state_dir, &session, &kept.key, &open.ids(), &text).map_err(usage)?;
+    }
+    Ok(())
+}
+
+/// A step that failed on the network is told to its session once GitHub gave this check its picture.
+fn network(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    for (name, error) in keep::notes(ctx.conn, "net")? {
+        let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
+        if keep::picture_at(ctx.conn, PR, key)? != Some(ctx.now) {
+            continue;
+        }
+        let picture = ctx.picture(key)?;
+        if let Some(session) =
+            tell::holder(ctx.conn, key).or_else(|| tell::yours(ctx.conn, key, &picture.ticket))
+        {
+            let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
+            let _ = tell::send(state_dir, &session, &text);
+        }
+        keep::note_del(ctx.conn, "net", &name)?;
+    }
+    Ok(())
+}

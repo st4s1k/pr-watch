@@ -1,0 +1,168 @@
+//! The fix session's words about a PR's items and comments: `open`, `ack`, `not-mine` and `reply`. The session moves
+//! an item only while the fix job owns the PR; each word prints one line (`open`, one per open thing).
+use prw_core::keep;
+use prw_core::wire::{refused, Failure};
+use prw_pr::engine::Ctx;
+use prw_pr::items::{self, ItemRow};
+use prw_push::key_of;
+
+use crate::{fix_job, place};
+
+/// The states of an item the session can still answer.
+const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
+/// The states a finding can be closed from as not this PR's.
+const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
+
+fn item(ctx: &Ctx, key: &str, id: &str) -> Result<Option<ItemRow>, Failure> {
+    Ok(items::list(ctx, key)?
+        .into_iter()
+        .find(|row| row.item == id))
+}
+
+fn by(job: &str) -> String {
+    format!("session:{job}")
+}
+
+/// `prw open`: the open items of the PR and the open comments of teammates, one line each.
+pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let (kept, _) = ctx.row(key)?;
+    let picture = ctx.picture(key)?;
+    let mut lines = String::new();
+    for row in items::list(ctx, key)? {
+        if ANSWERABLE.contains(&row.state.as_str()) || row.state == "your_call" {
+            lines.push_str(&format!("{} {} {}\n", row.item, row.kind, row.word));
+        }
+    }
+    for thread in &picture.threads {
+        lines.push_str(&format!(
+            "{} comment by {} on {}:{}: {}\n",
+            thread.id,
+            thread.by,
+            thread.path,
+            thread.line,
+            thread.body.split_whitespace().collect::<Vec<_>>().join(" ")
+        ));
+    }
+    if lines.is_empty() {
+        lines = format!("{key}: nothing open ({})\n", ctx.word(&kept.state));
+    }
+    Ok(lines)
+}
+
+/// `prw ack`: the session has read these (all that are open when none is named).
+pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
+    ctx.row(key)?;
+    let picture = ctx.picture(key)?;
+    let rows = items::list(ctx, key)?;
+    let asked: Vec<String> = if ids.is_empty() {
+        rows.iter()
+            .filter(|row| ANSWERABLE.contains(&row.state.as_str()))
+            .map(|row| row.item.clone())
+            .chain(picture.threads.iter().map(|thread| thread.id.clone()))
+            .collect()
+    } else {
+        ids.iter().map(ToString::to_string).collect()
+    };
+    for id in &asked {
+        let known = rows.iter().any(|row| &row.item == id)
+            || picture.threads.iter().any(|thread| &thread.id == id);
+        if !known {
+            return Err(refused(format!("{key} has no open {id}")));
+        }
+    }
+    for id in &asked {
+        keep::note_put(
+            ctx.conn,
+            "read",
+            &format!("{key}/{id}"),
+            &ctx.now.to_string(),
+        )?;
+    }
+    Ok(format!("{key}: read {}\n", asked.join(", ")))
+}
+
+/// `prw not-mine`: the findings (all the open ones when none is named) are not for this PR.
+pub fn not_mine(ctx: &mut Ctx, key: &str, why: &str, ids: &[&str]) -> Result<String, Failure> {
+    let job = fix_job(ctx, key)?;
+    let asked: Vec<String> = if ids.is_empty() {
+        items::list(ctx, key)?
+            .into_iter()
+            .filter(|row| CLOSABLE.contains(&row.state.as_str()))
+            .map(|row| row.item)
+            .collect()
+    } else {
+        ids.iter().map(ToString::to_string).collect()
+    };
+    if asked.is_empty() {
+        return Err(refused(format!("{key} has no open item to close")));
+    }
+    for id in &asked {
+        match item(ctx, key, id)? {
+            Some(row) if CLOSABLE.contains(&row.state.as_str()) => {}
+            Some(row) => {
+                return Err(refused(format!(
+                    "{id} is {}: it cannot be not mine",
+                    row.word
+                )))
+            }
+            None => return Err(refused(format!("{key} has no item {id}"))),
+        }
+    }
+    for id in &asked {
+        items::mov(ctx, key, id, "not_relevant", &by(&job), &job, None)?;
+        keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), why)?;
+    }
+    Ok(format!("{key}: {} not mine\n", asked.join(", ")))
+}
+
+/// An item fixed in the worktree: Open, Asked and Debating agree first.
+pub fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
+    let row = item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
+    if !ANSWERABLE.contains(&row.state.as_str()) && row.state != "fixed_locally" {
+        return Err(refused(format!("{id} is {}: nothing to fix", row.word)));
+    }
+    if CLOSABLE.contains(&row.state.as_str()) {
+        items::mov(ctx, key, id, "agree", &by(job), job, None)?;
+    }
+    if row.state != "fixed_locally" {
+        items::mov(ctx, key, id, "fixed", &by(job), job, None)?;
+    }
+    Ok(())
+}
+
+/// `prw reply <id> <text> [--folder]` on an item: with the folder of the fix it is fixed locally; without, the answer
+/// is a dispute and the review weighs it. On a teammate's comment it is the draft posted after the push.
+pub fn reply(
+    ctx: &mut Ctx,
+    repo: &str,
+    number: u64,
+    id: &str,
+    text: &str,
+    folder: Option<&str>,
+) -> Result<String, Failure> {
+    let key = key_of(repo, number);
+    let Some(row) = item(ctx, &key, id)? else {
+        return prw_push::reply::write(ctx, repo, number, id, text);
+    };
+    let job = fix_job(ctx, &key)?;
+    let said = if folder.is_some() {
+        place(folder)?;
+        fixed(ctx, &key, id, &job)?;
+        "fixed locally"
+    } else {
+        let event = match row.state.as_str() {
+            "open" | "asked" => "debate",
+            "debating" => "round",
+            _ => {
+                return Err(refused(format!(
+                    "{id} is {}: say where the fix is",
+                    row.word
+                )))
+            }
+        };
+        items::mov(ctx, &key, id, event, &by(&job), &job, None)?;
+        "answered, the review reads it"
+    };
+    keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), text)?;
+    Ok(format!("{key}: {id} {said}\n"))
+}

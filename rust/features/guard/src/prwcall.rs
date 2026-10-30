@@ -26,7 +26,9 @@ pub fn check(program: &str, args: &[String], limits: &Limits) -> Result<(), Stri
         .map(String::as_str)
         .filter(|arg| !arg.starts_with('-'))
         .unwrap_or("");
-    if !word.forms.contains(&form) {
+    // a word with no forms takes its own arguments after it; one with forms takes one of them first
+    let has_forms = word.forms.iter().any(|form| !form.is_empty());
+    if has_forms && !word.forms.contains(&form) {
         let forms: Vec<&str> = word
             .forms
             .iter()

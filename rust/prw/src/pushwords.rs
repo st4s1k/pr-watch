@@ -6,11 +6,11 @@ use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
 use prw_pr::engine::Ctx;
-use prw_push::{checkout, fixes, number, reply};
+use prw_push::{checkout, fixes, number};
 use serde_json::json;
 
 /// The switches a card keeps.
-const SWITCHES: [&str; 1] = ["auto_push"];
+const SWITCHES: [&str; 2] = ["auto_push", "auto_fix"];
 
 fn open(state_dir: &Path) -> Result<store::Connection, wire::Failure> {
     store::open(&paths::db(state_dir)).map_err(usage)
@@ -65,14 +65,13 @@ pub fn fixes_staged(
 pub fn reply(
     state_dir: &Path,
     registry: &Registry,
-    repo: &str,
-    pr: &str,
-    thread: &str,
+    args: &Args,
+    (repo, pr, id): (&str, &str, &str),
     text: &str,
 ) -> Reply {
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
-    reply::write(&mut ctx, repo, number(pr)?, thread, text)
+    prw_fix::items::reply(&mut ctx, repo, number(pr)?, id, text, args.flag("--folder"))
 }
 
 pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
@@ -85,7 +84,11 @@ pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {
     let on = match value {
         "on" => true,
         "off" => false,
-        _ => return Err(usage("usage: prw switch <repo#pr> auto_push on|off")),
+        _ => {
+            return Err(usage(
+                "usage: prw switch <repo#pr> auto_push|auto_fix on|off",
+            ))
+        }
     };
     prw_push::key_of_word(key)?;
     keep::put_switch(&mut open(state_dir)?, key, name, on)?;

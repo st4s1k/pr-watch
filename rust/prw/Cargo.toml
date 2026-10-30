@@ -11,6 +11,7 @@ build = "build.rs"
 prw-core.workspace = true
 prw-cards.workspace = true
 prw-errors.workspace = true
+prw-fix.workspace = true
 prw-health.workspace = true
 prw-check.workspace = true
 prw-guard.workspace = true

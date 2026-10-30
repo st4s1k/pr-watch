@@ -5,6 +5,7 @@ mod common;
 
 use common::ghworld::answer;
 use common::gitworld::{picture, remote, send, stage};
+use common::server::Server;
 use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
@@ -86,4 +87,58 @@ fn no_reply_is_posted_when_the_push_is_refused() {
     assert_eq!(run.json()["outcome"], "lease_lost");
     assert!(posts(&s).is_empty(), "{:?}", s.gh_calls());
     let _: Value = run.json();
+}
+
+#[test]
+fn a_draft_posted_by_the_card_goes_up_once_as_a_comment_and_the_push_does_not_post_it_again() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s);
+    let remote = remote(&s);
+    send(&s, vec![picture(&remote.head, json!({}))]);
+    let folder = stage(&s, "fix.txt", "the fix\n");
+    let word = s.prw(&[
+        "comment",
+        "orders",
+        "167",
+        "t-1",
+        "fixed",
+        "renamed",
+        "--reply",
+        "Fixed: renamed it.",
+        "--folder",
+        folder.to_str().unwrap(),
+    ]);
+    assert_eq!(word.code, 0, "{}", word.err);
+    assert!(posts(&s).is_empty(), "a draft is not posted by writing it");
+
+    let server = Server::start(&s, &[]);
+    let body = json!({"repo": "orders", "pr": 167, "id": "t-1"});
+    let first = server.api("POST", "/api/teamcomments/post", &body);
+    assert_eq!(first.json()["ok"], true, "{}", first.body);
+    let again = server.api("POST", "/api/teamcomments/post", &body);
+    assert_eq!(again.json()["ok"], false, "{}", again.body);
+    let nothing = server.api(
+        "POST",
+        "/api/teamcomments/post",
+        &json!({"repo": "orders", "pr": 167, "id": "t-2"}),
+    );
+    assert_eq!(nothing.json()["ok"], false, "no draft, no post");
+    server.stop();
+    assert_eq!(posts(&s).len(), 1, "{:?}", posts(&s));
+
+    let pushed = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(pushed.json()["outcome"], "pushed");
+    let posted = posts(&s);
+    assert_eq!(posted.len(), 1, "the push posts nothing twice: {posted:?}");
+    assert!(posted[0].contains("t-1") && posted[0].contains("Fixed: renamed it."));
+    let calls: Vec<String> = s.gh_calls().iter().map(|c| c.join(" ")).collect();
+    assert!(
+        calls
+            .iter()
+            .all(|call| !call.contains("addPullRequestReview(")
+                && !call.contains("APPROVE")
+                && !call.contains("REQUEST_CHANGES")),
+        "a reply is a comment, never a review: {calls:?}"
+    );
 }

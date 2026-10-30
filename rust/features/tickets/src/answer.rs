@@ -1,0 +1,83 @@
+//! Your answer to a ticket's open question, as the card's Send sends it. The reply to a "Move to <repo>?" moves the
+//! work only on a yes or a watched repo's name; any other reply is a question to the session, which answers and asks
+//! again. Any other question is answered by the reply. The answer is a message, not a move: it carries the step's
+//! version and nothing else.
+use std::path::Path;
+
+use prw_core::settings;
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use serde_json::Value;
+
+use crate::repomove::{move_repo, Restart};
+use crate::work;
+use crate::{click, words};
+
+const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
+
+/// The repo a "Move to <repo>?" question asks about.
+fn move_target(question: &str) -> Option<String> {
+    let lowered = question.trim().to_lowercase();
+    let rest = lowered.strip_prefix("move to ")?;
+    let word = rest
+        .split_whitespace()
+        .next()?
+        .trim_end_matches(['?', '.', ',']);
+    (!word.is_empty()).then(|| word.to_string())
+}
+
+/// The repo a reply to a move question picks: the question's own on a yes, else the watched repo it names.
+fn picked(state_dir: &Path, reply: &str, target: &str) -> Option<String> {
+    let reply = reply.trim().trim_end_matches(['.', '!']).to_lowercase();
+    if YES.contains(&reply.as_str()) {
+        return Some(target.to_string());
+    }
+    settings::watched(state_dir)
+        .into_iter()
+        .map(|repo| repo.name)
+        .find(|name| name.to_lowercase() == reply)
+}
+
+/// Send under a question: (the chat's line).
+pub fn send(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    (key, text): (&str, &str),
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    click::pinned(conn, key, version)?;
+    if text.trim().is_empty() {
+        return Err("Write your answer".into());
+    }
+    let question = words::asked(conn, key).ok_or_else(|| format!("{key} asks nothing now"))?;
+    let target = move_target(&question);
+    let moved = target
+        .as_deref()
+        .and_then(|target| picked(state_dir, text, target));
+    if let Some(name) = moved {
+        let line = move_repo(state_dir, conn, key, &name, &Restart::Now)?;
+        words::answered(reg, conn, key, now)?;
+        return Ok(line);
+    }
+    words::answered(reg, conn, key, now)?;
+    let told = if target.is_some() {
+        format!("Your user asks, and has not decided: {}\nAnswer them in your reply, then ask your question again with `prw ask`.", text.trim())
+    } else {
+        format!("Your user answers: {}", text.trim())
+    };
+    let id = work::tell(state_dir, conn, key, &told)?;
+    Ok(format!("Sent to {id}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_move_question_names_its_repo() {
+        assert_eq!(move_target("Move to orders?"), Some("orders".into()));
+        assert_eq!(move_target("Which repo?"), None);
+    }
+}

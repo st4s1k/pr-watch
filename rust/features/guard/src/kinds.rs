@@ -54,6 +54,8 @@ const ASK: Word = word(
     &[""],
     "ask the maintainer a question on PR Watch's page",
 );
+const UNASK: Word = word("unask", &[""], "take a question back");
+const TICKET_NEEDED: Word = word("ticket-needed", &[""], "ask for a ticket");
 const QUESTION: Word = word(
     "question",
     &[""],
@@ -217,6 +219,8 @@ const PLAN: Spec = Spec {
     words: &[
         STEP,
         ASK,
+        UNASK,
+        TICKET_NEEDED,
         QUESTION,
         DECIDED,
         word("repo", &[""], "name the one repo the ticket belongs to"),
@@ -242,6 +246,8 @@ const BUILD: Spec = Spec {
     words: &[
         STEP,
         ASK,
+        UNASK,
+        TICKET_NEEDED,
         QUESTION,
         DECIDED,
         word("repo", &[""], "name the one repo the ticket belongs to"),

@@ -1,20 +1,27 @@
 //! My tickets: the state tables of a ticket's step and its question, the check's Jira read, Jira moves and the tab's
 //! answer.
 #![deny(clippy::wildcard_enum_match_arm)]
+mod answer;
+mod autofix;
 mod click;
 mod comments;
 mod flow;
+mod instructions;
 mod moves;
 mod path;
+mod pick;
 mod points;
 mod prs;
 mod question;
 mod read;
 mod remind;
+mod repomove;
 mod stage;
 mod statuses;
 mod step;
 mod view;
+mod words;
+mod work;
 
 use std::path::Path;
 use std::time::Instant;
@@ -26,11 +33,32 @@ use prw_core::{clock, log};
 use prw_errors::Report;
 use serde_json::Value;
 
-pub use click::press;
+pub use answer::send as send_answer;
+pub use click::{press, STALE};
 pub use comments::listed as comments;
+pub use instructions::listed as instructions;
 pub use moves::answer as move_answer;
+pub use repomove::{move_repo, Restart};
 pub use statuses::shown as jira_moves;
 pub use view::{answer, groups_of};
+pub use words::{ask, decided, question, step as say_step, ticket_needed, unask};
+pub use work::{resume, start, stop};
+
+/// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.
+pub fn build_it(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let (ok, line) = press(reg, conn, (key, "build_it"), version, now);
+    if !ok {
+        return Err(line);
+    }
+    work::build_session(state_dir, conn, key)
+}
 
 pub fn register(registry: &mut Registry) {
     registry.add(step::table());

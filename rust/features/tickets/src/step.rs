@@ -61,8 +61,11 @@ const BACK: &[Who] = &[Who::Check, Who::You, Who::Session];
 
 const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
 
+/// Start reads the ticket as you or the app; the plan session goes on from there.
+const STARTERS: &[Who] = &[Who::You, Who::App, Who::Session];
+
 const FIRST: [First<Step>; 3] = [
-    ("read", Step::Read, SESSION),
+    ("read", Step::Read, STARTERS),
     ("plan", Step::Plan, SESSION),
     ("wait", Step::Waits, APP_OR_SESSION),
 ];

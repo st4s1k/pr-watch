@@ -1,0 +1,319 @@
+//! Ticket work: Start (the repo pick, a checkout of its own, the plan session), Stop, Resume and Build it's session.
+//! Plan and build are one conversation: Build it takes the plan session's Claude id up again as the build kind. Every
+//! click is one move of the ticket's step by you, with the version the page showed, written before anything starts.
+use std::path::Path;
+
+use prw_core::door::{self, Call};
+use prw_core::git::Git;
+use prw_core::session::client;
+use prw_core::store::Connection;
+use prw_core::table::Registry;
+use prw_core::{checkouts, keep, log, settings};
+use prw_guard::Kind;
+use prw_sessions::options::Job;
+use prw_sessions::record::{self, Record};
+use prw_sessions::{end, launch};
+use serde_json::{json, Value};
+
+use crate::flow::{live_sessions_of, TABLE};
+use crate::{click, instructions, pick, prs, read};
+
+const NOTE: &str = "ticket-work";
+
+/// Where a ticket works: the watched repo's name (empty until one is picked) and its folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Work {
+    pub repo: String,
+    pub folder: String,
+}
+
+pub fn work_of(conn: &Connection, key: &str) -> Option<Work> {
+    let kept: Value =
+        serde_json::from_str(&keep::note_get(conn, NOTE, key).ok().flatten()?).ok()?;
+    Some(Work {
+        repo: kept["repo"].as_str()?.into(),
+        folder: kept["folder"].as_str()?.into(),
+    })
+}
+
+pub fn keep_work(conn: &mut Connection, key: &str, work: &Work) -> Result<(), String> {
+    keep::note_put(
+        conn,
+        NOTE,
+        key,
+        &json!({"repo": work.repo, "folder": work.folder}).to_string(),
+    )
+    .map_err(|failure| failure.line)
+}
+
+/// The kept step of `key`: its state, none before a start.
+fn step_of(conn: &Connection, key: &str) -> Option<String> {
+    door::read(conn, TABLE, key)
+        .ok()
+        .flatten()
+        .map(|kept| kept.state)
+        .filter(|state| !state.is_empty())
+}
+
+fn move_by_you(
+    conn: &mut Connection,
+    reg: &Registry,
+    (key, event): (&str, &str),
+    version: Option<i64>,
+    now: i64,
+) -> Result<(), String> {
+    let call = Call {
+        tbl: TABLE,
+        key,
+        event,
+        by: "you",
+        version,
+        why: Some("pressed on My tickets"),
+        job_kind: None,
+    };
+    door::move_key(conn, reg, &call, now)
+        .map(|_| ())
+        .map_err(|failure| failure.line)
+}
+
+/// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
+fn parent_repos(state_dir: &Path, conn: &Connection, parent: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for pr in prs::by_ticket(conn).get(parent).into_iter().flatten() {
+        if pr.merged && !found.contains(&pr.repo) && changes_code(state_dir, &pr.repo, &pr.number) {
+            found.push(pr.repo.clone());
+        }
+    }
+    found
+}
+
+/// True when the PR changed a file that is not documentation; gh failing says no.
+fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
+    let (Some(watched), Ok(gh)) = (settings::repo(state_dir, repo), prw_core::gh::Gh::find())
+    else {
+        return false;
+    };
+    let args = [
+        "api".to_string(),
+        format!("repos/{}/pulls/{number}/files", watched.repo),
+        "--jq".into(),
+        ".[].filename".into(),
+    ];
+    gh.call(&watched.host, &args, std::time::Duration::from_secs(30))
+        .map(|reply| {
+            reply.out.lines().any(|file| {
+                !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.
+fn brief(row: &Value, work: &Work, state_dir: &Path) -> String {
+    let (key, title) = (
+        row["key"].as_str().unwrap_or(""),
+        row["title"].as_str().unwrap_or(""),
+    );
+    let mut text = format!(
+        "Ticket {key}: {title}\n{}\n",
+        row["url"].as_str().unwrap_or("")
+    );
+    if work.repo.is_empty() {
+        text.push_str("No repo is picked yet: name the one it belongs to with `prw repo`.\n");
+    } else {
+        text.push_str(&format!(
+            "Repo: {} (your folder: {})\n",
+            work.repo, work.folder
+        ));
+    }
+    let rules = instructions::for_start(state_dir, &work.repo);
+    if !rules.is_empty() {
+        text.push_str(&rules);
+        text.push('\n');
+    }
+    text
+}
+
+/// The folder of `repo` for `key`, made: none (and no repo) when none is named.
+pub fn checkout(state_dir: &Path, repo: &str, key: &str) -> Result<Option<String>, String> {
+    if repo.is_empty() {
+        return Ok(None);
+    }
+    let watched = settings::repo(state_dir, repo)
+        .ok_or_else(|| format!("{repo} is not one of your repos"))?;
+    let git = Git::find()?;
+    checkouts::for_ticket(&git, state_dir, &watched, key)
+        .map(|folder| Some(folder.display().to_string()))
+}
+
+fn started(started: launch::Started, key: &str) -> Result<String, String> {
+    match started {
+        launch::Started::Started(id) => Ok(format!("{key}: started, session {id}")),
+        launch::Started::Has(id) => Ok(format!("{key}: session {id} already runs")),
+        launch::Started::Waits { live, cap } => Err(format!(
+            "{live} sessions run and the cap is {cap}: start {key} again when one ends"
+        )),
+    }
+}
+
+/// Start on `key`: its repo picked, a checkout of its own, the step read, the plan session launched. A start that
+/// cannot launch leaves nothing kept. On a stopped ticket Start is Resume.
+pub fn start(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let pinned = click::pinned(conn, key, version)?;
+    match step_of(conn, key).as_deref() {
+        None => {}
+        Some("stopped") => return resume(state_dir, reg, conn, key, version, now),
+        Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
+    }
+    let data = read::kept(conn);
+    let rows = read::all(&data);
+    let row = rows
+        .iter()
+        .find(|row| row["key"] == key)
+        .ok_or_else(|| format!("{key} is not among your tickets: the check reads Jira"))?;
+    if row["mine"] != true {
+        return Err(format!("{key} is not yours in Jira"));
+    }
+    let watched = settings::watched(state_dir);
+    let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
+    let components: Vec<&str> = row["components"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let own = pick::own_text(
+        row["title"].as_str().unwrap_or(""),
+        &components,
+        &prw_jira::plain(&row["descriptionDoc"]),
+    );
+    let parent = row["parent"]["key"].as_str().unwrap_or("");
+    let from_parent = parent_repos(state_dir, conn, parent);
+    let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
+    let picked = pick::repo(&names, &own, &from_parent)
+        .or_else(|| (names.len() == 1).then(|| names[0]))
+        .unwrap_or("");
+    let folder = checkout(state_dir, picked, key)?;
+    let work = Work {
+        repo: picked.into(),
+        folder: folder.clone().unwrap_or_default(),
+    };
+    move_by_you(conn, reg, (key, "read"), pinned, now)?;
+    keep_work(conn, key, &work)?;
+    let input = brief(row, &work, state_dir);
+    let job = Job {
+        kind: Kind::Plan,
+        repo: picked,
+        pr: "",
+        ticket: key,
+        folder: folder.map(Into::into),
+        input: &input,
+    };
+    match launch::start(state_dir, &job).and_then(|got| started(got, key)) {
+        Ok(said) => {
+            log::action(&format!("tickets: {key} started in {}", work.repo));
+            Ok(said)
+        }
+        Err(why) => {
+            let _ = door::forget(conn, TABLE, key);
+            Err(why)
+        }
+    }
+}
+
+/// Stop on `key`: the step stops, its plan and build sessions end. Its branch, folder and plan stay.
+pub fn stop(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let pinned = click::pinned(conn, key, version)?;
+    move_by_you(conn, reg, (key, "stop"), pinned, now)?;
+    let ended: Vec<String> = live_sessions_of(conn, key)
+        .iter()
+        .filter_map(|session| {
+            end::close(conn, state_dir, session)
+                .ok()
+                .map(|()| session.id.clone())
+        })
+        .collect();
+    Ok(format!("{key}: stopped, {} session(s) ended", ended.len()))
+}
+
+/// The session of `key` that ran last: its plan and build are one record.
+pub fn last_session(conn: &Connection, key: &str) -> Option<Record> {
+    record::all(conn)
+        .ok()?
+        .into_iter()
+        .filter(|one| one.key == key && (one.kind == "plan" || one.kind == "build"))
+        .max_by_key(|one| one.began)
+}
+
+/// Resume on a stopped `key`: the step reads again, its conversation goes on (`claude --resume`, the same id).
+pub fn resume(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    key: &str,
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
+    let pinned = click::pinned(conn, key, version)?;
+    let session =
+        last_session(conn, key).ok_or_else(|| format!("{key} has no session to resume"))?;
+    move_by_you(conn, reg, (key, "resume"), pinned, now)?;
+    let said = format!("{key}: resumed, session {} goes on", session.id);
+    match launch::resume_with(state_dir, &session.id, "Go on where you stopped.") {
+        Ok(()) => Ok(said),
+        Err(why) => {
+            let _ = move_by_you(conn, reg, (key, "stop"), None, now);
+            Err(why)
+        }
+    }
+}
+
+/// Build it, after the step moved to Building: the plan session's conversation goes on as the build session.
+pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<String, String> {
+    let input =
+        "Build it: your user said yes to the plan. Go on with the build, as pr-implement says.";
+    let Some(session) = last_session(conn, key) else {
+        return Ok(format!(
+            "{key}: building; no session of PR Watch's is on it to go on"
+        ));
+    };
+    for live in live_sessions_of(conn, key) {
+        end::close(conn, state_dir, &live)?;
+    }
+    record::retarget(conn, &session.id, "build", &session.folder)?;
+    launch::resume_with(state_dir, &session.id, input)?;
+    Ok(format!("{key}: building, session {} goes on", session.id))
+}
+
+/// Tell the ticket's session (live: the text goes in; ended: its conversation is taken up again with it).
+pub fn tell(
+    state_dir: &Path,
+    conn: &mut Connection,
+    key: &str,
+    text: &str,
+) -> Result<String, String> {
+    let session = last_session(conn, key).ok_or_else(|| format!("{key} has no session"))?;
+    if live_sessions_of(conn, key)
+        .iter()
+        .any(|one| one.id == session.id)
+    {
+        client::send(state_dir, &session.host, text)?;
+    } else {
+        launch::resume_with(state_dir, &session.id, text)?;
+    }
+    Ok(session.id)
+}

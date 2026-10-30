@@ -15,8 +15,11 @@ export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-w
   'test` must pass, and `tests/run.sh --changed` too; the runner checks the same before it ships. Windows and Linux run ' +
   "once a day on main's head (runner/ts/systemsday.ts), never before a ship. Build straight from the part of the spec your " +
   'item names (the maintainer, 2026-10-30: "No plan or review sessions", "One end-to-end test each"): step 4, the review, is ' +
-  'skipped whatever the size. Tests: one end-to-end test that runs `prw` as a program with the fake gh, plus unit tests only for ' +
-  'the state machine and time math. Your push is not released, no version bump; only the item named rust-switch releases.'
+  'skipped whatever the size. Tests: one end-to-end test that runs `prw` as a program with the fake gh. Also one test of ' +
+  "its own for each irreversible act your item names (a git push with a lease, a rebase's force push, a merge, a GitHub " +
+  "comment or review post, a Jira write), each written first and seen failing, as the item's Act tests list them. Write " +
+  'unit tests only for the state machine and time math. Your push is not released, no version bump; only the item named ' +
+  'rust-switch releases.'
 
 export type CargoWorld = {
   changed(sha: string): string[]                    // the files <sha> changed since its fork from main

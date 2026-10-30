@@ -146,9 +146,8 @@ fn a_lanes_done_card_keeps_the_time_it_was_marked_seen() {
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
     wait_for(&mut h, &rec, 1);
     let call = &rec.calls()[0];
-    let release = read()["done_release"].as_str().unwrap().to_string();
     assert!(call.starts_with("lane-mark queue doneSeen 20"), "{call}");
-    assert!(call.ends_with(&release), "{call}");
+    assert_eq!(call.split(' ').count(), 4, "{call}"); // the time alone: nothing else is kept
 }
 
 #[test]
@@ -446,10 +445,10 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));
     let mut h = running(read(), &rec, WIDE);
-    let rows = read()["done"]["queue"].as_array().unwrap().len();
+    let rows = read()["done"]["queue"]["Ok"].as_array().unwrap().len();
     assert!(rows > 0);
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
-    assert!(h.state().read["done"]["queue"].as_array().unwrap().is_empty()); // the call is still running
+    assert!(h.state().read["done"]["queue"]["Ok"].as_array().unwrap().is_empty()); // the call is still running
     assert!(rec.calls().len() <= 1);
 
     let rec = Recorder::new();
@@ -458,7 +457,7 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     fold(&mut h, "Notifications");
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
     wait_for(&mut h, &rec, 1);
-    assert_eq!(h.state().read["done"]["queue"].as_array().unwrap().len(), rows);
+    assert_eq!(h.state().read["done"]["queue"]["Ok"].as_array().unwrap().len(), rows);
     h.get_by_label("Mark all seen failed: it broke");
 }
 

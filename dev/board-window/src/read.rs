@@ -1,5 +1,6 @@
 // What the cards say, picked from the read (`run-queue.sh progress --json`, the terminal board's own read): a lane
 // gathered from its parts, and the small getters every card uses.
+use crate::reader::done::LaneDone;
 use serde_json::Value;
 
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
@@ -42,19 +43,22 @@ pub struct Lane<'a> {
     pub ship: &'a Value,
     pub queue: &'a Value,
     pub parked: &'a [Value],
-    pub done: &'a [Value],
+    pub done: LaneDone,
 }
 
-/// The five lanes in the board's order. The features runner keeps its parts at the read's top; the tools lane keeps
-/// its own done list
+/// A lane's Done as the reader made it (reader/done.rs): an unread or odd one is an Err, never an empty list
+fn done_of(r: &Value, key: &str) -> LaneDone {
+    match &r["done"][key] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(e.to_string())),
+    }
+}
+
+/// The five lanes in the board's order. The features runner keeps its parts at the read's top; every lane's Done is
+/// read the same way, from `r.done`
 pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
     let lane = |key, title, name, part: &'static str| {
         let own = if key == "queue" { r } else { &r[part] };
-        let done = if key == "tools" {
-            &own["done"]
-        } else {
-            &r["done"][key]
-        };
         Lane {
             key,
             title,
@@ -64,7 +68,7 @@ pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
             ship: &own["ship"],
             queue: &own["queue"],
             parked: list(&r["parked"][key]),
-            done: list(done),
+            done: done_of(r, key),
         }
     };
     vec![

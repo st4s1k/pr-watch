@@ -1,0 +1,230 @@
+// Every lane's Done, read by the window from a real git repo made for each test (a main with a release tag, an orphan
+// `queue` branch of done and part commits), never a faked git: each item and part finished since the lane's last Mark
+// all seen, an app item once a release carried it live, a failed read in red and counted in the header.
+mod common;
+use board_window::reader::done::{read, DoneRow, LaneDone};
+use board_window::reader::{overlay, Kept};
+use board_window::{saved, Board};
+use common::{drawn_from, WIDE};
+use egui_kittest::kittest::Queryable;
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const DAY: i64 = 24 * 60;
+
+/// A time `minutes` ago (later than now when negative) as git is given it
+fn ago(minutes: i64) -> String {
+    let t = jiff::Zoned::now() - jiff::SignedDuration::from_mins(minutes);
+    t.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+}
+
+fn git(dir: &Path, when: &str, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+        .args(args)
+        .env("GIT_AUTHOR_DATE", when)
+        .env("GIT_COMMITTER_DATE", when)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// A repo with main (A, "Release v1.0.0" tagged, then B) and an orphan `queue`; its tools folder is `dev/`
+struct Repo {
+    dir: PathBuf,
+    a: String,
+    b: String,
+}
+
+impl Repo {
+    fn new(name: &str) -> Repo {
+        let dir = std::env::temp_dir().join(format!("board-window-done-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("dev/state")).unwrap();
+        git(&dir, &ago(0), &["init", "-q", "-b", "main"]);
+        let commit = |file: &str, message: &str, minutes: i64| {
+            fs::write(dir.join(file), message).unwrap();
+            git(&dir, &ago(minutes), &["add", file]);
+            git(&dir, &ago(minutes), &["commit", "-q", "-m", message]);
+            git(&dir, &ago(0), &["rev-parse", "HEAD"])
+        };
+        let a = commit("a.txt", "A item\n\nSonar: 2 fixed", 10 * DAY + 120);
+        commit("release.txt", "Release v1.0.0", 10 * DAY + 60);
+        git(&dir, &ago(0), &["tag", "v1.0.0"]);
+        let b = commit("b.txt", "B item", 2 * DAY);
+        git(&dir, &ago(0), &["checkout", "-q", "--orphan", "queue"]);
+        git(&dir, &ago(0), &["rm", "-rf", "-q", "."]);
+        git(&dir, &ago(0), &["update-ref", "refs/remotes/origin/main", "refs/heads/main"]);
+        Repo { dir, a, b }
+    }
+
+    fn tools(&self) -> PathBuf {
+        self.dir.join("dev")
+    }
+
+    /// A commit on `queue` of the files `(path, text)`, `minutes` ago
+    fn queue(&self, subject: &str, files: &[(&str, &str)], minutes: i64) {
+        for (path, text) in files {
+            let at = self.dir.join(path);
+            fs::create_dir_all(at.parent().unwrap()).unwrap();
+            fs::write(at, text).unwrap();
+            git(&self.dir, &ago(0), &["add", path]);
+        }
+        git(&self.dir, &ago(minutes), &["commit", "-q", "-m", subject]);
+        git(&self.dir, &ago(0), &["update-ref", "refs/remotes/origin/queue", "refs/heads/queue"]);
+    }
+
+    /// `done: <title> (<main's commit>)` on done/<lane>/<id>.json
+    fn done(&self, lane: &str, id: &str, title: &str, sha: &str, minutes: i64) {
+        let path = format!("done/{lane}/{id}.json");
+        self.queue(&format!("done: {title} ({})", &sha[..7]), &[(&path, "{}")], minutes);
+    }
+
+    fn rows(&self, lane: &str) -> Vec<DoneRow> {
+        match self.lane(lane) {
+            Ok(rows) => rows,
+            Err(why) => panic!("{lane}: {why}"),
+        }
+    }
+
+    fn lane(&self, lane: &str) -> LaneDone {
+        let all = read(&mut Kept::default(), &self.tools()).lanes;
+        all.into_iter().find(|(key, _)| *key == lane).unwrap().1
+    }
+
+    /// The lane's Mark all seen, as the board's press writes it
+    fn press(&self, file: &str, time: &str) {
+        fs::write(self.tools().join("state").join(file), json!({ "doneSeen": time }).to_string()).unwrap();
+    }
+}
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn titles(rows: &[DoneRow]) -> Vec<&str> {
+    rows.iter().map(|r| r.title.as_str()).collect()
+}
+
+#[test]
+fn tools_done_and_part_commits_both_show() {
+    let r = Repo::new("both");
+    let a7 = r.a[..7].to_string();
+    fs::create_dir_all(r.tools().join("queue/items")).unwrap();
+    fs::write(r.tools().join("queue/items/x.md"), "Why: x.\n").unwrap();
+    r.queue(&format!("done: X ({a7})"), &[("done/tools/x.json", "{\"content\": [\"items/x.md\"]}")], 30);
+    r.queue(&format!("part: Y ({a7})"), &[("tools/y.json", "{}")], 10);
+    fs::create_dir_all(r.tools().join("queue/done/tools")).unwrap();
+    fs::write(r.tools().join("queue/done/tools/x.json"), "{\"content\": [\"items/x.md\"]}").unwrap();
+    let rows = r.rows("tools");
+    assert_eq!(titles(&rows), ["Y", "X"], "newest first");
+    assert_eq!(rows[1].sha, a7);
+    assert_eq!(rows[1].md, "Why: x.");
+    assert_eq!(rows[0].md, "");
+    assert_eq!(rows[1].sonar, "2 fixed");
+    assert_eq!(rows[0].day.len(), "10-24 15:30".len());
+}
+
+#[test]
+fn never_pressed_keeps_yesterdays_items() {
+    let r = Repo::new("yesterday");
+    r.done("tools", "old", "Made yesterday", &r.a, DAY + 10);
+    assert_eq!(titles(&r.rows("tools")), ["Made yesterday"]);
+}
+
+#[test]
+fn an_app_lane_keeps_an_item_older_than_five_days() {
+    let r = Repo::new("old");
+    r.done("app", "a", "Item A", &r.a, 10 * DAY);
+    let rows = r.rows("queue");
+    assert_eq!(titles(&rows), ["Item A"]);
+    assert_eq!(rows[0].sonar, "2 fixed");
+}
+
+#[test]
+fn a_push_that_changed_the_sha_is_found_by_its_title() {
+    // the runner names the commit it built; main got the same commit rebased, with a sha of its own
+    let r = Repo::new("rebased");
+    r.queue("done: A item (1234567)", &[("done/app/a.json", "{}")], 10 * DAY);
+    r.queue("part: A item", &[("app/b.json", "{}")], 10 * DAY - 1); // a part names no commit at all
+    let rows = r.rows("queue");
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|x| x.sha == r.a[..7]), "main's commit is the one shown: {rows:?}");
+    assert_eq!(rows[0].sonar, "2 fixed");
+}
+
+#[test]
+fn an_app_commit_after_the_last_release_waits() {
+    let r = Repo::new("waits");
+    r.done("bugs", "b", "Item B", &r.b, DAY);
+    r.done("bugs", "a", "Item A", &r.a, 10 * DAY);
+    assert_eq!(titles(&r.rows("bugs")), ["Item A"]);
+}
+
+#[test]
+fn one_press_empties_that_lane_only() {
+    let r = Repo::new("press");
+    r.done("tools", "t", "Tools item", &r.a, 5);
+    r.done("bugs", "a", "Bugs item", &r.a, 10 * DAY);
+    assert_eq!(r.rows("tools").len(), 1);
+    r.press("lane-tools.json", &ago(0)[..19]);
+    assert!(r.rows("tools").is_empty());
+    assert_eq!(titles(&r.rows("bugs")), ["Bugs item"]);
+    r.done("tools", "u", "Next item", &r.a, -1);
+    assert_eq!(titles(&r.rows("tools")), ["Next item"]);
+}
+
+#[test]
+fn a_mark_that_does_not_read_is_red() {
+    let r = Repo::new("mark");
+    r.done("tools", "t", "Tools item", &r.a, 5);
+    r.press("lane-tools.json", "yesterday");
+    let why = r.lane("tools").unwrap_err();
+    assert!(why.contains("Mark all seen's time does not read") && why.contains("yesterday"), "{why}");
+    assert!(r.lane("bugs").is_ok());
+}
+
+#[test]
+fn the_item_in_flight_that_is_live_is_not_in_done() {
+    let r = Repo::new("live");
+    r.done("tools", "t", "Going live.", &r.a, 5);
+    fs::write(r.tools().join("state/tools-flight.json"), json!({"item": "Going live", "stage": "live"}).to_string()).unwrap();
+    assert!(r.rows("tools").is_empty());
+}
+
+#[test]
+fn a_failed_git_read_shows_red_and_counts() {
+    let dir = std::env::temp_dir().join(format!("board-window-done-nogit-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("dev/state")).unwrap();
+    let tools = dir.join("dev");
+    let all = read(&mut Kept::default(), &tools).lanes;
+    assert_eq!(all.len(), 5);
+    assert!(all.iter().all(|(_, d)| d.is_err()));
+    let mut made = json!({});
+    overlay(&mut Kept::default(), &tools, &mut made);
+    assert_eq!(made["unread"].as_array().unwrap().len(), 5);
+    let mut r: Value = saved();
+    r["done"] = made["done"].clone();
+    r["unread"] = made["unread"].clone();
+    let mut h = drawn_from(Board::new(r), WIDE);
+    h.get_by_label("5 not read");
+    common::fold(&mut h, "Tools"); // folded at first
+    for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "RUST"] {
+        common::card(&h, &format!("{lane} DONE"));
+    }
+    let n = h.query_all_by_label_contains("git log of the queue branch failed").count();
+    assert_eq!(n, 5, "each lane says why");
+    let _ = fs::remove_dir_all(&dir);
+}

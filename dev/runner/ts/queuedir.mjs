@@ -602,7 +602,7 @@ export function run(args) {
     } catch (e) {
       return e.message                              // the new text makes no item: said, nothing committed
     }
-    return save(`part: ${title}${sha ? ` (${sha})` : ''}`)   // the commit lists it in Tools Done (devboard/hooks/reader/toolsdone.ts)
+    return save(`part: ${title}${sha ? ` (${sha})` : ''}`)   // the commit lists it in Tools Done (board-window/src/reader/done.rs)
   })
   return typeof went === 'string' ? wrong(went) : went
 }

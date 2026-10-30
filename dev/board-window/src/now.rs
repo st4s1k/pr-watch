@@ -45,9 +45,8 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
     let lane = word(1);
     match word(0) {
         "lane-mark" if word(2) == "doneSeen" && LANES.contains(&lane) => {
-            let path = if lane == "tools" { "/tools/done".to_string() } else { format!("/done/{lane}") };
-            if let Some(done) = read.pointer_mut(&path) {
-                *done = json!([]);
+            if let Some(done) = read.pointer_mut(&format!("/done/{lane}")) {
+                *done = json!({"Ok": []}); // read, and nothing new
             }
         }
         "pause" if args.len() == 1 => read["pause"] = json!({"by": "you", "since": now_hm()}),

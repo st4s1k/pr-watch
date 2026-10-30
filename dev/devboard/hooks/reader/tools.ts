@@ -19,7 +19,6 @@ import { folderItems, type Found } from './queuefolder.ts'
 import { specsFound, withSpec } from './spec.ts'
 import { plain } from './text.ts'
 import { TOOLS_STAGES, waiting as before } from '../stages.ts'
-import { toolsDone } from './toolsdone.ts'
 
 type Record_ = Record<string, unknown>
 
@@ -97,7 +96,7 @@ function failedCheck(now: Date, record: Record_, pausedAt: Date | null) {
 }
 
 // The item in flight in the shape of the runners' (In flight's), with its stage, branch and note; none once it is done
-// (live after the runners' restart: it shows under Done, toolsdone.ts; the maintainer, 2026-10-20, on one done at 00:43
+// (live after the runners' restart: it shows under Done, board-window/src/reader/done.rs; the maintainer, 2026-10-20, on one done at 00:43
 // still in flight at 03:39, "live since 00:43 · 176 min"); held at Merge or Live, since when with no running counter
 // (the maintainer, 2026-10-20)
 export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | null = null): ToolsFlight | null {
@@ -172,6 +171,5 @@ async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
   const q = toolsQueue(await folderItems(io, f, 'tools'), record, io.tools)
-  return { queue: { ...q, next: withVips(await specsFound(io, q.next), await vipTitles(io, f, 'tools')) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record),
-    ...(await toolsDone(io, f, str(record?.stage) === 'live' ? plain(str(record?.item)) : '')) }
+  return { queue: { ...q, next: withVips(await specsFound(io, q.next), await vipTitles(io, f, 'tools')) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record) }
 }

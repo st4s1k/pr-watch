@@ -1,7 +1,6 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
 import type { Versions } from './models.ts'
-import type { AppLane } from './reader/lanedone.ts'
 import type { LaterRows, ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
 import type { DocsSweep, Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
@@ -234,13 +233,7 @@ export type ToolsFlight = Flight & { built?: number; failed?: { what: string; ti
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null
   holds?: string }                                  // as the runner's
-// An item that went live: its title, when ("15:30", "yesterday 15:30"), its day and time ("10-24 15:30", a Done row's)
-// and its commit
-export type ToolsDone = { title: string; time: string; sha: string; day?: string; sonar?: string; md?: string }   // sonar: its commit's "Sonar:" word; md: the item's own text
-// `done`: the items gone live since Mark all seen was last pressed (never: today's), newest first; `last`: the newest
-// today, seen or not; `seen`: when it was pressed ("11:42"), '' never
-export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; runner?: ToolsRunner | null
-  done?: ToolsDone[]; last?: ToolsDone; seen?: string }
+export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; runner?: ToolsRunner | null }
 
 // An inbox file a runner could not put in the queue: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }
@@ -300,9 +293,6 @@ export type BoardData = {
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
-  done?: Partial<Record<AppLane, ToolsDone[]>>   // each app lane's items gone live since its Mark all seen (reader/lanedone.ts)
-  done_seen?: Partial<Record<AppLane, string>>   // when each was pressed ("11:42"), '' never
-  done_release?: string                          // the newest release read: a press keeps it
   parked?: ParkRows                              // each lane's Parked part (reader/lanepark.ts)
   later?: LaterRows                              // and its later items (the board window's Later table)
   settings?: Partial<Settings> | null

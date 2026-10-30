@@ -16,7 +16,7 @@ test('a pick\'s rows; a kept pick that is no choice of its card goes back to the
   expect([rowsFor(FILL, 40, 7), rowsFor('6', 40, 7), rowsFor('all', 40, 7)]).toEqual([7, 6, 40])   // Released's FILL: the rows it fills
   expect(picksOf({ queue: '6', bugs: 'fit', tools: 'all' })).toEqual({ ...FIRST_PICKS, queue: '6', tools: 'all' })
   expect(picksOf({ queue: '8', tools: 'fit' })).toEqual({ ...FIRST_PICKS, queue: '8' })    // "fit" kept from before: 4
-  expect(picksOf({ released: '6', done: 'all' })).toEqual({ ...FIRST_PICKS, released: '6', done: 'all' })
+  expect(picksOf({ released: '6', queueParked: 'all' })).toEqual({ ...FIRST_PICKS, released: '6', queueParked: 'all' })
   expect([FIRST_PICKS.released, picksOf({ released: '3' }).released]).toEqual([FILL, FILL])   // Released's own: it fills its room
   expect([picksOf(null), picksOf('8'), picksOf({ queue: 6 })]).toEqual([FIRST_PICKS, FIRST_PICKS, FIRST_PICKS])
   expect([listOf('queue'), listOf('tools-title'), listOf('bugs-edge'), listOf('released'), listOf('flight'), listOf('bg-main')])

@@ -14,11 +14,25 @@ pub struct Job<'a> {
     pub pr: &'a str,
 }
 
+/// How the session's program is run: in which folder, with which environment added and removed.
+#[derive(Default)]
+pub struct Setup {
+    pub dir: Option<PathBuf>,
+    pub env: Vec<(String, String)>,
+    pub unset: Vec<String>,
+}
+
 const HOST: &str = "pr-watch-session";
 const READY: Duration = Duration::from_secs(10);
 
 /// Starts `command` as session `id` in a host of its own, and returns once the host answers.
-pub fn run(state_dir: &Path, id: &str, job: &Job, command: &[String]) -> Result<(), String> {
+pub fn run(
+    state_dir: &Path,
+    id: &str,
+    job: &Job,
+    setup: &Setup,
+    command: &[String],
+) -> Result<(), String> {
     if command.is_empty() {
         return Err("prw host needs a command after --".into());
     }
@@ -33,9 +47,16 @@ pub fn run(state_dir: &Path, id: &str, job: &Job, command: &[String]) -> Result<
             "--job", job.job, "--ticket", job.ticket, "--pr", job.pr, "--",
         ])
         .args(command)
+        .envs(setup.env.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    for name in &setup.unset {
+        host.env_remove(name);
+    }
+    if let Some(dir) = &setup.dir {
+        host.current_dir(dir);
+    }
     detach(&mut host);
     let mut child = host
         .spawn()

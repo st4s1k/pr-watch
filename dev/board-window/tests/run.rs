@@ -7,6 +7,7 @@ use common::{choose, click, click_in, first, fold, hover, running, settle, tall,
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
 use serde_json::{json, Value};
+use std::time::Duration;
 
 fn read() -> Value {
     serde_json::from_str(READ).unwrap()
@@ -373,4 +374,25 @@ fn no_control_only_records_a_press() {
         let s = std::fs::read_to_string(format!("src/{f}.rs")).unwrap();
         assert!(!s.contains("fn link(") && !s.contains(" link("), "{f} still has link");
     }
+}
+
+#[test]
+fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
+    let rec = Recorder::new();
+    rec.takes(Duration::from_secs(2));
+    let mut h = running(read(), &rec, WIDE);
+    let rows = read()["done"]["queue"].as_array().unwrap().len();
+    assert!(rows > 0);
+    click_in(&mut h, "FEATURES DONE", "Mark all seen");
+    assert!(h.state().read["done"]["queue"].as_array().unwrap().is_empty()); // the call is still running
+    assert!(rec.calls().len() <= 1);
+
+    let rec = Recorder::new();
+    rec.answers(Err("it broke"));
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Notifications");
+    click_in(&mut h, "FEATURES DONE", "Mark all seen");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(h.state().read["done"]["queue"].as_array().unwrap().len(), rows);
+    h.get_by_label("Mark all seen failed: it broke");
 }

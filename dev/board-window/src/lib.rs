@@ -27,6 +27,7 @@ mod lanecmd;
 mod later;
 pub mod live;
 mod notes;
+mod now;
 mod pages;
 mod parts;
 mod paths;
@@ -83,6 +84,7 @@ pub struct Board {
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>,               // the commands wait here for the one thread that runs them, in order
     answers: Receiver<Done>,
+    undo: HashMap<String, Value>, // the read before each press that changed it, until the next read or its answer
     live: Option<live::Live>,
     ctx: Arc<Mutex<Option<egui::Context>>>, // to draw again when an answer comes
 }
@@ -152,6 +154,7 @@ impl Board {
             marks: Default::default(),
             jobs,
             answers,
+            undo: HashMap::new(),
             live: None,
             ctx,
         }
@@ -174,6 +177,10 @@ impl Board {
 
     /// Runs `steps` for `what`; its answer comes back to `take` through the board's channel
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
+        // the window shows the press at once; the next read confirms it, a failed command brings the old state back
+        if let Some(old) = steps.first().and_then(|args| now::apply(&mut self.read, args)) {
+            self.undo.insert(what.to_string(), old);
+        }
         let _ = self.jobs.send(Job {
             what: what.to_string(),
             steps,
@@ -188,6 +195,7 @@ impl Board {
                 Ok(mut read) => {
                     chart::fill(&mut read);
                     self.read = read;
+                    self.undo.clear();
                     self.read_failed = false;
                     // a switch or a pick shows what the files say again (one a command changed, or another way did)
                     self.switches.clear();
@@ -197,8 +205,14 @@ impl Board {
             }
         }
         while let Ok(d) = self.answers.try_recv() {
+            let old = self.undo.remove(&d.what);
             match (d.answer, d.then) {
-                (Err(why), _) => self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why))),
+                (Err(why), _) => {
+                    if let Some(old) = old {
+                        self.read = old;
+                    }
+                    self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why)));
+                }
                 (Ok(answer), Then::Suite) => self.suite = Some(run::suite_lines(&answer)),
                 (Ok(_), Then::Nothing) => {}
             }

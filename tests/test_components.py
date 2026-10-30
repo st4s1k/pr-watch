@@ -3256,6 +3256,22 @@ class Components(ReadOnly):
                          ["Next check", "Queue", "Get code", "Review", "Result"], "Reviewing now keeps its five stages")
         self.assertEqual(page.errors(), [])
 
+    def test_the_divider_starts_at_the_columns_top_not_across_the_repos_row(self):
+        """The column divider (ui/sidegrip/) starts at the top of the tabs row, never in the repos' row above it,
+        also when that row grows to wrap."""
+        page = self.dashboard()
+        probe = ("(() => { const g = document.querySelector('.grid'), r = e => g.querySelector(e).getBoundingClientRect();"
+                 " return [r('.sidegrip').top - r('.tabrow').top, r('.sidegrip').top - r('.reporow').bottom]; })()")
+        top, below = page.js(probe)
+        self.assertEqual(round(top), 0, "the divider starts at the tabs row's top")
+        self.assertGreaterEqual(below, 0, "and does not meet the repos' row")
+        page.js("(() => { const row = document.querySelector('.reporow'); for (let i = 0; i < 60; i++) {"
+                " const b = document.createElement('button'); b.textContent = 'repository-number-' + i; row.appendChild(b); } })()")
+        page.js("new Promise(done => setTimeout(done, 300))")
+        top, below = page.js(probe)
+        self.assertEqual(round(top), 0, "a wrapped repos row moves the divider down with the tabs")
+        self.assertGreaterEqual(below, 0, "and still does not meet it")
+
     def test_the_page_shell_draws_the_frame_and_its_tabs(self):
         """The page shell (ui/shell/): the frame is drawn before the page's script looks anything up, in the page's
         order, with the page's title; Check now and the interval sit in the header, after the status (the header on

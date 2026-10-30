@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the divider between the columns running across the repos' row
+
+- **Fixed** The divider between My PRs and the side column now starts at the tabs and links row. It no longer
+  runs through the repos' row above, also when that row wraps.
+
 ### Tickets in prw, part 6: Plan and Build by themselves, the finishing word, comments, questions for others and decisions
 
 - **Added** Nothing changes for you yet: the new `prw` does these, the app you use still runs the old code.

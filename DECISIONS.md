@@ -4819,6 +4819,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   inside some environment": "Flat sections"; then "New picture first"; then, on the redrawn sheets (670f4fa42): "Yes,
   fix the two leftovers".
 
+- **The board window's lanes read as a tree with an icon each, pinned titles and "after <item>" (2026-10-30).** Each
+  lane's sections sit one step in under its header, a thin guide line runs from the header's chevron to the lane's end,
+  and there are 10 pt more between lanes. A 16 pt Lucide icon stands before each lane's name (Tools a wrench, Rust a
+  cog, Bugs a bug, Features an app window, Tests a flask); no colour per lane, colour is for state only. While you
+  scroll, the stack stays pinned: the lane header, then its section (In flight, Queue, Parked, Later), then a table's
+  column row, each pushed up by its own end; the pinned column names line up exactly with their columns. A row whose
+  needs are not done shows "after <the last item it waits for>" in place of its place number and sorts after that
+  item. Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
+  my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
+  on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
+  pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.
+
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
   lane first builds its four items that change the state tables, and session-owner-one-record moves to the Rust lane;

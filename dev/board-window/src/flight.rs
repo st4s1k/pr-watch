@@ -4,7 +4,8 @@
 // The gate's hold is said once for all lanes (the callout over the board), and in each lane by its header's pill and
 // its Queue's pause row, not again here.
 use crate::cards::{part, split, Head};
-use crate::controls::{action, Kind};
+use crate::controls::{action, web_link, Kind};
+use crate::links::commit;
 use crate::icons::Icon;
 use crate::parts::{grid, pill, quiet, row};
 use crate::read::{list, num, runner_session, text, Lane};
@@ -79,7 +80,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 split(ui);
             }
             if !l.flight.is_null() {
-                item(ui, l.key, l.flight, num(&r["usage"], "week_unit"));
+                item(ui, l.key, l.flight, num(&r["usage"], "week_unit"), text(r, "web"));
             } else if text(l.ship, "release") == "done" {
                 let v = text(l.ship, "version");
                 let when = list(&r["releases"])
@@ -104,7 +105,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
 }
 
 /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side
-fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64) {
+fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64, web: &str) {
     ui.add(
         Label::new(
             RichText::new(text(f, "item"))
@@ -124,7 +125,12 @@ fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64) {
         });
         row(ui, "Commit", |ui| {
             ui.add(Icon::Commit.image(16.0, TEXT3));
-            ui.label(RichText::new(text(f, "commit")).monospace().color(TEXT3));
+            match commit(web, text(f, "pushed")) {
+                Some(url) => web_link(ui, text(f, "commit"), &url),
+                None => {
+                    ui.label(RichText::new(text(f, "commit")).monospace().color(TEXT3));
+                }
+            }
         });
         row(ui, "This build", |ui| {
             ui.label(

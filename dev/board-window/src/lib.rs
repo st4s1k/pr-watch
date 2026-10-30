@@ -29,7 +29,10 @@ mod icons;
 mod keepsteps;
 mod lane;
 mod lanecmd;
+mod kept;
+mod keys;
 mod later;
+mod links;
 pub mod live;
 mod notes;
 mod now;
@@ -74,6 +77,7 @@ use std::sync::{Arc, Mutex};
 pub struct Board {
     pub read: Value,
     pub folded: HashSet<String>,
+    pub touched: HashMap<String, bool>, // the parts you folded or opened, and whether each is folded now (kept)
     pub sorts: HashMap<String, (usize, bool)>, // a table's column and whether it goes up
     pub rows: HashMap<String, usize>,
     pub pages: HashMap<String, usize>,
@@ -146,6 +150,7 @@ impl Board {
         Board {
             read,
             folded: FOLDED.iter().map(|k| k.to_string()).collect(),
+            touched: HashMap::new(),
             sorts: HashMap::new(),
             rows: HashMap::new(),
             pages: HashMap::new(),
@@ -250,9 +255,11 @@ impl Board {
 
     /// Folds an open part, or opens a folded one
     pub fn fold(&mut self, key: &str) {
-        if !self.folded.remove(key) {
+        let folded = !self.folded.remove(key);
+        if folded {
             self.folded.insert(key.to_string());
         }
+        self.touched.insert(key.to_string(), folded);
     }
 
     /// The cards, top to bottom, in their margin: the top, then Notifications and Errors full width under both its
@@ -298,6 +305,7 @@ impl Board {
                             ui.set_max_width(ui.available_width().min(WIDEST));
                             ui.vertical(|ui| self.cards(ui)); // the cards line up at the column's left again
                         });
+                        keys::scroll(ui); // after the cards: a list inside one (Sessions') would take the keys first
                     });
             });
     }

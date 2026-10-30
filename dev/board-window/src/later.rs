@@ -27,7 +27,9 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let key = format!("{} LATER", l.title);
     if !b.later_seen.contains(&key) {
         b.later_seen.insert(key.clone());
-        b.folded.insert(key.clone()); // folded at first
+        if !b.touched.contains_key(&key) {
+            b.folded.insert(key.clone()); // folded at first
+        }
     }
     let rows = items
         .iter()
@@ -43,6 +45,7 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
             under: String::new(),
             more: [vec![text(x, "valuable").into()], text_line(x)].concat(),
             md: text(x, "md").into(),
+            link: None,
         })
         .collect();
     let head = Head::new(&key, "Later").facts(vec![fact(items.len(), "", Tone::Plain)]);
@@ -64,7 +67,7 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
                     Some(id) => cmd(&["queuedir", "queue-it", folder(l.key), &id]),
                     None => vec![],
                 },
-                rule: None,
+                rules: vec![],
                 first: 4,
             };
             table(ui, b, t, rows);

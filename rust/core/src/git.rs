@@ -46,6 +46,29 @@ impl Git {
         crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }
 
+    /// `git <args>` in `dir`, a local read: its output as it is and its exit code. A code in `also` is an answer, not a
+    /// failure (grep's 1 is "no match"); any other code is the program's last words.
+    pub fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
+        let out = Command::new(&self.program)
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
+        let code = out.status.code().unwrap_or(-1);
+        if code == 0 || also.contains(&code) {
+            return Ok((code, String::from_utf8_lossy(&out.stdout).into_owned()));
+        }
+        let err = String::from_utf8_lossy(&out.stderr);
+        Err(Failed::Said(
+            err.lines()
+                .last()
+                .unwrap_or("git failed")
+                .trim()
+                .to_string(),
+        ))
+    }
+
     /// A trial merge of `head` into `base` in `dir`, changing nothing: true when it merges clean, false on a conflict.
     pub fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, String> {
         let out = Command::new(&self.program)

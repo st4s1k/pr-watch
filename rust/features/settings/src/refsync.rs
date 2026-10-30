@@ -1,0 +1,252 @@
+//! The git of a reference repo: its default branch, its tip and the fetch that moves only origin's own branch, and the
+//! record each sync leaves in refs.json.
+use std::fs;
+use std::path::Path;
+
+use prw_core::clock;
+use prw_core::git::{said, Git};
+use serde_json::{json, Value};
+
+use crate::refs::{blank, folders, saved, status, FETCH, STATE};
+
+fn git(path: &str, args: &[&str]) -> Result<String, String> {
+    Git::find()?.run(Path::new(path), args).map_err(said)
+}
+
+/// Origin's default branch: the branch its HEAD names, else main, else master.
+fn origins_default(listed: &str) -> Result<String, String> {
+    let (mut head, mut names) = (None, Vec::new());
+    for row in listed.lines() {
+        let (value, name) = row.split_once('\t').unwrap_or((row, ""));
+        if name == "HEAD" {
+            head = value.strip_prefix("ref: refs/heads/").map(String::from);
+        }
+        names.push(name.to_string());
+    }
+    head.or_else(|| {
+        ["main", "master"]
+            .iter()
+            .find(|b| names.contains(&format!("refs/heads/{b}")))
+            .map(|b| b.to_string())
+    })
+    .ok_or_else(|| "default branch unknown: origin has no HEAD, main or master".into())
+}
+
+fn readable(path: &str) -> Result<(), String> {
+    if !Path::new(path).is_dir() {
+        return Err("folder not found".into());
+    }
+    let inside = git(path, &["rev-parse", "--show-prefix"])
+        .map_err(|_| "not a git repository".to_string())?;
+    if inside.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "not the top of a git repository (it is {} inside one)",
+            inside.trim_end_matches('/')
+        ))
+    }
+}
+
+/// The branch the last sync recorded, else origin/HEAD's branch, else main, else master: the first origin has here.
+fn default_branch(path: &str, recorded: Option<&str>) -> Result<String, String> {
+    let head = git(
+        path,
+        &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
+    )
+    .ok()
+    .and_then(|r| r.strip_prefix("refs/remotes/origin/").map(String::from));
+    recorded
+        .map(String::from)
+        .into_iter()
+        .chain(head)
+        .chain(["main".into(), "master".into()])
+        .find(|branch| {
+            git(
+                path,
+                &[
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    &format!("refs/remotes/origin/{branch}"),
+                ],
+            )
+            .is_ok()
+        })
+        .ok_or_else(|| "origin has no main or master branch here".into())
+}
+
+fn tip(path: &str, branch: &str) -> Result<String, String> {
+    git(
+        path,
+        &[
+            "rev-parse",
+            "--verify",
+            &format!("refs/remotes/origin/{branch}^{{commit}}"),
+        ],
+    )
+}
+
+fn sync_one(path: &str, name: &str, before: &Value) -> Value {
+    let now = clock::stamp(clock::now());
+    if let Err(why) = readable(path) {
+        let mut record = blank(path, name);
+        record["error"] = json!(why.chars().take(200).collect::<String>());
+        record["failedAt"] = json!(now);
+        return record;
+    }
+    let mut record = blank(path, name);
+    for (key, value) in before.as_object().into_iter().flatten() {
+        record[key.as_str()] = value.clone();
+    }
+    let fetched = (|| -> Result<(String, String), String> {
+        let listed = git(
+            path,
+            &[
+                "ls-remote",
+                "--symref",
+                "origin",
+                "HEAD",
+                "refs/heads/main",
+                "refs/heads/master",
+            ],
+        )
+        .map_err(|why| format!("fetch failed: {why}"))?;
+        let branch = origins_default(&listed)?;
+        let mut args = FETCH.to_vec();
+        let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+        args.extend(["origin", &spec]);
+        git(path, &args).map_err(|why| format!("fetch failed: {why}"))?;
+        Ok((tip(path, &branch)?, branch))
+    })();
+    match fetched {
+        Ok((sha, branch)) => {
+            record.as_object_mut().into_iter().for_each(|map| {
+                map.extend([
+                    ("branch".into(), json!(branch)),
+                    ("sha".into(), json!(sha)),
+                    ("fetchedAt".into(), json!(now)),
+                    ("error".into(), Value::Null),
+                    ("failedAt".into(), Value::Null),
+                ])
+            });
+        }
+        Err(why) => {
+            record["error"] = json!(why.chars().take(200).collect::<String>());
+            record["failedAt"] = json!(now);
+            if record["sha"].is_null() {
+                if let Ok(branch) = default_branch(path, None) {
+                    if let Ok(sha) = tip(path, &branch) {
+                        record["branch"] = json!(branch);
+                        record["sha"] = json!(sha);
+                    }
+                }
+            }
+        }
+    }
+    record
+}
+
+/// Fetches every reference repo, records the results in refs.json and returns them (as `status` does).
+pub fn sync(state_dir: &Path) -> Vec<Value> {
+    let repos = folders(state_dir);
+    if repos.is_empty() {
+        return Vec::new();
+    }
+    let mut known = saved(state_dir);
+    let records: Vec<Value> = repos
+        .iter()
+        .map(|(path, name)| sync_one(path, name, known.get(path).unwrap_or(&Value::Null)))
+        .collect();
+    for record in &records {
+        known.insert(
+            record["path"].as_str().unwrap_or("").to_string(),
+            record.clone(),
+        );
+    }
+    let temp = state_dir.join(format!("{STATE}.tmp"));
+    let _ = fs::write(
+        &temp,
+        serde_json::to_string_pretty(&Value::Object(known)).unwrap_or_default(),
+    )
+    .and_then(|()| fs::rename(&temp, state_dir.join(STATE)));
+    records
+}
+
+/// POST /api/refs/fetch: Fetch now. `{ok, message (for the toast), repos}`.
+pub fn fetch_now(state_dir: &Path) -> Value {
+    let records = sync(state_dir);
+    let failed: Vec<String> = records
+        .iter()
+        .filter(|r| !r["error"].is_null())
+        .map(|r| {
+            format!(
+                "{}: {}",
+                r["name"].as_str().unwrap_or(""),
+                r["error"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    let message = if failed.is_empty() {
+        format!(
+            "fetched {} reference repo{}",
+            records.len(),
+            if records.len() == 1 { "" } else { "s" }
+        )
+    } else {
+        failed.join("; ").chars().take(300).collect()
+    };
+    json!({"ok": failed.is_empty(), "message": message, "repos": records})
+}
+
+/// The Settings line of a record: "fetched 5 min ago · main at abc1234".
+pub fn line(record: &Value, now: i64) -> String {
+    let at = record["sha"].as_str().map(|sha| {
+        format!(
+            "{} at {}",
+            record["branch"].as_str().unwrap_or(""),
+            &sha[..7.min(sha.len())]
+        )
+    });
+    if let Some(error) = record["error"].as_str() {
+        return at.map_or_else(|| error.to_string(), |at| format!("{error} · reading {at}"));
+    }
+    match record["fetchedAt"].as_str().and_then(clock::parse) {
+        None => "not fetched yet".into(),
+        Some(then) => format!(
+            "fetched {} · {}",
+            ago((now - then).max(0)),
+            at.unwrap_or_default()
+        ),
+    }
+}
+
+fn ago(seconds: i64) -> String {
+    match seconds {
+        0..=9 => "just now".into(),
+        10..=59 => format!("{seconds} s ago"),
+        60..=3599 => format!("{} min ago", seconds / 60),
+        3600..=86399 => format!("{} h ago", seconds / 3600),
+        _ => format!("{} d ago", seconds / 86400),
+    }
+}
+
+/// The commit a read uses: the last sync's, else what origin/<default branch> has here now.
+pub fn commit_read(state_dir: &Path, path: &str, name: &str) -> Result<(Value, String), String> {
+    let mut record = status(state_dir)
+        .into_iter()
+        .find(|r| r["path"] == json!(path))
+        .unwrap_or_else(|| blank(path, name));
+    readable(path).map_err(|why| format!("{name}: {why}"))?;
+    if let Some(sha) = record["sha"]
+        .as_str()
+        .filter(|sha| git(path, &["cat-file", "-e", &format!("{sha}^{{commit}}")]).is_ok())
+    {
+        return Ok((record.clone(), sha.to_string()));
+    }
+    let branch = default_branch(path, record["branch"].as_str())
+        .map_err(|_| format!("{name}: nothing fetched here yet; run prw read refs sync"))?;
+    record["branch"] = json!(branch);
+    let sha = tip(path, &branch)?;
+    Ok((record, sha))
+}

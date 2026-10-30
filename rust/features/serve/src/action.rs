@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 
 use crate::app::App;
-use crate::{fixpress, logacts, rebasepress, reviewpress, sessions};
+use crate::{fixpress, logacts, rebasepress, reviewpress, sessions, settingspress};
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -43,7 +43,10 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
         word => match (fixpress::answers(word), reviewpress::answers(word)) {
             (Some(press), _) => fixpress::run(&app, press, &request),
             (None, Some(press)) => reviewpress::run(&app, press, &request),
-            (None, None) => crate::routes::not_yet().await,
+            (None, None) => match settingspress::settings_action(&app, word, &request) {
+                Some(answer) => answer,
+                None => crate::routes::not_yet().await,
+            },
         },
     }
 }

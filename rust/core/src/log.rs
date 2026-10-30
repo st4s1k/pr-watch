@@ -20,6 +20,7 @@ use crate::{clock, paths};
 pub const ACTIONS: &str = "actions";
 pub const EVENTS: &str = "events";
 pub const STATE_MACHINE: &str = "state-machine";
+pub const SETTINGS: &str = "settings";
 const LONGEST: usize = 1000;
 
 struct Lines {
@@ -68,6 +69,11 @@ pub fn action(line: &str) {
 /// One line in the events log: what changed on a PR since the last check.
 pub fn event(line: &str) {
     tracing::info!(target: "events", "{line}");
+}
+
+/// One line at the end of log `name` (a feature's own log, as Settings keeps its changes).
+pub fn line_in(state_dir: &Path, name: &str, text: &str) {
+    append(state_dir, name, text);
 }
 
 /// One line at the end of log `name`. A log that cannot be written never stops the work.

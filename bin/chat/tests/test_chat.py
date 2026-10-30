@@ -56,6 +56,12 @@ class Chat(ChatCase):
         self.assertEqual(specs.ctl_words_of(ECHO), ("chat",))
         self.assertEqual(specs.ctl_words_of(OTHER), ("chat", "other-word"))
 
+    def test_a_message_spelling_its_line_breaks_shows_them_as_breaks(self):
+        kit = self.kit()
+        chat = self.open(kit)
+        self.ctl(kit, chat["id"], "say", r"One.\n\nTwo, with `a\nb` kept.")
+        self.assertEqual(thread.read(kit.state_dir, chat["id"])[0]["text"], "One.\n\nTwo, with `a\\nb` kept.")
+
     def test_thread_survives_restart(self):
         kit = self.kit()
         chat = self.open(kit)

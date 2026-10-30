@@ -5,6 +5,7 @@ session cannot make up a card or a button. Its command line is bin/chatctl.py, w
 Exit 2 for a kind that is not a tool of this chat, a chat that is not there or has ended, and a command that does not
 read. It prints the message it kept."""
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -14,7 +15,13 @@ SESSION_ENV = "CLAUDE_CODE_SESSION_ID"                 # set in a Claude Code se
 
 USAGE = ('usage: pr-watch-ctl.sh chat <id> <kind> "<text>" [--file <path>] [--old <before> --new <after> '
          '--undo <token>] [--source <label>=<link>]...')
+CODE_OR_BREAK = re.compile(r"(`[^`]*`)|\\n")             # a span in backticks stays as written; a `\\n` outside one is a line break
 VALUES = {"--file": "file", "--old": "old", "--new": "new", "--undo": "undo"}
+
+
+def breaks(text):
+    """`text` with each literal `\\n` outside backticks made a real line break (a session's one-line command spells them so)."""
+    return CODE_OR_BREAK.sub(lambda found: found.group(1) or "\n", text)
 
 
 def parse(argv):
@@ -23,7 +30,7 @@ def parse(argv):
     if len(argv) < 2:
         raise ValueError(USAGE)
     chat_id, kind, rest = argv[0], argv[1], list(argv[2:])
-    text = rest.pop(0) if rest and not rest[0].startswith("--") else ""
+    text = breaks(rest.pop(0)) if rest and not rest[0].startswith("--") else ""
     fields, sources = {}, []
     while rest:
         option = rest.pop(0)

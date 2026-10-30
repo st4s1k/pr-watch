@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions in prw, part 4: hooks, the page's terminal and the hook for your own sessions
+
+- **Added** Nothing changes for you yet: `prw` is not released. Its sessions now tell it what they do through Claude's
+  hooks (`prw event`), not by their screen.
+- **Added** A session whose owner is done is closed. A new finding or comment for its PR resumes it with
+  `claude --resume`, in a new host, under the same id.
+- **Added** A session that ends with no done is started again once, then stopped. An idle session ends after 30
+  minutes.
+- **Added** `prw serve` answers `/api/sessions`, `/api/runs`, `/api/terminal/*` and `/api/action` (`end-rogue`), so the
+  page can list sessions and open one in its terminal.
+- **Added** `prw session-start` is the hook of a session you open yourself. It lists the PRs that wait for you and
+  says the open findings once per head. `prw session-start --install` puts it in `~/.claude/settings.json`.
+
 ### Sessions in prw, part 3: sessions by job
 
 - **Added** Nothing changes for you yet: the old app does not use it until the switch. `prw sessions start <kind> --repo <name> --pr <number> --ticket <key>` starts the session of a job, in a host.

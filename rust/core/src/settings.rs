@@ -82,6 +82,11 @@ pub fn model_of(state_dir: &Path, row: &str) -> (String, String) {
     (value("model"), value("effort"))
 }
 
+/// One key of `config.json` as it is saved; null when the file or the key is not there.
+pub fn setting(state_dir: &Path, key: &str) -> serde_json::Value {
+    config(state_dir)[key].clone()
+}
+
 fn config(state_dir: &Path) -> serde_json::Value {
     fs::read_to_string(paths::config(state_dir))
         .ok()

@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
@@ -33,6 +33,7 @@ struct Meta {
 /// The terminal, its screen and the windows that watch it.
 struct Terminal {
     master: Box<dyn MasterPty + Send>,
+    killer: Box<dyn ChildKiller + Send + Sync>,
     keys: Box<dyn Write + Send>,
     screen: vt100::Parser,
     watchers: Vec<(u64, UnboundedSender<Frame>)>,
@@ -162,6 +163,7 @@ async fn host(state_dir: &std::path::Path, meta: Meta) -> Result<u8, String> {
             .take_writer()
             .map_err(|why| format!("no writer: {why}"))?,
         master: pair.master,
+        killer: child.clone_killer(),
         screen: vt100::Parser::new(nonzero(START_SIZE.1), nonzero(START_SIZE.0), 0),
         watchers: Vec::new(),
         count: 0,
@@ -223,6 +225,10 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
             Kind::Send => {
                 message(&terminal, &request.body).await;
                 reply(&json!({"sent": true}))
+            }
+            Kind::End => {
+                let _ = lock(&terminal).killer.kill();
+                reply(&json!({"ended": true}))
             }
             Kind::Attach => {
                 if let Some((cols, rows)) = request.window() {

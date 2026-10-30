@@ -1,9 +1,13 @@
 //! Sessions by job: the state table of a session (starting, working, waiting for an approval, idle, ended), its
 //! record in pr-watch.db and its launch.
 #![deny(clippy::wildcard_enum_match_arm)]
+pub mod end;
+pub mod event;
 pub mod launch;
 pub mod options;
 pub mod record;
+pub mod view;
+pub mod yours;
 
 use prw_core::states;
 use prw_core::table::{build, First, Move, Owner, Registry, StateDef, TableDef, Who};
@@ -74,6 +78,15 @@ const MOVES: [Move<Session>; 11] = [
     (Session::Starting, "stalled", Session::Ended, SESSION),
 ];
 
+/// True when a session in `state` since `since` has lasted past that state's time at `now` (Starting 10 minutes,
+/// Idle 30): it is closed. An unknown state is never overdue.
+pub fn overdue(state: &str, since: i64, now: i64) -> bool {
+    Session::ALL
+        .iter()
+        .map(|session| def(*session))
+        .any(|known| known.id == state && known.overdue(since, now))
+}
+
 pub fn register(registry: &mut Registry) {
     registry.add(table());
 }
@@ -89,5 +102,20 @@ mod tests {
     #[test]
     fn the_table_is_whole() {
         table().check().unwrap();
+    }
+
+    #[test]
+    fn a_state_past_its_time_is_overdue_and_one_without_a_time_never_is() {
+        let minutes = |count: i64| count * 60;
+        assert!(
+            !overdue("idle", 0, minutes(30)),
+            "the limit itself is not past it"
+        );
+        assert!(overdue("idle", 0, minutes(30) + 1));
+        assert!(!overdue("starting", 0, minutes(10)));
+        assert!(overdue("starting", 0, minutes(10) + 1));
+        for waits_long in ["working", "waits_for_approval", "ended", "unheard-of"] {
+            assert!(!overdue(waits_long, 0, minutes(60 * 24)), "{waits_long}");
+        }
     }
 }

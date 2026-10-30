@@ -1,137 +1,18 @@
 //! `prw serve` end to end (part 1): the page as it is, its token, the saved port, the event stream and the phone's
 //! listener. `prw` runs as a program in the testkit's sandbox; the test speaks plain HTTP to it.
-use std::io::{BufRead, BufReader, Read, Write};
+mod common;
+
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
-use std::process::{Child, Stdio};
 use std::time::{Duration, Instant};
 
+use common::server::{request, Server};
+use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const PRW: &str = env!("CARGO_BIN_EXE_prw");
 const TOKEN_FREE: &str = "/fonts/ubuntu-sans-latin-variable.woff2";
-
-/// A running `prw serve`: the address it printed and the process.
-struct Server {
-    child: Child,
-    port: u16,
-    token: String,
-    line: String,
-}
-
-impl Server {
-    fn start(s: &Sandbox, env: &[(&str, &str)]) -> Server {
-        let mut command = s.command(Path::new(PRW));
-        command.arg("serve").envs(env.iter().copied());
-        let mut child = command
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("prw serve runs");
-        let mut line = String::new();
-        BufReader::new(child.stdout.take().expect("stdout"))
-            .read_line(&mut line)
-            .expect("the address line");
-        let line = line.trim().to_string();
-        let rest = line
-            .strip_prefix("http://127.0.0.1:")
-            .unwrap_or_else(|| panic!("not the address line: {line:?}"));
-        let (port, token) = rest.split_once("/?t=").expect("port and token");
-        Server {
-            port: port.parse().expect("a port"),
-            token: token.to_string(),
-            line,
-            child,
-        }
-    }
-
-    fn stop(mut self) {
-        self.child.kill().expect("kill");
-        self.child.wait().expect("wait");
-    }
-
-    fn get(&self, path: &str) -> Reply {
-        self.ask("GET", path, &[], "")
-    }
-
-    /// A request on the computer's own address with the token, as the page makes it.
-    fn api(&self, method: &str, path: &str, body: &Value) -> Reply {
-        let origin = format!("http://127.0.0.1:{}", self.port);
-        let with = format!("{path}{}t={}", join(path), self.token);
-        self.ask(method, &with, &[("Origin", &origin)], &body.to_string())
-    }
-
-    fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
-        let host = format!("127.0.0.1:{}", self.port);
-        request(
-            &format!("127.0.0.1:{}", self.port),
-            &host,
-            method,
-            path,
-            headers,
-            body,
-        )
-    }
-}
-
-fn join(path: &str) -> &'static str {
-    if path.contains('?') {
-        "&"
-    } else {
-        "?"
-    }
-}
-
-struct Reply {
-    code: u16,
-    head: String,
-    body: String,
-}
-
-impl Reply {
-    fn json(&self) -> Value {
-        serde_json::from_str(&self.body)
-            .unwrap_or_else(|why| panic!("not JSON ({why}): {}", self.body))
-    }
-}
-
-fn request(
-    to: &str,
-    host: &str,
-    method: &str,
-    path: &str,
-    headers: &[(&str, &str)],
-    body: &str,
-) -> Reply {
-    let mut stream = TcpStream::connect(to).unwrap_or_else(|why| panic!("connect {to}: {why}"));
-    stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
-    let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
-    for (name, value) in headers {
-        text.push_str(&format!("{name}: {value}\r\n"));
-    }
-    text.push_str(&format!(
-        "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-        body.len()
-    ));
-    stream.write_all(text.as_bytes()).unwrap();
-    let mut raw = Vec::new();
-    let _ = stream.read_to_end(&mut raw);
-    let raw = String::from_utf8_lossy(&raw).into_owned();
-    let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
-    let code = head
-        .split_whitespace()
-        .nth(1)
-        .and_then(|code| code.parse().ok())
-        .unwrap_or_else(|| panic!("no status in {head:?}"));
-    Reply {
-        code,
-        head: head.to_string(),
-        body: body.to_string(),
-    }
-}
 
 /// The names `pages.py` lists between `start` and `end`, in its order.
 fn listed(source: &str, start: &str, end: &str) -> Vec<String> {

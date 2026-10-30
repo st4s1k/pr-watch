@@ -8,6 +8,7 @@ use prw_core::table::Registry;
 use tokio::sync::{broadcast, watch};
 
 use crate::phone::Phone;
+use crate::terminal::Terminals;
 
 pub struct Shared {
     pub token: String,
@@ -17,6 +18,8 @@ pub struct Shared {
     pub db: Mutex<Connection>,
     pub hub: broadcast::Sender<String>,
     pub phone: Phone,
+    /// The page's terminals that are open.
+    pub terminals: Terminals,
     pub registry: Registry,
     /// Quit: prw serve ends.
     pub quit: watch::Sender<bool>,

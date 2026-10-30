@@ -65,6 +65,8 @@ pub fn router(app: App) -> Router {
         .route("/api/phone", get(phone).post(phone_switch))
         .route("/api/quit", axum::routing::post(quit))
         .merge(crate::cards::routes())
+        .merge(crate::sessions::routes())
+        .merge(crate::terminal::routes())
         .fallback(not_yet)
         .with_state(app.clone())
         .layer(from_fn_with_state(app, guard::check))

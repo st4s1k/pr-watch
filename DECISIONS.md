@@ -5614,8 +5614,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Antigravity again after the refill (the time the refusal names, else 5 h). A master switch sits beside the other
   two. Antigravity's sessions never count against the Claude week. The subscription is kept for what needs Claude
   Code: the maintainer's job (PR Watch's reviews, their tickets), their own sessions and the dev chat; a newly granted
-  API credit is spent first, since it expires. The dev chat's helpers move to Antigravity through `agy -p` once the
-  maintainer adds its allow rule (auto mode refuses to add it). T3 Code stays as their window. Built in the TypeScript
+  API credit is spent first, since it expires. The dev chat's helpers move to Antigravity as T3 Code threads, each in
+  its own worktree, once T3's default permissions are Full access (auto mode refuses to set it); no allow rule for
+  `agy` (the maintainer: "why do you need direct access to agy if you have t3 chat"). The runners start `agy`
+  themselves: they run at night and never wait on a window being open. Built in the TypeScript
   runner, although tools are Rust now: small, needed now, carried over in the tools' move to Rust. Why: the
   maintainer, 2026-10-30: "analyze on max how to best delegate and spend usage between existing subscriptions", "I
   don't want any approvals blocking work", "I also don't want to participate in the process of connection", then

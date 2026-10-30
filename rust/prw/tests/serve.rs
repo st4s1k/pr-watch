@@ -324,7 +324,7 @@ fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
 
 /// Three PRs: yours with two findings (orders#167), yours behind main (orders#170), one to review (auth#9).
 fn world(s: &Sandbox) {
-    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/auth", "name": "auth"}]}"#);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/auth", "name": "auth"}], "check_interval": 0}"#);
     let thread = |resolved: bool| json!({"isResolved": resolved, "comments": {"nodes": [{"author": {"login": "me"}}]}});
     let said = |id: &str, by: &str| {
         json!({"id": id, "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 7,

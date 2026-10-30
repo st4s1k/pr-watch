@@ -3,7 +3,7 @@ use std::path::Path;
 
 use prw_core::table::{Registry, TableDef};
 use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, door, log, paths, settings, store};
+use prw_core::{clock, log, paths, settings, store};
 use serde_json::{json, Value};
 
 pub fn version(args: &Args) -> String {
@@ -101,21 +101,6 @@ pub fn rotate(state_dir: &Path) -> Reply {
         .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
     let line = format!(
         "logs rotate: {} archived, {} deleted",
-        rotated.archived, rotated.deleted
-    );
-    log::action(&line);
-    Ok(format!("{line}\n"))
-}
-
-/// The daily step: the logs, then the keys whose end state is past the keep days.
-pub fn daily(state_dir: &Path, registry: &Registry) -> Reply {
-    let (now, keep) = (clock::now(), settings::keep_logs_days(state_dir));
-    let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    let forgotten = door::prune(&mut conn, registry, now, keep)?;
-    let rotated = log::rotate(state_dir, keep, now)
-        .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
-    let line = format!(
-        "daily: {} logs archived, {} archives deleted, {forgotten} keys forgotten",
         rotated.archived, rotated.deleted
     );
     log::action(&line);

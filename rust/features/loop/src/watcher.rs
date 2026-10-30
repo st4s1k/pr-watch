@@ -1,0 +1,240 @@
+//! The loop: one check at a time, when the interval, the hours and the power say. Check now waits for the check and
+//! says what it did; pressed during a check, it waits for the next one. Shut down holds also after a restart.
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use prw_core::table::Registry;
+use prw_core::{clock, daily, keep, log, paths, store};
+use serde_json::{json, Value};
+use tokio::sync::{watch, Notify};
+
+use crate::power;
+use crate::round::{self, Outcome, PAUSED};
+use crate::schedule::{self, Timing};
+
+/// How often, in the clock's seconds, the settings and the power are looked at.
+const SLICE: f64 = 5.0;
+/// A check that runs past this is stopped and said.
+const LIMIT_SECS: u64 = 600;
+const DAILY: &str = "daily";
+
+#[derive(Default)]
+struct Mark {
+    begun: u64,
+    running: bool,
+    last_end: Option<Instant>,
+    /// When the last check ended and what it said.
+    last: Option<(i64, String, bool)>,
+    /// Since when GitHub cannot be reached.
+    paused: Option<i64>,
+    daily: String,
+}
+
+pub struct Watcher {
+    state_dir: PathBuf,
+    registry: Arc<Registry>,
+    off: AtomicBool,
+    asked: AtomicBool,
+    wake: Notify,
+    mark: Mutex<Mark>,
+    /// How many checks have ended.
+    ended: watch::Sender<u64>,
+}
+
+fn limit() -> Duration {
+    let secs = std::env::var("PRW_CHECK_LIMIT_SECS")
+        .ok()
+        .and_then(|secs| secs.parse().ok());
+    Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
+}
+
+impl Watcher {
+    pub fn new(state_dir: PathBuf, registry: Arc<Registry>) -> Arc<Watcher> {
+        Arc::new(Watcher {
+            off: AtomicBool::new(power::is_off(&state_dir)),
+            state_dir,
+            registry,
+            asked: AtomicBool::new(false),
+            wake: Notify::new(),
+            mark: Mutex::new(Mark::default()),
+            ended: watch::channel(0).0,
+        })
+    }
+
+    fn mark(&self) -> MutexGuard<'_, Mark> {
+        self.mark
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn timing(&self) -> (Timing, u32) {
+        (
+            Timing::read(&self.state_dir),
+            clock::local_minutes(clock::now()),
+        )
+    }
+
+    /// The loop, until Quit.
+    pub async fn run(self: Arc<Self>, mut stop: watch::Receiver<bool>) {
+        loop {
+            if *stop.borrow() {
+                return;
+            }
+            self.daily().await;
+            if self.due() {
+                self.check().await;
+                continue;
+            }
+            tokio::select! {
+                changed = stop.changed() => if changed.is_err() { return },
+                _ = self.wake.notified() => {}
+                _ = tokio::time::sleep(clock::real(SLICE)) => {}
+            }
+        }
+    }
+
+    fn due(&self) -> bool {
+        if self.off.load(Ordering::SeqCst) {
+            return false;
+        }
+        let (timing, minutes) = self.timing();
+        let mark = self.mark();
+        let since = mark.last_end.map(clock::elapsed);
+        schedule::due(
+            timing.mode(minutes),
+            since,
+            self.asked.load(Ordering::SeqCst),
+            mark.paused.is_some(),
+        )
+    }
+
+    async fn check(&self) {
+        {
+            let mut mark = self.mark();
+            mark.begun += 1;
+            mark.running = true;
+        }
+        self.asked.store(false, Ordering::SeqCst);
+        let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
+        let work = tokio::task::spawn_blocking(move || round::run(&state_dir, &registry));
+        let outcome = match tokio::time::timeout(limit(), work).await {
+            Ok(Ok(outcome)) => outcome,
+            Ok(Err(_)) => Outcome::failed("a check panicked".into()),
+            Err(_) => {
+                let said = format!("check: stopped after {} s, its limit", limit().as_secs());
+                log::action(&said);
+                Outcome::failed(said)
+            }
+        };
+        let now = clock::now();
+        {
+            let mut mark = self.mark();
+            match (outcome.paused, mark.paused) {
+                (true, None) => {
+                    log::action(PAUSED);
+                    mark.paused = Some(now);
+                }
+                (false, Some(_)) => {
+                    log::action("GitHub answers again");
+                    mark.paused = None;
+                }
+                _ => {}
+            }
+            mark.running = false;
+            mark.last_end = Some(Instant::now());
+            mark.last = Some((now, outcome.said, outcome.ok));
+        }
+        self.ended.send_modify(|ended| *ended += 1);
+    }
+
+    /// The daily step, once a day: the logs and the rows past their days.
+    async fn daily(&self) {
+        let today = clock::day(clock::now());
+        if std::mem::replace(&mut self.mark().daily, today.clone()) == today {
+            return;
+        }
+        let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
+        let _ = tokio::task::spawn_blocking(move || {
+            let mut conn = store::open(&paths::db(&state_dir)).ok()?;
+            if keep::serve_get(&conn, DAILY).ok()?.as_deref() == Some(today.as_str()) {
+                return None;
+            }
+            daily::run(&state_dir, &registry).ok()?;
+            keep::serve_put(&mut conn, DAILY, &today).ok()
+        })
+        .await;
+    }
+
+    /// Check now: waits for a check that starts after the press, and says what it did.
+    pub async fn check_now(&self) -> Value {
+        if self.off.load(Ordering::SeqCst) {
+            return self.answer(false, "shut down: Power on first");
+        }
+        let mut ended = self.ended.subscribe();
+        let target = self.mark().begun + 1;
+        self.asked.store(true, Ordering::SeqCst);
+        self.wake.notify_one();
+        if ended.wait_for(|count| *count >= target).await.is_err() {
+            return self.answer(false, "PR Watch is stopping");
+        }
+        let (said, ok) = self
+            .mark()
+            .last
+            .as_ref()
+            .map_or((String::new(), false), |(_, said, ok)| (said.clone(), *ok));
+        self.answer(ok, &said)
+    }
+
+    /// `status`, `shutdown`, `power-on` or `reopen`; the answer carries the status after the change.
+    pub fn act(&self, word: &str) -> Value {
+        match word {
+            "shutdown" => {
+                self.off.store(true, Ordering::SeqCst);
+                self.asked.store(false, Ordering::SeqCst);
+                self.kept(power::set(&self.state_dir, false), "shut down")
+            }
+            "power-on" => self.power_on(),
+            "reopen" if self.off.load(Ordering::SeqCst) => {
+                self.answer(true, "stays shut down: Power on starts it")
+            }
+            "reopen" => self.power_on(),
+            _ => self.answer(true, "status"),
+        }
+    }
+
+    fn power_on(&self) -> Value {
+        self.off.store(false, Ordering::SeqCst);
+        let (timing, minutes) = self.timing();
+        if schedule::starts_on_power_on(timing.mode(minutes)) {
+            self.asked.store(true, Ordering::SeqCst);
+        }
+        self.wake.notify_one();
+        self.kept(power::set(&self.state_dir, true), "powered on")
+    }
+
+    fn kept(&self, saved: Result<(), prw_core::wire::Failure>, said: &str) -> Value {
+        match saved {
+            Ok(()) => self.answer(true, said),
+            Err(why) => self.answer(false, &why.line),
+        }
+    }
+
+    fn answer(&self, ok: bool, message: &str) -> Value {
+        json!({"ok": ok, "message": message, "status": self.status()})
+    }
+
+    pub fn status(&self) -> Value {
+        let (timing, minutes) = self.timing();
+        let mark = self.mark();
+        json!({
+            "power": if self.off.load(Ordering::SeqCst) { "shut down" } else { "on" },
+            "mode": timing.words(minutes),
+            "running": mark.running,
+            "paused": mark.paused.map(|since| json!({"since": clock::stamp(since), "text": PAUSED})),
+            "last": mark.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
+            "checks": *self.ended.borrow(),
+        })
+    }
+}

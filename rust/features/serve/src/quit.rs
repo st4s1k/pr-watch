@@ -1,41 +1,106 @@
-//! `prw quit`: asks the running prw serve to stop (its own address, from the db) and waits until its port is free.
+//! The words that talk to the running prw serve: `prw quit` asks it to stop (its own address, from the db) and waits
+//! until its port is free; `prw status|run|shutdown|power-on|reopen` press the same buttons as the page.
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use prw_core::wire::{usage, Reply};
+use prw_core::wire::{self, refused, usage, Reply};
 use prw_core::{keep, paths, store};
+use serde_json::{json, Value};
 
-pub fn run(state_dir: &Path) -> Reply {
+/// A running prw serve: its address and token.
+struct Running {
+    port: u16,
+    to: SocketAddr,
+    token: String,
+}
+
+fn running(state_dir: &Path) -> Result<Option<Running>, wire::Failure> {
     let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let (port, token) = (
         keep::serve_get(&conn, "port")?.and_then(|port| port.parse::<u16>().ok()),
         keep::serve_get(&conn, "token")?,
     );
     let (Some(port), Some(token)) = (port, token) else {
-        return Ok("prw serve is not running\n".into());
+        return Ok(None);
     };
     let to = SocketAddr::from(([127, 0, 0, 1], port));
-    let Ok(mut stream) = TcpStream::connect_timeout(&to, Duration::from_secs(2)) else {
-        return Ok("prw serve is not running\n".into());
-    };
+    Ok(TcpStream::connect_timeout(&to, Duration::from_secs(2))
+        .is_ok()
+        .then_some(Running { port, to, token }))
+}
+
+/// A POST with a JSON body to the running prw serve, as the page makes it; its answer's body.
+fn post(serve: &Running, path: &str, body: &str) -> Result<String, wire::Failure> {
+    let mut stream = TcpStream::connect_timeout(&serve.to, Duration::from_secs(2))
+        .map_err(|why| usage(why.to_string()))?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(660)))
+        .map_err(|why| usage(why.to_string()))?;
+    let (port, token) = (serve.port, &serve.token);
     let text = format!(
-        "POST /api/quit?t={token} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
-         Content-Length: 0\r\nConnection: close\r\n\r\n"
+        "POST {path}?t={token} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
     );
     stream
         .write_all(text.as_bytes())
         .map_err(|why| usage(why.to_string()))?;
-    let _ = stream.read_to_end(&mut Vec::new());
+    let mut raw = String::new();
+    let _ = stream.read_to_string(&mut raw);
+    Ok(raw
+        .split_once("\r\n\r\n")
+        .map_or(String::new(), |(_, body)| body.to_string()))
+}
+
+pub fn run(state_dir: &Path) -> Reply {
+    let Some(serve) = running(state_dir)? else {
+        return Ok("prw serve is not running\n".into());
+    };
+    post(&serve, "/api/quit", "")?;
     let ends = Instant::now() + Duration::from_secs(10);
     while Instant::now() < ends {
-        if TcpStream::connect_timeout(&to, Duration::from_millis(200)).is_err() {
+        if TcpStream::connect_timeout(&serve.to, Duration::from_millis(200)).is_err() {
             return Ok("prw serve stopped\n".into());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
     Err(usage(format!(
-        "prw serve on port {port} did not stop within 10 s"
+        "prw serve on port {} did not stop within 10 s",
+        serve.port
     )))
+}
+
+/// `prw status|run|shutdown|power-on|reopen [--json]`: the same word as the page's button. With no prw serve running,
+/// Shut down and Power on are kept for its next start; the others need it.
+pub fn press(state_dir: &Path, word: &str, json: bool) -> Reply {
+    let answer: Value = match running(state_dir)? {
+        Some(serve) => {
+            let body = post(&serve, "/api/action", &json!({"action": word}).to_string())?;
+            serde_json::from_str(&body).map_err(|_| usage(format!("prw serve answered: {body}")))?
+        }
+        None => match word {
+            "shutdown" | "power-on" => {
+                prw_loop::set_power(state_dir, word == "power-on")?;
+                json!({"ok": true, "message": format!("{word} is kept; prw serve is not running"),
+                    "status": {"power": if word == "shutdown" { "shut down" } else { "on" }}})
+            }
+            "reopen" => json!({"ok": true, "message": "prw serve is not running",
+                "status": {"power": if prw_loop::is_off(state_dir) { "shut down" } else { "on" }}}),
+            _ => return Err(refused("prw serve is not running")),
+        },
+    };
+    let message = answer["message"].as_str().unwrap_or_default().to_string();
+    let ok = answer["ok"] == true;
+    let reply = if json {
+        wire::json(answer)
+    } else {
+        format!("{message}\n")
+    };
+    if ok || word == "status" {
+        Ok(reply)
+    } else {
+        Err(refused(message))
+    }
 }

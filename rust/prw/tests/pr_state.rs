@@ -2,6 +2,9 @@
 //! scenario in three worlds: the door (pictures, done, jobs, items), one check's read of GitHub, and its limits.
 use std::time::Instant;
 
+mod common;
+
+use common::ghworld::{answer, node, world_for};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
@@ -380,29 +383,6 @@ fn the_door() {
     assert!(row["why"].as_str().unwrap().contains("10 minutes"), "{row}");
 }
 
-fn world_for(prs: &[(u32, Value)]) -> Value {
-    let mut nodes = serde_json::Map::new();
-    for (number, node) in prs {
-        nodes.insert(format!("pr{number}"), node.clone());
-    }
-    json!({"data": {"repository": nodes}})
-}
-
-fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
-    let mut node = json!({
-        "number": number, "title": title, "headRefName": format!("feature/x-{number}"), "baseRefName": "main",
-        "headRefOid": format!("h{number}"), "isDraft": false, "merged": false, "closed": false,
-        "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "additions": 10, "deletions": 2,
-        "author": {"login": author, "name": format!("Name of {author}")},
-        "reviewRequests": {"nodes": []}, "reviews": {"nodes": []}, "reviewThreads": {"nodes": []},
-        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": []}}}}]},
-    });
-    for (name, value) in extra.as_object().expect("extra") {
-        node[name] = value.clone();
-    }
-    node
-}
-
 fn read_only(s: &Sandbox) {
     for call in s.gh_calls() {
         assert_eq!(call[0], "api", "{call:?}");
@@ -420,10 +400,6 @@ fn graphql_calls(s: &Sandbox) -> usize {
         .iter()
         .filter(|c| c.get(1).map(String::as_str) == Some("graphql"))
         .count()
-}
-
-fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
-    json!({"args": args, "has": has, "stdout": stdout})
 }
 
 fn one_check_reads_github() {

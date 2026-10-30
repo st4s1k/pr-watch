@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_loop::Watcher;
 use tokio::sync::{broadcast, watch};
 
 use crate::phone::Phone;
@@ -20,7 +21,9 @@ pub struct Shared {
     pub phone: Phone,
     /// The page's terminals that are open.
     pub terminals: Terminals,
-    pub registry: Registry,
+    pub registry: Arc<Registry>,
+    /// The check loop: Check now, the power, the status.
+    pub watcher: Arc<Watcher>,
     /// Quit: prw serve ends.
     pub quit: watch::Sender<bool>,
 }

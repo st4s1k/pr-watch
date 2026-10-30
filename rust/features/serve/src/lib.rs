@@ -1,5 +1,6 @@
 //! `prw serve`: the page as it is, its token, the event stream and the phone's listener. The addresses of the cards
 //! are in prw-cards; what this crate serves is the page and what the page keeps.
+mod action;
 mod address;
 mod app;
 mod cards;
@@ -24,7 +25,9 @@ use prw_core::{log, paths, store};
 use tokio::sync::{broadcast, watch};
 
 use app::{App, Shared};
+use prw_loop::Watcher;
 
+pub use quit::press;
 pub use quit::run as quit;
 
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
@@ -57,6 +60,8 @@ async fn serve(
     }));
     let (hub, _) = broadcast::channel(64);
     let (quit, mut quit_heard) = watch::channel(false);
+    let registry = Arc::new(registry);
+    let watcher = Watcher::new(state_dir.to_path_buf(), registry.clone());
     let shared = Arc::new(Shared {
         token: token.clone(),
         state_dir: state_dir.to_path_buf(),
@@ -66,6 +71,7 @@ async fn serve(
         phone: phone::Phone::default(),
         terminals: Default::default(),
         registry,
+        watcher: watcher.clone(),
         quit,
     });
     let local = App {
@@ -73,6 +79,7 @@ async fn serve(
         lan: false,
         stop: quit_heard.clone(),
     };
+    tokio::spawn(watcher.run(quit_heard.clone()));
     tokio::spawn(stream::watch_db(db, hub, quit_heard.clone()));
     tokio::spawn(sessions::tick(shared.clone(), quit_heard.clone()));
     tokio::spawn(phone::follow(

@@ -1,0 +1,17 @@
+//! The check loop inside `prw serve`: one check at a time, when the interval, the hours and the power say; what each
+//! check changed (the events log and the notifications); the check's steps; the daily step. The check itself is
+//! prw-check's.
+mod events;
+mod net;
+mod power;
+mod round;
+mod schedule;
+mod steps;
+mod watcher;
+
+pub use power::is_off;
+pub use steps::shown as check_steps;
+pub use watcher::Watcher;
+
+/// Apply `shutdown` or `power-on` when no prw serve is running, so the next start honours it.
+pub use power::set as set_power;

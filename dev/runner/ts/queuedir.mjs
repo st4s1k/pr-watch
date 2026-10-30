@@ -41,7 +41,7 @@ import { sortLine, stepsDue } from './parksort.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { fromText, isRefused, isVersion, LANES } from '../../devboard/hooks/reader/item.ts'
+import { fromText, isRefused, isVersion, LANES, textOf } from '../../devboard/hooks/reader/item.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { convertAll, deletePair, doneIds, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
@@ -273,11 +273,13 @@ export function done(lane, name, mark) {
 }
 
 // The item's whole text replaced by <text>: its fields and .md made from the text again; throws the fault's line when the
-// text makes no item. What a text cannot hold stays: the group, the steps and the .md after the first
+// text makes no item. What a text cannot hold stays: the group, the steps and the .md after the first. Words that open
+// without a bold title (a build wrote only the .md's words, 2026-10-30) keep the item's own head: title, tag, Queued ...
 export function replace(lane, name, text) {
   const pair = pairAt('queued', lane, name)
   const old = isRefused(pair) ? pair : readItem(ROOT, pair)
-  const got = isRefused(old) ? old : fromText(name, lane, text, titlesOf(lane))
+  const headed = isRefused(old) || /^\s*(?:- |\d+\. )?\*\*/.test(text) ? text : textOf(old, '') + text
+  const got = isRefused(old) ? old : fromText(name, lane, headed, titlesOf(lane))
   const wrote = isRefused(got) ? got : writePair(ROOT, 'queued',
     { ...got.item, group: old.group, steps: old.steps, content: [...got.item.content, ...old.content.slice(1)] }, got.md)
   if (isRefused(wrote)) throw new Error(wrote.refused)

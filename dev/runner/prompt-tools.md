@@ -60,7 +60,7 @@ list is shared by every worktree): set work aside with a WIP commit.
    your item (the runner moves its file after the merge). Add no CHANGELOG.md line and no `## Unreleased` section: tools work never cuts a release.
    An item built in parts, or whose title changes: its file stays in the queue with new words, so
    write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;
-   the runner puts it in the queue after the merge. A finished item: write no such file.
+   the runner puts it in the queue after the merge (words with no bold title keep the item's own title and tag). A finished item: write no such file.
 7. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
    do not guess; end with PARKED and the question in one line. The runner puts the item in dev/queue/parked/tools/ with
    your words and keeps your branch.

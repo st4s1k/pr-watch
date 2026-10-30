@@ -511,10 +511,21 @@ test('replace on a pair rewrites its .md and fields from the new text', (t) => {
   const got = json(k, 'tools', 'one.json')
   assert.deepEqual([got.title, got.size, got.kind, got.content], ['One thing, new title.', 'M', 'behaviour', ['items/one.md']])
   assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'New words.\nMore.\n')
-  const bad = k.write('bad.item', 'no title here\n')
+  const bad = k.write('bad.item', '**No end *(S · bug)* x\n')
   const ran = k.run('queuedir', ['replace', 'tools', 'one', bad])
   assert.equal(ran.status, 1)
   assert.equal(last(k), 'part: One thing. (abc1234)')
+})
+
+test('replace with words that have no bold title keeps the item\'s title, tag and Queued line and takes the new words', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  const before = json(k, 'tools', 'one.json')
+  const fresh = k.write('new.item', 'Only the new words.\nMore.\n')
+  ok(k.run('queuedir', ['replace', 'tools', 'one', fresh, 'abc1234']))
+  const got = json(k, 'tools', 'one.json')
+  assert.deepEqual([got.title, got.size, got.kind, got.queued], [before.title, before.size, before.kind, before.queued])
+  assert.equal(k.read(k.tools, 'queue', 'items', 'one.md'), 'Only the new words.\nMore.\n')
 })
 
 test('replace on a pair keeps its group, steps and later .md; a move onto a record there is refused; a park with a broken why too', (t) => {

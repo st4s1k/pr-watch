@@ -61,5 +61,11 @@
  "myPrs[].state",
  "myPrs[].stateWord",
  "myPrs[].owner",
- "myPrs[].stateName"
+ "myPrs[].stateName",
+ "myPrs[].steps",
+ "myPrs[].fromReviewers.threads",
+ "myPrs[].fromReviewers.groups",
+ "myPrs[].fromReviewers.changesRequested",
+ "merged.prs",
+ "merged.mine"
 ]

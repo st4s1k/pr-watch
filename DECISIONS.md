@@ -4561,6 +4561,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   port still taken after the wait stops it with one line naming the port. Today's app does the same (dashboard/server.py
   `bind()`: "a page's theme and storage belong to its port"). The app's data stays in pr-watch.db, not in the browser.
   Why: the maintainer, 2026-10-30: "how should we store app state between restarts".
+  Then (2026-10-30): the page's small memory moves into pr-watch.db ("The page's small memory lives in pr-watch.db, not
+  in the browser"), so the port is kept for the phone's address instead: Tailscale points at that port, and a new port
+  would break it. The old page, until its cards move to htmx, still files its localStorage per port. Was: the port
+  protected the page's localStorage.
 
 - **The pages' templates are minijinja's, read from files while developing and packed into the binary in a release
   (2026-10-30).** The setup screens, Settings and, after the switch, every htmx card are minijinja templates (Jinja
@@ -4576,6 +4580,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Rust move is ripped off like a bandaid", badade290) would not hold. minijinja reads them at run time, like Thymeleaf.
   Why: the maintainer, 2026-10-30, quiz on the templates: "minijinja (Recommended)", after "I also like hot reloading,
   no need for mockups".
+
+- **The page's small memory lives in pr-watch.db, not in the browser (2026-10-30).** Which sections are folded
+  (Settings' Advanced folds included), the open tab and unsent chat text are rows of one small table, `memory`, in
+  pr-watch.db, not in the browser's localStorage. An htmx request sets a row (a fold's toggle sends one) and prw renders
+  each section already folded or open, so the page paints right on load. Remembering needs no script of ours: htmx is
+  the only JavaScript file that touches it. Known trade-off: the phone and the Mac share the same folds. "`prw serve`
+  takes its saved port again" stays, now for the phone's address (Tailscale points at that port) and no longer for
+  localStorage; the old page, until its cards move to htmx, keeps its own state in localStorage. It is built in
+  rust-install (dev/specs/rust-migration.md, "The store").
+  Why: the maintainer, 2026-10-30, quiz: "In pr-watch.db (Recommended)"; no JavaScript of ours for it and no flicker on
+  load.
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

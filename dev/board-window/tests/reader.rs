@@ -1,0 +1,166 @@
+// The Rust reader (src/reader/) and today's TypeScript reader (devboard/progress.mjs, run by node on a copy of its
+// files) give the same board data on three made-up state folders: a normal day, the network red with marks waiting, and
+// a runner paused with the Stop pressed, in the new file names and the old. And a file is read again only when it
+// changes. No real state, no window.
+mod common;
+use board_window::reader::{overlay, Kept};
+use common::World;
+use serde_json::{json, Value};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+/// The fields of the read that files alone give
+const FIELDS: [&str; 8] = [
+    "pause",
+    "lane_pauses",
+    "pause_at",
+    "stop",
+    "settings",
+    "credit",
+    "api_credit",
+    "cloud_on",
+];
+
+fn put(w: &World, name: &str, text: &str) {
+    fs::write(w.path().join("state").join(name), text).unwrap();
+}
+
+fn now() -> String {
+    jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string()
+}
+
+/// What node's reader says of the folder: its own copy of the reader beside the state
+fn node(w: &World) -> Value {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../devboard");
+    let to = w.path().join("devboard");
+    fs::create_dir_all(&to).unwrap();
+    let copy = Command::new("cp")
+        .arg("-R")
+        .arg(from.join("hooks"))
+        .arg(from.join("progress.mjs"))
+        .arg(&to)
+        .status()
+        .unwrap();
+    assert!(copy.success());
+    let out = Command::new("node")
+        .arg(to.join("progress.mjs"))
+        .args(["--json", "--peek", "--kept"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "node: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn agree(w: &World) -> Value {
+    let want = node(w);
+    let mut got = json!({"runner": {"state": "stopped"}});
+    overlay(&mut Kept::default(), w.path(), &mut got);
+    for f in FIELDS {
+        assert_eq!(
+            got.get(f).unwrap_or(&Value::Null),
+            want.get(f).unwrap_or(&Value::Null),
+            "{f}"
+        );
+    }
+    want
+}
+
+#[test]
+fn a_normal_day() {
+    let w = World::new("reader-normal");
+    put(
+        &w,
+        "health.json",
+        &json!({"green": true, "at": now(), "failing": [], "red_since": null}).to_string(),
+    );
+    put(
+        &w,
+        "sessions.json",
+        r#"{"": {"model": "sonnet", "effort": "high", "workflows": false}, "tools": {"plan": {"model": "opus", "effort": "max"}, "build": {"model": "bad model", "effort": "x"}, "workflows": true, "cloud": true}, "testfix": {"load": 200}}"#,
+    );
+    put(
+        &w,
+        "api-credit.json",
+        r#"{"spent": 137.5, "used_up_at": "2026-10-25T09:23:28.286Z", "sessions": [{"at": "2026-10-25T09:23:28.286Z", "usd": 0.36}, {"at": "2026-10-25T09:25:09.779Z", "usd": 2}, {"at": "nope", "usd": 1}]}"#,
+    );
+    put(&w, "api-key.on", "");
+    agree(&w);
+}
+
+#[test]
+fn the_network_red_and_marks_waiting() {
+    let w = World::new("reader-red");
+    put(&w, "health.json", &json!({"green": false, "at": now(), "failing": ["GitHub", "Claude login"], "red_since": "2026-10-30T06:10:00"}).to_string());
+    put(
+        &w,
+        "lane-bugs.json",
+        r#"{"pause-here": "Fix the thing", "seen": "x"}"#,
+    );
+    put(&w, "PAUSE-AT-tools", "Old mark\n");
+    put(&w, "cloud.on", "");
+    put(&w, "api-credit.json", r#"{"spent": 0}"#);
+    let said = agree(&w);
+    assert_eq!(said["pause"]["by"], "network");
+    assert_eq!(said["pause_at"]["bugs"], "Fix the thing");
+}
+
+#[test]
+fn a_paused_runner_and_a_stop_in_the_new_and_the_old_names() {
+    let w = World::new("reader-paused");
+    put(
+        &w,
+        "holds.json",
+        r#"{"paused": {"bugs": "2026-10-30T05:30:00", "all": "2026-10-30T04:00:00"}}"#,
+    );
+    put(&w, "PAUSED-testfix", "2026-10-30T05:40:00\n");
+    put(&w, "PAUSED-tests", "");
+    put(
+        &w,
+        "STOPPED",
+        "2026-10-30T06:17 after\nwaits: bugs\nwaits: the tests job\n",
+    );
+    put(
+        &w,
+        "sessions.json",
+        r#"{"bugs": {"model": "default", "effort": "low", "cloud": true}}"#,
+    );
+    let said = agree(&w);
+    assert_eq!(said["stop"]["how"], "after");
+    assert_eq!(said["lane_pauses"]["testfix"], "05:40");
+    put(&w, ".lane-ids", "x");
+    put(&w, "PAUSED-tests", "2026-10-30T05:41:00");
+    put(&w, "PAUSED-tools", "2026-10-30T05:42:00");
+    put(
+        &w,
+        "STOPPED",
+        "2026-10-30T06:17 now\nended 2026-10-30T06:30\n",
+    );
+    put(&w, "lane-queue.json", r#"{"pause-here": "old name"}"#);
+    put(&w, "lane-app.json", r#"{"pause-here": "new name"}"#);
+    agree(&w);
+}
+
+#[test]
+fn a_file_is_read_again_only_when_it_changes() {
+    let w = World::new("reader-kept");
+    put(&w, "sessions.json", r#"{"bugs": {"workflows": true}}"#);
+    let mut kept = Kept::default();
+    let mut read = json!({});
+    overlay(&mut kept, w.path(), &mut read);
+    let first = kept.reads;
+    overlay(&mut kept, w.path(), &mut read);
+    assert_eq!(kept.reads, first, "nothing changed: nothing read");
+    put(
+        &w,
+        "sessions.json",
+        r#"{"bugs": {"workflows": false, "x": 1}}"#,
+    );
+    overlay(&mut kept, w.path(), &mut read);
+    assert_eq!(kept.reads, first + 1);
+    assert_eq!(read["settings"]["bugs"]["workflows"], false);
+}

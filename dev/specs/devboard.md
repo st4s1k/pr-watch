@@ -63,7 +63,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   (`--kept`: no fetch, no usage call), and each run asks for a read. A read never waits on them.
   The window makes some fields itself, in Rust, from files kept in memory and read again only when they change
   (`reader/`): the pause, each runner's pause and "pause here", the Stop, the settings and the API credit; they
-  replace node's (`tests/reader.rs` holds both to the same data). `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done; processes, queue, sessions and the rest follow.
+  replace node's (`tests/reader.rs` holds both to the same data). `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done. `reader/procs.rs` (part 3, begun) reads ps and tells the processes under a runner, under the tests job, the session labels and a running ship; the queue, sessions and the rest follow.
 - **It acts** by `run-queue.sh` commands (`run.rs`; `PRW_BY=board`, so queue.log says a press from the board), one
   after the other on one thread, and never writes a file but its own settings (eframe's: the left column's width) and the read's kept usage. A command that fails is a line in Notifications. A switch or
   a pick shows what the files say again at the next read. The press and its command: Pause and Resume

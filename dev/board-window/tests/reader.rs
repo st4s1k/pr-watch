@@ -246,3 +246,24 @@ fn the_usage_fields_files_alone_give() {
     }
     assert_eq!(got["usage"]["gate_held"], true);
 }
+
+#[test]
+fn the_process_table_and_its_trees() {
+    use board_window::reader::procs::{etime_secs, labels, ps_lines, ship_run, under, under_job};
+    let table = ps_lines(
+        "    1     0  5-01:02:03 /sbin/launchd\n  10     1    01:00:05 run-queue.sh tests\n  11    10       00:30 bash tests/run.sh\n  20     1       10:00 claude -p go\n  21    20       10:00 node cli.mjs live /a/b.txt build\n  30    20       00:09 node cli.mjs ship abc1234 now\n",
+    );
+    assert_eq!(table.len(), 6);
+    assert_eq!(table[0].secs, 5 * 86400 + 3723);
+    assert_eq!(table[2].command, "bash tests/run.sh");
+    assert_eq!(etime_secs("12"), 12);
+    assert_eq!(etime_secs("3:04"), 184);
+    let tree = under(&table, vec!["20".into()]);
+    assert_eq!(tree.len(), 3);
+    assert!(under_job("11", &table) && !under_job("20", &table));
+    assert_eq!(labels(&table)["20"], "build");
+    assert_eq!(
+        ship_run(&table, &tree),
+        Some(("abc1234".into(), 9, "30".into()))
+    );
+}

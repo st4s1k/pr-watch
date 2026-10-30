@@ -1,7 +1,8 @@
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Once;
 
@@ -51,6 +52,11 @@ impl Sandbox {
         fs::copy(&fake, sandbox.bin().join(exe("gh"))).expect("the fake gh in bin");
         sandbox.world(r#"{"answers": []}"#);
         sandbox
+    }
+
+    /// Replace the sandbox's config.json.
+    pub fn config(&self, json: &str) {
+        fs::write(self.state().join("config.json"), json).expect("config.json");
     }
 
     pub fn state(&self) -> PathBuf {
@@ -116,6 +122,30 @@ impl Sandbox {
         let mut command = self.prw_command(args);
         command.env("PRW_NOW", now);
         self.run(command)
+    }
+
+    /// `prw` with `input` on its standard input and `env` set.
+    pub fn prw_with(&self, env: &[(&str, &str)], input: &str, args: &[&str]) -> Run {
+        let mut command = self.prw_command(args);
+        command.envs(env.iter().copied());
+        command.stdin(Stdio::piped());
+        let mut child = command
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the program runs");
+        child
+            .stdin
+            .take()
+            .expect("a stdin")
+            .write_all(input.as_bytes())
+            .expect("the input goes in");
+        let output = child.wait_with_output().expect("the program ends");
+        Run {
+            code: output.status.code().unwrap_or(-1),
+            out: String::from_utf8_lossy(&output.stdout).into_owned(),
+            err: String::from_utf8_lossy(&output.stderr).into_owned(),
+        }
     }
 
     /// The fake gh, called as a program finds it on PATH.

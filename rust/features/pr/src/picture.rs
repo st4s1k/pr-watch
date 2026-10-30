@@ -1,0 +1,84 @@
+//! A PR's whole picture: every fact one check reads, sent as one thing. The latest picture per key is kept, with no
+//! list of past facts. Three more facts are not GitHub's: they are worked out from what prw keeps (`change_asked`,
+//! `staged_fixes`) or from the outcome of the job that just ended (`reviewed_now`).
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Checks {
+    /// Required checks that failed.
+    pub failing: u32,
+    /// Required checks that have not finished.
+    pub pending: u32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Review {
+    pub by: String,
+    pub state: String,
+    pub head: String,
+    /// The review is yours.
+    pub mine: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Picture {
+    pub key: String,
+    pub author: String,
+    /// The PR is yours (you are its author).
+    pub mine: bool,
+    /// Lines added and deleted.
+    pub size: u32,
+    /// Your review is requested.
+    pub review_requested: bool,
+    pub merged: bool,
+    pub closed: bool,
+    pub draft: bool,
+    pub head: String,
+    pub base: String,
+    pub behind_main: bool,
+    pub conflicts: bool,
+    pub checks: Checks,
+    pub reviews: Vec<Review>,
+    /// Open findings: threads you started that are not resolved.
+    pub findings: u32,
+    /// Open comments of teammates.
+    pub teammate_comments: u32,
+    pub approvals: u32,
+    /// Why the merge waits, one word each (a review requested, a ticket not ready).
+    pub waits: Vec<String>,
+    pub ticket: String,
+    /// The ticket's status in Jira.
+    pub ticket_status: String,
+    /// A change you asked for in a chat is open (kept by prw until its owner's done).
+    #[serde(skip)]
+    pub change_asked: bool,
+    /// Fixes are staged and wait for their push (an item of the PR is staged).
+    #[serde(skip)]
+    pub staged_fixes: bool,
+    /// A job just ended and says whether the head is reviewed now.
+    #[serde(skip)]
+    pub reviewed_now: Option<bool>,
+}
+
+impl Picture {
+    /// The head has your review, or the job that just ended says it does.
+    pub fn reviewed(&self) -> bool {
+        self.reviewed_now.unwrap_or_else(|| {
+            self.reviews
+                .iter()
+                .any(|review| review.mine && review.head == self.head)
+        })
+    }
+
+    /// Approved, every required check green, nothing else it waits for, and no change asked is open.
+    pub fn ready_to_merge(&self) -> bool {
+        self.approvals > 0
+            && self.checks.failing == 0
+            && self.checks.pending == 0
+            && self.waits.is_empty()
+            && !self.change_asked
+    }
+}

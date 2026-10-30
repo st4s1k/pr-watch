@@ -2,7 +2,9 @@
 //! their own) and the top (`prw`) reach the clock, the state folder, the logs and the db only through it.
 pub mod clock;
 pub mod door;
+pub mod gh;
 pub mod home;
+pub mod keep;
 pub mod log;
 pub mod paths;
 pub mod settings;

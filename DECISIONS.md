@@ -4382,6 +4382,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   session at 16:34 and rebased the branch under it at 16:38. The maintainer: "there should be a priority to states,
   if from one state you can get to multiple states, like rebasing, or fixing, then there should be a priority", then
   "yes" to this order.
+  Then (2026-10-30, built in prw, `rust/features/pr`): a change you asked for in a chat sits in the priority between
+  behind main and a failing check, so the rework runs on a rebased head and a merge never goes ahead of it; the job
+  that ends says what it leaves (a push or a rebase leaves a head that is not reviewed yet, a rebase leaves the PR
+  level with main) and the next state is picked on the picture as it is then; when the pick is the state the job just
+  ended, the PR waits for GitHub, so a fix that found nothing is not started again; a job's id is
+  `<kind>-<key>-<version>` and is kept on the row; an item's id belongs to one PR, and another PR's id is refused.
 
 - **Everything PR Watch writes on the user's Mac has one owner and a lifetime; logs hold today, archives a week
   (2026-10-28).** Whoever creates a file or folder under the state folder removes it when its PR, ticket, session or

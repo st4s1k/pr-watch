@@ -19,6 +19,8 @@ pub struct Call<'a> {
     /// The version of the key the sender read; None: the sender does not say.
     pub version: Option<i64>,
     pub why: Option<&'a str>,
+    /// The kind of job the state it leads to runs: the row keeps its id, `<kind>-<key>-<version>`.
+    pub job_kind: Option<&'a str>,
 }
 
 /// What a move that was not refused did.
@@ -28,6 +30,8 @@ pub enum Moved {
         from: String,
         to: String,
         version: i64,
+        /// The id of the job that owns the new state; empty when it runs none.
+        job: String,
     },
     /// The event had already led to the state the key is in: nothing changed.
     Same { state: String, version: i64 },
@@ -45,6 +49,10 @@ pub struct KeyState {
     pub by: String,
     pub why: String,
     pub parked: bool,
+    /// The job that owns the state now.
+    pub job: String,
+    /// What waits for its turn, one line each (a done from a job that does not own the state).
+    pub waiting: String,
 }
 
 #[derive(Serialize)]
@@ -110,11 +118,17 @@ pub fn move_key(
     if let Some(row) = table.row(current, call.event, who) {
         let why = call.why.unwrap_or(call.event);
         let next = version + 1;
+        let job = call
+            .job_kind
+            .map(|kind| format!("{kind}-{}-{next}", call.key))
+            .unwrap_or_default();
         tx.execute(
-            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT (tbl, key) DO UPDATE SET state = excluded.state, version = excluded.version,
-             since = excluded.since, \"by\" = excluded.\"by\", why = excluded.why, parked = 0",
-            params![call.tbl, call.key, row.to, next, now, call.by, why],
+             since = excluded.since, \"by\" = excluded.\"by\", why = excluded.why, owner_job = excluded.owner_job,
+             parked = 0",
+            params![call.tbl, call.key, row.to, next, now, call.by, why, job],
         )
         .map_err(broken)?;
         add_move(&tx, call, &state, row.to, next, now, why, false).map_err(broken)?;
@@ -132,6 +146,7 @@ pub fn move_key(
             from: state,
             to: row.to.to_string(),
             version: next,
+            job,
         });
     }
     if current.is_some_and(|now_in| table.leads_to(now_in, call.event, who)) {
@@ -203,7 +218,7 @@ pub fn list(
     }
     let mut query = conn
         .prepare(
-            "SELECT tbl, key, state, version, since, \"by\", why, parked FROM states
+            "SELECT tbl, key, state, version, since, \"by\", why, parked, owner_job FROM states
              WHERE ?1 IS NULL OR tbl = ?1 ORDER BY tbl, key",
         )
         .map_err(broken)?;
@@ -222,10 +237,76 @@ pub fn list(
                 by: row.get(5)?,
                 why: row.get(6)?,
                 parked: row.get::<_, i64>(7)? != 0,
+                job: row.get(8)?,
+                waiting: String::new(),
             })
         })
         .map_err(broken)?;
-    rows.collect::<Result<_, _>>().map_err(broken)
+    let mut states: Vec<KeyState> = rows.collect::<Result<_, _>>().map_err(broken)?;
+    for state in &mut states {
+        state.waiting = waiting(conn, &state.key).map_err(broken)?;
+    }
+    Ok(states)
+}
+
+fn waiting(conn: &Connection, key: &str) -> rusqlite::Result<String> {
+    let mut query = conn
+        .prepare("SELECT job, outcome FROM dones WHERE key = ?1 AND taken = 0 ORDER BY at, job")?;
+    let lines = query.query_map([key], |row| {
+        Ok(format!(
+            "done {} of {} waits for its turn",
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(0)?
+        ))
+    })?;
+    Ok(lines.collect::<rusqlite::Result<Vec<_>>>()?.join("; "))
+}
+
+/// A kept key as one row.
+pub struct Kept {
+    pub state: String,
+    pub version: i64,
+    pub since: i64,
+    pub job: String,
+    pub parked: bool,
+    pub why: String,
+}
+
+/// The key's row, if it has one.
+pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
+    conn.query_row(
+        "SELECT state, version, since, owner_job, parked, why FROM states WHERE tbl = ?1 AND key = ?2",
+        params![tbl, key],
+        |row| {
+            Ok(Kept {
+                state: row.get(0)?,
+                version: row.get(1)?,
+                since: row.get(2)?,
+                job: row.get(3)?,
+                parked: row.get::<_, i64>(4)? != 0,
+                why: row.get(5)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(broken)
+}
+
+/// Park a key that has a state, with one line on its row and in state-machine.log; nothing else changes.
+/// Ok(false): it is parked with that line already.
+pub fn park(conn: &mut Connection, tbl: &str, key: &str, line: &str) -> Result<bool, Failure> {
+    let tx = store::write(conn).map_err(broken)?;
+    let changed = tx
+        .execute(
+            "UPDATE states SET parked = 1, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
+            params![tbl, key, line],
+        )
+        .map_err(broken)?;
+    tx.commit().map_err(broken)?;
+    if changed > 0 {
+        tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: parked: {line}");
+    }
+    Ok(changed > 0)
 }
 
 /// The moves made at or after `since` (seconds), oldest first.
@@ -271,6 +352,19 @@ fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Result<bool> 
     let args = params![tbl, key];
     tx.execute("DELETE FROM moves WHERE tbl = ?1 AND key = ?2", args)?;
     tx.execute("DELETE FROM pictures WHERE tbl = ?1 AND key = ?2", args)?;
+    if tbl == "pr" {
+        let items = crate::keep::items_like(key);
+        for table in ["moves", "states"] {
+            tx.execute(
+                &format!("DELETE FROM {table} WHERE tbl = 'item' AND key LIKE ?1 ESCAPE '\\'"),
+                [&items],
+            )?;
+        }
+        for table in ["dones", "changes"] {
+            tx.execute(&format!("DELETE FROM {table} WHERE key = ?1"), [key])?;
+        }
+        tx.execute("DELETE FROM items WHERE pr = ?1", [key])?;
+    }
     Ok(tx.execute("DELETE FROM states WHERE tbl = ?1 AND key = ?2", args)? > 0)
 }
 

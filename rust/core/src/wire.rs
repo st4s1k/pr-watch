@@ -9,15 +9,17 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 6] = [
+const VALUED: [&str; 8] = [
     "--by",
+    "--job",
     "--keep",
+    "--kind",
     "--since",
     "--state-dir",
     "--version",
     "--why",
 ];
-const PLAIN: [&str; 1] = ["--json"];
+const PLAIN: [&str; 2] = ["--json", "--once"];
 
 /// A call that ends without an answer: the exit code and the one line for stderr.
 #[derive(Debug)]
@@ -98,6 +100,11 @@ impl Args {
 
     pub fn words(&self) -> Vec<&str> {
         self.words.iter().map(String::as_str).collect()
+    }
+
+    /// True when the plain flag `name` is there.
+    pub fn has(&self, name: &str) -> bool {
+        self.flags.iter().any(|(flag, _)| flag == name)
     }
 
     pub fn json(&self) -> bool {

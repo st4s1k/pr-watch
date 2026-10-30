@@ -1,0 +1,191 @@
+//! What every word of the PR's flow shares: the call's context, the answer, a move through the door that names the
+//! owner to start, and the picture as it is now.
+use prw_core::door::{self, Call, Kept, Moved};
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_core::table::{Registry, TableDef, Who};
+use prw_core::wire::{refused, usage, Failure};
+use serde_json::{json, Value};
+
+use crate::flow::{self, entering, job_kind};
+use crate::picture::Picture;
+use crate::pr::{self, Pr};
+
+pub const PR: &str = "pr";
+
+pub struct Ctx<'a> {
+    pub conn: &'a mut Connection,
+    pub reg: &'a Registry,
+    pub now: i64,
+}
+
+/// The job whose owner must start: its kind and its id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Start {
+    pub kind: &'static str,
+    pub job: String,
+}
+
+/// What a call did to one PR.
+#[derive(Clone, Debug)]
+pub struct Answer {
+    pub key: String,
+    pub state: String,
+    pub moved: bool,
+    pub start: Option<Start>,
+    /// A done that waits for its turn was kept, not acted on.
+    pub kept: bool,
+    pub parked: bool,
+    pub why: String,
+}
+
+impl Answer {
+    pub fn new(key: &str, state: &str) -> Answer {
+        Answer {
+            key: key.into(),
+            state: state.into(),
+            moved: false,
+            start: None,
+            kept: false,
+            parked: false,
+            why: String::new(),
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        let start = self
+            .start
+            .as_ref()
+            .map(|start| json!({"kind": start.kind, "job": start.job}));
+        json!({
+            "key": self.key, "state": self.state, "moved": self.moved, "start": start,
+            "kept": self.kept, "parked": self.parked, "why": self.why,
+        })
+    }
+
+    pub fn line(&self) -> String {
+        let how = if self.moved { "" } else { " (unchanged)" };
+        let start = self
+            .start
+            .as_ref()
+            .map(|start| format!(" · start {} {}", start.kind, start.job))
+            .unwrap_or_default();
+        let why = if self.why.is_empty() {
+            String::new()
+        } else {
+            format!(" · {}", self.why)
+        };
+        format!("{}: {}{how}{start}{why}\n", self.key, self.state)
+    }
+}
+
+impl Ctx<'_> {
+    pub fn table(&self) -> Result<&TableDef, Failure> {
+        self.reg.table(PR).ok_or_else(|| usage("no table pr"))
+    }
+
+    /// The word the page shows for a state id.
+    pub fn word(&self, id: &str) -> String {
+        self.table()
+            .ok()
+            .and_then(|table| table.state(id))
+            .map_or(id.to_string(), |state| state.word.to_string())
+    }
+
+    /// The key's row, or a refusal when prw keeps nothing for it.
+    pub fn row(&self, key: &str) -> Result<(Kept, Pr), Failure> {
+        let kept = door::read(self.conn, PR, key)?
+            .ok_or_else(|| refused(format!("{key} has no state kept: send its picture first")))?;
+        let state = pr::parse(&kept.state).ok_or_else(|| {
+            refused(format!(
+                "{key} is in {}, no state of the PR table",
+                kept.state
+            ))
+        })?;
+        Ok((kept, state))
+    }
+
+    /// The latest picture of the key with the facts prw keeps: a change asked, fixes staged.
+    pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
+        let mut picture = match keep::picture(self.conn, PR, key)? {
+            Some(facts) => serde_json::from_str(&facts)
+                .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?,
+            None => Picture {
+                key: key.into(),
+                mine: true,
+                ..Picture::default()
+            },
+        };
+        picture.change_asked = keep::change_open(self.conn, key)?;
+        picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0;
+        Ok(picture)
+    }
+
+    /// Move the key from `from` to `to` as `who`, through the door, at the version just read. The state that runs a
+    /// job gets its id on the row; the answer names the owner to start.
+    pub fn advance(
+        &mut self,
+        key: &str,
+        from: &Kept,
+        to: Pr,
+        who: Who,
+        why: &str,
+    ) -> Result<Answer, Failure> {
+        let event = flow::event(self.table()?, &from.state, pr::id(to), who)
+            .unwrap_or_else(|| entering(to));
+        let call = Call {
+            tbl: PR,
+            key,
+            event,
+            by: who.word(),
+            version: Some(from.version),
+            why: Some(why),
+            job_kind: job_kind(to),
+        };
+        let moved = door::move_key(self.conn, self.reg, &call, self.now)?;
+        let mut answer = Answer::new(key, pr::id(to));
+        if let Moved::Moved { job, .. } = moved {
+            answer.moved = true;
+            answer.start = job_kind(to).map(|kind| Start { kind, job });
+            self.after(key, to)?;
+        }
+        Ok(answer)
+    }
+
+    /// What follows from a key entering `to`: a change asked is taken by Reworking; a PR that ended closes its items.
+    fn after(&mut self, key: &str, to: Pr) -> Result<(), Failure> {
+        match to {
+            Pr::Reworking => keep::clear_change(self.conn, key),
+            Pr::Merged | Pr::Closed => crate::items::close(self, key),
+            Pr::Draft
+            | Pr::InReview
+            | Pr::Fixing
+            | Pr::WaitsForGitHub
+            | Pr::Pushing
+            | Pr::Staged
+            | Pr::YourCall
+            | Pr::Held
+            | Pr::BehindMain
+            | Pr::ConflictsWithMain
+            | Pr::CheckFailing
+            | Pr::Merging
+            | Pr::MergeRefused => Ok(()),
+        }
+    }
+
+    /// A key past its state's time limit parks with one line. Ok(true): it parked now.
+    pub fn park_if_overdue(&mut self, key: &str) -> Result<bool, Failure> {
+        let Some(kept) = door::read(self.conn, PR, key)? else {
+            return Ok(false);
+        };
+        let state = self.table()?.state(&kept.state).copied();
+        match state {
+            Some(def) if !kept.parked && def.overdue(kept.since, self.now) => {
+                let minutes = def.limit.unwrap_or(0);
+                let line = format!("{} for over {minutes} minutes: parked", def.word);
+                door::park(self.conn, PR, key, &line)
+            }
+            Some(_) | None => Ok(false),
+        }
+    }
+}

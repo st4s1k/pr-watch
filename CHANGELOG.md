@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### prw keeps a PR's state, reads GitHub in batches and keeps its items as rows
+- **Added** Nothing changes for you yet: nothing calls `prw`. `prw state pictures` takes every PR's whole picture in one call and keeps the latest. Each state acts only on its own facts.
+- **Added** `prw state done <key> <outcome> --job <id>` ends a job and starts the next owner once. A conflict, staged fixes, behind main, a change you asked for, a failing check, findings, a review and the merge come in that order.
+- **Added** `prw state job <key> <job> take|give` and `prw state change <key>`. While fixes are staged or pushing, no rebase starts, and your own rebase parks the push with one line.
+- **Added** `prw check --once [--json]` reads each repo of `config.json` in batches of 10 PRs. A repo that takes over 4 minutes fails alone. `prw state item` and `prw state items` keep a PR's findings, comments and changes as rows.
+
 ## v1.266.0 · 2026-10-30
 
 ### prw has a core, a testkit and the door for every state

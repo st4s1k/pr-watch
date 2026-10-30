@@ -20,8 +20,7 @@ Commits in pr-watch carry no Co-Authored-By line and no Claude attribution.
 
 Since 2026-10-15 github.com/st4s1k/pr-watch is a private copy of pr-watch with its full history (the maintainer: "make
 the repo private and we'll clean up later, main thing is to keep it sync"). origin has two push addresses, the
-company's and this one, so every push from the clone and its worktrees (all the runners) lands in both. Actions are off
-there. Releases land there too: on 2026-10-29 both had all 985 releases, the latest with the same DMG and prw assets.
+company's and this one, so every push from the clone and its worktrees (all the runners) lands in both. Actions are on there since 2026-10-30, for the rust workflow only: its self-hosted runners are macOS and Linux (Docker) on this Mac, from `dev/setup.sh ci`; the Windows PC waits for the maintainer. Releases land there too: on 2026-10-29 both had all 985 releases, the latest with the same DMG and prw assets.
 A push that failed only on github.com leaves gaps (that day: tags v1.209.3 and v1.263.4 and one tools branch);
 compare `git ls-remote --tags origin` with `personal`, and `gh release list` on both, to check the sync.
 

@@ -27,8 +27,9 @@ running session runs on.
 
 ## What happens by itself
 
-- Since 2026-10-25 a lane holds its "source" (subscription, API credit or cloud: a radio; each of the last two has a master
-  switch at the card's foot; README "The API credit", specs/cloud-builds.md); before, "cloud" on or off.
+- Since 2026-10-25 a lane holds its "source" (subscription, API credit, cloud or, since 2026-10-30, Antigravity: a radio;
+  each but the subscription has a master switch at the card's foot; README "The API credit" and "Antigravity",
+  specs/cloud-builds.md); before, "cloud" on or off.
 - The board writes state/sessions.json, press by press, through `run-queue.sh set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps

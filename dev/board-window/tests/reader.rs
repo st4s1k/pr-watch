@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Command;
 
 /// The fields of the read that files alone give
-const FIELDS: [&str; 8] = [
+const FIELDS: [&str; 10] = [
     "pause",
     "lane_pauses",
     "pause_at",
@@ -21,6 +21,8 @@ const FIELDS: [&str; 8] = [
     "credit",
     "api_credit",
     "cloud_on",
+    "antigravity_on",
+    "antigravity_until",
 ];
 
 fn put(w: &World, name: &str, text: &str) {
@@ -104,8 +106,11 @@ fn the_network_red_and_marks_waiting() {
     );
     put(&w, "PAUSE-AT-tools", "Old mark\n");
     put(&w, "cloud.on", "");
+    put(&w, "antigravity.on", "");
+    put(&w, "antigravity-until", "1793386606\n");
     put(&w, "api-credit.json", r#"{"spent": 0}"#);
     let said = agree(&w);
+    assert_eq!(said["antigravity_until"], 1793386606);
     assert_eq!(said["pause"]["by"], "network");
     assert_eq!(said["pause_at"]["bugs"], "Fix the thing");
 }

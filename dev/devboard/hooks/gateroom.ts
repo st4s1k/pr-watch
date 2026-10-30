@@ -5,6 +5,8 @@
 import type { QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
 import { queuesOf } from './reader/expected.ts'
+import { laneBy } from './reader/lanetable.ts'
+import { agyRuns, inEffect, shown, type Lane } from './settings.ts'
 
 // What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
 export function stillSpends(i: QueueItem) {
@@ -29,12 +31,15 @@ const CLAIM_MS = 60 * 60000
 
 // What a runner hands usage --gate before its next build, in % of the week: that build's cost (its item's figure,
 // reader/expected.ts: its size and kind, else its size; one part of an item built in parts) and what the builds
-// running in the other runners still spend, their claims too; and the claim it leaves when the gate lets it go. No
+// running in the other runners still spend, their claims too (a runner on Antigravity adds none: its builds are not
+// the Claude week's); and the claim it leaves when the gate lets it go. No
 // figures when the week's unit is not known: the gate looks at the week alone
 export function gateRoom(d: BoardData, lane: QueueKey, claims: Claims, now: Date): { args: string[]; claim: Claim | null } {
   const unit = d.usage?.week_unit
   if (!unit) return { args: [], claim: null }
-  const lanes = queuesOf(d).filter((l) => l.lane !== lane)
+  const agy = (key: QueueKey) => inEffect(shown(d)[laneBy('state', key)!.env as Lane].source, !!d.api_credit, !!d.cloud_on,
+    agyRuns(d, now)) === 'antigravity'                // an Antigravity build spends nothing of the Claude week
+  const lanes = queuesOf(d).filter((l) => l.lane !== lane && !agy(l.lane))
   const next = queuesOf(d).find((l) => l.lane === lane)?.items?.find((i) => !i.building)
   const building = inFlight(lanes)
   const waiting = (l: (typeof lanes)[number]) => {   // a claim the other runner's build does not show yet

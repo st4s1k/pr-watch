@@ -5597,8 +5597,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   file:line, message); the first scan is the baseline and old issues are never queued. Maintainability is only a number
   on the Tests job card. Docker or the server down: skipped, one log line, shown on the card, never a failure. Why: the
   maintainer, "run sonar before every release"; "Scan each release, queue findings".
-- **Each runner picks one source: subscription, API credit or cloud; a master switch each for API credit and cloud
-  (2026-10-25).** On the dev board's SETTINGS card the switch is the first line in each runner's box, above plan and
+- **Each runner picks one source: subscription, API credit, cloud or Antigravity; a master switch each for API credit,
+  cloud and Antigravity (2026-10-25).** On the dev board's SETTINGS card the switch is the first line in each runner's box, above plan and
   build, since it covers all that runner's sessions; a runner uses the API key only while its own switch is on. The
   credit is one pool: the card's foot says only "$X spent · Billing ↗", and when it is used up every runner's switch
   goes off. Cloud stays a switch per runner, off. Why: the maintainer, "should we move api credit into each runner, or

@@ -1,0 +1,47 @@
+// A runner session on Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work"): agy -p, the
+// Claude models of the Google AI Pro plan, on a quota of its own that never counts in the Claude week. What it starts
+// with (its model id, its arguments), how a refusal reads, and when to try again. Pure; session.ts uses it, the stream
+// of a run is tools/live.mjs's. The words of a real refusal (2026-10-30): tests/fixtures/agy-refused-stderr.txt.
+import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { resetOf } from './limitwait.ts'
+import type { Settings } from './session.ts'
+
+const REST = 5 * 3600                               // seconds of rest when the refusal names no time
+
+// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
+export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\'s state, then go on.'
+
+// agy's model id: "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku, default) Sonnet 5.5, with the
+// effort in the id: low, medium or high (agy has no id above high)
+export function agyModel(s: Settings) {
+  const effort = ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
+  return `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5-${effort}`
+}
+
+// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model
+export const agyArgs = (prompt: string, conversation: string, s: Settings) => ['-p', prompt,
+  ...(conversation ? ['--conversation', conversation] : []), '--dangerously-skip-permissions', '--disable-slash-commands',
+  '--output-format', 'stream-json', '--model', agyModel(s)]
+
+// agy gave up: an "AGY_ERROR:" line (a model or API failure, the quota the usual one) or a sign-in line, in the last 5
+// lines of its stderr; '' when it did not
+export const refusalLine = (err: string) =>
+  splitLines(err).slice(-5).reverse().find((l) => /(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)/i.test(l)) ?? ''
+export const refused = (err: string) => refusalLine(err) !== ''
+
+// When Antigravity is tried again, in seconds since 1970: the wait the refusal names ("Resets in 2h49m28s", "in 2h 30m",
+// "after 3h58m"), a clock time ("resets 21:40"), else 5 hours
+export function refusalUntil(line: string, now: Date) {
+  const unit = { h: 3600, m: 60, s: 1 }
+  const at = /\b(?:in|after)\s+(?=\d)/i.exec(line)
+  const part = /(\d+)\s*(h|m(?!s)|s)(?![a-z])\s*/iy        // each "2h", "49m", "28s" after it, one after the other
+  let left = 0
+  part.lastIndex = at ? at.index + at[0].length : 0
+  for (let m = at ? part.exec(line) : null; m; m = part.exec(line)) left += Number(m[1]) * unit[m[2]!.toLowerCase() as 'h' | 'm' | 's']
+  if (left > 0) return Math.round(now.getTime() / 1000) + left
+  const clock = resetOf(line, now)
+  return clock ? Math.round(clock.at.getTime() / 1000) : Math.round(now.getTime() / 1000) + REST
+}
+
+// What the session line says of the run's size, from the result's total tokens: "Antigravity 8.6k tokens"
+export const tokensLine = (tokens: number) => `Antigravity ${tokens < 1000 ? tokens : (tokens / 1000).toFixed(1) + 'k'} tokens`

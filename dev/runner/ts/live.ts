@@ -11,6 +11,10 @@
 //   00:34 edit   skills/pr-review/SKILL.md
 //   00:35 note   The skill now says to use Glob for the tickets folder…
 //
+// An Antigravity stream (agy -p --output-format stream-json: init, step_update and a last result event, told from
+// Claude's by their shape) gives the same: its conversation id in .sid, a step line per tool call, the answer and its
+// total tokens in <file>.tokens.
+//
 // Pure: what each event says; tools/live.mjs reads the stream and writes the files.
 import { pyJson, pyStr, splitlines, words } from './pyform.ts'
 import { cut } from './queuefile.ts'
@@ -59,6 +63,27 @@ export function stepsOf(event: Record<string, unknown>, parent: string): [string
     } else if (block.type === 'text' && text(block.text).trim()) steps.push(['note', block.text])
   }
   return steps
+}
+
+// agy's tools by their words (a tool it has and this does not know: its first 6 letters, as kindOf)
+export const AGY_KIND: Record<string, string> = { run_command: 'run', view_file: 'read', read_file: 'read', list_dir: 'read',
+  replace_file_content: 'edit', multi_replace_file_content: 'edit', write_to_file: 'edit', sed_file: 'edit',
+  grep_search: 'search', find_by_name: 'find' }
+const AGY_WHAT = ['CommandLine', 'Path', 'AbsolutePath', 'TargetFile', 'File', 'Query', 'Pattern']   // what a call works on
+
+// An Antigravity event told from Claude's: it has "event" and no "type"
+export const isAgy = (event: Record<string, unknown>) => typeof event.event === 'string' && event.type === undefined
+
+// The step of a step_update event: a tool call when it starts (it comes again when it is done), else none
+export function agyStep(event: Record<string, unknown>, parent: string): [string, string] | null {
+  const u = event.step_update && typeof event.step_update === 'object' ? (event.step_update as Given) : {}
+  if (u.step_type !== 'tool' || u.state !== 'ACTIVE') return null
+  const info = u.tool_info && typeof u.tool_info === 'object' ? (u.tool_info as Given) : {}
+  const given = info.parameters && typeof info.parameters === 'object' ? (info.parameters as Given) : {}
+  const name = text(u.tool_name)
+  const key = AGY_WHAT.find((k) => given[k])
+  return [Object.hasOwn(AGY_KIND, name) ? AGY_KIND[name]! : cut(name.toLowerCase(), 6),
+    key ? text(given[key]).replace('file://', '').replaceAll(parent + '/', '') : cut(pyJson(given), 120)]
 }
 
 // The answer's last line, for the end step; "no answer" when it has none

@@ -6,7 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { labels, sessionsIn } from '../../../devboard/hooks/reader/procs.ts'
 import { follow } from '../tools/live.mjs'
@@ -53,4 +53,28 @@ test("live's command line names the session for the board and the watchdog: its 
     { pid: '103', ppid: '101', secs: 60, command: 'claude -p # Who does what' }]
   assert.deepEqual([...labels(table)], [['101', 'build']])
   assert.deepEqual(sessionsIn(table, new Set(['102'])), [{ answer: '/t/sessions/1-build.txt', label: 'build' }])
+})
+
+test("an Antigravity stream (a real one, 2026-10-30): a step line per tool, its conversation id, the answer and its tokens", async (it) => {
+  const d = tempDir(it, 'live')
+  const answer = join(d, 'x-build.txt')
+  const screen = []
+  const lines = readFileSync(new URL('./fixtures/agy-stream.jsonl', import.meta.url), 'utf8').split('\n')
+  await follow(lines, answer, 'build', { live: join(d, 'live.log'), parent: dirname(JSON.parse(lines[0]).init.cwd),
+    print: (l) => screen.push(l), clock: () => new Date(2026, 9, 30, 20, 0) })
+  assert.deepEqual(screen, ['20:00 start  build session', '20:00 run    echo hi', '20:00 read   dev/README.md',
+    '20:00 end    ready'])
+  assert.equal(readFileSync(answer + '.sid', 'utf8'), JSON.parse(lines[0]).conversation_id + '\n')
+  const result = JSON.parse(lines.filter(Boolean).at(-1)).result
+  assert.equal(readFileSync(answer, 'utf8'), result.response + '\n')
+  assert.equal(readFileSync(answer + '.tokens', 'utf8'), result.usage.total_tokens + '\n')
+})
+
+test("an Antigravity refusal (a real one) is a stream with an empty answer and no tokens line needed", async (it) => {
+  const d = tempDir(it, 'live')
+  const answer = join(d, 'x-build.txt')
+  const lines = readFileSync(new URL('./fixtures/agy-refused.jsonl', import.meta.url), 'utf8').split('\n')
+  await follow(lines, answer, 'build', { live: join(d, 'live.log'), parent: '/w', print: () => {} })
+  assert.equal(readFileSync(answer, 'utf8'), '\n')
+  assert.equal(readFileSync(answer + '.sid', 'utf8'), JSON.parse(lines[0]).conversation_id + '\n')
 })

@@ -75,3 +75,11 @@ test('a name Claude Code made up shows its first request\'s words; any other nam
   expect(io.ran.filter((argv) => argv[0] === '/usr/bin/head').map((argv) => argv.at(-1)))
     .toEqual([HOME + '/.claude/projects/' + REPO.replace(/[^a-zA-Z0-9]/g, '-') + '/s41.jsonl', HOME + '/.claude/projects/-Users-dev-code-pr-watch/s43.jsonl'])
 })
+
+test("a runner's `agy -p` session is listed as its own, as a `claude -p` one is", async () => {
+  const io = fakeIo({ files: {}, now: NOW })
+  const live = (pid: number): Proc => ({ pid: String(pid), ppid: '1', secs: 60, command: 'node /t/runner/ts/cli.mjs live /t/sessions/1-build.txt build' })
+  const table = [live(10), { pid: '11', ppid: '1', secs: 60, command: 'agy -p # Who does what' }]
+  const got = await sessions(io, filesOf(io), table, NONE, { store: {}, read: new Set() }, false)
+  expect(got.own.map((s) => [s.label, s.pid])).toEqual([['build', '11']])
+})

@@ -205,6 +205,7 @@ export function toolsKit() {
     restarting: () => w.restartMarks,
     // a cloud build
     cloudOn: () => w.cloud,
+    agyOn: () => w.agy,
     cloudNote: () => 'CLOUD {BRANCH}\n',
     startCloud: (task) => {
       step('start cloud')

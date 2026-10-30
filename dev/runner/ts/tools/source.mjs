@@ -1,11 +1,11 @@
 // run-queue.sh source: what a runner's sessions run on, as the dev
 // board's Settings radio sets it (the maintainer, 2026-10-25); "runner" is the feature runner
 import { RUNNERS } from '../../../devboard/hooks/reader/lanetable.ts'
+import { SOURCES } from '../../../devboard/hooks/settings.ts'
 import { setSource } from '../sources.mjs'
 import { folders } from '../world.mjs'
 
 const LANES = Object.fromEntries(RUNNERS.map((r) => [r.session, r.env]))   // a runner's name here, its key in sessions.json
-const SOURCES = ['subscription', 'api', 'cloud']
 
 export const USAGE = {
   args: `<${Object.keys(LANES).join('|')}> <${SOURCES.join('|')}>`,

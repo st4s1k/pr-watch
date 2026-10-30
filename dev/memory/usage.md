@@ -20,6 +20,8 @@ the week runs low.
   reset, from their real daily use, not per calendar day (weekends need none). The maintainer 2026-10-15: "depends on
   daily usage, 20 % for work days ... decide and apply". It is set on the board ("kept for your own work"), not by an
   hourly cron of mine ("Use the existing controls").
+- Antigravity sessions (a runner's source `antigravity`) never count in the Claude week: the gate is not asked for them
+  and their builds add nothing to the others' room (the maintainer, 2026-10-30).
 - A new session every 2-3 queue items: `dev/notes/resume-here.md` carries the state; long sessions reread a big context every reply.
 - Before a limit or a pause, dev/notes/resume-here.md says exactly where things are.
   `autoContinueAtUsageLimit` is on in ~/.claude/settings.json, so a session that hits a limit continues after the reset.

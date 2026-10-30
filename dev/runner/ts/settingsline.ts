@@ -14,8 +14,9 @@
 //              by-size: medium for an S item, high for a larger one (and when --size is not said)
 //   workflows  on or off: on, the build prompt allows one workflow, for its review step only
 //
-//   source     subscription, api or cloud (--source prints it alone): what the runner's sessions run on, its pick while
-//              that source's master switch is on (state/api-key.on, state/cloud.on), else the subscription (the
+//   source     subscription, api, cloud or antigravity (--source prints it alone): what the runner's sessions run on, its
+//              pick while that source's master switch is on (state/api-key.on, state/cloud.on, state/antigravity.on and
+//              no refusal wait in state/antigravity-until, runner/ts/agy.ts), else the subscription (the
 //              maintainer, 2026-10-25: "global is a master gate")
 //   cloud      on or off (--cloud prints it alone): on while the source is cloud: the runner's builds run in a cloud
 //              session, this Mac checks, merges and releases them (the maintainer, 2026-10-16: "yes" to building in the
@@ -42,9 +43,10 @@ function option(args: string[], flag: string, allowed: readonly string[], fallba
 }
 
 // What the tool prints for <args>, <json> the file's (undefined: none, or no JSON), <masters> which master switches are on
-export function settingsLine(args: string[], json: unknown, masters = { api: false, cloud: false }): string {
+const NONE = { api: false, cloud: false, agy: false }
+export function settingsLine(args: string[], json: unknown, masters = NONE): string {
   const s = settingsFrom(json)[(args.find((a) => (LANES as readonly string[]).includes(a)) ?? '') as Lane]
-  const src = inEffect(s.source, masters.api, masters.cloud)
+  const src = inEffect(s.source, masters.api, masters.cloud, masters.agy)
   if (args.includes('--source')) return src
   if (args.includes('--cloud')) return src === 'cloud' ? 'on' : 'off'
   const part = s[option(args, '--stage', STAGES, 'build') as (typeof STAGES)[number]]

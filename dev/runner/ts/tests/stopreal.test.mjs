@@ -48,8 +48,9 @@ test('Stop now: STOPPED, its end in tmux pr-watch-stop; the end lets a push fini
   const pusher = h.process('push')                  // holds the ship lock: a push under way
   write(h.state('.ship.lock/pid'), `${pusher.pid}\n`)
   write(h.state('.restart-pr-watch-bugs'), '')
-  const [build, mine, yours, later] = ['claude -p build', 'sleep-not-a-session', 'claude', 'claude -p review'].map((n) => h.process(n))
-  for (const [n, p] of [['1-build', build], ['2-other', mine], ['3-yours', yours], ['4-stale', later]]) {
+  const [build, mine, yours, later, agy] = ['claude -p build', 'sleep-not-a-session', 'claude', 'claude -p review', 'agy -p build']
+    .map((n) => h.process(n))
+  for (const [n, p] of [['1-build', build], ['2-other', mine], ['3-yours', yours], ['4-stale', later], ['5-agy', agy]]) {
     write(join(h.t, 'sessions', `${n}.txt.pid`), `${p.pid}\n`)
   }
   const old = Date.now() / 1000 - 3600              // written an hour before its pid ran this: a pid used again,
@@ -66,6 +67,7 @@ test('Stop now: STOPPED, its end in tmux pr-watch-stop; the end lets a push fini
   assert.deepEqual(h.killed(), ['pr-watch-restart', ...LOOPS])   // a restart first: it must start nothing again
   assert.ok(!h.there('.restart-pr-watch-bugs'))
   await ended(build)                                 // the runner's session ended, not kept
+  await ended(agy)                                   // an Antigravity session too
   assert.deepEqual([mine, yours, later].map((p) => p.exitCode ?? p.signalCode), [null, null, null])   // anything else never
   assert.deepEqual(readdirSync(join(h.t, 'sessions')).filter((n) => n.endsWith('.pid')), [])
   assert.ok(h.log().includes('stop: everything ended (stopped by you)'))

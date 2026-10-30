@@ -29,6 +29,9 @@ pub enum Kind {
     Screen,
     /// To the host: what the session is; answered `Reply` with JSON.
     Info,
+    /// To the host: close the session; the program is killed and the host ends. Answered `Reply`. Added in version 1
+    /// as an unknown kind to older hosts, which skip it.
+    End,
     /// From the host: the screen copy to draw at attach.
     Replay,
     /// From the host: what the program drew since.
@@ -41,7 +44,7 @@ pub enum Kind {
     Unknown,
 }
 
-const KINDS: [(Kind, u8); 12] = [
+const KINDS: [(Kind, u8); 13] = [
     (Kind::Hello, 1),
     (Kind::Attach, 2),
     (Kind::Keys, 3),
@@ -54,6 +57,7 @@ const KINDS: [(Kind, u8); 12] = [
     (Kind::Output, 10),
     (Kind::Reply, 11),
     (Kind::Exit, 12),
+    (Kind::End, 13),
 ];
 
 #[derive(Debug)]

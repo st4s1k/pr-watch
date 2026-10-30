@@ -1,15 +1,17 @@
 //! The words of a session's host and your terminal: `host`, `attach`, `send`, `screen`, `sessions` and the job's
 //! `sessions start` and `sessions tell`. The work is prw-core's session module and prw-sessions; this file turns words
 //! into calls and answers into text or JSON.
+use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 
 use prw_core::session::{attach, client, start};
+use prw_core::table::Registry;
 use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_core::{paths, store};
 use prw_guard::Kind;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
-use prw_sessions::record;
+use prw_sessions::{end, event, record, view, yours};
 use serde_json::{json, Value};
 
 /// `prw host <id> [--job ..] [--ticket ..] [--pr ..] -- <command>`
@@ -50,28 +52,23 @@ pub fn screen(state_dir: &Path, args: &Args, id: &str) -> Reply {
         .collect())
 }
 
-/// `prw sessions [--json]`: id, job, ticket, PR, since, attached or not.
+/// `prw sessions [--all] [--json]`: id, job, ticket, PR, since, attached or not; with `--all` every session prw
+/// started, live or ended, and any host no record knows (the Sessions sheet).
 pub fn list(state_dir: &Path, args: &Args) -> Reply {
-    let mut sessions = client::list(state_dir);
-    let records =
-        record::live(&store::open(&paths::db(state_dir)).map_err(usage)?).map_err(usage)?;
-    for session in &mut sessions {
-        let mine = records.iter().find(|record| session["id"] == record.host);
-        if let (Some(record), Some(fields)) = (mine, session.as_object_mut()) {
-            for (name, value) in [
-                ("kind", &record.kind),
-                ("key", &record.key),
-                ("claude", &record.claude),
-                ("state", &record.state),
-            ] {
-                fields.insert(name.into(), json!(value));
-            }
-        }
+    let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
+    let sessions = if args.has("--all") {
+        view::sheet(state_dir, &conn)
+    } else {
+        view::live(state_dir, &conn)
     }
+    .map_err(usage)?;
     if args.json() {
         return Ok(json(json!({ "sessions": sessions })));
     }
-    let field = |session: &Value, name: &str| session[name].as_str().unwrap_or("-").to_string();
+    let field = |session: &Value, name: &str| match session[name].as_str() {
+        Some(text) if !text.is_empty() => text.to_string(),
+        _ => "-".to_string(),
+    };
     Ok(sessions
         .iter()
         .map(|session| {
@@ -133,10 +130,34 @@ pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
 /// `prw sessions tell <repo#pr> <text>`: a message for a PR goes to the session whose record holds it.
 pub fn tell(state_dir: &Path, pr: &str, text: &str) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    record::reap(&mut conn, state_dir).map_err(usage)?;
+    end::reap(&mut conn, state_dir).map_err(usage)?;
     let session = record::of_pr(&conn, pr)
         .map_err(usage)?
         .ok_or_else(|| refused(format!("no session holds {pr}")))?;
     client::send(state_dir, &session.host, text).map_err(refused)?;
     Ok(format!("told {}\n", session.id))
+}
+
+/// `prw event <session> stop|approval|idle|end|tool`: the hook of a session, its JSON on stdin.
+pub fn event(state_dir: &Path, id: &str, word: &str) -> Reply {
+    event::apply(state_dir, id, word, &hook_input()).map_err(usage)
+}
+
+/// `prw session-start [--watched-only] | --install`: the hook of a Claude you open yourself.
+pub fn session_start(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
+    if args.has("--install") {
+        let prw = std::env::current_exe().map_err(|why| usage(why.to_string()))?;
+        let file = yours::install(&prw).map_err(usage)?;
+        return Ok(format!("session-start is in {}\n", file.display()));
+    }
+    Ok(yours::hook(state_dir, registry, &hook_input()))
+}
+
+/// What a hook gets on its standard input; nothing when it is a terminal.
+fn hook_input() -> String {
+    let mut text = String::new();
+    if !std::io::stdin().is_terminal() {
+        let _ = std::io::stdin().read_to_string(&mut text);
+    }
+    text
 }

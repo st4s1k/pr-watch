@@ -1,0 +1,211 @@
+//! A running `prw serve` and a plain HTTP client for it, shared by the tests that speak to the page's server.
+#![allow(dead_code)]
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::Path;
+use std::process::{Child, Stdio};
+use std::time::Duration;
+
+use serde_json::Value;
+use testkit::Sandbox;
+
+const PRW: &str = env!("CARGO_BIN_EXE_prw");
+
+/// A running `prw serve`: the address it printed and the process.
+pub struct Server {
+    pub child: Child,
+    pub port: u16,
+    pub token: String,
+    pub line: String,
+}
+
+impl Server {
+    pub fn start(s: &Sandbox, env: &[(&str, &str)]) -> Server {
+        let mut command = s.command(Path::new(PRW));
+        command.arg("serve").envs(env.iter().copied());
+        let mut child = command
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("prw serve runs");
+        let mut line = String::new();
+        BufReader::new(child.stdout.take().expect("stdout"))
+            .read_line(&mut line)
+            .expect("the address line");
+        let line = line.trim().to_string();
+        let rest = line
+            .strip_prefix("http://127.0.0.1:")
+            .unwrap_or_else(|| panic!("not the address line: {line:?}"));
+        let (port, token) = rest.split_once("/?t=").expect("port and token");
+        Server {
+            port: port.parse().expect("a port"),
+            token: token.to_string(),
+            line,
+            child,
+        }
+    }
+
+    pub fn stop(mut self) {
+        self.child.kill().expect("kill");
+        self.child.wait().expect("wait");
+    }
+
+    pub fn get(&self, path: &str) -> Reply {
+        self.ask("GET", path, &[], "")
+    }
+
+    /// A request on the computer's own address with the token, as the page makes it.
+    pub fn api(&self, method: &str, path: &str, body: &Value) -> Reply {
+        let origin = format!("http://127.0.0.1:{}", self.port);
+        let with = format!("{path}{}t={}", join(path), self.token);
+        self.ask(method, &with, &[("Origin", &origin)], &body.to_string())
+    }
+
+    pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
+        let host = format!("127.0.0.1:{}", self.port);
+        request(
+            &format!("127.0.0.1:{}", self.port),
+            &host,
+            method,
+            path,
+            headers,
+            body,
+        )
+    }
+}
+
+pub fn join(path: &str) -> &'static str {
+    if path.contains('?') {
+        "&"
+    } else {
+        "?"
+    }
+}
+
+pub struct Reply {
+    pub code: u16,
+    pub head: String,
+    pub body: String,
+}
+
+impl Reply {
+    pub fn json(&self) -> Value {
+        serde_json::from_str(&self.body)
+            .unwrap_or_else(|why| panic!("not JSON ({why}): {}", self.body))
+    }
+}
+
+pub fn request(
+    to: &str,
+    host: &str,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+) -> Reply {
+    let mut stream = TcpStream::connect(to).unwrap_or_else(|why| panic!("connect {to}: {why}"));
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+    for (name, value) in headers {
+        text.push_str(&format!("{name}: {value}\r\n"));
+    }
+    text.push_str(&format!(
+        "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    ));
+    stream.write_all(text.as_bytes()).unwrap();
+    let mut raw = Vec::new();
+    let _ = stream.read_to_end(&mut raw);
+    let raw = String::from_utf8_lossy(&raw).into_owned();
+    let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+    let code = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .unwrap_or_else(|| panic!("no status in {head:?}"));
+    Reply {
+        code,
+        head: head.to_string(),
+        body: body.to_string(),
+    }
+}
+
+/// An answer that does not end: the head at once, then the body as it comes.
+pub struct Stream {
+    pub head: String,
+    stream: TcpStream,
+    body: Vec<u8>,
+}
+
+impl Stream {
+    /// A header of the answer.
+    pub fn header(&self, name: &str) -> Option<String> {
+        let prefix = format!("{}:", name.to_ascii_lowercase());
+        self.head.lines().find_map(|line| {
+            let lower = line.to_ascii_lowercase();
+            lower
+                .starts_with(&prefix)
+                .then(|| line[prefix.len()..].trim().to_string())
+        })
+    }
+
+    /// Reads until the body shows `text` (true) or `seconds` pass (false).
+    pub fn sees(&mut self, text: &str, seconds: u64) -> bool {
+        let ends = std::time::Instant::now() + Duration::from_secs(seconds);
+        self.stream
+            .set_read_timeout(Some(Duration::from_millis(100)))
+            .unwrap();
+        while std::time::Instant::now() < ends {
+            if String::from_utf8_lossy(&self.body).contains(text) {
+                return true;
+            }
+            let mut chunk = [0u8; 4096];
+            match self.stream.read(&mut chunk) {
+                Ok(0) => return false,
+                Ok(n) => self.body.extend_from_slice(&chunk[..n]),
+                Err(_) => {}
+            }
+        }
+        String::from_utf8_lossy(&self.body).contains(text)
+    }
+
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
+}
+
+impl Server {
+    /// A POST the page makes whose answer streams.
+    pub fn stream(&self, path: &str, body: &Value) -> Stream {
+        let origin = format!("http://127.0.0.1:{}", self.port);
+        let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
+        let body = body.to_string();
+        let text = format!(
+            "POST {path}?t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: {origin}\r\n\
+             Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            self.token,
+            self.port,
+            body.len()
+        );
+        stream.write_all(text.as_bytes()).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut raw = Vec::new();
+        let mut chunk = [0u8; 1];
+        while !raw.ends_with(b"\r\n\r\n") {
+            match stream.read(&mut chunk) {
+                Ok(1) => raw.push(chunk[0]),
+                _ => break,
+            }
+        }
+        let head = String::from_utf8_lossy(&raw).into_owned();
+        Stream {
+            head,
+            stream,
+            body: Vec::new(),
+        }
+    }
+}

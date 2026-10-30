@@ -1,17 +1,10 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
 //! write: the PR's session if it has one, else a place under the cap, else it waits. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
-use std::path::Path;
-
-use prw_core::clock;
-use prw_core::session::client;
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
 
-/// A session is Starting from its claim until its host answers; this long before a silent host counts as gone.
-const START_GRACE: i64 = 30;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Record {
     pub id: String,
     pub kind: String,
@@ -25,6 +18,19 @@ pub struct Record {
     pub claude: String,
     pub since: i64,
     pub state: String,
+    /// The folder it works in; empty: a folder of its own under the state folder.
+    pub folder: String,
+    /// When its current host began: `since` for the first, the resume's time for a later one.
+    pub began: i64,
+    /// The latest event of its hooks (`stop`, `approval`, `idle`, `end`, `tool`) and when it came.
+    pub event: String,
+    pub event_at: i64,
+    /// What it says it is doing (the Stop hook) and its newest tool call's description with its time.
+    pub now: String,
+    pub tool: String,
+    pub tool_at: i64,
+    /// True after a SessionEnd with no done started it again; a stop clears it.
+    pub restarted: bool,
 }
 
 /// What a claim got.
@@ -32,13 +38,18 @@ pub struct Record {
 pub enum Claim {
     /// The record is made, under this id.
     Placed(String),
+    /// An ended session of this PR (or ticket) and kind is taken up again, under its id: `claude --resume`.
+    Resumed(String),
     /// This live session already holds the PR (or the ticket, when the job has no PR).
     Has(String),
     /// `live` sessions run and the cap is `cap`: the job waits its turn.
     Waits { live: usize, cap: usize },
 }
 
-const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state";
+const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted";
+
+/// The sessions that hold what `?1` (the PR) and `?2` (the ticket) name: the PR's, else a ticket's with no PR.
+const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
 
 fn read(row: &Row) -> rusqlite::Result<Record> {
     Ok(Record {
@@ -51,6 +62,14 @@ fn read(row: &Row) -> rusqlite::Result<Record> {
         claude: row.get(6)?,
         since: row.get(7)?,
         state: row.get(8)?,
+        folder: row.get(9)?,
+        began: row.get(10)?,
+        event: row.get(11)?,
+        event_at: row.get(12)?,
+        now: row.get(13)?,
+        tool: row.get(14)?,
+        tool_at: row.get(15)?,
+        restarted: row.get::<_, i64>(16)? != 0,
     })
 }
 
@@ -63,8 +82,7 @@ pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim
     let tx = store::write(conn).map_err(broken)?;
     let held = tx
         .query_row(
-            "SELECT id FROM sessions WHERE state != 'ended' AND (
-                 (?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))",
+            &format!("SELECT id FROM sessions WHERE state != 'ended' AND {HOLDS}"),
             params![wanted.pr, wanted.key],
             |row| row.get::<_, String>(0),
         )
@@ -84,6 +102,27 @@ pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim
     if live >= cap {
         return Ok(Claim::Waits { live, cap });
     }
+    let before = tx
+        .query_row(
+            &format!(
+                "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                 ORDER BY began DESC LIMIT 1"
+            ),
+            params![wanted.pr, wanted.key, wanted.kind],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(broken)?;
+    if let Some(id) = before {
+        tx.execute(
+            "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
+                 tool = '', tool_at = 0, restarted = 0, folder = ?3 WHERE id = ?1",
+            params![id, wanted.began, wanted.folder],
+        )
+        .map_err(broken)?;
+        tx.commit().map_err(broken)?;
+        return Ok(Claim::Resumed(id));
+    }
     let mut id = wanted.id.clone();
     for round in 2.. {
         let taken: bool = tx
@@ -97,9 +136,8 @@ pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim
         id = format!("{}-{round}", wanted.id);
     }
     tx.execute(
-        &format!(
-            "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting')"
-        ),
+        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7)",
         params![
             id,
             wanted.kind,
@@ -107,7 +145,8 @@ pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim
             wanted.pr,
             wanted.job,
             wanted.claude,
-            wanted.since
+            wanted.since,
+            wanted.folder
         ],
     )
     .map_err(broken)?;
@@ -148,14 +187,78 @@ pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
     .map_err(broken)
 }
 
-/// Ends the records whose host is gone: a place under the cap is given back when its host ends.
-pub fn reap(conn: &mut Connection, state_dir: &Path) -> Result<(), String> {
-    let now = clock::now();
-    for record in live(conn)? {
-        let starting = record.state == "starting" && record.since + START_GRACE > now;
-        if !starting && client::info(state_dir, &record.host).is_err() {
-            set_state(conn, &record.id, "ended")?;
-        }
-    }
-    Ok(())
+/// The session `id`.
+pub fn get(conn: &Connection, id: &str) -> Result<Option<Record>, String> {
+    conn.query_row(
+        &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
+        [id],
+        read,
+    )
+    .optional()
+    .map_err(broken)
+}
+
+/// Every session prw has started, live or ended, newest first.
+pub fn all(conn: &Connection) -> Result<Vec<Record>, String> {
+    let mut query = conn
+        .prepare(&format!(
+            "SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"
+        ))
+        .map_err(broken)?;
+    let rows = query.query_map([], read).map_err(broken)?;
+    rows.collect::<Result<_, _>>().map_err(broken)
+}
+
+/// What an event of a hook changes. A `None` leaves the field as it is.
+#[derive(Default)]
+pub struct Change<'a> {
+    pub state: Option<&'a str>,
+    pub event: &'a str,
+    pub now: Option<&'a str>,
+    pub tool: Option<&'a str>,
+    pub restarted: Option<bool>,
+}
+
+/// Keeps `change` on the session `id`, as of `at`.
+pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), String> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
+             tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
+             restarted = COALESCE(?7, restarted) WHERE id = ?1",
+        params![
+            id,
+            change.state,
+            change.event,
+            at,
+            change.now,
+            change.tool,
+            change.restarted
+        ],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
+/// True when the session's owner reported its done in this run of it (a done before its last resume is not this run's).
+pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
+        params![record.id, record.began],
+        |_| Ok(()),
+    )
+    .optional()
+    .map(|found| found.is_some())
+    .map_err(broken)
+}
+
+/// A session taken up again: a new host begins now.
+pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), String> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "UPDATE sessions SET state = 'starting', began = ?2 WHERE id = ?1",
+        params![id, began],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
 }

@@ -7,6 +7,7 @@ pub mod home;
 pub mod keep;
 pub mod log;
 pub mod paths;
+pub mod session;
 pub mod settings;
 pub mod store;
 pub mod table;

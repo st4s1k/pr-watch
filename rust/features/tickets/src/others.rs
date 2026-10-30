@@ -1,0 +1,135 @@
+//! Questions for others and decisions. A session leaves a question for someone else with `prw question`; the tab lists
+//! it, and your answer (a text and the link to where it was decided) goes to the session, is kept with the question and
+//! becomes a decision of the story, as an agreement you add yourself with its link does. The newest decision wins.
+use std::path::Path;
+
+use prw_core::store::Connection;
+use prw_core::{clock, keep};
+use serde_json::{json, Value};
+
+use crate::{read, words, work};
+
+const DECISIONS: &str = "ticket-decisions";
+/// The longest answer or agreement, in characters: a pasted thread fits.
+const LONGEST: usize = 20000;
+const NO_LINK: &str = "Add the link to where it was decided: a decision is cited by its link";
+
+/// The story a ticket's decisions belong to: its parent's key, else its own.
+fn story_of(conn: &Connection, key: &str) -> String {
+    let data = read::kept(conn);
+    read::all(&data)
+        .into_iter()
+        .find(|row| row["key"] == key)
+        .and_then(|row| row["parent"]["key"].as_str().map(String::from))
+        .unwrap_or_else(|| key.to_string())
+}
+
+/// The decisions of `story`, oldest first.
+pub fn decisions(conn: &Connection, story: &str) -> Vec<Value> {
+    keep::note_get(conn, DECISIONS, story)
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// {story: its decisions, newest first} for the stories that have any.
+fn all_decisions(conn: &Connection, keys: &[&str]) -> Value {
+    let mut shown = serde_json::Map::new();
+    for key in keys {
+        let mut found = decisions(conn, key);
+        if !found.is_empty() {
+            found.reverse();
+            shown.insert(key.to_string(), Value::Array(found));
+        }
+    }
+    Value::Object(shown)
+}
+
+/// The questions for others of the tickets in `keys`, newest first, each with its ticket.
+fn questions(conn: &Connection, keys: &[&str]) -> Vec<Value> {
+    let mut found: Vec<Value> = keys
+        .iter()
+        .flat_map(|key| {
+            words::questions(conn, key).into_iter().map(move |mut one| {
+                one["key"] = json!(key);
+                one
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| b["asked"].as_str().cmp(&a["asked"].as_str()));
+    found
+}
+
+/// The tab's `questions` and `decisions`, for the tickets the read holds.
+pub fn tab(conn: &Connection, keys: &[&str]) -> (Vec<Value>, Value) {
+    (questions(conn, keys), all_decisions(conn, keys))
+}
+
+fn checked(text: &str, link: &str) -> Result<(String, String), String> {
+    let (text, link) = (text.trim(), link.trim());
+    if text.is_empty() || text.chars().count() > LONGEST {
+        return Err(format!("An answer is 1 to {LONGEST} characters"));
+    }
+    let linked = (link.starts_with("http://") || link.starts_with("https://"))
+        && !link.contains(char::is_whitespace);
+    if !linked {
+        return Err(NO_LINK.into());
+    }
+    Ok((text.into(), link.into()))
+}
+
+fn add(
+    conn: &mut Connection,
+    key: &str,
+    (text, link): (&str, &str),
+    question: Option<&str>,
+    now: i64,
+) -> Result<(), String> {
+    let story = story_of(conn, key);
+    let mut all = decisions(conn, &story);
+    let id = format!("d{}", all.len() + 1);
+    all.push(json!({"id": id, "text": text, "link": link, "at": clock::stamp(now), "question": question}));
+    keep::note_put(conn, DECISIONS, &story, &Value::Array(all).to_string())
+        .map_err(|failure| failure.line)
+}
+
+/// Add a decision: an agreement you reached, with its link.
+pub fn decision(
+    conn: &mut Connection,
+    key: &str,
+    (text, link): (&str, &str),
+    now: i64,
+) -> Result<String, String> {
+    let (text, link) = checked(text, link)?;
+    add(conn, key, (&text, &link), None, now)?;
+    Ok(format!("{key}: decision kept"))
+}
+
+/// Your answer to question `id` of `key`: told to its session, kept with the question, and a decision of the story.
+pub fn answer(
+    state_dir: &Path,
+    conn: &mut Connection,
+    (key, id): (&str, &str),
+    (text, link): (&str, &str),
+    now: i64,
+) -> Result<String, String> {
+    let (text, link) = checked(text, link)?;
+    let mut all = words::questions(conn, key);
+    let one = all
+        .iter_mut()
+        .find(|one| one["id"] == id)
+        .ok_or_else(|| format!("{key} has no question {id}"))?;
+    let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
+    let told = format!(
+        "Your user answered question {id} for the {} ({title}): {text}\nWhere it was decided: {link}\nRead it, then \
+         say what you read with `prw decided {key} {id} \"<what you read>\"`.",
+        one["for"].as_str().unwrap_or("others")
+    );
+    one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
+    let sent = work::tell(state_dir, conn, key, &told)
+        .map_err(|why| format!("No session of PR Watch's took your answer: {why}"))?;
+    words::keep_questions(conn, key, &all)?;
+    add(conn, key, (&text, &link), Some(&format!("{key}/{id}")), now)?;
+    Ok(format!("Sent to {sent}"))
+}

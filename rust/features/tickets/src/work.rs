@@ -62,13 +62,27 @@ fn move_by_you(
     version: Option<i64>,
     now: i64,
 ) -> Result<(), String> {
+    move_as(conn, reg, (key, event, "you"), version, now)
+}
+
+fn move_as(
+    conn: &mut Connection,
+    reg: &Registry,
+    (key, event, by): (&str, &str, &str),
+    version: Option<i64>,
+    now: i64,
+) -> Result<(), String> {
     let call = Call {
         tbl: TABLE,
         key,
         event,
-        by: "you",
+        by,
         version,
-        why: Some("pressed on My tickets"),
+        why: Some(if by == "you" {
+            "pressed on My tickets"
+        } else {
+            "Plan by itself"
+        }),
         job_kind: None,
     };
     door::move_key(conn, reg, &call, now)
@@ -212,10 +226,22 @@ pub fn start(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
+    start_by(state_dir, reg, conn, (key, "you"), version, now)
+}
+
+/// Start on `key` as `by`: you, or the app when Plan by itself starts it.
+pub fn start_by(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    (key, by): (&str, &str),
+    version: &Value,
+    now: i64,
+) -> Result<String, String> {
     let pinned = click::pinned(conn, key, version)?;
     match step_of(conn, key).as_deref() {
         None => {}
-        Some("stopped") => return resume(state_dir, reg, conn, key, version, now),
+        Some("stopped") if by == "you" => return resume(state_dir, reg, conn, key, version, now),
         Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
     }
     if let Some(line) = claims::held(conn, key) {
@@ -231,7 +257,7 @@ pub fn start(
         return Err(format!("{key} is not yours in Jira"));
     }
     let work = prepare(state_dir, conn, row)?;
-    move_by_you(conn, reg, (key, "read"), pinned, now)?;
+    move_as(conn, reg, (key, "read", by), pinned, now)?;
     keep_work(conn, key, &work)?;
     match launch_plan(state_dir, row, &work) {
         Ok(said) => {

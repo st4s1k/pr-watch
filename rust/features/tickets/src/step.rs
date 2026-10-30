@@ -52,7 +52,8 @@ fn def(state: Step) -> StateDef {
 
 const SESSION: &[Who] = &[Who::Session];
 const CHECK: &[Who] = &[Who::Check];
-const YOU_OR_SESSION: &[Who] = &[Who::You, Who::Session];
+/// Build it is yours, or the Build switch's (the app), or the session's own word.
+const BUILDERS: &[Who] = &[Who::You, Who::App, Who::Session];
 const CHECK_OR_SESSION: &[Who] = &[Who::Check, Who::Session];
 const YOU: &[Who] = &[Who::You];
 const CHECK_OR_YOU: &[Who] = &[Who::Check, Who::You];
@@ -88,7 +89,7 @@ fn moves() -> Vec<Move<Step>> {
         (Step::Plan, "written", Step::PlanReady, SESSION),
         (Step::Waits, "sibling_done", Step::Plan, CHECK),
         (Step::PlanReady, "changes", Step::Plan, SESSION),
-        (Step::PlanReady, "build_it", Step::Build, YOU_OR_SESSION),
+        (Step::PlanReady, "build_it", Step::Build, BUILDERS),
         (Step::Build, "test", Step::Test, SESSION),
         (Step::Test, "fix", Step::Build, SESSION),
         (Step::Test, "pr_opened", Step::Pr, SESSION),

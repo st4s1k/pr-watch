@@ -44,6 +44,9 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/stop", post(stop))
         .route("/api/tickets/resume", post(resume))
         .route("/api/tickets/answer", post(answer))
+        .route("/api/tickets/auto", post(auto))
+        .route("/api/tickets/question", post(question))
+        .route("/api/tickets/decision", post(decision))
 }
 
 /// Run `job` on a thread that may block, and answer with its (status, body).
@@ -168,17 +171,31 @@ fn key_of(request: &Value) -> String {
     request["key"].as_str().unwrap_or("").to_string()
 }
 
-/// Start: {"key", "version"}: the repo picked, a checkout of its own, the plan session.
+/// Start: {"key", "version", "full"}: the repo picked, a checkout of its own, the plan session; "full": false starts it
+/// with Fully automatic off.
 async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, request, |shared, registry, conn, request| {
-        prw_tickets::start(
+        let key = key_of(request);
+        let said = prw_tickets::start(
             &shared.state_dir,
             registry,
             conn,
-            &key_of(request),
+            &key,
             &request["version"],
             clock::now(),
-        )
+        )?;
+        if request["full"] == false {
+            prw_tickets::fully_automatic(conn, &key, false)?;
+        }
+        Ok(said)
+    })
+    .await
+}
+
+/// The card's Fully automatic switch: {"key", "on"}.
+async fn auto(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |_, _, conn, request| {
+        prw_tickets::fully_automatic(conn, &key_of(request), request["on"] == true)
     })
     .await
 }
@@ -239,6 +256,35 @@ async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
             conn,
             &key_of(request),
             &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Send under a question for others: {"key", "id", "text", "link"}.
+async fn question(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, _, conn, request| {
+        let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
+        prw_tickets::answer_question(
+            &shared.state_dir,
+            conn,
+            (&key_of(request), &text("id")),
+            (&text("text"), &text("link")),
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// Add a decision: {"key", "text", "link"}.
+async fn decision(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |_, _, conn, request| {
+        let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
+        prw_tickets::decision(
+            conn,
+            &key_of(request),
+            (&text("text"), &text("link")),
             clock::now(),
         )
     })

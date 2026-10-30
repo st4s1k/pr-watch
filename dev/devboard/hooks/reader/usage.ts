@@ -8,6 +8,7 @@
 // 2.0 % at 08:00, 1.2 % a day), you about 7.6 % a work day"; auto: "builds 3.1 % of their 4.0 % (1.0 % under the calendar)")
 // and when their line reaches it ("on pace again about"), and the series their course beside the week's. Auto (daily)'s
 // pieces are state/gate-pieces.json (usage/pieces.ts), this week's only. The mode and its numbers: gatemode.ts.
+// The window's read (kept) runs no usage: it takes the kept lines whatever their age (board-window/src/slow.rs keeps them).
 import type { GatePiece, LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
@@ -61,8 +62,9 @@ export async function pauseAts(io: Io, f: Files): Promise<PauseAts> {
 
 // What run-queue.sh usage says with `args`, the part `pick` takes: the one kept in state/<name> when younger than a
 // minute (and than gate.json), else a new one, written whole (another session may read it)
-async function keptRun(io: Io, f: Files, name: string, args: string[], pick: (out: string) => string) {
+async function keptRun(io: Io, f: Files, name: string, args: string[], pick: (out: string) => string, keptOnly = false) {
   const kept = f.at(name)
+  if (keptOnly) return (await io.read(kept)) ?? ''
   const stat = await io.stat(kept)
   const gate = await io.stat(f.gate)
   if (stat && io.now.getTime() - stat.mtimeMs < KEEP_MS && !(gate && gate.mtimeMs > stat.mtimeMs)) {
@@ -75,9 +77,9 @@ async function keptRun(io: Io, f: Files, name: string, args: string[], pick: (ou
 }
 
 // The week hour by hour; nothing when usage.ts gave none or something else
-async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
+async function seriesOf(io: Io, f: Files, keptOnly: boolean): Promise<Pick<Usage, 'series'>> {
   try {
-    const s = JSON.parse(await keptRun(io, f, '.progress-series', ['--series'], (out) => out) || '{}') as Partial<WeekSeries>
+    const s = JSON.parse(await keptRun(io, f, '.progress-series', ['--series'], (out) => out, keptOnly) || '{}') as Partial<WeekSeries>
     const ok = Array.isArray(s.points) && s.points.length > 0 && typeof s.from === 'number' && typeof s.opens === 'number'
       && Array.isArray(s.days) && s.days.length === 7
     if (!ok) return {}
@@ -92,8 +94,8 @@ async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
 // The week (and its tenths when usage.ts says them), the 5 h window and the pace line, with the gate's points (0 when
 // gate.json has none) and its times, and with `series` the week every 15 minutes; null when usage.ts gave nothing. With a
 // calibration, where the pace line starts and ends, for the time builds go on again (gate.ts)
-export async function usage(io: Io, f: Files, series = false): Promise<Usage | null> {
-  const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '')
+export async function usage(io: Io, f: Files, series = false, keptOnly = false): Promise<Usage | null> {
+  const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '', keptOnly)
   const m = /(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?/.exec(line)
   if (!m) return null
   const calendar = /calendar (\d+(?:\.\d+)?) %, (on pace|\d+(?:\.\d+)? (?:points|%) (?:ahead|behind|to spare))/.exec(line)
@@ -126,7 +128,7 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
     gate_gap: gap, gate_resume: rule.resume !== false, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
     estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...(builds ? { gate_builds: Number(builds[1]) + (from ? Number(from[1]) : 0) } : {}),   // a rate's is today's: from the day's start on
-    ...(daily ? await piecesOf(io, f, reset, pace_line ? iso(pace_line.from) : null) : {}), ...await unitsOf(io, f), ...(pace_line ? { pace_line } : {}), ...(series ? await seriesOf(io, f) : {}) }
+    ...(daily ? await piecesOf(io, f, reset, pace_line ? iso(pace_line.from) : null) : {}), ...await unitsOf(io, f), ...(pace_line ? { pace_line } : {}), ...(series ? await seriesOf(io, f, keptOnly) : {}) }
 }
 
 // The curves' numbers of gate.json (curve.ts), each its default when it has none

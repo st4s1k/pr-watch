@@ -1,7 +1,8 @@
 // The board's window: the dev board's cards, top to bottom, drawn with egui's own widgets from the read of
-// `run-queue.sh progress --peek --json` (live.rs keeps it up to date; fixtures/read.json is the read of 2026-10-29 05:58
-// the tests draw), with the chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a
-// run-queue.sh command (run.rs) and never edits a file.
+// `run-queue.sh progress --peek --json --kept` (live.rs keeps it up to date; slow.rs runs git fetch and the usage call
+// beside it; fixtures/read.json is the read of 2026-10-29 05:58 the tests draw), with the
+// chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a run-queue.sh command
+// (run.rs) and never edits a file.
 mod area;
 mod budget;
 mod cards;
@@ -37,6 +38,7 @@ mod runners;
 mod settings;
 mod setup;
 mod side;
+pub mod slow;
 mod tables;
 mod theme;
 mod usage;

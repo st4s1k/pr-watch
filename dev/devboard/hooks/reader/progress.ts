@@ -53,6 +53,7 @@ export type Options = {
   peek?: boolean                                    // leave the time of the last look as it was
   since?: string                                    // released since then (ISO), else today's (the board: since the last look)
   all?: boolean                                     // released in the last 12 h
+  kept?: boolean                                    // the window's read: no git fetch, no usage call (board-window/src/slow.rs runs them)
   series?: boolean                                  // the week hour by hour, for the chart or the words under the bar
   given?: { log?: string; work?: string; testsJob?: string; gate?: string }   // other files, for a check of a state
 }
@@ -98,7 +99,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const rustLines = tagged(log, RUST)                     // the Rust runner's
   const table = await ps(io)
   const tree = await treeOf(io, table, 'pr-watch-bugs')
-  await fetch(io, f, opts.json)
+  if (!opts.kept) await fetch(io, f, opts.json)
   const subjects = subjectsOf(io)
   const after_ = (l: string) => (stamp(l)?.getTime() ?? 0) > start.getTime()
   const today = !(opts.json || opts.since || opts.all)   // /progress tells today's releases (specs/progress-format.txt), else
@@ -132,7 +133,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     api_credit: await exists(io, f.at('api-key.on')), cloud_on: await exists(io, f.at('cloud.on')), credit: await readCredit(io, f.at('api-credit.json')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
-    usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
+    usage: await usage(io, f, opts.series, opts.kept), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }
   if (modeOf(asRecord(await readJson(io, f.gate))) === 'whole') data.runner.paused = null   // the whole week: the gate holds nothing, whatever an old line says

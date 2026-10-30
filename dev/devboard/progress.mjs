@@ -1,9 +1,9 @@
 // /progress outside the board: the same read (hooks/reader/), by node, for what is no Claude Code session (the
 // progress skill through run-queue.sh progress, a check by hand):
-//   node progress.mjs [--since ISO|--all] [--peek] [--json] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]
+//   node progress.mjs [--since ISO|--all] [--peek] [--json] [--kept] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]
 // Prints /progress's lines, or with --json what the board window draws (the read with sessions.cleanup, the sessions
 // Clean up ends; the window makes the chart's numbers itself), or with --suite TAG the tests job's log of that release as JSON.
-// Remembers the time of this look in
+// --kept (the window's read): no git fetch and no usage call, it takes the usage lines the window keeps. Remembers the time of this look in
 // state/.progress-seen; --peek leaves it as it was. --tests-job, --log and --gate read other files.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
@@ -18,11 +18,11 @@ import { text } from './hooks/reader/words.ts'
 
 const args = process.argv.slice(2)
 const arg = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-const FLAGS = ['--peek', '--json', '--all']
+const FLAGS = ['--peek', '--json', '--kept', '--all']
 const VALUED = ['--since', '--suite', '--tests-job', '--log', '--gate']
 const unknown = args.filter((a, i) => a.startsWith('-') ? !FLAGS.includes(a) && !VALUED.includes(a) : !VALUED.includes(args[i - 1]))
 if (unknown.length) {                                // --help, a typo: say how, read nothing
-  console.error('usage: node progress.mjs [--since ISO|--all] [--peek] [--json] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]')
+  console.error('usage: node progress.mjs [--since ISO|--all] [--peek] [--json] [--kept] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]')
   process.exit(2)
 }
 const tools = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -79,7 +79,7 @@ if (arg('--suite')) {                                // the tests job's log of o
   process.exit(0)
 }
 const given = { log: arg('--log'), testsJob: arg('--tests-job'), gate: arg('--gate') }
-const { data, from } = await read(io, { json: args.includes('--json'), series: args.includes('--json'), peek: args.includes('--peek'), since: arg('--since'),
+const { data, from } = await read(io, { json: args.includes('--json'), series: args.includes('--json'), peek: args.includes('--peek'), kept: args.includes('--kept'), since: arg('--since'),
   all: args.includes('--all'), given })
 if (args.includes('--json')) {
   if (data.sessions) data.sessions.cleanup = cleanable(data.sessions)

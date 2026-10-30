@@ -13,7 +13,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use eframe::egui::accesskit::Role;
 use egui_kittest::{Harness, HarnessBuilder};
 
-type H = Harness<'static, Board>;
+pub type H = Harness<'static, Board>;
 
 pub const READ: &str = include_str!("../../fixtures/read.json");
 pub const WIDE: f32 = 1100.0;

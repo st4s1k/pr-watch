@@ -184,6 +184,22 @@ fn the_sessions_card_ends_a_runners_session_and_cleans_up_idle_ones() {
 }
 
 #[test]
+fn each_session_row_has_session_and_the_pr_watch_ones_no_end() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Sessions");
+    let sessions = in_sessions(&h, "Session").len();
+    let others = list_names(&read()["sessions"]["other"]).len();
+    let runners = read()["sessions"]["runner"].as_array().unwrap().len();
+    assert_eq!(sessions, runners + others, "one Session per row");
+    assert_eq!(in_sessions(&h, "End").len(), runners, "End only for the runners' rows");
+    in_sessions(&h, "Session")[0].click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["session-window 84603 build"]);
+}
+
+#[test]
 fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_cloud() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
@@ -324,8 +340,8 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     for n in &names {
         assert!(h.query_by_label(n.as_str()).is_some(), "{n} shows once pressed");
     }
-    // a name opens that session; End asks first
-    h.get_by_label(names[0].as_str()).click();
+    // each row has Session (opens it) then End (asks first)
+    in_sessions(&h, "Session").last().unwrap().click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert!(rec.calls()[0].starts_with("session-window "), "{:?}", rec.calls());
@@ -350,6 +366,14 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
         })
         .count();
     assert_eq!(seen, 6, "six rows show; the rest scroll");
+}
+
+/// The buttons called `name` inside the Sessions card
+fn in_sessions<'a>(h: &'a common::H, name: &'a str) -> Vec<egui_kittest::Node<'a>> {
+    let frame = common::card(h, "SESSIONS").frame;
+    h.query_all(By::new().label(name).role(Role::Button))
+        .filter(|n| frame.contains(n.rect().center()))
+        .collect()
 }
 
 fn list_names(v: &Value) -> Vec<String> {

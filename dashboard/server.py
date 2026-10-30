@@ -228,6 +228,7 @@ What fails here goes to errors.log too (prwatch.report): a repo GitHub does not 
 (Shut down, Power on, Check now, a reloaded watcher), the setup's install, uninstall and permission rules, updates, and a
 setup request that breaks.
 """
+import contextlib
 import fcntl
 import json
 import os
@@ -985,11 +986,8 @@ def said(results, limit=4):
 def log_sizes():
     sizes = {}
     for name in ("events.log", "actions.log"):
-        try:
-            found = os.stat(os.path.join(WATCH_DIR, name))
-            sizes[name] = (found.st_ino, found.st_size)
-        except OSError:
-            sizes[name] = (None, 0)
+        with contextlib.suppress(OSError):
+            sizes[name] = os.stat(os.path.join(WATCH_DIR, name))
     return sizes
 
 
@@ -998,8 +996,8 @@ def new_lines(sizes):
     for name, source in (("events.log", "event"), ("actions.log", "action")):
         try:
             with open(os.path.join(WATCH_DIR, name)) as log:
-                inode, size = sizes.get(name, (None, 0))
-                log.seek(size if os.fstat(log.fileno()).st_ino == inode else 0)   # another file: the day's move (bin/logs/)
+                seen = sizes.get(name)
+                log.seek(seen.st_size if seen and os.fstat(log.fileno()).st_ino == seen.st_ino else 0)   # else: the day's move (bin/logs/)
                 for line in log.read().splitlines():
                     if LOG_LINE.match(line):
                         lines.append((line.partition(" ")[2], source))

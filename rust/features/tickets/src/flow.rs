@@ -288,7 +288,7 @@ mod tests {
     fn a_waiting_subtask_goes_on_when_nothing_blocks_it() {
         let mut waiting = facts(&[], false);
         assert_eq!(event("waits", &waiting).unwrap().0, "sibling_done");
-        waiting.blocker = Some("API-2");
+        waiting.blocker = Some("ABC-2");
         assert_eq!(event("waits", &waiting), None);
     }
 

@@ -1,56 +1,43 @@
 #!/usr/bin/python3
-"""One dev session per ticket and repo: every PR of a ticket in a repo tells the same Claude session, chosen once
-(bin/devtell.py tells it); a story with PRs in several repos has one session per repo (bin/devsession/tiekey.py). The PR's ticket
-is the story of the key it names (its review's, else its branch's or title's: bin/cards/ticketkey.py; a subtask's story:
-bin/tickets/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions: yours that run on
-the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name carries the ticket's
-key, its story's label (bin/tickets/ticketlabels.py) or the PR's own key; the most recent discussion first
-(bin/devsession/devsession.py). One named for another story is none of them. The first one seen, one in a clone of the PR's repo
-before the others, then one named for the ticket, becomes the ticket's session in that repo and keeps it, also on
-another branch, until you pick another (Change session on a card); another on the ticket gets nothing. The first choice
-after an update keeps the session the PR told before. While Jira is asked for a subtask's story nobody is chosen; a
-choice kept under the subtask's own key (its story was not known then) moves to the story. A session that gets a new
-id in the same process (/clear) stays the ticket's. When it ends, PR Watch says so once (actions.log) and every card
-of the ticket asks which one is told next; nothing is told meanwhile. One that comes back is the ticket's again.
-While the story builds by itself (bin/fixsession.py), each PR of it is a ticket of its own ("<repo>#<PR>", "fix"):
-none of your sessions is picked for it, not even the story's implementing one, and a prompt on its branch hears
-nothing; only the fix session Auto-fix starts for it, or one you give it on the card, is its session. The name table
-(bin/sessions/, bin/fixname.py) decides which window is the PR's: one named for another PR is dropped.
+"""One dev session per ticket and repo: every PR of a ticket in a repo tells the same Claude session, chosen once (bin/devtell.py tells it); a story with
+PRs in several repos has one session per repo (bin/devsession/tiekey.py). The PR's ticket is the story of the key it names (its review's, else its
+branch's or title's: bin/cards/ticketkey.py; a subtask's story: bin/tickets/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>").
+The ticket's sessions: yours that run on the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name carries the
+ticket's key, its story's label (bin/tickets/ticketlabels.py) or the PR's own key; the most recent discussion first (bin/devsession/devsession.py).
+One named for another story is none of them. The first one seen, one in a clone of the PR's repo before the others, then one named for the ticket,
+becomes the ticket's session in that repo and keeps it, also on another branch, until you pick another (Change session on a card); another on the
+ticket gets nothing. The first choice after an update keeps the session the PR told before. While Jira is asked for a subtask's story nobody is
+chosen; a choice kept under the subtask's own key (its story was not known then) moves to the story. A session that gets a new id in the same process
+(/clear) stays the ticket's. When it ends, PR Watch says so once (actions.log) and every card of the ticket asks which one is told next; nothing is
+told meanwhile. One that comes back is the ticket's again. While the story builds by itself (bin/fixsession.py), each PR of it is a ticket of its own
+("<repo>#<PR>", "fix"): none of your sessions is picked for it, not even the story's implementing one, and a prompt on its branch hears nothing; only
+the fix session Auto-fix starts for it, or one you give it on the card, is its session. The name table (bin/sessions/, bin/fixname.py) decides which
+window is the PR's: one named for another PR is dropped.
 
-A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card (the
-session's name's menu, "Give #N to it"): either ties the ticket in that repo to it, and PR Watch's own pick ("the first
-on it") only proposes until then: the card says "picked by PR Watch". A pick never replaces a claim; a claim replaces
-anything. A session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is never picked for it
-again; a pick of one named for another story is dropped at the next send, and the ticket chooses again; so is a pick
-outside the PR's repo once one in a clone of it is on the ticket.
+A session claims a PR with `pr-watch-ctl.sh claim <repo> <pr>` (bin/claims.py), or you give it one on the card (the session's name's menu, "Give #N to
+it"): either ties the ticket in that repo to it, and PR Watch's own pick ("the first on it") only proposes until then: the card says "picked by PR
+Watch". A pick never replaces a claim; a claim replaces anything. A session that let the PR go (unclaim) or said "not mine" for it (bin/answers.py) is
+never picked for it again; a pick of one named for another story is dropped at the next send, and the ticket chooses again; so is a pick outside the
+PR's repo once one in a clone of it is on the ticket.
 
-Kept in <state_dir>/ticketsessions.json: {ticket in a repo (bin/devsession/tiekey.py): {"session", "name", "pid", "at", "why",
-"claimed": "session" (it ran claim), "card" (you gave it) or "start" (a session Auto-fix started has it from its launch:
-bin/takeover.py; until it is first seen running, nobody is told and it is not seen gone), "ended": when it was seen
-gone}}; name and pid follow the session's newest process (a rename, a resume: follow()). While one Auto-fix started has
-the ticket, another's claim is refused: it is taken.
+Kept in <state_dir>/ticketsessions.json: {ticket in a repo (bin/devsession/tiekey.py): {"session", "name", "pid", "at", "why", "claimed": "session"
+(it ran claim), "card" (you gave it) or "start" (a session Auto-fix started has it from its launch: bin/takeover.py; until it is first seen running,
+nobody is told and it is not seen gone), "ended": when it was seen gone}}; name and pid follow the session's newest process (a rename, a resume:
+follow()). While one Auto-fix started has the ticket, another's claim is refused: it is taken.
 
-Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
-changed which got the findings: "this is error prone", then "one dev session per ticket". Per repo: bin/devsession/tiekey.py.
-"""
-import os
-import sys
+Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click changed which got the findings:
+"this is error prone", then "one dev session per ticket". Per repo: bin/devsession/tiekey.py."""
+import os, sys  # noqa: E401
 from datetime import timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from devsession.api import devsession  # noqa: E402
-import devtell  # noqa: E402
-import fixname  # noqa: E402
-import fixsession  # noqa: E402
-from devsession.api import ticketnames  # noqa: E402
+from devsession.api import devsession, ticketnames, tiekey  # noqa: E402
+import devtell, fixname, fixsession, prwatch, selfreview  # noqa: E402,E401
 from health import api as health  # noqa: E402
-import prwatch  # noqa: E402
-import selfreview  # noqa: E402
 from cards.api import ticketkey  # noqa: E402
 from tickets.api import ticketroot  # noqa: E402
-from devsession.api import tiekey  # noqa: E402
 from core import clock, files  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402

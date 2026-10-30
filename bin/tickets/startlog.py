@@ -5,9 +5,11 @@ at once, with the last step it reached and the error line it left."""
 from __future__ import annotations
 
 import os
-import subprocess
+import sys
 
-from tickets import work
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import alive  # noqa: E402
+from tickets import work  # noqa: E402
 
 LOG, PID = "start.log", "start.pid"
 STEP = "step: "
@@ -29,25 +31,13 @@ def kept(state_dir: str, key: str, pid: int) -> None:
         handle.write(str(pid))
 
 
-def gone(pid: int) -> bool:
-    """True when no process `pid` runs (a zombie, ended and not yet reaped, is gone too)."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    except OSError:
-        return False
-    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False)
-    return state.stdout.strip().startswith("Z")
-
-
 def stopped(state_dir: str, key: str) -> str:
     """Why the start of ticket `key` is over, "" while its process runs or when none was kept: "its start stopped
     after <last step>" and, when it printed one, ": <its last error line>"."""
     try:
         with open(path(state_dir, key, PID), encoding="utf-8") as handle:
             pid = int(handle.read().strip())
-        if not gone(pid):
+        if alive.alive_pid(pid) is not False:
             return ""
         with open(path(state_dir, key, LOG), encoding="utf-8", errors="replace") as handle:
             lines = [line.strip() for line in handle if line.strip()]

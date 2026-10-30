@@ -40,27 +40,14 @@ from myprs import api as myprs  # noqa: E402
 from checksession import api as checksession  # noqa: E402
 from tickets.api import ticketauto  # noqa: E402
 from devsession.api import claimwait  # noqa: E402
-import devcheckouts  # noqa: E402
-import ticketcheckouts  # noqa: E402
-import devintro  # noqa: E402
-import devstart  # noqa: E402
-import devtell  # noqa: E402
+import devcheckouts, ticketcheckouts, devintro, devstart, devtell  # noqa: E402,E401
 from myprs.api import findingwords  # noqa: E402
 import handchange  # noqa: E402
 from health import api as health  # noqa: E402
-import needsyou  # noqa: E402
-import oneturn  # noqa: E402
-import prwatch  # noqa: E402
+import needsyou, oneturn, prwatch  # noqa: E402,E401
 from reviews import api as reviews  # noqa: E402
-import pushfixes  # noqa: E402
-import reviewowes  # noqa: E402
-import selfreview  # noqa: E402
-import teamcarry  # noqa: E402
-import tellcard  # noqa: E402
-import threadreview  # noqa: E402
-import threadsender  # noqa: E402
-import ticketsession  # noqa: E402
-import waitmark  # noqa: E402
+import pushfixes, reviewowes, selfreview, teamcarry, tellcard, threadreview, threadsender  # noqa: E402,E401
+import ticketsession, waitmark  # noqa: E402,E401
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from netpause import api as netpause  # noqa: E402

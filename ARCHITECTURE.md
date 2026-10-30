@@ -311,6 +311,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/newerreview.py` | `bin/reviews/` | reviews, the rest |
 | `bin/nowhook.py` | the host | none: it stays (the old path of `bin/devsession/nowhook.py`: the Stop hook in the launch settings of sessions started before the move) |
 | `bin/openlist.py` | `bin/thread/` | the threads, the rest |
+| `bin/oneturn.py` | `bin/thread/` | the threads, the rest |
 | `bin/ownerclash.py` | `bin/tickets/` | the ticket state machine, step 1: its owner rules |
 | `bin/owners.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/passapproval.py` | `bin/reviews/` | reviews, the rest |
@@ -394,6 +395,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/threadsays.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadsender.py` | `bin/thread/` | the threads, the rest |
 | `bin/ticketchatmirror.py` | the host | none: it stays (puts what a ticket's session says in its chat: `bin/ticketchat/`) |
+| `bin/ticketcheckouts.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketdraftctl.py` | the host | none: it stays (the top of `bin/newticket/`'s command) |
 | `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |

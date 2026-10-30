@@ -1,12 +1,6 @@
 """New ticket on the test kit (tests/kit.py): the chat of its spec, the draft its session builds with `ticket-draft`, and
 the Jira ticket PR Watch's server creates or edits only on a press. A fake Jira: no real Jira write, seconds."""
-import io
-import json
-import os
-import sys
-import threading
-import time
-import unittest
+import io, json, os, sys, threading, time, unittest  # noqa: E401
 from contextlib import redirect_stderr, redirect_stdout
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -53,29 +47,24 @@ class Acts:
     def __init__(self):
         self.closed = []
 
-    def ctl(self):
-        return "/pr-watch/bin/pr-watch-ctl.sh"
+    def ctl(self): return "/pr-watch/bin/pr-watch-ctl.sh"
 
     def launch(self, config, record, prompt, tools):
         return {"session": "s1", "tmux": f"pr-watch+chat-{record['id']}", "model": "m", "effort": "e"}
 
-    def tell(self, config, record, text, once=""):
-        return True, ""
+    def tell(self, config, record, text, once=""): return True, ""
 
-    def reachable(self, config, record):
-        return True
+    def reachable(self, config, record): return True
 
     def later(self, chat_id, work):
         work()
 
-    def ended(self, config, record):
-        return ""
+    def ended(self, config, record): return ""
 
     def close(self, config, record, why):
         self.closed.append(why)
 
-    def live(self, state_dir, record):
-        return None
+    def live(self, state_dir, record): return None
 
 
 class Ticket(unittest.TestCase):

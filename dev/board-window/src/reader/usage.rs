@@ -1,7 +1,7 @@
 // The usage fields that files alone give (gate.json, gate-held.json, usage-calibration.json): the gate's points, gap and
 // resume, whether a wait holds, and the M units in 1 % of the week and of the 5-hour window. The twin of the same fields in
-// devboard/hooks/reader/usage.ts; the numbers from run-queue.sh usage's line stay node's until a later part.
-use super::{number, record, Kept};
+// devboard/hooks/reader/usage.ts; the numbers of run-queue.sh usage's line come from usageline.rs, the kept line.
+use super::{number, record, usageline, Kept};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -28,6 +28,11 @@ pub fn overlay(kept: &mut Kept, tools: &Path, usage: &mut Value) {
     let Some(usage) = usage.as_object_mut() else {
         return;
     };
+    let line = kept.read(&tools.join("state/.progress-usage")).unwrap_or_default();
+    if let Some(fields) = line.lines().nth(1).and_then(usageline::fields) {
+        usage.remove("week_used");
+        usage.extend(fields);
+    }
     let rule = record(kept.json(&tools.join("state/gate.json")).as_ref());
     let points = rule.get("points").and_then(Value::as_f64).unwrap_or(0.0);
     let gap = rule.get("gap").and_then(Value::as_f64).filter(|g| *g >= 0.0);

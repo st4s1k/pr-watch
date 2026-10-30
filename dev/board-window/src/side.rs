@@ -2,8 +2,9 @@
 // runners' and yours side by side; its Log opens the log under it), Released (a table of the releases), as the
 // terminal board's Waiting.tsx, Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{section, Head};
-use crate::controls::{action, dot, menu_action, session_buttons, Kind};
+use crate::controls::{action, menu_action, Kind};
 use crate::run::cmd;
+use crate::sessionrow::{session_row, SessionRow};
 use crate::icons::Icon;
 use crate::parts::{fact, fill, grid};
 use crate::read::{count, list, num, text};
@@ -111,20 +112,22 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             ui.columns(2, |c| {
                 c[0].label(RichText::new("Runners").font(semibold(BODY)).color(TEXT2));
                 for x in &runner {
-                    c[0].horizontal(|ui| {
-                        dot(ui, crate::theme::GREEN, true);
-                        let words = format!(
-                            "{} {}, busy {} min",
-                            text(x, "lane"),
-                            text(x, "label"),
-                            count(x, "minutes")
-                        );
-                        ui.add(Label::new(RichText::new(words).color(TEXT)).truncate());
-                        let open = cmd(&["session-window", text(x, "pid"), text(x, "label")]);
-                        let end = cmd(&["endsession", text(x, "pid"), "runner"]);
-                        let way = format!("End the {} session", text(x, "label"));
-                        session_buttons(ui, b, text(x, "label"), open, Some((way.as_str(), end)));
-                    });
+                    let name = format!("{} {}", text(x, "lane"), text(x, "label"));
+                    let end = cmd(&["endsession", text(x, "pid"), "runner"]);
+                    let way = format!("End the {} session", text(x, "label"));
+                    session_row(
+                        &mut c[0],
+                        b,
+                        SessionRow {
+                            dot: Some((crate::theme::GREEN, true)),
+                            name: &name,
+                            owner: text(x, "label"),
+                            state: format!("busy {} min", count(x, "minutes")),
+                            path: "",
+                            open: cmd(&["session-window", text(x, "pid"), text(x, "label")]),
+                            end: Some((way.as_str(), end)),
+                        },
+                    );
                     let cost = format!(
                         "pid {}, {:.2} M units so far",
                         text(x, "pid"),
@@ -141,21 +144,20 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                         .color(TEXT2),
                 );
                 for x in &other {
-                    c[1].horizontal(|ui| {
-                        let busy = text(x, "state") == "busy";
-                        dot(ui, crate::theme::ACCENT, busy);
-                        ui.add(Label::new(RichText::new(text(x, "name")).color(TEXT)).truncate());
-                        ui.label(
-                            RichText::new(format!(
-                                "{}, {}",
-                                text(x, "state"),
-                                age(count(x, "minutes"))
-                            ))
-                            .color(TEXT3),
-                        );
-                        let open = cmd(&["session-window", text(x, "pid"), text(x, "name")]);
-                        session_buttons(ui, b, text(x, "name"), open, None);
-                    });
+                    let state = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
+                    session_row(
+                        &mut c[1],
+                        b,
+                        SessionRow {
+                            dot: Some((crate::theme::ACCENT, text(x, "state") == "busy")),
+                            name: text(x, "name"),
+                            owner: text(x, "name"),
+                            state,
+                            path: "",
+                            open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
+                            end: None,
+                        },
+                    );
                 }
                 away_sessions(&mut c[1], b, &away);
             });
@@ -197,16 +199,21 @@ fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
                     ui.spacing_mut().item_spacing.y = 0.0; // rows of 22 px, no gap
                     ui.spacing_mut().button_padding.y = 2.0;
                     for x in away {
-                        ui.horizontal(|ui| {
-                            ui.set_height(22.0);
-                            ui.label(RichText::new(text(x, "name")).color(TEXT));
-                            let how = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
-                            ui.label(RichText::new(format!("{}  {how}", text(x, "folder"))).color(TEXT3));
-                            let open = cmd(&["session-window", text(x, "pid"), text(x, "name")]);
-                            let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
-                            let way = format!("End {}", text(x, "name"));
-                            session_buttons(ui, b, text(x, "name"), open, Some((way.as_str(), end)));
-                        });
+                        let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
+                        let way = format!("End {}", text(x, "name"));
+                        session_row(
+                            ui,
+                            b,
+                            SessionRow {
+                                dot: None,
+                                name: text(x, "name"),
+                                owner: text(x, "name"),
+                                state: format!("{}, {}", text(x, "state"), age(count(x, "minutes"))),
+                                path: text(x, "folder"),
+                                open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
+                                end: Some((way.as_str(), end)),
+                            },
+                        );
                     }
                 });
         });

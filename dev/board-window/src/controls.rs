@@ -76,18 +76,9 @@ pub fn menu_action(
     }
 }
 
-/// A session row's end: Session (opens it in a window of its own), then End, a filled red square that asks first
-/// (the maintainer, 2026-10-30: "the end is filled red square and before the end is a session button"). `end` is
-/// None for a session that only opens
-pub fn session_buttons(
-    ui: &mut Ui,
-    b: &mut Board,
-    name: &str,
-    open: Cmd,
-    end: Option<(&str, Cmd)>,
-) {
-    quiet(ui, b, Icon::Session, "Session", name, true, open);
-    let Some((way, cmd)) = end else { return };
+/// A session row's End: a filled red square that asks first (the maintainer, 2026-10-30: "the end is filled red square
+/// and before the end is a session button"); `way` is the ask, `cmd` runs when it is picked
+pub fn end_button(ui: &mut Ui, b: &mut Board, way: &str, cmd: Cmd) {
     let (rect, res) = ui.allocate_exact_size(vec2(QUIET, QUIET), Sense::click());
     let res = res.on_hover_text("End");
     res.widget_info(|| WidgetInfo::labeled(Role::Button, true, "End"));

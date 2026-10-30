@@ -112,7 +112,7 @@ fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64, web: &str) {
                 .font(semibold(BODY))
                 .color(TEXT),
         )
-        .truncate(),
+        .wrap(),
     );
     let cost = |k| match num(f, k) / unit.max(1e-6) {
         x if x < 0.1 => "under 0.1 %".to_string(),

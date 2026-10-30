@@ -54,6 +54,7 @@ const SESSION: &[Who] = &[Who::Session];
 const CHECK: &[Who] = &[Who::Check];
 const YOU_OR_SESSION: &[Who] = &[Who::You, Who::Session];
 const CHECK_OR_SESSION: &[Who] = &[Who::Check, Who::Session];
+const YOU: &[Who] = &[Who::You];
 const CHECK_OR_YOU: &[Who] = &[Who::Check, Who::You];
 const STOPPERS: &[Who] = &[Who::App, Who::Check, Who::You];
 const RESUMERS: &[Who] = &[Who::App, Who::You];
@@ -105,6 +106,7 @@ fn moves() -> Vec<Move<Step>> {
     }
     for from in WORKING {
         rows.push((from, "reassigned", Step::NotYours, CHECK_OR_YOU));
+        rows.push((from, "claimed", Step::NotYours, YOU));
     }
     for from in [Step::Read, Step::Plan, Step::Build, Step::Test] {
         rows.push((from, "stop", Step::Stopped, STOPPERS));

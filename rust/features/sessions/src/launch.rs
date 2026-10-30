@@ -73,6 +73,12 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
     let kind = Kind::parse(&session.kind)
         .ok_or_else(|| format!("{} is no kind of session", session.kind))?;
     let (repo, pr) = session.pr.split_once('#').unwrap_or((&session.pr, ""));
+    // a ticket's session has no PR yet: its repo is the one its folder is made for
+    let repo = if repo.is_empty() {
+        repo_of_ticket_folder(&session.folder, &session.key)
+    } else {
+        repo
+    };
     let job = Job {
         kind,
         repo,
@@ -86,6 +92,15 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
     let claude = env::claude()?;
     record::restart(&mut conn, id, clock::now())?;
     go(&mut conn, state_dir, &job, &session, &claude, true)
+}
+
+/// The repo a ticket's checkout (`checkouts/tickets/<repo>-<KEY>`) is of; empty for any other folder.
+fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {
+    Path::new(folder)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(key)?.strip_suffix('-'))
+        .unwrap_or("")
 }
 
 /// Runs the claimed session's program in its host; the record is Working once the host answers, ended if it cannot.
@@ -236,4 +251,17 @@ fn settings_json(prw: &Path, options: &Options, job: &Job, id: &str) -> Value {
         "attribution": {"commit": "", "pr": "", "sessionUrl": false},
         "promptSuggestionEnabled": false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_resumed_ticket_session_knows_its_repo_from_its_folder() {
+        let folder = "/s/checkouts/tickets/orders-API-7";
+        assert_eq!(repo_of_ticket_folder(folder, "API-7"), "orders");
+        assert_eq!(repo_of_ticket_folder("/s/other", "API-7"), "");
+        assert_eq!(repo_of_ticket_folder("", "API-7"), "");
+    }
 }

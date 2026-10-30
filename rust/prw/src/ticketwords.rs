@@ -4,13 +4,15 @@
 use std::path::Path;
 
 use prw_core::table::Registry;
-use prw_core::wire::{usage, Args, Reply};
+use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
 use prw_tickets::Restart;
 
 /// True for the words this file answers.
 pub fn answers(word: &str) -> bool {
     [
+        "claim-ticket",
+        "unclaim-ticket",
         "step",
         "ask",
         "unask",
@@ -26,9 +28,32 @@ fn session() -> String {
     std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
 }
 
+/// Who runs `claim-ticket`: the Claude session that runs it, else the tool `PR_WATCH_BY` names, else a terminal.
+fn claimer() -> String {
+    let named = std::env::var("PR_WATCH_BY").unwrap_or_default();
+    [session(), named]
+        .into_iter()
+        .find(|who| !who.is_empty() && who != "pr-watch-ctl")
+        .unwrap_or_else(|| "a terminal".into())
+}
+
 pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest: &[&str]) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
     let (me, now) = (session(), clock::now());
+    if let ("claim-ticket", [key]) | ("unclaim-ticket", [key]) = (word, rest) {
+        let said = if word == "claim-ticket" {
+            prw_tickets::claim(state_dir, registry, &mut conn, (key, &claimer()), now)
+        } else {
+            prw_tickets::unclaim(state_dir, registry, &mut conn, key, now)
+        };
+        return said.map(|line| format!("{line}\n")).map_err(usage);
+    }
+    // a ticket you are on stops its session before its next word
+    if let ("step" | "ask" | "question", [key, ..]) = (word, rest) {
+        if let Some(line) = prw_tickets::held(&conn, key) {
+            return Err(Failure { code: 3, line });
+        }
+    }
     let said = match (word, rest) {
         ("step", [key, step]) => prw_tickets::say_step(registry, &mut conn, &me, (key, step), now),
         ("ask", [key, text @ ..]) if !text.is_empty() => {
@@ -60,4 +85,4 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
     said.map(|line| format!("{line}\n")).map_err(usage)
 }
 
-const USAGE: &str = "usage: prw step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\"";
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\"";

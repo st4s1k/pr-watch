@@ -16,6 +16,8 @@ pub const FREE_HOUR: f64 = 17.0;
 pub const KEEP_DAY: f64 = 8.0;
 pub const RATE: f64 = 5.0;
 pub const PAUSE_START: f64 = 2.0;
+pub const KEEP: f64 = 20.0;
+pub const BUDGET: f64 = 40.0;
 pub const DAY_END: f64 = 18.0;
 
 /// The curve's numbers: the builds' start (% a day), their line under the calendar (%), the pause line's start (times the

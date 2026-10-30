@@ -465,3 +465,143 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     assert!(h.query_by_label("Restart to update").is_some(), "the button does not come back");
     assert!(!h.state().restart.closed);
 }
+
+/// The read in the gate's `mode`, with `fields` set in its usage
+fn gate_read(mode: &str, fields: Value) -> Value {
+    let mut r = read();
+    r["usage"]["gate_mode"] = json!(mode);
+    for (k, v) in fields.as_object().unwrap() {
+        r["usage"][k] = v.clone();
+    }
+    r
+}
+
+/// The `nth` button called `name` in the Usage card
+fn step(h: &mut common::H, name: &str, nth: usize) {
+    let frame = common::card(h, "USAGE").frame;
+    h.query_all(By::new().label(name).role(Role::Button))
+        .filter(|n| frame.contains(n.rect().center()))
+        .nth(nth)
+        .unwrap_or_else(|| panic!("no {nth}th {name} in Usage"))
+        .click();
+    settle(h);
+}
+
+/// The first number box of the Usage card: a click opens it for typing
+fn type_in(h: &mut common::H, text: &str, then: eframe::egui::Key) {
+    let frame = common::card(h, "USAGE").frame;
+    let first = |h: &common::H| {
+        h.query_all(By::new().role(Role::SpinButton))
+            .find(|n| frame.contains(n.rect().center()))
+            .expect("a number box")
+            .rect()
+    };
+    let at = first(h).center();
+    h.hover_at(at);
+    h.get_by_role(Role::SpinButton).click();
+    settle(h);
+    h.get_by_role(Role::SpinButton).type_text(text); // the open box keeps the number box's role
+    settle(h);
+    h.key_press(then);
+    settle(h);
+}
+
+#[test]
+fn a_step_writes_its_one_key() {
+    let (up, down) = ("Up", "Down");
+    let cases: [(&str, Value, &str, usize, &str); 6] = [
+        ("workdays", json!({}), up, 0, r#"gate-set {"keep_day":9}"#),
+        ("share", json!({}), up, 0, r#"gate-set {"keep":2}"#),
+        ("calendar", json!({}), down, 3, r#"gate-set {"corner":0.9}"#),
+        ("auto", json!({}), down, 3, r#"gate-set {"free_day":4}"#),
+        ("budget", json!({}), up, 0, r#"gate-set {"budget":41}"#),
+        ("rate", json!({}), down, 0, r#"gate-set {"rate":9}"#),
+    ];
+    for (mode, fields, button, nth, call) in cases {
+        let rec = Recorder::new();
+        let mut h = running(gate_read(mode, fields), &rec, WIDE);
+        step(&mut h, button, nth);
+        wait_for(&mut h, &rec, 1);
+        assert_eq!(rec.calls(), [call], "{mode} {button} {nth}");
+    }
+}
+
+#[test]
+fn a_step_stops_at_the_end_of_its_range() {
+    let cases: [(&str, Value, &str, usize); 3] = [
+        ("auto", json!({"gate_corner": 1}), "Up", 2),
+        ("calendar", json!({"gate_gap": 5}), "Up", 1),
+        ("auto", json!({"gate_free_day": 1}), "Down", 3),
+    ];
+    for (mode, fields, button, nth) in cases {
+        let rec = Recorder::new();
+        let mut h = running(gate_read(mode, fields), &rec, WIDE);
+        step(&mut h, button, nth);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(rec.calls().is_empty(), "{mode} {button} {nth} went past its end: {:?}", rec.calls());
+    }
+}
+
+#[test]
+fn a_typed_number_is_kept_with_enter_and_dropped_with_escape() {
+    use eframe::egui::Key;
+    let rec = Recorder::new();
+    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    type_in(&mut h, "12", Key::Escape);
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(rec.calls().is_empty(), "Escape wrote: {:?}", rec.calls());
+    type_in(&mut h, "12", Key::Enter);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [r#"gate-set {"keep_day":12}"#]);
+    type_in(&mut h, "99", Key::Enter);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls()[1], r#"gate-set {"keep_day":20}"#, "a number over the top");
+}
+
+#[test]
+fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
+    let rec = Recorder::new();
+    rec.takes(Duration::from_millis(300));
+    rec.answers(Err("it broke"));
+    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    step(&mut h, "Up", 0);
+    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "the press is not shown at once");
+    wait_for(&mut h, &rec, 1);
+    std::thread::sleep(Duration::from_millis(400));
+    settle(&mut h);
+    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(8), "the old number did not come back");
+    fold(&mut h, "Notifications");
+    h.get_by_label("keep_day: 9 failed: it broke");
+}
+
+#[test]
+fn a_read_within_the_hold_does_not_move_the_box_back() {
+    let rec = Recorder::new();
+    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    step(&mut h, "Up", 0);
+    h.state_mut().reading(Ok(read())); // a read that began before the press
+    settle(&mut h);
+    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "the read moved the box back");
+}
+
+#[test]
+fn drawing_the_boxes_writes_nothing_even_for_a_number_outside_its_range() {
+    // the gap may not pass the points: a read with gap 5 and points 3 is drawn as it is, with no call
+    let rec = Recorder::new();
+    let h = running(gate_read("calendar", json!({"gate_points": 3, "gate_gap": 5})), &rec, WIDE);
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(rec.calls().is_empty(), "drawing wrote: {:?}", rec.calls());
+    drop(h);
+}
+
+#[test]
+fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
+    let rec = Recorder::new();
+    rec.takes(Duration::from_millis(1800));
+    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    step(&mut h, "Up", 0);
+    std::thread::sleep(Duration::from_millis(1700)); // longer than the hold, the command still runs
+    h.state_mut().reading(Ok(read()));
+    settle(&mut h);
+    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "a read moved the box back while its command ran");
+}

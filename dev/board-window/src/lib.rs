@@ -21,7 +21,10 @@ mod daywho;
 mod flight;
 mod fonts;
 mod gate;
+mod gatebox;
+mod gatewords;
 mod header;
+mod hold;
 mod icons;
 mod keepsteps;
 mod lane;
@@ -91,6 +94,7 @@ pub struct Board {
     jobs: Sender<Job>,               // the commands wait here for the one thread that runs them, in order
     answers: Receiver<Done>,
     undo: HashMap<String, Value>, // the read before each press that changed it, until the next read or its answer
+    holds: hold::Holds,           // the numbers a box press set, kept over a read for a moment
     live: Option<live::Live>,
     ctx: Arc<Mutex<Option<egui::Context>>>, // to draw again when an answer comes
 }
@@ -162,6 +166,7 @@ impl Board {
             jobs,
             answers,
             undo: HashMap::new(),
+            holds: Default::default(),
             live: None,
             ctx,
         }
@@ -185,7 +190,11 @@ impl Board {
     /// Runs `steps` for `what`; its answer comes back to `take` through the board's channel
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
         // the window shows the press at once; the next read confirms it, a failed command brings the old state back
-        if let Some(old) = steps.first().and_then(|args| now::apply(&mut self.read, args)) {
+        if let Some((args, old)) = steps
+            .first()
+            .and_then(|args| Some((args, now::apply(&mut self.read, args)?)))
+        {
+            self.holds.note(what, args, &old);
             self.undo.insert(what.to_string(), old);
         }
         let _ = self.jobs.send(Job {
@@ -195,32 +204,42 @@ impl Board {
         });
     }
 
+    /// A new reading replaces the read; a failed one is kept as a flag, the read before stays
+    pub fn reading(&mut self, reading: live::Reading) {
+        match reading {
+            Ok(mut read) => {
+                chart::fill(&mut read);
+                self.holds.over(&mut read);
+                self.read = read;
+                self.undo.clear();
+                self.read_failed = false;
+                // a switch or a pick shows what the files say again (one a command changed, or another way did)
+                self.switches.clear();
+                self.picks.retain(|k, _| k == "chart");
+            }
+            Err(_) => self.read_failed = true,
+        }
+    }
+
     /// What came back since the last frame: new readings, and the answers of commands
     fn take(&mut self) {
         while let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_recv().ok()) {
-            match reading {
-                Ok(mut read) => {
-                    chart::fill(&mut read);
-                    self.read = read;
-                    self.undo.clear();
-                    self.read_failed = false;
-                    // a switch or a pick shows what the files say again (one a command changed, or another way did)
-                    self.switches.clear();
-                    self.picks.retain(|k, _| k == "chart");
-                }
-                Err(_) => self.read_failed = true,
-            }
+            self.reading(reading);
         }
         while let Ok(d) = self.answers.try_recv() {
             let old = self.undo.remove(&d.what);
             if d.then == Then::Restart {
                 restart::answered(self, d.answer.is_ok());
             }
+            if d.answer.is_ok() {
+                self.holds.answered(&d.what);
+            }
             match (d.answer, d.then) {
                 (Err(why), _) => {
                     if let Some(old) = old {
                         self.read = old;
                     }
+                    self.holds.failed(&d.what, &mut self.read);
                     self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why)));
                 }
                 (Ok(answer), Then::Suite) => self.suite = Some(run::suite_lines(&answer)),

@@ -108,9 +108,14 @@ const GLYPHS: [&str; 19] = [
     "▾", "▸", "●", "○", "◐", "◌", "✓", "┃", "│", "─", "◆", "›", "→", "↗", "[", "]", "▲", "▼", "×",
 ];
 
-/// The board with every folded card open
-fn all_open() -> Harness<'static, Board> {
-    let mut h = board(WIDE);
+/// The gate's eight choices, each with its own boxes under "Builds may use"
+const MODES: [&str; 8] = ["auto", "auto-daily", "whole", "workdays", "share", "calendar", "budget", "rate"];
+
+/// The board with every folded card open, the gate on `mode`
+fn all_open(mode: &str) -> Harness<'static, Board> {
+    let mut read = board_window::saved();
+    read["usage"]["gate_mode"] = serde_json::json!(mode);
+    let mut h = common::drawn_from(Board::new(read), WIDE);
     for title in FOLDED {
         fold(&mut h, title);
     }
@@ -501,33 +506,37 @@ fn words(h: &Harness<'static, Board>) -> Vec<String> {
 
 #[test]
 fn no_glyph_stands_in_for_a_control() {
-    let h = all_open();
-    for w in words(&h)
-        .into_iter()
-        .filter(|w| !READ.contains(w.trim_end_matches('…')))
-    {
-        // the read's own words (an item's title) may hold any mark; the board's own words may not
-        for g in GLYPHS {
-            assert!(!w.contains(g), "{g} stands in for a control in {w:?}");
+    for mode in MODES {
+        let h = all_open(mode);
+        for w in words(&h)
+            .into_iter()
+            .filter(|w| !READ.contains(w.trim_end_matches('…')))
+        {
+            // the read's own words (an item's title) may hold any mark; the board's own words may not
+            for g in GLYPHS {
+                assert!(!w.contains(g), "{g} stands in for a control in {w:?} ({mode})");
+            }
         }
     }
 }
 
 #[test]
 fn one_look_per_kind() {
-    let h = all_open();
-    let buttons: Vec<_> = h.query_all(By::new().role(Role::Button)).collect();
-    assert!(buttons.len() > 20, "too few buttons");
-    for n in buttons {
-        let r = n.rect();
-        let name = n.accesskit_node().label().unwrap_or_default().to_string();
-        assert!(
-            (r.height() - 22.0).abs() <= 0.5,
-            "{name} is {} tall, not 22",
-            r.height()
-        );
-        if ["Previous page", "Next page", "Dismiss"].contains(&name.as_str()) {
-            assert!((r.width() - 22.0).abs() <= 0.5, "{name} is not 22 wide");
+    for mode in MODES {
+        let h = all_open(mode);
+        let buttons: Vec<_> = h.query_all(By::new().role(Role::Button)).collect();
+        assert!(buttons.len() > 20, "too few buttons");
+        for n in buttons {
+            let r = n.rect();
+            let name = n.accesskit_node().label().unwrap_or_default().to_string();
+            assert!(
+                (r.height() - 22.0).abs() <= 0.5,
+                "{name} is {} tall, not 22 ({mode})",
+                r.height()
+            );
+            if ["Previous page", "Next page", "Dismiss", "Up", "Down"].contains(&name.as_str()) {
+                assert!((r.width() - 22.0).abs() <= 0.5, "{name} is not 22 wide ({mode})");
+            }
         }
     }
 }

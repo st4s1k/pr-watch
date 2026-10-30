@@ -132,7 +132,7 @@ pub fn day_start(now: i64, reset: i64, tz: &TimeZone) -> Option<i64> {
 
 /// The work days (Mon to Fri) from now to the reset: today only while it is before the end of the work day, `end` hours
 /// (to the whole second)
-pub fn workdays_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
+fn workdays(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<Vec<Date>> {
     let n = zoned(now, tz)?;
     let secs = i64::from(n.hour()) * 3600 + i64::from(n.minute()) * 60 + i64::from(n.second());
     let mut day = n
@@ -140,10 +140,23 @@ pub fn workdays_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i6
         .checked_add(i64::from(secs >= (end * 3600.0).ceil() as i64).days())
         .ok()?;
     let last = date_of(reset, tz)?;
-    let mut left = 0;
+    let mut days = vec![];
     while day < last {
-        left += i64::from((1..=5).contains(&day.weekday().to_sunday_zero_offset()));
+        if (1..=5).contains(&day.weekday().to_sunday_zero_offset()) {
+            days.push(day);
+        }
         day = day.tomorrow().ok()?;
     }
-    Some(left)
+    Some(days)
+}
+
+/// How many work days are left
+pub fn workdays_left(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Option<i64> {
+    Some(workdays(now, reset, end, tz)?.len() as i64)
+}
+
+/// Their names, "Thu"
+pub fn workday_names(now: i64, reset: i64, end: f64, tz: &TimeZone) -> Vec<String> {
+    let days = workdays(now, reset, end, tz).unwrap_or_default();
+    days.iter().map(|d| d.strftime("%a").to_string()).collect()
 }

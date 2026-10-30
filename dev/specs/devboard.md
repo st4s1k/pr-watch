@@ -79,7 +79,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`; End and Clean up (each asks in a
   menu first) `endsession <pid> <session id|runner> …`; Watch and Session `session-window <pid> <label>`; model, effort,
   source and workflows `set-setting …`; API credit and cloud `api-credit|cloud on|off`; "Builds may use"
-  `gate-set '{"mode":"…"}'` (`runner/ts/tools/gate-set.mjs`: the gate's file written whole); the tests job's Log
+  `gate-set '{"mode":"…"}'` or one number of the picked choice, `gate-set '{"keep_day":9}'` (a step button, or a typed
+  number kept; `runner/ts/tools/gate-set.mjs`: the gate's file written whole); the tests job's Log
   `progress --suite <tag>`, its lines opened under the card. Notifications' Dismiss and Mark all seen are the window's
   memory only. Retry is not in the window: `queuedir retry` takes a queued item, not a parked one.
 - **Its panels and texts:** the border between the top's two columns drags wider or narrower (Runners 400 pt at least,

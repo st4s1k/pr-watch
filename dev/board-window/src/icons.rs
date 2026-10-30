@@ -1,6 +1,7 @@
 // The board's icons: Lucide's (assets/icons, ISC), drawn white so each takes the colour of the words beside it.
 // egui_extras' SVG loader draws them (setup.rs installs it), at the size they are shown, so they stay sharp.
-use eframe::egui::{include_image, Image, ImageSource};
+use eframe::egui::{include_image, vec2, Image, ImageSource};
+use std::f32::consts::FRAC_PI_2;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Icon {
@@ -29,6 +30,8 @@ pub enum Icon {
     Pending,
     Failed,
     Restart,
+    Up,
+    Down,
 }
 
 impl Icon {
@@ -59,13 +62,19 @@ impl Icon {
             Icon::Pending => include_image!("../assets/icons/circle-dashed.svg"),
             Icon::Failed => include_image!("../assets/icons/circle-alert.svg"),
             Icon::Restart => include_image!("../assets/icons/rotate-cw.svg"),
+            Icon::Up | Icon::Down => include_image!("../assets/icons/chevron-right.svg"), // turned by image()
         }
     }
 
     /// The icon as an image `size` points square, in `colour`
     pub fn image(self, size: f32, colour: eframe::egui::Color32) -> Image<'static> {
-        Image::new(self.source())
+        let image = Image::new(self.source())
             .fit_to_exact_size(eframe::egui::vec2(size, size))
-            .tint(colour)
+            .tint(colour);
+        match self {
+            Icon::Up => image.rotate(-FRAC_PI_2, vec2(0.5, 0.5)),
+            Icon::Down => image.rotate(FRAC_PI_2, vec2(0.5, 0.5)),
+            _ => image,
+        }
     }
 }

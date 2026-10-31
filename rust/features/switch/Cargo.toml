@@ -1,0 +1,14 @@
+[package]
+name = "prw-switch"
+description = "prw install --switch: prw takes over from the old app once"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-install.workspace = true
+prw-pr.workspace = true
+prw-updates.workspace = true
+serde_json.workspace = true

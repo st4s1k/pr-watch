@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use prw_core::open;
+use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_install::uninstall::{self, Ask};
 use prw_install::{check, Install};
@@ -56,6 +57,18 @@ pub fn install(state_dir: &Path, args: &Args) -> Reply {
     };
     let mut lines = prw_install::run(state_dir, &ask).map_err(refused)?;
     lines.push(if ask.dry {
+        "Dry run: nothing was changed.".into()
+    } else {
+        "Done.".into()
+    });
+    Ok(bullets(&lines))
+}
+
+/// `prw install --switch [--dry-run]`: prw takes over from the old app, once (what it does is in prw-switch).
+pub fn switch(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
+    let dry = args.has("--dry-run");
+    let mut lines = prw_switch::run(state_dir, registry, dry).map_err(refused)?;
+    lines.push(if dry {
         "Dry run: nothing was changed.".into()
     } else {
         "Done.".into()

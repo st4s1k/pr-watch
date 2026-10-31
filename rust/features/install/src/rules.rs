@@ -27,3 +27,35 @@ pub fn remove(state_dir: &Path, dry: bool) -> Result<usize, String> {
     }
     Ok(taken)
 }
+
+/// True for a rule the old app asked you to add: its control script, its install script or its LaunchAgent's file.
+fn old(rule: &str) -> bool {
+    let rule = rule.to_lowercase();
+    rule.contains("pr-watch-ctl.sh")
+        || rule.contains("local.pr-watch.plist")
+        || (rule.contains("install.sh") && (rule.contains("pr-watch") || rule.contains("pr watch")))
+}
+
+/// The old app's rules taken out and prw's put in their place, when you had any (consent was given once: no rule
+/// of yours is added). How many old rules went; Err says why the file was left alone.
+pub fn switch(state_dir: &Path, dry: bool) -> Result<usize, String> {
+    let path = claude::settings_path().ok_or("your home folder is not known")?;
+    let mut settings = claude::read_settings(&path)?;
+    let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
+        return Ok(0);
+    };
+    let before = allow.len();
+    allow.retain(|rule| !rule.as_str().is_some_and(old));
+    let taken = before - allow.len();
+    if taken == 0 || dry {
+        return Ok(taken);
+    }
+    for rule in permissions::rules() {
+        let rule = serde_json::Value::from(rule.trim_matches('"'));
+        if !allow.contains(&rule) {
+            allow.push(rule);
+        }
+    }
+    claude::write_settings(state_dir, &path, &settings)?;
+    Ok(taken)
+}

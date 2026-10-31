@@ -25,6 +25,7 @@ members = [
     "features/reviews",
     "features/serve",
     "features/settings",
+    "features/switch",
     "features/sessions",
     "features/tickets",
     "features/updates",
@@ -82,6 +83,7 @@ prw-fix = { path = "features/fix" }
 prw-guard = { path = "features/guard" }
 prw-health = { path = "features/health" }
 prw-install = { path = "features/install" }
+prw-switch = { path = "features/switch" }
 prw-jira = { path = "features/jira" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }

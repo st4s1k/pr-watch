@@ -128,7 +128,12 @@ fn interval_events_steps_and_the_daily_step() {
         .is_file());
 
     // The steps of the check, in the order it runs them, each with its seconds and lines.
-    let steps = server.api("GET", "/api/check-steps", &json!({})).json();
+    // Read one that has ended: the next check (every half second here) may already have begun and shows "running".
+    let mut steps = json!({});
+    assert!(wait(|| {
+        steps = server.api("GET", "/api/check-steps", &json!({})).json();
+        !steps["endedAt"].is_null()
+    }));
     let keys: Vec<&str> = steps["steps"]
         .as_array()
         .unwrap()

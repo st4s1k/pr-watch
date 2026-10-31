@@ -1770,6 +1770,7 @@ dependencies = [
  "prw-serve",
  "prw-sessions",
  "prw-settings",
+ "prw-switch",
  "prw-tickets",
  "prw-updates",
  "prw-writing",
@@ -2104,6 +2105,17 @@ name = "prw-settings"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "serde_json",
+]
+
+[[package]]
+name = "prw-switch"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-install",
+ "prw-pr",
+ "prw-updates",
  "serde_json",
 ]
 

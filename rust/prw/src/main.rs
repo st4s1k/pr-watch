@@ -80,7 +80,10 @@ fn run(raw: &[String]) -> Reply {
         ["daily"] => daily::run(&state_dir, &registry()),
         ["state", rest @ ..] => state::run(&state_dir, &registry(), &args, rest),
         ["check"] => check::run(&state_dir, &registry(), &args),
-        ["serve"] => prw_serve::run(&state_dir, &args, registry()),
+        ["serve"] => {
+            prw_switch::on_start(&state_dir, &registry());
+            prw_serve::run(&state_dir, &args, registry())
+        }
         ["cards"] => cards::run(&state_dir, &registry(), &args),
         ["quit"] => prw_serve::quit(&state_dir),
         [word @ ("status" | "run" | "shutdown" | "power-on" | "reopen")] => {
@@ -145,6 +148,7 @@ fn run(raw: &[String]) -> Reply {
         }
         ["update", rest @ ..] => updatewords::run(&state_dir, &args, rest),
         ["writing", "check", paths @ ..] => prw_writing::run(paths),
+        ["install"] if args.has("--switch") => installwords::switch(&state_dir, &registry(), &args),
         ["install"] => installwords::install(&state_dir, &args),
         ["uninstall"] => installwords::uninstall(&state_dir, &args),
         ["setup"] => installwords::setup(&state_dir),

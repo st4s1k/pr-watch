@@ -58,7 +58,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `tools.py` | where tmux and Claude Code are (`find`): `$PR_WATCH_TMUX` / `$PR_WATCH_CLAUDE`, PATH, Homebrew's places, `~/.local/bin` | none: a test sets `PR_WATCH_CLAUDE`, or patches `tools.find` |
 | `tmux.py` | tmux on pr-watch's own server (`-L pr-watch`), from your home folder: one call (`run`), the server a session runs on, how it ended, alive, kill (also on the default server an older version used), the attach command | `fakes.Tmux`, in place of `tmux.run` |
 | `sessionenv.py` | a background session's environment: tmux's `-e` pairs (its name, the config file the top gives, its PATH, no bytecode, gh opening no page), and a spawned process's without a session's marks | none: plain values |
-| `sessiontop.py` | what the check session and the conflict session need of the top, as one `Top` (the host, apppush's Top, the worktree and the window, the permission flags, the ticket in a name): the twins take the same shape | none: a contract; a test gives its own Top |
+| `sessiontop.py` | what the check session and the conflict session need of the top, as one `Top` (the host, apppush's Top, the worktree and the window, the permission flags, the ticket in a name, the private review after the rebase's push): the twins take the same shape | none: a contract; a test gives its own Top |
 | `dockerenv.py` | a session's own Docker config in the state folder: yours without `credsStore: desktop` (macOS asks "tmux would like to access data from other apps"), saved logins read from the keychain, a stand-in `docker-credential-desktop` first on the PATH forwarding to osxkeychain (Jib reads ~/.docker whatever DOCKER_CONFIG says), DOCKER_HOST from your current context; your Docker config is given back to what a session spawns or opens (`open` stand-in, `sessionenv.outside`) | none: files in a temporary folder |
 | `paneinput.py` | a message typed into a Claude Code window and seen sent: one bracketed paste, Enter once it shows, sent once the input line no longer holds it or the session's log got it | `fakes.Tmux`; a test patches `paneinput.screen` |
 | `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list, the model's flags and the told session's permission mode come in as arguments (`reviews.send` wires them) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
@@ -277,7 +277,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/codeswap.py` | the host | none: it stays |
 | `bin/commentreport.py` | `bin/teamcomments/` | team comments, the rest |
 | `bin/devcheckouts.py` | `bin/devsession/` | the dev session |
-| `bin/devend.py` | `bin/devsession/` | the dev session |
+| `bin/devend.py` | `bin/devsession/` | the dev session; its DevTop stays at the top |
 | `bin/devhands.py` | `bin/devsession/` | the dev session; its SessionTop (the check and conflict sessions' Top) stays at the top |
 | `bin/devintro.py` | `bin/devsession/` | the dev session |
 | `bin/devstart.py` | `bin/devsession/` | the dev session |
@@ -332,7 +332,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/prswitches.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/prwatch.py` | the host | every move-out takes its part |
 | `bin/pullnote.py` | `bin/fixpush/` | Auto-push, the rest |
-| `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest; its PushTop (apppush's Top) stays at the top |
+| `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest; its PushTop and FixTop stay at the top |
 | `bin/pushready.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushseen.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/queueplace.py` | `bin/reviews/` | reviews, the rest |
@@ -357,7 +357,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfrecheck.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfrefs.py` | `bin/myprs/` | My PRs, the rest |
-| `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs); its MINE_TOP (myprs' Top) stays at the top |
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfticket.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selftools.py` | `bin/myprs/` | wave 2 (My PRs) |
@@ -398,7 +398,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/ticketchatmirror.py` | the host | none: it stays (puts what a ticket's session says in its chat: `bin/ticketchat/`) |
 | `bin/ticketcheckouts.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketdraftctl.py` | the host | none: it stays (the top of `bin/newticket/`'s command) |
+| `bin/ticketdraftctl.py` | the host | none: it stays (the top of `bin/newticket/`'s commands) |
 | `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketgoon.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |

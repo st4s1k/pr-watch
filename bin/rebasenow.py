@@ -12,7 +12,7 @@ import background  # noqa: E402
 import fixmove  # noqa: E402
 import prwatch  # noqa: E402
 import rebasetell  # noqa: E402
-from myprs.api import selfcarry  # noqa: E402
+import selfreview  # noqa: E402
 import stackhand  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 
@@ -20,7 +20,7 @@ from rebase import api as rebase  # noqa: E402
 def main():
     config = prwatch.load()
     rebase.run_now(prwatch.HOST, config, sys.argv[1:], lambda: background.listing(config)["sessions"],
-                   selfcarry.review_after_rebase)
+                   selfreview.after_rebase)
 
 
 if __name__ == "__main__":

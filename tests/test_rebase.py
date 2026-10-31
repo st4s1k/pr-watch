@@ -128,12 +128,12 @@ class Rebase(unittest.TestCase):
     def test_a_pr_whose_private_review_runs_waits_for_it(self):
         """Never during a review pass of the same PR: the watcher passes the PRs whose session is reviewing."""
         self.box.push_to("acme/api", {"other.txt": "x\n"})
-        code = ("import json, prwatch; from myprs.api import selfcarry; from rebase import api as rebase; config = prwatch.load()\n"
+        code = ("import json, prwatch, selfreview; from rebase import api as rebase; config = prwatch.load()\n"
                 "repo = config['repos'][0]\n"
                 "sessions = {'api#199': {'phase': 'reviewing'}, 'api#7': {'phase': 'open'}, 'web#8': {'phase': 'reviewing'}}\n"
                 "busy = rebase.busy(sessions, 'api'); print(json.dumps(sorted(busy)))\n"
                 "mine = [{'number': 199, 'head': '%s', 'base': 'main', 'branch': 'feature', 'cross': False}]\n"
-                "rebase.run_repo(prwatch.HOST, config, repo, mine, selfcarry.review_after_rebase, busy)") % self.head
+                "rebase.run_repo(prwatch.HOST, config, repo, mine, selfreview.after_rebase, busy)") % self.head
         result = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": os.path.join(REPO, "bin")})
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "[199]"), result.stderr)
         self.assertEqual((self.remote_head(), self.results()), (self.head, {}), "tried at a later check")

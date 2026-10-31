@@ -1,11 +1,13 @@
 """pr-watch-ctl.sh ticket-needed (bin/newticket/neededctl.py): a ticket's session says a ticket is needed with a what and a why,
 kept for My tickets; it takes its story from the kept read, its notes from the ticket's folder without a pasted secret, and
 says "asked again" the second time. Bad words are exit 2 with the usage. A temp state folder; nothing reaches Jira."""
+import io
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -91,6 +93,15 @@ class Command(unittest.TestCase):
         self.assertEqual(code, 2, said)
         self.assertIn(ask_id, said)
         self.assertEqual(len(newticket.needed.listed(self.state)), 1)
+
+    def test_main_prints_what_run_says_and_gives_back_the_exit_code(self):
+        """The command line (bin/ticketdraftctl.py needed): a good call prints on stdout, a bad one on stderr."""
+        for words, code in ((WORDS, 0), (["SHOP-4954"], 2)):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(ticketneededctl.main(self.state, words, lambda *a, **k: None), code)
+            self.assertEqual((bool(out.getvalue()), bool(err.getvalue())), (code == 0, code != 0), words)
+        self.assertEqual(len(newticket.needed.listed(self.state)), 1, "the good call kept its ask")
 
 
 if __name__ == "__main__":

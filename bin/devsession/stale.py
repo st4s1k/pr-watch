@@ -16,41 +16,37 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import closedpr  # noqa: E402
-import devend  # noqa: E402
-import devhands  # noqa: E402
-import devstart  # noqa: E402
-import prwatch  # noqa: E402
 from cards.api import ticketkey  # noqa: E402
+from core.clock import parse_stamp  # noqa: E402
 from sessions import api as sessions  # noqa: E402
 from tickets.api import read  # noqa: E402
 
 IDLE = timedelta(hours=1)                              # idle this long: nobody is coming back to it
 
 
-def due(config, now, found, state=closedpr.state):
+def due(top, config, now, found):
     """The windows of PR Watch's sessions with no record that are over, ended. found(): Claude Code's session list
-    (None: no list). state(repo, number): closedpr.state()'s. Returns what to log."""
+    (None: no list). top: devsession's Top (top.py). Returns what to log."""
     listed = found()
     if not listed:
         return []
-    known = devstart.read(config)
+    known = top.starts(config)
     said = []
     for row in listed:
         if row["busy"] or not row.get("by_pr_watch") or (sessions.read(row.get("tmux")) or {}).get("job") != "fix":
             continue
-        waited = prwatch.parse_stamp(row["since"]) if row.get("since") else None
+        waited = parse_stamp(row["since"]) if row.get("since") else None
         if not waited or now < waited + IDLE:
             continue
         ticket, repo_name, number = identity(config, row)
         if not ticket or any(one.get("session") == row["session"] or key == ticket for key, one in known.items()):
             continue
-        if ticket not in read.done_keys(config["state_dir"]) or not state(devhands.watched(config, repo_name), number):
+        if ticket not in read.done_keys(config["state_dir"]) or not top.state(top.watched(config, repo_name), number):
             continue
         hours = int((now - waited).total_seconds() // 3600)
         kept = {"session": row["session"], "name": row["name"], "tmux": row["tmux"], "pr": f"{repo_name}#{number}",
                 "ticket": ticket}
-        devend.close(config, ticket, kept, "ticket closed, PR merged, idle", now)
+        top.close(config, ticket, kept, "ticket closed, PR merged, idle", now)
         said.append(f"{repo_name} #{number}: the session on {ticket} ended: ticket closed, PR merged or closed, "
                     f"idle {hours} h")
     return said

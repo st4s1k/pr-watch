@@ -83,9 +83,9 @@ def guarded(settings, source, name, swapped, step):
 
 
 def rebase_repo(settings, repo, rebases, listing, stop, forget):
-    from myprs.api import selfcarry                    # its private review after a push: loaded only by this step
+    import selfreview                                  # its private review after a push: loaded only by this step
     mine = rebases.get(repo["name"], (repo, []))[1]
-    rebase.run_repo(prwatch.HOST, settings, repo, mine, selfcarry.review_after_rebase,
+    rebase.run_repo(prwatch.HOST, settings, repo, mine, selfreview.after_rebase,
                     rebase.busy(listing["sessions"], repo["name"]), stop=stop, forget=forget)
 
 

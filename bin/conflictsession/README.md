@@ -20,11 +20,10 @@ GitHub) is a call, never an overwrite. The session is closed a minute after it e
 - From the rebase feature's api: `conflict_start`, `conflict_solved`, `conflict_drop`, `conflict_folder` (the rebase and
   its push, `bin/rebase/conflictrebase.py`), `default_branch`. From `branchhold`: the conflict job takes the branch and
   gives it back. From `sessions`: the session's name. From `guard` and `reviews`: its limits and its model.
-- From `myprs`' api: `selfcarry` (the private review after the push).
 - From the top, as a `Top` (`core/sessiontop.py`; the app's is `SESSION_TOP` in `bin/devhands.py`, which the check
   session takes too): the host (the rebase's calls), `Refused`, `spawn` (the start's own process), `watched`,
-  `branch_of`, `review`, `ticket_key`, `rules` (the session's permission flags), `ready` and `launch` (Claude Code's
-  window).
+  `branch_of`, `review`, `ticket_key`, `after_rebase` (the private review after the push), `rules` (the session's
+  permission flags), `ready` and `launch` (Claude Code's window).
 
 ## What it gives
 

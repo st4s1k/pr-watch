@@ -57,6 +57,7 @@ session on its branch (bin/threadcarry.py). With automatic review on, every PR o
 and again after each push or edit of its title or description (bin/selfnews.py): decided as an event (the working
 hours, the size and daily limits, its repo's Auto review), counted then.
 """
+import functools
 import hashlib
 import json
 import os
@@ -75,7 +76,7 @@ from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
+LOCALLY = myprs.selfcarry.LOCALLY                      # read in your checkout, not pushed (bin/localreview.py)
 LEFT = settle.LEFT                                     # a fallback taken: settled, never fixed (bin/settle/)
 MARKS = ("", "done", "not relevant", LOCALLY, LEFT)
 ON_PURPOSE = ("not relevant", LEFT)                    # left on purpose: not named again is not fixed (merge())
@@ -198,6 +199,9 @@ def start_path(config, repo_name, number, who=""):
 
 
 read = reviews.private_record                          # a PR's record, or None (never reviewed here, or a file that does not read)
+line_link = myprs.selfcarry.line_link                  # the line on GitHub at the head the pass read
+MINE_TOP = myprs.Top(host=prwatch.HOST, record_path=record_path, read=read)   # what myprs' selfcarry takes of the top
+after_rebase = functools.partial(myprs.selfcarry.review_after_rebase, MINE_TOP)   # the review after a push of a rebase
 
 
 def records(config, repo_name):
@@ -213,12 +217,6 @@ def records(config, repo_name):
             if record:
                 found[int(name[:-5])] = record
     return found
-
-
-def line_link(repo, head, path, line):
-    """The line on GitHub at the head the pass read."""
-    where = f"https://{repo['host']}/{repo['repo']}/blob/{head}/{path}"
-    return where + (f"#L{line}" if line else "")
 
 
 def text(value, limit):

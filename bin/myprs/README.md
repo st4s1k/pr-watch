@@ -34,6 +34,8 @@ criterion by criterion, critical first", "An edit of only the title or descripti
   text).
 - From the thread feature's api: `key_of` (a PR's key, `"<repo>#<PR>"`).
 - From the top, as an argument: the queue (`background.queue`) a refused text pass puts its review of the code in.
+- From the top, as a `Top` (`top.py`; the app's is `MINE_TOP` in `bin/selfreview.py`): the host, `record_path` and `read`,
+  for `selfcarry.py`'s functions, which take it first.
 
 ## What it gives
 
@@ -42,6 +44,7 @@ the api when their callers (the private review's record and passes) move in.
 
 | Name | What it gives | Who calls it |
 |---|---|---|
+| `Top` | what `selfcarry`'s functions take of the top: the host, `record_path`, `read`; `selfcarry` also owns `LOCALLY` (a finding's mark), `SENT` (the read of a diff your session sent) and `line_link` | `bin/selfreview.py` (`MINE_TOP`), `bin/localreview.py` |
 | `base_tips(listed, branch, main)` | the heads a PR's base is known by from the read: main's, each open PR's branch | `bin/cardread.py` |
 | `lacks(host, config, base, tip, head)` | what a PR's branch lacks of its base: `{"behind", "base", "pr", "tip"}`, one gh try, kept per head and base head | `bin/cardread.py` |
 | `keep_compare`, `compared`, `compare_wanted` | a compare the last check kept with the card; the one to keep now; whether the card needs one | `bin/cardread.py` |

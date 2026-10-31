@@ -10,31 +10,34 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import prwatch  # noqa: E402
-import selfreview  # noqa: E402
-from core.files import locked  # noqa: E402
+from core.clock import STAMP, clock  # noqa: E402
+from core.files import locked, write_json  # noqa: E402
+from core.log import log_action  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 
+LOCALLY = "fixed locally"                              # a finding's mark: read in your checkout, not pushed (bin/localreview.py)
+SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply
 
-def carry(config, repo, number, old, new, main, base, moved):
+
+def carry(top, config, repo, number, old, new, main, base, moved):
     """`new` was pushed for `old` with the PR's patches unchanged (git range-diff), on `main` (the commit of the base
     branch `base` it sits on): by pr-watch's Auto-rebase, or a rebase of yours (carried()). The review of `old`
     holds for `new`. The record moves there: same findings and marks, each line where main's changes put it
     (moved(path, line)), its link at the new head, "baseHead" `main`; the watcher sees the head it expects and queues
     nothing. Only a record of `old` moves (one of an older head still has its pass to come). Returns True when it
-    moved."""
-    path = selfreview.record_path(config, repo["name"], number)
+    moved. top: myprs' Top (top.py)."""
+    path = top.record_path(config, repo["name"], number)
     with locked(path):
-        record = selfreview.read(config, repo["name"], number)
+        record = top.read(config, repo["name"], number)
         if not record or not record.get("head") or not old.startswith(record["head"]):
             return False
         keep_read(record, new)
         record["baseHead"] = main                      # where the PR's commits start now: the next rebase's compare
         move(repo, record, new, lambda item: moved(item["file"], int(item["line"])),
              {"from": old, "main": main, "base": base})
-        prwatch.write_json(path, record)
-    prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: private review of {old[:7]} carried over "
-                       f"to {new[:7]} (rebased on {base} {main[:7]}, patches unchanged): no new review")
+        write_json(path, record)
+    log_action(config["state_dir"], f"{repo['name']} PR {number}: private review of {old[:7]} carried over "
+                                    f"to {new[:7]} (rebased on {base} {main[:7]}, patches unchanged): no new review")
     return True
 
 
@@ -42,10 +45,9 @@ def keep_read(record, new):
     """A rebase that changed no patch: what the review read in your checkout holds at `new`, its marks kept (the staged
     work is checked against `new` at once: bin/apppush/rebased.py). A diff your session sent for a finding on a file may
     not apply on `new`, and a record with no read has no marks to keep: those open again (drop_read())."""
-    import localreview                                 # it imports this module
     local = record.get("local")
-    sent = local and local.get("folder") == localreview.SENT and any(
-        isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY and item.get("file")
+    sent = local and local.get("folder") == SENT and any(
+        isinstance(item, dict) and item.get("mark") == LOCALLY and item.get("file")
         for item in record.get("findings") or [])
     if local and not sent:
         local["head"] = new
@@ -56,10 +58,16 @@ def keep_read(record, new):
 def drop_read(record):
     """What the review read of your local work is gone: each finding fixed locally is open again and the read goes."""
     for item in record.get("findings") or []:
-        if isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY:
+        if isinstance(item, dict) and item.get("mark") == LOCALLY:
             item["mark"] = ""
             item.pop("why", None)
     record.pop("local", None)
+
+
+def line_link(repo, head, path, line):
+    """The line on GitHub at the head the pass read."""
+    where = f"https://{repo['host']}/{repo['repo']}/blob/{head}/{path}"
+    return where + (f"#L{line}" if line else "")
 
 
 def move(repo, record, head, moved, carried):
@@ -74,37 +82,37 @@ def move(repo, record, head, moved, carried):
                 item["line"] = moved(item) or item["line"]
             except Exception:                         # its old line stays: a link a little off beats none
                 pass
-        item["link"] = selfreview.line_link(repo, head, item["file"], item.get("line") or 0)
+        item["link"] = line_link(repo, head, item["file"], item.get("line") or 0)
     record.pop("rebase", None)
     if (record.get("fullHead") or record["head"]) == record["head"]:
         record["fullHead"] = head
-    record.update(head=head, carried=dict(carried, at=prwatch.clock().strftime(prwatch.STAMP)))
+    record.update(head=head, carried=dict(carried, at=clock().strftime(STAMP)))
 
 
-def rebased(config, repo, number, result):
+def rebased(top, config, repo, number, result):
     """pr-watch's Auto-rebase pushed result["newHead"] for result["head"] with the patches changed (or not compared):
     the record of that head keeps what the rebase did, so the private review the push gets reads only what changed
     (selfstart.start_info()). Returns True when it was kept."""
-    path = selfreview.record_path(config, repo["name"], number)
+    path = top.record_path(config, repo["name"], number)
     with locked(path):
-        record = selfreview.read(config, repo["name"], number)
+        record = top.read(config, repo["name"], number)
         if not record or not record.get("head") or not result["head"].startswith(record["head"]):
             return False
         record["rebase"] = {"from": result["head"], "to": result["newHead"], "main": result["main"],
                             "base": result["base"], "oldBase": result.get("oldBase"), "patches": result["patches"]}
-        prwatch.write_json(path, record)
+        write_json(path, record)
     return True
 
 
-def review_after_rebase(config, repo, number, result, moved):
+def review_after_rebase(top, config, repo, number, result, moved):
     """Its private review after pr-watch's push of a rebase (`result`: bin/rebase/'s, step 7): "carried" when the
     record moved to the new head (patches unchanged; moved(path, line): where main's changes put a line), "rebased"
     when it keeps what the rebase did for the next pass, None when there was none of the head the rebase read."""
     if result["patches"]:
-        moved_there = carry(config, repo, number, result["head"], result["newHead"], result["main"], result["base"],
-                            moved)
+        moved_there = carry(top, config, repo, number, result["head"], result["newHead"], result["main"],
+                            result["base"], moved)
         return "carried" if moved_there else None
-    return "rebased" if rebased(config, repo, number, result) else None
+    return "rebased" if rebased(top, config, repo, number, result) else None
 
 
 def due(record, head):
@@ -115,21 +123,21 @@ def due(record, head):
         and (record.get("rebase") or {}).get("to") != head
 
 
-def carried(config, repo, number, head):
+def carried(top, config, repo, number, head):
     """True when the push of `head` changed no patch of the PR (your own rebase by hand, or anyone's: bin/rebase/'s
     same_patches()) and its private review moved there, as after pr-watch's own Auto-rebase (carry()): no pass.
     Changed patches, a merge commit, or anything it cannot read (GitHub, the fetch, git): a push as always. GitHub and
     git are read before the record's lock is taken; carry() moves only a record still at the head compared."""
-    record = selfreview.read(config, repo["name"], number) or {}
+    record = top.read(config, repo["name"], number) or {}
     if not due(record, head):
         return False                                   # the usual case: no GitHub, no git
     old = record["head"]
     try:
-        same = rebase.same_patches(prwatch.HOST, config, repo, number, old, record.get("baseHead"), head)
+        same = rebase.same_patches(top.host, config, repo, number, old, record.get("baseHead"), head)
     except Exception:                                  # GitHub, the fetch or git failed: a push as always
         return False
     if not same:
         return False
     clone, base, new_base = same
-    return carry(config, repo, number, old, head, new_base, base,
+    return carry(top, config, repo, number, old, head, new_base, base,
                  lambda path, line: rebase.line_map(clone, old, head, path, line))

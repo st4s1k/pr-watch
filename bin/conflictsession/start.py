@@ -23,7 +23,6 @@ from core.installed import REPO_DIR  # noqa: E402
 from core.log import log_action, one_line  # noqa: E402
 from guard import api as guard  # noqa: E402
 from guard.api import buildcommands  # noqa: E402
-from myprs.api import selfcarry  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from sessions import api as sessions  # noqa: E402
@@ -83,7 +82,7 @@ def begin(top, config, repo_name, number, kept, now):
     main, head = kept["key"].split("@")
     pr = {"number": int(number), "head": head, "branch": kept.get("branch") or top.branch_of(review)}
     base = rebase.default_branch(top.host, repo)
-    files, result = rebase.conflict_start(top.host, config, repo, pr, base, selfcarry.review_after_rebase)
+    files, result = rebase.conflict_start(top.host, config, repo, pr, base, top.after_rebase)
     if not files:
         branchhold.give(state_dir, repo_name, number, JOB)
         pushed = result["state"] == "rebased"

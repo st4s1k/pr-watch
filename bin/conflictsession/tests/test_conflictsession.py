@@ -47,6 +47,9 @@ class Top:
     def ticket_key(self, config, repo_name, number, review):
         return "API-12"
 
+    def after_rebase(self, config, repo, number, result, moved):
+        return None
+
     def rules(self, skill, words, bash, where, starts):
         self.ruled.append((skill, words, bash, where, starts))
         return ["--rules"]

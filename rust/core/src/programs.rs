@@ -1,0 +1,154 @@
+//! The programs adapter: finding git, gh, claude and docker per system (PATH first, which also knows `.exe` and `.cmd`
+//! on Windows; then the places their installers use), and installing one that is missing with the system's own
+//! installer: brew on macOS, winget on Windows, the distro's package manager on Linux. A tool with no installer here
+//! has only its download page. The stand-in in tests is a fake installer first on PATH.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use crate::home;
+use crate::process::{self, Failed};
+
+const LOOK: Duration = Duration::from_secs(15);
+const INSTALL: Duration = Duration::from_secs(900);
+
+/// Where a tool lives when it is not on PATH (`PRW_PLACES` replaces this list, for tests).
+const PLACES: [&str; 6] = [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/home/linuxbrew/.linuxbrew/bin",
+    "C:\\Program Files\\GitHub CLI",
+    "C:\\Program Files\\Git\\cmd",
+    "C:\\Program Files\\Docker\\Docker\\resources\\bin",
+];
+
+/// What fixes a missing tool: the installer's command (when this system has one), else only the page to download from.
+pub struct Fix {
+    pub command: Option<Vec<String>>,
+    pub link: &'static str,
+}
+
+impl Fix {
+    /// The fix as one line a person reads: the command, else the link.
+    pub fn text(&self) -> String {
+        self.command
+            .as_ref()
+            .map_or_else(|| self.link.to_string(), |command| command.join(" "))
+    }
+}
+
+/// `name` on PATH, in the places installers use, or (claude) in `~/.local/bin`.
+pub fn find(name: &str) -> Option<PathBuf> {
+    which::which(name).ok().or_else(|| {
+        places()
+            .into_iter()
+            .map(|folder| folder.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
+            .find(|place| place.is_file())
+    })
+}
+
+fn places() -> Vec<PathBuf> {
+    if let Some(given) = std::env::var_os("PRW_PLACES") {
+        return std::env::split_paths(&given).collect();
+    }
+    let user = home::user_dir().map(|home| home.join(".local").join("bin"));
+    PLACES.iter().map(PathBuf::from).chain(user).collect()
+}
+
+/// The first line of `<program> --version`; empty when it does not answer.
+pub fn version(program: &Path) -> String {
+    let mut command = Command::new(program);
+    command.arg("--version");
+    process::run(command, "version", LOOK)
+        .ok()
+        .and_then(|reply| reply.out.lines().next().map(|line| line.trim().to_string()))
+        .unwrap_or_default()
+}
+
+/// The download page of a tool.
+fn link(tool: &str) -> &'static str {
+    match tool {
+        "git" => "https://git-scm.com/downloads",
+        "gh" => "https://cli.github.com",
+        "claude" => "https://docs.claude.com/en/docs/claude-code/setup",
+        _ => "https://www.docker.com/get-started",
+    }
+}
+
+/// The installer's package name for `tool` on this system, with the options it needs; None when the system's
+/// installer does not carry it.
+fn package(installer: &str, tool: &str) -> Option<Vec<&'static str>> {
+    let found = match (installer, tool) {
+        ("brew", "claude") => vec!["--cask", "claude-code"],
+        ("brew", "docker") => vec!["--cask", "docker"],
+        ("winget", "git") => vec!["--id", "Git.Git", "-e"],
+        ("winget", "gh") => vec!["--id", "GitHub.cli", "-e"],
+        ("winget", "claude") => vec!["--id", "Anthropic.ClaudeCode", "-e"],
+        ("winget", "docker") => vec!["--id", "Docker.DockerDesktop", "-e"],
+        ("brew" | "apt-get" | "dnf" | "pacman", "git") => vec!["git"],
+        ("brew" | "apt-get" | "dnf" | "pacman", "gh") => vec!["gh"],
+        _ => return None,
+    };
+    Some(found)
+}
+
+/// The system's installer: brew, winget, or the first package manager of the distro that is there.
+fn installer() -> Option<(&'static str, PathBuf)> {
+    let wanted: &[&str] = if cfg!(target_os = "macos") {
+        &["brew"]
+    } else if cfg!(windows) {
+        &["winget"]
+    } else {
+        &["apt-get", "dnf", "pacman"]
+    };
+    wanted
+        .iter()
+        .find_map(|name| find(name).map(|program| (*name, program)))
+}
+
+/// The verb and the options each installer needs to install without asking.
+fn install_words(installer: &str) -> &'static [&'static str] {
+    match installer {
+        "brew" => &["install"],
+        "winget" => &[
+            "install",
+            "--accept-source-agreements",
+            "--accept-package-agreements",
+        ],
+        "apt-get" | "dnf" => &["install", "-y"],
+        _ => &["-S", "--noconfirm"],
+    }
+}
+
+pub fn fix(tool: &str) -> Fix {
+    let command = installer().and_then(|(name, program)| {
+        let packages = package(name, tool)?;
+        let mut command: Vec<String> = Vec::new();
+        if !cfg!(windows) && !cfg!(target_os = "macos") {
+            command.extend(["sudo".into(), "-n".into()]);
+        }
+        command.push(program.to_string_lossy().into_owned());
+        command.extend(install_words(name).iter().map(ToString::to_string));
+        command.extend(packages.iter().map(ToString::to_string));
+        Some(command)
+    });
+    Fix {
+        command,
+        link: link(tool),
+    }
+}
+
+/// Run the system's installer for `tool`; the reason when there is none or it fails.
+pub fn install(tool: &str) -> Result<String, String> {
+    let fix = fix(tool);
+    let Some(words) = &fix.command else {
+        return Err(format!("no installer here: download it from {}", fix.link));
+    };
+    let mut command = Command::new(&words[0]);
+    command.args(&words[1..]);
+    match process::run(command, "the installer", INSTALL) {
+        Ok(_) => Ok(format!("{tool} installed with: {}", fix.text())),
+        Err(Failed::TimedOut) => Err("the installer did not end in time".into()),
+        Err(Failed::Said(why)) => Err(why),
+    }
+}

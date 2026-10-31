@@ -1,0 +1,95 @@
+//! The words of the install: `install`, `uninstall` and `setup`. What each does is in prw-install; this file turns
+//! words into calls and answers into text or JSON.
+use std::path::Path;
+
+use prw_core::open;
+use prw_core::wire::{self, refused, usage, Args, Reply};
+use prw_install::uninstall::{self, Ask};
+use prw_install::{check, Install};
+use serde_json::json;
+
+fn bullets(lines: &[String]) -> String {
+    lines
+        .iter()
+        .map(|line| {
+            if line.starts_with(' ') {
+                format!("{line}\n")
+            } else {
+                format!("• {line}\n")
+            }
+        })
+        .collect()
+}
+
+/// `prw install [--check] [--dry-run] [--skills [--force]] [--ticket-workflow] [--ticket-board | --no-ticket-board]
+/// [--session-list] [--fix <tool>] [--host <host>] [--repo <owner/name>]...`
+pub fn install(state_dir: &Path, args: &Args) -> Reply {
+    if let Some(tool) = args.flag("--fix") {
+        return prw_install::fix(tool)
+            .map(|line| format!("{line}\n"))
+            .map_err(refused);
+    }
+    if args.has("--check") {
+        let (lines, missing) = check::report(state_dir);
+        if missing {
+            print!("{lines}");
+            return Err(refused(
+                "something PR Watch needs is missing: see the list above",
+            ));
+        }
+        return Ok(lines);
+    }
+    if args.has("--ticket-board") && args.has("--no-ticket-board") {
+        return Err(usage("--ticket-board and --no-ticket-board together"));
+    }
+    let repos = args.all("--repo");
+    let ask = Install {
+        dry: args.has("--dry-run"),
+        skills: args.has("--skills"),
+        force: args.has("--force"),
+        ticket_workflow: args.has("--ticket-workflow"),
+        ticket_board: args.has("--ticket-board"),
+        no_ticket_board: args.has("--no-ticket-board"),
+        session_list: args.has("--session-list"),
+        host: args.flag("--host").unwrap_or(""),
+        repos: &repos,
+    };
+    let mut lines = prw_install::run(state_dir, &ask).map_err(refused)?;
+    lines.push(if ask.dry {
+        "Dry run: nothing was changed.".into()
+    } else {
+        "Done.".into()
+    });
+    Ok(bullets(&lines))
+}
+
+/// `prw uninstall [--keep] [--dry-run] [--leave-app]`
+pub fn uninstall(state_dir: &Path, args: &Args) -> Reply {
+    let ask = Ask {
+        keep: args.has("--keep"),
+        dry: args.has("--dry-run"),
+        leave_app: args.has("--leave-app"),
+    };
+    if !ask.dry {
+        prw_serve::quit(state_dir)?;
+    }
+    let done = uninstall::run(state_dir, &ask).map_err(refused)?;
+    if args.json() {
+        return Ok(wire::json(json!({"lines": done.lines, "left": done.left})));
+    }
+    let mut out = bullets(&done.lines);
+    if !done.left.is_empty() {
+        out.push_str("Still running:\n");
+        done.left
+            .iter()
+            .for_each(|line| out.push_str(&format!("  {line}\n")));
+    }
+    Ok(out)
+}
+
+/// `prw setup`: the setup page in your browser.
+pub fn setup(state_dir: &Path) -> Reply {
+    let url = prw_serve::url(state_dir, "/setup")?;
+    open::path(Path::new(&url)).map_err(usage)?;
+    Ok("the setup page is open in your browser\n".into())
+}

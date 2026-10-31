@@ -95,6 +95,19 @@ impl Sandbox {
         fs::write(self.world_file(), json).expect("the world file");
     }
 
+    fn installer_log(&self) -> PathBuf {
+        self.root.join("installer-calls.log")
+    }
+
+    /// Every call the fake installer got, as its arguments.
+    pub fn installer_calls(&self) -> Vec<Vec<String>> {
+        fs::read_to_string(self.installer_log())
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a call line"))
+            .collect()
+    }
+
     /// Every call the fake gh got, as its arguments.
     pub fn gh_calls(&self) -> Vec<Vec<String>> {
         fs::read_to_string(self.gh_log())
@@ -108,6 +121,11 @@ impl Sandbox {
     /// fake docker.
     pub fn install(&self, fake: &str, name: &str) {
         fs::copy(self.fake(fake), self.bin().join(exe(name))).expect("a fake in bin");
+    }
+
+    /// The sandbox's folder: its HOME, state, bin and the files of the fakes are inside.
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     /// The command for `program` with the sandbox's environment and nothing of the real one that matters.
@@ -125,6 +143,7 @@ impl Sandbox {
             .env("PRW_STATE_DIR", self.state())
             .env("FAKE_GH_WORLD", self.world_file())
             .env("FAKE_GH_LOG", self.gh_log())
+            .env("FAKE_INSTALLER_LOG", self.installer_log())
             .env("PRW_BIN", &self.prw)
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
             .env_remove("PRW_PLAN_ADDRESS")

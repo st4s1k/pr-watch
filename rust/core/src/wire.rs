@@ -9,19 +9,20 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 40] = [
+const VALUED: [&str; 41] = [
     "--after",
     "--blocks",
     "--by",
     "--detail",
     "--diff",
+    "--fix",
     "--file",
     "--folder",
     "--for",
     "--head",
+    "--host",
     "--input",
     "--job",
-    "--keep",
     "--kind",
     "--last",
     "--like",
@@ -51,7 +52,7 @@ const VALUED: [&str; 40] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 15] = [
+const PLAIN: [&str; 24] = [
     "--auto",
     "--clear",
     "--comments",
@@ -67,6 +68,15 @@ const PLAIN: [&str; 15] = [
     "--install",
     "--watched-only",
     "--follow",
+    "--check",
+    "--force",
+    "--keep",
+    "--leave-app",
+    "--no-ticket-board",
+    "--session-list",
+    "--skills",
+    "--ticket-board",
+    "--ticket-workflow",
 ];
 
 /// A call that ends without an answer: the exit code and the one line for stderr.

@@ -2,18 +2,13 @@
 //! watched repo, with "Show waiting PRs when you start Claude" on, it tells what waits for you, and once per head the
 //! open findings of the PR on the folder's branch; anywhere else it prints nothing. A session PR Watch started needs
 //! none of it.
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use prw_cards::Card;
 use prw_core::table::Registry;
-use prw_core::{home, keep, settings, store};
-use serde_json::{json, Value};
-
-/// The hooks `install` writes into Claude's settings.
-const EVENTS: [&str; 2] = ["SessionStart", "UserPromptSubmit"];
-/// What marks a hook as this one's (or the old script's) in Claude's settings.
-const MARK: &str = "session-start";
+use prw_core::{keep, settings, store};
+use serde_json::Value;
 
 /// `(host, owner/name)` of a git remote, lower case: `https://host/owner/name.git`, `ssh://git@host:22/owner/name`
 /// and `git@host:owner/name.git` all give the same.
@@ -150,32 +145,4 @@ pub fn hook(state_dir: &Path, registry: &Registry, input: &str) -> String {
         String::new()
     };
     list + &findings(&mut conn, state_dir, &cards, &repo, &folder, session)
-}
-
-/// Puts the hook into Claude's settings (`~/.claude/settings.json`), once: a hook of an earlier one is replaced.
-pub fn install(prw: &Path) -> Result<PathBuf, String> {
-    let file = home::user_dir()
-        .ok_or("your home folder is not known")?
-        .join(".claude")
-        .join("settings.json");
-    let mut settings: Value = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_else(|| json!({}));
-    let command = format!("\"{}\" {MARK} --watched-only", prw.display());
-    for event in EVENTS {
-        let mut hooks: Vec<Value> = settings["hooks"][event]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        hooks.retain(|entry| !entry.to_string().contains(MARK));
-        hooks.push(json!({"hooks": [{"type": "command", "command": command}]}));
-        settings["hooks"][event] = json!(hooks);
-    }
-    if let Some(folder) = file.parent() {
-        std::fs::create_dir_all(folder).map_err(|why| format!("{}: {why}", folder.display()))?;
-    }
-    std::fs::write(&file, format!("{settings:#}\n"))
-        .map_err(|why| format!("{}: {why}", file.display()))?;
-    Ok(file)
 }

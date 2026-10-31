@@ -51,6 +51,17 @@ pub fn live(state_dir: &std::path::Path, conn: &Connection) -> Result<Vec<Value>
     Ok(hosts)
 }
 
+/// The Sessions button's count: `{"live": the sessions prw holds now, "rogue": the hosts no record knows}`.
+pub fn badge(state_dir: &std::path::Path, conn: &Connection) -> Result<Value, String> {
+    let sheet = sheet(state_dir, conn)?;
+    let rogue = sheet.iter().filter(|one| one["rogue"] == true).count();
+    let live = sheet
+        .iter()
+        .filter(|one| one["live"] == true && one["rogue"] != true)
+        .count();
+    Ok(json!({"live": live, "rogue": rogue}))
+}
+
 /// Every session prw started, newest first, and the hosts no live record knows (rogue: nothing owns them).
 pub fn sheet(state_dir: &std::path::Path, conn: &Connection) -> Result<Vec<Value>, String> {
     let hosts = client::list(state_dir);

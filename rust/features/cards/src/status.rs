@@ -170,6 +170,7 @@ pub fn status(
             .collect();
         repos.push(json!({
             "name": repo.name, "host": host, "repo": repo.repo, "branch": "main", "prs": prs, "stale": false,
+            "autoReview": automatic_review(&setup, &repo.repo),
             "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
         }));
     }
@@ -188,8 +189,19 @@ pub fn status(
         "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
         "timeline": timeline(conn)?, "limits": {"lockSlow": 120, "lockStuck": 300, "ageOld": 86400},
         "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
-        "mineReview": switch(&setup, "mine_review", true), "autoMerge": switch(&setup, "auto_merge", false),
+        "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
     }))
+}
+
+/// A repo's own Automatic review switch: on unless the config turned it off there.
+fn automatic_review(setup: &Value, repo: &str) -> bool {
+    setup["repos"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| entry["repo"] == repo)
+        .and_then(|entry| entry["auto_review"].as_bool())
+        .unwrap_or(true)
 }
 
 fn switch(setup: &Value, name: &str, default: bool) -> Value {

@@ -10,6 +10,7 @@ pub mod effective;
 pub mod fields;
 pub mod file;
 pub mod github;
+pub mod headerview;
 pub mod pattern;
 pub mod permissions;
 pub mod presetapply;

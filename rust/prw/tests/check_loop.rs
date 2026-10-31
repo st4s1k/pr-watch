@@ -173,7 +173,7 @@ fn manual_and_check_now() {
     quiet_for(1.0);
     assert_eq!(checks(&s), 0);
     assert!(s.gh_calls().is_empty(), "{:?}", s.gh_calls());
-    let status = act(&server, "status")["status"].clone();
+    let status = act(&server, "status")["status"]["watcher"].clone();
     assert_eq!(status["mode"], "manual");
     assert_eq!(status["power"], "on");
 
@@ -217,7 +217,7 @@ fn after_hours() {
     // Two minutes pass at the fast clock: the hour holds.
     quiet_for(1.5);
     assert_eq!(checks(&s), 1);
-    let mode = act(&server, "status")["status"]["mode"].clone();
+    let mode = act(&server, "status")["status"]["watcher"]["mode"].clone();
     assert_eq!(mode, "after hours · every 1 h");
     server.stop();
 }
@@ -243,7 +243,7 @@ fn github_unreachable() {
     for call in s.gh_calls() {
         assert_eq!(call, ["api", "rate_limit"], "nothing but the look");
     }
-    let status = act(&server, "status")["status"].clone();
+    let status = act(&server, "status")["status"]["watcher"].clone();
     assert_eq!(status["paused"]["text"], "paused: can't reach GitHub");
 
     // It answers again: the checks go on by themselves.
@@ -252,7 +252,7 @@ fn github_unreachable() {
     assert!(wait(|| log(&s, "actions")
         .iter()
         .any(|line| line.ends_with("GitHub answers again"))));
-    assert!(act(&server, "status")["status"]["paused"].is_null());
+    assert!(act(&server, "status")["status"]["watcher"]["paused"].is_null());
     server.stop();
 }
 
@@ -265,8 +265,10 @@ fn shut_down_and_power_on() {
 
     let down = s.prw(&["shutdown", "--json"]);
     assert_eq!(down.code, 0, "{}", down.err);
-    assert_eq!(down.json()["status"]["power"], "shut down");
-    assert!(wait(|| act(&server, "status")["status"]["running"] == false));
+    assert_eq!(down.json()["status"]["watcher"]["power"], "shut down");
+    assert!(wait(|| act(&server, "status")["status"]["watcher"]
+        ["running"]
+        == false));
     let ended = checks(&s);
     quiet_for(1.5);
     assert_eq!(checks(&s), ended, "nothing runs while shut down");
@@ -277,7 +279,7 @@ fn shut_down_and_power_on() {
     quiet_for(1.5);
     assert_eq!(checks(&s), ended);
     assert_eq!(
-        s.prw(&["status", "--json"]).json()["status"]["power"],
+        s.prw(&["status", "--json"]).json()["status"]["watcher"]["power"],
         "shut down"
     );
     let again = s.prw(&["reopen"]);

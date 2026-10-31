@@ -47,6 +47,22 @@ impl Timing {
         }
     }
 
+    /// Seconds between checks inside the working hours; 0 is Manual.
+    pub fn interval(&self) -> u64 {
+        self.interval
+    }
+
+    /// Seconds between checks outside them; 0 is Manual.
+    pub fn after_hours(&self) -> u64 {
+        self.after_hours
+    }
+
+    /// The working hours as the time of day they start, `HH:MM`; None: always working.
+    pub fn hours_from(&self) -> Option<String> {
+        self.hours
+            .map(|(from, _)| format!("{:02}:{:02}", from / 60, from % 60))
+    }
+
     /// True inside the working hours at `minutes` since local midnight.
     pub fn working(&self, minutes: u32) -> bool {
         settings::within(self.hours, minutes)

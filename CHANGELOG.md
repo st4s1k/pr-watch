@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The header's parts of the page, in prw
+
+- **Added** Nothing changes for you yet. The new app `prw` now sends what the page's header and switches read. That is the check chip, the interval picker, Power, Auto review, Auto-rebase, Private review and the badges.
+- **Added** `/api/status` holds the watcher: when the last check ran, the interval, the after-hours check and since when it is shut down. It also holds the chip's colour and Auto review's limits.
+- **Added** Each repo's Automatic review switch, the Errors and Sessions badges, the saved look and What's new come with the status. A page opened on another port shows the same.
+- **Changed** Every press on the page is answered with the whole status. That covers Check now, Power, the interval and any switch. The page puts it in place of its own.
+- **Fixed** Private review reads its switch from `auto_review.mine.on`, where the page writes it. It read another key and showed on while it was off.
+
 ### The controls list of the page, and the controls prw lacked
 
 - **Added** Nothing changes for you yet. The new app `prw` now answers the working hours picker, Solve on a conflict, a card's Auto-push switch and Re-run on a failing check.

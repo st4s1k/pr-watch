@@ -117,10 +117,10 @@ pub fn press(state_dir: &Path, word: &str, json: bool) -> Reply {
             "shutdown" | "power-on" => {
                 prw_loop::set_power(state_dir, word == "power-on")?;
                 json!({"ok": true, "message": format!("{word} is kept; prw serve is not running"),
-                    "status": {"power": if word == "shutdown" { "shut down" } else { "on" }}})
+                    "status": {"watcher": {"power": if word == "shutdown" { "shut down" } else { "on" }}}})
             }
             "reopen" => json!({"ok": true, "message": "prw serve is not running",
-                "status": {"power": if prw_loop::is_off(state_dir) { "shut down" } else { "on" }}}),
+                "status": {"watcher": {"power": if prw_loop::is_off(state_dir) { "shut down" } else { "on" }}}}),
             _ => return Err(refused("prw serve is not running")),
         },
     };

@@ -16,21 +16,24 @@ pub fn routes() -> Router<App> {
         .route("/api/check-steps", get(steps))
 }
 
-/// An answer of the check loop: 409 when it says it did not do it (the page's way).
-fn loop_answer(answer: Value) -> Response {
+/// An answer of the check loop, with the whole state: 409 when it says it did not do it (the page's way).
+async fn loop_answer(app: &App, mut answer: Value) -> Response {
     let code = if answer["ok"] == true {
         StatusCode::OK
     } else {
         StatusCode::CONFLICT
     };
+    crate::cards::put_state(app, &mut answer).await;
     (code, Json(answer)).into_response()
 }
 
 async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response {
     let watcher = &app.shared.watcher;
     match request["action"].as_str().unwrap_or_default() {
-        "run" => loop_answer(watcher.check_now().await),
-        word @ ("status" | "shutdown" | "power-on" | "reopen") => loop_answer(watcher.act(word)),
+        "run" => loop_answer(&app, watcher.check_now().await).await,
+        word @ ("status" | "shutdown" | "power-on" | "reopen") => {
+            loop_answer(&app, watcher.act(word)).await
+        }
         "quit" => {
             let _ = app.shared.quit.send(true);
             Json(json!({"ok": true})).into_response()
@@ -46,7 +49,7 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
         word => match (fixpress::answers(word), reviewpress::answers(word)) {
             (Some(press), _) => fixpress::run(&app, press, &request),
             (None, Some(press)) => reviewpress::run(&app, press, &request),
-            (None, None) => match settingspress::settings_action(&app, word, &request) {
+            (None, None) => match settingspress::settings_action(&app, word, &request).await {
                 Some(answer) => answer,
                 None => crate::routes::not_yet().await,
             },

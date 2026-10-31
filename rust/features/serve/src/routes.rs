@@ -11,7 +11,7 @@ use prw_core::{keep, paths};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-use crate::app::App;
+use crate::app::{App, Shared};
 use crate::guard::{self, FONTS};
 use crate::{page, stream};
 
@@ -96,9 +96,8 @@ fn title(app: &App) -> String {
 }
 
 /// The saved look as the JSON the page paints in.
-fn look(app: &App) -> Value {
-    let kept = app
-        .shared
+pub fn look(shared: &Shared) -> Value {
+    let kept = shared
         .with_db(|db| keep::serve_get(db, "ui"))
         .ok()
         .flatten();
@@ -115,7 +114,12 @@ fn look(app: &App) -> Value {
 }
 
 fn html(app: &App, name: &str) -> Response {
-    let body = page::page(&app.shared.pages, name, &look(app).to_string(), &title(app));
+    let body = page::page(
+        &app.shared.pages,
+        name,
+        &look(&app.shared).to_string(),
+        &title(app),
+    );
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], body).into_response()
 }
 
@@ -189,7 +193,7 @@ async fn save_look(State(app): State<App>, Json(request): Json<Value>) -> Respon
         )
             .into_response();
     }
-    let mut ui = look(&app);
+    let mut ui = look(&app.shared);
     for (key, value) in given {
         ui[key] = json!(value);
     }

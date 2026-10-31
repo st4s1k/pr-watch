@@ -183,7 +183,7 @@ pub fn routes() -> Router<App> {
 }
 
 /// The words of POST /api/action that change Settings: None when `word` is not one of them.
-pub fn settings_action(app: &App, word: &str, request: &Value) -> Option<Response> {
+pub async fn settings_action(app: &App, word: &str, request: &Value) -> Option<Response> {
     let mut request = request.clone();
     let by = format!(
         "{}: {word}",
@@ -197,9 +197,7 @@ pub fn settings_action(app: &App, word: &str, request: &Value) -> Option<Respons
     );
     request["by"] = json!(by);
     let (ok, message) = actions::run(&app.shared.state_dir, word, &request)?;
-    let status = app.shared.watcher.status();
-    Some(reply(
-        if ok { 200 } else { 400 },
-        json!({"ok": ok, "message": message, "status": status}),
-    ))
+    let mut answer = json!({"ok": ok, "message": message});
+    crate::cards::put_state(app, &mut answer).await;
+    Some(reply(if ok { 200 } else { 400 }, answer))
 }

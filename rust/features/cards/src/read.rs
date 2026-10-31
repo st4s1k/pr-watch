@@ -12,6 +12,8 @@ const ITEM: &str = "item";
 const REVIEW: &str = "reviewcard";
 /// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
 const OFFERED: &str = "review-offered";
+/// The head a pass put its lock over your approval at (Approve again; reviews' claim.rs).
+const DROPPED: &str = "review-dropped";
 
 /// One item of a PR: a finding, a comment, a handed change or a failing check.
 pub struct Item {
@@ -56,6 +58,8 @@ pub struct Card {
     pub review: serde_json::Value,
     /// The head a review pass offered for your approval (Approve), until it is posted or the head changes.
     pub offered: Option<String>,
+    /// The head a pass's lock took your approval at; Approve again offers it back until GitHub counts one of yours.
+    pub dropped: Option<String>,
     /// The last push prw made to the PR: `{sha, ids}` (the push crate's note `pushed`).
     pub pushed: serde_json::Value,
 }
@@ -142,6 +146,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
             offered: keep::note_get(conn, OFFERED, &kept_key)?,
+            dropped: keep::note_get(conn, DROPPED, &kept_key)?,
             pushed: keep::note_get(conn, "pushed", &kept_key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),

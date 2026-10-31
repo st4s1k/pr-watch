@@ -9,6 +9,7 @@ const CLAIM: &str = "review-claim";
 const LOCK: &str = "review-lock";
 const DONE: &str = "review-done";
 const OFFER: &str = "review-offered";
+const DROPPED: &str = "review-dropped";
 const NOTE: &str = "review-note";
 
 /// A claim nobody renewed for this long is a dead session's.
@@ -149,6 +150,18 @@ pub fn offer(conn: &mut Connection, key: &str, head: Option<&str>) -> Result<(),
     match head {
         Some(head) => keep::note_put(conn, OFFER, key, head),
         None => keep::note_del(conn, OFFER, key),
+    }
+}
+
+/// The head at which a pass put its lock over your approval, until you approve again or a pass offers the approval.
+pub fn dropped(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    keep::note_get(conn, DROPPED, key)
+}
+
+pub fn drop_approval(conn: &mut Connection, key: &str, head: Option<&str>) -> Result<(), Failure> {
+    match head {
+        Some(head) => keep::note_put(conn, DROPPED, key, head),
+        None => keep::note_del(conn, DROPPED, key),
     }
 }
 

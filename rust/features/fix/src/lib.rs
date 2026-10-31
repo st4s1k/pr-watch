@@ -11,6 +11,7 @@ mod message;
 pub mod press;
 pub mod report;
 pub mod tell;
+pub mod thread;
 
 use std::path::Path;
 

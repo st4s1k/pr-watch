@@ -35,7 +35,7 @@ const oneOf = <T extends string>(set: readonly T[]) => (v: unknown): v is T => s
 const matches = (re: RegExp) => (v: unknown): v is string => typeof v === 'string' && re.test(v)
 
 export const LANES: readonly FolderName[] = FOLDERS.map((r) => r.folder)       // the queue's folders (lanetable.ts)
-const SIZES = ['S', 'M', 'L'] as const
+const SIZES = ['S', 'M', 'L', 'XL'] as const
 const KINDS = ['bug', 'behaviour', 'feature', 'docs', 'polish'] as const
 export type Lane = FolderName
 export type State = 'queued' | 'parked' | 'later' | 'done'

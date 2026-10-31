@@ -202,14 +202,14 @@ test('sync with a file that cannot be converted keeps every .item, commits nothi
   const before = git(k.origin, 'rev-parse', 'queue')
   mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
   writeFileSync(join(k.tools, 'queue', 'tools', 'fine.item'), item('Fine.'))
-  writeFileSync(join(k.tools, 'queue', 'tools', 'big.item'), item('Big.', 'XL'))
+  writeFileSync(join(k.tools, 'queue', 'tools', 'big.item'), item('Big.', 'S', 'weird'))
   ok(k.run('queuedir', ['sync']))
   assert.deepEqual(readdirSync(join(k.tools, 'queue', 'tools')), ['big.item', 'fine.item'])
   assert.ok(!existsSync(join(k.tools, 'queue', 'items')) || readdirSync(join(k.tools, 'queue', 'items')).length === 0)
   assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
   const said = k.log().split('\n').filter((l) => / {3}not queued: queue conversion: /.test(l))
   assert.equal(said.length, 1, k.log())
-  assert.ok(said[0].endsWith('size "XL" is not one of S, M, L; the .item files stay') || said[0].includes('the .item files stay'), said[0])
+  assert.ok(said[0].endsWith('kind "weird" is not one of bug, behaviour, feature, docs, polish; the .item files stay') || said[0].includes('the .item files stay'), said[0])
 })
 
 test('sync with an orphan .md writes one not-queued line and commits nothing by hand', (t) => {
@@ -560,7 +560,7 @@ test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
   assert.equal(k.node("console.log(q.add('app', 'x', '**X third.** *(S · bug)* More.'))"), 'x-3')   // taken by a parked one
   assert.equal(k.node("console.log(q.add('tools', 'z', '**Z.** *(S · bug)* Words.\\nPlaced: last'))"), 'z')
   assert.deepEqual(k.folder('later/tools'), ['z.json'])                                              // Placed last waits in later/
-  assert.deepEqual(JSON.parse(k.node("console.log(JSON.stringify(q.add('tools', 'w', '**W.** *(XL · bug)* Words.')))")).refused.includes('size'), true)
+  assert.deepEqual(JSON.parse(k.node("console.log(JSON.stringify(q.add('tools', 'w', '**W.** *(S · weird)* Words.')))")).refused.includes('kind'), true)
   assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'w.md')))                                   // refused: nothing written
 })
 
@@ -722,4 +722,13 @@ test('a refused sort step is one Errors row, no marker, tried at the next call',
   assert.ok(!existsSync(join(k.tools, 'state', '.parked-sorted')))
   assert.equal(JSON.parse(k.node(`console.log(JSON.stringify(q.sortParked(${steps})))`)), 'Parked items sorted once: 1 to later')   // the one that is left
   assert.ok(existsSync(join(k.tools, 'state', '.parked-sorted')))
+})
+
+test('sync commits an item of size XL', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'tools', 'big.item'), item('Big.', 'XL'))
+  ok(k.run('queuedir', ['sync']))
+  assert.equal(JSON.parse(k.read(k.tools, 'queue', 'tools', 'big.json')).size, 'XL')
 })

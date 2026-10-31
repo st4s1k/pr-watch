@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Check steps show their time rounded
+
+- **Fixed** Each step of the last check shows its time to one decimal, like "3.2 s", not "3.230586708 s".
+
 ## v1.274.1 · 2026-10-31
 
 ### Fixed the check failing to read three repos

@@ -262,6 +262,33 @@ test("a changed file's test that fails on origin/main too does not block the pus
   assert.ok(w.steps.includes(`push ${BUILT}`))
 })
 
+test("a test that fails on main too holds the item when its log has a failure line main's lacks; the same lines do not", async () => {
+  const mk = (item) => {
+    const w = world({ 'bin/x/api.py': 'x = 1\n' })
+    w.tests = { [BUILT]: ['test_architecture'] }
+    w.failingTests = ['test_architecture']
+    w.failOnMain = (tests) => tests
+    w.lines['/t/sessions/tests-built00.log'] = item
+    w.lines['/t/sessions/tests-built00-main.log'] = ['a.rs:1: API-1']
+    return w
+  }
+  const same = mk(['a.rs:1: API-1'])
+  await ship(same, BUILT)
+  assert.ok(same.said.includes('  built00 fails on main too, not held against it: test_architecture'))
+  const more = mk(['a.rs:1: API-1', 'b.rs:151: API-5121'])
+  await ship(more, BUILT)
+  assert.ok(more.said.includes('  built00 fails on main too, and adds: b.rs:151: API-5121'))
+  assert.ok(more.said.some((l) => l.startsWith("  built00 fails its changed files' tests: test_architecture")))
+})
+
+test('an empty test list runs nothing and never says it fails on main too', async () => {
+  const w = world({ 'bin/x/api.py': 'x = 1\n' })
+  w.tests = { [BUILT]: [''] }
+  w.failOnMain = () => ['']
+  await ship(w, BUILT)
+  assert.ok(!w.said.some((l) => l.includes('fails on main too') || l.includes('runs its changed files')))
+})
+
 test('browser tests the page-test list does not name (test_switchhelp, test_native) are left out of the before-push run', async () => {
   const w = world({ 'bin/x/api.py': 'x = 1\n' })
   w.tests = { [BUILT]: ['test_switchhelp.Words', 'test_native.Painted', 'x.tests.test_api'] }

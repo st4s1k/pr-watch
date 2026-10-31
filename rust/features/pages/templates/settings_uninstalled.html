@@ -1,0 +1,4 @@
+<div class="uninstalled" role="status">
+  {% for line in lines %}<div>{{ line }}</div>{% endfor %}
+  {% if left %}<div class="err">Still running:</div>{% for line in left %}<div class="err">{{ line }}</div>{% endfor %}{% else %}<div>Nothing of PR Watch is left running.</div>{% endif %}
+</div>

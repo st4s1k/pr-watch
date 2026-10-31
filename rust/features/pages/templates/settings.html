@@ -15,8 +15,17 @@
     <div class="side-foot">
       <a href="/?t={{ token }}#tour" id="take-the-tour">Take the tour</a>
       <a href="/setup?t={{ token }}" id="re-run-setup">Re-run setup</a>
+      <details class="uninstall" id="uninstall">
+        <summary>Uninstall</summary>
+        <form hx-post="/settings/uninstall?t={{ token }}" hx-target="#uninstall-result" hx-swap="innerHTML">
+          <label><input type="hidden" name="keep" value="0"><input type="checkbox" name="keep" value="1" checked> Keep my settings</label>
+          <button type="submit" class="danger">Uninstall PR Watch</button>
+        </form>
+        <div id="uninstall-result"></div>
+      </details>
     </div>
   </aside>
   {% include "settings_main.html" %}
 </div>
+<script src="/settings/page.js?t={{ token }}"></script>
 {% endblock %}

@@ -1,4 +1,9 @@
 {% for part in parts %}<div class="err" id="e-{{ part.fid }}" hx-swap-oob="true">{{ part.error }}</div>
 {% endfor %}
+{% for row in rule_rows %}<span class="rr-found" id="rf-{{ row.n }}" hx-swap-oob="true">{% for f in row.found %}<span class="{{ 'rr-note' if f.kind == 'wins' else 'rr-w' }}">{{ f.text }}</span>{% endfor %}</span>
+<div class="rr-err err" id="re-{{ row.n }}" hx-swap-oob="true">{{ row.error }}</div>
+{% endfor %}
+{% if grid %}<div id="effective-grid" hx-swap-oob="innerHTML">{% include "effective_table.html" %}</div>
+{% endif %}
 <div class="problems" id="strays-{{ section.key }}" hx-swap-oob="true"{% if not strays %} hidden{% endif %} role="alert">{% for stray in strays %}<div>{{ stray }}</div>{% endfor %}</div>
 <div class="foot" id="foot-{{ section.key }}" hx-swap-oob="true">{% include "settings_foot.html" %}</div>

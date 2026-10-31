@@ -5,38 +5,13 @@ mod common;
 use board_window::reader::done::{read, DoneRow, LaneDone};
 use board_window::reader::{overlay, Kept};
 use board_window::{saved, Board};
-use common::{drawn_from, WIDE};
+use common::{ago, drawn_from, git, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::{json, Value};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::PathBuf;
 
 const DAY: i64 = 24 * 60;
-
-/// A time `minutes` ago (later than now when negative) as git is given it
-fn ago(minutes: i64) -> String {
-    let t = jiff::Zoned::now() - jiff::SignedDuration::from_mins(minutes);
-    t.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
-}
-
-fn git(dir: &Path, when: &str, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
-        .args(args)
-        .env("GIT_AUTHOR_DATE", when)
-        .env("GIT_COMMITTER_DATE", when)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
 
 /// A repo with main (A, "Release v1.0.0" tagged, then B) and an orphan `queue`; its tools folder is `dev/`
 struct Repo {

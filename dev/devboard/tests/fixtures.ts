@@ -104,7 +104,6 @@ export const RUNNING: BoardData = {
       { n: 3, title: 'A failing test check gets a short pass', size: 'S', kind: 'bug', building: false },
     ],
     count: 52,
-    flaky: [{ time: '2026-10-04 22:25', commit: '6a23dd5', test: 'test_pages.Pages.test_my_prs_auto_rebase_switch' }],
   },
   releases: [
     { tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'], cost: 3.2 },

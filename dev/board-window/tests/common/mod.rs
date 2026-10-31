@@ -2,9 +2,10 @@
 // by its chevron, a card's place, and its picture when BOARD_PICTURES names a folder.
 #![allow(dead_code)] // each test file uses some of these
 
-use board_window::reader::holds::{By as PausedBy, Holds, How, Pause, Stop};
-use board_window::reader::settings::Settings;
+use board_window::reader::buildcosts::Built;
 use board_window::{drawn, saved, Board, Drawn, Recorder};
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,7 +16,25 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use eframe::egui::accesskit::Role;
 use egui_kittest::{Harness, HarnessBuilder};
 
+mod reads;
+mod repo;
+#[allow(unused_imports)] // each test file uses some
+pub use reads::*;
+#[allow(unused_imports)]
+pub use repo::*;
+
 pub type H = Harness<'static, Board>;
+
+/// A stamp "2026-10-30 10:30" as a moment, this Mac's time
+pub fn at(stamp: &str) -> Timestamp {
+    let time: jiff::civil::DateTime = stamp.replace(' ', "T").parse().unwrap();
+    time.to_zoned(TimeZone::system()).unwrap().timestamp()
+}
+
+/// A build that finished: its cost (M units), its item's size and kind, and its minutes
+pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built {
+    Built { units, size: size.into(), kind: kind.into(), minutes }
+}
 
 pub const READ: &str = include_str!("../../fixtures/read.json");
 pub const WIDE: f32 = 1100.0;
@@ -307,45 +326,4 @@ impl Drop for Tools {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(self.0.parent().unwrap());
     }
-}
-
-/// The read's holds as the reader made them: the pauses, each runner's "pause here" and the Stop
-pub fn holds_of(r: &Value) -> Holds {
-    serde_json::from_value(r["holds"].clone()).unwrap_or_default()
-}
-
-/// Changes the typed holds of a read
-pub fn hold(r: &mut Value, change: impl FnOnce(&mut Holds)) {
-    let mut held = holds_of(r);
-    change(&mut held);
-    r["holds"] = serde_json::json!(held);
-}
-
-/// Changes the typed settings of a read
-pub fn set(r: &mut Value, change: impl FnOnce(&mut Settings)) {
-    let mut now: Settings = serde_json::from_value(r["settings"].clone()).unwrap_or_default();
-    change(&mut now);
-    r["settings"] = serde_json::json!(now);
-}
-
-/// The top Pause, by you since `since`
-pub fn set_top_pause(r: &mut Value, since: &str) {
-    hold(r, |h| h.pause = Some(Pause { by: PausedBy::You, since: Ok(since.into()), waiting_for: vec![] }));
-}
-
-/// Each runner (its state name) paused on its own since its time
-pub fn set_lane_pauses(r: &mut Value, held: &[(&str, &str)]) {
-    hold(r, |h| h.lanes = held.iter().map(|(lane, since)| (lane.to_string(), Ok(since.to_string()))).collect());
-}
-
-/// The board's Stop, begun at 09:00
-pub fn set_stop(r: &mut Value, how: How) {
-    hold(r, |h| h.stop = Some(Stop { how, since: "09:00".into(), waits: String::new(), ended: String::new() }));
-}
-
-/// The title a runner's "pause here" waits before
-pub fn set_here(r: &mut Value, lane: &str, title: &str) {
-    hold(r, |h| {
-        h.here.insert(lane.into(), title.into());
-    });
 }

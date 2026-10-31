@@ -113,7 +113,7 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     right_click(&mut h, &first0);
     h.get_by_label("Pause here").click();
     settle(&mut h);
-    r["queue"]["next"][1]["vip"] = json!(true);
+    common::queue(&mut r, "queue", |q| q.rows[1].vip = true);
     let full1 = title(&r["queue"]["next"][1]["title"]);
     let mut h2 = running(r.clone(), &rec, WIDE);
     right_click(&mut h2, &first(&r["queue"]["next"][1]));

@@ -66,18 +66,27 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, String> {
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
-/// The processes a runner started: its tmux sessions' panes and all under them, for each of `sessions` in turn (one tmux
-/// call); a session that does not run has none
-pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Vec<HashSet<String>> {
-    let panes = Command::new("tmux")
+/// Every tmux pane now: (its session's name, the pid of its first process); none when tmux runs no session
+pub fn panes() -> Vec<(String, String)> {
+    let said = Command::new("tmux")
         .args(["list-panes", "-a", "-F", "#{session_name} #{pane_pid}"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
-    let panes: Vec<(&str, &str)> = panes.lines().filter_map(|l| l.split_once(' ')).collect();
+    said.lines().filter_map(|l| l.split_once(' ')).map(|(session, pid)| (session.to_string(), pid.to_string())).collect()
+}
+
+/// The processes a runner started: its tmux sessions' panes and all under them, for each of `sessions` in turn (one tmux
+/// call); a session that does not run has none
+pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Vec<HashSet<String>> {
+    trees_in(table, &panes(), sessions)
+}
+
+/// The same with the panes given (`panes()`'s), so a test names its own
+pub fn trees_in(table: &[Proc], panes: &[(String, String)], sessions: &[&str]) -> Vec<HashSet<String>> {
     sessions
         .iter()
-        .map(|name| under(table, panes.iter().filter(|(session, _)| session == name).map(|(_, pid)| pid.to_string()).collect()))
+        .map(|name| under(table, panes.iter().filter(|(session, _)| session == name).map(|(_, pid)| pid.clone()).collect()))
         .collect()
 }
 

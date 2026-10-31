@@ -1,0 +1,214 @@
+// Each runner's state (the read in Rust, part 5): one enum for all five runners (restarting, stopped, off, stopping,
+// paused, building, shipping, running, waiting), made the same way for each from its process, its own lines in queue.log,
+// the hold files and what it builds and ships. Twin of laneRunner() in devboard/hooks/reader/building.ts, the feature
+// runner's block in progress.ts and runner() in tools.ts, which /progress and the runner's gate still use. A runner whose
+// state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
+use super::building::{self, Building};
+use super::holds::{Holds, PAUSE_ROWS};
+use super::lanes::{self, GatePause, Stopped};
+use super::procs::{self, Proc};
+use super::runners::{planned, releasing};
+use super::sessions::Sessions;
+use super::shipping::{self, Ship};
+use super::Kept;
+use jiff::Timestamp;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::path::Path;
+
+/// What a runner is doing, the same words for all five
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub enum State {
+    Restarting,
+    Stopped,
+    Off,
+    Stopping,
+    Paused,
+    Building,
+    Shipping,
+    Running,
+    Waiting,
+}
+
+/// A runner: whether it runs, what it does, why it waits or stopped, what it builds and what it ships
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Runner {
+    /// Its loop runs, or it is in a planned restart
+    pub running: bool,
+    pub state: State,
+    /// The usage gate holds its builds (none for the feature runner when the gate says the whole week)
+    pub paused: Option<GatePause>,
+    /// Why it stopped; none while it runs, or after a stop that is no fault when you stopped everything
+    pub stopped: Option<Stopped>,
+    /// How many Bugs the feature runner waits for (state/.queue-bugs-wait)
+    pub bugs_wait: u32,
+    pub building: Option<Building>,
+    pub ship: Option<Ship>,
+}
+
+/// A runner's place in the table: its key in the read, its tmux session, how its loop is told, what idle looks like
+struct Row {
+    key: &'static str,
+    tmux: &'static str,
+    /// The command of its loop; the feature runner's also a push, ship or fix by hand
+    alive: &'static str,
+    /// The file in state/ that says it has nothing to do; none: it always has time to wait
+    idle: Option<&'static str>,
+    /// What its last line says when its queue is empty
+    empty: &'static str,
+}
+
+const ROWS: [Row; 5] = [
+    Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*bash [^ ]*run-queue\.sh (loop|push|ship|fix)( |$)", idle: None, empty: "" },
+    Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"run-queue\.sh loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
+    Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"run-queue\.sh loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
+    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"tools-runner\.sh loop", idle: Some(".tools-idle"), empty: "" },
+    Row { key: "rust", tmux: "pr-watch-rust", alive: r"run-queue\.sh loop", idle: Some(".rust-idle"), empty: "no Rust items queued" },
+];
+
+/// What a read of the five runners needs: the tables and files it looks in
+struct World<'a> {
+    state: &'a Path,
+    repo: &'a Path,
+    table: &'a [Proc],
+    trees: Vec<HashSet<String>>,
+    sessions: &'a Sessions,
+    held: &'a Holds,
+    now: Timestamp,
+}
+
+/// Whether the runner's loop runs. A tools runner's loop is anywhere; a lane's runner's under its own tmux tree; the
+/// feature runner's under none of the bug, tests or Rust runners' (a push or ship by hand counts)
+fn alive(w: &World, i: usize) -> bool {
+    let found = Regex::new(ROWS[i].alive).expect("a fixed pattern");
+    let mine = |pid: &str| match i {
+        0 => ![1, 2, 4].iter().any(|t| w.trees[*t].contains(pid)),
+        3 => true,
+        _ => w.trees[i].contains(pid),
+    };
+    w.table.iter().any(|p| found.is_match(&p.command) && mine(&p.pid))
+}
+
+/// The tools runner builds while its record says a build, check or merge by the runner itself
+fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
+    let Some(r) = kept.json(&state.join("tools-flight.json")) else { return false };
+    let by = r["by"].as_str().filter(|s| !s.is_empty()).unwrap_or("runner");
+    r["item"].as_str().is_some_and(|s| !s.is_empty()) && by == "runner" && matches!(r["stage"].as_str(), Some("build" | "check" | "merge"))
+}
+
+/// Why the tools runner ended: its stop, else a word of its own (its lines after its last "started:")
+fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
+    let last = lines.last()?;
+    let began = lines.iter().rposition(|l| lanes::text(l).starts_with("started:")).map_or(0, |i| i + 1);
+    lanes::stopped(kept, &lines[began..]).or_else(|| {
+        Some(Stopped { item: String::new(), why: format!("it ended with no word of its own (last: {})", lanes::text(last)), said: String::new(), time: last.get(11..16).unwrap_or("").to_string() })
+    })
+}
+
+/// A runner's whole read, or why a part of it failed
+fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, String> {
+    let row = &ROWS[i];
+    let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
+    let state_name = PAUSE_ROWS[i].1;
+    let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(state_name));
+    let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file);
+    let last = lines.last().map_or("", String::as_str);
+    let paused = lanes::paused(lines).filter(|_| !(whole && i == 0));
+    let stopped = match (alive || restarting, tools) {
+        (true, _) => None,
+        (false, true) => tools_stop(kept, lines),
+        (false, false) => lanes::stopped(kept, lines),
+    };
+    let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now);
+    let ship = if tools { None } else { ship_of(w, i, lines)? };
+    let building_now = if tools { tools_builds(kept, w.state) } else { building.is_some() };
+    let shipping_now = ship.as_ref().is_some_and(Ship::shipping);
+    let idle = match row.idle {
+        None => true,
+        Some(file) => (!row.empty.is_empty() && last.contains(row.empty)) || (kept.read(&w.state.join(file)).is_some()),
+    };
+    let state = if restarting {
+        State::Restarting
+    } else if !alive {
+        if stopped.is_some() { State::Stopped } else { State::Off }
+    } else if stop_file {
+        State::Stopping
+    } else if paused.is_some() {
+        State::Paused
+    } else if building_now {
+        State::Building
+    } else if shipping_now {
+        State::Shipping
+    } else if lanes::lock_wait(lines) || !idle {
+        State::Running // at the ship lock: not waiting for an item
+    } else {
+        State::Waiting
+    };
+    let bugs_wait = if i == 0 { kept.read(&w.state.join(".queue-bugs-wait")).and_then(|t| t.trim().parse().ok()).unwrap_or(0) } else { 0 };
+    Ok(Runner { running: alive || restarting, state, paused, stopped, bugs_wait, building, ship })
+}
+
+/// What the runner ships: the release being cut now (the feature runner's: one of no other runner's) and a ship that runs
+/// now under its tmux session
+fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, String> {
+    let none = HashSet::new();
+    let others: HashSet<String> = [1, 2, 3, 4].iter().flat_map(|t| w.trees[*t].iter().cloned()).collect();
+    let rel = if i == 0 { releasing(w.table, &others, false, &none) } else { releasing(w.table, &w.trees[i], true, &none) };
+    let run = procs::ship_run(w.table, &w.trees[i]);
+    shipping::read(w.repo, lines, rel.as_ref().map(|r| r.version.as_str()), run.as_ref(), ROWS[i].key != "testfix", w.now)
+}
+
+/// What the five runners are read from, besides their own lines
+pub struct Inputs<'a> {
+    /// Every process now, or why ps could not say
+    pub table: &'a Result<Vec<Proc>, String>,
+    /// Every tmux pane now (procs::panes)
+    pub panes: &'a [(String, String)],
+    pub sessions: &'a Sessions,
+    pub held: &'a Holds,
+    /// The usage gate says the whole week, which holds nothing back from the feature runner
+    pub whole: bool,
+    pub now: Timestamp,
+}
+
+/// The five runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust). `lines`: each runner's own lines
+/// (lanes::split). A process table or log that cannot be read is every runner's error
+pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, String>)> {
+    let state = tools.join("state");
+    let failed = |why: String| ROWS.iter().map(|r| (r.key, Err(why.clone()))).collect();
+    let table = match with.table {
+        Ok(t) => t,
+        Err(why) => return failed(why.clone()),
+    };
+    if !state.join("queue.log").is_file() {
+        return failed("state/queue.log is not there".into());
+    }
+    let trees = procs::trees_in(table, with.panes, &ROWS.map(|r| r.tmux));
+    let repo = tools.join("..");
+    let w = World { state: &state, repo: &repo, table, trees, sessions: with.sessions, held: with.held, now: with.now };
+    ROWS.iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let own = lines.iter().find(|(key, _)| *key == row.key).map_or(&[][..], |(_, l)| l.as_slice());
+            (row.key, one(kept, &w, i, own, with.whole))
+        })
+        .collect()
+}
+
+/// Stopped by you: no runner's own stop is an alarm, and one that ended says "off"
+pub fn quiet(runners: &mut [(&'static str, Result<Runner, String>)]) {
+    for (_, runner) in runners.iter_mut() {
+        if let Ok(r) = runner {
+            r.stopped = None;
+            if r.state == State::Stopped {
+                r.state = State::Off;
+            }
+        }
+    }
+}
+
+/// The lines for the header's "N not read": each runner that could not be read, with its reason
+pub fn unread(runners: &[(&'static str, Result<Runner, String>)]) -> Vec<String> {
+    runners.iter().filter_map(|(key, r)| Some(format!("Runners: {}: {}", super::done::name(key), r.as_ref().err()?))).collect()
+}

@@ -34,16 +34,15 @@ test('only the last 10 builds like it count', () => {
   expect(expected([...old, ...recent], 'S', 'bug')).toBe(5.5)
 })
 
-test("each queue's items priced, in ≈ % of the window when it is calibrated; the items being built with what they spent", () => {
+test("each queue's items priced; the items being built with what they spent", () => {
   const q = (title: string, building = false): QueueItem => ({ n: 1, title, size: 'S', kind: 'bug', building })
   const d = {
     building: { cost: 0.5 }, queue: { next: [q('a', true), q('b')] },
     bugs: { building: { cost: 4 }, queue: { next: [q('c', true)] } },
     tools: { queue: { next: [q('t', true)] }, flight: { stage: 'check' } },
-    usage: { window_unit: 0.4 },
   } as unknown as BoardData
   price(d, BUILDS)
-  expect(d.queue!.next.map((i) => [i.cost, i.window_pct, i.spent])).toEqual([[2, 5, 0.5], [2, 5, undefined]])
+  expect(d.queue!.next.map((i) => [i.cost, i.spent])).toEqual([[2, 0.5], [2, undefined]])
   expect(d.bugs!.queue!.next[0]!.spent).toBe(4)                             // past its cost: kept as it is
   expect(d.tools!.queue.next[0]!.spent).toBe(2)                             // in its check: its build spent it all
   const toolsBuilding = { ...d, tools: { queue: { next: [q('t', true)] }, flight: { stage: 'build' } },

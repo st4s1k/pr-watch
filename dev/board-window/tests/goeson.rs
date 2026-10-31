@@ -1,10 +1,12 @@
 // When builds go on (the maintainer, 2026-10-30: "still unclear from devboard when builds resume"): a lane the usage
 // gate pauses says when in its pill, its next item and the Usage card.
 mod common;
+use board_window::reader::lanes::GatePause;
+use board_window::reader::runner::State;
 use board_window::Board;
 use common::*;
 use egui_kittest::kittest::Queryable;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 fn read() -> Value {
     serde_json::from_str(READ).unwrap()
@@ -25,12 +27,11 @@ fn the_pill_says_when_the_lane_goes_on() {
     assert!(shows(&h, "Paused for usage · goes on 07:26"), "no until in the Bugs pill");
     // no until: the next look
     let mut r = read();
-    r["bugs"]["runner"]["paused"] = json!({"next_look": "07:07"});
+    runner(&mut r, "bugs", |x| x.paused = Some(GatePause { until: String::new(), next_look: "07:07".into() }));
     assert!(shows(&drawn(r), "Paused for usage · looks again 07:07"));
     // not paused
     let mut r = read();
-    r["bugs"]["runner"]["paused"] = Value::Null;
-    r["bugs"]["runner"]["state"] = json!("waiting");
+    runner(&mut r, "bugs", |x| (x.paused, x.state) = (None, State::Waiting));
     assert!(!shows(&drawn(r), "goes on 07:26"));
 }
 
@@ -49,9 +50,8 @@ fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
     assert!(shows(&h, "Next build about 07:"), "no next build line");
     assert!(!shows(&h, "their share reaches"));
     let mut r = read();
-    for lane in ["runner", "bugs", "testfix", "tools", "rust"] {
-        let node = if lane == "runner" { &mut r["runner"] } else { &mut r[lane]["runner"] };
-        node["paused"] = Value::Null;
+    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+        runner(&mut r, lane, |x| x.paused = None);
     }
     let h = drawn(r);
     assert!(!shows(&h, "Next build about"));

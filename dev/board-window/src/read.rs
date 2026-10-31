@@ -2,10 +2,13 @@
 // gathered from its parts, and the small getters every card uses.
 use crate::reader::done::LaneDone;
 use crate::reader::holds::Holds;
+use crate::reader::lanes::GatePause;
 use crate::reader::items::Listed;
 use crate::reader::later::LaterRow;
 use crate::reader::parked::ParkedRow;
+use crate::reader::queue::QueueRow;
 use crate::reader::quota::Quota;
+use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
 use crate::reader::waiting::Waiting;
@@ -42,16 +45,15 @@ pub fn point(v: &Value) -> Option<[f64; 2]> {
     Some([v[0].as_f64()?, v[1].as_f64()?])
 }
 
-/// One lane: its key, its heading's key and its name, its runner, what it builds or ships, its queue, its parked, its
-/// later and its done
+/// One lane: its key, its heading's key and its name, its runner (or why it could not be read), what it has in flight, its
+/// queue, its parked, its later and its done
 pub struct Lane<'a> {
     pub key: &'static str,
     pub title: &'static str,
     pub name: &'static str,
-    pub runner: &'a Value,
+    pub runner: Result<Runner, String>,
     pub flight: &'a Value,
-    pub ship: &'a Value,
-    pub queue: &'a Value,
+    pub queue: Listed<QueueRow>,
     pub parked: Listed<ParkedRow>,
     pub later: Listed<LaterRow>,
     pub done: LaneDone,
@@ -72,6 +74,19 @@ fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
         Value::Null => Listed::default(),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Listed { rows: vec![], bad: vec![format!("{what}: {e}")] }),
     }
+}
+
+/// A lane's runner as the reader made it (reader/runner.rs): not made yet is a reason in red, never "not running"
+pub fn runner(r: &Value, lane: &str) -> Result<Runner, String> {
+    match &r["runners"][lane] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("runners: {e}"))),
+    }
+}
+
+/// A lane's Queue rows as the reader made them (reader/queue.rs): a lane it did not make is an empty one, an odd one a red line
+pub fn queue(r: &Value, lane: &str) -> Listed<QueueRow> {
+    listed(r, "queues", lane)
 }
 
 /// The Waiting card's rows as the reader made them (reader/waiting.rs); the default before it is made
@@ -128,10 +143,9 @@ pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
             key,
             title,
             name,
-            runner: &own["runner"],
+            runner: runner(r, key),
             flight: &own["flight"],
-            ship: &own["ship"],
-            queue: &own["queue"],
+            queue: queue(r, key),
             parked: listed(r, "parked", key),
             later: listed(r, "later", key),
             done: done_of(r, key),
@@ -146,16 +160,20 @@ pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
     ]
 }
 
+/// The usage gate's pause of a lane's runner, when it has one
+fn gate(lane: &Lane) -> Option<GatePause> {
+    lane.runner.as_ref().ok()?.paused.clone()
+}
+
 /// When a paused lane's builds go on ("07:26"), else when the gate looks again; "" while it is not paused
-pub fn goes_on<'a>(lane: &Lane<'a>) -> &'a str {
-    let p = &lane.runner["paused"];
-    Some(text(p, "until")).filter(|t| !t.is_empty()).unwrap_or(text(p, "next_look"))
+pub fn goes_on(lane: &Lane) -> String {
+    gate(lane).map_or(String::new(), |p| if p.until.is_empty() { p.next_look } else { p.until })
 }
 
 /// What a lane the usage gate pauses waits for: "goes on 07:26", else "looks again 06:20" when the gate names no time
 pub fn gate_wait(lane: &Lane) -> Option<String> {
-    let p = &lane.runner["paused"];
-    match (text(p, "until"), text(p, "next_look")) {
+    let p = gate(lane)?;
+    match (p.until.as_str(), p.next_look.as_str()) {
         ("", "") => None,
         ("", look) => Some(format!("looks again {look}")),
         (until, _) => Some(format!("goes on {until}")),
@@ -164,9 +182,9 @@ pub fn gate_wait(lane: &Lane) -> Option<String> {
 
 /// When the builds go on, while a lane waits for the gate: the first lane's time ("" when none waits)
 pub fn next_build(r: &Value) -> String {
-    let all = lanes(r);
-    let at = |key| all.iter().map(|l| text(&l.runner["paused"], key)).find(|t| !t.is_empty());
-    at("until").or_else(|| at("next_look")).unwrap_or("").to_string()
+    let all: Vec<GatePause> = lanes(r).iter().filter_map(gate).collect();
+    let at = |time: fn(&GatePause) -> &String| all.iter().map(time).find(|t| !t.is_empty());
+    at(|p| &p.until).or_else(|| at(|p| &p.next_look)).cloned().unwrap_or_default()
 }
 
 /// The Sessions card as the reader made it (reader/sessions.rs): not made yet is an empty one, an odd one a red line

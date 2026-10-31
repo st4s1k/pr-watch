@@ -9,35 +9,48 @@
 // sessions.rs makes the Sessions card: the runners' sessions with what each cost so far, where it runs and on which model
 // (transcripts.rs reads Claude's logs, the places kept in state/.progress-board-costs.json), and with claudes.rs yours and
 // the others on this Mac and Clean up.
-// procs.rs reads the process table (ps) and tells the trees under a runner's session (part 3, not drawn yet).
+// procs.rs reads the process table (ps) and tells the trees under a runner's session (part 3).
 // ship.rs reads queue.log for what builds, pushes and releases take, and the item built and not pushed yet (part 3).
 // runners.rs takes a release being cut, a test rerun and a planned restart from the table (part 3).
+// runner.rs makes each runner's state, one enum for all five, from lanes.rs (a runner's own lines of queue.log, with
+// jobs.rs: the tests job's), building.rs (the item it builds and its session) and shipping.rs (the item it ships): part 5.
+// queue.rs makes every lane's Queue rows in the order the runner picks them (order.rs), with what each is expected to
+// cost and take (buildcosts.rs): part 6. The Tools lane's rows are node's until part 8.
 // done.rs reads every lane's Done from the queue branch's done and part commits (donegit.rs: its git calls), typed.
 // items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checks it; parked.rs and later.rs make
 // every lane's Parked and Later rows from them; waiting.rs the Waiting card's inbox, groom, docs sweep and "Needs your
 // answer"; when.rs says a time.
-// Later parts take the rest (processes, queue, sessions ...) until the window starts no node. A field node also makes
+// Later parts take the rest (In flight, the Tools queue ...) until the window starts no node. A field node also makes
 // (the usage ones) is the twin of one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the
-// same board data); the holds, Settings, Done, Parked, Later and Waiting have no twin any more: node does not make them
-// for the window.
+// same board data); the holds, Settings, Done, Parked, Later, Waiting, the runners and the queues have no twin any more: node
+// does not make them for the window.
+pub mod building;
+pub mod buildcosts;
 mod claudes;
 pub mod doctors;
 pub mod done;
 mod donegit;
 pub mod holds;
 pub mod items;
+mod jobs;
 mod kept;
+pub mod lanes;
 pub mod later;
 pub mod log;
 pub mod loglines;
+pub mod order;
 pub mod parked;
 pub mod procs;
+pub mod queue;
+pub mod runner;
 pub mod runners;
 pub mod models;
 pub mod quota;
 pub mod sessions;
 pub mod settings;
 pub mod ship;
+pub mod shipping;
+mod sizes;
 pub mod transcripts;
 mod usage;
 mod usageline;
@@ -68,8 +81,8 @@ pub(crate) fn record(v: Option<&Value>) -> Map<String, Value> {
     v.and_then(Value::as_object).cloned().unwrap_or_default()
 }
 
-/// The lanes' rows as an object keyed as the read keys its lanes
-fn by_key<T: serde::Serialize>(lanes: &[(&'static str, items::Listed<T>)]) -> Value {
+/// The lanes' values as an object keyed as the read keys its lanes
+fn by_key<T: serde::Serialize>(lanes: &[(&'static str, T)]) -> Value {
     Value::Object(lanes.iter().map(|(key, l)| ((*key).to_string(), json!(l))).collect())
 }
 
@@ -95,9 +108,6 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     };
     let state = tools.join("state");
     let held = holds::read(kept, &state);
-    if held.stop.is_some() {
-        holds::quiet(read);
-    }
     let set = settings::read(kept, &state, &tools.join("sessions"), home);
     let log = queue_log(kept, &state);
     let table = procs::ps();
@@ -106,6 +116,15 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let people = sessions::read(kept, &sessions::Dirs::of(tools, claude), &table, &set.models, now);
     let lines = loglines::read(&log, state.join("queue.log").is_file(), &jiff::Zoned::now());
     let quota = quota::read(kept, &state);
+    let apart = lanes::split(&log);
+    let whole = read.get("usage").is_some_and(|u| crate::gate::mode_now(u) == "whole");
+    let panes = procs::panes();
+    let seen = runner::Inputs { table: &table, panes: &panes, sessions: &people, held: &held, whole, now };
+    let mut runners = runner::read(kept, tools, &apart, &seen);
+    if held.stop.is_some() {
+        runner::quiet(&mut runners);
+    }
+    let built = buildcosts::read(kept, tools, claude);
     read.insert("holds".into(), json!(held));
     read.insert("settings".into(), json!(set));
     read.insert("watchdog".into(), json!(dog));
@@ -118,6 +137,12 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     if let Some(u) = read.get_mut("usage") {
         usage::overlay(kept, tools, u);
     }
+    let unit = read.get("usage").and_then(|u| u.get("window_unit")).and_then(Value::as_f64);
+    let usual = usual_builds(&apart);
+    let tools_ran = people.runner.iter().find(|s| s.lane == "tools" && s.label == "build").map(|s| s.minutes);
+    let prices = queue::Prices { built: &built, usual: &usual, unit, tools_ran };
+    let tools_rows = queue::from_node(read.get("tools").and_then(|t| t.pointer("/queue/next")));
+    let queues = queue::read(kept, tools, &runners, tools_rows, &prices, now);
     let made = done::read(kept, tools);
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
@@ -130,11 +155,23 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     unread.extend(people.unread());
     unread.extend(lines.as_ref().err().map(|why| format!("Log: {why}")));
     unread.extend(quota::unread(&quota));
+    unread.extend(runner::unread(&runners));
+    unread.extend(items::unread("Queue", &queues));
     unread.extend(items::unread("Parked", &parked));
     unread.extend(items::unread("Later", &later));
     unread.extend(waiting.unread());
+    read.insert("runners".into(), by_key(&runners));
+    read.insert("queues".into(), by_key(&queues));
     read.insert("parked".into(), by_key(&parked));
     read.insert("later".into(), by_key(&later));
     read.insert("waiting".into(), json!(waiting));
     read.insert("unread".into(), json!(unread));
+}
+
+/// What each runner's builds usually take, minutes (the middle of its last 10), by lane key: the bug, tests and Rust runners'
+/// own, else the feature runner's; the tools runner's own alone
+fn usual_builds(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
+    let of = |key: &str| apart.iter().find(|(k, _)| *k == key).and_then(|(_, l)| ship::build_minutes(l)).filter(|m| *m != 0.0);
+    let own = |key: &'static str| (key, of(key).or_else(|| of("queue")));
+    vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("rust")]
 }

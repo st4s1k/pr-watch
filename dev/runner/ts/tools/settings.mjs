@@ -12,7 +12,7 @@ export const USAGE = {
   help: "a runner's session settings from state/sessions.json, as runner/ts/settingsline.ts says them.",
 }
 
-export function settingsAt(t, args) {
+export function settingsAt(t, args, pool = 'claude') {
   let json
   try {
     json = JSON.parse(readFileSync(join(t, 'state', 'sessions.json'), 'utf8'))
@@ -20,7 +20,7 @@ export function settingsAt(t, args) {
     json = undefined                                 // none, or no JSON: the defaults
   }
   const on = (flag) => existsSync(join(t, 'state', flag))   // the master switches
-  return settingsLine(args, json, { api: on('api-key.on'), agy: agyReady(join(t, 'state'), new Date()) })
+  return settingsLine(args, json, { api: on('api-key.on'), agy: agyReady(join(t, 'state'), new Date(), pool) })
 }
 
 // The lane runs on Antigravity (its pick, the switch on, no refusal wait ahead): the usage gate does not hold it

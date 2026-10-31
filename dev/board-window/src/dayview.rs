@@ -9,7 +9,8 @@
 // the next build's room in words, and that day's table: who used how much, the most in an hour, what the week allowed.
 use crate::controls::walk;
 use crate::icons::Icon;
-use crate::read::{list, num, point, points, text};
+use crate::read::{list, num, point, points};
+use crate::reader::usage::Usage;
 use crate::theme::{
     regular, semibold, Tone, AMBER, BUILDS, GREEN, PRWATCH, RED, SESSIONS, SMALL, TEXT, TEXT2,
     TEXT3,
@@ -27,8 +28,8 @@ pub const WHO: [(&str, &str, egui::Color32); 3] = [
     ("Your sessions", "sessions", SESSIONS),
 ];
 
-pub fn day(ui: &mut Ui, b: &mut Board, u: &Value) {
-    let days = list(&u["chart"]["days"]).to_vec();
+pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
+    let days = list(&u.chart["days"]).to_vec();
     let at = days
         .iter()
         .position(|d| b.day == Some(num(d, "start") as i64))
@@ -74,7 +75,7 @@ pub fn day(ui: &mut Ui, b: &mut Board, u: &Value) {
 }
 
 /// "Day", the day before, "Wed 28 Oct, 07:00 to 07:00", the day after, and back to the week at the right
-fn nav(ui: &mut Ui, b: &mut Board, u: &Value, days: &[Value], i: usize) {
+fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
     ui.horizontal(|ui| {
         chart_pick(ui, b);
         let short = |d: &Value| day_name(u, d).chars().take(3).collect::<String>();
@@ -119,7 +120,7 @@ fn pace(ui: &mut Ui, d: &Value) {
 
 /// The next build's room, as the terminal board's roomSays: it fits under the builds' line, or waits till its room
 /// comes; how much of the week it takes and how long
-fn room(ui: &mut Ui, u: &Value, d: &Value) {
+fn room(ui: &mut Ui, u: &Usage, d: &Value) {
     let r = &d["room"];
     if !r.is_object() {
         return;
@@ -139,7 +140,7 @@ fn room(ui: &mut Ui, u: &Value, d: &Value) {
         }
         let at = r["at"]
             .as_f64()
-            .and_then(|ms| x_at(ms, text(&u["series"], "start")));
+            .and_then(|ms| x_at(ms, u.series().map_or("", |s| s.start.as_str())));
         ui.label(RichText::new("The next build waits").color(RED));
         if let Some(x) = at {
             ui.label(RichText::new("till").color(TEXT3));

@@ -1,9 +1,11 @@
-// The red "builds stop" line as a staircase: the twin of devboard/hooks/keepsteps.ts. In work days and auto (daily) the
+// The red "builds stop" line as a staircase (the terminal board's keepsteps.ts, gone with it). In work days and auto (daily) the
 // share kept for you drops by one work day each time a work day ends (the maintainer, 2026-10-27: "shouldn't it be a
 // staircase?"), so the line steps up there: the week's start, then each Mon-Fri's end hour. Share mode is one flat step.
 use crate::clock::{self, iso};
-use crate::curve::{KEEP_DAY, WEEK_MS};
-use crate::gate::{day_end_of, keep_line, mode_now};
+use crate::curve::WEEK_MS;
+use crate::gate::{day_end_of, keep_line};
+use crate::reader::gaterule::Mode;
+use crate::reader::usage::{Usage, KEEP_DAY};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
@@ -21,7 +23,7 @@ impl Step {
 }
 
 /// The week's steps, left to right; none when no share is kept
-pub fn keep_steps(u: &Value, tz: &TimeZone) -> Option<Vec<Step>> {
+pub fn keep_steps(u: &Usage, tz: &TimeZone) -> Option<Vec<Step>> {
     let flat = keep_line(u)?;
     let whole = || {
         Some(vec![Step {
@@ -30,21 +32,16 @@ pub fn keep_steps(u: &Value, tz: &TimeZone) -> Option<Vec<Step>> {
             y: flat,
         }])
     };
-    let mode = mode_now(u);
-    let start = iso(u["series"]["start"].as_str().unwrap_or(""), tz);
-    let reset = iso(u["pace_line"]["to"].as_str().unwrap_or(""), tz);
+    let mode = u.gate.mode;
+    let start = u.series().and_then(|s| iso(&s.start, tz));
+    let reset = u.pace_line.as_ref().and_then(|l| iso(&l.to, tz));
     let (Some(start), Some(reset)) = (start, reset) else {
         return whole();
     };
-    if mode != "workdays" && mode != "auto-daily" {
+    if mode != Mode::Workdays && mode != Mode::AutoDaily {
         return whole();
     }
-    let key = if mode == "workdays" {
-        "gate_keep_day"
-    } else {
-        "gate_auto_day"
-    };
-    let share = u[key].as_f64().unwrap_or(KEEP_DAY);
+    let share = if mode == Mode::Workdays { u.gate.keep_day } else { u.auto_day.unwrap_or(KEEP_DAY) };
     let end = day_end_of(u);
     let first = clock::date_of(start, tz)?;
     let mut breaks = vec![start];

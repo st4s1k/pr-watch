@@ -4,7 +4,6 @@
 // line the same.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { cuts } from '../hooks/forecast.ts'
 import { fits, gateRoom, stillSpends, type Claims } from '../hooks/gateroom.ts'
 import type { Built } from '../hooks/reader/buildcosts.ts'
 import { price } from '../hooks/reader/expected.ts'
@@ -75,17 +74,3 @@ test('a build in flight still spends its cost less what it spent, past it a quar
   expect([fits(1, 2, 3), fits(1, 2.5, 3)]).toEqual([true, false])
 })
 
-// The week Mon 5 Oct 08:00 to Mon 12 Oct 08:00 read Tue 6 Oct 00:48: the calendar at 10 %, 1 % of it 1 h 40.8 min
-const LINE = { from: '2026-10-05T08:00:00', to: '2026-10-12T08:00:00', now: '2026-10-06T00:48:00' }
-const AT_LINE: Usage = { window: 0, window_resets: '03:50', week: 9.7, week_resets: 'Mon 12 08:00', calendar: 10, pace: '',
-  gate_points: 0, gate_on: true, pace_line: LINE, week_unit: 10, ...FLAT }   // 0.3 % under the line: room for one 0.2 % build
-
-test('three runners at the line, each with a 0.2 % build: one starts, the others wait, each with its own time', () => {
-  const each = (title: string) => [{ ...q(title, 'S', 'bug'), cost: 2 }]
-  const found = cuts({ queue: each('a'), bugs: each('x'), tools: each('t') }, AT_LINE)
-  expect(found.queue).toEqual([])                                             // its top at 9.9 %: it fits
-  expect(found.bugs).toEqual([{ at: 0, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 01:00' }])   // 10.1 %: 00:58
-  expect(found.tools).toEqual([{ at: 0, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 01:20' }])  // 10.3 %: 01:18
-  expect(cuts({ queue: each('a'), bugs: each('x'), tools: each('t') }, { ...AT_LINE, gate_free: true })).toEqual(
-    { queue: [], bugs: [], tools: [] })                                      // the week's last 12 h: everything starts
-})

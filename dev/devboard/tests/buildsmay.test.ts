@@ -6,7 +6,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { gateJson, gateNow, gateOf, keepLine, withGate } from '../hooks/gate.ts'
-import type { GateMode, Usage, WeekSeries } from '../hooks/model.ts'
+import type { GateMode, Usage } from '../hooks/model.ts'
 import { dayStart, modeOf, workdayNames, workdaysLeft } from '../hooks/reader/gatemode.ts'
 import { CHOICE_LINE, CHOICES } from './fixtures.ts'
 const [WHOLE, WORKDAYS, SHARE, CALENDAR, , RATE, DAILY, AUTO] = CHOICES

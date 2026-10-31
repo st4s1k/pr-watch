@@ -1,6 +1,7 @@
 // What a press shows at once (the maintainer, 2026-10-29: "shouldn't the queue be loaded in-memory for fast operations?"):
 // the window changes its own copy of the read as the press is made; the next read replaces it with the real state.
-use crate::read::{holds, queue};
+use crate::read::{errors, holds, queue, usage};
+use crate::reader::gaterule::Gate;
 use crate::reader::holds::{now_hm, By, Holds, Pause};
 use crate::reader::items::Listed;
 use crate::reader::queue::QueueRow;
@@ -31,26 +32,15 @@ fn rows(read: &mut Value, lane: &str, change: impl FnOnce(&mut Listed<QueueRow>)
     }
 }
 
-/// gate-set's keys and the usage fields of the read that show them
-const FIELDS: [(&str, &str); 13] = [
-    ("mode", "gate_mode"),
-    ("keep_day", "gate_keep_day"),
-    ("keep", "gate_keep_set"),
-    ("points", "gate_points"),
-    ("gap", "gate_gap"),
-    ("pause_start", "gate_pause_start"),
-    ("corner", "gate_corner"),
-    ("budget", "gate_budget_set"),
-    ("rate", "gate_rate"),
-    ("start", "gate_start"),
-    ("under", "gate_under"),
-    ("free_day", "gate_free_day"),
-    ("free_hour", "gate_free_hour"),
-];
-
-/// The usage field gate-set's `key` shows in the read
-pub fn field_of(key: &str) -> Option<&'static str> {
-    FIELDS.iter().find(|(k, _)| *k == key).map(|(_, f)| *f)
+/// Changes the gate's rule in the typed usage of `read` (reader/usage.rs) and writes it back: what a gate-set press shows at
+/// once, and what the box holds keeps (hold.rs)
+pub fn gate(read: &mut Value, change: impl FnOnce(&mut Gate)) {
+    let mut u = usage(read);
+    let before = u.gate.clone();
+    change(&mut u.gate);
+    if u.gate != before {
+        read["usage"] = json!(u);
+    }
 }
 
 /// Changes `read` as the run-queue.sh call `args` will; the read before when something changed
@@ -100,7 +90,10 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
             }
         }
         "errorwatch" if word(1) == "--clear-shown" => {
-            drop_rows(read, "/errors", |x| args[2..].iter().any(|id| x["id"] == id.as_str()));
+            if let Ok(mut now) = errors(read) {
+                now.clear(&args[2..], &jiff::Zoned::now());
+                read["errors"] = json!(Ok::<_, String>(now));
+            }
         }
         "unpark" => {
             for l in LANES {
@@ -114,11 +107,11 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
         }
         "gate-set" => {
             let keys: Value = serde_json::from_str(word(1)).unwrap_or_default();
-            for (key, value) in keys.as_object().into_iter().flatten() {
-                if let Some(field) = field_of(key) {
-                    read["usage"][field] = value.clone();
+            gate(read, |g| {
+                for (key, value) in keys.as_object().into_iter().flatten() {
+                    g.set(key, value);
                 }
-            }
+            });
         }
         _ => {}
     }

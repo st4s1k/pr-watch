@@ -11,7 +11,7 @@ use crate::flight::flight;
 use crate::icons::Icon;
 use crate::lanehead::lane_head;
 use crate::parts::{fact, Fact};
-use crate::read::{lanes, Lane};
+use crate::read::{lanes, usage, Lane};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{Tone, RED};
 use crate::tree::LANE_GAP;
@@ -22,15 +22,16 @@ pub fn all(ui: &mut Ui, b: &mut Board) {
     line(ui);
     rule(ui, "Queues");
     let r = b.read.clone();
+    let unit = usage(&r).week_unit; // the week's unit once for the five lanes
     for (i, l) in lanes(&r).iter().enumerate() {
         if i > 0 {
             ui.add_space(LANE_GAP);
         }
-        lane(ui, b, l, i == 0); // the first lane comes right under the title: no line between them
+        lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
     }
 }
 
-fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool) {
+fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
     section(
         ui,
         b,
@@ -43,7 +44,7 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool) {
         },
         |ui, b| {
             ui.add_space(6.0); // a little air under the title row
-            flight(ui, b, l);
+            flight(ui, b, l, unit);
             if l.key == "testfix" {
                 suite_log(ui, b);
             }

@@ -45,22 +45,12 @@ export type Usage = {
   gate_budget?: number                             // the builds' own budget, % of the week (only in budget mode)
   gate_builds?: number                             // the builds' own use so far, % of the week (usage.ts, with a budget)
   gate_keep?: number                               // the share of the week kept for your own work, % (workdays, share and auto)
-  gate_next?: { at: number; free: boolean }        // the board's, with a budget: when the next build's room comes, ms (dayroom.ts
-  // nextOn; free: only as the week's last 12 h start), the one go-on every view says
   estimated?: boolean
   week_used?: number                               // the live week with its tenths, as the gate reads it (usage.ts)
   week_unit?: number                               // M units in 1 % of the week (usage.ts's calibration)
   window_unit?: number                             // M units in 1 % of the 5-hour window
   pace_line?: PaceLine                             // where the calendar is 0 % and 100 %, and the read's time
-  series?: WeekSeries                              // the week hour by hour, read while the pane is open
 }
 
 // One piece of auto (daily)'s line (usage/pieces.ts): where it starts (ISO), its use there, % of the week, and its slope
 export type GatePiece = { at: string; y0: number; per_day: number }
-
-// The week hour by hour (usage --series): each point's x in % of the week's time from its start (Monday to Monday)
-// and y in % of the week used, the last one now; where the pace line starts (a refill, else 0) and the week's last
-// 12 h, in the same %; each day's name from the start; when the week started (ISO), for the Day view's hours; the
-// builds' own use and PR Watch's at the same x (usage/builds.ts); an older usage.ts gave PR Watch's as one number
-export type WeekSeries = { points: [number, number][]; from: number; opens: number; days: string[]; start?: string
-  builds?: [number, number][]; prwatch?: [number, number][] | number }

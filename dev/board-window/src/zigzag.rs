@@ -1,13 +1,14 @@
-// Where the week goes from now if builds keep coming: the twin of devboard/hooks/zigzag.ts zigzag and budget.ts weekPath
+// Where the week goes from now if builds keep coming (the terminal board's zigzag.ts and budget.ts weekPath, gone with it)
 // (the maintainer, 2026-10-14: "worst case scenario is usage going straight up ... and then flatline until it reaches
 // resume line, and then again up, zig-zagging"). It climbs at this week's usual pace up to the pause line, waits there
 // until the resume line reaches it, climbs again, and so on; in the week's last 12 h, or with the gate off, it climbs
 // straight on. Where it reaches 100 % is where the week runs out. While builds wait now, its first part is flat. Same
-// float order as the TypeScript, so the numbers agree. x in % of the week's time, y in % of the week used.
+// float order as the TypeScript had it, so the numbers agree (tests/chart.rs). x in % of the week's time, y in % of the week used.
 use crate::budget::{budget_plan, climb_rate};
 use crate::curve::{first_x, pause_y, shape_of, HOUR};
-use crate::gate::{mode_now, own_mode, points_of, resume_of, At};
-use crate::read::points;
+use crate::gate::{own_mode, points_of, resume_of, At};
+use crate::reader::gaterule::Mode;
+use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
 use serde_json::Value;
 
@@ -23,18 +24,17 @@ pub struct Zig {
 }
 
 /// The zig-zag from now; none with no pace read yet
-fn zigzag(u: &Value) -> Option<Zig> {
-    let s = &u["series"];
-    let pts = points(&s["points"]);
-    let rate = climb_rate(&pts)?;
-    let first = *pts.last()?;
+fn zigzag(u: &Usage) -> Option<Zig> {
+    let s = u.series()?;
+    let rate = climb_rate(&s.points)?;
+    let first = *s.points.last()?;
     let k = rate / HOUR; // % used per % of time
-    let (sh, from) = (shape_of(u), s["from"].as_f64().unwrap_or(0.0));
-    let opens = s["opens"].as_f64().unwrap_or(100.0);
+    let (sh, from) = (shape_of(&u.gate), s.from);
+    let opens = s.opens;
     let (pause, resume) = (points_of(u), resume_of(u));
     let pause_l = |x: f64| pause_y(&sh, from, x, 0.0); // the pause line, and the resume line under it
     let resume_l = |x: f64| pause_y(&sh, from, x, pause - resume);
-    let on = mode_now(u) == "calendar";
+    let on = u.gate.mode == Mode::Calendar;
     let holds = |x: f64| on && x < opens; // the gate holds before the week's last 12 h
     let reaches = |line: &dyn Fn(f64) -> f64, y: f64, at: f64| {
         first_x(|x| line(x) >= y - ON, at, 100.0).unwrap_or(f64::INFINITY) // where a line gets to y
@@ -42,7 +42,7 @@ fn zigzag(u: &Value) -> Option<Zig> {
     let [mut x, mut y] = first;
     let mut path: Vec<At> = vec![[x, y]];
     let mut held = holds(x)
-        && if u["gate_held"] == true {
+        && if u.held {
             y > resume_l(x) + ON
         } else {
             y >= pause_l(x) - ON
@@ -126,7 +126,7 @@ fn zigzag(u: &Value) -> Option<Zig> {
 /// The week from now as the charts draw it: with the builds' own line (budget, rate, auto) the plan's (it never waits nor
 /// meets a pause line: the builds do, on their own line), else the zig-zag. A rate's line goes on at today's slope past
 /// its day's end: tomorrow's starts again at the builds' real use, so the picture is an upper bound
-pub fn week_path(u: &Value, room: &Value, tz: &TimeZone) -> Option<Zig> {
+pub fn week_path(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Zig> {
     if !own_mode(u) {
         return zigzag(u);
     }

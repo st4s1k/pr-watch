@@ -12,7 +12,7 @@ import type { Proc } from '../hooks/reader/procs.ts'
 import { read } from '../hooks/reader/progress.ts'
 import { queue } from '../hooks/reader/queue.ts'
 import { bugBuildMinutes, buildMinutes, shipping } from '../hooks/reader/shipping.ts'
-import { costs, stuck } from '../hooks/reader/stuck.ts'
+import { stuck } from '../hooks/reader/stuck.ts'
 import { parse } from '../hooks/reader/testsjob.ts'
 import { text } from '../hooks/reader/words.ts'
 import { BUGS_BUILDING } from './fixtures.ts'
@@ -170,15 +170,6 @@ test('one whole read of another log and the queue folders: the bug runner builds
   expect([data.building, data.ship?.commit, data.bugs?.ship?.commit]).toEqual([null, 'fedcba9', '1234567'])
 })
 
-test('one whole read: a system the daily run found red in the last day is in the board data, once (reader/redsystems.ts)', async () => {
-  const red = '2026-10-07 04:12 [rust] systems a1b2c3d: fails on windows'
-  const old = '2026-10-05 04:12 [rust] systems 0d0d0d0: fails on linux'
-  const log = [...LOG, '2026-10-06 01:40 [bugs] start: Another bug.', old, red, red].join('\n') + '\n'
-  const data = await wholeRead({ '/check/queue.log': log })
-  expect(data.systems).toEqual([{ system: 'windows', sha: 'a1b2c3d', time: '2026-10-07 04:12' }])
-  expect((await wholeRead()).systems).toEqual([])
-})
-
 test("the bug build's usual time is the middle of past builds of its size and kind, else its runner's own builds", async () => {
   const past = { '20261005-1000-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 40 },
     '20261005-1100-build.txt': { units: 1, size: 'S', kind: 'bug', minutes: 50 },
@@ -209,15 +200,6 @@ test("the board reads the watchdog's notes of the Mac's sleep: a build that slep
   const from = new Date(2026, 9, 6, 1, 41).getTime() / 1000
   const asleep = `${from} 0\n${NOW.getTime() / 1000} ${NOW.getTime() / 1000 - from - 300}\n`   // awake 5 min of it
   expect((await build({ [STATE + '/.mac-sleep']: asleep }))?.stuck).toBeUndefined()
-})
-
-test("a fix in one runner never takes the other's build", async () => {
-  const subjects: Record<string, string> = { abcdef1: 'A bug, first', '1234567': 'A bug', fedcba9: 'A feature' }
-  const io = fakeIo({ runs: (argv) => argv.slice(6).filter((s) => s.slice(0, 7) in subjects)
-    .map((s) => s.slice(0, 7) + '\t' + s + '\t' + subjects[s.slice(0, 7)] + '\n').join('') })
-  const { items, bugs } = split(LOG)
-  expect((await costs(io, bugs, '/repo')).by_subject).toEqual({ 'A bug': 1.2 })
-  expect((await costs(io, items, '/repo')).by_subject).toEqual({ 'A feature': 5 })
 })
 
 // A read with nothing in it: the runner and the watchdog running, nothing failed

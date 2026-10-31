@@ -8,9 +8,10 @@ use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::rowstate;
 use crate::parts::{callout, fact, facts, grid, row};
-use crate::read::{holds, num, runner as runner_of, runner_session, watchdog as watchdog_of};
+use crate::read::{holds, runner as runner_of, runner_session, shares as shares_of, usage as usage_of, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
 use crate::reader::lanes::GatePause;
+use crate::reader::shares::Shares;
 use crate::reader::watchdog::Watchdog;
 use crate::run::cmd;
 use crate::settings::settings;
@@ -21,7 +22,6 @@ use crate::theme::{
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
-use serde_json::Value;
 
 /// The runners in Now's and Settings' order: their key in the read, their name on the board
 pub const RUNNERS: [(&str, &str); 5] = [
@@ -78,33 +78,42 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
     );
 }
 
-/// A runner's row: its key, its name, its state, its share of the week in words and as a number, and whether it runs
-type NowRow<'a> = (&'a str, &'a str, (String, Tone, bool), String, f32, bool);
+/// A runner's share of the week as the Share column says it: its words, the bar's length, and why it is not known when it is
+/// not (red, with the reason as its hover)
+struct Share {
+    words: String,
+    bar: f32,
+    why: Option<String>,
+}
+
+/// A runner's row: its key, its name, its state, its share of the week, and whether it runs
+type NowRow<'a> = (&'a str, &'a str, (String, Tone, bool), Share, bool);
 
 fn now(ui: &mut Ui, b: &mut Board) {
+    let (shares, unit) = (shares_of(&b.read), usage_of(&b.read).week_unit);
     let rows: Vec<NowRow> = RUNNERS
         .iter()
         .map(|(key, name)| {
             let id = if key.is_empty() { "runner" } else { key };
             let lane = if key.is_empty() { "queue" } else { key };
-            let (words, share) = share(&b.read, id);
+            let share = share(&shares, unit, id);
             let runner = runner_of(&b.read, lane);
             let state = rowstate::state(&b.read, lane, &runner);
             let running = runner.as_ref().is_ok_and(|r| r.running);
-            (*key, *name, state, words, share, running)
+            (*key, *name, state, share, running)
         })
         .collect();
-    let (others, others_share) = share(&b.read, "others");
+    let others = share(&shares, unit, "others");
     let most = rows
         .iter()
-        .map(|x| x.4)
-        .fold(others_share, f32::max)
+        .map(|x| x.3.bar)
+        .fold(others.bar, f32::max)
         .max(1.0);
     // the share column takes what is left of the card: a scroll area has no end, so the table is told where the card's is
     let label_w = rows
         .iter()
-        .map(|x| x.3.as_str())
-        .chain([others.as_str()])
+        .map(|x| x.3.words.as_str())
+        .chain([others.words.as_str()])
         .map(|w| {
             ui.painter()
                 .layout_no_wrap(w.to_string(), regular(BODY), TEXT2)
@@ -136,7 +145,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                     }
                 })
                 .body(|mut body| {
-                    for (key, name, (words, tone, session), share_words, share, running) in rows {
+                    for (key, name, (words, tone, session), share, running) in rows {
                         body.row(CONTROL_HIGH, |mut row| {
                             row.col(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -151,7 +160,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                             row.col(|ui| {
                                 ui.label(RichText::new(&words).color(tone.colour()));
                             });
-                            row.col(|ui| share_bar(ui, share / most, &share_words, label_w));
+                            row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
                         });
                     }
                     body.row(CONTROL_HIGH, |mut row| {
@@ -161,7 +170,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                             ui.label(RichText::new("Others").color(TEXT2));
                         });
                         row.col(|_| {});
-                        row.col(|ui| share_bar(ui, others_share / most, &others, label_w));
+                        row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
                     });
                 }));
         });
@@ -171,7 +180,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
 /// the numbers lined up there. The bar is as long as the column leaves, so a wide card has a long bar (the same
 /// length for every row: the words' slot is as wide as the widest). No track behind the bar: a track reads as a
 /// scale to 100 %, and these only compare the runners
-fn share_bar(ui: &mut Ui, of_most: f32, words: &str, label_w: f32) {
+fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
     let label_w = label_w + 4.0; // a point or two of air at the right edge, which would cut the % sign
     let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(24.0);
     ui.scope(|ui| {
@@ -188,21 +197,32 @@ fn share_bar(ui: &mut Ui, of_most: f32, words: &str, label_w: f32) {
         Layout::right_to_left(Align::Center),
         |ui| {
             ui.add_space(4.0);
-            ui.label(RichText::new(words).color(TEXT2));
+            let (colour, hover) = match &share.why {
+                Some(why) => (Tone::Bad.colour(), why.as_str()),
+                None => (TEXT2, ""),
+            };
+            let words = ui.label(RichText::new(&share.words).color(colour));
+            if !hover.is_empty() {
+                words.on_hover_text(hover);
+            }
         },
     );
 }
 
-/// What a runner's own sessions used of the week: its units over the week's unit (the Usage card's way)
-fn share(r: &Value, key: &str) -> (String, f32) {
-    let unit = num(&r["usage"], "week_unit");
-    let x = num(&r["shares"], key) / if unit > 0.0 { unit } else { 1.0 };
-    let words = if x < 0.5 {
-        "< 1 %".to_string()
-    } else {
-        format!("{x:.0} %")
-    };
-    (words, x as f32)
+/// What a runner's own sessions used of the week: its units over the week's unit (the Usage card's way); "reading" until every
+/// session of the week was read once, and "unknown" in red, with the reason, when the shares or the unit cannot be said
+fn share(shares: &Shares, unit: Option<f64>, lane: &str) -> Share {
+    let unknown = |why: String| Share { words: "unknown".into(), bar: 0.0, why: Some(why) };
+    match (shares, unit) {
+        (Err(why), _) => unknown(why.clone()),
+        (Ok(None), _) => Share { words: "reading".into(), bar: 0.0, why: None },
+        (Ok(Some(_)), None) => unknown("the week's unit is not known: no usage calibration".into()),
+        (Ok(Some(by)), Some(unit)) => {
+            let x = by.of(lane) / unit;
+            let words = if x < 0.5 { "< 1 %".to_string() } else { format!("{x:.0} %") };
+            Share { words, bar: x as f32, why: None }
+        }
+    }
 }
 
 /// The watchdog row's mark, tone and words: On, Off, or the reason ps could not say (never "Off" for that)

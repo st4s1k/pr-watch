@@ -4,14 +4,15 @@
 mod common;
 use common::{card, choose, picture, running, settle, H, READ, WIDE};
 
+use board_window::reader::gaterule::Mode;
 use board_window::Recorder;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 fn read_in(mode: &str) -> Value {
     let mut r: Value = serde_json::from_str(READ).unwrap();
-    r["usage"]["gate_mode"] = json!(mode);
+    common::usage(&mut r, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
     r
 }
 
@@ -202,8 +203,7 @@ fn the_line_under_the_dropdown_follows_each_pick() {
     ];
     for (mode, want) in lines {
         let mut r = read_in(mode);
-        r["usage"]["gate_budget"] = json!(40); // the budget the gate holds while it is the choice
-        r["usage"]["gate_held"] = json!(false);
+        common::usage(&mut r, |u| (u.gate.budget, u.held) = (40.0, false)); // the budget the gate holds while it is the choice
         let h = running(r, &Recorder::new(), WIDE);
         for words in want {
             let near: Vec<_> = said(&h).into_iter().filter(|w| w.starts_with("Builds") || w.contains("under it") || w.contains("over it")).collect();
@@ -219,11 +219,33 @@ fn they_wait_now_only_past_the_line() {
         let mut r = read_in(mode);
         let h = running(r.clone(), &Recorder::new(), WIDE);
         assert!(!says(&h, "They wait now."), "{mode} waits at 42.9 %");
-        r["usage"]["week_used"] = json!(over);
+        common::line(&mut r, |l| l.week_used = Some(over));
         let h = running(r, &Recorder::new(), WIDE);
         assert!(says(&h, "They wait now."), "{mode} does not wait at {over} %");
     }
     let mut r = read_in("auto");
-    r["usage"]["gate_held"] = json!(true);
+    common::usage(&mut r, |u| u.held = true);
     assert!(says(&running(r, &Recorder::new(), WIDE), "They wait now."), "auto does not wait while held");
+}
+
+#[test]
+fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not_know_under_the_dropdown() {
+    let mut r = read_in("calendar");
+    let points = r#"state/gate.json: "points" is "x", not a number"#;
+    let mode = r#"state/gate.json: "mode" is "banana", not one of the gate's choices"#;
+    common::usage(&mut r, |u| {
+        u.gate.bad.insert("points".into(), points.into());
+        u.gate.bad.insert("mode".into(), mode.into());
+    });
+    let h = running(r, &Recorder::new(), WIDE);
+    let usage = card(&h, "USAGE").frame;
+    let words: Vec<_> = common::texts_and_dots(&h).0.into_iter().filter(|x| usage.contains(x.rect.center())).collect();
+    for why in [points, mode] {
+        let found = words.iter().find(|x| x.words == why).unwrap_or_else(|| panic!("{why} is not drawn"));
+        assert_eq!(found.colour, board_window::theme::RED);
+    }
+    // the reason for the points sits at the points' row, the mode's under the dropdown, above the rows
+    let (row, under) = (words.iter().find(|x| x.words == points).unwrap(), words.iter().find(|x| x.words == mode).unwrap());
+    assert!(under.rect.center().y < row.rect.center().y, "the mode's reason is above the rows");
+    assert!(words.iter().any(|x| x.words.starts_with("Ahead at most")), "the row still has its label");
 }

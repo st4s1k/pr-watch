@@ -1,6 +1,7 @@
 // What the cards say, picked from the read (`run-queue.sh progress --json`, the terminal board's own read): a lane
 // gathered from its parts, and the small getters every card uses.
 use crate::reader::done::LaneDone;
+use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
 use crate::reader::holds::Holds;
 use crate::reader::lanes::GatePause;
@@ -9,21 +10,22 @@ use crate::reader::later::LaterRow;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::quota::Quota;
+use crate::reader::releases::Released;
 use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
+use crate::reader::shares::Shares;
+use crate::reader::systems::RedSystem;
 use crate::reader::testsjob::TestsJob;
+use crate::reader::usage::Usage;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
 use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use serde_json::Value;
 
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
-}
-
-pub fn count(v: &Value, key: &str) -> i64 {
-    v[key].as_i64().unwrap_or(0)
 }
 
 pub fn num(v: &Value, key: &str) -> f64 {
@@ -91,6 +93,41 @@ pub fn tests_job(r: &Value) -> Result<TestsJob, String> {
     match &r["tests_job"] {
         Value::Null => Err("not read".into()),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("tests_job: {e}"))),
+    }
+}
+
+/// The Errors card as the reader made it (reader/errors.rs): not made yet, or a store that does not read, is a reason in red,
+/// never calm counts of 0
+pub fn errors(r: &Value) -> Result<Errors, String> {
+    match &r["errors"] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("errors: {e}"))),
+    }
+}
+
+/// The Released card's rows (reader/releases.rs): none before they are made
+pub fn released(r: &Value) -> Released {
+    typed(r, "releases")
+}
+
+/// The systems the daily run found red (reader/systems.rs): none before they are made
+pub fn systems(r: &Value) -> Vec<RedSystem> {
+    typed(r, "systems")
+}
+
+/// Usage against the gate as the reader made it (reader/usage.rs): not read before it is made
+pub fn usage(r: &Value) -> Usage {
+    match &r["usage"] {
+        Value::Null => Usage::default(),
+        v => Usage::deserialize(v).unwrap_or_else(|e| Usage { line: Err(format!("usage: {e}")), ..Usage::default() }), // no copy of the read first
+    }
+}
+
+/// Each runner's share of the week (reader/shares.rs): not read before it is made, and one that is odd says so
+pub fn shares(r: &Value) -> Shares {
+    match &r["shares"] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("shares: {e}"))),
     }
 }
 

@@ -97,8 +97,8 @@ pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
 pub fn quiet() -> Value {
     let mut r = saved();
     tests_job(&mut r, |j| j.result = Some(Outcome::Passed));
-    r["errors_counts"]["came_back"] = serde_json::json!(0);
-    r["releases"] = serde_json::json!([]);
+    errors(&mut r, |e| e.counts.came_back = 0);
+    released(&mut r, |x| x.rows.clear());
     r
 }
 

@@ -2,14 +2,14 @@
 // on the right (gaterow.rs), a hover text on the row (the maintainer, 2026-10-30: "usage modes are not configurable I
 // think, there are no inputs which were previously in the claude mod version"). A change, whatever the control,
 // runs one `gate-set` with that one key. The old board's boxes: devboard/hooks/gatebox.tsx, BuildsMay.tsx boxesOf.
-use crate::curve::{
-    pause_cal, shape_of, BUDGET, CORNER, FREE_DAY, FREE_HOUR, KEEP, KEEP_DAY, PAUSE_START, RATE, START, UNDER,
-};
-use crate::gate::{calendar_of, mode_now, points_of, resume_of, GAP};
+use crate::curve::{pause_cal, shape_of};
+use crate::gate::{calendar_of, points_of, resume_of};
 use crate::gatewords::paused;
 use crate::parts::fill;
+use crate::reader::gaterule::Mode;
+use crate::reader::usage::Usage;
 use crate::run::cmd;
-use crate::theme::{Tone, TEXT2, TEXT3};
+use crate::theme::{Tone, RED, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{Label, RichText, Sense, Ui};
 use jiff::tz::TimeZone;
@@ -27,7 +27,8 @@ pub enum Unit {
 }
 
 /// One row: gate-set's `key`, the number now, its range and step, its unit; the `label` on the left, the `hover` text,
-/// the dim `note` after the control, and `then`, a number after the note, green
+/// the dim `note` after the control, `then`, a number after the note, green, and `bad`, why gate.json's number could not be
+/// read, in red
 pub struct Spec {
     pub key: &'static str,
     pub value: f64,
@@ -39,6 +40,7 @@ pub struct Spec {
     pub hover: &'static str,
     pub note: String,
     pub then: Option<String>,
+    pub bad: Option<String>,
 }
 
 /// A number in the board's words: whole without ".0", else one decimal
@@ -48,73 +50,79 @@ pub fn tenth(n: f64) -> String {
 }
 
 fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'static str) -> Spec {
-    Spec { key, value, lo: 0.0, hi, step: 1.0, unit: Unit::Pct, label, hover, note: String::new(), then: None }
+    Spec { key, value, lo: 0.0, hi, step: 1.0, unit: Unit::Pct, label, hover, note: String::new(), then: None, bad: None }
 }
 
-/// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week and auto (daily)
-pub fn specs(mode: &str, u: &Value, tz: &TimeZone) -> Vec<Spec> {
-    let n = |field: &str, or: f64| u[field].as_f64().unwrap_or(or);
+/// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week and auto (daily). A row whose number
+/// gate.json holds wrongly says why
+pub fn specs(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
+    let rows = rows(mode, u, tz);
+    rows.into_iter().map(|s| Spec { bad: u.gate.bad.get(s.key).cloned(), ..s }).collect()
+}
+
+fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
+    let g = &u.gate;
     let corner = Spec {
         step: 0.1,
         unit: Unit::None,
         ..spec(
             "corner",
-            n("gate_corner", CORNER),
+            g.corner,
             1.0,
             "Corner",
             "How the curve turns where it meets the calendar: 0 is sharp, 1 is soft.",
         )
     };
     match mode {
-        "workdays" => vec![spec(
+        Mode::Workdays => vec![spec(
             "keep_day",
-            n("gate_keep_day", KEEP_DAY),
+            g.keep_day,
             20.0,
             "Kept for each work day left",
             "For each work day left, this share of the week stays yours.",
         )],
-        "share" => vec![Spec {
+        Mode::Share => vec![Spec {
             step: 0.5,
             ..spec(
                 "keep",
-                n("gate_keep_set", KEEP),
+                g.keep,
                 100.0,
                 "Kept for your own work",
                 "This share of the week always stays yours.",
             )
         }],
-        "calendar" => calendar(u, tz, corner),
-        "budget" => vec![Spec {
+        Mode::Calendar => calendar(u, tz, corner),
+        Mode::Budget => vec![Spec {
             note: "of the week, spread evenly".into(),
             ..spec(
                 "budget",
-                n("gate_budget_set", BUDGET),
+                g.budget,
                 100.0,
                 "Budget",
                 "The builds' share of the week, spread evenly over its days.",
             )
         }],
-        "rate" => vec![Spec {
+        Mode::Rate => vec![Spec {
             note: "no catching up".into(),
             ..spec(
                 "rate",
-                n("gate_rate", RATE),
+                g.rate,
                 100.0,
                 "A day",
                 "How much of the week the builds may use each day; a day not used is not carried on.",
             )
         }],
-        "auto" => vec![
+        Mode::Auto => vec![
             spec(
                 "start",
-                n("gate_start", START),
+                g.start,
                 100.0,
                 "At first, a day",
                 "How much of the week the builds may use each day at first, before the calendar sets the pace.",
             ),
             spec(
                 "under",
-                n("gate_under", UNDER),
+                g.under,
                 100.0,
                 "Under the calendar",
                 "How far under the calendar's line the builds are kept.",
@@ -125,7 +133,7 @@ pub fn specs(mode: &str, u: &Value, tz: &TimeZone) -> Vec<Spec> {
                 unit: Unit::Day,
                 ..spec(
                     "free_day",
-                    n("gate_free_day", FREE_DAY),
+                    g.free_day,
                     7.0,
                     "Free from",
                     "Builds are free from this day of the week on.",
@@ -135,22 +143,22 @@ pub fn specs(mode: &str, u: &Value, tz: &TimeZone) -> Vec<Spec> {
                 unit: Unit::Hour,
                 ..spec(
                     "free_hour",
-                    n("gate_free_hour", FREE_HOUR),
+                    g.free_hour,
                     23.0,
                     "No limit at",
                     "From this hour on that day the builds have no limit.",
                 )
             },
         ],
-        _ => vec![],
+        Mode::Whole | Mode::AutoDaily => vec![],
     }
 }
 
 /// The calendar's four: the pause points (with where it pauses now), the gap (with where builds go on), then the
 /// curve's start and corner
-fn calendar(u: &Value, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
+fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
     let cal = calendar_of(u, tz);
-    let on = cal.map(|cal| tenth(pause_cal(&shape_of(u), cal, points_of(u) - resume_of(u))));
+    let on = cal.map(|cal| tenth(pause_cal(&shape_of(&u.gate), cal, points_of(u) - resume_of(u))));
     let points = Spec {
         note: paused(u, tz).trim_start_matches(": ").into(),
         ..spec(
@@ -166,7 +174,7 @@ fn calendar(u: &Value, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
         note: if cal.is_some() { "at".into() } else { String::new() },
         ..spec(
             "gap",
-            u["gate_gap"].as_f64().unwrap_or(GAP),
+            u.gate.gap,
             points.value,
             "Lower to go on",
             "How far under the pause point the builds must fall before they go on.",
@@ -178,7 +186,7 @@ fn calendar(u: &Value, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
         note: "times the calendar's pace".into(),
         ..spec(
             "pause_start",
-            u["gate_pause_start"].as_f64().unwrap_or(PAUSE_START),
+            u.gate.pause_start,
             10.0,
             "At first",
             "How many times the calendar's pace the builds may go at first.",
@@ -194,8 +202,8 @@ pub(crate) fn snap(n: f64, step: f64) -> f64 {
 }
 
 /// The picked choice's rows: the label, then the control with its note
-pub fn grid(ui: &mut Ui, b: &mut Board, u: &Value, tz: &TimeZone) {
-    let specs = specs(&mode_now(u), u, tz);
+pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
+    let specs = specs(u.gate.mode, u, tz);
     if specs.is_empty() {
         return;
     }
@@ -210,6 +218,9 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Value, tz: &TimeZone) {
                     ui.label(RichText::new(&s.note).color(TEXT3));
                     if let Some(then) = &s.then {
                         ui.label(RichText::new(then).color(Tone::Good.colour()));
+                    }
+                    if let Some(why) = &s.bad {
+                        ui.label(RichText::new(why).color(RED)); // gate.json holds it wrongly: why, where the number would be
                     }
                 });
             })

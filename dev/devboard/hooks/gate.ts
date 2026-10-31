@@ -35,7 +35,7 @@ export { goOn, pauseAt, roomAt } from './gatepause.ts'
 export type GateValue = { mode: GateMode; points: number; gap: number; budget: number; keep: number; keepDay: number
   rate: number; start: number; under: number; pauseStart: number; corner: number; freeDay: number; freeHour: number }
 export type Resume = Pick<Usage, 'gate_points' | 'gate_gap' | 'gate_resume'>
-type Own = Pick<Usage, 'calendar' | 'series' | 'pace_line'> & Partial<Pick<Usage, 'gate_mode' | 'gate_budget' | 'gate_rate' | 'gate_rate_from' | 'gate_allowed' | 'gate_builds' | 'gate_on' | 'gate_keep' | 'gate_auto_rate' | 'gate_start' | 'gate_under' | 'gate_pause_start' | 'gate_corner' | 'gate_free_day' | 'gate_free_hour' | 'gate_points' | 'gate_pieces'>>
+type Own = Pick<Usage, 'calendar' | 'pace_line'> & Partial<Pick<Usage, 'gate_mode' | 'gate_budget' | 'gate_rate' | 'gate_rate_from' | 'gate_allowed' | 'gate_builds' | 'gate_on' | 'gate_keep' | 'gate_auto_rate' | 'gate_start' | 'gate_under' | 'gate_pause_start' | 'gate_corner' | 'gate_free_day' | 'gate_free_hour' | 'gate_points' | 'gate_pieces'>>
 type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free' | 'gate_gap' | 'gate_resume' | 'gate_held'> & Partial<Own> & Partial<Pick<Usage, 'week' | 'week_used'>>
 
 export const FREE_MS = 12 * 3600 * 1000                // no pause in the week's last 12 h (usage.ts's FREE_HOURS)
@@ -82,8 +82,8 @@ export const keepOf = (u: Pick<Usage, 'gate_keep'>) => u.gate_keep ?? null
 // Where builds stop for it, % of the week used (the charts' red line); null with no keep
 export const keepLine = (u: Pick<Usage, 'gate_keep'>) => (keepOf(u) != null ? 100 - keepOf(u)! : null)
 
-// The builds' own use so far, % of the week: the hours' last builds point, else usage.ts's words; 0 when neither said it
-export const buildsOf = (u: Pick<Usage, 'gate_builds' | 'series'>) => u.series?.builds?.at(-1)?.[1] ?? u.gate_builds ?? 0
+// The builds' own use so far, % of the week, from usage.ts's words; 0 when it did not say it
+export const buildsOf = (u: Pick<Usage, 'gate_builds'>) => u.gate_builds ?? 0
 
 // The builds' own line, from a start point at a slope, x in % of the week's time, y in % of the week used (the budget's
 // and the rate's are one line; budget.ts's Line); `end` where it stops (a rate's day end), null at the reset. Auto's is
@@ -110,7 +110,7 @@ export function pieceX(u: Pick<Usage, 'pace_line'>, at: string) {
 export function ownLine(u: Own): OwnLine | null {
   const l = line(u)
   const mode = modeNow(u)
-  const from = u.series?.from ?? (l ? weekX(u, l.from) : null) ?? 0
+  const from = (l ? weekX(u, l.from) : null) ?? 0
   if (mode === 'budget' && u.gate_budget != null) return { x0: from, y0: 0, slope: u.gate_budget / (100 - from), end: null }
   if (mode === 'auto') {
     const [sh, free] = [shapeOf(u), l ? freeX(shapeOf(u), l.to) : null]

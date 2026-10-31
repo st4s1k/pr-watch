@@ -3,9 +3,9 @@
 import type { ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
 import type { Groom, Queue, QueueItem } from './queuemodel.ts'
-import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
+import type { GateMode, GatePiece, PaceLine, Usage } from './usagemodel.ts'
 
-export type { Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
+export type { Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
@@ -112,10 +112,6 @@ export type DoctorLane = { lane: string; name: string; used: number; free: strin
 // looked, and each lane that used them all
 export type Watchdog = { running: boolean; doctors: number; doctors_max: number; last: string; since?: string[]; full?: DoctorLane[] }
 
-// What each runner used of the week so far by its own sessions (builds, fixes, rebases and their agents), M units;
-// `others` the rest of the runners' sessions (the watchdog's doctors, the errors triage, the groom)
-export type Shares = { runner: number; bugs: number; testfix: number; tools: number; rust: number; others: number }
-
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }
 
@@ -179,10 +175,9 @@ export type Followed = { pid: string; label: string }
 // The runners' sessions; yours, the others on this Mac and the Log are made by the board window itself
 export type Sessions = { runner: RunnerSession[] }
 
-// A release: PR Watch's (no kind: its tag), or a board's or the tools' own (reader/boardreleases.ts: its name and
-// version as its tag, its commit); `at` when it landed, `minutes` how long ago at the read
-export type Release = { tag: string; time?: string; when: string; titles: string[]; cost?: number | null
-  kind?: 'devboard' | 'ticketboard' | 'tools'; sha?: string; at?: number; minutes?: number }
+// A release of PR Watch's: its tag and what it shipped (reader/releases.ts); `at` when it landed, `minutes` how long ago at the
+// read. The window makes the Released card itself (board-window/src/reader/releases.rs)
+export type Release = { tag: string; time?: string; when: string; titles: string[]; at?: number; minutes?: number }
 
 export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
 
@@ -216,10 +211,6 @@ export type Tools = { queue: { next: QueueItem[]; count: number }; flight: Tools
 // An inbox file a runner could not put in the queue: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }
 
-// A system the daily run of the three systems found red on main's head (reader/redsystems.ts): "windows", "linux" or "macos",
-// the sha's first 7 characters, and the time of the queue.log line that says so ("2026-10-30 04:12")
-export type RedSystem = { system: string; sha: string; time: string }
-
 // The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
 export type CloneWait = { why: string; behind: number; since: string }
 
@@ -233,8 +224,6 @@ export type BoardData = {
   antigravity_until?: number | null   // seconds since 1970 Antigravity rests until after a refusal (state/antigravity-until)
   inbox: string[]
   released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
-  releases?: Release[]          // every release, newest first
-  web?: string | null           // pr-watch's web address, from its origin: where a release's and a commit's links go
   settled?: string[]            // parked or shipped past a flaky test, since you last looked
   building?: Building | null
   waiting?: string | null       // built, next to ship
@@ -245,9 +234,7 @@ export type BoardData = {
   suite_minutes?: number | null
   failing?: FailedTest[]
   not_applied?: NotApplied[]    // the last day's, oldest first
-  systems?: RedSystem[]         // the systems the daily run found red in the last day, oldest first (the Notifications card)
   usage?: Usage | null
-  shares?: Shares | null        // each runner's own use of the week so far (reader/shares.ts)
   pause?: Pause | null
   lane_pauses?: LanePauses
   pause_at?: PauseAts                 // each runner's "pause here": the title it waits before (the lane's "pause-here" mark)

@@ -1,58 +1,253 @@
-// The usage fields that files alone give (gate.json, gate-held.json, usage-calibration.json): the gate's points, gap and
-// resume, whether a wait holds, and the M units in 1 % of the week and of the 5-hour window. The twin of the same fields in
-// devboard/hooks/reader/usage.ts; the numbers of run-queue.sh usage's line come from usageline.rs, the kept line.
-use super::{number, record, usageline, Kept};
-use serde_json::{json, Map, Value};
+// The Usage card's numbers, typed (the read in Rust, part 12; the twin of devboard/hooks/reader/usage.ts, which /progress
+// still prints): run-queue.sh usage's line (the 5-hour window, the week, the pace, the builds' own use; usageline.rs, kept
+// whole by slow.rs), the gate's rule (gate.json; gaterule.rs), a wait that holds (gate-held.json), the M units in 1 % of the
+// week and of the window (usage/usage-calibration.json), the pace line from there (the week's start and end; a refill moves
+// its start), your learned work day (usage/usage-workday.json), auto (daily)'s pieces (gate-pieces.json) and the week hour
+// by hour (series.rs). What cannot be read is a reason in red where the figure would be, and counted in the header; a
+// number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
+use super::gaterule::{Gate, Mode};
+use super::holds::iso;
+use super::series::{self, WeekSeries};
+use super::usageline::{self, Line};
+use super::Kept;
+use crate::clock;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, Zoned};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::Path;
 
-/// The resume line's gap when gate.json says none
-const GAP: f64 = 5.0;
+/// A week, in seconds
+const WEEK: i64 = 7 * 24 * 3600;
+/// The same weekly reset, give or take its seconds: Anthropic's time moves a little between readings (usage.ts sameReset)
+const SAME_RESET: i64 = 3600;
+/// Your usual end of day, hours, until the work day has been learned
+const DAY_END: f64 = 18.0;
+/// The learned work day's share, % of the week, until it has been learned
+pub const KEEP_DAY: f64 = 8.0;
 
-/// A stamp as a moment: with a zone as it says, else in this Mac's zone
-fn moment(text: &str) -> Option<jiff::Timestamp> {
-    let t = text.trim().replace(' ', "T");
-    t.parse::<jiff::Timestamp>().ok().or_else(|| {
-        let at = t.parse::<jiff::civil::DateTime>().ok()?;
-        Some(at.to_zoned(jiff::tz::TimeZone::system()).ok()?.timestamp())
-    })
+/// The pace line: where it starts and ends, and the time of the read, each as the runners write a time ("2026-10-26T07:00:00")
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct PaceLine {
+    pub from: String,
+    pub to: String,
+    pub now: String,
+}
+
+/// One piece of auto (daily)'s line the gate kept: its start, the use there and its slope in % a day
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Piece {
+    pub at: String,
+    pub y0: f64,
+    pub per_day: f64,
+}
+
+/// Usage against the gate
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Usage {
+    pub line: Result<Line, String>,
+    pub gate: Gate,
+    /// A wait of this week holds the builds until the resume line
+    pub held: bool,
+    /// M units in 1 % of the week and of the 5-hour window; none when not calibrated
+    pub week_unit: Option<f64>,
+    pub window_unit: Option<f64>,
+    pub pace_line: Option<PaceLine>,
+    /// Your usual end of day, hours, as learned
+    pub day_end: Option<f64>,
+    /// Your learned work day, % of the week
+    pub auto_day: Option<f64>,
+    /// The share kept for you, % of the week: workdays and auto (daily) from the work days left (none while they are not known),
+    /// share from its number
+    pub keep: Option<f64>,
+    pub pieces: Vec<Piece>,
+    pub series: Result<Option<WeekSeries>, String>,
+    /// The chart's own numbers (room, steps, plan, days), made by the window from the rest (chart.rs)
+    pub chart: Value,
+}
+
+impl Default for Usage {
+    fn default() -> Usage {
+        Usage {
+            line: Err("not read".into()),
+            gate: Gate::default(),
+            held: false,
+            week_unit: None,
+            window_unit: None,
+            pace_line: None,
+            day_end: None,
+            auto_day: None,
+            keep: None,
+            pieces: vec![],
+            series: Ok(None),
+            chart: Value::Null,
+        }
+    }
+}
+
+impl Usage {
+    /// The usage line, when it was read
+    pub fn line(&self) -> Option<&Line> {
+        self.line.as_ref().ok()
+    }
+
+    /// The week used, with its tenths when the line says them
+    pub fn used(&self) -> Option<f64> {
+        self.line().map(|l| l.week_used.unwrap_or(l.week))
+    }
+
+    /// The builds' own use so far, % of the week: a day's line says it from the day's start on, so the start is added
+    pub fn builds(&self) -> Option<f64> {
+        let line = self.line()?;
+        let day = if self.gate.mode.day_line() { line.from.unwrap_or(0.0) } else { 0.0 };
+        line.builds.map(|b| b + day)
+    }
+
+    /// A day's line (rate, auto daily): the builds' use at the day's start
+    pub fn rate_from(&self) -> Option<f64> {
+        self.line()?.from.filter(|_| self.gate.mode.day_line())
+    }
+
+    /// A day's line: what the builds may use today, from the day's start
+    pub fn allowed(&self) -> Option<f64> {
+        self.line()?.allowed.filter(|_| self.gate.mode.day_line())
+    }
+
+    /// Auto (daily): the builds' rate now, % a day
+    pub fn day_rate(&self) -> Option<f64> {
+        self.line()?.day_rate.filter(|_| self.gate.mode == Mode::AutoDaily)
+    }
+
+    /// The budget the gate holds, while budget is the choice
+    pub fn budget(&self) -> Option<f64> {
+        (self.gate.mode == Mode::Budget).then_some(self.gate.budget)
+    }
+
+    /// The week hour by hour, when it was read
+    pub fn series(&self) -> Option<&WeekSeries> {
+        self.series.as_ref().ok()?.as_ref()
+    }
+
+    /// Where the week starts, seconds since 1970: the pace line's start; none with no calibration
+    pub fn week_from(&self) -> Option<i64> {
+        iso(&self.pace_line.as_ref()?.from).map(|t| t.as_second())
+    }
+
+    /// The lines for the header's "N not read": the usage line, each number of gate.json and the series that could not be read
+    pub fn unread(&self) -> Vec<String> {
+        let line = self.line.as_ref().err().into_iter();
+        let gate = self.gate.bad.values();
+        let series = self.series.as_ref().err().into_iter();
+        line.chain(gate).chain(series).map(|why| format!("Usage: {why}")).collect()
+    }
+}
+
+/// A time as the runners write it, in `tz`: "2026-10-26T07:00:00"
+fn written(at: i64, tz: &TimeZone) -> String {
+    Timestamp::from_second(at).map_or(String::new(), |t| t.to_zoned(tz.clone()).strftime("%Y-%m-%dT%H:%M:%S").to_string())
+}
+
+/// A time a file says, in seconds since 1970
+fn moment(v: &Value) -> Option<i64> {
+    iso(v.as_str()?).map(|t| t.as_second())
+}
+
+/// The pace line: where it starts (the week's start, or a refill in this week) and where it ends (the week's reset, from the
+/// calibration moved on in whole weeks); none with no calibration
+fn pace_line(kept: &mut Kept, tools: &Path, cal: &Value, now: &Zoned) -> Option<(i64, i64)> {
+    let (reset, at) = (moment(&cal["week_reset"])?, now.timestamp().as_second());
+    let mut to = reset;
+    while to <= at {
+        to += WEEK;
+    }
+    while to - WEEK > at {
+        to -= WEEK;
+    }
+    let refill = kept.json(&tools.join("state/usage-refill.json")).unwrap_or(Value::Null);
+    match (moment(&refill["at"]), moment(&refill["week_reset"])) {
+        (Some(from), Some(same)) if (same - to).abs() < SAME_RESET && from <= at => Some((from, to)),
+        _ => Some((to - WEEK, to)),
+    }
+}
+
+/// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.ts), each slope in % a day; none of another week
+/// or of another start of the line (a refill starts it again)
+fn pieces(kept: &mut Kept, tools: &Path, line: (i64, i64)) -> Vec<Piece> {
+    let Some(file) = kept.json(&tools.join("state/gate-pieces.json")) else { return vec![] };
+    let (Some(week), Some(from), Some(list)) = (moment(&file["week_reset"]), moment(&file["start"]), file["pieces"].as_array()) else {
+        return vec![];
+    };
+    if (week - line.1).abs() >= SAME_RESET || (from - line.0).abs() >= SAME_RESET {
+        return vec![];
+    }
+    list.iter()
+        .filter_map(|p| Some(Piece { at: p["at"].as_str().filter(|_| moment(&p["at"]).is_some())?.to_string(), y0: p["y0"].as_f64()?, per_day: p["per_sec"].as_f64()? * 86400.0 }))
+        .collect()
 }
 
 /// M units in 1 % of the week or the window, none when not calibrated
-fn unit(cal: &Map<String, Value>, key: &str) -> Option<Value> {
-    let per = cal.get(key)?.as_f64().filter(|p| *p > 0.0)?;
-    Some(number(per / 1e6))
+fn unit(cal: &Value, key: &str) -> Option<f64> {
+    cal[key].as_f64().filter(|p| *p > 0.0).map(|p| p / 1e6)
 }
 
-/// Puts the file-only fields into node's `usage` (nothing when node gave none)
-pub fn overlay(kept: &mut Kept, tools: &Path, usage: &mut Value) {
-    let Some(usage) = usage.as_object_mut() else {
-        return;
+/// gate.json: its rule, and why when it is not JSON
+fn gate(kept: &mut Kept, tools: &Path) -> Gate {
+    let path = tools.join("state/gate.json");
+    let Some(text) = kept.read(&path) else {
+        let mut gate = Gate::default();
+        if path.exists() {
+            gate.bad.insert("gate.json".into(), "state/gate.json cannot be read".into());
+        }
+        return gate;
     };
-    let line = kept.read(&tools.join("state/.progress-usage")).unwrap_or_default();
-    if let Some(fields) = line.lines().nth(1).and_then(usageline::fields) {
-        usage.remove("week_used");
-        usage.extend(fields);
+    match serde_json::from_str::<Value>(&text) {
+        Ok(rule) => Gate::read(Some(&rule)),
+        Err(e) => {
+            let mut gate = Gate::default();
+            gate.bad.insert("gate.json".into(), format!("state/gate.json is not JSON: {e}"));
+            gate
+        }
     }
-    let rule = record(kept.json(&tools.join("state/gate.json")).as_ref());
-    let points = rule.get("points").and_then(Value::as_f64).unwrap_or(0.0);
-    let gap = rule.get("gap").and_then(Value::as_f64).filter(|g| *g >= 0.0);
-    let held = kept.json(&tools.join("state/gate-held.json"));
-    let reset = record(held.as_ref())
-        .get("week_reset")
-        .and_then(Value::as_str)
-        .and_then(moment);
-    usage.insert("gate_points".into(), number(points));
-    usage.insert("gate_gap".into(), number(gap.unwrap_or(GAP)));
-    usage.insert("gate_resume".into(), json!(rule.get("resume") != Some(&json!(false))));
-    usage.insert(
-        "gate_held".into(),
-        json!(reset.is_some_and(|r| r > jiff::Timestamp::now())),
-    );
-    let cal = record(kept.json(&tools.join("usage/usage-calibration.json")).as_ref());
-    for (field, key) in [("week_unit", "week_per_pct"), ("window_unit", "window_per_pct")] {
-        match unit(&cal, key) {
-            Some(u) => usage.insert(field.into(), u),
-            None => usage.remove(field),
-        };
+}
+
+/// The usage of the files in `tools`/state and `tools`/usage, at `now`
+pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned) -> Usage {
+    let line = match kept.read(&tools.join("state/.progress-usage")) {
+        Some(text) => usageline::line(&text),
+        None => Err("no usage line yet: run-queue.sh usage has not answered".into()),
+    };
+    let gate = gate(kept, tools);
+    let tz = now.time_zone();
+    let held = kept.json(&tools.join("state/gate-held.json")).and_then(|h| moment(&h["week_reset"])).is_some_and(|reset| reset > now.timestamp().as_second());
+    let cal = kept.json(&tools.join("usage/usage-calibration.json")).unwrap_or(Value::Null);
+    let pace = pace_line(kept, tools, &cal, now);
+    let work = kept.json(&tools.join("usage/usage-workday.json")).unwrap_or(Value::Null);
+    let day_end = work["end"].as_f64();
+    let daily = gate.mode == Mode::AutoDaily;
+    let auto_day = line.as_ref().ok().and_then(|l| l.day).filter(|_| daily).or(work["day"].as_f64());
+    let keep = match gate.mode {
+        Mode::Share => Some(gate.keep),
+        Mode::Workdays | Mode::AutoDaily => {
+            let share = if daily { auto_day.unwrap_or(KEEP_DAY) } else { gate.keep_day };
+            // the work days left count from the pace line's end: none without one (not calibrated), and then no share is kept
+            let left = pace.and_then(|(_, to)| clock::workdays_left(now.timestamp().as_millisecond(), to * 1000, day_end.unwrap_or(DAY_END), tz));
+            left.map(|days| (share * days as f64).min(100.0))
+        }
+        _ => None,
+    };
+    Usage {
+        line,
+        held,
+        week_unit: unit(&cal, "week_per_pct"),
+        window_unit: unit(&cal, "window_per_pct"),
+        pace_line: pace.map(|(from, to)| PaceLine { from: written(from, tz), to: written(to, tz), now: written(now.timestamp().as_second(), tz) }),
+        day_end,
+        auto_day,
+        keep,
+        pieces: pace.filter(|_| daily).map_or(vec![], |line| pieces(kept, tools, line)),
+        series: series::read(kept, tools),
+        chart: Value::Null,
+        gate,
     }
 }

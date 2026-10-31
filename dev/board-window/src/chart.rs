@@ -5,6 +5,7 @@
 use crate::budget::{budget_plan, Plan};
 use crate::days::days;
 use crate::keepsteps::keep_steps;
+use crate::read::usage;
 use crate::room::room_of;
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -16,14 +17,14 @@ pub fn fill(read: &mut Value) {
 
 /// The same in `tz`; nothing when the read has no week series
 pub fn fill_in(read: &mut Value, tz: &TimeZone) {
-    if !read["usage"]["series"].is_object() {
+    let u = usage(read);
+    if u.series().is_none() {
         return;
     }
-    let room = room_of(read, tz);
-    let u = &read["usage"];
-    let steps = keep_steps(u, tz).map_or(Value::Null, |s| s.iter().map(|s| s.json()).collect());
-    let plan = budget_plan(u, &room, tz).map_or(json!({}), |p| plan_json(&p));
-    let days = days(u, &room, tz);
+    let room = room_of(read, &u, tz);
+    let steps = keep_steps(&u, tz).map_or(Value::Null, |s| s.iter().map(|s| s.json()).collect());
+    let plan = budget_plan(&u, &room, tz).map_or(json!({}), |p| plan_json(&p));
+    let days = days(&u, &room, tz);
     read["usage"]["chart"] = json!({ "room": room, "steps": steps, "plan": plan, "days": days });
 }
 

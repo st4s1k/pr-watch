@@ -94,7 +94,7 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
 #[test]
 fn a_usage_figure_is_the_size_of_the_body() {
     let h = board(WIDE);
-    let week = format!("{:.1} %", saved()["usage"]["week_used"].as_f64().unwrap());
+    let week = format!("{:.1} %", common::usage_of(&saved()).used().unwrap());
     let figure = h.get_by_label(&week).rect();
     // a 24 pt figure was 29 pt high; the body's 13 pt is about 16
     assert!(

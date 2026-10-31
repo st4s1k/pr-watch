@@ -1,14 +1,15 @@
 // A number box keeps its new number for 1.5 s after the press (the old board's HOLD_MS): a read that began before the
 // press must not move it back, or a quick run of steps loses some; the 1.5 s count starts when the command answers, as
 // the commands run one after the other. A failed gate-set puts the old number back.
-use crate::now::field_of;
+use crate::now::gate;
+use crate::read::usage;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 pub const HOLD: Duration = Duration::from_millis(1500);
 
-/// A held usage field: the press that set it, the value before and after, and when
+/// A held gate number: the press that set it, the value before and after, and when
 struct Held {
     what: String,
     old: Value,
@@ -17,7 +18,7 @@ struct Held {
 }
 
 #[derive(Default)]
-pub struct Holds(HashMap<&'static str, Held>);
+pub struct Holds(HashMap<String, Held>);
 
 impl Holds {
     /// A gate-set press `what` with `args`, applied to the read; `before` is the read as it was
@@ -26,10 +27,10 @@ impl Holds {
             return;
         }
         let keys: Value = serde_json::from_str(args.get(1).map_or("", String::as_str)).unwrap_or_default();
+        let rule = usage(before).gate;
         for (key, new) in keys.as_object().into_iter().flatten() {
-            let Some(field) = field_of(key) else { continue };
-            let (old, new) = (before["usage"][field].clone(), new.clone());
-            self.0.insert(field, Held { what: what.to_string(), old, new, answered: None });
+            let Some(old) = rule.get(key) else { continue };
+            self.0.insert(key.clone(), Held { what: what.to_string(), old, new: new.clone(), answered: None });
         }
     }
 
@@ -44,19 +45,24 @@ impl Holds {
     /// older ones
     pub fn over(&mut self, read: &mut Value) {
         self.0.retain(|_, h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
-        for (field, h) in &self.0 {
-            read["usage"][*field] = h.new.clone();
+        if self.0.is_empty() {
+            return;
         }
+        gate(read, |g| {
+            for (key, h) in &self.0 {
+                g.set(key, &h.new);
+            }
+        });
     }
 
     /// The press `what` failed: its numbers go back to what they were
     pub fn failed(&mut self, what: &str, read: &mut Value) {
-        self.0.retain(|field, h| {
-            let mine = h.what == what;
-            if mine {
-                read["usage"][*field] = h.old.clone();
+        let mine: Vec<(String, Value)> = self.0.iter().filter(|(_, h)| h.what == what).map(|(key, h)| (key.clone(), h.old.clone())).collect();
+        self.0.retain(|_, h| h.what != what);
+        gate(read, |g| {
+            for (key, old) in &mine {
+                g.set(key, old);
             }
-            !mine
         });
     }
 }

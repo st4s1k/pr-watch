@@ -42,15 +42,21 @@ pub fn tagged_repo(t: &Tools, first: (&str, &str), later: &[(&str, &str)]) -> Ve
     std::iter::once(one).chain(later.iter().map(commit)).collect()
 }
 
-/// A commit above the tools folder with these files (name, text); its hash. `subject` is its message
+/// A commit above the tools folder with these files (name, text), dated now; its hash. `subject` is its message
 pub fn commit_files(t: &Tools, subject: &str, files: &[(&str, &str)]) -> String {
+    commit_at(t, &ago(0), subject, files)
+}
+
+/// The same dated `when` (a time as `ago` gives it); the files' folders are made
+pub fn commit_at(t: &Tools, when: &str, subject: &str, files: &[(&str, &str)]) -> String {
     let dir = t.path().parent().unwrap();
     for (name, text) in files {
+        std::fs::create_dir_all(dir.join(name).parent().unwrap()).unwrap();
         std::fs::write(dir.join(name), text).unwrap();
-        git(dir, &ago(0), &["add", name]);
+        git(dir, when, &["add", name]);
     }
-    git(dir, &ago(0), &["commit", "-q", "-m", subject]);
-    git(dir, &ago(0), &["rev-parse", "HEAD"])
+    git(dir, when, &["commit", "-q", "-m", subject]);
+    git(dir, when, &["rev-parse", "HEAD"])
 }
 
 /// A tag on the newest commit above the tools folder

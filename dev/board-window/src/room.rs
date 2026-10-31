@@ -3,20 +3,17 @@
 // counts them; whether that build fits under the pause line now, and when its room comes when it does not. Only with the
 // resume line off (the maintainer, 2026-10-14: "only show next build fits if resume is off"). In the modes with a line
 // of their own always, against that line (budget: true). A lane on Antigravity spends none of the
-// week. The twin of devboard/hooks/dayroom.ts roomOf and gateroom.ts.
+// week. As the terminal board's dayroom.ts roomOf (gone with it) and devboard/hooks/gateroom.ts, which the runners' gate uses.
 use crate::budget::{allowed_at, reaches_at};
-use crate::gate::{builds_of, calendar_of, mode_now, own_mode, resume_on, used_of};
+use crate::gate::{builds_of, calendar_of, own_mode, resume_on, used_of};
 use crate::pause::{pause_at, pause_mark, room_at};
-use crate::read::{holds, lanes, points, settings};
+use crate::read::{holds, lanes, settings};
+use crate::reader::gaterule::Mode;
 use crate::reader::queue::QueueRow;
+use crate::reader::usage::Usage;
 use crate::{rowstate, sources};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
-
-/// JavaScript's truthiness of a switch the read carries
-fn truthy(v: &Value) -> bool {
-    !(v.is_null() || *v == false || v.as_f64() == Some(0.0) || v.as_str() == Some(""))
-}
 
 /// A title without its extra spaces and one closing full stop, as the board matches "pause here" to an item
 pub(crate) fn plain(t: &str) -> String {
@@ -75,21 +72,21 @@ fn next_build(read: &Value) -> Option<QueueRow> {
 /// The room at now as the Day view says it: running, cost, minutes, fits, at, opens (and budget: true against the
 /// builds' own line); null with the gate off or not pausing (the week's last 12 h), the week's unit not known, or no
 /// next build in a runner that takes turns
-pub fn room_of(read: &Value, tz: &TimeZone) -> Value {
-    let u = &read["usage"];
-    let Some(unit) = u["week_unit"].as_f64().filter(|n| *n != 0.0) else {
+pub fn room_of(read: &Value, u: &Usage, tz: &TimeZone) -> Value {
+    let Some(unit) = u.week_unit.filter(|n| *n != 0.0) else {
         return Value::Null;
     };
     let Some(next) = next_build(read) else {
         return Value::Null;
     };
     let (running, cost) = (in_flight(read) / unit, next.cost.unwrap_or(0.0) / unit);
-    let used = points(&u["series"]["points"])
-        .last()
-        .map_or_else(|| used_of(u), |p| p[1]);
+    let Some(used) = u.series().and_then(|s| s.points.last()).map(|p| p[1]).or_else(|| used_of(u)) else {
+        return Value::Null; // what the week used is not known
+    };
+    let opens = u.line().map_or("", |l| l.opens.as_str());
     let room = |fits: bool, at: Option<f64>, budget: bool| {
         let mut room = json!({ "running": running, "cost": cost, "minutes": next.minutes, "fits": fits,
-            "at": at, "opens": u["gate_opens"].as_str().unwrap_or("") });
+            "at": at, "opens": opens });
         if budget {
             room["budget"] = json!(true);
         }
@@ -97,10 +94,10 @@ pub fn room_of(read: &Value, tz: &TimeZone) -> Value {
     };
     if own_mode(u) {
         // the room under the builds' own line now, and the week under 100 %; none in the week's last 12 h
-        let Some(allowed) = allowed_at(u, 0.0, tz).filter(|_| !truthy(&u["gate_free"])) else {
+        let free = u.line().is_some_and(|l| l.free);
+        let (Some(allowed), Some(own)) = (allowed_at(u, 0.0, tz).filter(|_| !free), builds_of(u)) else {
             return Value::Null;
         };
-        let own = builds_of(u);
         let fits = own + running + cost <= allowed && used + running + cost <= 100.0;
         let at = if fits {
             None
@@ -113,8 +110,8 @@ pub fn room_of(read: &Value, tz: &TimeZone) -> Value {
     let Some(pause) = pause_at(u, 0.0, tz) else {
         return Value::Null;
     };
-    let pauses = mode_now(u) == "calendar"
-        && !truthy(&u["gate_free"])
+    let pauses = u.gate.mode == Mode::Calendar
+        && !u.line().is_some_and(|l| l.free)
         && calendar_of(u, tz).is_some_and(|c| pause_mark(u, c) <= 100.0);
     if resume_on(u) || !pauses {
         return Value::Null;

@@ -9,7 +9,7 @@ use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
 use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
-use crate::read::{holds, num, runner_session, tests_job, text, Lane};
+use crate::read::{holds, runner_session, tests_job, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
@@ -21,7 +21,7 @@ use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
 
-pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
+pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
     let key = format!("{} IN FLIGHT", l.title);
     let owner = l.name.to_lowercase();
     part(
@@ -65,7 +65,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
             match (&l.runner, &l.flight) {
                 // not "nothing runs": what runs is not known
                 (Err(why), _) | (_, Err(why)) => quiet(ui, why.as_str(), RED),
-                (_, Ok(InFlight::Item(f))) => item(ui, l.key, f, num(&r["usage"], "week_unit"), text(r, "web"), runner_session(r, l.key)),
+                (_, Ok(InFlight::Item(f))) => item(ui, l.key, f, unit, &b.web, runner_session(r, l.key)),
                 (_, Ok(InFlight::Released { version, at })) => {
                     grid(ui, &format!("{} last release", l.key), 2, |ui| {
                         row(ui, "Last release", |ui| {
@@ -120,16 +120,16 @@ fn last_run(ui: &mut Ui, job: &TestsJob) {
     ui.label(RichText::new(words).color(tone.colour()));
 }
 
-/// What a build cost in % of the week's room, as the card says it; "not known yet" when it is not known
-fn share(units: Option<f64>, unit: f64) -> String {
-    units.map_or("not known yet".to_string(), |u| match u / unit.max(1e-6) {
+/// What a build cost in % of the week's room, as the card says it; "not known yet" when it, or the week's unit, is not known
+fn share(units: Option<f64>, unit: Option<f64>) -> String {
+    units.zip(unit.filter(|u| *u > 0.0)).map_or("not known yet".to_string(), |(u, unit)| match u / unit {
         x if x < 0.1 => "under 0.1 %".to_string(),
         x => format!("about {x:.1} %"),
     })
 }
 
 /// The "This build" row: what it cost so far, and what a build like it usually costs
-fn this_build(f: &Flight, unit: f64) -> String {
+fn this_build(f: &Flight, unit: Option<f64>) -> String {
     match (f.units, f.usual) {
         (None, None) => share(None, unit),
         (units, usual) => format!("{}, usually {}", share(units, unit), share(usual, unit)),
@@ -138,7 +138,7 @@ fn this_build(f: &Flight, unit: f64) -> String {
 
 /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
 /// `session` is the runner's session that builds it, whose row says where it runs and on which model
-fn item(ui: &mut Ui, key: &str, f: &Flight, unit: f64, web: &str, session: Option<RunnerSession>) {
+fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>) {
     ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
     grid(ui, &format!("{key} item facts"), 2, |ui| {
         row(ui, "Size", |ui| {

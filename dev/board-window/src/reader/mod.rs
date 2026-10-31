@@ -4,7 +4,8 @@
 // the watchdog and the Antigravity quota (part 3; a value it does not know is an error, drawn red and counted in the header),
 // then Sessions and the Log (part 4).
 // holds.rs, settings.rs (with models.rs: the model rows), watchdog.rs (with doctors.rs and procs.rs) and quota.rs make them.
-// usage.rs makes the usage fields that files alone give (the gate's points, gap, resume and hold, the units); usageline.rs the numbers of usage's kept line.
+// usage.rs makes the Usage (part 12): usageline.rs reads the numbers of usage's kept line, gaterule.rs gate.json, series.rs the week
+// hour by hour; shares.rs each runner's share of the week from its sessions' logs.
 // log.rs reads queue.log with its archive days; loglines.rs makes the Log card's lines of them.
 // sessions.rs makes the Sessions card: the runners' sessions with what each cost so far, where it runs and on which model
 // (transcripts.rs reads Claude's logs, the places kept in state/.progress-board-costs.json), and with claudes.rs yours and
@@ -23,24 +24,28 @@
 // flight.rs makes the In flight of the Features, Bugs, Tests and Rust lanes (hang.rs: when a stage is stuck; stages.rs, buildspan.rs
 // and parts.rs: its words), tools.rs the Tools lane's, queue and flight, from the record whoever builds writes (part 7 and 8).
 // testsjob.rs makes the tests job (jobs.rs: its runs in queue.log) and suitelog.rs a release's suite log (part 9).
-// Later parts take the rest until the window starts no node. A field node also makes
-// (the usage ones) is the twin of one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the
-// same board data); the holds, Settings, Done, Parked, Later, Waiting, the runners and the queues have no twin any more: node
-// does not make them for the window.
+// errors.rs (with landed.rs) makes the Errors card, releases.rs (with boards.rs) the Released card and systems.rs the red
+// systems of the daily run (parts 10 and 11). Later parts take the rest until the window starts no node. A field node also
+// makes (the usage ones) is the twin of one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the
+// same board data); the others have no twin any more: node does not make them for the window.
 pub mod building;
 pub mod buildcosts;
 pub mod buildspan;
+mod boards;
 mod claudes;
 pub mod doctors;
 pub mod done;
-mod donegit;
+pub(crate) mod donegit;
+pub mod errors;
 pub mod flight;
+pub mod gaterule;
 pub mod hang;
 pub mod holds;
 pub mod items;
 mod jobs;
 mod kept;
 pub mod lanes;
+mod landed;
 pub mod later;
 pub mod log;
 pub mod loglines;
@@ -49,6 +54,7 @@ pub mod parked;
 pub mod parts;
 pub mod procs;
 pub mod queue;
+pub mod releases;
 pub mod runner;
 pub mod runners;
 pub mod models;
@@ -58,15 +64,18 @@ pub mod settings;
 pub mod ship;
 mod shipped;
 pub mod shipping;
+pub mod series;
+pub mod shares;
 mod sizes;
 pub mod stages;
 mod stuckstage;
 pub mod suitelog;
+pub mod systems;
 pub mod testsjob;
 pub mod tools;
 pub mod transcripts;
-mod usage;
-mod usageline;
+pub mod usage;
+pub mod usageline;
 pub mod waiting;
 pub mod watchdog;
 pub mod when;
@@ -78,15 +87,6 @@ use std::path::{Path, PathBuf};
 /// "HH:MM" of a stamp's characters 11 to 16, as JavaScript's slice(11, 16) cuts it
 pub(crate) fn hm_of(stamp: &str) -> String {
     stamp.chars().skip(11).take(5).collect()
-}
-
-/// A whole number as a JSON integer, else a fraction: the way node prints it
-pub(crate) fn number(n: f64) -> Value {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        json!(n as i64)
-    } else {
-        json!(n)
-    }
 }
 
 /// A field's text, "" when it is missing or no text
@@ -129,13 +129,15 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let set = settings::read(kept, &state, &tools.join("sessions"), home);
     let log = queue_log(kept, &state);
     let table = procs::ps();
-    let now = jiff::Timestamp::now();
+    let zoned = jiff::Zoned::now();
+    let now = zoned.timestamp();
     let dog = watchdog::read(kept, &state, &log, &table, now.as_second());
     let people = sessions::read(kept, &sessions::Dirs::of(tools, claude), &table, &set.models, now);
-    let lines = loglines::read(&log, state.join("queue.log").is_file(), &jiff::Zoned::now());
+    let lines = loglines::read(&log, state.join("queue.log").is_file(), &zoned);
     let quota = quota::read(kept, &state);
     let apart = lanes::split(&log);
-    let whole = read.get("usage").is_some_and(|u| crate::gate::mode_now(u) == "whole");
+    let used = usage::read(kept, tools, &zoned);
+    let whole = used.gate.mode == gaterule::Mode::Whole;
     let panes = procs::panes();
     let seen = runner::Inputs { table: &table, panes: &panes, sessions: &people, held: &held, whole, now };
     let mut runners = runner::read(kept, tools, &apart, &seen);
@@ -151,6 +153,9 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let mut flights = flight::read(kept, &with, now);
     flights.push(("tools", tools::read(kept, tools, &record, &people, &built, now)));
     let job = testsjob::read(kept, &state, &log, &table);
+    let found = errors::read(kept, tools, &log, state.join("queue.log").is_file(), &zoned);
+    let released = releases::read(kept, tools, &log, &zoned);
+    let red = systems::read(&log, &zoned);
     read.insert("holds".into(), json!(held));
     read.insert("settings".into(), json!(set));
     read.insert("watchdog".into(), json!(dog));
@@ -160,10 +165,7 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
         Some(q) => read.insert("quota".into(), json!(q)),
         None => read.remove("quota"),
     };
-    if let Some(u) = read.get_mut("usage") {
-        usage::overlay(kept, tools, u);
-    }
-    let unit = read.get("usage").and_then(|u| u.get("window_unit")).and_then(Value::as_f64);
+    let unit = used.window_unit;
     let tools_ran = people.runner.iter().find(|s| s.lane == "tools" && s.label == "build").map(|s| s.minutes);
     let prices = queue::Prices { built: &built, usual: &usual, unit, tools_ran };
     let queues = queue::read(kept, tools, &runners, &record, &prices, now);
@@ -172,6 +174,10 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     read.insert("done".into(), Value::Object(lanes));
     let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
     let waiting = waiting::read(kept, tools, &parked);
+    let shares = match &table {
+        Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),
+        Err(why) => Err(format!("the sessions that run are not known: {why}")),
+    };
     let mut unread = done::unread(&made);
     unread.extend(held.unread());
     unread.extend(set.unread());
@@ -182,6 +188,10 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     unread.extend(runner::unread(&runners));
     unread.extend(flight::unread(&flights));
     unread.extend(job.as_ref().err().map(|why| format!("Tests job: {why}")));
+    unread.extend(errors::unread(&found));
+    unread.extend(used.unread());
+    unread.extend(shares.as_ref().err().map(|why| format!("Shares: {why}")));
+    unread.extend(released.bad.iter().cloned());
     unread.extend(items::unread("Queue", &queues));
     unread.extend(items::unread("Parked", &parked));
     unread.extend(items::unread("Later", &later));
@@ -189,6 +199,13 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     read.insert("runners".into(), by_key(&runners));
     read.insert("flights".into(), by_key(&flights));
     read.insert("tests_job".into(), json!(job));
+    read.insert("errors".into(), json!(found));
+    read.remove("errors_counts"); // the counts are in the typed errors now
+    read.insert("releases".into(), json!(released));
+    read.insert("systems".into(), json!(red));
+    read.insert("usage".into(), json!(used));
+    read.insert("shares".into(), json!(shares));
+    read.remove("web"); // the links' address comes from the clone (links.rs)
     read.insert("queues".into(), by_key(&queues));
     read.insert("parked".into(), by_key(&parked));
     read.insert("later".into(), by_key(&later));

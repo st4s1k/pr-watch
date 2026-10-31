@@ -2,7 +2,7 @@
 // backend is rebuilt in Rust beside the old app", (1)): a Rust item ships when cargo passes on this Mac (cargo.ts), and
 // Windows and Linux run once a day on main's head. When that head changed a file under rust/ since the last daily run,
 // systemsCheck (systems.ts) runs on it. A system that fails is one queue.log line, which the dev board turns into a
-// notification (devboard/hooks/reader/redsystems.ts), and with QUEUE_FIX_ITEMS on also one fix item in the Rust lane,
+// notification (board-window/src/reader/systems.rs), and with QUEUE_FIX_ITEMS on also one fix item in the Rust lane,
 // titled with the system and the sha. A system that does not answer is a line and nothing more: a machine that is off is
 // no code to mend. The head is kept after the run, so a second run on the same sha asks nothing and queues nothing, and a
 // run that died is run again by the next day's. The watchdog starts it once a day in a session of its own (watchdog.ts):

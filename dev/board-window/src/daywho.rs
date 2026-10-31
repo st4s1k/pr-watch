@@ -1,10 +1,10 @@
 // Who used the week, split for the Day view (the maintainer, 2026-10-21, to mockups/usage-modes panels 6, 7 and 11: "all
 // looks good"): the builds', PR Watch's and your sessions' use as three bands, bottom to top, counted from 0 at the day's
 // first hour; and each hour of the day by who. Your sessions are the rest: all use less the builds' and PR Watch's, never
-// under 0. The twin of devboard/hooks/daybands.ts.
+// under 0. As the terminal board's daybands.ts (gone with it).
 use crate::gate::At;
 use crate::paths::height_at;
-use crate::read::points;
+use crate::reader::series::WeekSeries;
 use serde_json::{json, Value};
 
 const HOURS: usize = 24;
@@ -65,18 +65,18 @@ pub fn allowed_day(used: f64, from: f64, to: f64) -> f64 {
 
 /// The day from `from` to `to`: the bands (cumulative from 0 at `from`: builds, then PR Watch on top of them, then all
 /// use), each hour's use by who (and all), the day's total and its most in an hour by who. Null without PR Watch's course
-pub fn day_who(s: &Value, from: f64, to: f64) -> Value {
-    if !s["prwatch"].is_array() {
+pub fn day_who(s: &WeekSeries, from: f64, to: f64) -> Value {
+    if s.prwatch.is_empty() {
         return Value::Null;
     }
-    let all = points(&s["points"]);
+    let all = s.points.clone();
     let Some(last) = all.last().map(|p| p[0]) else {
         return Value::Null;
     };
     let w = Courses {
         all: all.clone(),
-        builds: points(&s["builds"]),
-        prwatch: points(&s["prwatch"]),
+        builds: s.builds.clone(),
+        prwatch: s.prwatch.clone(),
     };
     let mut xs = vec![from];
     xs.extend(all.iter().map(|p| p[0]).filter(|x| *x > from && *x < to));

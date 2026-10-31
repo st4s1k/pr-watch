@@ -4,20 +4,21 @@
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
 use crate::controls::pick;
-use crate::gate::{mode_now, resume_of};
-use crate::gatewords::{note, now_line, MODES};
+use crate::gate::resume_of;
+use crate::gatewords::{label, note, now_line};
 use crate::run::cmd;
 use crate::cards::split;
 use crate::parts::{figure, grid};
-use crate::read::{next_build, num, points, text};
-use crate::theme::{regular, semibold, Tone, BODY, SMALL, TEXT2, TEXT3};
+use crate::read::{next_build, usage as usage_of};
+use crate::reader::gaterule::{Mode, MODES};
+use crate::reader::usage::Usage;
+use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
 use crate::widths::width;
 use crate::week::when;
 use crate::weekchart::runs_out;
 use crate::Board;
 use jiff::tz::TimeZone;
 use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
-use serde_json::Value;
 
 pub fn usage(ui: &mut Ui, b: &mut Board) {
     crate::cards::section(
@@ -27,12 +28,14 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
         crate::cards::Head::new("USAGE", "Usage"),
         |_, _| {},
         |ui, b| {
-            let u = b.read["usage"].clone();
+            let u = usage_of(&b.read);
             // three blocks, split by hairlines: the figures, the chart, the gate
             figures(ui, &u, &next_build(&b.read));
             split(ui);
             let day = b.picks.get("chart").is_some_and(|p| p == "Day");
-            if day {
+            if let Err(why) = &u.series {
+                ui.label(RichText::new(why).color(RED)); // the week hour by hour is not read: no chart, and why
+            } else if day {
                 crate::dayview::day(ui, b, &u);
             } else {
                 ui.horizontal_wrapped(|ui| {
@@ -58,9 +61,11 @@ pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
 
 /// The week's tone, from the number only (the maintainer, 2026-10-30: green means building on the devboard): red once
 /// ahead of the calendar by more than the gate's points, amber when ahead, grey when not. The gate's hold is not in it
-pub fn tone(u: &Value) -> Tone {
-    let ahead = num(u, "week_used") - num(u, "calendar");
-    if ahead > num(u, "gate_points") {
+pub fn tone(u: &Usage) -> Tone {
+    let Some(ahead) = u.used().zip(u.line().and_then(|l| l.calendar)).map(|(used, calendar)| used - calendar) else {
+        return Tone::Plain; // not both known: no claim
+    };
+    if ahead > u.gate.points {
         Tone::Bad
     } else if ahead > 0.0 {
         Tone::Warn
@@ -72,7 +77,7 @@ pub fn tone(u: &Value) -> Tone {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use crate::reader::usageline::Line;
 
     #[test]
     fn the_week_takes_its_tone_from_the_number_only() {
@@ -85,18 +90,21 @@ mod tests {
                 (50.0, Tone::Plain), // level
                 (40.0, Tone::Plain), // behind
             ] {
-                let u = json!({"week_used": used, "calendar": 50.0, "gate_points": 5, "gate_held": held});
+                let line = Line { week_used: Some(used), calendar: Some(50.0), ..Line::default() };
+                let mut u = Usage { line: Ok(line), held, ..Usage::default() };
+                u.gate.points = 5.0;
                 assert_eq!(tone(&u), want, "{used} %, held {held}");
             }
         }
+        assert_eq!(tone(&Usage::default()), Tone::Plain, "no line: no claim");
     }
 }
 
 /// The pills beside the week: how far ahead or behind, then "builds held" in amber while the gate holds the builds,
 /// its hover text saying when they go on (the maintainer, 2026-10-30)
-fn week_pills(u: &Value, goes_on: &str) -> Vec<(String, Tone, String)> {
-    let mut all = vec![(text(u, "pace").to_string(), tone(u), String::new())];
-    if u["gate_held"].as_bool() == Some(true) {
+fn week_pills(u: &Usage, goes_on: &str) -> Vec<(String, Tone, String)> {
+    let mut all = vec![(u.line().map_or(String::new(), |l| l.pace.clone()), tone(u), String::new())];
+    if u.held {
         let hover = if goes_on.is_empty() {
             format!("Builds go on when the week is {:.0} points ahead of the calendar or less", resume_of(u))
         } else {
@@ -111,9 +119,16 @@ fn week_pills(u: &Value, goes_on: &str) -> Vec<(String, Tone, String)> {
 type Figure = (&'static str, String, Tone, Vec<(String, Tone, String)>, String);
 
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
-/// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one
-fn figures(ui: &mut Ui, u: &Value, goes_on: &str) {
-    let reset = text(u, "week_resets").replace(" 02", "");
+/// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one. With no
+/// usage line the reason is said in red and no figure is drawn: a number it cannot read is never 0
+fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
+    let Some(line) = u.line() else {
+        if let Err(why) = &u.line {
+            ui.label(RichText::new(why).color(RED));
+        }
+        return;
+    };
+    let reset = line.reset();
     let (runs, tone) = match runs_out(u) {
         Some(x) => (when(x), Tone::Bad),
         None => ("Not this week".to_string(), Tone::Good),
@@ -121,21 +136,21 @@ fn figures(ui: &mut Ui, u: &Value, goes_on: &str) {
     let all: [Figure; 4] = [
         (
             "5-hour window",
-            format!("{:.0} %", num(u, "window")),
+            format!("{:.0} %", line.window),
             Tone::Plain,
             vec![],
-            format!("Resets {}", text(u, "window_resets")),
+            format!("Resets {}", line.window_resets),
         ),
         (
             "This week",
-            format!("{:.1} %", num(u, "week_used")),
+            format!("{:.1} %", line.week_used.unwrap_or(line.week)),
             Tone::Plain,
             week_pills(u, goes_on),
             format!("Resets {reset}"),
         ),
         (
             "Calendar",
-            format!("{:.1} %", num(u, "calendar")),
+            line.calendar.map_or("unknown".to_string(), |c| format!("{c:.1} %")),
             Tone::Plain,
             vec![],
             "of the week gone".into(),
@@ -283,28 +298,29 @@ pub fn legend(ui: &mut Ui, all: &[Swatch]) {
     }
 }
 
-/// Your own sessions' share and PR Watch's: what is left of the week's use after the builds, and PR Watch's line
-fn who(u: &Value) -> (f64, f64) {
-    let last = |k| points(&u["series"][k]).last().map(|p| p[1]).unwrap_or(0.0);
-    let p = last("prwatch");
-    (num(u, "week_used") - last("builds") - p, p)
+/// Your own sessions' share and PR Watch's: what is left of the week's use after the builds, and PR Watch's line; none while
+/// the week used or a course (the builds', PR Watch's: an older usage has none) is not read: a course not read is not 0
+fn who(u: &Usage) -> Option<(f64, f64)> {
+    let s = u.series().filter(|s| !s.builds.is_empty() && !s.prwatch.is_empty())?;
+    let last = |path: &[[f64; 2]]| path.last().map_or(0.0, |p| p[1]);
+    let p = last(&s.prwatch);
+    Some((u.used()? - last(&s.builds) - p, p))
 }
 
 /// What the gate lets the builds use, and what it never stops
-fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
-    let (s, p) = who(u);
+fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
     let tz = TimeZone::system();
-    let mode = mode_now(u);
-    let shown = MODES.iter().find(|(key, _)| *key == mode).map_or("auto", |m| m.1);
-    let labels: Vec<&str> = MODES.iter().map(|m| m.1).collect();
-    let notes: Vec<String> = MODES.iter().map(|m| note(m.0, u, &tz)).collect();
+    let mode = u.gate.mode;
+    let shown = label(mode);
+    let labels: Vec<&str> = MODES.iter().map(|m| label(*m)).collect();
+    let notes: Vec<String> = MODES.iter().map(|m| note(*m, u, &tz)).collect();
     // wrapped: at 640 wide the sentence ran past the card and widened every card under it. A no-break space keeps a
     // number with its % and a day with its time when a line wraps
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Builds may use").color(TEXT2));
         pick(ui, b, "builds may use", shown, &labels, &notes, None, |picked| {
             // the gate keeps every number it holds; the pick changes the mode (gate-set.mjs)
-            let key = MODES.iter().find(|m| m.1 == picked).map_or("auto", |m| m.0);
+            let key = MODES.iter().find(|m| label(**m) == picked).map_or(Mode::Auto, |m| *m).key();
             cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
         });
         // while a lane waits for the gate: when the next build is (the maintainer, 2026-10-30)
@@ -313,13 +329,19 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
             ui.label(RichText::new(format!("Next build about {next}.")).color(TEXT2));
         }
     });
+    // gate.json itself or its mode could not be read: why, in red, under the dropdown
+    for why in ["gate.json", "mode"].iter().filter_map(|key| u.gate.bad.get(*key)) {
+        ui.label(RichText::new(why).color(RED));
+    }
     crate::gatebox::grid(ui, b, u, &tz);
     ui.horizontal_wrapped(|ui| {
-        for (words, tone) in now_line(&mode, u, &tz) {
+        for (words, tone) in now_line(mode, u, &tz) {
             let colour = if tone == Tone::Plain { TEXT3 } else { tone.colour() };
             ui.label(RichText::new(words).color(colour));
         }
     });
-    let line = format!("Your sessions {s:.0}\u{a0}%, PR Watch {p:.0}\u{a0}%: the gate never stops these.");
-    ui.label(RichText::new(line).color(TEXT3));
+    if let Some((s, p)) = who(u) {
+        let line = format!("Your sessions {s:.0}\u{a0}%, PR Watch {p:.0}\u{a0}%: the gate never stops these.");
+        ui.label(RichText::new(line).color(TEXT3));
+    }
 }

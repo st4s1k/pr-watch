@@ -1,0 +1,14 @@
+<main class="card" id="screen-end">
+  <div class="bigdone"><div class="icon green"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg></div>
+    <div class="what">Watching {{ repos }} repo{{ "" if repos == 1 else "s" }}</div>
+    <p class="meta">The first check passed.</p></div>
+  <ul class="steps">{% for line in done %}<li><span class="icon green"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg></span><span>{{ line }}</span></li>
+  {% endfor %}</ul>
+  <h3 class="section">Later, when you want them</h3>
+  <div class="later">
+    {% for row in later %}<a class="laterrow" href="/settings/{{ row.section }}?t={{ token }}"><b>{{ row.name }}</b><span class="meta">{{ row.what }}</span></a>
+    {% endfor %}
+  </div>
+  <div class="nav"><a class="button primary" href="/?t={{ token }}">Open the dashboard</a></div>
+  {% if support %}<p class="hint coffee-line"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h8v3a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM11 7h1.5a1.5 1.5 0 0 1 0 3H11M5 2v2M8 2v2"/></svg><span>Like it? {{ support.label }}: {{ support.phone }} ({{ support.method }})</span></p>{% endif %}
+</main>

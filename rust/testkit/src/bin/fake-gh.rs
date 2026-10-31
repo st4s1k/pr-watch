@@ -1,6 +1,7 @@
 //! The fake gh: answers from the world file `FAKE_GH_WORLD` names, `{"answers": [{"args": [...], "stdout": "...",
 //! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. An answer may add
-//! `"has": ["text", ...]` (each text must be somewhere in the call's args) and `"sleep_ms": n` (it hangs first).
+//! `"has": ["text", ...]` (each text must be somewhere in the call's args), `"early": "text"` (said on stderr before
+//! it hangs, as a device login says its code) and `"sleep_ms": n` (it hangs first).
 //! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -38,6 +39,9 @@ fn main() -> ExitCode {
         eprintln!("fake gh: no answer in the world for: {}", args.join(" "));
         return ExitCode::from(1);
     };
+    if let Some(early) = answer["early"].as_str() {
+        eprintln!("{early}");
+    }
     if let Some(ms) = answer["sleep_ms"].as_u64() {
         std::thread::sleep(std::time::Duration::from_millis(ms));
     }

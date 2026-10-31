@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### First run in prw, part 3: the setup page at /setup
+
+- **Added** Nothing changes for you until the switch. `prw serve` now serves the first run at `/setup` as HTML with htmx.
+  Screen 1, "Before you start", shows only when git, the GitHub CLI or the GitHub sign-in is missing.
+  Claude Code and Docker appear there only beside such a blocker.
+- **Added** "Sign in to GitHub" runs `gh auth login --web` itself. It shows the one-time code, Copy code and the device link while it waits.
+- **Added** Screen 2, "Your repos", ticks the repos where you opened or reviewed a PR in the last 90 days.
+  It has a search over all your repos, Add, team presets and Automatic review.
+  Start watching saves `config.json` and `config.json.bak`, and installs the review skills when Automatic review is on.
+  It then runs the first check and ends with four "Later" rows that open Settings.
+- **Changed** The addresses `/api/setup/state`, `fix`, `login`, `readable`, `jira`, `install`, `progress` and `import` are gone in prw.
+  `/api/setup/uninstall` and `/api/setup/rules` stay.
+
 ## v1.269.9 · 2026-10-31
 
 ### Ask again also asks a teammate who only commented

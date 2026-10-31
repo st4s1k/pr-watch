@@ -1,0 +1,697 @@
+//! The first run at /setup as HTML and htmx: screen 1 ("Before you start", only when something blocks), screen 2 ("Your
+//! repos"), Start watching and its end. Every screen stays on the path /setup (the desktop app tests it); the parts
+//! htmx swaps in are the addresses under it.
+use std::collections::{BTreeMap, HashMap};
+use std::future::Future;
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::extract::{Query, State};
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
+use prw_core::{clock, paths, programs, settings};
+use prw_firstrun::login::DeviceLogin;
+use prw_firstrun::repos::{self, Seen};
+use prw_firstrun::start::{self, Ask};
+use prw_firstrun::{before, team};
+use serde_json::{json, Value};
+
+use crate::look::Pages;
+
+const SCRIPT: &str = include_str!("../static/setup.js");
+const KEPT: Duration = Duration::from_secs(300);
+/// What a run again opens in Settings, in the order of the end screen: the section and what it is for.
+const LATER: [(&str, &str, &str); 4] = [
+    (
+        "jira",
+        "Jira",
+        "Claude reads the ticket behind a PR, and My tickets lists yours.",
+    ),
+    (
+        "usage",
+        "Your plan's usage",
+        "See it, and cap what PR Watch may use of it.",
+    ),
+    (
+        "claude",
+        "Claude Code",
+        "The ticket board, and waiting PRs when you open Claude.",
+    ),
+    ("updates", "Updates", "That install by themselves."),
+];
+
+/// The first check: the check loop checks once, waits for it, and answers `{ok, message, steps}`.
+pub type FirstCheck = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Value> + Send>> + Send + Sync>;
+
+/// What the first run needs from the server around it.
+#[derive(Clone)]
+pub struct Setup {
+    pub first_check: FirstCheck,
+    /// `default-presets.json` of the install.
+    pub presets: PathBuf,
+    /// `support.json` of the install: the coffee line.
+    pub support: PathBuf,
+}
+
+/// When a host's repos were asked, and what gh said.
+type Remembered = (Instant, Arc<Vec<Seen>>);
+
+#[derive(Clone)]
+struct Run {
+    pages: Pages,
+    setup: Setup,
+    login: Arc<Mutex<Option<DeviceLogin>>>,
+    /// Every repo you can see, per host, for the search.
+    seen: Arc<Mutex<HashMap<String, Remembered>>>,
+}
+
+type Fields = Vec<(String, String)>;
+
+fn one<'a>(fields: &'a Fields, name: &str) -> Option<&'a str> {
+    fields
+        .iter()
+        .find(|(key, value)| key == name && !value.is_empty())
+        .map(|(_, value)| value.as_str())
+}
+
+fn all(fields: &Fields, name: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for (key, value) in fields {
+        if key == name && !value.is_empty() && !found.contains(value) {
+            found.push(value.clone());
+        }
+    }
+    found
+}
+
+fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    held.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    tokio::task::spawn_blocking(work).await.ok()
+}
+
+fn broken() -> Response {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "The setup stopped: see the logs.",
+    )
+        .into_response()
+}
+
+pub fn routes<S: Clone + Send + Sync + 'static>(pages: Pages, setup: Setup) -> Router<S> {
+    let run = Run {
+        pages,
+        setup,
+        login: Arc::default(),
+        seen: Arc::default(),
+    };
+    Router::new()
+        .route("/setup", get(index))
+        .route("/setup/page.js", get(script))
+        .route("/setup/before", get(before_part))
+        .route("/setup/login", post(sign_in))
+        .route("/setup/fix", post(fix))
+        .route("/setup/repos", get(repos_part))
+        .route("/setup/back", post(back))
+        .route("/setup/change", get(change))
+        .route("/setup/signed", post(signed))
+        .route("/setup/team", post(use_team))
+        .route("/setup/search", get(search))
+        .route("/setup/add", post(add))
+        .route("/setup/summary", post(summary))
+        .route("/setup/start", post(start_watching))
+        .with_state(run)
+}
+
+/// A host as typed: letters, digits, dots, dashes and a port; else github.com.
+fn host_of(run: &Run, given: Option<&str>) -> String {
+    let fits = |host: &str| {
+        !host.is_empty()
+            && host.len() <= 100
+            && host
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b".-:".contains(&b))
+    };
+    if let Some(host) = given.filter(|host| fits(host)) {
+        return host.to_string();
+    }
+    settings::setting(&run.pages.state_dir, "github_host")
+        .as_str()
+        .filter(|host| fits(host))
+        .unwrap_or("github.com")
+        .to_string()
+}
+
+fn title(run: &Run) -> String {
+    settings::setting(&run.pages.state_dir, "title")
+        .as_str()
+        .filter(|title| !title.is_empty())
+        .unwrap_or("PR Watch")
+        .to_string()
+}
+
+/// Screen 1's data: what blocks, and the sign-in under way on this host.
+fn before_context(run: &Run, host: &str, problem: Option<(String, String)>) -> Value {
+    let data = before::read(&run.pages.state_dir, host);
+    let login = lock(&run.login)
+        .as_ref()
+        .filter(|login| login.host() == host)
+        .map(DeviceLogin::state);
+    json!({
+        "before": data, "login": login,
+        "problem": problem.map(|(key, text)| json!({"key": key, "text": text})),
+    })
+}
+
+fn every(seconds: u64) -> String {
+    match seconds {
+        0 => "hand (Manual)".into(),
+        n if n % 3600 == 0 => format!("{} h", n / 3600),
+        n if n % 60 == 0 => format!("{} min", n / 60),
+        n => format!("{n} s"),
+    }
+}
+
+/// The line under Start watching: "3 repos · checks every 1 min · notifications on · …".
+fn summary_context(run: &Run, count: usize, interval: Option<u64>) -> Value {
+    let state_dir = &run.pages.state_dir;
+    let seconds = interval
+        .or_else(|| settings::setting(state_dir, "check_interval").as_u64())
+        .unwrap_or(60);
+    json!({
+        "count": format!("{count} repo{}", if count == 1 { "" } else { "s" }),
+        "every": every(seconds), "notifications": settings::notifications_on(state_dir),
+    })
+}
+
+/// What the page is told about screen 2's choices: the ticks, the switch and a team preset used.
+#[derive(Default)]
+struct Choice {
+    ticked: Option<Vec<String>>,
+    review: Option<bool>,
+    preset: Option<String>,
+    problem: Option<String>,
+}
+
+fn choice(fields: &Fields) -> Choice {
+    Choice {
+        ticked: Some(all(fields, "repo")),
+        review: Some(one(fields, "review").is_some()),
+        preset: one(fields, "preset").map(String::from),
+        problem: None,
+    }
+}
+
+struct Looked {
+    login: Result<String, String>,
+    worked: Result<Vec<repos::Worked>, String>,
+    seen: Result<Arc<Vec<Seen>>, String>,
+}
+
+/// Every repo you can see, asked of gh at most every five minutes: the search types often.
+fn seen_on(run: &Run, host: &str) -> Result<Arc<Vec<Seen>>, String> {
+    if let Some((at, list)) = lock(&run.seen).get(host) {
+        if at.elapsed() < KEPT {
+            return Ok(list.clone());
+        }
+    }
+    let list = Arc::new(repos::seen(host)?);
+    lock(&run.seen).insert(host.to_string(), (Instant::now(), list.clone()));
+    Ok(list)
+}
+
+/// The three things screen 2 asks gh, at once.
+fn look(run: &Run, host: &str) -> Looked {
+    let now = clock::now();
+    std::thread::scope(|scope| {
+        let worked = scope.spawn(|| repos::worked(host, now));
+        let seen = scope.spawn(|| seen_on(run, host));
+        Looked {
+            login: repos::login(host),
+            worked: worked.join().unwrap_or_else(|_| Err("gh stopped".into())),
+            seen: seen.join().unwrap_or_else(|_| Err("gh stopped".into())),
+        }
+    })
+}
+
+/// Screen 2's data. A run again starts from the saved repos and the saved switch; a first run from where you worked.
+fn repos_context(run: &Run, host: &str, chosen: Choice) -> Value {
+    let state_dir = &run.pages.state_dir;
+    let found = look(run, host);
+    let saved = start::saved(state_dir);
+    let claude = programs::find("claude").is_some();
+    let worked: &[repos::Worked] = found.worked.as_deref().unwrap_or_default();
+    let seen: &[Seen] = found.seen.as_ref().map_or(&[], |list| list.as_slice());
+    let ticked = chosen.ticked.clone().unwrap_or_else(|| match &saved {
+        Some(saved) => saved.repos.clone(),
+        None => worked.iter().map(|work| work.repo.clone()).collect(),
+    });
+    let private = |repo: &str| seen.iter().any(|one| one.repo == repo && one.private);
+    let mut names: Vec<(String, String)> = worked
+        .iter()
+        .map(|work| (work.repo.clone(), work.why()))
+        .collect();
+    for repo in &ticked {
+        if !names.iter().any(|(name, _)| name == repo) {
+            names.push((repo.clone(), String::new()));
+        }
+    }
+    let rows: Vec<Value> = names
+        .iter()
+        .map(|(repo, why)| row(repo, ticked.contains(repo), private(repo), why, true))
+        .collect();
+    let empty_note = match &found.worked {
+        Err(why) => format!("Your PRs could not be read ({why}). Search your repos."),
+        Ok(_) => {
+            "No PR of yours in the last 90 days, so nothing is ticked. Search your repos.".into()
+        }
+    };
+    let review = claude
+        && chosen
+            .review
+            .or_else(|| saved.as_ref().and_then(|saved| saved.review))
+            .unwrap_or(true);
+    let interval = chosen
+        .preset
+        .as_deref()
+        .and_then(|title| team::find(state_dir, &run.setup.presets, title))
+        .and_then(|preset| preset["check_interval"].as_u64());
+    let mut context = summary_context(run, ticked.len(), interval);
+    context["host"] = json!(host);
+    context["login"] = json!(found.login.clone().unwrap_or_default());
+    context["change"] = json!(false);
+    context["refused"] = Value::Null;
+    context["rows"] = json!(rows);
+    context["empty_note"] = json!(empty_note);
+    context["total"] = json!(seen.len());
+    context["presets"] = json!(team::titles(state_dir, &run.setup.presets));
+    context["preset"] = json!(chosen.preset.unwrap_or_default());
+    context["claude"] = json!(claude);
+    context["review"] = json!(review);
+    context["problem"] = json!(chosen.problem);
+    context
+}
+
+fn row(repo: &str, ticked: bool, private: bool, why: &str, shown: bool) -> Value {
+    json!({"repo": repo, "ticked": ticked, "private": private, "why": why, "shown": shown})
+}
+
+/// The screen a visit opens: screen 1 when something blocks, else screen 2.
+fn screen(run: &Run, host: &str, chosen: Choice) -> (&'static str, Value) {
+    let first = before_context(run, host, None);
+    if first["before"]["blocked"] == json!(true) {
+        ("setup_before.html", first)
+    } else {
+        ("setup_repos.html", repos_context(run, host, chosen))
+    }
+}
+
+/// A screen or a part of one, built where gh may be asked, then rendered.
+async fn shown(
+    run: Run,
+    template: &'static str,
+    make: impl FnOnce(&Run) -> Value + Send + 'static,
+) -> Response {
+    let again = run.clone();
+    match blocking(move || make(&again)).await {
+        Some(context) => run.pages.html(template, context),
+        None => broken(),
+    }
+}
+
+async fn index(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
+    let host = host_of(&run, one(&query, "host"));
+    let again = run.clone();
+    let Some((name, mut page)) = blocking(move || screen(&again, &host, Choice::default())).await
+    else {
+        return broken();
+    };
+    page["screen"] = json!(name);
+    page["title"] = json!(title(&run));
+    page["rerun"] = json!(paths::config(&run.pages.state_dir).is_file());
+    run.pages.html("setup.html", page)
+}
+
+async fn script() -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        SCRIPT,
+    )
+        .into_response()
+}
+
+/// Screen 1 as a part: what the polling and the sign-in and the fixes of screen 1 swap in, also when nothing blocks
+/// any more (the row is green and Continue goes on).
+async fn before_screen(run: Run, host: String, problem: Option<(String, String)>) -> Response {
+    shown(run, "setup_before.html", move |run| {
+        before_context(run, &host, problem)
+    })
+    .await
+}
+
+async fn before_part(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
+    let host = host_of(&run, one(&query, "host"));
+    before_screen(run, host, None).await
+}
+
+async fn sign_in(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    let problem = match DeviceLogin::start(&host) {
+        Ok(login) => {
+            *lock(&run.login) = Some(login);
+            None
+        }
+        Err(why) => Some(("login".to_string(), why)),
+    };
+    before_screen(run, host, problem).await
+}
+
+/// A fix: the system's installer for a missing tool. From screen 2 (the Claude Code button) the ticks stay.
+async fn fix(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    let tool = one(&form, "tool").unwrap_or_default().to_string();
+    if !["git", "gh", "claude", "docker"].contains(&tool.as_str()) {
+        return (StatusCode::BAD_REQUEST, "No such tool.").into_response();
+    }
+    let asked = tool.clone();
+    let problem = blocking(move || prw_install::fix(&asked).err())
+        .await
+        .flatten();
+    if one(&form, "screen") == Some("repos") {
+        let mut chosen = choice(&form);
+        chosen.problem = problem;
+        return shown(run, "setup_repos.html", move |run| {
+            repos_context(run, &host, chosen)
+        })
+        .await;
+    }
+    before_screen(run, host, problem.map(|text| (tool, text))).await
+}
+
+async fn repos_part(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
+    let host = host_of(&run, one(&query, "host"));
+    shown(run, "setup_repos.html", move |run| {
+        repos_context(run, &host, Choice::default())
+    })
+    .await
+}
+
+/// Back from a failed start: screen 2 with the ticks, the switch and the team as they were.
+async fn back(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    shown(run, "setup_repos.html", move |run| {
+        repos_context(run, &host, choice(&form))
+    })
+    .await
+}
+
+async fn change(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
+    let host = host_of(&run, one(&query, "host"));
+    shown(run, "setup_signed.html", move |_| {
+        signed_context(&host, None)
+    })
+    .await
+}
+
+/// The signed-in line with its fields open: the host and the login to use.
+fn signed_context(host: &str, refused: Option<String>) -> Value {
+    json!({"change": true, "host": host, "login": repos::login(host).unwrap_or_default(), "refused": refused})
+}
+
+/// Change's Use: another host, or a login; a login other than gh's is refused.
+async fn signed(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    let wanted = one(&form, "login").map(String::from);
+    let again = host.clone();
+    let gh_login = blocking(move || repos::login(&again)).await;
+    if let Some(Ok(login)) = &gh_login {
+        if wanted.as_ref().is_some_and(|wanted| wanted != login) {
+            let said = format!(
+                "gh is logged in as {login}, not {}",
+                wanted.unwrap_or_default()
+            );
+            return run
+                .pages
+                .html("setup_signed.html", signed_context(&host, Some(said)));
+        }
+    }
+    let again = run.clone();
+    let found = blocking(move || screen(&again, &host, Choice::default())).await;
+    let Some((name, context)) = found else {
+        return broken();
+    };
+    let mut response = run.pages.html(name, context);
+    response
+        .headers_mut()
+        .insert("HX-Retarget", "#screen".parse().expect("a header value"));
+    response
+}
+
+/// Use it: the team's repos ticked beside yours, and the line under Start watching with its interval.
+async fn use_team(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    let Some(title) = one(&form, "team").map(String::from) else {
+        return (StatusCode::BAD_REQUEST, "Which team?").into_response();
+    };
+    let again = run.clone();
+    let found = blocking(move || {
+        let preset = team::find(&again.pages.state_dir, &again.setup.presets, &title)?;
+        let mut ticked = all(&form, "repo");
+        for repo in team::repos(&preset) {
+            if !ticked.contains(&repo) {
+                ticked.push(repo);
+            }
+        }
+        let chosen = Choice {
+            ticked: Some(ticked),
+            review: Some(one(&form, "review").is_some()),
+            preset: Some(title),
+            problem: None,
+        };
+        Some(repos_context(&again, &host, chosen))
+    })
+    .await
+    .flatten();
+    let Some(context) = found else {
+        return (StatusCode::NOT_FOUND, "No such team.").into_response();
+    };
+    let parts =
+        ["setup_picklist.html", "setup_note.html"].map(|name| run.pages.render(name, &context));
+    match parts {
+        [Ok(list), Ok(note)] => (
+            [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            format!("{list}{note}"),
+        )
+            .into_response(),
+        [Err(said), _] | [_, Err(said)] => {
+            (StatusCode::INTERNAL_SERVER_ERROR, said).into_response()
+        }
+    }
+}
+
+/// The search: every repo you can see that has the words in its name, by owner. What was ticked from an earlier search
+/// stays, at the top.
+async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response {
+    let host = host_of(&run, one(&query, "host"));
+    let words = one(&query, "q").unwrap_or_default().to_lowercase();
+    let (ticked, listed) = (all(&query, "repo"), all(&query, "shown"));
+    let again = run.clone();
+    let found = blocking(move || seen_on(&again, &host)).await;
+    let Some(found) = found else {
+        return broken();
+    };
+    let mut context = json!({"groups": [], "error": null});
+    match found {
+        Err(why) => context["error"] = json!(why),
+        Ok(list) => {
+            let mut groups: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+            let matching = list
+                .iter()
+                .filter(|one| !words.is_empty() && one.repo.to_lowercase().contains(&words))
+                .take(200);
+            let mut placed: Vec<&str> = Vec::new();
+            for one in matching {
+                let owner = one.repo.split('/').next().unwrap_or_default().to_string();
+                groups.entry(owner).or_default().push(row(
+                    &one.repo,
+                    ticked.contains(&one.repo),
+                    one.private,
+                    "",
+                    false,
+                ));
+                placed.push(&one.repo);
+            }
+            let kept: Vec<Value> = ticked
+                .iter()
+                .filter(|repo| !listed.contains(repo) && !placed.contains(&repo.as_str()))
+                .map(|repo| row(repo, true, false, "", false))
+                .collect();
+            let mut shown: Vec<Value> = Vec::new();
+            if !kept.is_empty() {
+                shown.push(json!({"owner": "Ticked", "rows": kept}));
+            }
+            shown.extend(
+                groups
+                    .into_iter()
+                    .map(|(owner, rows)| json!({"owner": owner, "rows": rows})),
+            );
+            context["groups"] = json!(shown);
+        }
+    }
+    run.pages.html("setup_found.html", context)
+}
+
+/// Add: a repo by name, when gh can read it, ticked at the end of the list; else gh's reason.
+async fn add(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    let repo = one(&form, "add").unwrap_or_default().trim().to_string();
+    let fits = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    };
+    let named = repo
+        .split_once('/')
+        .is_some_and(|(owner, name)| fits(owner) && fits(name));
+    let asked = repo.clone();
+    let why = if named {
+        blocking(move || repos::unreadable(&host, &asked))
+            .await
+            .flatten()
+    } else {
+        Some("Name it as owner/name.".to_string())
+    };
+    let context = match why {
+        Some(why) => json!({"error": why, "row": Value::Null}),
+        None => json!({"error": null, "row": row(&repo, true, false, "", true)}),
+    };
+    run.pages.html("setup_added.html", context)
+}
+
+async fn summary(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let interval = one(&form, "preset")
+        .and_then(|title| team::find(&run.pages.state_dir, &run.setup.presets, title))
+        .and_then(|preset| preset["check_interval"].as_u64());
+    run.pages.html(
+        "setup_summary.html",
+        summary_context(&run, all(&form, "repo").len(), interval),
+    )
+}
+
+/// A screen that says what stopped, with Back.
+fn failed(
+    run: &Run,
+    title: &str,
+    done: &[String],
+    problems: &[String],
+    form: &Fields,
+    host: &str,
+) -> Response {
+    run.pages.html(
+        "setup_failed.html",
+        json!({
+            "title": title, "done": done, "problems": problems, "host": host,
+            "repos": all(form, "repo"), "review": one(form, "review").is_some(),
+            "preset": one(form, "preset").unwrap_or_default(),
+        }),
+    )
+}
+
+fn support(run: &Run) -> Value {
+    std::fs::read_to_string(&run.setup.support)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(Value::Null)
+}
+
+/// Start watching: config.json, the review skills when Automatic review is on, the first check, and the end.
+async fn start_watching(State(run): State<Run>, Form(form): Form<Fields>) -> Response {
+    let host = host_of(&run, one(&form, "host"));
+    let repos = all(&form, "repo");
+    if repos.is_empty() {
+        return failed(
+            &run,
+            "Nothing was saved",
+            &[],
+            &["Tick at least one repo.".into()],
+            &form,
+            &host,
+        );
+    }
+    let review = one(&form, "review").is_some();
+    let again = run.clone();
+    let (asked_host, asked_repos, title) = (
+        host.clone(),
+        repos.clone(),
+        one(&form, "preset").map(String::from),
+    );
+    let saved = blocking(move || {
+        let preset = title
+            .and_then(|title| team::find(&again.pages.state_dir, &again.setup.presets, &title));
+        let ask = Ask {
+            host: &asked_host,
+            repos: &asked_repos,
+            review,
+            preset: preset.as_ref(),
+        };
+        start::save_config(&again.pages.state_dir, &ask)
+    })
+    .await;
+    let mut done = match saved {
+        Some(Ok(lines)) => lines,
+        Some(Err(problems)) => {
+            return failed(&run, "Nothing was saved", &[], &problems, &form, &host)
+        }
+        None => return broken(),
+    };
+    done.push("The watcher started".into());
+    if review {
+        let dir = run.pages.state_dir.clone();
+        match blocking(move || start::install_skills(&dir)).await {
+            Some(Ok(line)) => done.push(line),
+            Some(Err(why)) => {
+                return failed(
+                    &run,
+                    "Saved, but the skills were not installed",
+                    &done,
+                    &[why],
+                    &form,
+                    &host,
+                )
+            }
+            None => return broken(),
+        }
+    }
+    let checked = (run.setup.first_check)().await;
+    match start::checked(
+        &checked["steps"],
+        checked["message"].as_str().unwrap_or_default(),
+    ) {
+        Ok(line) => done.push(line),
+        Err(why) => {
+            return failed(
+                &run,
+                "Saved, but the first check failed",
+                &done,
+                &[why],
+                &form,
+                &host,
+            )
+        }
+    }
+    let later: Vec<Value> = LATER
+        .iter()
+        .map(|(section, name, what)| json!({"section": section, "name": name, "what": what}))
+        .collect();
+    run.pages.html(
+        "setup_end.html",
+        json!({"repos": repos.len(), "done": done, "later": later, "support": support(&run)}),
+    )
+}

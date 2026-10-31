@@ -49,10 +49,6 @@ pub fn router(app: App) -> Router {
             get(|State(app): State<App>| async move { html(&app, "index.html") }),
         )
         .route(
-            "/setup",
-            get(|State(app): State<App>| async move { html(&app, "setup.html") }),
-        )
-        .route(
             "/gallery",
             get(|State(app): State<App>| async move { html(&app, "gallery.html") }),
         )
@@ -69,6 +65,7 @@ pub fn router(app: App) -> Router {
             &app.shared.token,
             app.shared.state_dir.clone(),
             app.shared.pages.clone(),
+            crate::firstrun::setup(&app),
         ))
         .merge(crate::action::routes())
         .merge(crate::cards::routes())

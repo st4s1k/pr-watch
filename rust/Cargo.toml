@@ -7,6 +7,7 @@ members = [
     "features/chat",
     "features/check",
     "features/errors",
+    "features/firstrun",
     "features/fix",
     "features/guard",
     "features/health",
@@ -73,6 +74,7 @@ prw-chat = { path = "features/chat" }
 prw-check = { path = "features/check" }
 prw-core = { path = "core" }
 prw-errors = { path = "features/errors" }
+prw-firstrun = { path = "features/firstrun" }
 prw-fix = { path = "features/fix" }
 prw-guard = { path = "features/guard" }
 prw-health = { path = "features/health" }

@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Usage chart, in prw's Settings
+
+- **Added** Settings › Usage draws the chart again: PR Watch's use of the week against its week budget. A dropdown picks Week or Day, and the words under it say where the week runs out.
+- **Added** Each check now keeps one point of the week's use every 15 minutes. The chart needs a week budget and two points.
+- **Changed** After the switch the chart starts empty and fills in over the first half hour.
+
 ### PR Watch runs on prw
 
 - **Changed** PR Watch now runs on `prw`, its new program. The app starts `prw serve`, so it needs no Python and no Apple Command Line Tools.

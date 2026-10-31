@@ -16,6 +16,7 @@ mod setup;
 mod table;
 mod templates;
 mod tools;
+mod usagechart;
 mod usagenumbers;
 mod values;
 mod view;

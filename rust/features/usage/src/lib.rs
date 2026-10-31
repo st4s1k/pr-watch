@@ -2,13 +2,17 @@
 //! from the Claude Code logs of its sessions in `units`) and the limits of Settings (`limits`, the pure numbers) that
 //! hold a pass before it starts (`hold`); `answer` is GET /api/usage. Nothing here touches the plan with the read off.
 pub mod answer;
+mod chart;
+mod chartwords;
 pub mod hold;
 pub mod limits;
 pub mod reading;
+pub mod series;
 pub mod share;
 mod store;
 pub mod units;
 mod words;
+mod zigzag;
 
 pub use share::Pass;
 

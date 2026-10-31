@@ -54,9 +54,10 @@ the resume line, the gap below the budget line, with no pass cost counted. The d
 
 ### The chart
 
-With a week budget set and a pace to read, the tab draws PR Watch's use of the week. A dropdown picks **Week** or **Day**
+With a week budget set and a pace to read, the tab draws PR Watch's use of the week, under the rows of kinds. Each check
+keeps one point of it every 15 minutes, and the chart waits for two. A dropdown picks **Week** or **Day**
 (this Mac's midnight to midnight). The dashed amber line is the budget, with "budget" on it; with the resume row on, a
-dashed green line under it is the go-on line. The green line is PR Watch's use so far, kept every 15 minutes, with a dot
+dashed green line under it is the go-on line. The green line is PR Watch's use so far, with a dot
 and "now 6 %". The dotted line goes on from now at PR Watch's usual pace, the median of its 15-minute steps with use: it
 climbs to the budget line, waits for the go-on line, and climbs again, with a ring where passes pause and go on. The
 red dashed line is where it reaches the whole budget, with its time on top: "runs out · at its usual pace, 0.3 % an hour:

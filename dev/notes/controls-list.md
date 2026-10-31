@@ -152,7 +152,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Open terminal, Stop, End session and Export on a row: the same buttons as on a card (button) · `POST /api/terminal/open` `POST /api/terminal/export` · rust-sessions · test: session_page
 
 ### Usage
-- Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage
+- Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage, usage_chart
 
 ### Terminal
 - Typing in the terminal (input) · `POST /api/terminal/input` · rust-sessions · test: session_page
@@ -194,7 +194,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Start in my session (menu), now Tickets then Start in my session · `POST /api/tickets/instructions/mine` · rust-tickets · test: tickets_instructions
 - Jira moves, the lists and Read again (menu), now Tickets then Jira moves: the status boxes are text, the project's statuses and Read again are under them · `GET /api/tickets/jiramoves` `POST /api/tickets/jiramoves/read` · rust-switch · test: settings_screens
 - Usage rows (read), now Usage then Your plan's numbers: the share, your plan's numbers, a row per kind · `GET /api/usage` · rust-switch · test: settings_screens
-- Usage chart (read), not on /settings: `GET /api/usage` sends `chart: null`, prw has no chart data · `GET /api/usage` · rust-settings · test: usage
+- Usage chart (read), now Usage then Read my plan's usage, under the kinds: Week and Day in a dropdown (select), no request of its own · `GET /api/usage` · rust-switch · test: usage_chart
 - Add a repo, with suggestions (input), now Repos and GitHub access on /settings · /api/setup/repos is not served; /settings reads GitHub itself · rust-install · test: settings_page
 - How a skill works and Show file (button), now Claude Code then How it works · /api/setup/skill and /api/setup/reveal-skill are not served; now POST /settings/claude/how and /settings/claude/reveal · rust-install · test: settings_page
 - The ticket board's picture (read), now Claude Code then Ticket board · /api/setup/board-preview is not served; the picture is in the page · rust-install · test: settings_page
@@ -213,9 +213,10 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
 
 ## Missing
-- Replaced › Usage chart (Week and Day: the use against the budget): prw sends `chart: null` and /settings Usage draws the numbers only; the chart needs its data in prw-usage first · rust-settings
 
 ## Built
+Built by part 10 (`prw/tests/usage_chart.rs`, `prw/tests/controls.rs`):
+- Replaced › Usage chart: the week's use in a point every 15 minutes (kept by each check), `GET /api/usage` sends `chart` (the budget line, the go-on line, the use, the zig-zag from now at the usual pace, where the week runs out and where the line catches up, with the words under them), and Settings › Usage draws the Week and the Day; the check that Missing is empty is `nothing_the_page_needs_is_missing`
 Built by part 9 (`prw/tests/switch_app.rs`):
 - The page opens the new screens: the gear, `#settings` and `#settings/<section>`, Re-run setup and My tickets' Connect Jira leave the page for `/settings`, `/settings/<section>` and `/setup` with the token; the old Settings dialog, Team presets manager and `dashboard/setup.html` are gone with the components only they used; the tour's Settings chapter is the gear's two stops
 Built by part 8 (`prw/tests/switch.rs`, `prw/tests/act_switch.rs`):

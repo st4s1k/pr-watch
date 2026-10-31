@@ -77,6 +77,10 @@ TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one 
             "only place the review reads; your call: only your user can decide it (say why); not changed: say why. A "
             "--reply shows under the comment on the My PRs card, with Post, until a reply of yours is on GitHub. "
             "{threads}{post}")
+# a comment that came after the PR merged (API-5121, 2026-10-29): ask your user first, change nothing
+AFTER_MERGE = ("\n{branch} is merged: this comment came after the merge. Inside the ticket: change nothing, ask for no "
+               "ticket and reply in no thread yet; run `$CTL question <KEY>` naming the comments, with the choices "
+               "\"New PR on <KEY>\" and \"New ticket\". Outside the ticket: `$CTL ticket-needed`, no question.")
 # a change the ticket's session handed you (bin/handed/): what to do with it and the command that says it is done
 HANDED = ("A message that \"hands you a change\" comes from the ticket's session through PR Watch, not from the review: "
           "make the change in this checkout, run the repo's tests and stage it (git add); {ends} Then say it is done, "
@@ -274,15 +278,16 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro="", fix
                     " for you.", intro) + "\n\n" + "\n\n".join([message_text(one) for one in messages] + ends))
 
 
-def comment(found):
+def comment(found, gone=None):
     """A teammate's comment (bin/teamcomments/ told.untold()) as a message of its thread: (who, text): "<login> on
     GitHub", and its label (c<id>: your session's word names it), where, whether it opens a thread (or is on no line:
-    in the conversation, in a review), its URL, then what it says."""
+    in the conversation, in a review), its URL, then what it says. gone: closedpr.state()'s, a merged PR says so."""
+    after = AFTER_MERGE.format(branch=gone.get("branch") or "The PR") if (gone or {}).get("word") == "merged" else ""
     return f"{found.get('by') or 'someone'} on GitHub", COMMENT.format(
         label=found.get("label") or "", place=teamcomments.place(found),
         outdated=" (outdated)" if found.get("outdated") else "", url=found.get("url") or "",
         what=NO_LINE if found.get("kind") else "a new thread" if found.get("opens") else "a reply in its thread",
-        text=found.get("text") or "")
+        text=found.get("text") or "") + after
 
 
 def stopped(repo_name, number, branch):
